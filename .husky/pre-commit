@@ -3,5 +3,18 @@
 # cached pass misses, and a commit right after a passing verify reruns all of it.
 unset GIT_DIR
 
+# Pre-push checks the whole tree's formatting, but an unpushed commit sits on the branch
+# unformatted until then, and the runner never pushes. Every crate is edition 2021, which
+# rustfmt can't read from Cargo.toml when handed files.
+staged_rust=$(git diff --cached --name-only --diff-filter=ACMR -- '*.rs')
+if [ -n "$staged_rust" ] && command -v rustfmt >/dev/null 2>&1; then
+  # Paths hold no spaces, so word splitting is safe here, as in pre-push.
+  # shellcheck disable=SC2086
+  rustfmt --check --edition 2021 $staged_rust || {
+    echo "Staged Rust files aren't formatted. Run cargo fmt --all, stage the result, and commit again."
+    exit 1
+  }
+fi
+
 pnpm verify
 SOURCE_AUDIT_STAGED=1 pnpm audit:source
