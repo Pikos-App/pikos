@@ -41,25 +41,24 @@ const log = createLogger("useImport");
 import type { ImportBatchItem } from "../types";
 
 /**
- * Inserts an empty paragraph for each blank line beyond the one that separates two top-level
- * blocks, as standard Markdown reads them. Obsidian's reading, where every blank line
- * is an empty line, gave ordinary Markdown from an agent a gap between every two paragraphs.
+ * Inserts `extraBlankLines[i]` empty paragraphs after the `i`th top-level block: each blank line
+ * beyond the one that separates two blocks, as standard Markdown reads them. Obsidian's reading,
+ * where every blank line is an empty line, gave ordinary Markdown from an agent a gap between
+ * every two paragraphs.
  */
-export function insertBlankLineParagraphs(md: string, json: JSONContent): JSONContent {
+export function insertBlankLineParagraphs(
+  json: JSONContent,
+  extraBlankLines: number[]
+): JSONContent {
   if (!json.content || json.content.length < 2) return json;
-
-  const separators: number[] = [];
-  for (const m of md.matchAll(/\n{2,}/g)) {
-    // \n\n separates, \n\n\n adds one empty line, and so on.
-    separators.push(m[0].length - 2);
-  }
 
   const newContent: JSONContent[] = [];
   for (let i = 0; i < json.content.length; i++) {
     newContent.push(json.content[i]!);
 
-    if (i < json.content.length - 1) {
-      const blankLines = separators[i] ?? 0;
+    const isLastBlock = i === json.content.length - 1;
+    if (!isLastBlock) {
+      const blankLines = extraBlankLines[i] ?? 0;
       for (let j = 0; j < blankLines; j++) {
         newContent.push({ type: "paragraph" });
       }
@@ -67,6 +66,44 @@ export function insertBlankLineParagraphs(md: string, json: JSONContent): JSONCo
   }
 
   return { ...json, content: newContent };
+}
+
+interface BlockToken {
+  level: number;
+  map: [number, number] | null;
+  nesting: number;
+}
+
+interface MarkdownParserStorage {
+  markdown: { parser: { md: { parse: (src: string, env: object) => BlockToken[] } } };
+}
+
+/**
+ * The blank lines past the first between each two top-level blocks of `md`, in order. Read from
+ * markdown-it's source map, so a blank line inside a list, a quote or a code block stays the
+ * block's own rather than being spent on a later gap.
+ */
+function extraBlankLinesBetweenBlocks(editor: Editor, md: string): number[] {
+  const { parser } = (editor.storage as unknown as MarkdownParserStorage).markdown;
+  const tokens = parser.md.parse(md, {});
+  // markdown-it's line endings, so its line numbers index this.
+  const lines = md.split(/\r\n?|\n/);
+
+  const blocks = tokens.flatMap((t) => {
+    const isTopLevelBlock = t.level === 0 && t.nesting !== -1 && t.map !== null;
+    return isTopLevelBlock ? [t.map!] : [];
+  });
+
+  // markdown-it ends a list past the blank lines that follow it, so a block ends at its last line
+  // with text.
+  const ends = blocks.map(([start, end]) => {
+    let last = end;
+    while (last > start && lines[last - 1]!.trim() === "") last--;
+
+    return last;
+  });
+
+  return blocks.slice(1).map(([start], i) => Math.max(0, start - ends[i]! - 1));
 }
 
 let cachedConvert: ((md: string) => string) | null = null;
@@ -96,7 +133,10 @@ export function convertMarkdownToTiptap(md: string): string {
   }
 
   sharedEditor.commands.setContent(md);
-  const withBlankLines = insertBlankLineParagraphs(md, sharedEditor.getJSON());
+  const withBlankLines = insertBlankLineParagraphs(
+    sharedEditor.getJSON(),
+    extraBlankLinesBetweenBlocks(sharedEditor, md)
+  );
 
   // Normalise through the editor a second time: insertBlankLineParagraphs builds attribute-less
   // paragraph nodes, and re-running setContent lets ProseMirror apply the defaults. Done here rather
