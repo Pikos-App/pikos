@@ -263,9 +263,7 @@ struct CalendarScreen: View {
         let dropped = CalendarGeometry.dropSchedule(
             day: day, minute: minute, previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
         Task {
-            await store.schedule(
-                pageId: page.id, title: page.title, start: dropped.start, end: dropped.end,
-                previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
+            await store.move(page, to: dropped.start, end: dropped.end)
         }
     }
 
@@ -273,9 +271,8 @@ struct CalendarScreen: View {
         let dropped = CalendarGeometry.dropAllDay(
             day: day, previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
         Task {
-            await store.schedule(
-                pageId: page.id, title: page.title, start: dropped.start, end: dropped.end,
-                previousStart: page.scheduledStart, previousEnd: page.scheduledEnd,
+            await store.move(
+                page, to: dropped.start, end: dropped.end,
                 saying: DayLabel.relative(day, today: DayLabel.today()))
         }
     }

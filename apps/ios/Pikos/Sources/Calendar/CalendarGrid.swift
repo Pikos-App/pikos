@@ -37,6 +37,7 @@ struct CalendarGrid: View {
     @Environment(Route.self) private var route
     @Environment(\.shellLayout) private var shellLayout
     @Environment(SettingsStore.self) private var settings
+    @Environment(WorkspaceStore.self) private var store
 
     /// A percentage rather than the height itself, because `@ScaledMetric` takes its base from a
     /// literal and the base is a setting.
@@ -569,10 +570,10 @@ struct CalendarGrid: View {
         .allowsHitTesting(false)
     }
 
-    /// A one-off page can be carried to another hour; a repeating one moves through its menu, and a
+    /// Any block can be carried to another hour, a repeating one taking just its own date; a
     /// calendar's page belongs to the calendar.
     private func canLift(_ entry: CalendarEntry) -> Bool {
-        !entry.isRecurring && !entry.scheduleLocked && !entry.isVirtual
+        !entry.scheduleLocked
     }
 
     /// A press held on empty grid drops a quarter-hour block there, and the finger then draws it
@@ -631,9 +632,8 @@ struct CalendarGrid: View {
     // MARK: - What can be done to one block
 
     /// A one-off block is its page, so it gets the list's whole menu. A repeating block is one
-    /// occurrence of many, so its verbs are about this one — and it has no delete, because
-    /// deleting a Tuesday of a series means deleting the series, which is how a year of a habit is
-    /// lost. Skip is what is wanted there, and it undoes.
+    /// occurrence of many, so its verbs are about this one, and its Delete asks this date or all
+    /// of them, as the list's does.
     @ViewBuilder
     private func occurrenceMenu(_ entry: CalendarEntry) -> some View {
         Button {
@@ -672,6 +672,14 @@ struct CalendarGrid: View {
                     Label("Skip this one", systemImage: "calendar.badge.minus")
                 }
             }
+            if !entry.scheduleLocked {
+                Divider()
+                Button(role: .destructive) {
+                    actions.delete(PageFacts(entry), in: store)
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+            }
         } else {
             PageActionsMenu(page: PageFacts(entry), state: $actions)
         }
@@ -690,6 +698,9 @@ struct CalendarGrid: View {
                 }
                 Button("Skip this one") { onSkip(entry) }
             }
+            if !entry.scheduleLocked {
+                Button("Delete") { actions.delete(PageFacts(entry), in: store) }
+            }
         } else {
             Button(entry.status == "done" ? "Reopen" : "Complete") { onToggleDone(entry) }
         }
@@ -705,9 +716,10 @@ struct CalendarGrid: View {
         entry.isSyncedOrigin || !entry.isVirtual
     }
 
-    /// Only a projection can be re-timed on its own, and never on an active mirror.
+    /// Any date of a series can be re-timed on its own, the head's included, but never on an
+    /// active mirror.
     private func canMove(_ entry: CalendarEntry) -> Bool {
-        entry.isVirtual && entry.ruleId != nil && !entry.scheduleLocked
+        !entry.scheduleLocked
     }
 
     private func accessibleLabel(_ entry: CalendarEntry, block: TimedBlock) -> String {

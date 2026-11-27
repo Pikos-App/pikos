@@ -284,21 +284,19 @@ struct PageListScreen: View {
         // here, takes no full swipe.
         .swipeActions(edge: .trailing, allowsFullSwipe: !page.scheduleLocked) {
             if !page.scheduleLocked {
-                if !page.isRecurring {
-                    let day = Self.swipeDay(for: page.scheduledStart)
-                    Button {
-                        Task { await store.send(facts, to: day) }
-                    } label: {
-                        Label(day.label, systemImage: day.systemImage)
-                    }
-                    .tint(.interactiveFill)
-                    Button {
-                        actions.sheet = .schedule(facts)
-                    } label: {
-                        Label("When", systemImage: "calendar")
-                    }
-                    .tint(.interactiveFillNeutral)
+                let day = Self.swipeDay(for: page.scheduledStart)
+                Button {
+                    Task { await store.send(facts, to: day) }
+                } label: {
+                    Label(day.label, systemImage: day.systemImage)
                 }
+                .tint(.interactiveFill)
+                Button {
+                    actions.sheet = .schedule(facts)
+                } label: {
+                    Label("When", systemImage: "calendar")
+                }
+                .tint(.interactiveFillNeutral)
                 Button {
                     actions.sheet = .folder(facts)
                 } label: {
@@ -313,12 +311,7 @@ struct PageListScreen: View {
             }
         }
         .contextMenu { PageActionsMenu(page: facts, state: $actions) }
-        .modifier(SchedulableRow(page: facts, isEnabled: !isSelecting && canDragToSchedule(page)))
-    }
-
-    /// A repeating page's date belongs to its rule and a calendar's page to the calendar.
-    private func canDragToSchedule(_ page: PageSummary) -> Bool {
-        !page.isRecurring && !page.scheduleLocked
+        .modifier(SchedulableRow(page: facts, isEnabled: !isSelecting && facts.canSendToDay))
     }
 
     private func sectionHeader(_ title: String, section: WorkspaceStore.Section) -> some View {

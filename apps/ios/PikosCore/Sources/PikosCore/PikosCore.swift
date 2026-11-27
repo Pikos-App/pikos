@@ -1411,6 +1411,16 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func moveOverdueToToday() async throws  -> OverdueMoveResult
     
     /**
+     * Move one date of a repeating page, leaving the rest of the series where it is.
+     *
+     * `move_occurrence` keyed by the page, because the date most often moved is the head's
+     * own, whose block is a real row and carries no rule id. Moving the head's date this way
+     * takes it out of the series like any other date, so the head goes on from the series'
+     * next date rather than snapping the whole series to the day picked.
+     */
+    func movePageDate(pageId: String, originalDate: String, scheduledStart: String, scheduledEnd: String?, timezone: String) async throws 
+    
+    /**
      * Move `ids`, in that order, to land after `after` and before `before` in their folder's
      * manual order, rewriting no other page. None for `after` is the top, for `before` the
      * bottom. A neighbour that has moved since is a conflict, and the caller re-reads.
@@ -3167,6 +3177,30 @@ open func moveOverdueToToday()async throws  -> OverdueMoveResult  {
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypeOverdueMoveResult_lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Move one date of a repeating page, leaving the rest of the series where it is.
+     *
+     * `move_occurrence` keyed by the page, because the date most often moved is the head's
+     * own, whose block is a real row and carries no rule id. Moving the head's date this way
+     * takes it out of the series like any other date, so the head goes on from the series'
+     * next date rather than snapping the whole series to the day picked.
+     */
+open func movePageDate(pageId: String, originalDate: String, scheduledStart: String, scheduledEnd: String?, timezone: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_move_page_date(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterString.lower(originalDate),FfiConverterString.lower(scheduledStart),FfiConverterOptionString.lower(scheduledEnd),FfiConverterString.lower(timezone)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -11852,6 +11886,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_move_overdue_to_today() != 5053) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_move_page_date() != 45651) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_move_pages() != 15170) {

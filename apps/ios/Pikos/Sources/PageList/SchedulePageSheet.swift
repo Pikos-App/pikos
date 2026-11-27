@@ -281,14 +281,7 @@ struct SchedulePageSheet: View {
             await store.schedulePages(pages, to: chosen.map { String($0.start.prefix(10)) })
         case .page(let page):
             if let chosen {
-                if page.isRecurring {
-                    await store.setSchedule(pageId: page.id, start: chosen.start, end: chosen.end)
-                } else {
-                    await store.schedule(
-                        pageId: page.id, title: page.title, start: chosen.start, end: chosen.end,
-                        previousStart: page.scheduledStart, previousEnd: page.scheduledEnd,
-                        saying: spoken(chosen.start))
-                }
+                await store.move(page, to: chosen.start, end: chosen.end, saying: spoken(chosen.start))
             } else if page.scheduledStart != nil {
                 await store.clearDate(pageId: page.id)
             }

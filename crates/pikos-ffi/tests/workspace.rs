@@ -3774,6 +3774,55 @@ async fn moving_one_occurrence_detaches_it_and_leaves_the_series_alone() {
     assert_eq!(moved.title, "Standup", "it keeps what it was");
 }
 
+#[tokio::test]
+async fn moving_the_heads_own_date_moves_that_date_alone() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let series = ws.create_page(new_page("Standup")).await.unwrap();
+    ws.set_recurrence(
+        series.id.clone(),
+        "FREQ=WEEKLY;BYDAY=MO".to_string(),
+        "2026-03-02T09:00:00".to_string(),
+        None,
+        "UTC".to_string(),
+    )
+    .await
+    .unwrap();
+
+    ws.move_page_date(
+        series.id.clone(),
+        "2026-03-02".to_string(),
+        "2026-03-04T10:00:00".to_string(),
+        None,
+        "UTC".to_string(),
+    )
+    .await
+    .unwrap();
+
+    let head = ws.get_page(series.id.clone()).await.unwrap();
+    assert_eq!(
+        head.scheduled_start.as_deref(),
+        Some("2026-03-09T09:00:00"),
+        "the series goes on from its next Monday, not snapped to the day picked"
+    );
+    let week = ws
+        .calendar_range("2026-03-02".to_string(), "2026-03-08".to_string())
+        .await
+        .unwrap();
+    assert!(
+        !week
+            .iter()
+            .any(|e| e.scheduled_start.starts_with("2026-03-02")),
+        "the Monday it left is empty"
+    );
+    let moved = week
+        .iter()
+        .find(|e| e.scheduled_start == "2026-03-04T10:00:00")
+        .expect("and the date is drawn where it went");
+    assert_ne!(moved.page_id, series.id);
+    assert!(!moved.is_recurring);
+}
+
 /// A calendar's times are the calendar's.
 #[tokio::test]
 async fn an_occurrence_of_a_live_mirror_cannot_be_moved() {

@@ -326,9 +326,7 @@ struct DayPeek: View {
             previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
         dropCount += 1
         Task {
-            await store.schedule(
-                pageId: page.id, title: page.title, start: dropped.start, end: dropped.end,
-                previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
+            await store.move(page, to: dropped.start, end: dropped.end)
         }
     }
 
@@ -338,9 +336,8 @@ struct DayPeek: View {
             day: today, previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
         dropCount += 1
         Task {
-            await store.schedule(
-                pageId: page.id, title: page.title, start: dropped.start, end: dropped.end,
-                previousStart: page.scheduledStart, previousEnd: page.scheduledEnd,
+            await store.move(
+                page, to: dropped.start, end: dropped.end,
                 saying: DayLabel.relative(today, today: DayLabel.today()))
         }
     }

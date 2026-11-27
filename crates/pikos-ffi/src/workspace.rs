@@ -1634,6 +1634,37 @@ impl Workspace {
         Ok(())
     }
 
+    /// Move one date of a repeating page, leaving the rest of the series where it is.
+    ///
+    /// `move_occurrence` keyed by the page, because the date most often moved is the head's
+    /// own, whose block is a real row and carries no rule id. Moving the head's date this way
+    /// takes it out of the series like any other date, so the head goes on from the series'
+    /// next date rather than snapping the whole series to the day picked.
+    pub async fn move_page_date(
+        &self,
+        page_id: String,
+        original_date: String,
+        scheduled_start: String,
+        scheduled_end: Option<String>,
+        timezone: String,
+    ) -> Result<(), WorkspaceError> {
+        let rule = pikos_db::get_recurrence_rule_impl(&self.pool, &page_id)
+            .await?
+            .ok_or_else(|| WorkspaceError::NotFound {
+                entity: "repeat rule of page".to_string(),
+                id: page_id.clone(),
+            })?;
+
+        self.move_occurrence(
+            rule.id,
+            original_date,
+            scheduled_start,
+            scheduled_end,
+            timezone,
+        )
+        .await
+    }
+
     /// The earlier occurrences of a series that are still open, oldest first.
     ///
     /// The question behind the scope prompt: acting on one occurrence of a

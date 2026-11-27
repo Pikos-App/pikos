@@ -262,8 +262,7 @@ private enum PageDropTarget {
     /// Sent to today as the swipe's Today sends it, keeping its time and length.
     case today
 
-    /// A page already there, one a calendar owns, or a repeating page sent to a day, whose date
-    /// belongs to its rule, has nowhere to go.
+    /// A page already there, or one a calendar owns, has nowhere to go.
     func accepts(_ page: PageFacts) -> Bool {
         guard !page.scheduleLocked else { return false }
 
@@ -271,7 +270,7 @@ private enum PageDropTarget {
         case .folder(let folderId):
             return page.folderId != folderId
         case .today:
-            return !page.isRecurring
+            return true
         }
     }
 }

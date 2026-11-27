@@ -18,6 +18,9 @@ struct PageFacts: Identifiable, Hashable {
     let scheduledEnd: String?
     let isRecurring: Bool
     let scheduleLocked: Bool
+    /// The rule's date this page stands for, which a repeating page's move or delete of one
+    /// date is keyed by: the head's own day, or a projected block's original date.
+    let occurrenceDate: String?
 
     init(_ page: PageSummary) {
         id = page.id
@@ -30,6 +33,7 @@ struct PageFacts: Identifiable, Hashable {
         scheduledEnd = page.scheduledEnd
         isRecurring = page.isRecurring
         scheduleLocked = page.scheduleLocked
+        occurrenceDate = page.scheduledStart.map { String($0.prefix(10)) }
     }
 
     init(_ page: Page) {
@@ -43,10 +47,11 @@ struct PageFacts: Identifiable, Hashable {
         scheduledEnd = page.scheduledEnd
         isRecurring = page.isRecurring
         scheduleLocked = page.scheduleLocked
+        occurrenceDate = page.scheduledStart.map { String($0.prefix(10)) }
     }
 
     /// From a calendar block. The dates are the block's own, so a projected occurrence's rather
-    /// than the head's, which is right for the menu since a repeating page gets no schedule sheet.
+    /// than the head's: a move or delete from the block is of that one date.
     init(_ entry: CalendarEntry) {
         id = entry.pageId
         title = entry.title
@@ -58,6 +63,7 @@ struct PageFacts: Identifiable, Hashable {
         scheduledEnd = entry.scheduledEnd
         isRecurring = entry.isRecurring
         scheduleLocked = entry.scheduleLocked
+        occurrenceDate = entry.originalDate ?? String(entry.scheduledStart.prefix(10))
     }
 
     init(_ hit: SearchHit) {
@@ -71,12 +77,14 @@ struct PageFacts: Identifiable, Hashable {
         scheduledEnd = hit.scheduledEnd
         isRecurring = hit.isRecurring
         scheduleLocked = hit.scheduleLocked
+        occurrenceDate = hit.scheduledStart.map { String($0.prefix(10)) }
     }
 
     var isDone: Bool { status == "done" }
 
-    /// A repeating page's date belongs to its rule, so it is sent to a day only through the sheet.
-    var canSendToDay: Bool { !scheduleLocked && !isRecurring }
+    /// A repeating page is sent to a day one date at a time; a calendar's page belongs to the
+    /// calendar.
+    var canSendToDay: Bool { !scheduleLocked }
 }
 
 /// What a page menu has asked the screen to show.
@@ -118,9 +126,9 @@ struct PageActionState {
 
     init() {}
 
-    /// Delete from the hold menu and from a row's swipe. A series goes with every date it has
-    /// left, so it asks first. A calendar's series doesn't: its dates are upstream's, and there is
-    /// no one date to skip here.
+    /// Delete from the hold menu, a row's swipe and a calendar block. A series goes with every
+    /// date it has left, so it asks first. A calendar's series doesn't: its dates are upstream's,
+    /// and there is no one date to delete here.
     @MainActor
     mutating func delete(_ page: PageFacts, in store: WorkspaceStore, afterDelete: @escaping () -> Void = {}) {
         let asksAboutSeries = page.isRecurring && !page.scheduleLocked
@@ -415,13 +423,12 @@ private struct PageActionSheets: ViewModifier {
                 case .folder(let page): FolderPickerSheet(page: page)
                 }
             }
-            // Calendar's question: this date is a skip, which undoes, and all of them is the delete.
             .confirmationDialog(
                 deletionTitle, isPresented: $state.isAskingAboutSeries, titleVisibility: .visible,
                 presenting: state.deletingSeries
             ) { deletion in
-                Button("Skip This Date") {
-                    Task { await store.skipCurrentDate(of: deletion.page) }
+                Button("Delete This Date", role: .destructive) {
+                    Task { await store.deleteDate(of: deletion.page) }
                 }
                 Button("Delete All Dates", role: .destructive) {
                     Task {
@@ -431,7 +438,7 @@ private struct PageActionSheets: ViewModifier {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
-                Text("It repeats. Skip just this date, or delete it and every date it has left.")
+                Text("It repeats. Delete just this date, or every date it has left.")
             }
             // An alert rather than an inline edit: an editable row competes with the tap that
             // opens the page, and a phone has no hover to disambiguate.

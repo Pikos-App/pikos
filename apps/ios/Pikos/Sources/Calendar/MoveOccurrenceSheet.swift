@@ -2,10 +2,10 @@ import PikosCore
 import PikosSupport
 import SwiftUI
 
-/// Move one occurrence of a series, leaving the rest where it is.
+/// Move one date of a series, the head's own included, leaving the rest where it is.
 ///
 /// Narrower than `SchedulePageSheet`: there is no "no date", since an occurrence is a date
-/// (Skip is for dropping one), and no all-day or timed choice, since the occurrence inherits
+/// (Delete this date is for dropping one), and no all-day or timed choice, since the occurrence inherits
 /// its shape from the rule and the reconciler matches occurrences by that value.
 struct MoveOccurrenceSheet: View {
     let entry: CalendarEntry
@@ -85,7 +85,7 @@ struct MoveOccurrenceSheet: View {
             guard !isMoved, moveTarget.start != entry.scheduledStart else { return }
             isMoved = true
             let target = moveTarget
-            Task { _ = await store.moveOccurrence(entry, to: target.start, end: target.end) }
+            Task { await store.moveDate(of: PageFacts(entry), to: target.start, end: target.end) }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -105,7 +105,7 @@ struct MoveOccurrenceSheet: View {
         isMoved = true
         let target = moveTarget
         dismiss()
-        Task { _ = await store.moveOccurrence(entry, to: target.start, end: target.end) }
+        Task { await store.moveDate(of: PageFacts(entry), to: target.start, end: target.end) }
     }
 
     /// Said before the move: a native occurrence leaves the series and becomes its own page, an

@@ -1179,28 +1179,32 @@ public final class WorkspaceStore {
     public func setSchedule(pageId: String, start: String, end: String?) async {
         guard let workspace else { return }
         do {
-            let page = try await workspace.setPageSchedule(
+            _ = try await workspace.setPageSchedule(
                 pageId: pageId, scheduledStart: start, scheduledEnd: end)
             await refresh()
-            // A repeating page lands on the nearest day its rule yields, which may not be the day picked.
-            if page.isRecurring, let landed = page.scheduledStart, landed.prefix(10) != start.prefix(10),
-                let day = StorageTimestamp.wallClock(landed)
-            {
-                notice = Notice(
-                    String(localized: "Moved to \(day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())), the nearest day it repeats on"))
-            }
         } catch {
             fail("change the date", error, id: pageId)
         }
     }
 
-    /// Send a page to one of the When days, keeping its time and length, with the old date offered back.
+    /// Send a page to one of the When days, keeping its time and length.
     func send(_ page: PageFacts, to choice: WhenChoice) async {
         let moved = ScheduleShift.move(
             start: page.scheduledStart, end: page.scheduledEnd, toDay: choice.day())
+        await move(page, to: moved.start, end: moved.end, saying: choice.label)
+    }
+
+    /// Put a page on a new date from any gesture that carries one: a drop, When, the swipe's day.
+    /// A repeating page moves just the date it was carried from.
+    func move(_ page: PageFacts, to start: String, end: String?, saying day: String? = nil) async {
+        if page.isRecurring {
+            await moveDate(of: page, to: start, end: end, saying: day)
+            return
+        }
+
         await schedule(
-            pageId: page.id, title: page.title, start: moved.start, end: moved.end,
-            previousStart: page.scheduledStart, previousEnd: page.scheduledEnd, saying: choice.label)
+            pageId: page.id, title: page.title, start: start, end: end,
+            previousStart: page.scheduledStart, previousEnd: page.scheduledEnd, saying: day)
     }
 
     /// A page dropped on an hour: the schedule moves, and the notice offers the old one back.
@@ -1694,23 +1698,23 @@ public final class WorkspaceStore {
         }
     }
 
-    /// Skip the date a repeating page is on, which moves it to the next one its rule yields: what
-    /// "delete this one" means for a series.
-    func skipCurrentDate(of page: PageFacts) async {
-        guard let workspace, let start = page.scheduledStart else { return }
+    /// Delete one date of a repeating page, the head's own included, as a skip: the series goes
+    /// on from its next date and Undo puts the date back.
+    func deleteDate(of page: PageFacts) async {
+        guard let workspace, let date = page.occurrenceDate else { return }
         let pageId = page.id
         let title = page.title.isEmpty ? String(localized: "Untitled") : page.title
         do {
-            let skipped = try await workspace.skipOccurrences(pageId: pageId, dates: [String(start.prefix(10))])
+            let skipped = try await workspace.skipOccurrences(pageId: pageId, dates: [date])
             await refresh()
             guard !skipped.isEmpty else { return }
             notice = Notice(
-                String(localized: "Skipped \(title)"),
+                String(localized: "Deleted this date of “\(title)”"),
                 action: Notice.Action(title: String(localized: "Undo")) { [weak self] in
                     await self?.unskipOccurrences(pageId: pageId, dates: skipped)
                 })
         } catch {
-            fail("skip this date", error, id: pageId)
+            fail("delete one date of the page", error, id: pageId)
         }
     }
 
@@ -1744,25 +1748,21 @@ public final class WorkspaceStore {
         }
     }
 
-    /// Move one occurrence of a series to a new time. Returns whether it took. Only a projected
-    /// block can be moved this way: a real one is a row and moves through `setSchedule`. The guard
-    /// is here as well as in the menu because a calendar can be a refresh out of date by the time a
-    /// sheet is confirmed. The new wall clock is written in the phone's timezone.
-    @discardableResult
-    public func moveOccurrence(_ entry: CalendarEntry, to start: String, end: String?) async
-        -> Bool
-    {
-        guard let workspace, let ruleId = entry.ruleId, let originalDate = entry.originalDate
-        else { return false }
+    /// Move one date of a repeating page, the head's own included, leaving the rest of the series
+    /// where it is. The new wall clock is written in the phone's timezone. No Undo:
+    /// on a native series the date becomes a page of its own, which putting back would delete.
+    func moveDate(of page: PageFacts, to start: String, end: String?, saying day: String? = nil) async {
+        guard let workspace, let date = page.occurrenceDate else { return }
         do {
-            try await workspace.moveOccurrence(
-                ruleId: ruleId, originalDate: originalDate, scheduledStart: start,
-                scheduledEnd: end, timezone: TimeZone.current.identifier)
+            try await workspace.movePageDate(
+                pageId: page.id, originalDate: date, scheduledStart: start, scheduledEnd: end,
+                timezone: TimeZone.current.identifier)
             await refresh()
-            return true
+            let name = page.title.isEmpty ? String(localized: "Untitled") : page.title
+            let when = day ?? StorageTimestamp.wallClock(start).map { ClockTime.string($0) } ?? start
+            notice = Notice(String(localized: "This date of “\(name)” moved to \(when)"))
         } catch {
-            fail("move the occurrence", error, id: entry.pageId)
-            return false
+            fail("move one date of the page", error, id: page.id)
         }
     }
 

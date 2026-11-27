@@ -588,6 +588,11 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_move_occurrence(uint64_t ptr, Rust
 uint64_t uniffi_pikos_ffi_fn_method_workspace_move_overdue_to_today(uint64_t ptr
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MOVE_PAGE_DATE
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MOVE_PAGE_DATE
+uint64_t uniffi_pikos_ffi_fn_method_workspace_move_page_date(uint64_t ptr, RustBuffer page_id, RustBuffer original_date, RustBuffer scheduled_start, RustBuffer scheduled_end, RustBuffer timezone
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MOVE_PAGES
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MOVE_PAGES
 uint64_t uniffi_pikos_ffi_fn_method_workspace_move_pages(uint64_t ptr, RustBuffer ids, RustBuffer after, RustBuffer before
@@ -1633,6 +1638,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_move_occurrence(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MOVE_OVERDUE_TO_TODAY
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MOVE_OVERDUE_TO_TODAY
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_move_overdue_to_today(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MOVE_PAGE_DATE
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MOVE_PAGE_DATE
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_move_page_date(void
     
 );
 #endif

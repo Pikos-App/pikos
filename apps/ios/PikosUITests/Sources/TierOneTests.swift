@@ -1032,8 +1032,8 @@ final class TierOneTests: PikosUITestCase {
     }
 
     // qa: IOS-17
-    /// Deleting a series asks this date or all of them; skipping one keeps the series.
-    func testDeletingARepeatingPageAsksAndCanSkipJustOneDate() {
+    /// Deleting a series asks this date or all of them; deleting one keeps the series.
+    func testDeletingARepeatingPageAsksAndCanDeleteJustOneDate() {
         showView("Upcoming")
         quickAdd("Standup every day at 9am")
         allowNotificationsIfAsked()
@@ -1044,12 +1044,33 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(delete.waitForExistence(timeout: Self.timeout))
         delete.tap()
 
-        let skip = app.buttons["Skip This Date"].firstMatch
-        XCTAssertTrue(skip.waitForExistence(timeout: 5), "a series asks before it goes")
+        let thisDate = app.buttons["Delete This Date"].firstMatch
+        XCTAssertTrue(thisDate.waitForExistence(timeout: 5), "a series asks before it goes")
         XCTAssertTrue(app.buttons["Delete All Dates"].exists)
-        skip.tap()
-        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5), "the skip offers itself back")
+        thisDate.tap()
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5), "the one date offers itself back")
         XCTAssertTrue(app.collectionViews.staticTexts["Standup"].firstMatch.exists, "and the series is still there")
+    }
+
+    // qa: IOS-86
+    func testARepeatingPageSentToTomorrowMovesJustThatDate() {
+        showView("Upcoming")
+        quickAdd("Standup every day at 9am")
+        allowNotificationsIfAsked()
+        let title = app.collectionViews.staticTexts["Standup"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        title.press(forDuration: 1.0)
+        let tomorrow = app.buttons["Tomorrow"].firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout), "a repeating page can be sent to a day")
+        tomorrow.tap()
+
+        let moved = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "moved to Tomorrow")).firstMatch
+        XCTAssertTrue(moved.waitForExistence(timeout: 5), "the notice says one date moved")
+        let standups = app.collectionViews.staticTexts.matching(identifier: "Standup")
+        let twoRows = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: standups)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [twoRows], timeout: 5), .completed,
+            "the moved date is a page of its own beside the series, which goes on")
     }
 
     func testTheDaySitsUnderEveryListButTheTwoThatAreTheSchedule() {
