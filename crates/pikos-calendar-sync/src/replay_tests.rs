@@ -146,6 +146,37 @@ async fn a_recorded_radicale_calendar_syncs_to_its_three_shapes() {
     assert_eq!(moved, "2026-10-19T11:00:00");
 }
 
+/// Hand-written rather than recorded, so it skips the freshness check: its events are dated
+/// years back and an unbounded series, which no amount of time moves into the window.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn events_from_years_back_stay_out_on_a_first_connect_and_a_catch_up() {
+    let fixture: Fixture =
+        serde_json::from_str(&recording("made-up-old-events")).expect("parse the fixture");
+    let replay = Replay::start(&fixture).await;
+    let pool = pikos_db::test_pool().await;
+    let window = pikos_db::reconciler::backfill_window_start().to_string();
+
+    let (account_id, store) = connect_and_sync(&pool, &replay.url, &["Home"]).await;
+    sync(&pool, &account_id, &store).await;
+
+    assert!(replay.spent(), "the catch-up wasn't asked for");
+    assert_eq!(replay.unanswered(), Vec::<String>::new());
+    let pages: Vec<(String, String)> = sqlx::query_as(
+        "SELECT title, scheduled_start FROM pages WHERE deleted_at IS NULL ORDER BY title",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let [(title, head)] = pages.as_slice() else {
+        panic!("only the running series should have a page: {pages:?}");
+    };
+    assert_eq!(title, "Weekly review");
+    assert!(
+        head[..10] >= *window,
+        "a series begun in 2019 heads at {head}, before the window {window}"
+    );
+}
+
 // qa: SYNC-08:4
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_right_password_resumes_a_flagged_account_on_the_same_row_with_its_pages() {
