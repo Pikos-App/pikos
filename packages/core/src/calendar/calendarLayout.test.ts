@@ -22,8 +22,10 @@ import {
   buildDayBlocks,
   collapseUnderWidth,
   remapBlocksForCollapse,
+  setUnplaceablePageReporter,
   timedPagesByDay,
   timedPagesInRange,
+  warmBlockInstants,
 } from "./calendarLayout";
 import { CALENDAR_DENSITY_STEPS, type CalendarDensity } from "./dayCount";
 
@@ -1351,5 +1353,31 @@ describe("timedPagesByDay", () => {
     expect(timedPagesByDay([midnight], days)).toEqual([[], [midnight], []]);
     expect(timedPagesInRange([midnight], days[1]!, days[2]!)).toEqual([midnight]);
     expect(timedPagesInRange([midnight], days[0]!, days[1]!)).toEqual([]);
+  });
+});
+
+describe("a page whose zone can't be resolved", () => {
+  it("is left off the calendar and reported once, with its id and zone", () => {
+    const reports: Array<{ cause: unknown; pageId: string; zone: string | null }> = [];
+    setUnplaceablePageReporter((pageId, zone, cause) => reports.push({ cause, pageId, zone }));
+    const day = new Date(2026, 2, 15);
+    const unknown = makePage({
+      detachIsReversible: false,
+      id: "unknown-zone",
+      scheduledStart: "2026-03-15T09:00:00",
+      scheduleLocked: true,
+      timezone: "Mars/Olympus_Mons",
+    });
+    const native = makePage({ id: "native", scheduledStart: "2026-03-15T10:00:00" });
+
+    const blocks = buildDayBlocks([unknown, native], day);
+    timedPagesByDay([unknown, native], [day]);
+    warmBlockInstants([unknown]);
+
+    expect(blocks.map((b) => b.page.id)).toEqual(["native"]);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ pageId: "unknown-zone", zone: "Mars/Olympus_Mons" });
+    expect(reports[0]!.cause).toBeInstanceOf(RangeError);
+    setUnplaceablePageReporter(() => {});
   });
 });

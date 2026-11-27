@@ -303,8 +303,8 @@ export function timedPagesInRange(
       const start = resolveBlockInstant(page, page.scheduledStart);
       const end = page.scheduledEnd ? resolveBlockInstant(page, page.scheduledEnd) : start;
       return inSpan(start, end, rangeStart, rangeEnd);
-      // eslint-disable-next-line pikos/no-silent-catch -- core has no logger, so a page whose zone can't be resolved is left off the calendar; surfacing it is a follow-up
-    } catch {
+    } catch (error) {
+      noteUnplaceable(page, error);
       return false;
     }
   });
@@ -334,8 +334,8 @@ export function timedPagesByDay(pages: PageSummary[], days: Date[]): PageSummary
     try {
       start = resolveBlockInstant(page, page.scheduledStart);
       end = page.scheduledEnd ? resolveBlockInstant(page, page.scheduledEnd) : start;
-      // eslint-disable-next-line pikos/no-silent-catch -- core has no logger, so a page whose zone can't be resolved is left off the calendar; surfacing it is a follow-up
-    } catch {
+    } catch (error) {
+      noteUnplaceable(page, error);
       continue;
     }
     bounds.forEach((day, i) => {
@@ -354,9 +354,8 @@ export function warmBlockInstants(pages: PageSummary[]): void {
     try {
       resolveBlockInstant(page, page.scheduledStart);
       if (page.scheduledEnd) resolveBlockInstant(page, page.scheduledEnd);
-      // eslint-disable-next-line pikos/no-silent-catch -- core has no logger, so a page whose zone can't be resolved is left off the calendar; surfacing it is a follow-up
-    } catch {
-      // Layout skips a page it can't place; so does this.
+    } catch (error) {
+      noteUnplaceable(page, error);
     }
   }
 }
@@ -602,6 +601,28 @@ function checkZone(): void {
   if (zone === instantsZone) return;
   instants = new WeakMap();
   instantsZone = zone;
+}
+
+/** Told about a page the calendar leaves off because its zone can't be resolved. Core has no
+ *  logger, so the app registers one at startup and the page's id reaches its log. */
+export type UnplaceablePageReporter = (pageId: string, zone: string | null, cause: unknown) => void;
+
+let reportUnplaceable: UnplaceablePageReporter = () => {};
+
+/** Pages already reported, by object for the same reason as `instants`: every layout pass skips
+ *  the page again, and one line per page is the useful trace. */
+let reported = new WeakSet<PageSummary>();
+
+export function setUnplaceablePageReporter(report: UnplaceablePageReporter): void {
+  reportUnplaceable = report;
+  reported = new WeakSet();
+}
+
+function noteUnplaceable(page: PageSummary, cause: unknown): void {
+  if (reported.has(page)) return;
+
+  reported.add(page);
+  reportUnplaceable(page.id, page.timezone ?? null, cause);
 }
 
 /**

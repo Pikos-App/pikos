@@ -1,15 +1,20 @@
 import "./app.css";
 
+import { setUnplaceablePageReporter } from "@pikos/core";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import App from "./App";
 import { loadMockStorage } from "./shared/adapters/mockStorageChunk";
 import { STORAGE_BACKEND } from "./shared/constants/testMode";
-import { installGlobalErrorHandlers } from "./shared/logger";
+import { createLogger, installGlobalErrorHandlers } from "./shared/logger";
 import { followReducedMotion } from "./shared/reducedMotion";
 
 installGlobalErrorHandlers();
+const calendarLog = createLogger("calendar");
+setUnplaceablePageReporter((pageId, zone, cause) =>
+  calendarLog.warn(`calendar_page_unplaceable page=${pageId} zone=${zone ?? "none"}`, cause)
+);
 followReducedMotion();
 
 // Radix ContextMenu preventDefault()s events it handles, so custom menus still work; this only

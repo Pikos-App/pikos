@@ -71,7 +71,9 @@ const PASS_GRACE_MS = 60 * 1000;
 
 export interface AccountNotSyncing {
   account: AccountWithCalendars;
-  reason: "reconnectNeeded" | "unreachable";
+  /** `failing` is a provider that answered but whose answer sync couldn't use, like a server
+   *  error or a calendar gone from the account; `unreachable` is no answer at all. */
+  reason: "failing" | "reconnectNeeded" | "unreachable";
   /** The oldest last sync among its enabled calendars, when one ever synced. */
   lastSyncedAt: string | null;
 }
@@ -83,11 +85,14 @@ export interface AccountNotSyncing {
  * `lastPassAt` is when the latest pass ended, read with `accounts`: only a pass shows a calendar
  * is unreachable, since after the Mac sleeps every last sync is hours old until the first pass
  * after waking. An account with no enabled calendar shows no events, so has nothing to warn about.
+ * `failedAccountIds` are the accounts that latest pass reported a failure for, which tells a
+ * failing account from an unreachable one; it doesn't change when an account is shown.
  */
 export function accountsNotSyncing(
   accounts: readonly AccountWithCalendars[],
   lastPassAt: Date | null,
-  now: Date = new Date()
+  now: Date = new Date(),
+  failedAccountIds: ReadonlySet<string> = new Set()
 ): AccountNotSyncing[] {
   const out: AccountNotSyncing[] = [];
   for (const account of accounts) {
@@ -104,7 +109,10 @@ export function accountsNotSyncing(
       const at = new Date(c.lastSyncedAt).getTime();
       return at < lastPassAt.getTime() - PASS_GRACE_MS && now.getTime() - at > NOT_SYNCING_AFTER_MS;
     });
-    if (missed) out.push({ account, lastSyncedAt: oldest, reason: "unreachable" });
+    if (!missed) continue;
+
+    const reason = failedAccountIds.has(account.id) ? "failing" : "unreachable";
+    out.push({ account, lastSyncedAt: oldest, reason });
   }
   return out;
 }

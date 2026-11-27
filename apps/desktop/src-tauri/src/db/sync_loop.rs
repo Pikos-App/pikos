@@ -26,6 +26,28 @@ pub(crate) const SYNC_APPLIED_EVENT: &str = "calendar-sync:applied";
 /// from the applied event, whose `changed` gate exists to stop a reload on every poll.
 const SYNC_PASS_EVENT: &str = "calendar-sync:pass";
 
+/// The pass event's payload. An offline calendar is an outcome rather than a failure, so an
+/// account named here answered with something sync couldn't use, which the not-syncing banner
+/// says apart from not reaching it at all.
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PassSummary<'a> {
+    failed_account_ids: Vec<&'a str>,
+}
+
+impl<'a> PassSummary<'a> {
+    fn of(report: &'a PassReport) -> Self {
+        let mut failed_account_ids: Vec<&str> = report
+            .errors
+            .iter()
+            .map(|f| f.account_id.as_str())
+            .collect();
+        failed_account_ids.sort_unstable();
+        failed_account_ids.dedup();
+        Self { failed_account_ids }
+    }
+}
+
 pub struct SyncTriggerSender(mpsc::Sender<SyncTrigger>);
 
 impl SyncTriggerSender {
@@ -106,7 +128,7 @@ pub async fn run(app: AppHandle, rx: mpsc::Receiver<SyncTrigger>) {
                 log::info!("calendar_sync_applied_changes");
                 let _ = app.emit(SYNC_APPLIED_EVENT, ());
             }
-            let _ = app.emit(SYNC_PASS_EVENT, ());
+            let _ = app.emit(SYNC_PASS_EVENT, PassSummary::of(report));
         },
     )
     .await;

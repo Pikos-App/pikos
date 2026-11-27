@@ -35,9 +35,16 @@ function actionError(action: string, e: unknown, verb: string): string {
   return calendarErrorMessage(e, verb);
 }
 
+/** The background pass's event payload, from the desktop's sync loop. */
+interface PassSummary {
+  failedAccountIds: string[];
+}
+
 export interface CalendarSyncState {
   accounts: AccountWithCalendars[];
   lastPassAt: Date | null;
+  /** The accounts the latest background pass reported a failure for. */
+  failedAccountIds: ReadonlySet<string>;
   results: ResultMap;
   loading: boolean;
   busyAccountId: string | null;
@@ -59,6 +66,7 @@ export function useCalendarSync(): CalendarSyncState {
   const { patchFolderColor } = usePages();
   const [accounts, setAccounts] = useState<AccountWithCalendars[]>([]);
   const [lastPassAt, setLastPassAt] = useState<Date | null>(null);
+  const [failedAccountIds, setFailedAccountIds] = useState<ReadonlySet<string>>(new Set());
   const [results, setResults] = useState<ResultMap>({});
   const [loading, setLoading] = useState(true);
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
@@ -101,12 +109,13 @@ export function useCalendarSync(): CalendarSyncState {
 
   // Set together, so nothing reads a new pass time against the accounts from before
   // it: after a sleep that would make every calendar look missed until the read lands.
-  async function refreshAfterPass() {
+  async function refreshAfterPass(pass: PassSummary) {
     if (!storage) return;
     const at = new Date();
     const next = await storage.getSyncStatus();
     setAccounts(next);
     setLastPassAt(at);
+    setFailedAccountIds(new Set(pass.failedAccountIds));
   }
 
   // The dot and "synced N ago" read `lastSyncedAt`, which the backfill stamps after this hook's own
@@ -118,8 +127,8 @@ export function useCalendarSync(): CalendarSyncState {
   useEffect(() => {
     let unlisten: (() => void) | null = null;
     let cancelled = false;
-    listen("calendar-sync:pass", () => {
-      refreshRef.current().catch((e: unknown) => {
+    listen<PassSummary>("calendar-sync:pass", (event) => {
+      refreshRef.current(event.payload).catch((e: unknown) => {
         log.warn("reading the sync accounts after a pass failed", e);
       });
     })
@@ -277,6 +286,7 @@ export function useCalendarSync(): CalendarSyncState {
     connectGoogle,
     disconnect,
     error,
+    failedAccountIds,
     googleAvailable,
     lastPassAt,
     loading,

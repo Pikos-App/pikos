@@ -1,9 +1,10 @@
 import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const passHandlers: Array<() => void> = [];
+type PassHandler = (event: { payload: { failedAccountIds: string[] } }) => void;
+const passHandlers: PassHandler[] = [];
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: (event: string, handler: () => void) => {
+  listen: (event: string, handler: PassHandler) => {
     if (event === "calendar-sync:pass") passHandlers.push(handler);
     return Promise.resolve(() => {});
   },
@@ -115,10 +116,25 @@ describe("useCalendarSync", () => {
 
     await act(async () => {
       await hook.result.current.storage!.resyncSyncAccount(account.id);
-      passHandlers.forEach((h) => h());
+      passHandlers.forEach((h) => h({ payload: { failedAccountIds: [] } }));
     });
 
     await waitFor(() => expect(shown().lastSyncedAt).not.toBeNull());
+  });
+
+  it("keeps the accounts the latest background pass reported failing, and only those", async () => {
+    const hook = setup();
+    await ready(hook);
+
+    act(() => {
+      passHandlers.forEach((h) => h({ payload: { failedAccountIds: ["a"] } }));
+    });
+    await waitFor(() => expect([...hook.result.current.failedAccountIds]).toEqual(["a"]));
+
+    act(() => {
+      passHandlers.forEach((h) => h({ payload: { failedAccountIds: [] } }));
+    });
+    await waitFor(() => expect(hook.result.current.failedAccountIds.size).toBe(0));
   });
 
   it("recolorCalendar changes the colour without flipping enabled", async () => {

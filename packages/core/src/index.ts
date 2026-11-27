@@ -88,8 +88,14 @@ export {
   timedPagesInRange,
   collapseUnderWidth,
   remapBlocksForCollapse,
+  setUnplaceablePageReporter,
 } from "./calendar/calendarLayout";
-export type { CalendarBlock, OverflowPill, RemappedBlocks } from "./calendar/calendarLayout";
+export type {
+  CalendarBlock,
+  OverflowPill,
+  RemappedBlocks,
+  UnplaceablePageReporter,
+} from "./calendar/calendarLayout";
 export { formatMultiDayTimeRange, formatTimeRange } from "./calendar/calendarTimeFormat";
 export {
   CALENDAR_DENSITY_STEPS,

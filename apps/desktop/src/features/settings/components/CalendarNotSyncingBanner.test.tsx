@@ -39,6 +39,7 @@ function given(state: Partial<CalendarSyncState>) {
   sync.state = {
     accounts: [],
     busyAccountId: null,
+    failedAccountIds: new Set(),
     lastPassAt: null,
     reconnect: vi.fn(),
     reconnectGoogle: vi.fn(),
@@ -76,7 +77,7 @@ describe("CalendarNotSyncingBanner", () => {
     expect(screen.getByRole("dialog", { name: "Reconnect me@work.example" })).toBeInTheDocument();
   });
 
-  // qa: SYNC-38:3
+  // qa: SYNC-38:5
   it("says a calendar can't be reached once a pass missed it for an hour, and tries again", () => {
     const resync = vi.fn();
     given({
@@ -91,6 +92,22 @@ describe("CalendarNotSyncingBanner", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(resync).toHaveBeenCalledWith("a");
+  });
+
+  // qa: SYNC-38:5
+  it("says syncing keeps failing, not that it can't be reached, when the pass reported a failure", () => {
+    given({
+      accounts: [account(false, new Date(NOW.getTime() - 2 * HOUR).toISOString())],
+      failedAccountIds: new Set(["a"]),
+      lastPassAt: NOW,
+    });
+    render(<CalendarNotSyncingBanner />);
+
+    const banner = screen.getByRole("region", { name: "Calendar not syncing" });
+    expect(banner).toHaveTextContent(
+      "Syncing me@work.example keeps failing, so its events and reminders may be out of date. Last synced about 2 hours ago."
+    );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   // qa: SYNC-37:5
