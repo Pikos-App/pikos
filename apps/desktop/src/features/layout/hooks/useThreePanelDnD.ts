@@ -59,7 +59,7 @@ function unlockedIds(ids: string[], lookup: (id: string) => PageSummary | undefi
 }
 
 export function useThreePanelDnD() {
-  const { folders, movePages, reorderFolders, scheduleOnce, updatePage } = usePages();
+  const { folders, movePages, moveToDate, reorderFolders, updatePage } = usePages();
   const { activeViewId } = useUI();
   const sortMode = useActiveSortMode();
   const viewCache = useViewCacheController();
@@ -210,7 +210,7 @@ export function useThreePanelDnD() {
         } else {
           calendarEnd = allDayDropEnd(target, calendarStart);
         }
-        void scheduleOnce(target.id, calendarStart, calendarEnd);
+        void moveToDate(target.id, calendarStart, calendarEnd);
       } else if (targets.length > 1) {
         const isTimedDrop = isTimedIso(calendarStart);
         if (isTimedDrop) {
@@ -225,7 +225,7 @@ export function useThreePanelDnD() {
               durationMin != null
                 ? format(addClockMinutes(startTime, durationMin), "yyyy-MM-dd'T'HH:mm:ss")
                 : undefined;
-            void scheduleOnce(id, start, end);
+            void moveToDate(id, start, end);
             offset +=
               (durationMin ?? 0) +
               (durationMin != null ? MULTI_DROP_GAP_MIN : MULTI_DROP_POINT_GAP_MIN);
@@ -233,7 +233,7 @@ export function useThreePanelDnD() {
         } else {
           for (const id of targets) {
             const page = lookup(id);
-            void scheduleOnce(id, calendarStart, page && allDayDropEnd(page, calendarStart));
+            void moveToDate(id, calendarStart, page && allDayDropEnd(page, calendarStart));
           }
         }
       }
@@ -264,14 +264,12 @@ export function useThreePanelDnD() {
       }
       clearSelection();
     } else if (at === "page" && ot === "view-today") {
-      // Drop on the Today nav row: replace each dragged page's head schedule with an all-day occurrence
-      // for today (for recurring pages this also shifts the rule anchor; see scheduleOnce).
       const today = format(new Date(), "yyyy-MM-dd");
       for (const id of unlockedIds(
         idsToMove.length > 0 ? idsToMove : [String(active.id)],
         lookup
       )) {
-        void scheduleOnce(id, today);
+        void moveToDate(id, today);
       }
       clearSelection();
     } else if (at === "folder" && ot === "folder") {

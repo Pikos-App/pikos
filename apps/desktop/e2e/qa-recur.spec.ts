@@ -186,7 +186,7 @@ appTest(
 
 appTest(
   "a virtual moved by its popover date or by a resize becomes its own page",
-  { tag: ["@RECUR-05"] },
+  { tag: ["@RECUR-05:2"] },
   async ({ app }) => {
     await quickAdd(app, "standup every day at 9am");
     await openCalendarMode(app);
@@ -228,6 +228,44 @@ appTest(
     await appTest.step("RECUR-05 both are pages in the list, the originals excluded", async () => {
       await app.getByRole("button", { name: "Editor view" }).click();
       await expect(listRows(app, "standup")).toHaveCount(3);
+    });
+  }
+);
+
+appTest(
+  "dragging the head moves its own date alone, and the series goes on from its next one",
+  { tag: ["@RECUR-05:2"] },
+  async ({ app }) => {
+    await quickAdd(app, "standup every day at 9am");
+    await openInEditor(app, listRows(app, "standup"));
+    const headSchedule = await bylineSchedule(app);
+    await openCalendarMode(app);
+    const head = realBlocksOf(app, "standup");
+    if ((await head.count()) === 0) await nextWeek(app);
+    await expect(head).toHaveCount(1);
+
+    await appTest.step("RECUR-05 the head dropped an hour earlier is a page there", async () => {
+      await head.scrollIntoViewIfNeeded();
+      const box = await head.boundingBox();
+      if (!box) throw new Error("no head block to drag");
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await app.mouse.move(x, y);
+      await app.mouse.down();
+      await app.mouse.move(x, y - 12, { steps: 5 });
+      await app.mouse.move(x, y - 60, { steps: 5 });
+      await app.mouse.up();
+      await expect(calendarOf(app).getByRole("button", { name: /^standup, 8/ })).toHaveCount(1);
+    });
+
+    await appTest.step("RECUR-05 the series' head moved on to its next date", async () => {
+      await app.getByRole("button", { name: "Editor view" }).click();
+      await expect(listRows(app, "standup")).toHaveCount(2);
+      await listRows(app, "standup")
+        .filter({ has: app.getByRole("img", { name: "Repeats" }) })
+        .click();
+      expect(await bylineSchedule(app)).not.toBe(headSchedule);
+      await expect(app.getByRole("button", { name: /^Recurrence: every day/i })).toBeVisible();
     });
   }
 );
@@ -335,7 +373,7 @@ appTest(
     await appTest.step("RECUR-08 deleting the head takes the series off the calendar", async () => {
       await head.click({ button: "right" });
       await app.getByRole("menuitem", { name: "Delete" }).click();
-      await app.getByRole("button", { name: "Delete All Dates" }).click();
+      await app.getByRole("button", { name: "Delete all dates" }).click();
       await expect(head).toHaveCount(0);
       await openCalendarMode(app);
       await nextWeek(app);

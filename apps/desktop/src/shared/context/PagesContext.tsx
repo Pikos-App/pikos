@@ -21,7 +21,7 @@ import type {
   PageUpdate,
   RecurrenceRuleUpdate,
 } from "@pikos/core";
-import { storageErrorUserMessage, toStorageError } from "@pikos/core";
+import { dateKey, storageErrorUserMessage, toStorageError } from "@pikos/core";
 import { createContext, type ReactNode, useContext } from "react";
 
 import { postNotice } from "@/shared/events/noticeBus";
@@ -76,6 +76,9 @@ export interface PagesContextValue {
   setPagesStatus: (ids: string[], status: PageStatus, completedAt: string | null) => Promise<void>;
   reorderFolders: (orderedIds: string[]) => Promise<void>;
   scheduleOnce: (pageId: string, start: string, end?: string) => Promise<void>;
+  /** A drag of a page's own block or row. A repeating page moves only the head's date, and the
+   *  series goes on from its next one; a plain page goes to scheduleOnce. */
+  moveToDate: (pageId: string, start: string, end?: string) => Promise<void>;
   clearSchedule: (pageId: string) => Promise<void>;
   createRecurrence: (data: NewRecurrenceRule) => Promise<PageRecurrenceRule>;
   updateRecurrence: (ruleId: string, updates: RecurrenceRuleUpdate) => Promise<PageRecurrenceRule>;
@@ -268,6 +271,23 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function moveToDate(pageId: string, start: string, end?: string): Promise<void> {
+    const rule = recurrenceRulesRef.current.find((r) => r.pageId === pageId);
+    const headStart = pagesRef.current.find((p) => p.id === pageId)?.scheduledStart;
+    if (!rule || !headStart) return scheduleOnce(pageId, start, end);
+
+    try {
+      await enqueue(pageId, async () => {
+        await recurring.rescheduleVirtualOccurrence(rule.id, dateKey(headStart), start, end);
+        await recurring.patchRecomputedHead(pageId);
+      });
+    } catch (err) {
+      const error = toStorageError(err);
+      log.error(`moving one date of page ${pageId} failed`, error);
+      postNotice(storageErrorUserMessage(error, "moving this date"));
+    }
+  }
+
   // Named one by one rather than spread: `recurring` also carries
   // patchRecomputedHead, which is internal to the write paths and must not
   // become part of the usePages() surface.
@@ -311,6 +331,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     maybeUncompleteRecurringClone,
     mergePages,
     movePages,
+    moveToDate,
     overridesVersion,
     pageErrors,
     patchFolderColor,

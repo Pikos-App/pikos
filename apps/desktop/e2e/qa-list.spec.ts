@@ -273,7 +273,9 @@ appTest(
       async () => {
         await app.getByRole("button", { name: "Move to today" }).click();
         await expect(
-          app.getByRole("alert", { name: /^Moved 1 page to today\. Left 1 repeating page to catch up and \d+ pages? set by a synced calendar$/ })
+          app.getByRole("alert", {
+            name: /^Moved 1 page to today\. Left 1 repeating page to catch up and \d+ pages? set by a synced calendar$/,
+          })
         ).toBeVisible();
         await overdue.click();
         await expect(overdue).toHaveAttribute("aria-expanded", "false");
@@ -479,7 +481,10 @@ appTest(
     });
 
     await appTest.step("LIST-11 a completed page's title takes the faintest text ink", async () => {
-      const title = app.locator("[data-page-list-item]").first().getByText(/^done item/);
+      const title = app
+        .locator("[data-page-list-item]")
+        .first()
+        .getByText(/^done item/);
       const tertiaryInk = await title.evaluate((el) => {
         const probe = document.createElement("span");
         probe.style.color = "var(--text-tertiary)";
@@ -550,9 +555,7 @@ appTest(
       await other.click({ button: "right" });
       await app.getByRole("menuitem", { exact: true, name: "Tomorrow" }).click();
       const { monthDay } = await dayFrom(app, 1);
-      await expect(
-        other.getByRole("button", { name: `Date: ${monthDay}` })
-      ).toBeVisible();
+      await expect(other.getByRole("button", { name: `Date: ${monthDay}` })).toBeVisible();
     });
 
     await appTest.step("LIST-12 with two selected it reads and does Delete 2 pages", async () => {
@@ -613,7 +616,9 @@ appTest(
       await app.getByRole("button", { exact: true, name: "Daily" }).click();
       await app.keyboard.press("Escape");
       await row.click({ button: "right" });
-      await expect(app.getByRole("menuitem", { exact: true, name: "Stop repeating" })).toBeVisible();
+      await expect(
+        app.getByRole("menuitem", { exact: true, name: "Stop repeating" })
+      ).toBeVisible();
       await app.keyboard.press("Escape");
     });
 
@@ -736,7 +741,7 @@ appTest(
 );
 
 appTest(
-  "deleting a repeating page from its menu asks to skip the date or delete every date",
+  "deleting a repeating page from its menu asks to delete this date or every date",
   { tag: ["@LIST-15"] },
   async ({ app }) => {
     await quickAdd(app, "buy stamps");
@@ -763,9 +768,7 @@ appTest(
       await deleteFromMenu(series);
       await expect(question).toBeVisible();
       await expect(
-        question.getByText(
-          "It repeats. Skip just this date, or delete it and every date it has left."
-        )
+        question.getByText("It repeats. Delete just this date, or every date it has left.")
       ).toBeVisible();
       await question.getByRole("button", { name: "Cancel" }).click();
       await expect(question).toHaveCount(0);
@@ -774,10 +777,10 @@ appTest(
     });
 
     await appTest.step(
-      "LIST-15 Skip This Date moves the page to its next date, and Undo gives it back",
+      "LIST-15 Delete this date moves the page to its next date, and Undo gives it back",
       async () => {
         await deleteFromMenu(series);
-        await question.getByRole("button", { name: "Skip This Date" }).click();
+        await question.getByRole("button", { name: "Delete this date" }).click();
         await expect(question).toHaveCount(0);
         await expect(schedule("Tomorrow")).toBeVisible();
         const toast = app.getByRole("alert", { name: /Deleted one day of “water plants”/ });
@@ -786,9 +789,9 @@ appTest(
       }
     );
 
-    await appTest.step("LIST-15 Delete All Dates deletes the page, with Undo", async () => {
+    await appTest.step("LIST-15 Delete all dates deletes the page, with Undo", async () => {
       await deleteFromMenu(series);
-      await question.getByRole("button", { name: "Delete All Dates" }).click();
+      await question.getByRole("button", { name: "Delete all dates" }).click();
       await expect(question).toHaveCount(0);
       await expect(series).toHaveCount(0);
       const toast = app.getByRole("alert", { name: "Deleted “water plants”" });
@@ -802,7 +805,7 @@ appTest(
       await series.focus();
       await app.keyboard.press(mod("Mod+Backspace"));
       await expect(question).toBeVisible();
-      await question.getByRole("button", { name: "Skip This Date" }).click();
+      await question.getByRole("button", { name: "Delete this date" }).click();
       await expect(question).toHaveCount(0);
       await expect(schedule("Tomorrow")).toBeVisible();
     });

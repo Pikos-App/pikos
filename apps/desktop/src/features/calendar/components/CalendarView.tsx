@@ -35,10 +35,10 @@ export function CalendarView() {
     flushPage,
     getPage,
     listOverridesForRules,
+    moveToDate,
     overridesVersion,
     recurrenceRules,
     rescheduleVirtualOccurrence,
-    scheduleOnce,
   } = usePages();
   const { on } = useWorkspace();
   const { openPage } = useUI();
@@ -93,8 +93,8 @@ export function CalendarView() {
 
   /**
    * Drag-to-reschedule or resize. With `originalDate` the block is a virtual rrule occurrence
-   * sharing the head's id, so scheduleOnce would corrupt the head's denorm: materialise a clone
-   * at the new time and exdate the original date instead.
+   * sharing the head's id, so a write to the page would corrupt the head's denorm: materialise a
+   * clone at the new time and exdate the original date instead.
    */
   function handleReschedule(pageId: string, start: string, end?: string, originalDate?: string) {
     if (originalDate) {
@@ -103,7 +103,7 @@ export function CalendarView() {
       void rescheduleVirtualOccurrence(rule.id, originalDate, start, end);
       return;
     }
-    void scheduleOnce(pageId, start, end);
+    void moveToDate(pageId, start, end);
   }
 
   /**

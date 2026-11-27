@@ -1545,6 +1545,7 @@ export class MockStorageAdapter implements StorageAdapter {
       completedAt: null,
       createdAt: timestamp,
       id: uuid(),
+      isRecurring: false,
       scheduledEnd: data.scheduledEnd ?? null,
       scheduledStart: data.scheduledStart,
       sortOrder: nextPageOrder(this.pages.values(), head.folderId ?? null),
