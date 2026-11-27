@@ -41,16 +41,17 @@ const log = createLogger("useImport");
 import type { ImportBatchItem } from "../types";
 
 /**
- * Inserts empty paragraphs between top-level blocks to match Obsidian, which renders each blank line
- * as a clickable empty line; standard markdown treats blank lines as separators only.
+ * Inserts an empty paragraph for each blank line beyond the one that separates two top-level
+ * blocks, as standard Markdown reads them. Obsidian's reading, where every blank line
+ * is an empty line, gave ordinary Markdown from an agent a gap between every two paragraphs.
  */
 export function insertBlankLineParagraphs(md: string, json: JSONContent): JSONContent {
   if (!json.content || json.content.length < 2) return json;
 
   const separators: number[] = [];
   for (const m of md.matchAll(/\n{2,}/g)) {
-    // \n\n = 1 blank line, \n\n\n = 2 blank lines, etc.
-    separators.push(m[0].length - 1);
+    // \n\n separates, \n\n\n adds one empty line, and so on.
+    separators.push(m[0].length - 2);
   }
 
   const newContent: JSONContent[] = [];
@@ -58,7 +59,7 @@ export function insertBlankLineParagraphs(md: string, json: JSONContent): JSONCo
     newContent.push(json.content[i]!);
 
     if (i < json.content.length - 1) {
-      const blankLines = separators[i] ?? 1;
+      const blankLines = separators[i] ?? 0;
       for (let j = 0; j < blankLines; j++) {
         newContent.push({ type: "paragraph" });
       }

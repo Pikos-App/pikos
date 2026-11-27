@@ -192,7 +192,7 @@ mod tests {
     fn markdown_to_doc_keeps_structure() {
         let doc = markdown_to_doc("# Plan\n\n- [ ] **call** Sam").unwrap();
         assert_eq!(doc["content"][0]["type"], "heading");
-        assert_eq!(doc["content"][2]["type"], "taskList");
+        assert_eq!(doc["content"][1]["type"], "taskList");
     }
 
     #[test]

@@ -88,21 +88,16 @@ fn render_blocks(out: &mut String, nodes: &[Value], depth: usize) {
                 }
             }
         }
-        // An empty paragraph is the importer's blank line and already renders as its own '\n'.
-        // A separator on either side would amplify blank runs on a markdown → import → export round
-        // trip (1 → 3 → 7), so it is suppressed there.
-        if depth == 0
-            && i + 1 < len
-            && !is_empty_paragraph(node)
-            && !is_empty_paragraph(&nodes[i + 1])
-        {
+        // A block's separator is the blank line that parts it from the next; each empty paragraph
+        // after it renders as one more blank line, which the importer reads back as that paragraph.
+        if depth == 0 && i + 1 < len && !is_empty_paragraph(node) {
             out.push('\n');
         }
     }
 }
 
-/// True for a paragraph with no inline content, the importer's shape for a blank line.
-/// It gets no inter-block separator (see `render_blocks`).
+/// True for a paragraph with no inline content, the importer's shape for a blank line
+/// past the separating one. It gets no separator of its own (see `render_blocks`).
 fn is_empty_paragraph(node: &Value) -> bool {
     node.get("type").and_then(|t| t.as_str()) == Some("paragraph")
         && node

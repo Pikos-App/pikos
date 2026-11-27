@@ -58,7 +58,8 @@ fn with_indent_default(node: &mut Value) {
 
 /// The importer's `insertBlankLineParagraphs`, quirks included: it counts every run of
 /// blank lines in the source, nested ones too, and spends them on the top-level gaps in
-/// order, one blank line wherever the count runs out.
+/// order, an empty paragraph for each blank line past the first, none wherever the count
+/// runs out.
 fn blank_line_paragraphs(markdown: &str, blocks: Vec<Value>) -> Vec<Value> {
     if blocks.len() < 2 {
         return blocks;
@@ -70,7 +71,7 @@ fn blank_line_paragraphs(markdown: &str, blocks: Vec<Value>) -> Vec<Value> {
             run += 1;
         } else {
             if run >= 2 {
-                separators.push(run - 1);
+                separators.push(run - 2);
             }
             run = 0;
         }
@@ -80,7 +81,7 @@ fn blank_line_paragraphs(markdown: &str, blocks: Vec<Value>) -> Vec<Value> {
     for (i, block) in blocks.into_iter().enumerate() {
         out.push(block);
         if i < last {
-            for _ in 0..separators.get(i).copied().unwrap_or(1) {
+            for _ in 0..separators.get(i).copied().unwrap_or(0) {
                 out.push(json!({ "type": "paragraph" }));
             }
         }

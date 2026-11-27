@@ -41,25 +41,25 @@ describe("insertBlankLineParagraphs", () => {
     expect(insertBlankLineParagraphs("only one", json)).toEqual(json);
   });
 
-  it("inserts one empty paragraph for standard \\n\\n separator", () => {
+  it("inserts nothing for the \\n\\n that separates two paragraphs", () => {
     const md = "Hello\n\nWorld";
     const json = doc(p("Hello"), p("World"));
     const result = insertBlankLineParagraphs(md, json);
-    expect(result.content).toEqual([p("Hello"), emptyP, p("World")]);
+    expect(result.content).toEqual([p("Hello"), p("World")]);
   });
 
-  it("inserts two empty paragraphs for \\n\\n\\n (extra blank line)", () => {
+  it("inserts one empty paragraph for \\n\\n\\n (extra blank line)", () => {
     const md = "Hello\n\n\nWorld";
     const json = doc(p("Hello"), p("World"));
     const result = insertBlankLineParagraphs(md, json);
-    expect(result.content).toEqual([p("Hello"), emptyP, emptyP, p("World")]);
+    expect(result.content).toEqual([p("Hello"), emptyP, p("World")]);
   });
 
   it("handles multiple separators with varying blank lines", () => {
     const md = "A\n\nB\n\n\n\nC";
     const json = doc(p("A"), p("B"), p("C"));
     const result = insertBlankLineParagraphs(md, json);
-    expect(result.content).toEqual([p("A"), emptyP, p("B"), emptyP, emptyP, emptyP, p("C")]);
+    expect(result.content).toEqual([p("A"), p("B"), emptyP, emptyP, p("C")]);
   });
 
   it("returns unchanged for empty doc", () => {
@@ -72,11 +72,11 @@ describe("insertBlankLineParagraphs", () => {
     expect(insertBlankLineParagraphs("", json)).toEqual(json);
   });
 
-  it("defaults to 1 blank line when separator count falls short", () => {
-    const md = "A\n\nB";
+  it("inserts nothing where the separator count falls short", () => {
+    const md = "A\n\n\nB";
     const json = doc(p("A"), p("B"), p("C"));
     const result = insertBlankLineParagraphs(md, json);
-    expect(result.content).toEqual([p("A"), emptyP, p("B"), emptyP, p("C")]);
+    expect(result.content).toEqual([p("A"), emptyP, p("B"), p("C")]);
   });
 });
 
@@ -100,20 +100,15 @@ describe("convertMarkdownToTiptap", () => {
     expect(types).toContain("hardBreak");
   });
 
-  it("converts \\n\\n to separate paragraphs with empty paragraph between", () => {
+  it("converts \\n\\n to two paragraphs with nothing between", () => {
     const json = convert("Paragraph one\n\nParagraph two");
-    const nonEmpty = json.content!.filter((n) => !isEmptyParagraph(n));
-    const empty = json.content!.filter(isEmptyParagraph);
-    expect(nonEmpty).toHaveLength(2);
-    expect(empty).toHaveLength(1);
-    expect(textOf(nonEmpty[0]!)).toBe("Paragraph one");
-    expect(textOf(nonEmpty[1]!)).toBe("Paragraph two");
+    expect(json.content!.filter(isEmptyParagraph)).toHaveLength(0);
+    expect(json.content!.map(textOf)).toEqual(["Paragraph one", "Paragraph two"]);
   });
 
-  it("preserves extra blank lines as additional empty paragraphs", () => {
+  it("keeps each blank line past the first as an empty paragraph", () => {
     const json = convert("A\n\n\n\nB");
-    const empty = json.content!.filter(isEmptyParagraph);
-    expect(empty.length).toBeGreaterThanOrEqual(3);
+    expect(json.content!.map(textOf)).toEqual(["A", "", "", "B"]);
   });
 
   it("converts headings", () => {
@@ -152,8 +147,7 @@ describe("convertMarkdownToTiptap", () => {
     const md = "# Notes\n\nFirst paragraph\n\nSecond paragraph\n\n- bullet one\n- bullet two";
     const json = convert(md);
     const types = nodeTypes(json);
-    expect(types).toContain("heading");
-    expect(types).toContain("bulletList");
-    expect(types.filter((t) => t === "paragraph").length).toBeGreaterThanOrEqual(4); // 2 content + 3 empty separators
+    expect(types).toEqual(["heading", "paragraph", "paragraph", "bulletList", "paragraph"]);
+    expect(json.content!.filter(isEmptyParagraph)).toHaveLength(1);
   });
 });
