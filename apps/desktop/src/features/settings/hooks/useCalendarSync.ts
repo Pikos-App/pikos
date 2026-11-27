@@ -249,10 +249,22 @@ export function useCalendarSync(): CalendarSyncState {
         }
         return next;
       });
+    } catch (e) {
+      setError(actionError(`syncing account ${accountId}`, e, "syncing the account"));
+    }
+
+    // A resync that fails on one calendar has still written the calendars that synced.
+    try {
       await refresh();
       await reload();
     } catch (e) {
-      setError(actionError(`syncing account ${accountId}`, e, "syncing the account"));
+      setError(
+        actionError(
+          `reading account ${accountId} after a sync`,
+          e,
+          "reading your calendar accounts"
+        )
+      );
     } finally {
       setBusyAccountId(null);
     }

@@ -30,11 +30,11 @@ impl KeychainError {
     pub fn user_message(&self) -> String {
         if cfg!(target_os = "linux") {
             format!(
-                "Pikos couldn't reach your system keyring, so the password was not saved. \
+                "Pikos couldn't reach your system keyring, so your sign-in was not saved. \
                  Calendar sync needs GNOME Keyring, KWallet or KeePassXC running. ({self})"
             )
         } else {
-            format!("Pikos couldn't reach your system keychain, so the password was not saved. ({self})")
+            format!("Pikos couldn't reach your system keychain, so your sign-in was not saved. ({self})")
         }
     }
 }

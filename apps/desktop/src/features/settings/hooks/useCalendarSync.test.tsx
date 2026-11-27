@@ -335,6 +335,29 @@ describe("useCalendarSync", () => {
       expect(hook.result.current.sync.busyAccountId).toBeNull();
     });
 
+    it("a resync that fails on one calendar still shows what the others synced", async () => {
+      const hook = renderHookWithProviders(() => ({
+        pages: usePages(),
+        sync: useCalendarSync(),
+        ws: useWorkspace(),
+      }));
+      const account = await connectedAccount(hook);
+      const storage = hook.result.current.ws.storage!;
+      vi.spyOn(storage, "resyncSyncAccount").mockImplementationOnce(async () => {
+        await storage.createFolder({ name: "Synced before the failure", parentId: null });
+        throw new StorageError("Db", "db error: database is locked");
+      });
+
+      await act(async () => {
+        await hook.result.current.sync.resync(account.id);
+      });
+
+      expect(hook.result.current.sync.error).toMatch(/^Storage error while syncing the account/);
+      expect(hook.result.current.pages.folders.map((f) => f.name)).toContain(
+        "Synced before the failure"
+      );
+    });
+
     it("a resync that fails for a reason other than the network doesn't blame the connection", async () => {
       const hook = setupWithWorkspace();
       const account = await connectedAccount(hook);

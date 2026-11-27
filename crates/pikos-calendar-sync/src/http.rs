@@ -111,12 +111,7 @@ pub(crate) async fn fetch(request: reqwest::RequestBuilder) -> Result<Fetched, r
         Ok(f) => Ok((f.status, f.body.len())),
         Err(e) => Err(failure(e)),
     };
-    log_request(
-        method.as_str(),
-        url.host_str().unwrap_or_default(),
-        url.path(),
-        answer,
-    );
+    log_request(method.as_str(), url.host_str().unwrap_or_default(), answer);
     fetched
 }
 
@@ -205,28 +200,20 @@ impl<'c> oauth2::AsyncHttpClient<'c> for OauthHttp {
                 Ok(r) => Ok((r.status().as_u16(), r.body().len())),
                 Err(e) => Err(failure(e)),
             };
-            log_request(
-                method.as_str(),
-                uri.host().unwrap_or_default(),
-                uri.path(),
-                answer,
-            );
+            log_request(method.as_str(), uri.host().unwrap_or_default(), answer);
             response
         })
     }
 }
 
-/// `answer` is the status and body size, or why no response came back.
-fn log_request(method: &str, host: &str, path: &str, answer: Result<(u16, usize), String>) {
+/// `answer` is the status and body size, or why no response came back. The path stays out: a
+/// Google path holds the calendar's email address, and a CalDAV one the user name and calendar.
+fn log_request(method: &str, host: &str, answer: Result<(u16, usize), String>) {
     match answer {
         Ok((status, bytes)) => {
-            log::info!(
-                "request method={method} host={host} path={path} status={status} bytes={bytes}"
-            )
+            log::info!("request method={method} host={host} status={status} bytes={bytes}")
         }
-        Err(reason) => {
-            log::info!("request method={method} host={host} path={path} failed reason={reason}")
-        }
+        Err(reason) => log::info!("request method={method} host={host} failed reason={reason}"),
     }
 }
 

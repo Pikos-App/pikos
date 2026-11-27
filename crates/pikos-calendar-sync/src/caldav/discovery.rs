@@ -88,7 +88,7 @@ pub(crate) async fn discover_calendars<T: DavTransport>(
             _ => {
                 nameless += 1;
                 log::warn!(
-                    "caldav: {calendar_url} enumerated with {}; falling back to its URL segment",
+                    "caldav: a calendar enumerated with {}; falling back to its URL segment",
                     if raw.display_name_seen {
                         "an empty displayname element"
                     } else {

@@ -49,7 +49,7 @@ fn client_builds() {
 }
 
 #[tokio::test]
-async fn a_request_logs_where_it_went_and_none_of_its_secrets() {
+async fn a_request_logs_its_host_and_none_of_its_secrets_or_account_identifiers() {
     let _ = log::set_logger(&CAPTURE);
     log::set_max_level(log::LevelFilter::Info);
     let fixture = Fixture {
@@ -57,7 +57,7 @@ async fn a_request_logs_where_it_went_and_none_of_its_secrets() {
         origins: vec![],
         exchanges: vec![Exchange {
             method: "GET".into(),
-            path: "/logged/probe".into(),
+            path: "/calendars/me%40example.com/events".into(),
             status: 200,
             headers: HashMap::new(),
             body: "hello".into(),
@@ -67,7 +67,7 @@ async fn a_request_logs_where_it_went_and_none_of_its_secrets() {
 
     let request = client()
         .get(format!(
-            "{}/logged/probe?syncToken=query-secret",
+            "{}/calendars/me%40example.com/events?syncToken=query-secret",
             replay.url
         ))
         .basic_auth("someone", Some("password-secret"))
@@ -77,10 +77,7 @@ async fn a_request_logs_where_it_went_and_none_of_its_secrets() {
     let lines = CAPTURE.0.lock().unwrap().clone();
     let line = lines
         .iter()
-        .find(|l| l.contains("path=/logged/probe"))
+        .find(|l| l.contains("status=200"))
         .expect("the request was logged");
-    assert_eq!(
-        line,
-        "request method=GET host=127.0.0.1 path=/logged/probe status=200 bytes=5"
-    );
+    assert_eq!(line, "request method=GET host=127.0.0.1 status=200 bytes=5");
 }
