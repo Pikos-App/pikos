@@ -389,7 +389,7 @@ async fn tick(
     runtime: &mut SchedulerRuntime,
     now: chrono::DateTime<chrono::Local>,
     notifications_off: bool,
-    show: &mut impl FnMut(&str, &str, &str),
+    show: &mut impl FnMut(&str, &str, &str) -> bool,
 ) -> Result<(), sqlx::Error> {
     let batch = collect_due(pool, settings, runtime, &now).await?;
 
@@ -441,24 +441,31 @@ async fn tick(
 /// click can find its row (see `notifications::click`); the plugin takes no identifier.
 ///
 /// Needs a signed app bundle: unsigned dev builds silently drop notifications.
-fn deliver(app: &AppHandle, title: &str, body: &str, log_id: &str) {
+///
+/// `false` when the plugin refused the banner. A UserNotifications refusal arrives after this
+/// returns, so it reads as delivered here and `un_deliver_failed` is its only trace.
+fn deliver(app: &AppHandle, title: &str, body: &str, log_id: &str) -> bool {
     #[cfg(target_os = "macos")]
     {
         if crate::notifications::macos::deliver(title, body, log_id) {
-            return;
+            return true;
         }
     }
-    if let Err(e) = app
+    let shown = app
         .notification()
         .builder()
         .title(title)
         .body(body)
         .sound("default")
         .group("pikos-reminders")
-        .show()
-    {
-        // The row is already logged as fired; this line is what says nobody saw it.
-        log::warn!("notification_show_failed log_id={log_id} error={e}");
+        .show();
+
+    match shown {
+        Ok(()) => true,
+        Err(e) => {
+            log::warn!("notification_show_failed log_id={log_id} error={e}");
+            false
+        }
     }
 }
 
@@ -564,7 +571,7 @@ async fn fire_reminder(
     pool: &SqlitePool,
     row: &DueReminder,
     now: &chrono::DateTime<chrono::Local>,
-    show: &mut impl FnMut(&str, &str, &str),
+    show: &mut impl FnMut(&str, &str, &str) -> bool,
 ) -> Result<(), sqlx::Error> {
     let lead = format_lead_time(row.minutes_before);
     let time_str = format_time_from_iso(&row.scheduled_start);
@@ -585,7 +592,12 @@ async fn fire_reminder(
     let log_id =
         pikos_db::log_reminder_fired(pool, &row.page_id, &row.schedule_id, &fired_at).await?;
 
-    show(&row.title, &body, &log_id);
+    // The row stays logged as fired so the reminder isn't retried every tick; the failed show
+    // already logged its own line.
+    let delivered = show(&row.title, &body, &log_id);
+    if !delivered {
+        return Ok(());
+    }
 
     // Diagnostic fields explain "fired for a completed page" reports without logging content:
     // has_rule=true with schedule_start != page_start is recurring drift (the head advanced but

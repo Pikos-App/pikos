@@ -1,7 +1,7 @@
 // Error-path coverage for useImport: each underlying call throws with a leaky message, and
 // state.message must carry the friendly verb but not the raw text.
 
-import type { CSVMappingConfig } from "@pikos/core";
+import type { CSVMappingConfig, ImportPage } from "@pikos/core";
 import { applyMappings, prepareCSVRows } from "@pikos/core";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +21,15 @@ vi.mock("@pikos/core", async () => {
     ...actual,
     applyMappings: vi.fn(actual.applyMappings),
     prepareCSVRows: vi.fn(actual.prepareCSVRows),
+  };
+});
+
+const logged = vi.hoisted(() => ({ warn: vi.fn() }));
+vi.mock("@/shared/logger", async () => {
+  const actual = await vi.importActual<typeof import("@/shared/logger")>("@/shared/logger");
+  return {
+    ...actual,
+    createLogger: () => ({ debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: logged.warn }),
   };
 });
 
@@ -165,5 +174,60 @@ describe("executeImport error path", () => {
     expect(result.current.state.message).toContain("running the import");
     expect(result.current.state.message).not.toContain("TOP SECRET TITLE");
     expect(result.current.state.message).not.toContain("SQL syntax error");
+  });
+});
+
+describe("executeImport with images it can't find", () => {
+  function pageWithImages(title: string, images: string[]): ImportPage {
+    return {
+      body: images.map((image) => `![](${image})`).join("\n"),
+      completedAt: null,
+      createdAt: null,
+      folderKey: null,
+      imageRefs: images.map((image) => ({
+        altText: "",
+        fromDir: "",
+        fullMatch: `![](${image})`,
+        sourcePath: image,
+        syntax: "standard",
+      })),
+      priority: 0,
+      reminderMinutes: [],
+      rrule: null,
+      scheduledEnd: null,
+      scheduledStart: null,
+      sourceId: null,
+      sourceParentId: null,
+      status: "not_started",
+      tags: [],
+      title,
+      updatedAt: null,
+      wikilinks: [],
+    };
+  }
+
+  it("logs one line for the whole import, not one per image", async () => {
+    platform.saveAsset.mockRejectedValue(new Error("not found"));
+    importBatchMock.mockResolvedValueOnce({ folderIds: [], pageIds: ["a", "b"] });
+
+    const { result } = renderHook(() => useImport());
+
+    await act(async () => {
+      await result.current.executeImport({
+        folders: [],
+        meta: { skipped: [], transformations: [] },
+        pages: [pageWithImages("One", ["a.png", "b.png"]), pageWithImages("Two", ["c.png"])],
+        source: "markdown",
+        vaultRoot: "/vault",
+        warnings: [],
+      });
+    });
+
+    const { state } = result.current;
+    expect(state.step === "done" && state.missingImages).toHaveLength(3);
+    const imageLines = logged.warn.mock.calls.filter(([msg]) => String(msg).includes("image"));
+    expect(imageLines).toHaveLength(1);
+    expect(String(imageLines[0]?.[0])).toContain("3");
+    expect(String(imageLines[0]?.[0])).not.toContain("a.png");
   });
 });

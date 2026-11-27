@@ -119,16 +119,18 @@ function wrapPlainText(text: string): string {
 /**
  * Resolve image references in a markdown body, copy files to workspace assets,
  * and rewrite the body with their stored paths. `missing` is each image path, as
- * written, that no candidate resolved; its reference is dropped from the body.
+ * written, that no candidate resolved; its reference is dropped from the body. `copyError` is
+ * the last copy failure, for the caller's one log line per import.
  */
 export async function resolveImportImages(
   body: string,
   imageRefs: ImageRef[],
   vaultRoot: string
-): Promise<{ body: string; missing: string[] }> {
-  if (imageRefs.length === 0) return { body, missing: [] };
+): Promise<{ body: string; copyError: unknown; missing: string[] }> {
+  if (imageRefs.length === 0) return { body, copyError: null, missing: [] };
 
   const missing: string[] = [];
+  let copyError: unknown = null;
   let rewritten = body;
 
   // One copy per sourcePath, however often it is referenced.
@@ -175,15 +177,14 @@ export async function resolveImportImages(
         // Speculative ref (extensionless wiki-embed) — leave as-is in the body.
         // It's probably a note transclusion, not an image.
       } else {
-        // The path is the person's file name, so only the error, which formatError keeps to its kind.
-        log.warn("an image in the import couldn't be copied", toStorageError(lastError));
+        copyError = lastError;
         missing.push(ref.sourcePath);
         rewritten = rewritten.replace(ref.fullMatch, "");
       }
     }
   }
 
-  return { body: rewritten, missing };
+  return { body: rewritten, copyError, missing };
 }
 
 function rewriteImageRef(body: string, ref: ImageRef, savedPath: string): string {
@@ -431,6 +432,7 @@ export function useImport() {
 
       const converted: { doc: JSONContent; page: ImportPage; title: string }[] = [];
       const missingImages: MissingImage[] = [];
+      let imageCopyError: unknown = null;
       for (const p of plan.pages) {
         let bodyToConvert = bodyWithTitleLinks(p.title, p.body);
         const title = cleanTitle(p.title);
@@ -439,6 +441,7 @@ export function useImport() {
           const result = await resolveImportImages(bodyToConvert, p.imageRefs, plan.vaultRoot);
           bodyToConvert = result.body;
           for (const image of result.missing) missingImages.push({ image, page: title });
+          if (result.missing.length > 0) imageCopyError = result.copyError;
         }
 
         const rawContent = bodyToConvert ? convert(bodyToConvert) : wrapPlainText("");
@@ -447,6 +450,14 @@ export function useImport() {
         const parsedRaw = tryParseTiptapJson(rawContent, "useImport.executeImport");
         const doc = addAssetPathsToJson(parsedRaw ?? EMPTY_TIPTAP_DOC);
         converted.push({ doc, page: p, title });
+      }
+
+      if (missingImages.length > 0) {
+        // The paths are the person's file names, so only the count and the last error's kind.
+        log.warn(
+          `${missingImages.length} images in the import couldn't be copied`,
+          toStorageError(imageCopyError)
+        );
       }
 
       const imported = converted.map(({ title }) => ({ id: crypto.randomUUID(), title }));

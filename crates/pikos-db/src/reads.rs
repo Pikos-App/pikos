@@ -8,7 +8,7 @@ use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime};
 use serde::Serialize;
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::pages::{Page, PageSummary, PageSummaryRow, SUMMARY_COLUMNS, SYNC_DERIVED_SELECT};
 use crate::views::{bound_of, utc_of, wall_of, WALL_FORMAT};
 
@@ -96,6 +96,14 @@ fn parse_wall(text: &str) -> Option<NaiveDateTime> {
     NaiveDateTime::parse_from_str(text, WALL_FORMAT).ok()
 }
 
+/// A range bound as a wall clock in `zone`, refused rather than read as no range, which shows an
+/// empty calendar for a zone nothing knows.
+fn range_bound(utc: &str, zone: &str) -> AppResult<NaiveDateTime> {
+    wall_of(utc, zone)
+        .and_then(|w| parse_wall(&w))
+        .ok_or_else(|| AppError::Invalid(format!("no wall clock for {utc} in {zone}")))
+}
+
 /// A page's start and end as wall clocks in `zone`, the way the calendar places it: an all-day
 /// page covers its start date through its end date, a timed page with no end is a moment.
 fn interval(page: &PageSummary, start: &str, zone: &str) -> Option<(NaiveDateTime, NaiveDateTime)> {
@@ -143,13 +151,8 @@ pub async fn list_range(
     .await?;
     // A day more than the longest span, since a synced page's span is in its own zone's days.
     let reach = Days::new(longest.unwrap_or(0.0).max(0.0).ceil() as u64 + 1);
-    let start_wall = start
-        .and_then(|s| wall_of(s, zone))
-        .and_then(|w| parse_wall(&w));
-    let end_wall = wall_of(end, zone).and_then(|w| parse_wall(&w));
-    let Some(end_wall) = end_wall else {
-        return Ok(Vec::new());
-    };
+    let start_wall = start.map(|s| range_bound(s, zone)).transpose()?;
+    let end_wall = range_bound(end, zone)?;
 
     let mut found: Vec<(NaiveDateTime, PageSummary)> = Vec::new();
     for absolute in [false, true] {

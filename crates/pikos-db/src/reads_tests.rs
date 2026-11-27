@@ -188,6 +188,29 @@ async fn badges_in_a_zone_nothing_knows_are_refused_rather_than_leave_out_synced
     assert!(matches!(err, crate::error::AppError::Invalid(_)), "{err:?}");
 }
 
+#[tokio::test]
+async fn a_range_in_a_zone_nothing_knows_is_refused_rather_than_shown_empty() {
+    let pool = test_pool().await;
+    page(&pool, "monday", None, Some("2026-06-15T09:00:00"), None).await;
+
+    let (start, end) = ("2026-06-15T04:00:00Z", "2026-06-22T04:00:00Z");
+    let unbounded = list_range(&pool, None, end, "Mars/Olympus", false)
+        .await
+        .unwrap_err();
+    let bounded = list_range(&pool, Some(start), end, "Mars/Olympus", false)
+        .await
+        .unwrap_err();
+
+    assert!(
+        matches!(unbounded, crate::error::AppError::Invalid(_)),
+        "{unbounded:?}"
+    );
+    assert!(
+        matches!(bounded, crate::error::AppError::Invalid(_)),
+        "{bounded:?}"
+    );
+}
+
 async fn ids_in(
     pool: &SqlitePool,
     start: Option<&str>,

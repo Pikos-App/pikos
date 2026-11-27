@@ -506,7 +506,10 @@ async fn run_tick_with(
         runtime,
         now,
         notifications_off,
-        &mut |title, body, id| shown.push((title.into(), body.into(), id.into())),
+        &mut |title, body, id| {
+            shown.push((title.into(), body.into(), id.into()));
+            true
+        },
     )
     .await
     .unwrap();
@@ -1036,4 +1039,62 @@ fn summary_body_overdue_only() {
 #[test]
 fn summary_body_empty() {
     assert_eq!(format_summary_body(0, 0), "Open Pikos to review.");
+}
+
+struct Capture(std::sync::Mutex<Vec<String>>);
+
+impl log::Log for Capture {
+    fn enabled(&self, _: &log::Metadata) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record) {
+        self.0.lock().unwrap().push(record.args().to_string());
+    }
+
+    fn flush(&self) {}
+}
+
+static CAPTURE: Capture = Capture(std::sync::Mutex::new(Vec::new()));
+
+#[tokio::test]
+async fn a_reminder_the_system_would_not_show_is_not_logged_as_fired() {
+    let _ = log::set_logger(&CAPTURE);
+    log::set_max_level(log::LevelFilter::Info);
+    let pool = test_pool().await;
+    let now = local_at(2026, 5, 25, 9, 0);
+    insert_test_page(&pool, TestPage::new("refused", "Dentist"))
+        .await
+        .unwrap();
+    insert_schedule(&pool, "s-refused", "refused", &local_wall(&now, 15), None).await;
+    insert_reminder(&pool, "refused", 15).await;
+    let mut settings = settings_with_quiet("22:00", "08:00");
+    settings.quiet_hours_enabled = false;
+    settings.overdue_alerts = false;
+    let mut handed: Vec<String> = Vec::new();
+
+    tick(
+        &pool,
+        &settings,
+        &mut SchedulerRuntime::default(),
+        now,
+        false,
+        &mut |_, _, log_id| {
+            handed.push(log_id.to_string());
+            false
+        },
+    )
+    .await
+    .unwrap();
+
+    let [log_id] = handed.as_slice() else {
+        panic!("expected one reminder handed over, got {handed:?}");
+    };
+    let fired = CAPTURE
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|line| line.starts_with("notification_fired") && line.contains(log_id.as_str()));
+    assert!(!fired, "log_id {log_id} was logged as fired");
 }
