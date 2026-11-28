@@ -81,7 +81,7 @@ declare global {
   }
 }
 
-function useMenuEvents() {
+export function useMenuEvents() {
   const ui = useUI();
   const updater = useUpdate();
   const { setRightPanel, setSidebarCollapsed } = ui;
@@ -170,7 +170,7 @@ function useMouseHistoryButtons() {
   }, []);
 }
 
-function useGlobalShortcuts() {
+export function useGlobalShortcuts() {
   const {
     rightPanel,
     setActivePage,

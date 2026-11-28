@@ -1,0 +1,154 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { useGlobalShortcuts, useMenuEvents } from "@/App";
+import { Keyboard } from "@/shared/keyboard/registry";
+
+const stubs = vi.hoisted(() => {
+  const calls: unknown[][] = [];
+  const spy =
+    (name: string) =>
+    (...args: unknown[]) =>
+      void calls.push([name, ...args]);
+  return {
+    calendar: {
+      setDensity: spy("calendar.setDensity"),
+      setTextSize: spy("calendar.setTextSize"),
+      stepDensity: spy("calendar.stepDensity"),
+      stepTextSize: spy("calendar.stepTextSize"),
+    },
+    calls,
+    editor: { setFontSize: spy("editor.setFontSize"), stepFontSize: spy("editor.stepFontSize") },
+    interfaceSettings: {
+      setTextScale: spy("interface.setTextScale"),
+      stepTextScale: spy("interface.stepTextScale"),
+    },
+    ui: {
+      rightPanel: "editor",
+      setActivePage: spy("ui.setActivePage"),
+      setActiveViewId: spy("ui.setActiveViewId"),
+      setOpenDialog: spy("ui.setOpenDialog"),
+      setRightPanel: spy("ui.setRightPanel"),
+      setSettingsOpen: spy("ui.setSettingsOpen"),
+      setSettingsSection: spy("ui.setSettingsSection"),
+      setSidebarCollapsed: spy("ui.setSidebarCollapsed"),
+      settingsOpen: false,
+      stepHistory: spy("ui.stepHistory"),
+    },
+    updater: { checkForUpdates: spy("updater.checkForUpdates") },
+  };
+});
+
+vi.mock("@/shared/context/UIContext", async (original) => ({
+  ...(await original<object>()),
+  useUI: () => stubs.ui,
+}));
+vi.mock("@/shared/context/UpdateContext", async (original) => ({
+  ...(await original<object>()),
+  useUpdate: () => stubs.updater,
+}));
+vi.mock("@/shared/context/PagesContext", async (original) => ({
+  ...(await original<object>()),
+  usePages: () => ({ folders: [] }),
+}));
+vi.mock("@/shared/context/CalendarSettingsContext", async (original) => ({
+  ...(await original<object>()),
+  useCalendarSettings: () => stubs.calendar,
+}));
+vi.mock("@/shared/context/EditorSettingsContext", async (original) => ({
+  ...(await original<object>()),
+  useEditorSettings: () => stubs.editor,
+}));
+vi.mock("@/shared/context/InterfaceSettingsContext", async (original) => ({
+  ...(await original<object>()),
+  useInterfaceSettings: () => stubs.interfaceSettings,
+}));
+
+const MENU_RS = readFileSync(resolve(__dirname, "../src-tauri/src/menu.rs"), "utf8");
+
+/** Each native menu item with a key, read from the Rust menu so a key changed there is checked. */
+function menuAccelerators(): Map<string, { accelerator: string; title: string }> {
+  const items = new Map<string, { accelerator: string; title: string }>();
+  const item =
+    /MenuItemBuilder::new\("([^"]+)"\)\s*\.id\("([a-z_]+)"\)\s*\.accelerator\("([^"]+)"\)/g;
+  for (const [, title = "", id = "", accelerator = ""] of MENU_RS.matchAll(item)) {
+    items.set(id, { accelerator, title });
+  }
+
+  return items;
+}
+
+/** Presses a Tauri accelerator, with both Cmd and Ctrl held so `Mod` matches on any platform. */
+function press(accelerator: string) {
+  const parts = accelerator.split("+");
+  const key = parts.pop() ?? "";
+  Keyboard.handle(
+    new KeyboardEvent("keydown", {
+      altKey: parts.includes("Alt"),
+      ctrlKey: parts.includes("CmdOrCtrl"),
+      key,
+      metaKey: parts.includes("CmdOrCtrl"),
+      shiftKey: parts.includes("Shift"),
+    })
+  );
+}
+
+function takeCalls(): unknown[][] {
+  return stubs.calls.splice(0);
+}
+
+/** Menu items whose key the app shell registers; the rest are bound by the screen that owns them. */
+const SHELL_MENU_ITEMS = [
+  "settings",
+  "close_page",
+  "keyboard_shortcuts",
+  "go_back",
+  "go_forward",
+  "calendar_density_up",
+  "calendar_density_down",
+  "calendar_density_reset",
+];
+
+describe("the native menu", () => {
+  beforeEach(() => {
+    takeCalls();
+  });
+
+  afterEach(() => {
+    takeCalls();
+  });
+
+  // qa: WIN-09
+  it("gives each of the shell's menu items the effect its key has", () => {
+    const { unmount } = renderHook(() => {
+      useMenuEvents();
+      useGlobalShortcuts();
+    });
+    const items = menuAccelerators();
+
+    for (const id of SHELL_MENU_ITEMS) {
+      const item = items.get(id);
+      expect(item, `${id} has a key in menu.rs`).toBeDefined();
+
+      window.__onMenuEvent?.(id as Parameters<NonNullable<typeof window.__onMenuEvent>>[0]);
+      const fromMenu = takeCalls();
+      press(item?.accelerator ?? "");
+      const fromKey = takeCalls();
+
+      expect(fromMenu.length, `${id} does something`).toBeGreaterThan(0);
+      expect(fromKey, `${item?.title} and ${item?.accelerator} agree`).toEqual(fromMenu);
+    }
+
+    unmount();
+  });
+
+  it("forwards every item with a key to the webview", () => {
+    const forwarded = /match id\.as_str\(\) \{([\s\S]*?)=>/.exec(MENU_RS)?.[1] ?? "";
+    const forwardedIds = [...forwarded.matchAll(/"([a-z_]+)"/g)].map(([, id]) => id);
+
+    expect(forwardedIds).toEqual(expect.arrayContaining([...menuAccelerators().keys()]));
+  });
+});
