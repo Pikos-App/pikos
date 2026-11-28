@@ -9,8 +9,9 @@
 // A copy is finished when it was written for this commit (or nothing since reaches a row),
 // holds every row of the master with a mark, no manual row is one a test could take, every row
 // a person drives is ticked, every row marked both or deferred says why, every automated row
-// still has its tests, and the sign-off names who ran the pass. A deferred row needs no tick, so
-// the record names each one. A hotfix signs the copy's hotfix block instead of driving the rows.
+// still has its tests, and the sign-off names who ran the pass. A minor or major release also
+// needs a complete mutation run. A deferred row needs no tick, so the record names each one. A
+// hotfix signs the copy's hotfix block instead of driving the rows.
 //
 // `release.sh` runs the check before it bumps the version and writes the record and the ledger
 // after it tags, so an aborted release records nothing.
@@ -197,6 +198,13 @@ function check(opts) {
 
   const mutants = join(ROOT, ".agent/releases", opts.version, "mutants.json");
   const run = existsSync(mutants) ? JSON.parse(readFileSync(mutants, "utf8")) : null;
+  const kind = opts.kind ?? copy.kind ?? "patch";
+  const isMissingMutationRun = kind !== "patch" && !run?.complete;
+  if (isMissingMutationRun)
+    problems.push(
+      `a ${kind} release needs a complete mutation run; run pnpm qa:mutants ${opts.version} without --limit, --uncommitted or --swift-only`
+    );
+
   const mutation = run?.complete
     ? ` Mutation run: ${run.counts.total} mutants, ${run.counts.survived} survived.`
     : " No complete mutation run.";
