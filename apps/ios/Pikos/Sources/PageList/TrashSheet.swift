@@ -2,17 +2,19 @@ import PikosCore
 import PikosSupport
 import SwiftUI
 
-/// Recently deleted pages, and the way back.
+/// Recently deleted pages, the way back, and the way out for good.
 ///
-/// Read-only apart from restore. Emptying the trash by hand is not offered: the retention window
-/// clears it, and a permanent delete next to a restore button is the mis-tap this screen exists
-/// to recover from.
+/// Delete forever sits behind a swipe and the hold menu, never as a button beside Restore, since
+/// a permanent delete next to a restore is the mis-tap this screen exists to recover from. Both
+/// permanent deletes ask first.
 struct TrashSheet: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     @State private var pages: [TrashedPage] = []
     @State private var isLoading = true
+    @State private var deletingForever: TrashedPage?
+    @State private var isAskingToEmpty = false
 
     var body: some View {
         NavigationStack {
@@ -44,9 +46,38 @@ struct TrashSheet: View {
             .pikosFormStyle()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Empty trash", role: .destructive) { isAskingToEmpty = true }
+                        .disabled(!hasDestroyablePages)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
+            }
+            .confirmationDialog(
+                "Delete this page forever?", isPresented: isAskingToDeleteForever, titleVisibility: .visible,
+                presenting: deletingForever
+            ) { page in
+                Button("Delete forever", role: .destructive) {
+                    Task {
+                        await store.deleteForever(pageId: page.id)
+                        await load()
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { page in
+                Text("“\(displayTitle(page))” will be gone for good. This cannot be undone.")
+            }
+            .confirmationDialog("Empty the trash?", isPresented: $isAskingToEmpty, titleVisibility: .visible) {
+                Button("Empty trash", role: .destructive) {
+                    Task {
+                        await store.emptyTrash()
+                        await load()
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(emptyTrashMessage)
             }
             .task { await load() }
         }
@@ -55,7 +86,7 @@ struct TrashSheet: View {
     private func row(_ page: TrashedPage) -> some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(page.title.isEmpty ? "Untitled" : page.title)
+                Text(displayTitle(page))
                     .lineLimit(2)
                 HStack(spacing: 6) {
                     // Marked visibly, not only to VoiceOver: the retention sentence in the footer isn't true of
@@ -73,14 +104,9 @@ struct TrashSheet: View {
                 .foregroundStyle(.textSecondary)
             }
             Spacer(minLength: 8)
-            Button("Restore") {
-                Task {
-                    await store.restore(pageId: page.id)
-                    await load()
-                }
-            }
-            .font(.callout)
-            .buttonStyle(.borderless)
+            Button("Restore") { restore(page) }
+                .font(.callout)
+                .buttonStyle(.borderless)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibleLabel(page))
@@ -88,19 +114,60 @@ struct TrashSheet: View {
         // does not swipe.
         .swipeActions(edge: .leading) {
             Button {
-                Task {
-                    await store.restore(pageId: page.id)
-                    await load()
-                }
+                restore(page)
             } label: {
                 Label("Restore", systemImage: "arrow.uturn.backward")
             }
             .tint(.interactiveFill)
         }
+        .swipeActions(edge: .trailing) {
+            if !page.isSynced {
+                Button {
+                    deletingForever = page
+                } label: {
+                    Label("Delete forever", systemImage: "trash")
+                }
+                .tint(.statusOverdue)
+            }
+        }
+        .contextMenu {
+            Button {
+                restore(page)
+            } label: {
+                Label("Restore", systemImage: "arrow.uturn.backward")
+            }
+            if !page.isSynced {
+                Button(role: .destructive) {
+                    deletingForever = page
+                } label: {
+                    Label("Delete forever", systemImage: "trash")
+                }
+            }
+        }
+    }
+
+    private var isAskingToDeleteForever: Binding<Bool> {
+        Binding(get: { deletingForever != nil }, set: { if !$0 { deletingForever = nil } })
+    }
+
+    private var hasDestroyablePages: Bool {
+        pages.contains { !$0.isSynced }
+    }
+
+    private var emptyTrashMessage: String {
+        let hasCalendarPages = pages.contains(where: \.isSynced)
+        return hasCalendarPages
+            ? String(
+                localized: "Every page in the trash will be gone for good, except the ones a connected calendar still owns. Those stay so the calendar can't put them back.")
+            : String(localized: "Every page in the trash will be gone for good. This cannot be undone.")
+    }
+
+    private func displayTitle(_ page: TrashedPage) -> String {
+        page.title.isEmpty ? String(localized: "Untitled") : page.title
     }
 
     private func accessibleLabel(_ page: TrashedPage) -> String {
-        var parts = [page.title.isEmpty ? "Untitled" : page.title]
+        var parts = [displayTitle(page)]
         if let folder = page.folderName { parts.append("in \(folder)") }
         parts.append(Self.deletedLabel(page.deletedAt))
         if page.isSynced { parts.append("from a calendar, kept until it is deleted there") }
@@ -118,18 +185,30 @@ struct TrashSheet: View {
         return base + " " + String(localized: "Pages from a calendar stay here until they're deleted in the calendar.")
     }
 
+    private func restore(_ page: TrashedPage) {
+        Task {
+            await store.restore(pageId: page.id)
+            await load()
+        }
+    }
+
     private func load() async {
         isLoading = true
         pages = await store.trashedPages()
         isLoading = false
     }
 
-    /// "Deleted 3 days ago", from the UTC stamp the data layer writes. Falls back to the raw value
-    /// rather than inventing a date: a malformed stamp is worth seeing. `deleted_at` is a UTC
-    /// instant, not the zoneless wall clock the scheduling fields use, and `PikosSupport` is where
-    /// that parse is tested.
+    /// Whole days since the UTC stamp, as the Mac counts them: the trash's promise is made in days,
+    /// and a finer unit would disagree with the sweep that acts on it. A malformed stamp shows raw
+    /// rather than as an invented date.
     private static func deletedLabel(_ stamp: String) -> String {
         guard let deleted = StorageTimestamp.utc(stamp) else { return stamp }
-        return String(localized: "Deleted \(deleted.formatted(.relative(presentation: .named)))")
+
+        let days = max(0, Int(Date().timeIntervalSince(deleted) / 86_400))
+        switch days {
+        case 0: return String(localized: "Deleted today")
+        case 1: return String(localized: "Deleted yesterday")
+        default: return String(localized: "Deleted \(days) days ago")
+        }
     }
 }

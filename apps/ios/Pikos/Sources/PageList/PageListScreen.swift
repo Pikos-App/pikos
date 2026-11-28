@@ -559,7 +559,7 @@ struct PageListScreen: View {
             // disabled verb in its place.
             if selection.isEmpty {
                 verb("When", systemImage: "calendar") {}
-                verb("Move", systemImage: "folder") {}
+                verb("Move to folder", short: "Move", systemImage: "folder") {}
             } else {
                 Menu {
                     WhenMenuItems(
@@ -575,14 +575,29 @@ struct PageListScreen: View {
                     }
                     .pickerStyle(.inline)
                 } label: {
-                    verbLabel("Move", systemImage: "folder")
+                    verbLabel("Move to folder", short: "Move", systemImage: "folder")
                 }
             }
-            verb("Delete", systemImage: "trash", role: .destructive) {
+            verb(deleteSelectionTitle, short: "Delete", systemImage: "trash", role: .destructive) {
                 let ids = orderedSelection.map(\.id)
                 Task {
                     await store.trashPages(ids: ids)
                     leaveSelection()
+                }
+            }
+            if selection.isEmpty {
+                verb("More", systemImage: "ellipsis.circle") {}
+            } else {
+                Menu {
+                    // Nothing ticked: the selected pages can each have a different priority.
+                    Picker(selection: Binding(get: { Int64(-1) }, set: { setPriority($0) })) {
+                        PriorityChoices()
+                    } label: {
+                        Label("Priority", systemImage: "flag")
+                    }
+                    .pickerStyle(.menu)
+                } label: {
+                    verbLabel("More", systemImage: "ellipsis.circle")
                 }
             }
         }
@@ -595,27 +610,40 @@ struct PageListScreen: View {
     }
 
     private func verb(
-        _ title: LocalizedStringKey, systemImage: String, role: ButtonRole? = nil,
-        action: @escaping () -> Void
+        _ title: LocalizedStringKey, short: LocalizedStringKey? = nil, systemImage: String,
+        role: ButtonRole? = nil, action: @escaping () -> Void
     ) -> some View {
         Button(role: role, action: action) {
-            verbLabel(title, systemImage: systemImage, isDestructive: role == .destructive)
+            verbLabel(title, short: short, systemImage: systemImage, isDestructive: role == .destructive)
         }
         .buttonStyle(.plain)
         .disabled(selection.isEmpty)
     }
 
-    private func verbLabel(_ title: LocalizedStringKey, systemImage: String, isDestructive: Bool = false)
-        -> some View
-    {
+    /// `short` is drawn in place of `title` when two lines of it don't fit, as at the largest text
+    /// sizes; VoiceOver always reads `title`.
+    private func verbLabel(
+        _ title: LocalizedStringKey, short: LocalizedStringKey? = nil, systemImage: String,
+        isDestructive: Bool = false
+    ) -> some View {
         VStack(spacing: 3) {
             // One height for every symbol, or a taller one pushes its label below the others.
             Image(systemName: systemImage)
                 .font(.system(size: 17, weight: .regular))
                 .frame(height: 22)
-            Text(title)
-                .font(.system(.caption2, weight: .medium))
+            ViewThatFits(in: .vertical) {
+                Text(title)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(short ?? title)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .font(.system(.caption2, weight: .medium))
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
         .foregroundStyle(
             selection.isEmpty
                 ? Color.textDisabled : (isDestructive ? Color.statusOverdue : Color.textSecondary)
@@ -654,6 +682,22 @@ struct PageListScreen: View {
         let pages = orderedSelection
         Task {
             await store.schedulePages(pages, to: day)
+            leaveSelection()
+        }
+    }
+
+    private var deleteSelectionTitle: LocalizedStringKey {
+        switch selection.count {
+        case 0: return "Delete"
+        case 1: return "Delete 1 page"
+        default: return "Delete \(selection.count) pages"
+        }
+    }
+
+    private func setPriority(_ stored: Int64) {
+        let ids = orderedSelection.map(\.id)
+        Task {
+            await store.setPriority(ids: ids, stored: stored)
             leaveSelection()
         }
     }

@@ -339,6 +339,38 @@ async fn trashed_pages_leave_the_listing_and_come_back() {
 }
 
 #[tokio::test]
+async fn a_trashed_page_is_deleted_forever_alone_and_emptying_takes_the_rest() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let first = ws.create_page(new_page("First")).await.unwrap();
+    let second = ws.create_page(new_page("Second")).await.unwrap();
+    let third = ws.create_page(new_page("Third")).await.unwrap();
+    for id in [&first.id, &second.id, &third.id] {
+        ws.trash_page(id.clone()).await.unwrap();
+    }
+
+    ws.delete_trashed_page(first.id.clone()).await.unwrap();
+    let left: Vec<String> = ws
+        .list_trashed_pages()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|t| t.id)
+        .collect();
+    assert_eq!(left.len(), 2);
+    assert!(!left.contains(&first.id));
+
+    assert_eq!(ws.empty_trash().await.unwrap(), 2);
+    assert!(ws.list_trashed_pages().await.unwrap().is_empty());
+    ws.restore_page(second.id.clone()).await.unwrap();
+    assert!(ws
+        .list_pages(PageQuery::default())
+        .await
+        .unwrap()
+        .is_empty());
+}
+
+#[tokio::test]
 async fn search_finds_a_page_by_its_body() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();

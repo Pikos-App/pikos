@@ -77,10 +77,10 @@ final class ScreenTour: PikosUITestCase {
         if selectTwo(), tap(app.buttons["When"].firstMatch, "selection when") {
             shot(section, 10, "Select mode: When")
         }
-        if selectTwo(), tap(app.buttons["Move"].firstMatch, "selection move") {
+        if selectTwo(), tap(app.buttons["Move to folder"].firstMatch, "selection move") {
             shot(section, 11, "Select mode: Move")
         }
-        if selectTwo(), tap(app.buttons["Delete"].firstMatch, "selection delete") {
+        if selectTwo(), tap(app.buttons["Delete 2 pages"].firstMatch, "selection delete") {
             shot(section, 12, "Select mode: Delete, with Undo and no confirmation")
         }
 
@@ -345,9 +345,12 @@ final class ScreenTour: PikosUITestCase {
         if tap(button("Edit"), "edit folders") {
             settle(1)
             shot(section, 1, "Folders")
-            if tap(button("Colour of Work"), "colour menu") {
-                shot(section, 2, "Folder colour")
-            }
+        }
+        relaunch(["PIKOS_DEMO_SWITCHER": "1"])
+        if tap(button("Edit"), "edit folders"), tap(button("More for Work"), "folder menu"),
+            tap(app.buttons["Color"].firstMatch, "color menu")
+        {
+            shot(section, 2, "Folder color")
         }
         relaunch(["PIKOS_DEMO_SWITCHER": "1"])
         if tap(button("Edit"), "edit folders"), tap(button("More for Work"), "folder menu") {
@@ -371,6 +374,9 @@ final class ScreenTour: PikosUITestCase {
                     if let trashed = cell("Get 3 contractor quotes — kitchen") {
                         trashed.swipeRight()
                         shot(section, 7, "Trash: swipe to restore")
+                        trashed.swipeLeft()
+                        trashed.swipeLeft()
+                        shot(section, 8, "Trash: swipe to delete forever")
                     }
                 }
             }

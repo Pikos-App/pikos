@@ -1101,7 +1101,7 @@ public final class WorkspaceStore {
             _ = try await workspace.setFolderColor(id: id, color: color)
             await refresh()
         } catch {
-            fail("change the folder's colour", error, id: id)
+            fail("change the folder's color", error, id: id)
         }
     }
 
@@ -1572,6 +1572,19 @@ public final class WorkspaceStore {
         notice = Notice(verb + tail)
     }
 
+    /// Give every selected page one priority, by its stored value, 0 for none.
+    public func setPriority(ids: [String], stored: Int64) async {
+        guard let workspace, !ids.isEmpty else { return }
+        for id in ids {
+            do {
+                _ = try await workspace.updatePage(id: id, edit: PageEdit(priority: stored))
+            } catch {
+                fail("change the priority", error, id: id)
+            }
+        }
+        await refresh()
+    }
+
     /// File every selected page into a folder, or the Inbox.
     public func movePages(_ pages: [PageSummary], toFolder folderId: String?) async {
         guard let workspace, !pages.isEmpty else { return }
@@ -1864,6 +1877,28 @@ public final class WorkspaceStore {
             await refresh()
         } catch {
             fail("restore the page", error, id: pageId)
+        }
+    }
+
+    /// Destroy one trashed page. There is no undo, so the trash asks first.
+    public func deleteForever(pageId: String) async {
+        guard let workspace else { return }
+        do {
+            try await workspace.deleteTrashedPage(id: pageId)
+        } catch {
+            fail("delete the page forever", error, id: pageId)
+        }
+    }
+
+    /// Destroy every trashed page a calendar doesn't hold. The count, never a title, is logged, so
+    /// a later "where did my pages go" can be answered.
+    public func emptyTrash() async {
+        guard let workspace else { return }
+        do {
+            let destroyed = try await workspace.emptyTrash()
+            Self.log.notice("trash emptied: \(destroyed, privacy: .public) page(s) destroyed")
+        } catch {
+            fail("empty the trash", error)
         }
     }
 

@@ -488,9 +488,19 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_delete_all_data(uint64_t ptr
 uint64_t uniffi_pikos_ffi_fn_method_workspace_delete_page_reminder(uint64_t ptr, RustBuffer id
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_DELETE_TRASHED_PAGE
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_DELETE_TRASHED_PAGE
+uint64_t uniffi_pikos_ffi_fn_method_workspace_delete_trashed_page(uint64_t ptr, RustBuffer id
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_DISCONNECT_SYNC_ACCOUNT
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_DISCONNECT_SYNC_ACCOUNT
 uint64_t uniffi_pikos_ffi_fn_method_workspace_disconnect_sync_account(uint64_t ptr, RustBuffer account_id
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_EMPTY_TRASH
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_EMPTY_TRASH
+uint64_t uniffi_pikos_ffi_fn_method_workspace_empty_trash(uint64_t ptr
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_EXPORT_CSV
@@ -1521,9 +1531,21 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_delete_page_reminder(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_DELETE_TRASHED_PAGE
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_DELETE_TRASHED_PAGE
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_delete_trashed_page(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_DISCONNECT_SYNC_ACCOUNT
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_DISCONNECT_SYNC_ACCOUNT
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_disconnect_sync_account(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_EMPTY_TRASH
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_EMPTY_TRASH
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_empty_trash(void
     
 );
 #endif

@@ -2533,6 +2533,18 @@ impl Workspace {
         pikos_db::restore_page_impl(&self.pool, &id).await?;
         Ok(())
     }
+
+    /// Destroys one trashed page, the Mac trash's Delete forever. A calendar's page stays in the
+    /// trash, as [`pikos_db::delete_page_impl`] decides.
+    pub async fn delete_trashed_page(&self, id: String) -> Result<(), WorkspaceError> {
+        pikos_db::delete_page_impl(&self.pool, &id).await?;
+        Ok(())
+    }
+
+    /// Destroys every trashed page a calendar doesn't hold, returning how many went.
+    pub async fn empty_trash(&self) -> Result<i64, WorkspaceError> {
+        Ok(pikos_db::purge_trashed_pages_older_than(&self.pool, 0).await?)
+    }
     //
     // Manual by construction; see the note above `SyncAccount`.
 

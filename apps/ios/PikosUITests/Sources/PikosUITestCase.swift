@@ -126,6 +126,11 @@ class PikosUITestCase: XCTestCase {
         pageColumn("scheduled_start", titled: title)
     }
 
+    /// A page's stored priority, 0 for none, read from the test's own workspace file.
+    func storedPriority(titled title: String) -> String? {
+        pageColumn("priority", titled: title)
+    }
+
     private func pageColumn(_ column: String, titled title: String) -> String? {
         var db: OpaquePointer?
         let path = workspaceDirectory.appendingPathComponent("pikos.sqlite").path

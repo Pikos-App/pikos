@@ -54,6 +54,100 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(app.staticTexts["Select pages"].waitForExistence(timeout: 5), "a tap on the row takes it back")
     }
 
+    // qa: IOS-88
+    func testTheSelectBarNamesItsVerbsAndSetsPriorityFromMore() {
+        showView("Inbox")
+        for title in ["Alpha errand", "Beta errand"] {
+            quickAdd(title)
+            assertRowExists(title)
+        }
+        app.buttons["Select"].firstMatch.tap()
+        for title in ["Alpha errand", "Beta errand"] {
+            app.staticTexts[title].firstMatch.tap()
+        }
+        XCTAssertTrue(app.staticTexts["2 selected"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Move to folder"].exists, "Move reads as the hold menu's Move to folder")
+        XCTAssertTrue(app.buttons["Delete 2 pages"].exists, "and Delete says how many pages")
+
+        app.buttons["More"].firstMatch.tap()
+        let priority = app.buttons["Priority"].firstMatch
+        XCTAssertTrue(priority.waitForExistence(timeout: 5), "More holds Priority")
+        priority.tap()
+        let high = app.buttons["High"].firstMatch
+        XCTAssertTrue(high.waitForExistence(timeout: 5))
+        high.tap()
+
+        let settled = expectation(
+            for: NSPredicate { _, _ in
+                self.storedPriority(titled: "Alpha errand") == "2" && self.storedPriority(titled: "Beta errand") == "2"
+            }, evaluatedWith: nil)
+        wait(for: [settled], timeout: 5)
+    }
+
+    // qa: IOS-89
+    func testATrashedPageIsDeletedForeverAndTheTrashEmpties() {
+        showView("Inbox")
+        for title in ["Old receipt", "Old flyer"] {
+            quickAdd(title)
+            assertRowExists(title)
+            row(titled: title).swipeLeft()
+            app.buttons["Delete"].firstMatch.tap()
+            XCTAssertTrue(waitForDisappearance(of: row(titled: title)))
+        }
+        app.buttons["Switch view"].firstMatch.tap()
+        app.buttons["Trash"].firstMatch.tap()
+
+        let receipt = app.cells.containing(.staticText, identifier: "Old receipt").firstMatch
+        XCTAssertTrue(receipt.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(
+            app.staticTexts["Deleted today"].firstMatch.exists, "a row dates its delete by the day, as the Mac does")
+
+        receipt.swipeLeft()
+        app.buttons["Delete forever"].firstMatch.tap()
+        let confirm = app.sheets.buttons["Delete forever"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "a permanent delete asks first")
+        confirm.tap()
+        XCTAssertTrue(waitForDisappearance(of: receipt), "and the page leaves the trash")
+        XCTAssertNil(pageId(titled: "Old receipt"), "gone from the workspace, not only the list")
+
+        app.buttons["Empty trash"].firstMatch.tap()
+        let empty = app.sheets.buttons["Empty trash"].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: 5), "emptying asks first")
+        empty.tap()
+        XCTAssertTrue(app.staticTexts["Nothing deleted"].waitForExistence(timeout: 5), "and the trash is empty")
+        XCTAssertNil(pageId(titled: "Old flyer"))
+    }
+
+    // qa: IOS-90
+    func testAFoldersColorIsSetFromItsMenu() {
+        app.buttons["Switch view"].firstMatch.tap()
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.timeout))
+        edit.tap()
+        let field = app.textFields["New folder"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("Errands\n")
+
+        let more = app.buttons["More for Errands"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: Self.timeout))
+        more.tap()
+        let color = app.buttons["Color"].firstMatch
+        XCTAssertTrue(color.waitForExistence(timeout: 5), "the folder's menu holds Color")
+        color.tap()
+        let red = app.buttons["Red"].firstMatch
+        XCTAssertTrue(red.waitForExistence(timeout: 5), "Color opens the palette")
+        red.tap()
+
+        // A palette pick can leave the menu open, as the system's palettes do.
+        let noColor = app.buttons["No color"].firstMatch
+        if !noColor.waitForExistence(timeout: 2) {
+            more.tap()
+            color.tap()
+        }
+        XCTAssertTrue(noColor.waitForExistence(timeout: 5), "a colored folder offers No color, spelled so")
+    }
+
     // qa: IOS-21
     func testScrollingTheCalendarDownShrinksTheBarAndTappingBringsItBack() {
         app.buttons["Calendar"].firstMatch.tap()

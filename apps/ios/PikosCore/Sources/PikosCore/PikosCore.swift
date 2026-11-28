@@ -1213,6 +1213,12 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func deletePageReminder(id: String) async throws 
     
     /**
+     * Destroys one trashed page, the Mac trash's Delete forever. A calendar's page stays in the
+     * trash, as [`pikos_db::delete_page_impl`] decides.
+     */
+    func deleteTrashedPage(id: String) async throws 
+    
+    /**
      * Disconnect an account: release its credential and stop syncing it.
      *
      * Dormancy, not deletion. The row and its calendars stay so a later
@@ -1220,6 +1226,11 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * a second copy of every one of them.
      */
     func disconnectSyncAccount(accountId: String) async throws 
+    
+    /**
+     * Destroys every trashed page a calendar doesn't hold, returning how many went.
+     */
+    func emptyTrash() async throws  -> Int64
     
     /**
      * The workspace as one CSV.
@@ -2710,6 +2721,26 @@ open func deletePageReminder(id: String)async throws   {
 }
     
     /**
+     * Destroys one trashed page, the Mac trash's Delete forever. A calendar's page stays in the
+     * trash, as [`pikos_db::delete_page_impl`] decides.
+     */
+open func deleteTrashedPage(id: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_delete_trashed_page(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(id)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
      * Disconnect an account: release its credential and stop syncing it.
      *
      * Dormancy, not deletion. The row and its calendars stay so a later
@@ -2728,6 +2759,25 @@ open func disconnectSyncAccount(accountId: String)async throws   {
             completeFunc: ffi_pikos_ffi_rust_future_complete_void,
             freeFunc: ffi_pikos_ffi_rust_future_free_void,
             liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Destroys every trashed page a calendar doesn't hold, returning how many went.
+     */
+open func emptyTrash()async throws  -> Int64  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_empty_trash(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_i64,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_i64,
+            freeFunc: ffi_pikos_ffi_rust_future_free_i64,
+            liftFunc: FfiConverterInt64.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -11828,7 +11878,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_delete_page_reminder() != 46272) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_pikos_ffi_checksum_method_workspace_delete_trashed_page() != 9084) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_pikos_ffi_checksum_method_workspace_disconnect_sync_account() != 11852) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_empty_trash() != 35852) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_export_csv() != 47268) {
