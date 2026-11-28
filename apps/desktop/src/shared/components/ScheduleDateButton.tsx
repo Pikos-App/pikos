@@ -31,7 +31,7 @@ export function ScheduleDateButton({
   anchored?: AnchoredOpen;
   page: PageSummary;
 }) {
-  const { clearSchedule, scheduleOnce } = usePages();
+  const { clearSchedule, moveToDate } = usePages();
   const { weekStart } = useAppSettings();
   const start = page.scheduledStart ?? null;
   const parsedStart = start ? parseLocalISO(start) : null;
@@ -54,7 +54,7 @@ export function ScheduleDateButton({
   function pick(date: Date) {
     monthNav.reset(date);
     const next = scheduleOnDay({ end: page.scheduledEnd, start }, date);
-    void scheduleOnce(page.id, next.start, next.end);
+    void moveToDate(page.id, next.start, next.end);
     anchored?.onPicked?.();
   }
 

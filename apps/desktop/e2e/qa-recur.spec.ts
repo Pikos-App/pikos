@@ -233,7 +233,7 @@ appTest(
 );
 
 appTest(
-  "dragging the head moves its own date alone, and the series goes on from its next one",
+  "dragging the head or picking it a date from its row moves its own date alone",
   { tag: ["@RECUR-05:2"] },
   async ({ app }) => {
     await quickAdd(app, "standup every day at 9am");
@@ -266,6 +266,21 @@ appTest(
         .click();
       expect(await bylineSchedule(app)).not.toBe(headSchedule);
       await expect(app.getByRole("button", { name: /^Recurrence: every day/i })).toBeVisible();
+    });
+
+    await appTest.step("RECUR-05 a row's Pick a date… moves the head's date alone too", async () => {
+      await listRows(app, "standup")
+        .filter({ has: app.getByRole("img", { name: "Repeats" }) })
+        .click({ button: "right" });
+      await app.getByRole("menuitem", { name: "When" }).click();
+      await app.getByRole("menuitem", { name: "Pick a date…" }).click();
+      const picker = app.getByRole("dialog", { name: "Schedule picker" });
+      const cell = picker.getByRole("button", { exact: true, name: await pickerDay(app, 10) });
+      for (let i = 0; i < 3 && !(await cell.isVisible()); i++) {
+        await picker.getByRole("button", { name: "Next month" }).click();
+      }
+      await cell.click();
+      await expect(listRows(app, "standup")).toHaveCount(3);
     });
   }
 );
