@@ -201,6 +201,7 @@ struct CalendarScreen: View {
                 MonthGrid(
                     days: dayStrings,
                     month: String(WallClockDay.string(from: anchor).prefix(7)),
+                    selected: route.calendarDay,
                     today: WallClockDay.string(from: Date()),
                     entries: entries,
                     folderColors: folderColors,

@@ -1158,6 +1158,30 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertFalse(back.exists)
     }
 
+    // qa: IOS-102
+    func testMonthMarksTheDayTheBarsAddLandsOn() {
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(app.otherElements["Week"].waitForExistence(timeout: Self.timeout))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch.tap()
+        app.buttons["Month"].firstMatch.tap()
+        app.buttons["Next"].firstMatch.tap()
+
+        let target = Calendar.current.date(byAdding: .month, value: 1, to: Date())!
+        let targetLabel = target.formatted(.dateTime.weekday(.wide).month(.wide).day())
+        let targetCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", targetLabel)).firstMatch
+        XCTAssertTrue(targetCell.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(targetCell.isSelected, "the day the arrow moved to is the one marked")
+
+        quickAdd("Book the dentist")
+
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: target)
+        let expected = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let isScheduled = NSPredicate { _, _ in self.scheduledStart(titled: "Book the dentist") != nil }
+        expectation(for: isScheduled, evaluatedWith: nil)
+        waitForExpectations(timeout: Self.timeout)
+        XCTAssertEqual(scheduledStart(titled: "Book the dentist"), expected, "the + adds on the marked day")
+    }
+
     // qa: IOS-27
     func testTheWeekStripMarksTheDayItMovedTo() {
         app.buttons["Calendar"].firstMatch.tap()
