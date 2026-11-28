@@ -544,6 +544,74 @@ final class TierOneTests: PikosUITestCase {
             app.buttons["Reminders: 30 min"].waitForExistence(timeout: Self.timeout), "and it is still there on reopening")
     }
 
+    // qa: IOS-92
+    func testThePageMenuOffersARemindersAndThePagesInfo() {
+        quickAdd("Renew the passport today at 11pm")
+        allowNotificationsIfAsked()
+        assertRowExists("Renew the passport")
+        app.collectionViews.staticTexts["Renew the passport"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+
+        app.buttons["Page options"].firstMatch.tap()
+        let any = app.descendants(matching: .any)
+        XCTAssertTrue(
+            any.matching(NSPredicate(format: "label BEGINSWITH 'Created '")).firstMatch
+                .waitForExistence(timeout: 5),
+            "the menu says when the page was made")
+        XCTAssertTrue(any.matching(NSPredicate(format: "label BEGINSWITH 'Updated '")).firstMatch.exists)
+        XCTAssertTrue(any.matching(NSPredicate(format: "label == '0 words'")).firstMatch.exists)
+        XCTAssertTrue(any.matching(NSPredicate(format: "label == '< 1 min read'")).firstMatch.exists)
+
+        app.buttons["Reminder"].firstMatch.tap()
+        app.buttons["30 min before"].firstMatch.tap()
+        XCTAssertTrue(
+            app.buttons["Reminders: 30 min"].waitForExistence(timeout: Self.timeout),
+            "a lead picked from the page menu reaches the header's chip")
+    }
+
+    // qa: IOS-95
+    func testALengthPickedInWhenSetsTheEndAndPickedAgainTakesItAway() {
+        quickAdd("Pay the rent today at 3pm")
+        allowNotificationsIfAsked()
+        assertRowExists("Pay the rent")
+        app.collectionViews.staticTexts["Pay the rent"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+
+        app.buttons["Page options"].firstMatch.tap()
+        app.buttons["When"].firstMatch.tap()
+        app.buttons["Pick a date…"].firstMatch.tap()
+
+        let hour = app.buttons["Lasts 1h"].firstMatch
+        XCTAssertTrue(hour.waitForExistence(timeout: 5), "a timed page is offered the Mac's lengths")
+        let end = app.switches["Set an end time"].firstMatch
+        XCTAssertEqual(end.value as? String, "0")
+
+        hour.tap()
+        XCTAssertEqual(end.value as? String, "1", "a length sets an end")
+
+        hour.tap()
+        XCTAssertEqual(end.value as? String, "0", "the same length again takes it away")
+    }
+
+    // qa: IOS-93
+    func testAFolderNamedInThePagesFolderSearchIsMadeAndHoldsThePage() {
+        showView("Inbox")
+        quickAdd("Return the drill")
+        app.collectionViews.staticTexts["Return the drill"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+
+        app.buttons["Folder: Inbox"].firstMatch.tap()
+        let search = app.searchFields["Search or create…"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "the folder chip opens a search")
+        search.tap()
+        search.typeText("Garage")
+        app.buttons["Create “Garage”"].firstMatch.tap()
+
+        XCTAssertTrue(
+            app.buttons["Folder: Garage"].waitForExistence(timeout: Self.timeout),
+            "the new folder holds the page")
+    }
+
     // qa: IOS-07:3
     /// The desktop's week-of-the-month preset and an end, both saved and read back through the rule layer.
     func testAMonthlyWeekdayRepeatWithAnEndIsKept() {

@@ -345,6 +345,90 @@ test.describe("links", () => {
   });
 });
 
+test.describe("setting a link", () => {
+  test("links the selected text, adding https:// to a bare address", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docWithText("the docs"), pageId: "p1" });
+    await page.locator(".ProseMirror p").first().click({ clickCount: 3 });
+
+    await sendToEditor(page, "setLink", { href: "example.com" });
+
+    await expect(page.locator(".ProseMirror a")).toHaveAttribute("href", "https://example.com");
+    await expect(page.locator(".ProseMirror a")).toHaveText("the docs");
+  });
+
+  test("with nothing selected, inserts the address as its own link and types on unlinked", async ({
+    page,
+  }) => {
+    await sendToEditor(page, "load", { doc: docWithText("See "), pageId: "p1" });
+    await page.locator(".ProseMirror").click();
+    await page.keyboard.press("End");
+
+    await sendToEditor(page, "setLink", { href: "https://example.com/<b>" });
+    await page.keyboard.type(" next");
+
+    await expect(page.locator(".ProseMirror a")).toHaveText("https://example.com/<b>");
+    await expect(page.locator(".ProseMirror b")).toHaveCount(0);
+    await expect(page.locator(".ProseMirror p")).toHaveText("See https://example.com/<b> next");
+  });
+
+  test("changes and then removes the whole link under the caret", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docWithLink("the docs", "https://old.example"), pageId: "p1" });
+    await page.locator(".ProseMirror a").click();
+    await expect
+      .poll(async () => (await messagesOfType(page, "selectionChanged")).at(-1)?.payload["linkHref"])
+      .toBe("https://old.example");
+
+    await sendToEditor(page, "setLink", { href: "https://new.example" });
+    await expect(page.locator(".ProseMirror a")).toHaveAttribute("href", "https://new.example");
+    await expect(page.locator(".ProseMirror a")).toHaveText("the docs");
+
+    await sendToEditor(page, "setLink", { href: "" });
+    await expect(page.locator(".ProseMirror a")).toHaveCount(0);
+    await expect(page.locator(".ProseMirror p")).toHaveText("the docs");
+  });
+});
+
+test.describe("headings and counts", () => {
+  test("reports the heading level under the caret", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docWithText("a heading"), pageId: "p1" });
+    await page.locator(".ProseMirror").click();
+
+    await sendToEditor(page, "toggleBlock", { headingLevel: 2, nodeType: "heading" });
+
+    await expect
+      .poll(async () => (await messagesOfType(page, "selectionChanged")).at(-1)?.payload["headingLevel"])
+      .toBe(2);
+  });
+
+  test("counts words on load and as they are typed, as the desktop counts them", async ({ page }) => {
+    const doc = JSON.stringify({
+      content: [
+        {
+          content: [
+            { text: "one ", type: "text" },
+            { marks: [{ type: "bold" }], text: "tw", type: "text" },
+            { text: "o three", type: "text" },
+          ],
+          type: "paragraph",
+        },
+        { content: [{ text: "  four  ", type: "text" }], type: "paragraph" },
+      ],
+      type: "doc",
+    });
+    await clearMessages(page);
+
+    await sendToEditor(page, "load", { doc, pageId: "p1" });
+    expect((await messagesOfType(page, "wordCount")).at(-1)?.payload["words"]).toBe(4);
+
+    await page.locator(".ProseMirror p").last().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" five");
+    await expect
+      .poll(async () => (await messagesOfType(page, "wordCount")).at(-1)?.payload["words"])
+      .toBe(5);
+  });
+});
+
 test.describe("document fidelity", () => {
   // A document must round-trip desktop and iOS with zero diff; the editor half is testable here.
   const documents: [name: string, doc: unknown][] = [

@@ -4,7 +4,7 @@
 //
 // The webview never talks to the database. It reports what changed; Swift decides what to store.
 
-import { extractText } from "@pikos/core";
+import { extractText, withLinkScheme } from "@pikos/core";
 import { createDocumentExtensions, createPikosImageNode } from "@pikos/editor-schema";
 import { createDocument, Editor } from "@tiptap/core";
 
@@ -53,6 +53,7 @@ function mount(): Mounted {
       // Extracted here with the desktop's FTS function, so search behaves the same on both.
       plainText: extractText(doc),
     });
+    reportWordCount(editor);
     const timing = inputTimings.drain();
     if (timing) send("inputTiming", timing);
   }, DOC_CHANGE_DEBOUNCE_MS);
@@ -108,11 +109,32 @@ function mount(): Mounted {
 
 function reportSelection(editor: Editor): void {
   const { $from, empty } = editor.state.selection;
+  const block = $from.parent;
+  const isHeading = block.type.name === "heading";
+  const href: unknown = editor.getAttributes("link")["href"];
+
   send("selectionChanged", {
+    headingLevel: isHeading ? Number(block.attrs["level"]) : 0,
     isEmpty: empty,
+    linkHref: typeof href === "string" ? href : "",
     marks: Object.keys(editor.schema.marks).filter((mark) => editor.isActive(mark)),
-    nodeType: $from.parent.type.name,
+    nodeType: block.type.name,
   });
+}
+
+const WORD = /\S+/g;
+
+/** The desktop's count: the words of each textblock's text, trimmed. */
+function reportWordCount(editor: Editor): void {
+  let words = 0;
+  editor.state.doc.descendants((node) => {
+    if (!node.isTextblock) return true;
+
+    words += node.textContent.trim().match(WORD)?.length ?? 0;
+    return false;
+  });
+
+  send("wordCount", { words });
 }
 
 let lastReportedHeight = 0;
@@ -208,6 +230,7 @@ function handleHostMessage({ editor, flushChange, hasUnsentChange }: Mounted, ra
       } finally {
         applyingHostDocument = false;
       }
+      reportWordCount(editor);
       return;
     }
     case "reload": {
@@ -220,6 +243,12 @@ function handleHostMessage({ editor, flushChange, hasUnsentChange }: Mounted, ra
       const hasHostEveryChange = changesSeen === changesSent && !hasUnsentChange();
       const applied = isOpenPage && hasHostEveryChange && showInPlace(editor, doc);
       send("reloadResult", { applied, pageId });
+      if (applied) reportWordCount(editor);
+      return;
+    }
+    case "setLink": {
+      const { href } = parsed.payload as { href: string };
+      setLink(editor, withLinkScheme(href));
       return;
     }
     case "setTheme": {
@@ -279,6 +308,34 @@ function toggleMark(editor: Editor, mark: string): void {
   }
   // focus() first: the native toolbar takes focus when tapped, so the selection is stale otherwise.
   editor.chain().focus().toggleMark(mark).run();
+}
+
+function setLink(editor: Editor, href: string): void {
+  // focus() first, for the reason toggleMark gives.
+  const chain = editor.chain().focus();
+  const isOnLink = editor.isActive("link");
+
+  if (!href) {
+    chain.extendMarkRange("link").unsetLink().run();
+    return;
+  }
+
+  if (isOnLink) {
+    chain.extendMarkRange("link").setLink({ href }).run();
+    return;
+  }
+
+  if (!editor.state.selection.empty) {
+    chain.setLink({ href }).run();
+    return;
+  }
+
+  // Built as nodes, not HTML, so an address holding markup can't become markup. The link is
+  // inclusive while autolink is on, so without the unset the next word typed would join it.
+  chain
+    .insertContent({ marks: [{ attrs: { href }, type: "link" }], text: href, type: "text" })
+    .unsetMark("link")
+    .run();
 }
 
 function toggleBlock(editor: Editor, nodeType: string, headingLevel: number): void {

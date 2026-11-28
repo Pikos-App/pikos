@@ -32,6 +32,9 @@ struct EditorScreen: View {
     @State private var isHeaderRevealed = false
     @State private var focusStartedAt: Date?
     @State private var isPickingPhoto = false
+    @State private var isEditingLink = false
+    @State private var wordCount: Int?
+    @State private var reminders = PageReminders([])
     @State private var pickedPhoto: PhotosPickerItem?
     @FocusState private var headerFocus: EditorHeader.Field?
     /// Owned here rather than by the editor view, which is a value type
@@ -93,7 +96,7 @@ struct EditorScreen: View {
             }
 
             if !isHeaderHidden {
-                EditorHeader(page: page, actions: $actions, focus: $headerFocus)
+                EditorHeader(page: page, actions: $actions, reminders: $reminders, focus: $headerFocus)
                     // Otherwise the webview squeezes it, and at large text its lines overlap.
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -114,11 +117,11 @@ struct EditorScreen: View {
                     guard editable else { return }
                     Task { @MainActor in openBody?.typed(json) }
                 },
-                onSelectionChanged: { marks, nodeType, isEmpty in
-                    Task { @MainActor in
-                        selection = EditorSelection(
-                            marks: Set(marks), nodeType: nodeType, isEmpty: isEmpty)
-                    }
+                onSelectionChanged: { report in
+                    Task { @MainActor in selection = EditorSelection(report) }
+                },
+                onWordCount: { words in
+                    Task { @MainActor in wordCount = words }
                 },
                 onLinkTapped: { url in
                     // The webview never navigates; the app decides, so a tapped link cannot
@@ -148,6 +151,7 @@ struct EditorScreen: View {
                     selection: selection,
                     controller: controller,
                     onInsertImage: { isPickingPhoto = true },
+                    onEditLink: { isEditingLink = true },
                     onDismissKeyboard: { controller.blur() }
                 )
                 .background(.surfaceSecondary)
@@ -158,6 +162,7 @@ struct EditorScreen: View {
             }
         }
         .background(.surfacePrimary)
+        .linkPrompt(isPresented: $isEditingLink, selection: selection, controller: controller)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         .animation(.snappy, value: isDocumentFocused)
         .animation(.snappy, value: isHeaderHidden)
@@ -200,10 +205,12 @@ struct EditorScreen: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    PageActionsMenu(page: facts, state: $actions, showsRename: false) {
+                    PageActionsMenu(page: facts, state: $actions, showsRename: false, reminders: $reminders) {
                         // The page is in the trash: back to wherever it was opened from.
                         dismiss()
                     }
+                    Divider()
+                    PageInfoRows(page: page, words: wordCount)
                     #if DEBUG
                         if let coldLoadSeconds {
                             Divider()
@@ -257,6 +264,7 @@ struct EditorScreen: View {
         guard let page else { return }
 
         openBody = makeOpenBody(loaded: page.content)
+        reminders = await store.reminders(pageId: pageId)
         await store.markOpened(pageId: pageId)
     }
 
@@ -283,6 +291,26 @@ struct EditorScreen: View {
 struct EditorSelection: Equatable {
     var marks: Set<String> = []
     var nodeType: String = "paragraph"
+    var headingLevel = 0
+    var linkHref = ""
     var isEmpty: Bool = true
+
+    init() {}
+
+    init(_ report: EditorBridge.IncomingSelectionChangedPayload) {
+        marks = Set(report.marks)
+        nodeType = report.nodeType
+        headingLevel = report.headingLevel
+        linkHref = report.linkHref
+        isEmpty = report.isEmpty
+    }
+
+    /// A heading matches only at its own level, so one level is ticked, not all three.
+    func isInside(_ block: EditorController.Block) -> Bool {
+        guard nodeType == block.matchingNodeType else { return false }
+
+        if case .heading(let level) = block { return headingLevel == level }
+        return true
+    }
 }
 

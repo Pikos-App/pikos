@@ -50,6 +50,11 @@ public final class EditorController {
         send(.toggleBlock(.init(headingLevel: block.headingLevel, nodeType: block.nodeType)))
     }
 
+    /// Link the selection, or the link under the caret, to an address; an empty one removes it.
+    public func setLink(_ href: String) {
+        send(.setLink(.init(href: href)))
+    }
+
     public func focus() {
         send(.focus(.init()))
     }

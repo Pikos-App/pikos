@@ -188,9 +188,10 @@ final class EditorControllerTests: XCTestCase {
         controller.focus()
         controller.blur()
         controller.insertImage(assetPath: "assets/a.png")
+        controller.setLink("https://example.com")
 
         XCTAssertEqual(
-            sink.types, ["toggleMark", "toggleBlock", "focus", "blur", "insertImage"])
+            sink.types, ["toggleMark", "toggleBlock", "focus", "blur", "insertImage", "setLink"])
     }
 
     func testAFlushWaitsForAnEditorThatHasLoaded() async {

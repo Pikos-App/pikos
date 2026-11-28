@@ -56,6 +56,10 @@ export const HOST_TO_WEBVIEW = {
     doc: "Make the document read-only or editable. The host sends false for a page written by a newer schema than it can save, so the surface refuses input instead of accepting keystrokes it will never persist.",
     fields: { editable: "boolean" },
   },
+  setLink: {
+    doc: "Link the selection, or the whole link under the caret, to `href`; an empty `href` removes that link. With nothing selected and no link under the caret, the address goes in as its own linked text. An address with no scheme gets https://, as on the desktop.",
+    fields: { href: "string" },
+  },
   setTheme: {
     doc: "Apply the host's colour scheme so the editor matches the app around it.",
     fields: { accent: "string", scheme: "string" },
@@ -101,8 +105,18 @@ export const WEBVIEW_TO_HOST = {
     fields: {},
   },
   selectionChanged: {
-    doc: "The selection moved. Drives the native formatting toolbar, so it fires on every selection change and must stay cheap.",
-    fields: { isEmpty: "boolean", marks: "stringArray", nodeType: "string" },
+    doc: "The selection moved. Drives the native formatting toolbar, so it fires on every selection change and must stay cheap. `headingLevel` is 0 outside a heading; `linkHref` is empty outside a link.",
+    fields: {
+      headingLevel: "integer",
+      isEmpty: "boolean",
+      linkHref: "string",
+      marks: "stringArray",
+      nodeType: "string",
+    },
+  },
+  wordCount: {
+    doc: "How many words the open page holds, counted as the desktop counts them. Sent when a page loads or a newer body is shown, and with each docChanged.",
+    fields: { words: "integer" },
   },
 } as const satisfies Record<string, MessageSpec>;
 

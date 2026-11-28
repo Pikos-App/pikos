@@ -1,3 +1,4 @@
+import { withLinkScheme } from "@pikos/core";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { Check, Copy, ExternalLink, Pencil, Unlink } from "lucide-react";
@@ -79,13 +80,6 @@ function computePopoverPos(
   if (fitsAbove) return { isAbove: true, left, top: rect.top - GAP };
 
   return { isAbove: false, left, top: rect.bottom + GAP };
-}
-
-function ensureProtocol(url: string): string {
-  const trimmed = url.trim();
-  if (!trimmed) return trimmed;
-  if (/^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
 }
 
 function truncateUrl(url: string, max = 40): string {
@@ -190,7 +184,7 @@ export function LinkPopover({ editor, isAddingLink, onAddingLinkChange }: LinkPo
   }, [showEditMode, editor, close]);
 
   const handleApply = () => {
-    const href = ensureProtocol(urlValue);
+    const href = withLinkScheme(urlValue);
     if (!href) return;
 
     if (isLink) {

@@ -224,6 +224,7 @@ struct SchedulePageSheet: View {
         VStack(spacing: 12) {
             if isTimed {
                 DatePicker("Starts at", selection: Binding(get: { start }, set: { moveStart(to: $0) }), displayedComponents: .hourAndMinute)
+                durationPills
             }
             Toggle(isTimed ? "Set an end time" : "Ends on a later day", isOn: $hasEnd)
                 .tint(.interactiveFill)
@@ -242,6 +243,31 @@ struct SchedulePageSheet: View {
             }
         }
         .font(.pkBody)
+    }
+
+    /// The desktop's lengths. A tap sets the end that far after the start; tapping the one set
+    /// takes the end away. Any other length is the end time below.
+    private static let durations: [(label: String, minutes: Int)] = [
+        ("15m", 15), ("30m", 30), ("1h", 60), ("1.5h", 90), ("2h", 120),
+    ]
+
+    private var durationPills: some View {
+        let lasts = hasEnd ? Int(end.timeIntervalSince(start) / 60) : nil
+
+        return FlowLayout(spacing: 8, lineSpacing: 8) {
+            ForEach(Self.durations, id: \.minutes) { duration in
+                let isOn = lasts == duration.minutes
+                Button {
+                    hasEnd = !isOn
+                    if !isOn { end = start.addingTimeInterval(TimeInterval(duration.minutes * 60)) }
+                } label: {
+                    Pill(title: duration.label, isOn: isOn)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Lasts \(duration.label)")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Saving

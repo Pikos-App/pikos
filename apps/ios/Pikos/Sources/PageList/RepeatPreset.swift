@@ -5,7 +5,7 @@ import SwiftUI
 /// "every week" says which day.
 struct RepeatPreset {
     let title: String
-    /// Nil for "Doesn't repeat".
+    /// Nil for "Does not repeat".
     let rule: Repeat?
 
     /// The shape alone, as the desktop compares: an end is kept across presets, not part of one.
@@ -27,7 +27,7 @@ struct RepeatPreset {
             Repeat(freq: freq, interval: interval, weekdays: weekdays, monthWeek: monthWeek, ends: .never)
         }
         return [
-            RepeatPreset(title: String(localized: "Doesn't repeat"), rule: nil),
+            RepeatPreset(title: String(localized: "Does not repeat"), rule: nil),
             RepeatPreset(title: String(localized: "Every day"), rule: rule(.daily)),
             RepeatPreset(title: String(localized: "Every weekday"), rule: rule(.weekly, weekdays: [0, 1, 2, 3, 4])),
             RepeatPreset(

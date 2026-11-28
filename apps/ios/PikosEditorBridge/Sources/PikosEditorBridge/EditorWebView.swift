@@ -33,7 +33,10 @@ public struct EditorWebView: UIViewRepresentable {
     public var onDocumentChanged: (_ pageId: String, _ json: String, _ plainText: String) -> Void
 
     /// Fired when the selection moves; drives a native formatting toolbar.
-    public var onSelectionChanged: (_ marks: [String], _ nodeType: String, _ isEmpty: Bool) -> Void
+    public var onSelectionChanged: (EditorBridge.IncomingSelectionChangedPayload) -> Void
+
+    /// Fired with the open page's word count when it loads and as it is typed in.
+    public var onWordCount: (_ words: Int) -> Void
 
     /// Fired when a link is tapped. The webview does not navigate; the host decides.
     public var onLinkTapped: (URL) -> Void
@@ -59,7 +62,8 @@ public struct EditorWebView: UIViewRepresentable {
         accentColor: String = "#d1603d",
         isEditable: Bool = true,
         onDocumentChanged: @escaping (String, String, String) -> Void,
-        onSelectionChanged: @escaping ([String], String, Bool) -> Void = { _, _, _ in },
+        onSelectionChanged: @escaping (EditorBridge.IncomingSelectionChangedPayload) -> Void = { _ in },
+        onWordCount: @escaping (Int) -> Void = { _ in },
         onLinkTapped: @escaping (URL) -> Void = { _ in },
         onImageRequested: @escaping () -> Void = {},
         onReady: @escaping (TimeInterval) -> Void = { _ in },
@@ -75,6 +79,7 @@ public struct EditorWebView: UIViewRepresentable {
         self.isEditable = isEditable
         self.onDocumentChanged = onDocumentChanged
         self.onSelectionChanged = onSelectionChanged
+        self.onWordCount = onWordCount
         self.onLinkTapped = onLinkTapped
         self.onImageRequested = onImageRequested
         self.onReady = onReady
@@ -295,7 +300,10 @@ public struct EditorWebView: UIViewRepresentable {
                 parent.onDocumentChanged(payload.pageId, payload.doc, payload.plainText)
 
             case .selectionChanged(let payload):
-                parent.onSelectionChanged(payload.marks, payload.nodeType, payload.isEmpty)
+                parent.onSelectionChanged(payload)
+
+            case .wordCount(let payload):
+                parent.onWordCount(payload.words)
 
             case .linkTapped(let payload):
                 if let url = URL(string: payload.url) {

@@ -163,6 +163,8 @@ struct PageActionsMenu: View {
     @Binding var state: PageActionState
     /// Off in the editor, where the title is edited in place.
     var showsRename = true
+    /// The page's reminders, which only the editor has loaded; a menu without them offers no Reminder.
+    var reminders: Binding<PageReminders>?
     /// Runs after the page has been moved to the trash, so an editor showing the page can leave.
     var afterDelete: () -> Void = {}
 
@@ -192,7 +194,7 @@ struct PageActionsMenu: View {
             }
         }
 
-        // A submenu rather than `PriorityPalette`; see why on its declaration.
+        // A submenu rather than a palette, which stops a draggable row lifting.
         Picker(
             selection: Binding(
                 get: { PagePriority(stored: page.priority)?.stored ?? 0 },
@@ -247,6 +249,15 @@ struct PageActionsMenu: View {
                 } label: {
                     Label("Stop repeating", systemImage: "repeat.circle")
                 }
+            }
+        }
+
+        if let reminders, let start = page.scheduledStart {
+            Menu {
+                ReminderMenuItems(
+                    pageId: page.id, isAllDay: CalendarGeometry.isAllDay(start), reminders: reminders)
+            } label: {
+                Label("Reminder", systemImage: "bell")
             }
         }
 
@@ -370,22 +381,39 @@ extension View {
     }
 }
 
-/// Where to file a page, chosen in one tap: the sheet closes on the choice.
+/// Where to file a page, chosen in one tap: the sheet closes on the choice. The search field
+/// also names a new folder, as the desktop's "Search or create…" does.
 private struct FolderPickerSheet: View {
     let page: PageFacts
 
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
+    @State private var query = ""
+
     var body: some View {
         NavigationStack {
             List {
+                if let newName {
+                    Button {
+                        create(named: newName)
+                    } label: {
+                        Label("Create “\(newName)”", systemImage: "folder.badge.plus")
+                    }
+                }
                 Picker("Folder", selection: choice) {
-                    FolderChoices(folders: store.fileableFolders)
+                    if trimmedQuery.isEmpty {
+                        FolderChoices(folders: store.fileableFolders)
+                    } else {
+                        FolderChoices(folders: matches, showsInbox: Self.inbox.localizedStandardContains(trimmedQuery))
+                    }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
+            .searchable(
+                text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Search or create…")
             .navigationTitle("Move to folder")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -399,6 +427,24 @@ private struct FolderPickerSheet: View {
         .presentationBackground(.surfaceElevated)
     }
 
+    private static let inbox = String(localized: "Inbox")
+
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var matches: [Folder] {
+        store.fileableFolders.filter { $0.name.localizedStandardContains(trimmedQuery) }
+    }
+
+    /// What the search would make, unless a folder already has that name.
+    private var newName: String? {
+        let name = trimmedQuery
+        let names = [Self.inbox] + store.fileableFolders.map(\.name)
+        let isTaken = names.contains { $0.localizedCaseInsensitiveCompare(name) == .orderedSame }
+        return name.isEmpty || isTaken ? nil : name
+    }
+
     private var choice: Binding<String?> {
         Binding(
             get: { page.folderId },
@@ -406,6 +452,15 @@ private struct FolderPickerSheet: View {
                 dismiss()
                 Task { await store.file(page, toFolder: folderId) }
             })
+    }
+
+    private func create(named name: String) {
+        dismiss()
+        Task {
+            guard let folder = await store.createFolder(named: name) else { return }
+
+            await store.file(page, toFolder: folder.id)
+        }
     }
 }
 

@@ -11,6 +11,7 @@ import SwiftUI
 struct EditorHeader: View {
     let page: Page
     @Binding var actions: PageActionState
+    @Binding var reminders: PageReminders
     var focus: FocusState<Field?>.Binding
 
     enum Field: Hashable {
@@ -157,7 +158,8 @@ struct EditorHeader: View {
             } else {
                 if let start = page.scheduledStart {
                     dateChip(start)
-                    ReminderChip(pageId: page.id, isAllDay: CalendarGeometry.isAllDay(start))
+                    ReminderChip(
+                        pageId: page.id, isAllDay: CalendarGeometry.isAllDay(start), reminders: $reminders)
                 } else {
                     scheduleChip
                 }
@@ -189,14 +191,12 @@ struct EditorHeader: View {
         if page.scheduleLocked {
             label
         } else {
-            Menu {
-                Picker("Folder", selection: Binding(get: { page.folderId }, set: { move(to: $0) })) {
-                    FolderChoices(folders: store.fileableFolders)
-                }
-                .pickerStyle(.inline)
+            Button {
+                actions.sheet = .folder(facts)
             } label: {
                 label
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Folder: \(folder?.name ?? String(localized: "Inbox"))")
         }
     }
@@ -231,7 +231,15 @@ struct EditorHeader: View {
 
     private func priorityChip(_ priority: PagePriority) -> some View {
         Menu {
-            PriorityPalette(stored: page.priority) { setPriority($0) }
+            Picker(
+                "Priority",
+                selection: Binding(
+                    get: { priority.stored },
+                    set: { setPriority(PagePriority(stored: $0)?.value) })
+            ) {
+                PriorityChoices()
+            }
+            .pickerStyle(.inline)
         } label: {
             HStack(spacing: 4) {
                 Text(priority.mark).fontWeight(.heavy)
@@ -306,11 +314,6 @@ struct EditorHeader: View {
         } else if trimmed != (page.subtitle ?? "") {
             Task { await store.refresh() }
         }
-    }
-
-    private func move(to folderId: String?) {
-        guard page.folderId != folderId else { return }
-        Task { await store.movePage(id: page.id, toFolder: folderId) }
     }
 
     private func setPriority(_ priority: Priority?) {

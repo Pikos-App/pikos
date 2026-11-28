@@ -87,6 +87,18 @@ public enum EditorBridge {
         }
     }
 
+    /// Link the selection, or the whole link under the caret, to `href`; an empty
+    /// `href` removes that link. With nothing selected and no link under the caret,
+    /// the address goes in as its own linked text. An address with no scheme gets
+    /// https://, as on the desktop.
+    public struct OutgoingSetLinkPayload: Codable, Equatable {
+        public let href: String
+
+        public init(href: String) {
+            self.href = href
+        }
+    }
+
     /// Apply the host's colour scheme so the editor matches the app around it.
     public struct OutgoingSetThemePayload: Codable, Equatable {
         public let accent: String
@@ -133,6 +145,7 @@ public enum EditorBridge {
         case load(OutgoingLoadPayload)
         case reload(OutgoingReloadPayload)
         case setEditable(OutgoingSetEditablePayload)
+        case setLink(OutgoingSetLinkPayload)
         case setTheme(OutgoingSetThemePayload)
         case toggleBlock(OutgoingToggleBlockPayload)
         case toggleMark(OutgoingToggleMarkPayload)
@@ -146,6 +159,7 @@ public enum EditorBridge {
             case .load: return "load"
             case .reload: return "reload"
             case .setEditable: return "setEditable"
+            case .setLink: return "setLink"
             case .setTheme: return "setTheme"
             case .toggleBlock: return "toggleBlock"
             case .toggleMark: return "toggleMark"
@@ -168,6 +182,7 @@ public enum EditorBridge {
             case .load(let p): payloadData = try encoder.encode(p)
             case .reload(let p): payloadData = try encoder.encode(p)
             case .setEditable(let p): payloadData = try encoder.encode(p)
+            case .setLink(let p): payloadData = try encoder.encode(p)
             case .setTheme(let p): payloadData = try encoder.encode(p)
             case .toggleBlock(let p): payloadData = try encoder.encode(p)
             case .toggleMark(let p): payloadData = try encoder.encode(p)
@@ -261,16 +276,31 @@ public enum EditorBridge {
     }
 
     /// The selection moved. Drives the native formatting toolbar, so it fires on
-    /// every selection change and must stay cheap.
+    /// every selection change and must stay cheap. `headingLevel` is 0 outside a
+    /// heading; `linkHref` is empty outside a link.
     public struct IncomingSelectionChangedPayload: Codable, Equatable {
+        public let headingLevel: Int
         public let isEmpty: Bool
+        public let linkHref: String
         public let marks: [String]
         public let nodeType: String
 
-        public init(isEmpty: Bool, marks: [String], nodeType: String) {
+        public init(headingLevel: Int, isEmpty: Bool, linkHref: String, marks: [String], nodeType: String) {
+            self.headingLevel = headingLevel
             self.isEmpty = isEmpty
+            self.linkHref = linkHref
             self.marks = marks
             self.nodeType = nodeType
+        }
+    }
+
+    /// How many words the open page holds, counted as the desktop counts them. Sent
+    /// when a page loads or a newer body is shown, and with each docChanged.
+    public struct IncomingWordCountPayload: Codable, Equatable {
+        public let words: Int
+
+        public init(words: Int) {
+            self.words = words
         }
     }
 
@@ -284,6 +314,7 @@ public enum EditorBridge {
         case reloadResult(IncomingReloadResultPayload)
         case requestImagePicker(IncomingRequestImagePickerPayload)
         case selectionChanged(IncomingSelectionChangedPayload)
+        case wordCount(IncomingWordCountPayload)
 
         private enum CodingKeys: String, CodingKey {
             case v, type, payload
@@ -322,6 +353,8 @@ public enum EditorBridge {
                 self = .requestImagePicker(try container.decode(IncomingRequestImagePickerPayload.self, forKey: .payload))
             case "selectionChanged":
                 self = .selectionChanged(try container.decode(IncomingSelectionChangedPayload.self, forKey: .payload))
+            case "wordCount":
+                self = .wordCount(try container.decode(IncomingWordCountPayload.self, forKey: .payload))
             default:
                 throw DecodingFailure.unknownType(type)
             }

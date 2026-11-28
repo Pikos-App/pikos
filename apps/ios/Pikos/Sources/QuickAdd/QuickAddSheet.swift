@@ -47,6 +47,7 @@ struct QuickAddSheet: View {
     @State private var isLineFocused = false
     @FocusState private var isSubtitleFocused: Bool
     @State private var isPickingPhoto = false
+    @State private var isEditingLink = false
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var folderId: String?
     @State private var schedule: Schedule = .none
@@ -199,6 +200,7 @@ struct QuickAddSheet: View {
         .animation(reduceMotion ? nil : .pkQuick, value: parsed?.hasAnything)
         .animation(reduceMotion ? nil : .pkQuick, value: isPickingDate)
         .animation(reduceMotion ? nil : .snappy, value: isDocumentFocused)
+        .linkPrompt(isPresented: $isEditingLink, selection: selection, controller: controller)
         .photosPicker(isPresented: $isPickingPhoto, selection: $pickedPhoto, matching: .images)
         .onChange(of: pickedPhoto) { _, item in
             guard let item, let assetsURL else { return }
@@ -263,10 +265,8 @@ struct QuickAddSheet: View {
             onDocumentChanged: { _, json, _ in
                 MainActor.assumeIsolated { document = PageDocument.isBlank(json) ? nil : json }
             },
-            onSelectionChanged: { marks, nodeType, isEmpty in
-                Task { @MainActor in
-                    selection = EditorSelection(marks: Set(marks), nodeType: nodeType, isEmpty: isEmpty)
-                }
+            onSelectionChanged: { report in
+                Task { @MainActor in selection = EditorSelection(report) }
             },
             onLinkTapped: { url in Task { @MainActor in openURL(url) } },
             onImageRequested: { Task { @MainActor in isPickingPhoto = true } }
@@ -282,6 +282,7 @@ struct QuickAddSheet: View {
                 selection: selection,
                 controller: controller,
                 onInsertImage: { isPickingPhoto = true },
+                onEditLink: { isEditingLink = true },
                 onDismissKeyboard: { controller.blur() }
             )
             .background(.surfaceSecondary)
