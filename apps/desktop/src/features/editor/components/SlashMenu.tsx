@@ -89,7 +89,7 @@ const COMMANDS: SlashCommand[] = [
     command: (editor) => editor.chain().focus().toggleOrderedList().run(),
     description: "Numbered list of items",
     icon: ListOrdered,
-    title: "Ordered list",
+    title: "Numbered list",
   },
   {
     aliases: ["todo", "check", "checkbox"],
@@ -110,7 +110,7 @@ const COMMANDS: SlashCommand[] = [
     command: (editor) => editor.chain().focus().toggleBlockquote().run(),
     description: "Indented quote block",
     icon: Quote,
-    title: "Blockquote",
+    title: "Quote",
   },
   {
     aliases: ["hr", "divider", "separator"],

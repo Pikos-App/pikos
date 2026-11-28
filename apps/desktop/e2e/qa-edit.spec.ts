@@ -133,7 +133,7 @@ appTest(
       await insert("Bullet list");
       await app.keyboard.type("A bullet");
       await expect(body.locator("ul:not([data-type])")).toContainText("A bullet");
-      await insert("Ordered list");
+      await insert("Numbered list");
       await app.keyboard.type("A step");
       await expect(body.locator("ol")).toContainText("A step");
       await insert("Task list");
@@ -145,7 +145,7 @@ appTest(
       await insert("Code block");
       await app.keyboard.type("run()");
       await expect(body.getByRole("code")).toHaveText("run()");
-      await insert("Blockquote");
+      await insert("Quote");
       await app.keyboard.type("Said once");
       await expect(body.getByRole("blockquote")).toHaveText("Said once");
       await insert("Horizontal Rule");
@@ -225,7 +225,7 @@ appTest(
     await appTest.step("EDIT-04 bullet and ordered lists", async () => {
       await formatWith("Bullet list");
       await expect(body.locator("ul")).toHaveText("styled");
-      await formatWith("Ordered list");
+      await formatWith("Numbered list");
       await expect(body.locator("ol")).toHaveText("styled");
     });
 

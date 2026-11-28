@@ -33,7 +33,7 @@ appTest("add recurrence later via the page editor byline", async ({ app }) => {
   // The chip is icon-only; its accessible name is "Set recurrence" until a rule is attached.
   await app.getByRole("button", { name: "Set recurrence" }).click();
 
-  await app.getByRole("button", { name: /^Daily/ }).click();
+  await app.getByRole("button", { name: /^Every day/ }).click();
 
   // The icon-only variant exposes the full rrule label as its aria-label.
   await expect(app.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible();
@@ -96,7 +96,7 @@ appTest(
 
     // With no rule yet the chip's aria-label is "Set recurrence".
     await app.getByRole("button", { name: "Set recurrence" }).click();
-    await app.getByRole("button", { name: /^Daily/ }).click();
+    await app.getByRole("button", { name: /^Every day/ }).click();
 
     await expect(app.getByRole("button", { name: /Recurrence: every day/i }).first()).toBeVisible();
   }
@@ -565,10 +565,10 @@ appTest(
   }
 );
 
-// "Stop repeating" deletes the rule entirely; the page stays scheduled and the byline chip flips back to "Set recurrence".
+// "Does not repeat" deletes the rule entirely; the page stays scheduled and the byline chip flips back to "Set recurrence".
 
 appTest(
-  "Stop repeating removes the recurrence rule",
+  "Does not repeat removes the recurrence rule",
   { tag: ["@RECUR-11"] },
   async ({ app }) => {
     await app.keyboard.press(mod("Mod+n"));
@@ -587,7 +587,7 @@ appTest(
     // In the editor's icon variant the trigger carries the cadence in its accessible name.
     await app.getByRole("button", { name: /Recurrence: every week on Monday/i }).click();
 
-    await app.getByRole("button", { name: "Stop repeating" }).click();
+    await app.getByRole("button", { name: "Does not repeat" }).click();
 
     await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
   }

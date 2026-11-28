@@ -17,7 +17,7 @@ appTest(
     await quickAdd(app, "Field research");
     const row = app.locator("[data-page-list-item]").filter({ hasText: "Field research" });
     await row.click();
-    const search = app.getByPlaceholder("Search or create…");
+    const search = app.getByPlaceholder("Add a tag");
 
     await appTest.step("TASK-03 adding two tags shows both on the chip", async () => {
       await app.getByRole("button", { name: "Tags: none" }).click();

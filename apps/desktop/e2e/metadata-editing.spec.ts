@@ -38,7 +38,7 @@ appTest("tags add and remove via byline updates the chip", async ({ app }) => {
   // TagsPopover.onEnter creates and selects the tag (lowercased) and the popover stays open for multi-select,
   // so close it with Escape: clicking the chip again would close it, not re-open it.
   await emptyChip.click();
-  const search = app.getByPlaceholder("Search or create…");
+  const search = app.getByPlaceholder("Add a tag");
   await search.fill("research");
   await app.keyboard.press("Enter");
   await app.keyboard.press("Escape");
@@ -46,7 +46,7 @@ appTest("tags add and remove via byline updates the chip", async ({ app }) => {
   await expect(app.getByRole("button", { name: "Tags: research" })).toBeVisible();
 
   await app.getByRole("button", { name: "Tags: research" }).click();
-  await expect(app.getByPlaceholder("Search or create…")).toBeVisible();
+  await expect(app.getByPlaceholder("Add a tag")).toBeVisible();
   await app.getByRole("button", { name: "#research" }).click();
   await app.keyboard.press("Escape");
 

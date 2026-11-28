@@ -11,6 +11,7 @@ import {
   Link,
   List,
   ListOrdered,
+  ListTodo,
   Strikethrough,
   Underline,
 } from "lucide-react";
@@ -51,6 +52,7 @@ export function FormatToolbar({ editor, onAddLink, scroller }: FormatToolbarProp
     isLink,
     isOrdered,
     isStrike,
+    isTask,
     isUnderline,
   } = useEditorState({
     editor,
@@ -65,6 +67,7 @@ export function FormatToolbar({ editor, onAddLink, scroller }: FormatToolbarProp
       isLink: ctx.editor.isActive("link"),
       isOrdered: ctx.editor.isActive("orderedList"),
       isStrike: ctx.editor.isActive("strike"),
+      isTask: ctx.editor.isActive("taskList"),
       isUnderline: ctx.editor.isActive("underline"),
     }),
   });
@@ -147,7 +150,13 @@ export function FormatToolbar({ editor, onAddLink, scroller }: FormatToolbarProp
           command: () => editor.chain().focus().toggleOrderedList().run(),
           icon: <ListOrdered size={14} strokeWidth={2.5} />,
           isActive: isOrdered,
-          title: "Ordered list",
+          title: "Numbered list",
+        },
+        {
+          command: () => editor.chain().focus().toggleTaskList().run(),
+          icon: <ListTodo size={14} strokeWidth={2.5} />,
+          isActive: isTask,
+          title: "Task list",
         },
       ],
     },

@@ -452,7 +452,7 @@ appTest(
           d.getDate() + 7 > new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
             ? "last"
             : ["1st", "2nd", "3rd", "4th", "5th"][Math.ceil(d.getDate() / 7) - 1]!;
-        const weekday = d.toLocaleDateString("en-US", { weekday: "short" });
+        const weekday = d.toLocaleDateString("en-US", { weekday: "long" });
         // The same position two months on, where the series must land.
         const later = new Date(d.getFullYear(), d.getMonth() + 2, 1);
         const days: Date[] = [];
@@ -481,7 +481,10 @@ appTest(
         await openInEditor(app, listRows(app, title));
         await setBylineDate(app, date.picker);
         await app.getByRole("button", { name: "Set recurrence" }).click();
-        const preset = app.getByRole("button", { exact: true, name: `Monthly, ${date.detail}` });
+        const preset = app.getByRole("button", {
+          exact: true,
+          name: `Every month on the ${date.detail}`,
+        });
         await preset.click();
         await expect(app.getByRole("button", { name: /^Recurrence: / })).toBeVisible();
       });
@@ -489,7 +492,7 @@ appTest(
       await appTest.step(`RECUR-12 reopened, ${date.detail} is still the checked row`, async () => {
         await app.getByRole("button", { name: /^Recurrence: / }).click();
         await expect(
-          app.getByRole("button", { exact: true, name: `Monthly, ${date.detail}` })
+          app.getByRole("button", { exact: true, name: `Every month on the ${date.detail}` })
         ).toHaveAttribute("aria-pressed", "true");
         await app.keyboard.press("Escape");
       });
@@ -873,7 +876,7 @@ appTest(
     await appTest.step("RECUR-17 its recurrence chip opens no editor", async () => {
       await openInEditor(app, row);
       await app.getByRole("button", { name: /^Recurrence: / }).click();
-      await expect(app.getByRole("button", { name: /^Daily/ })).toHaveCount(0);
+      await expect(app.getByRole("button", { name: /^Every day/ })).toHaveCount(0);
     });
 
     await appTest.step("RECUR-17 nothing raised an error, and the log says why", async () => {

@@ -552,7 +552,7 @@ test("5 Editor @tour", async ({ page }) => {
     await t.capture(9, "A repeating page's repeat menu", async () => {
       await openPageFromToday(t, "Daily standup");
       await page.getByRole("button", { name: /^Recurrence:/ }).click();
-      await expect(page.getByRole("button", { name: "Stop repeating" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Does not repeat" })).toBeVisible();
     });
 
     await t.capture(10, "Formatting toolbar", async () => {

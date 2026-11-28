@@ -254,7 +254,7 @@ appTest(
     await expect(dialog.getByRole("button", { name: /Scheduled:/ })).toBeVisible({ timeout: 2000 });
 
     await dialog.getByRole("button", { name: "Set recurrence" }).click();
-    await app.getByRole("button", { name: /^Daily/ }).click();
+    await app.getByRole("button", { name: /^Every day/ }).click();
     await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible();
 
     // Conflicting recurrence NLP would normally infer WEEKLY; the tag is an observable signal that the parse fired.
@@ -274,7 +274,7 @@ appTest("QuickAdd recurrence chip without NLP creates recurring page", async ({ 
   await app.getByRole("textbox", { name: "Quick add input" }).fill("standup");
 
   await dialog.getByRole("button", { name: "Set recurrence" }).click();
-  await app.getByRole("button", { name: /^Daily/ }).click();
+  await app.getByRole("button", { name: /^Every day/ }).click();
   await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible();
 
   // Press Enter on the input, not the page, so the submit handler receives it.
@@ -288,7 +288,7 @@ appTest("QuickAdd recurrence chip without NLP creates recurring page", async ({ 
   await expect(app.getByRole("button", { name: /recurrence: every day/i })).toBeVisible();
 });
 
-appTest("byline 'Stop repeating' clears the recurrence rule", async ({ app }) => {
+appTest("byline 'Does not repeat' clears the recurrence rule", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
   const dialog = app.getByRole("dialog", { name: "Quick add" });
   await expect(dialog).toBeVisible();
@@ -307,7 +307,7 @@ appTest("byline 'Stop repeating' clears the recurrence rule", async ({ app }) =>
   await expect(byline).toBeVisible();
   await byline.click();
 
-  await app.getByRole("button", { name: "Stop repeating" }).click();
+  await app.getByRole("button", { name: "Does not repeat" }).click();
 
   await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
 });
@@ -327,7 +327,7 @@ appTest("add recurrence to a page from the byline", async ({ app }) => {
   await expect(setChip).toBeVisible();
   await setChip.click();
 
-  await app.getByRole("button", { name: /^Daily/ }).click();
+  await app.getByRole("button", { name: /^Every day/ }).click();
 
   await expect(app.getByRole("button", { name: /recurrence: every day/i })).toBeVisible();
 });

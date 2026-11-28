@@ -283,7 +283,7 @@ describe("PageListItem menu", () => {
     fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Tags…" }));
 
-    expect(await screen.findByPlaceholderText("Search or create…")).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText("Add a tag")).toBeInTheDocument();
   });
 
   it("opens the repeat picker beside the row from Repeat…", async () => {
@@ -292,7 +292,7 @@ describe("PageListItem menu", () => {
     fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Repeat…" }));
 
-    expect(await screen.findByRole("button", { name: /Weekly/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Every week on / })).toBeInTheDocument();
   });
 
   it("closes the picker on Escape", async () => {
@@ -300,9 +300,9 @@ describe("PageListItem menu", () => {
 
     fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Tags…" }));
-    fireEvent.keyDown(await screen.findByPlaceholderText("Search or create…"), { key: "Escape" });
+    fireEvent.keyDown(await screen.findByPlaceholderText("Add a tag"), { key: "Escape" });
 
-    expect(screen.queryByPlaceholderText("Search or create…")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Add a tag")).not.toBeInTheDocument();
   });
 
   it("opens the day picker from the row's date, without opening the page", async () => {

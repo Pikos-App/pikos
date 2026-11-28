@@ -9,7 +9,9 @@ import {
   isAllDayIso,
   parseCustomDurationStr,
   parseCustomTimeStr,
+  parseInput,
   parseLocalISO,
+  type ParseResult,
   TIME_SLOTS,
   toISODateOnly,
   toISODateTime,
@@ -22,7 +24,9 @@ import {
   getHours,
   getMinutes,
   isSameDay,
+  isWeekend,
   nextMonday,
+  nextSaturday,
   startOfDay,
 } from "date-fns";
 import { Calendar, Pencil } from "lucide-react";
@@ -36,12 +40,18 @@ import { useNow } from "@/shared/hooks/useNow";
 
 import { CAL_HEIGHT, MiniCalendar } from "./MiniCalendar";
 
-/** Next week is the coming Monday, as on the phone, so a Monday gives the Monday after. */
+/** The phone's When choices. This weekend is the coming Saturday, or today once the weekend has
+ * begun; next week is the coming Monday, so a Monday gives the Monday after. */
 const QUICK_PICKS: readonly (readonly [string, (today: Date) => Date])[] = [
   ["Today", (today) => today],
   ["Tomorrow", (today) => addDays(today, 1)],
+  ["This weekend", (today) => (isWeekend(today) ? today : nextSaturday(today))],
   ["Next week", (today) => nextMonday(today)],
 ];
+
+function startOf(result: ParseResult): string | undefined {
+  return result.type === "finite" ? result.inputs[0]?.scheduledStart : result.input.scheduledStart;
+}
 
 export interface DateTimePickerProps {
   value: string | null;
@@ -205,27 +215,42 @@ export function DateTimePicker({
     if (selectedDate) onChange(toISODateOnly(selectedDate));
   }
 
-  function applyCustomTimeInput() {
-    if (!customTimeStr.trim()) return;
-    const parsed = parseCustomTimeStr(customTimeStr);
-    if (!parsed) {
-      setCustomTimeStr("");
+  /** A bare time lands on the picked day; anything else is read as Quick Add reads a date, so
+   * "fri 3pm" moves the day and the time together, as the phone's typed line does. */
+  function applyTypedInput() {
+    const typed = customTimeStr.trim();
+    setCustomTimeStr("");
+    if (!typed) return;
+
+    const time = parseCustomTimeStr(typed);
+    if (time) {
+      applyTypedTime(selectedDate ?? startOfDay(new Date()), time.hour24, time.minute);
       return;
     }
-    const { hour24, minute } = parsed;
-    const presetMatch = TIME_SLOTS.find((slot) => slot.hour24 === hour24 && slot.minute === minute);
-    if (presetMatch) {
+
+    const typedStart = startOf(parseInput(typed, now));
+    if (!typedStart) return;
+
+    const start = parseLocalISO(typedStart);
+    monthNav.reset(start);
+    if (isAllDayIso(typedStart)) {
       setCustomTimeEntry(null);
-      applyTime(hour24, minute, false);
-      scrollTimeListToSlot(hour24, minute);
+      onChange(typedStart);
     } else {
-      const label = formatClockTime(hour24, minute);
-      setCustomTimeEntry({ hour24, label, minute });
-      const date = selectedDate ?? startOfDay(new Date());
-      onChange(toISODateTime(date, hour24, minute));
-      scrollTimeListToSlot(hour24, minute);
+      applyTypedTime(startOfDay(start), getHours(start), getMinutes(start));
     }
-    setCustomTimeStr("");
+  }
+
+  function applyTypedTime(date: Date, hour24: number, minute: number) {
+    const isPresetSlot = TIME_SLOTS.some(
+      (slot) => slot.hour24 === hour24 && slot.minute === minute
+    );
+    setFocusedSlotIdx(null);
+    setCustomTimeEntry(
+      isPresetSlot ? null : { hour24, label: formatClockTime(hour24, minute), minute }
+    );
+    onChange(toISODateTime(date, hour24, minute));
+    scrollTimeListToSlot(hour24, minute);
   }
 
   function handleTimeListKeyDown(event: React.KeyboardEvent) {
@@ -491,27 +516,28 @@ export function DateTimePicker({
                   );
                 })}
               </div>
-
-              <input
-                autoCapitalize="off"
-                autoComplete="off"
-                autoCorrect="off"
-                className="w-full cursor-text border-none bg-transparent px-0.5 py-1 text-xs text-foreground/80 outline-none placeholder:text-subtle"
-                onBlur={applyCustomTimeInput}
-                onChange={(event) => setCustomTimeStr(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    applyCustomTimeInput();
-                  }
-                  if (event.key === "Escape") setCustomTimeStr("");
-                }}
-                placeholder="or type a time…"
-                type="text"
-                value={customTimeStr}
-              />
             </div>
           </div>
+
+          <input
+            aria-label="Type a date"
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            className="mt-2 w-full cursor-text border-none bg-transparent px-0.5 py-1 text-xs text-foreground/80 outline-none placeholder:text-subtle"
+            onBlur={applyTypedInput}
+            onChange={(event) => setCustomTimeStr(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                applyTypedInput();
+              }
+              if (event.key === "Escape") setCustomTimeStr("");
+            }}
+            placeholder="or type a date, like fri 3pm"
+            type="text"
+            value={customTimeStr}
+          />
         </div>
 
         {showDurationSection && (

@@ -174,7 +174,7 @@ appTest(
         );
 
         await app.getByRole("button", { name: "Tags: none" }).click();
-        await app.getByPlaceholder("Search or create…").fill("meetings");
+        await app.getByPlaceholder("Add a tag").fill("meetings");
         await app.keyboard.press("Enter");
         await app.keyboard.press("Escape");
         await expect(app.getByRole("button", { name: "Tags: meetings" })).toBeVisible();

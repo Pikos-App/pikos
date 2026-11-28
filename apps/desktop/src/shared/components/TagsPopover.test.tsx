@@ -21,7 +21,7 @@ describe("TagsPopover", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Tags:/ }));
 
-    expect(await screen.findByPlaceholderText("Search or create…")).toBeVisible();
+    expect(await screen.findByPlaceholderText("Add a tag")).toBeVisible();
     // The tooltip repeats what the open menu already shows, and it sits on top of it.
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });

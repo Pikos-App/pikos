@@ -633,16 +633,16 @@ appTest(
     await appTest.step("LIST-12 Tags… creates and adds a tag", async () => {
       await row.click({ button: "right" });
       await app.getByRole("menuitem", { exact: true, name: "Tags…" }).click();
-      await app.getByPlaceholder("Search or create…").fill("errand");
+      await app.getByPlaceholder("Add a tag").fill("errand");
       await app.keyboard.press("Enter");
       await app.keyboard.press("Escape");
-      await expect(app.getByPlaceholder("Search or create…")).not.toBeVisible();
+      await expect(app.getByPlaceholder("Add a tag")).not.toBeVisible();
     });
 
     await appTest.step("LIST-12 Repeat… makes the page repeat", async () => {
       await row.click({ button: "right" });
       await app.getByRole("menuitem", { exact: true, name: "Repeat…" }).click();
-      await app.getByRole("button", { exact: true, name: "Daily" }).click();
+      await app.getByRole("button", { exact: true, name: "Every day" }).click();
       await app.keyboard.press("Escape");
       await row.click({ button: "right" });
       await expect(

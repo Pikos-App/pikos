@@ -46,7 +46,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
       onOpenChange={setOpen}
       {...(onClose && { onCloseAutoFocus: onClose })}
       open={open}
-      placeholder="Search or create…"
+      placeholder="Add a tag"
       trigger={
         <button
           aria-label={`Tags: ${hasSelected ? selected.join(", ") : "none"}`}
