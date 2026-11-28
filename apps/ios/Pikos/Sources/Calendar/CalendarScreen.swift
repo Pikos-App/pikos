@@ -20,6 +20,8 @@ struct CalendarScreen: View {
     @State private var actions = PageActionState()
     @State private var isJumping = false
     @State private var steppedForward = true
+    /// True while Day was reached by tapping a day in Month, so the header offers the way back.
+    @State private var cameFromMonth = false
     /// What the week strip's dots are drawn from: the week around the day on screen, fetched only
     /// in day view.
     @State private var weekEntries: [CalendarEntry] = []
@@ -208,6 +210,7 @@ struct CalendarScreen: View {
                     steppedForward = chosen > anchor
                     anchor = chosen
                     span = .day
+                    cameFromMonth = true
                 }
                 .id(dayStrings.first ?? "")
                 .transition(
@@ -385,6 +388,21 @@ struct CalendarScreen: View {
 
     private var header: some View {
         PaneHeader {
+            if cameFromMonth, effectiveSpan == .day {
+                Button(action: backToMonth) {
+                    HStack(spacing: 2) {
+                        Image(systemName: "chevron.backward")
+                            .font(.system(size: 17, weight: .semibold))
+                        Text("Month")
+                            .font(.pkUI)
+                    }
+                    .foregroundStyle(.textAction)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back to Month")
+            }
             Button {
                 isJumping.toggle()
             } label: {
@@ -480,7 +498,14 @@ struct CalendarScreen: View {
             get: { effectiveSpan },
             set: {
                 span = $0
+                cameFromMonth = false
                 isJumping = false
             })
+    }
+
+    private func backToMonth() {
+        steppedForward = false
+        span = .month
+        cameFromMonth = false
     }
 }

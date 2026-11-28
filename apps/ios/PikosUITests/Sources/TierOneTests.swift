@@ -1135,6 +1135,29 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(waitForDisappearance(of: justThisOne))
     }
 
+    // qa: IOS-101
+    func testADayTappedInMonthHasOneTapBackToMonth() {
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(app.otherElements["Week"].waitForExistence(timeout: Self.timeout))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch.tap()
+        app.buttons["Month"].firstMatch.tap()
+
+        let todayLabel = Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) + ", today"
+        let todayCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", todayLabel)).firstMatch
+        XCTAssertTrue(todayCell.waitForExistence(timeout: Self.timeout))
+        let back = app.buttons["Back to Month"].firstMatch
+        XCTAssertFalse(back.exists, "Month itself has nowhere to go back to")
+        todayCell.tap()
+
+        let monthTitle = app.buttons["Visible days, " + Date().formatted(.dateTime.month(.wide))].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: Self.timeout), "the day opened from Month offers the way back")
+        XCTAssertFalse(monthTitle.exists)
+        back.tap()
+
+        XCTAssertTrue(monthTitle.waitForExistence(timeout: Self.timeout), "one tap returns to the month")
+        XCTAssertFalse(back.exists)
+    }
+
     // qa: IOS-27
     func testTheWeekStripMarksTheDayItMovedTo() {
         app.buttons["Calendar"].firstMatch.tap()
