@@ -229,27 +229,30 @@ appTest(
       await expect(body.locator("ol")).toHaveText("styled");
     });
 
-    await appTest.step("EDIT-04 on the first line, the toolbar and link box open above it", async () => {
-      await clearBody(app);
-      await app.keyboard.type("styled");
-      await app.keyboard.press("Enter");
-      await app.keyboard.type("the line after");
-      await app.keyboard.press("ArrowUp");
-      await app.keyboard.press("End");
-      await app.keyboard.press("Shift+Home");
-      const firstLine = await body.getByRole("paragraph").first().boundingBox();
+    await appTest.step(
+      "EDIT-04 on the first line, the toolbar and link box open above it",
+      async () => {
+        await clearBody(app);
+        await app.keyboard.type("styled");
+        await app.keyboard.press("Enter");
+        await app.keyboard.type("the line after");
+        await app.keyboard.press("ArrowUp");
+        await app.keyboard.press("End");
+        await app.keyboard.press("Shift+Home");
+        const firstLine = await body.getByRole("paragraph").first().boundingBox();
 
-      await expect(toolbar).toBeVisible();
-      const toolbarBox = await toolbar.boundingBox();
-      expect(toolbarBox!.y + toolbarBox!.height).toBeLessThanOrEqual(firstLine!.y);
+        await expect(toolbar).toBeVisible();
+        const toolbarBox = await toolbar.boundingBox();
+        expect(toolbarBox!.y + toolbarBox!.height).toBeLessThanOrEqual(firstLine!.y);
 
-      await toolbar.getByRole("button", { exact: true, name: "Link" }).click();
-      const url = app.getByPlaceholder("Paste or type a URL…");
-      await expect(url).toBeVisible();
-      const urlBox = await url.boundingBox();
-      expect(urlBox!.y + urlBox!.height).toBeLessThanOrEqual(firstLine!.y);
-      await app.keyboard.press("Escape");
-    });
+        await toolbar.getByRole("button", { exact: true, name: "Link" }).click();
+        const url = app.getByPlaceholder("Paste or type a URL…");
+        await expect(url).toBeVisible();
+        const urlBox = await url.boundingBox();
+        expect(urlBox!.y + urlBox!.height).toBeLessThanOrEqual(firstLine!.y);
+        await app.keyboard.press("Escape");
+      }
+    );
 
     await appTest.step("EDIT-04 link", async () => {
       await formatWith("Link");
@@ -737,14 +740,20 @@ function visibleDotsBetweenChips(row: Locator) {
     };
 
     return [...el.children]
-      .filter((child) => child.textContent === "·" && getComputedStyle(child).visibility === "visible")
-      .map((dot) => sharesLine(dot, dot.previousElementSibling) && sharesLine(dot, dot.nextElementSibling));
+      .filter(
+        (child) => child.textContent === "·" && getComputedStyle(child).visibility === "visible"
+      )
+      .map(
+        (dot) =>
+          sharesLine(dot, dot.previousElementSibling) && sharesLine(dot, dot.nextElementSibling)
+      );
   });
 }
 
 function lineCount(row: Locator) {
   return row.evaluate(
-    (el) => new Set([...el.children].map((child) => Math.round(child.getBoundingClientRect().top))).size
+    (el) =>
+      new Set([...el.children].map((child) => Math.round(child.getBoundingClientRect().top))).size
   );
 }
 
@@ -774,7 +783,9 @@ appTest(
     await appTest.step("EDIT-30 an empty date, priority and tags read as empty", async () => {
       await openEditorForPage(app, "Loose thought");
       await expect(row.getByRole("button", { name: "Set schedule" })).toHaveText("No date");
-      await expect(row.getByRole("button", { name: "Priority: No priority" })).toHaveText("No priority");
+      await expect(row.getByRole("button", { name: "Priority: No priority" })).toHaveText(
+        "No priority"
+      );
       await expect(row.getByRole("button", { name: "Tags: none" })).toHaveText("No tags");
     });
   }
@@ -816,15 +827,18 @@ appTest(
       }
     );
 
-    await appTest.step("EDIT-31 at editor text 28 title, properties and body double together", async () => {
-      const stepsFrom14To28 = 6;
-      for (let step = 0; step < stepsFrom14To28; step++) await app.keyboard.press(mod("Mod+="));
+    await appTest.step(
+      "EDIT-31 at editor text 28 title, properties and body double together",
+      async () => {
+        const stepsFrom14To28 = 6;
+        for (let step = 0; step < stepsFrom14To28; step++) await app.keyboard.press(mod("Mod+="));
 
-      await expect.poll(() => fontPx(body)).toBe(28);
-      const atLargest = await sizes();
-      expect(atLargest.body).toBe(2 * atDefault.body);
-      expect(atLargest.title).toBeCloseTo(2 * atDefault.title, 0);
-      expect(atLargest.priority).toBeCloseTo(2 * atDefault.priority, 0);
-    });
+        await expect.poll(() => fontPx(body)).toBe(28);
+        const atLargest = await sizes();
+        expect(atLargest.body).toBe(2 * atDefault.body);
+        expect(atLargest.title).toBeCloseTo(2 * atDefault.title, 0);
+        expect(atLargest.priority).toBeCloseTo(2 * atDefault.priority, 0);
+      }
+    );
   }
 );

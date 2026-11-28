@@ -1,19 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
-    ],
-    "types": [
-      "node"
-    ]
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"]
   },
-  "include": [
-    "src",
-    "scripts",
-    "e2e",
-    "playwright.config.ts"
-  ]
+  "include": ["src", "scripts", "e2e", "playwright.config.ts"]
 }

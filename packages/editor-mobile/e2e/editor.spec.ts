@@ -16,9 +16,7 @@ test.beforeEach(async ({ page }) => {
   await installFakeHost(page);
   await page.goto("/");
   // Wait on `ready`, not a selector, so tests never race startup.
-  await expect
-    .poll(async () => (await messagesOfType(page, "ready")).length)
-    .toBeGreaterThan(0);
+  await expect.poll(async () => (await messagesOfType(page, "ready")).length).toBeGreaterThan(0);
 });
 
 test.describe("startup", () => {
@@ -94,7 +92,9 @@ test.describe("showing a newer body in place", () => {
     });
     await page.keyboard.type("X");
 
-    await expect(page.locator(".ProseMirror p").first()).toHaveText("First line, changed on the Mac");
+    await expect(page.locator(".ProseMirror p").first()).toHaveText(
+      "First line, changed on the Mac"
+    );
     await expect(page.locator(".ProseMirror p").last()).toHaveText("Second lineX");
     const [answer] = await messagesOfType(page, "reloadResult");
     expect(answer?.payload).toEqual({ applied: true, pageId: "p1" });
@@ -124,7 +124,11 @@ test.describe("showing a newer body in place", () => {
     await sendToEditor(page, "load", { doc: twoLines("One", "Two"), pageId: "p1" });
     await clearMessages(page);
 
-    await sendToEditor(page, "reload", { changesSeen: 0, doc: twoLines("One", "Two, again"), pageId: "p1" });
+    await sendToEditor(page, "reload", {
+      changesSeen: 0,
+      doc: twoLines("One", "Two, again"),
+      pageId: "p1",
+    });
     await page.waitForTimeout(DEBOUNCE_SETTLE_MS);
 
     await expect(page.locator(".ProseMirror")).toContainText("Two, again");
@@ -137,7 +141,11 @@ test.describe("showing a newer body in place", () => {
     await clearMessages(page);
 
     await page.keyboard.type(" typed");
-    await sendToEditor(page, "reload", { changesSeen: 0, doc: twoLines("Changed", "Two"), pageId: "p1" });
+    await sendToEditor(page, "reload", {
+      changesSeen: 0,
+      doc: twoLines("Changed", "Two"),
+      pageId: "p1",
+    });
 
     await expect(page.locator(".ProseMirror p")).toHaveText(["One", "Two typed"]);
     const [answer] = await messagesOfType(page, "reloadResult");
@@ -153,10 +161,18 @@ test.describe("showing a newer body in place", () => {
     await page.keyboard.type(" typed");
     await expect.poll(async () => (await messagesOfType(page, "docChanged")).length).toBe(1);
 
-    await sendToEditor(page, "reload", { changesSeen: 0, doc: twoLines("Stale", "Two"), pageId: "p1" });
+    await sendToEditor(page, "reload", {
+      changesSeen: 0,
+      doc: twoLines("Stale", "Two"),
+      pageId: "p1",
+    });
     await expect(page.locator(".ProseMirror p")).toHaveText(["One", "Two typed"]);
 
-    await sendToEditor(page, "reload", { changesSeen: 1, doc: twoLines("Merged", "Two typed"), pageId: "p1" });
+    await sendToEditor(page, "reload", {
+      changesSeen: 1,
+      doc: twoLines("Merged", "Two typed"),
+      pageId: "p1",
+    });
     await expect(page.locator(".ProseMirror p")).toHaveText(["Merged", "Two typed"]);
     const answers = await messagesOfType(page, "reloadResult");
     expect(answers.map((a) => a.payload["applied"])).toEqual([false, true]);
@@ -165,7 +181,11 @@ test.describe("showing a newer body in place", () => {
   test("refuses a body for a page that isn't open", async ({ page }) => {
     await sendToEditor(page, "load", { doc: twoLines("One", "Two"), pageId: "p1" });
 
-    await sendToEditor(page, "reload", { changesSeen: 0, doc: twoLines("Other", "Page"), pageId: "p2" });
+    await sendToEditor(page, "reload", {
+      changesSeen: 0,
+      doc: twoLines("Other", "Page"),
+      pageId: "p2",
+    });
 
     await expect(page.locator(".ProseMirror p")).toHaveText(["One", "Two"]);
     const [answer] = await messagesOfType(page, "reloadResult");
@@ -181,7 +201,9 @@ test.describe("reporting changes", () => {
     await page.locator(".ProseMirror").click();
     await page.keyboard.type("Buy milk");
 
-    await expect.poll(async () => (await messagesOfType(page, "docChanged")).length).toBeGreaterThan(0);
+    await expect
+      .poll(async () => (await messagesOfType(page, "docChanged")).length)
+      .toBeGreaterThan(0);
     const [change] = await messagesOfType(page, "docChanged");
     expect(change?.payload["pageId"]).toBe("page-42");
     expect(change?.payload["plainText"]).toContain("Buy milk");
@@ -372,10 +394,15 @@ test.describe("setting a link", () => {
   });
 
   test("changes and then removes the whole link under the caret", async ({ page }) => {
-    await sendToEditor(page, "load", { doc: docWithLink("the docs", "https://old.example"), pageId: "p1" });
+    await sendToEditor(page, "load", {
+      doc: docWithLink("the docs", "https://old.example"),
+      pageId: "p1",
+    });
     await page.locator(".ProseMirror a").click();
     await expect
-      .poll(async () => (await messagesOfType(page, "selectionChanged")).at(-1)?.payload["linkHref"])
+      .poll(
+        async () => (await messagesOfType(page, "selectionChanged")).at(-1)?.payload["linkHref"]
+      )
       .toBe("https://old.example");
 
     await sendToEditor(page, "setLink", { href: "https://new.example" });
@@ -396,11 +423,15 @@ test.describe("headings and counts", () => {
     await sendToEditor(page, "toggleBlock", { headingLevel: 2, nodeType: "heading" });
 
     await expect
-      .poll(async () => (await messagesOfType(page, "selectionChanged")).at(-1)?.payload["headingLevel"])
+      .poll(
+        async () => (await messagesOfType(page, "selectionChanged")).at(-1)?.payload["headingLevel"]
+      )
       .toBe(2);
   });
 
-  test("counts words on load and as they are typed, as the desktop counts them", async ({ page }) => {
+  test("counts words on load and as they are typed, as the desktop counts them", async ({
+    page,
+  }) => {
     const doc = JSON.stringify({
       content: [
         {
@@ -436,7 +467,11 @@ test.describe("document fidelity", () => {
       "headings and paragraphs",
       {
         content: [
-          { attrs: { indent: 0, level: 1 }, content: [{ text: "Title", type: "text" }], type: "heading" },
+          {
+            attrs: { indent: 0, level: 1 },
+            content: [{ text: "Title", type: "text" }],
+            type: "heading",
+          },
           { attrs: { indent: 0 }, content: [{ text: "Body", type: "text" }], type: "paragraph" },
         ],
         type: "doc",
@@ -451,7 +486,11 @@ test.describe("document fidelity", () => {
               {
                 attrs: { checked: true },
                 content: [
-                  { attrs: { indent: 0 }, content: [{ text: "done", type: "text" }], type: "paragraph" },
+                  {
+                    attrs: { indent: 0 },
+                    content: [{ text: "done", type: "text" }],
+                    type: "paragraph",
+                  },
                 ],
                 type: "taskItem",
               },
@@ -487,7 +526,14 @@ test.describe("document fidelity", () => {
       {
         content: [
           {
-            attrs: { alt: null, "data-asset-path": "assets/photo.png", height: null, src: null, title: null, width: null },
+            attrs: {
+              alt: null,
+              "data-asset-path": "assets/photo.png",
+              height: null,
+              src: null,
+              title: null,
+              width: null,
+            },
             type: "image",
           },
           { attrs: { indent: 0 }, type: "paragraph" },
@@ -676,14 +722,18 @@ test.describe("host commands", () => {
 
   test("focus and blur move the caret in and out", async ({ page }) => {
     await sendToEditor(page, "focus", {});
-    await expect.poll(async () =>
-      page.evaluate(() => document.activeElement?.classList.contains("ProseMirror") ?? false)
-    ).toBe(true);
+    await expect
+      .poll(async () =>
+        page.evaluate(() => document.activeElement?.classList.contains("ProseMirror") ?? false)
+      )
+      .toBe(true);
 
     await sendToEditor(page, "blur", {});
-    await expect.poll(async () =>
-      page.evaluate(() => document.activeElement?.classList.contains("ProseMirror") ?? false)
-    ).toBe(false);
+    await expect
+      .poll(async () =>
+        page.evaluate(() => document.activeElement?.classList.contains("ProseMirror") ?? false)
+      )
+      .toBe(false);
   });
 });
 

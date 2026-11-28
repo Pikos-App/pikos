@@ -21,16 +21,13 @@ function inlineEverything(): Plugin {
       const consumed = new Set<string>();
 
       // Match what the HTML references, not bundle keys, so a differently named file is not missed.
-      html = html.replace(
-        /<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>/g,
-        (_tag, src: string) => {
-          const file = resolve(dir, src.replace(/^\//, ""));
-          consumed.add(file);
-          // An unbroken closing tag would end the embedding script element.
-          const code = readFileSync(file, "utf8").replace(/<\/script>/g, "<\\/script>");
-          return `<script type="module">${code}</script>`;
-        }
-      );
+      html = html.replace(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>/g, (_tag, src: string) => {
+        const file = resolve(dir, src.replace(/^\//, ""));
+        consumed.add(file);
+        // An unbroken closing tag would end the embedding script element.
+        const code = readFileSync(file, "utf8").replace(/<\/script>/g, "<\\/script>");
+        return `<script type="module">${code}</script>`;
+      });
 
       html = html.replace(
         /<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"[^>]*>/g,

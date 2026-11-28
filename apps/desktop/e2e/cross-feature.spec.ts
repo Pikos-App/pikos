@@ -103,45 +103,42 @@ appTest(
 
 // Verifies the editor's title write reaches the search index: a regression would leave palette results stale after a rename.
 
-appTest(
-  "rename via editor reflects in subsequent Cmd+K search results",
-  async ({ app }) => {
-    await quickAdd(app, "alpha proposal");
-    await quickAdd(app, "beta proposal");
+appTest("rename via editor reflects in subsequent Cmd+K search results", async ({ app }) => {
+  await quickAdd(app, "alpha proposal");
+  await quickAdd(app, "beta proposal");
 
-    await app.keyboard.press(mod("Mod+k"));
-    const palette = app.getByRole("dialog", { name: "Search pages" });
-    await expect(palette).toBeVisible();
-    await palette.getByPlaceholder("Search pages, or > for commands…").fill("alpha");
-    await expect(palette.getByText("alpha proposal")).toBeVisible();
-    await app.keyboard.press("Enter");
-    await expect(palette).not.toBeVisible();
+  await app.keyboard.press(mod("Mod+k"));
+  const palette = app.getByRole("dialog", { name: "Search pages" });
+  await expect(palette).toBeVisible();
+  await palette.getByPlaceholder("Search pages, or > for commands…").fill("alpha");
+  await expect(palette.getByText("alpha proposal")).toBeVisible();
+  await app.keyboard.press("Enter");
+  await expect(palette).not.toBeVisible();
 
-    await expect(app.locator("[data-page-list-item][data-active='true']")).toContainText(
-      "alpha proposal"
-    );
+  await expect(app.locator("[data-page-list-item][data-active='true']")).toContainText(
+    "alpha proposal"
+  );
 
-    const titleDisplay = app.getByLabel("Page title");
-    await titleDisplay.click();
-    await expect(app.getByRole("textbox", { name: "Page title" })).toBeFocused();
-    await app.keyboard.press(mod("Mod+a"));
-    await app.keyboard.type("zenith proposal");
-    await expect(app.getByRole("textbox", { name: "Page title" })).toHaveValue("zenith proposal");
+  const titleDisplay = app.getByLabel("Page title");
+  await titleDisplay.click();
+  await expect(app.getByRole("textbox", { name: "Page title" })).toBeFocused();
+  await app.keyboard.press(mod("Mod+a"));
+  await app.keyboard.type("zenith proposal");
+  await expect(app.getByRole("textbox", { name: "Page title" })).toHaveValue("zenith proposal");
 
-    // Click out of the title to commit, then search by the new title; it must surface immediately, since the index reads from in-memory pages.
-    await app.locator("body").click({ position: { x: 0, y: 0 } });
+  // Click out of the title to commit, then search by the new title; it must surface immediately, since the index reads from in-memory pages.
+  await app.locator("body").click({ position: { x: 0, y: 0 } });
 
-    await app.keyboard.press(mod("Mod+k"));
-    await expect(palette).toBeVisible();
-    await palette.getByPlaceholder("Search pages, or > for commands…").fill("zenith");
-    await expect(palette.getByText("zenith proposal")).toBeVisible();
+  await app.keyboard.press(mod("Mod+k"));
+  await expect(palette).toBeVisible();
+  await palette.getByPlaceholder("Search pages, or > for commands…").fill("zenith");
+  await expect(palette.getByText("zenith proposal")).toBeVisible();
 
-    // The old title must not match: proves the rename replaced the index entry rather than appending.
-    await palette.getByPlaceholder("Search pages, or > for commands…").fill("alpha");
-    // The FTS5 rebuild is debounced 150 ms; `not.toBeVisible({ timeout })` retries, so no bare sleep.
-    await expect(palette.getByText("alpha proposal")).not.toBeVisible({ timeout: 1000 });
-  }
-);
+  // The old title must not match: proves the rename replaced the index entry rather than appending.
+  await palette.getByPlaceholder("Search pages, or > for commands…").fill("alpha");
+  // The FTS5 rebuild is debounced 150 ms; `not.toBeVisible({ timeout })` retries, so no bare sleep.
+  await expect(palette.getByText("alpha proposal")).not.toBeVisible({ timeout: 1000 });
+});
 
 // A rename that drops folderId would lose the page from every view; one that doesn't refresh the sidebar label would confuse the user.
 
@@ -189,7 +186,8 @@ appTest(
 
 appTest(
   "multi-select drag of 3 pages onto an all-day column schedules all 3",
-  { tag: ["@CAL-05:2"] }, async ({ app }) => {
+  { tag: ["@CAL-05:2"] },
+  async ({ app }) => {
     await quickAdd(app, "alpha task");
     await quickAdd(app, "beta task");
     await quickAdd(app, "gamma task");
@@ -294,47 +292,47 @@ appTest(
   "drag a page from list onto a sidebar folder moves it, its ghost clear of the folder's name",
   { tag: ["@LIST-05:2"] },
   async ({ app }) => {
-  await createFolder(app, "Archive");
+    await createFolder(app, "Archive");
 
-  await app.getByRole("button", { name: /^Inbox/ }).click();
-  await quickAdd(app, "movable doc");
+    await app.getByRole("button", { name: /^Inbox/ }).click();
+    await quickAdd(app, "movable doc");
 
-  const item = app.locator("[data-page-list-item]").filter({ hasText: "movable doc" });
-  await expect(item).toBeVisible();
-  const itemBox = await item.boundingBox();
-  if (!itemBox) throw new Error("page item missing");
+    const item = app.locator("[data-page-list-item]").filter({ hasText: "movable doc" });
+    await expect(item).toBeVisible();
+    const itemBox = await item.boundingBox();
+    if (!itemBox) throw new Error("page item missing");
 
-  const sidebar = app.getByRole("group", { name: "Views and folders" });
-  const folder = sidebar.getByRole("button", { exact: true, name: "Archive" });
-  const folderBox = await folder.boundingBox();
-  if (!folderBox) throw new Error("folder missing");
+    const sidebar = app.getByRole("group", { name: "Views and folders" });
+    const folder = sidebar.getByRole("button", { exact: true, name: "Archive" });
+    const folderBox = await folder.boundingBox();
+    if (!folderBox) throw new Error("folder missing");
 
-  const startX = itemBox.x + itemBox.width / 2;
-  const startY = itemBox.y + itemBox.height / 2;
-  const folderX = folderBox.x + folderBox.width / 2;
-  const folderY = folderBox.y + folderBox.height / 2;
+    const startX = itemBox.x + itemBox.width / 2;
+    const startY = itemBox.y + itemBox.height / 2;
+    const folderX = folderBox.x + folderBox.width / 2;
+    const folderY = folderBox.y + folderBox.height / 2;
 
-  await app.mouse.move(startX, startY);
-  await app.mouse.down();
-  await app.mouse.move(startX + 16, startY, { steps: 4 });
-  await app.mouse.move(folderX, folderY, { steps: 10 });
+    await app.mouse.move(startX, startY);
+    await app.mouse.down();
+    await app.mouse.move(startX + 16, startY, { steps: 4 });
+    await app.mouse.move(folderX, folderY, { steps: 10 });
 
-  const ghostBox = await app.getByTestId("page-drag-ghost").boundingBox();
-  const nameBox = await folder.getByText("Archive", { exact: true }).boundingBox();
-  if (!ghostBox || !nameBox) throw new Error("drag ghost or folder name missing");
-  expect(ghostBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height);
+    const ghostBox = await app.getByTestId("page-drag-ghost").boundingBox();
+    const nameBox = await folder.getByText("Archive", { exact: true }).boundingBox();
+    if (!ghostBox || !nameBox) throw new Error("drag ghost or folder name missing");
+    expect(ghostBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height);
 
-  await app.mouse.up();
+    await app.mouse.up();
 
-  await expect(item).not.toBeVisible();
+    await expect(item).not.toBeVisible();
 
-  // Move the cursor off the folder before clicking: the button is both a click target and a dnd-kit droppable,
-  // and clicking right after `mouse.up` while still hovering can race the drag-end cleanup and swallow the navigation.
-  await app.mouse.move(0, 0);
+    // Move the cursor off the folder before clicking: the button is both a click target and a dnd-kit droppable,
+    // and clicking right after `mouse.up` while still hovering can race the drag-end cleanup and swallow the navigation.
+    await app.mouse.move(0, 0);
 
-  await folder.click();
-  await expect(
-    app.locator("[data-page-list-item]").filter({ hasText: "movable doc" })
-  ).toBeVisible();
+    await folder.click();
+    await expect(
+      app.locator("[data-page-list-item]").filter({ hasText: "movable doc" })
+    ).toBeVisible();
   }
 );

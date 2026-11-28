@@ -11,6 +11,6 @@ export async function onRequest(context: {
   params: { installer: string };
 }): Promise<Response> {
   return downloadResponse(context.request, context.params.installer, new Date(), (installer) =>
-    context.env.DOWNLOADS?.writeDataPoint({ blobs: [installer], indexes: [installer] }),
+    context.env.DOWNLOADS?.writeDataPoint({ blobs: [installer], indexes: [installer] })
   );
 }

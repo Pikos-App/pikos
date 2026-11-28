@@ -16,5 +16,8 @@ if [ -n "$staged_rust" ] && command -v rustfmt >/dev/null 2>&1; then
   }
 fi
 
+# Formats what is staged and stages the result, so the commit holds what verify then checks.
+pnpm exec lint-staged
+
 pnpm verify
 SOURCE_AUDIT_STAGED=1 pnpm audit:source

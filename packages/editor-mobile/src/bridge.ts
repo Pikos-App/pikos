@@ -24,10 +24,7 @@ function handler(): WebKitMessageHandler | null {
  * request/response shape would need correlation ids and timeouts for a webview reloaded
  * mid-flight.
  */
-export function send<T extends WebviewToHostType>(
-  type: T,
-  payload: WebviewToHostPayload<T>
-): void {
+export function send<T extends WebviewToHostType>(type: T, payload: WebviewToHostPayload<T>): void {
   const post = handler();
   const message = envelope(type, payload);
   if (post) {

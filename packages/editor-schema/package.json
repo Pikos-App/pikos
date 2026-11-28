@@ -4,7 +4,7 @@
   "private": true,
   "license": "BUSL-1.1",
   "type": "module",
-  "description": "The Tiptap document schema shared by every Pikos editor \u2014 desktop, mobile webview, and tests. Schema only: no UI, no platform APIs.",
+  "description": "The Tiptap document schema shared by every Pikos editor — desktop, mobile webview, and tests. Schema only: no UI, no platform APIs.",
   "exports": {
     ".": "./src/index.ts"
   },

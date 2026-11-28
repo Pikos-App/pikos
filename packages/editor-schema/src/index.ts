@@ -22,11 +22,7 @@ import { TabIndent } from "./tabIndent";
 import { PikosTable } from "./table";
 
 export { createPikosImageNode, PageLink, PikosTable, TabIndent };
-export {
-  getIndentLevel,
-  isCursorAtLineStart,
-  setIndentForSelection,
-} from "./tabIndent";
+export { getIndentLevel, isCursorAtLineStart, setIndentForSelection } from "./tabIndent";
 export { Markdown } from "tiptap-markdown";
 export type { ResolveAssetUrl };
 

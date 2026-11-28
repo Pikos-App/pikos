@@ -255,7 +255,9 @@ test("1 Lists @tour", async ({ page }) => {
 
     await t.capture(13, "A row's date picker", async () => {
       await t.launch(TODAY);
-      await row(page, "Call mom").getByRole("button", { name: /^Date: / }).click();
+      await row(page, "Call mom")
+        .getByRole("button", { name: /^Date: / })
+        .click();
     });
 
     await t.capture(

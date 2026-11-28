@@ -53,11 +53,7 @@
     "typescript-eslint": "^8.57.0"
   },
   "lint-staged": {
-    "*.{ts,tsx}": [
-      "prettier --write --log-level warn",
-      "eslint --fix"
-    ],
-    "*.{js,json,css,md}": "prettier --write --log-level warn"
+    "*": "prettier --write --ignore-unknown --log-level warn"
   },
   "devEngines": {
     "runtime": {

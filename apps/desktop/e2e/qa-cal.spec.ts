@@ -73,9 +73,7 @@ async function pickDensity(app: Page, option: string) {
   await settings.getByRole("button", { exact: true, name: "Calendar" }).click();
   await settings.getByRole("button", { name: /^Calendar density:/ }).click();
   await app.getByRole("button", { exact: true, name: option }).click();
-  await expect(
-    settings.getByRole("button", { name: `Calendar density: ${option}` })
-  ).toBeVisible();
+  await expect(settings.getByRole("button", { name: `Calendar density: ${option}` })).toBeVisible();
   await app.keyboard.press("Escape");
   await expect(settings).not.toBeVisible();
 }

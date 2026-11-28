@@ -15,17 +15,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { defaultColorForProvider, PALETTE_COLORS } from "../src/constants/colors";
-import {
-  formatElapsed,
-  formatSessionLength,
-  MIN_SESSION_S,
-} from "../src/format/focusDuration";
+import { formatElapsed, formatSessionLength, MIN_SESSION_S } from "../src/format/focusDuration";
 import { parseInput } from "../src/nlp/parser";
 import { parseSearchQuery } from "../src/nlp/searchQuery";
-import {
-  moveOverdueToTodayLabel,
-  planMoveOverdueToToday,
-} from "../src/pages/moveOverdueToToday";
+import { moveOverdueToTodayLabel, planMoveOverdueToToday } from "../src/pages/moveOverdueToToday";
 import { belongsToView, groupTodayPages, upcomingWindowEnd } from "../src/pages/pageFilters";
 import { groupUpcomingPages } from "../src/pages/upcoming";
 import type { PageRecurrenceRule, PageSummary } from "../src/types";
@@ -417,9 +410,21 @@ const OVERDUE_PAGES: PageSummary[] = [
     sortOrder: 3,
   },
   // Repeating: its overdue date moves alone, through the one-date write.
-  { ...TEMPLATE_PAGE, id: "o_recurring", isRecurring: true, scheduledStart: "2026-03-08", sortOrder: 4 },
+  {
+    ...TEMPLATE_PAGE,
+    id: "o_recurring",
+    isRecurring: true,
+    scheduledStart: "2026-03-08",
+    sortOrder: 4,
+  },
   // Mirrored: the calendar owns the schedule.
-  { ...TEMPLATE_PAGE, id: "o_locked", scheduledStart: "2026-03-08", scheduleLocked: true, sortOrder: 5 },
+  {
+    ...TEMPLATE_PAGE,
+    id: "o_locked",
+    scheduledStart: "2026-03-08",
+    scheduleLocked: true,
+    sortOrder: 5,
+  },
   // Earlier today: nowhere to go, neither moved nor reported as left behind.
   { ...TEMPLATE_PAGE, id: "o_today_early", scheduledStart: "2026-03-15T01:00:00", sortOrder: 6 },
   { ...TEMPLATE_PAGE, id: "o_today_allday", scheduledStart: "2026-03-15", sortOrder: 7 },
@@ -616,7 +621,10 @@ const DEGRADE_CASES: { rrule: string; note: string }[] = [
   { note: "monthly by ordinal weekday", rrule: "FREQ=MONTHLY;BYDAY=3TU" },
   { note: "monthly by month-day", rrule: "FREQ=MONTHLY;BYMONTHDAY=15" },
   { note: "last weekday of the month", rrule: "FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1" },
-  { note: "yearly on a fixed date — the gap a term list missed", rrule: "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=15" },
+  {
+    note: "yearly on a fixed date — the gap a term list missed",
+    rrule: "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=15",
+  },
   { note: "week start changes weekly grouping", rrule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;WKST=SU" },
   { note: "count", rrule: "FREQ=DAILY;COUNT=10" },
   { note: "until, date only", rrule: "FREQ=DAILY;UNTIL=20260401" },
@@ -887,8 +895,8 @@ function main(): void {
   // Around every formatter boundary: the floor, minute rounding, the singular/plural switch,
   // the jump to `H:MM:SS`, and an exact hour (which drops the "5 min" tail).
   const focusDurations = [
-    0, 1, 29, 30, 31, 59, 60, 61, 89, 90, 119, 120, 1799, 1800, 3540, 3599, 3600, 3601, 3660,
-    5400, 7199, 7200, 86_399, 86_400,
+    0, 1, 29, 30, 31, 59, 60, 61, 89, 90, 119, 120, 1799, 1800, 3540, 3599, 3600, 3601, 3660, 5400,
+    7199, 7200, 86_399, 86_400,
   ];
   const focus = {
     cases: focusDurations.map((seconds) => ({
@@ -923,10 +931,7 @@ function main(): void {
     resolve(OUT_DIR, "views.json"),
     JSON.stringify({ meta, pages: VIEW_PAGES, viewCases }, null, 2) + "\n"
   );
-  writeFileSync(
-    resolve(OUT_DIR, "focus.json"),
-    JSON.stringify({ ...focus, meta }, null, 2) + "\n"
-  );
+  writeFileSync(resolve(OUT_DIR, "focus.json"), JSON.stringify({ ...focus, meta }, null, 2) + "\n");
   writeFileSync(
     resolve(OUT_DIR, "colors.json"),
     JSON.stringify({ ...colors, meta }, null, 2) + "\n"

@@ -18,7 +18,9 @@ describe("isPerson", () => {
   it("counts current Chrome, Safari and Firefox", () => {
     expect(agent(chrome(154))).toBe(true);
     expect(agent(iphone(18))).toBe(true);
-    expect(agent("Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0")).toBe(true);
+    expect(agent("Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0")).toBe(
+      true
+    );
   });
 
   // 154 is current by the release reckoning, so 142 is the oldest still a person.
@@ -39,8 +41,14 @@ describe("isPerson", () => {
   it("does not count scripts, crawlers or scanners dressed as browsers", () => {
     expect(agent("curl/8.7.1")).toBe(false);
     expect(agent("")).toBe(false);
-    expect(agent("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")).toBe(false);
+    expect(agent("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")).toBe(
+      false
+    );
     expect(agent(chrome(154).replace("Chrome/", "HeadlessChrome/"))).toBe(false);
-    expect(agent(chrome(154).replace("(KHTML, like Gecko)", "(KHTML, like Gecko; compatible; BuiltWith/1.4)"))).toBe(false);
+    expect(
+      agent(
+        chrome(154).replace("(KHTML, like Gecko)", "(KHTML, like Gecko; compatible; BuiltWith/1.4)")
+      )
+    ).toBe(false);
   });
 });

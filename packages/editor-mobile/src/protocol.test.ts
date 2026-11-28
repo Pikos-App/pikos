@@ -31,7 +31,11 @@ describe("message validation", () => {
   });
 
   it("rejects a payload with a missing field", () => {
-    const result = parseHostMessage({ payload: { pageId: "p1" }, type: "load", v: PROTOCOL_VERSION });
+    const result = parseHostMessage({
+      payload: { pageId: "p1" },
+      type: "load",
+      v: PROTOCOL_VERSION,
+    });
     expect(result).toMatchObject({ ok: false });
     if (!result.ok) expect(result.error).toContain("doc");
   });
@@ -47,7 +51,11 @@ describe("message validation", () => {
 
   it("rejects non-finite numbers", () => {
     // NaN and Infinity serialise to null through JSON.
-    const result = parseHostMessage({ payload: { px: NaN }, type: "heightChanged", v: PROTOCOL_VERSION });
+    const result = parseHostMessage({
+      payload: { px: NaN },
+      type: "heightChanged",
+      v: PROTOCOL_VERSION,
+    });
     expect(result.ok).toBe(false);
   });
 

@@ -85,59 +85,53 @@ appTest("markdown import: folder pick → preview → commit", async ({ app }) =
   expect(errors).toEqual([]);
 });
 
-appTest(
-  "markdown import: cancel from preview returns to settings",
-  async ({ app }) => {
-    await app.evaluate(
-      ({ files, path }) => {
-        (window as unknown as Record<string, unknown>)["__PIKOS_TEST_VAULT__"] = {
-          files,
-          path,
-        };
-      },
-      { files: VAULT_FILES.slice(0, 1), path: VAULT_PATH }
-    );
+appTest("markdown import: cancel from preview returns to settings", async ({ app }) => {
+  await app.evaluate(
+    ({ files, path }) => {
+      (window as unknown as Record<string, unknown>)["__PIKOS_TEST_VAULT__"] = {
+        files,
+        path,
+      };
+    },
+    { files: VAULT_FILES.slice(0, 1), path: VAULT_PATH }
+  );
 
-    await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Your data" }).click();
-    await app.getByRole("button", { name: /Select folder/ }).click();
+  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Your data" }).click();
+  await app.getByRole("button", { name: /Select folder/ }).click();
 
-    await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
 
-    // Cancel via the back arrow returns to the Data settings tab, not out of settings; the Import heading proves it.
-    await app.getByRole("button", { name: "Cancel import" }).click();
-    await expect(app.getByRole("heading", { name: "Import" })).toBeVisible();
-    await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible();
+  // Cancel via the back arrow returns to the Data settings tab, not out of settings; the Import heading proves it.
+  await app.getByRole("button", { name: "Cancel import" }).click();
+  await expect(app.getByRole("heading", { name: "Import" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible();
 
-    await app.keyboard.press("Escape");
-    await expect(app.locator("[data-page-list-item]").getByText("Inbox Note")).not.toBeVisible();
-  }
-);
+  await app.keyboard.press("Escape");
+  await expect(app.locator("[data-page-list-item]").getByText("Inbox Note")).not.toBeVisible();
+});
 
 // Picking a folder with zero .md files must be refused with a clear message, not open an empty preview.
 // Guards the empty-file guard in parseMarkdownDir; a crash on the empty plan is the worst case.
 
-appTest(
-  "markdown import: empty vault shows error and skips preview",
-  async ({ app }) => {
-    await app.evaluate(
-      ({ path }) => {
-        (window as unknown as Record<string, unknown>)["__PIKOS_TEST_VAULT__"] = {
-          files: [],
-          path,
-        };
-      },
-      { path: VAULT_PATH }
-    );
+appTest("markdown import: empty vault shows error and skips preview", async ({ app }) => {
+  await app.evaluate(
+    ({ path }) => {
+      (window as unknown as Record<string, unknown>)["__PIKOS_TEST_VAULT__"] = {
+        files: [],
+        path,
+      };
+    },
+    { path: VAULT_PATH }
+  );
 
-    await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Your data" }).click();
-    await app.getByRole("button", { name: /Select folder/ }).click();
+  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Your data" }).click();
+  await app.getByRole("button", { name: /Select folder/ }).click();
 
-    await expect(app.getByText(/No \.md files found/)).toBeVisible();
-    await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible();
-  }
-);
+  await expect(app.getByText(/No \.md files found/)).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible();
+});
 
 // The preview's "Skip N completed" checkbox filters the plan and the "Import N pages" button; confirming with it
 // on imports only the active subset, so already-done pages don't flood the workspace.
@@ -268,72 +262,66 @@ Work,Quarterly plan,0
 Personal,Buy milk,0
 Work,Old task,2`;
 
-appTest(
-  "CSV import: TickTick autodetect → mapping → preview → commit",
-  async ({ app }) => {
-    await app.evaluate((csv) => {
-      (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = csv;
-    }, TICKTICK_CSV);
+appTest("CSV import: TickTick autodetect → mapping → preview → commit", async ({ app }) => {
+  await app.evaluate((csv) => {
+    (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = csv;
+  }, TICKTICK_CSV);
 
-    await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Your data" }).click();
-    await app.getByRole("button", { name: /Select file/ }).click();
+  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Your data" }).click();
+  await app.getByRole("button", { name: /Select file/ }).click();
 
-    await expect(app.getByRole("heading", { name: "Map CSV Columns" })).toBeVisible();
-    await expect(app.getByText(/Auto-detected as TickTick/)).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Map CSV Columns" })).toBeVisible();
+  await expect(app.getByText(/Auto-detected as TickTick/)).toBeVisible();
 
-    // Continue button is enabled because the autodetect already mapped a Title column.
-    const continueBtn = app.getByRole("button", { name: "Continue" });
-    await expect(continueBtn).toBeEnabled();
-    await continueBtn.click();
+  // Continue button is enabled because the autodetect already mapped a Title column.
+  const continueBtn = app.getByRole("button", { name: "Continue" });
+  await expect(continueBtn).toBeEnabled();
+  await continueBtn.click();
 
-    await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
-    await expect(app.getByRole("button", { name: /Import 3 pages/ })).toBeVisible();
-    await app.getByRole("button", { name: /Import 3 pages/ }).click();
-    await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible({
-      timeout: 5_000,
-    });
-    // The overlay sometimes lingers in this harness after the import auto-closes it; Escape makes the sidebar clickable.
-    await app.keyboard.press("Escape");
+  await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
+  await expect(app.getByRole("button", { name: /Import 3 pages/ })).toBeVisible();
+  await app.getByRole("button", { name: /Import 3 pages/ }).click();
+  await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible({
+    timeout: 5_000,
+  });
+  // The overlay sometimes lingers in this harness after the import auto-closes it; Escape makes the sidebar clickable.
+  await app.keyboard.press("Escape");
 
-    const sidebar = app.getByRole("group", { name: "Views and folders" });
-    await expect(sidebar.getByRole("button", { exact: true, name: "Work" })).toBeVisible();
-    await expect(sidebar.getByRole("button", { exact: true, name: "Personal" })).toBeVisible();
+  const sidebar = app.getByRole("group", { name: "Views and folders" });
+  await expect(sidebar.getByRole("button", { exact: true, name: "Work" })).toBeVisible();
+  await expect(sidebar.getByRole("button", { exact: true, name: "Personal" })).toBeVisible();
 
-    await sidebar.getByRole("button", { exact: true, name: "Work" }).click();
-    const workItems = app.locator("[data-page-list-item]");
-    await expect(workItems.filter({ hasText: "Quarterly plan" })).toBeVisible();
+  await sidebar.getByRole("button", { exact: true, name: "Work" }).click();
+  const workItems = app.locator("[data-page-list-item]");
+  await expect(workItems.filter({ hasText: "Quarterly plan" })).toBeVisible();
 
-    // The old task (TickTick Status=2) maps to "done" and lives under the Completed accordion in its folder.
-    await app.getByRole("button", { exact: true, name: "Completed" }).click();
-    await expect(workItems.filter({ hasText: "Old task" })).toBeVisible();
-  }
-);
+  // The old task (TickTick Status=2) maps to "done" and lives under the Completed accordion in its folder.
+  await app.getByRole("button", { exact: true, name: "Completed" }).click();
+  await expect(workItems.filter({ hasText: "Old task" })).toBeVisible();
+});
 
 // The mapping page sits between the file pick and the preview; cancelling must return to the Data tab without
 // writing to the workspace. A reset regression would strand the user or commit a partial plan.
 
-appTest(
-  "CSV import: cancel from mapping page returns to Data settings",
-  async ({ app }) => {
-    await app.evaluate((csv) => {
-      (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = csv;
-    }, TICKTICK_CSV);
+appTest("CSV import: cancel from mapping page returns to Data settings", async ({ app }) => {
+  await app.evaluate((csv) => {
+    (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = csv;
+  }, TICKTICK_CSV);
 
-    await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Your data" }).click();
-    await app.getByRole("button", { name: /Select file/ }).click();
-    await expect(app.getByRole("heading", { name: "Map CSV Columns" })).toBeVisible();
+  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Your data" }).click();
+  await app.getByRole("button", { name: /Select file/ }).click();
+  await expect(app.getByRole("heading", { name: "Map CSV Columns" })).toBeVisible();
 
-    // Footer Cancel button (exact match avoids the back-arrow's "Cancel import" name).
-    await app.getByRole("button", { exact: true, name: "Cancel" }).click();
+  // Footer Cancel button (exact match avoids the back-arrow's "Cancel import" name).
+  await app.getByRole("button", { exact: true, name: "Cancel" }).click();
 
-    await expect(app.getByRole("heading", { name: "Import" })).toBeVisible();
-    await expect(app.getByRole("heading", { name: "Map CSV Columns" })).not.toBeVisible();
+  await expect(app.getByRole("heading", { name: "Import" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Map CSV Columns" })).not.toBeVisible();
 
-    await app.keyboard.press("Escape");
-    await expect(
-      app.locator("[data-page-list-item]").filter({ hasText: "Quarterly plan" })
-    ).not.toBeVisible();
-  }
-);
+  await app.keyboard.press("Escape");
+  await expect(
+    app.locator("[data-page-list-item]").filter({ hasText: "Quarterly plan" })
+  ).not.toBeVisible();
+});

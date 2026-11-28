@@ -22,11 +22,14 @@ appTest(
       );
     });
 
-    await appTest.step("INST-05 How it works shows a tag, a priority and its Quick Add line", async () => {
-      const editor = await openEditorForPage(app, "How it works");
+    await appTest.step(
+      "INST-05 How it works shows a tag, a priority and its Quick Add line",
+      async () => {
+        const editor = await openEditorForPage(app, "How it works");
 
-      await expect(app.getByRole("button", { name: "Priority: High" })).toBeVisible();
-      await expect(editor).toContainText("How it works tomorrow 9am for 1h #tutorial !high");
-    });
+        await expect(app.getByRole("button", { name: "Priority: High" })).toBeVisible();
+        await expect(editor).toContainText("How it works tomorrow 9am for 1h #tutorial !high");
+      }
+    );
   }
 );

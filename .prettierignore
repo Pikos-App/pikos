@@ -14,3 +14,12 @@ apps/desktop/src-tauri/
 # edits. Regenerate with `pnpm --filter @pikos/core gen:parity`.
 crates/pikos-core/tests/corpus/
 packages/recurrence-wasm/pkg/
+
+# Written by a generator, a recording or Xcode, for the same reason as the corpus above.
+crates/**/tests/fixtures/
+crates/pikos-db/src/title_order_fixture.json
+packages/core/scripts/parser-grammar/parser-grammar.json
+apps/ios/**/*.xcassets/
+
+# Workflow edits are Alex's to make, so their formatting is too.
+.github/workflows/

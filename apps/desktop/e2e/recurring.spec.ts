@@ -47,136 +47,130 @@ appTest("add recurrence later via the page editor byline", async ({ app }) => {
 //
 // Raw `page` fixture (not `app`) because page.clock.install must run before the first app script reads Date,
 // i.e. before page.goto.
-appTest("attaching a rule that excludes today snaps the head forward @mock-only", async ({ page }) => {
-  await page.clock.install({ time: new Date("2026-06-07T09:00:00") });
-  await page.clock.resume();
-  await page.goto("/");
-  await expect(page.getByRole("main", { name: "Workspace" })).toBeVisible();
+appTest(
+  "attaching a rule that excludes today snaps the head forward @mock-only",
+  async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-06-07T09:00:00") });
+    await page.clock.resume();
+    await page.goto("/");
+    await expect(page.getByRole("main", { name: "Workspace" })).toBeVisible();
 
-  // Avoid recurrence keywords in the title (see the byline test).
-  await page.keyboard.press(mod("Mod+n"));
-  const dialog = page.getByRole("dialog", { name: "Quick add" });
-  await expect(dialog).toBeVisible();
-  await page.getByRole("textbox", { name: "Quick add input" }).fill("Team retro");
-  await page.keyboard.press("Enter");
-  await expect(dialog).not.toBeVisible();
+    // Avoid recurrence keywords in the title (see the byline test).
+    await page.keyboard.press(mod("Mod+n"));
+    const dialog = page.getByRole("dialog", { name: "Quick add" });
+    await expect(dialog).toBeVisible();
+    await page.getByRole("textbox", { name: "Quick add input" }).fill("Team retro");
+    await page.keyboard.press("Enter");
+    await expect(dialog).not.toBeVisible();
 
-  const listItem = page.locator("[data-page-list-item]").filter({ hasText: "Team retro" });
-  await listItem.click();
-  await expect(page.getByRole("button", { name: "Set schedule" })).toBeVisible();
+    const listItem = page.locator("[data-page-list-item]").filter({ hasText: "Team retro" });
+    await listItem.click();
+    await expect(page.getByRole("button", { name: "Set schedule" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Set recurrence" }).click();
-  await page.getByRole("button", { name: /^Every weekday/ }).click();
+    await page.getByRole("button", { name: "Set recurrence" }).click();
+    await page.getByRole("button", { name: /^Every weekday/ }).click();
 
-  // Head snapped to Monday 2026-06-08 = "Tomorrow" under the pinned clock. The
-  // outcome is the contract; don't read the cause from here when triaging — in mock
-  // mode `recomputeHead` heals an unsnapped anchor anyway, so this stays green
-  // whether the client-side snap ran or the backend caught it.
-  await expect(page.getByRole("button", { name: "Scheduled: Tomorrow" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Scheduled: Today" })).toHaveCount(0);
-});
+    // Head snapped to Monday 2026-06-08 = "Tomorrow" under the pinned clock. The
+    // outcome is the contract; don't read the cause from here when triaging — in mock
+    // mode `recomputeHead` heals an unsnapped anchor anyway, so this stays green
+    // whether the client-side snap ran or the backend caught it.
+    await expect(page.getByRole("button", { name: "Scheduled: Tomorrow" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Scheduled: Today" })).toHaveCount(0);
+  }
+);
 
 // PageBlockPopover only opens for pages with a scheduledStart (calendar blocks require it), so the recurrence chip is always reachable here.
 
-appTest(
-  "calendar popover lets users add recurrence to a scheduled page",
-  async ({ app }) => {
-    await openCalendarMode(app);
+appTest("calendar popover lets users add recurrence to a scheduled page", async ({ app }) => {
+  await openCalendarMode(app);
 
-    await lastAllDayColumn(app).click();
-    const titleInput = app.getByPlaceholder("Untitled");
-    await titleInput.fill("Standup");
-    await app.keyboard.press("Enter");
+  await lastAllDayColumn(app).click();
+  const titleInput = app.getByPlaceholder("Untitled");
+  await titleInput.fill("Standup");
+  await app.keyboard.press("Enter");
 
-    const chip = calendarRegion(app).getByRole("button", { name: "Standup" });
-    await expect(chip).toHaveCount(1);
+  const chip = calendarRegion(app).getByRole("button", { name: "Standup" });
+  await expect(chip).toHaveCount(1);
 
-    // Re-open the popover by clicking the chip: for non-recurring pages the calendar popover routes through PageBlockPopover (real page, not virtual).
-    await chip.click();
+  // Re-open the popover by clicking the chip: for non-recurring pages the calendar popover routes through PageBlockPopover (real page, not virtual).
+  await chip.click();
 
-    // With no rule yet the chip's aria-label is "Set recurrence".
-    await app.getByRole("button", { name: "Set recurrence" }).click();
-    await app.getByRole("button", { name: /^Every day/ }).click();
+  // With no rule yet the chip's aria-label is "Set recurrence".
+  await app.getByRole("button", { name: "Set recurrence" }).click();
+  await app.getByRole("button", { name: /^Every day/ }).click();
 
-    await expect(app.getByRole("button", { name: /Recurrence: every day/i }).first()).toBeVisible();
-  }
-);
+  await expect(app.getByRole("button", { name: /Recurrence: every day/i }).first()).toBeVisible();
+});
 
 // Mirrors the WorkspaceContext unit test through the full UI: the head's checkbox click on the calendar block
 // routes through completeRecurringPage. A done clone replaces the original date, the head advances, and the
 // recurrence chip stays attached.
 
-appTest(
-  "completing a head page creates a done clone and advances head",
-  async ({ app }) => {
-    // Seed a daily recurring page so today and tomorrow are both occurrences.
-    await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
-    await expect(dialog).toBeVisible();
-    await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day at 9am");
-    await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
-      timeout: 2000,
-    });
-    await app.keyboard.press("Enter");
-    await expect(dialog).not.toBeVisible();
+appTest("completing a head page creates a done clone and advances head", async ({ app }) => {
+  // Seed a daily recurring page so today and tomorrow are both occurrences.
+  await app.keyboard.press(mod("Mod+n"));
+  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  await expect(dialog).toBeVisible();
+  await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day at 9am");
+  await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+    timeout: 2000,
+  });
+  await app.keyboard.press("Enter");
+  await expect(dialog).not.toBeVisible();
 
-    // The head has a recurrence rule, so toggling routes through completeRecurringPage instead of a plain status write.
-    const listItem = app.locator("[data-page-list-item]").filter({ hasText: "standup" });
-    await expect(listItem).toHaveCount(1);
-    await listItem.click();
+  // The head has a recurrence rule, so toggling routes through completeRecurringPage instead of a plain status write.
+  const listItem = app.locator("[data-page-list-item]").filter({ hasText: "standup" });
+  await expect(listItem).toHaveCount(1);
+  await listItem.click();
 
-    const statusButton = app.getByRole("button", { name: "Mark done" });
-    await expect(statusButton).toBeVisible();
-    await statusButton.click();
+  const statusButton = app.getByRole("button", { name: "Mark done" });
+  await expect(statusButton).toBeVisible();
+  await statusButton.click();
 
-    // The head advances (status back to open) and keeps its rule.
-    await expect(app.getByRole("button", { name: /^Recurrence: every day/i })).toBeVisible();
-  }
-);
+  // The head advances (status back to open) and keeps its rule.
+  await expect(app.getByRole("button", { name: /^Recurrence: every day/i })).toBeVisible();
+});
 
 // Completing a today-anchored recurring page from the page list advances the head out of Today (to tomorrow) and
 // stamps a done clone. The clone's completed_at must be local wall-clock so Today's Completed section, which
 // date-compares it against the local day, shows it; a UTC stamp would filter it out for much of every day and
 // read as "the click did nothing".
 
-appTest(
-  "page-list checkbox completes a recurring page into Completed @smoke",
-  async ({ app }) => {
-    await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
-    await expect(dialog).toBeVisible();
-    // All-day daily recurrence (no "at 9am"): the head anchors to today's date so it always lands in Today. A timed
-    // input rolls to tomorrow's 9am once today's has passed (the parser uses chrono forwardDate), dropping the head
-    // out of Today.
-    await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day");
-    await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
-      timeout: 2000,
-    });
-    await app.keyboard.press("Enter");
-    await expect(dialog).not.toBeVisible();
+appTest("page-list checkbox completes a recurring page into Completed @smoke", async ({ app }) => {
+  await app.keyboard.press(mod("Mod+n"));
+  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  await expect(dialog).toBeVisible();
+  // All-day daily recurrence (no "at 9am"): the head anchors to today's date so it always lands in Today. A timed
+  // input rolls to tomorrow's 9am once today's has passed (the parser uses chrono forwardDate), dropping the head
+  // out of Today.
+  await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day");
+  await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+    timeout: 2000,
+  });
+  await app.keyboard.press("Enter");
+  await expect(dialog).not.toBeVisible();
 
-    await app.getByRole("button", { name: /^Today/ }).click();
-    const items = app.locator("[data-page-list-item]").filter({ hasText: "standup" });
-    await expect(items).toHaveCount(1);
+  await app.getByRole("button", { name: /^Today/ }).click();
+  const items = app.locator("[data-page-list-item]").filter({ hasText: "standup" });
+  await expect(items).toHaveCount(1);
 
-    // Today has no missed-day gap, so one click completes immediately (no dialog): the head advances to tomorrow and a done clone is stamped.
-    await items
-      .first()
-      .getByRole("checkbox", { name: /Mark done/i })
-      .click();
+  // Today has no missed-day gap, so one click completes immediately (no dialog): the head advances to tomorrow and a done clone is stamped.
+  await items
+    .first()
+    .getByRole("checkbox", { name: /Mark done/i })
+    .click();
 
-    // The head left Today's main list; the only remaining standup is the done clone, reachable once Completed is expanded.
-    await app.getByRole("button", { exact: true, name: "Completed" }).click();
-    // Head-revert race: quick-add writes the recurring head's denorm scheduledStart through the 800ms debounce, and
-    // completing before it flushes let the stale write land after the advance and snap the head back into Today (the
-    // advanced head plus the done clone = two rows). Wait past the debounce so a re-introduced revert surfaces here
-    // rather than passing by luck on a fast machine. completeRecurringPage flushes the pending write first, so only
-    // the clone remains.
-    await app.waitForTimeout(1000);
-    await expect(items).toHaveCount(1);
-    await expect(items.first().getByRole("checkbox", { name: /Mark not done/i })).toBeVisible();
-  }
-);
+  // The head left Today's main list; the only remaining standup is the done clone, reachable once Completed is expanded.
+  await app.getByRole("button", { exact: true, name: "Completed" }).click();
+  // Head-revert race: quick-add writes the recurring head's denorm scheduledStart through the 800ms debounce, and
+  // completing before it flushes let the stale write land after the advance and snap the head back into Today (the
+  // advanced head plus the done clone = two rows). Wait past the debounce so a re-introduced revert surfaces here
+  // rather than passing by luck on a fast machine. completeRecurringPage flushes the pending write first, so only
+  // the clone remains.
+  await app.waitForTimeout(1000);
+  await expect(items).toHaveCount(1);
+  await expect(items.first().getByRole("checkbox", { name: /Mark not done/i })).toBeVisible();
+});
 
 // Unchecking a recurring series' done clone must rewind the occurrence onto the head (delete the clone,
 // un-suppress the date), not plain-flip the clone to open, which would leave the flipped clone and the advanced
@@ -301,31 +295,28 @@ appTest(
 // a gap-free daily series with no empty columns coalesced into one bar spanning the whole row. Each occurrence is
 // a separate single-day chip and must render as such. Uses an all-day rule ("every day", no time) because the
 // timed test above can't reach buildAllDayBars.
-appTest(
-  "all-day daily recurrence renders separate chips, not one eternal bar",
-  async ({ app }) => {
-    await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
-    await expect(dialog).toBeVisible();
-    // No time → all-day. "every day" is stripped to the title "Standup".
-    await app.getByRole("textbox", { name: "Quick add input" }).fill("Standup every day");
-    await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
-      timeout: 2000,
-    });
-    await app.keyboard.press("Enter");
-    await expect(dialog).not.toBeVisible();
+appTest("all-day daily recurrence renders separate chips, not one eternal bar", async ({ app }) => {
+  await app.keyboard.press(mod("Mod+n"));
+  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  await expect(dialog).toBeVisible();
+  // No time → all-day. "every day" is stripped to the title "Standup".
+  await app.getByRole("textbox", { name: "Quick add input" }).fill("Standup every day");
+  await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+    timeout: 2000,
+  });
+  await app.keyboard.press("Enter");
+  await expect(dialog).not.toBeVisible();
 
-    await openCalendarMode(app);
-    // Advance a week so every day is an all-day virtual: a gap-free run, which is the trigger.
-    await advanceCalendarOneWeek(app);
-    const calendar = calendarRegion(app);
+  await openCalendarMode(app);
+  // Advance a week so every day is an all-day virtual: a gap-free run, which is the trigger.
+  await advanceCalendarOneWeek(app);
+  const calendar = calendarRegion(app);
 
-    await expect(calendar.getByLabel("Recurring").first()).toBeVisible({ timeout: 5_000 });
-    // Each day must be its own chip: ≥2 distinct all-day bars prove they didn't merge.
-    const chips = calendar.getByRole("button", { name: /^Standup/ });
-    expect(await chips.count()).toBeGreaterThanOrEqual(2);
-  }
-);
+  await expect(calendar.getByLabel("Recurring").first()).toBeVisible({ timeout: 5_000 });
+  // Each day must be its own chip: ≥2 distinct all-day bars prove they didn't merge.
+  const chips = calendar.getByRole("button", { name: /^Standup/ });
+  expect(await chips.count()).toBeGreaterThanOrEqual(2);
+});
 
 // Dragging a virtual to a different time must materialise an independent real page at the new time and exdate
 // the original date (the virtual disappears, a normal page-block appears). Completing the head's chip must then
@@ -567,28 +558,24 @@ appTest(
 
 // "Does not repeat" deletes the rule entirely; the page stays scheduled and the byline chip flips back to "Set recurrence".
 
-appTest(
-  "Does not repeat removes the recurrence rule",
-  { tag: ["@RECUR-11"] },
-  async ({ app }) => {
-    await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
-    await expect(dialog).toBeVisible();
-    await app.getByRole("textbox", { name: "Quick add input" }).fill("yoga every monday at 7am");
-    await expect(
-      dialog.getByRole("button", { name: /Recurrence: every week on Monday/i })
-    ).toBeVisible({ timeout: 2000 });
-    await app.keyboard.press("Enter");
-    await expect(dialog).not.toBeVisible();
+appTest("Does not repeat removes the recurrence rule", { tag: ["@RECUR-11"] }, async ({ app }) => {
+  await app.keyboard.press(mod("Mod+n"));
+  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  await expect(dialog).toBeVisible();
+  await app.getByRole("textbox", { name: "Quick add input" }).fill("yoga every monday at 7am");
+  await expect(
+    dialog.getByRole("button", { name: /Recurrence: every week on Monday/i })
+  ).toBeVisible({ timeout: 2000 });
+  await app.keyboard.press("Enter");
+  await expect(dialog).not.toBeVisible();
 
-    const listItem = app.locator("[data-page-list-item]").filter({ hasText: "yoga" });
-    await listItem.click();
+  const listItem = app.locator("[data-page-list-item]").filter({ hasText: "yoga" });
+  await listItem.click();
 
-    // In the editor's icon variant the trigger carries the cadence in its accessible name.
-    await app.getByRole("button", { name: /Recurrence: every week on Monday/i }).click();
+  // In the editor's icon variant the trigger carries the cadence in its accessible name.
+  await app.getByRole("button", { name: /Recurrence: every week on Monday/i }).click();
 
-    await app.getByRole("button", { name: "Does not repeat" }).click();
+  await app.getByRole("button", { name: "Does not repeat" }).click();
 
-    await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
-  }
-);
+  await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
+});

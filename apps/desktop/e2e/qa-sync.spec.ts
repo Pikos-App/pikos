@@ -184,7 +184,9 @@ appTest(
         await expect(app.getByRole("button", { name: "Priority: High" })).toBeVisible();
 
         await app.getByRole("button", { name: "Page reminders" }).click();
-        const lead = app.getByRole("menu").getByRole("menuitemcheckbox", { name: "30 minutes before" });
+        const lead = app
+          .getByRole("menu")
+          .getByRole("menuitemcheckbox", { name: "30 minutes before" });
         await lead.click();
         await expect(lead).toBeChecked();
         await app.keyboard.press("Escape");
@@ -747,10 +749,7 @@ appTest(
         await dialog.getByRole("button", { name: /This and everything before today/ }).click();
         await expect(dialog).not.toBeVisible();
         await expect(app.getByText(/read-only/i)).toHaveCount(0);
-        await expect(dateLabel(head)).toHaveAttribute(
-          "aria-label",
-          /Date: \d{1,2}:\d{2}[ap]m/
-        );
+        await expect(dateLabel(head)).toHaveAttribute("aria-label", /Date: \d{1,2}:\d{2}[ap]m/);
       }
     );
   }
