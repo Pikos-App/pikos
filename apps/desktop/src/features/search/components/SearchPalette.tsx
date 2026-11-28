@@ -40,6 +40,7 @@ import { useHeldPages } from "@/shared/viewCache/useHeldPages";
 
 import { type CommandMatch, matchCommand } from "../commandMatch";
 import { highlightText } from "../highlightText";
+import { narrowingChips } from "../narrowingChips";
 import { SearchResultMenu } from "./SearchResultMenu";
 
 const log = createLogger("SearchPalette");
@@ -168,7 +169,7 @@ const RECENT_LIMIT = 10;
 
 export function SearchPalette() {
   const { activePageId, dialogPrefill, openDialog, openPage, setOpenDialog } = useUI();
-  const { folders, searchPages } = usePages();
+  const { folders, searchPages, tags } = usePages();
   const { storage } = useWorkspace();
 
   const isOpen = openDialog === "search";
@@ -343,6 +344,12 @@ export function SearchPalette() {
   // On the operator path only the residual text reached the index, so only it is highlighted.
   const searchedText = parsed.hasOperators ? parsed.text : trimmedQuery;
   const queryWords = ftsTokens(searchedText);
+
+  function narrowTo(operator: string) {
+    setQuery(`${operator} `);
+    setSelectedIdx(0);
+    inputRef.current?.focus();
+  }
 
   function handleSelect(id: string) {
     openPage(id);
@@ -572,6 +579,33 @@ export function SearchPalette() {
             </>
           ) : (
             <>
+              {!trimmedQuery && (
+                <div aria-label="Narrow to" className="px-4 pt-1 pb-2" role="group">
+                  <p className="pb-1.5 text-3xs font-medium text-subtle">Narrow to</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {narrowingChips(folders, tags).map((chip) => (
+                      <button
+                        className="inline-flex max-w-[160px] items-center gap-1.5 rounded-full border border-border/60 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        key={chip.operator}
+                        onClick={() => narrowTo(chip.operator)}
+                        type="button"
+                      >
+                        {chip.color !== undefined && (
+                          <span
+                            aria-hidden="true"
+                            className="color-dot h-2 w-2 shrink-0 rounded-full"
+                            style={{
+                              backgroundColor: chip.color ?? "hsl(var(--muted-foreground) / 0.4)",
+                            }}
+                          />
+                        )}
+                        <span className="truncate">{chip.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {!trimmedQuery && recentItems.length > 0 && recentItems.map(renderItem)}
 
               {trimmedQuery && results.length > 0 && results.map(renderItem)}

@@ -164,6 +164,48 @@ appTest(
 );
 
 appTest(
+  "a chip under Narrow to writes its operator into the field, and typing narrows further",
+  { tag: ["@SRCH-09"] },
+  async ({ app }) => {
+    await createFolder(app, "Home office");
+    await quickAdd(app, "desk order #ledger");
+    await quickAdd(app, "chair order");
+    await app.getByRole("button", { name: /^Inbox/ }).click();
+    await quickAdd(app, "lamp order #ledger");
+    const field = () => paletteOf(app).getByPlaceholder("Search pages, or > for commands…");
+    const chip = (name: string) =>
+      paletteOf(app).getByRole("group", { name: "Narrow to" }).getByRole("button", { name });
+
+    await appTest.step("SRCH-09 a folder chip narrows to the folder", async () => {
+      await search(app, "");
+      await chip("Home office").click();
+      await expect(field()).toHaveValue('folder:"Home office" ');
+      await expect(result(app, "desk order")).toBeVisible();
+      await expect(result(app, "lamp order")).toHaveCount(0);
+    });
+
+    await appTest.step("SRCH-09 words typed after the chip narrow further", async () => {
+      await app.keyboard.type("chair");
+      await expect(result(app, "chair order")).toBeVisible();
+      await expect(result(app, "desk order")).toHaveCount(0);
+      await app.keyboard.press("Escape");
+    });
+
+    await appTest.step("SRCH-09 a tag chip and a state chip narrow too", async () => {
+      await search(app, "");
+      await chip("#ledger").click();
+      await expect(result(app, "lamp order")).toBeVisible();
+      await expect(result(app, "chair order")).toHaveCount(0);
+      await field().fill("");
+      await chip("Completed").click();
+      await expect(field()).toHaveValue("is:done ");
+      await expect(paletteOf(app).getByText("No pages found")).toBeVisible();
+      await app.keyboard.press("Escape");
+    });
+  }
+);
+
+appTest(
   "a search result's right-click menu moves the page to a day or a folder",
   { tag: ["@SRCH-08"] },
   async ({ app }) => {

@@ -317,6 +317,65 @@ describe("SearchPalette — is:done", () => {
   });
 });
 
+describe("SearchPalette — narrowing chips", () => {
+  function chip(name: string) {
+    return within(screen.getByRole("group", { name: "Narrow to" })).findByRole("button", { name });
+  }
+
+  it("writes a state's operator into the field and narrows to it, the field still typeable", async () => {
+    await setup([
+      { title: "alpha open" },
+      { title: "beta open" },
+      { done: true, title: "alpha archived" },
+    ]);
+
+    fireEvent.click(await chip("Open"));
+
+    expect(screen.getByPlaceholderText(/Search pages/)).toHaveValue("is:open ");
+    expect(await findRow("beta open")).toBeInTheDocument();
+    expect(queryRow("alpha archived")).toBeNull();
+
+    type("is:open alpha");
+
+    await waitFor(() => {
+      expect(queryRow("beta open")).toBeNull();
+    });
+    expect(await findRow("alpha open")).toBeInTheDocument();
+  });
+
+  it("names finished pages Completed, not Done", async () => {
+    await setup([{ title: "alpha open" }, { done: true, title: "alpha archived" }]);
+
+    fireEvent.click(await chip("Completed"));
+
+    expect(screen.getByPlaceholderText(/Search pages/)).toHaveValue("is:done ");
+    expect(await findRow("alpha archived")).toBeInTheDocument();
+    expect(queryRow("alpha open")).toBeNull();
+  });
+
+  it("offers each folder and tag, quoting a folder name with a space", async () => {
+    await setup(
+      [
+        { folderId: "Home office", tags: ["desk"], title: "alpha filed" },
+        { tags: ["desk"], title: "beta loose" },
+      ],
+      ["Home office"]
+    );
+
+    fireEvent.click(await chip("Home office"));
+
+    expect(screen.getByPlaceholderText(/Search pages/)).toHaveValue('folder:"Home office" ');
+    expect(await findRow("alpha filed")).toBeInTheDocument();
+    expect(queryRow("beta loose")).toBeNull();
+
+    type("");
+    fireEvent.click(await chip("#desk"));
+
+    expect(screen.getByPlaceholderText(/Search pages/)).toHaveValue("tag:desk ");
+    expect(await findRow("beta loose")).toBeInTheDocument();
+  });
+});
+
 describe("SearchPalette — command mode", () => {
   afterEach(() => {
     Keyboard.unregister("test-command");

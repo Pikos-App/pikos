@@ -285,7 +285,7 @@ struct SearchToken: Identifiable, Hashable {
 
     static let fixed: [SearchToken] = [
         SearchToken(operatorName: "is", value: "open", label: String(localized: "Open"), systemImage: "circle"),
-        SearchToken(operatorName: "is", value: "done", label: String(localized: "Done"), systemImage: "checkmark.circle"),
+        SearchToken(operatorName: "is", value: "done", label: String(localized: "Completed"), systemImage: "checkmark.circle"),
         SearchToken(operatorName: "is", value: "scheduled", label: String(localized: "Scheduled"), systemImage: "calendar"),
         SearchToken(operatorName: "due", value: "today", label: String(localized: "Due today"), systemImage: "sun.max"),
         SearchToken(operatorName: "due", value: "week", label: String(localized: "Due this week"), systemImage: "calendar.badge.clock"),
