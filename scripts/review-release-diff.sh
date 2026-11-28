@@ -72,6 +72,9 @@ frozen migrations and copy rules are already enforced, so say nothing about them
    when nothing says that's intended.
 4. Security and privacy. Data leaving the device, a new network call, a secret or path in a log,
    an input reaching SQL, HTML or a shell.
+5. What a change breaks beyond its diff. For each changed function, type, column, command or
+   stored format, grep for what calls, reads or stores it outside the diff, including the other
+   app and rows older devices already wrote, and say which of those now gets a different answer.
 
 For each finding give the file and line, what goes wrong for a person, and how sure you are.
 Skip style and anything speculative you can't point at. If you find nothing in a category, say
