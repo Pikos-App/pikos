@@ -205,16 +205,32 @@ public struct EditorWebView: UIViewRepresentable {
             send(message, on: webView)
         }
 
+        func deliverAndWait(_ message: EditorBridge.Outgoing) async {
+            guard let webView, let script = Self.script(for: message) else { return }
+            do {
+                // `true` after the call: the async form throws on the undefined `receive` returns.
+                _ = try await webView.evaluateJavaScript("\(script); true")
+            } catch {
+                log.error("the editor failed to run a \(message.messageType, privacy: .public) message: \(String(describing: type(of: error)), privacy: .public)")
+            }
+        }
+
         func send(_ message: EditorBridge.Outgoing, on webView: WKWebView) {
+            guard let script = Self.script(for: message) else { return }
+            webView.evaluateJavaScript(script)
+        }
+
+        private static func script(for message: EditorBridge.Outgoing) -> String? {
             do {
                 let json = try message.encoded()
                 // Passed as a literal argument rather than interpolated into a
                 // statement, so document content containing quotes or newlines
                 // cannot break out of the expression.
-                webView.evaluateJavaScript("window.pikosEditor.receive(\(json))")
+                return "window.pikosEditor.receive(\(json))"
             } catch {
                 log.fault("a bridge message didn't encode, so the editor never got it: \(String(describing: type(of: error)), privacy: .public)")
                 assertionFailure("could not encode a bridge message: \(error)")
+                return nil
             }
         }
 

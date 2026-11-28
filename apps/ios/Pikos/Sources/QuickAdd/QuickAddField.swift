@@ -15,6 +15,7 @@ struct QuickAddField: UIViewRepresentable {
     let priority: Priority?
     let focusOnAppear: Bool
     let onSubmit: () -> Void
+    var onFocusChange: (Bool) -> Void = { _ in }
 
     static let placeholder = String(localized: "What needs doing?")
 
@@ -97,6 +98,14 @@ struct QuickAddField: UIViewRepresentable {
         func textViewDidChange(_ textView: UITextView) {
             parent.text = textView.text
             placeholder?.isHidden = !textView.text.isEmpty
+        }
+
+        func textViewDidBeginEditing(_ textView: UITextView) {
+            parent.onFocusChange(true)
+        }
+
+        func textViewDidEndEditing(_ textView: UITextView) {
+            parent.onFocusChange(false)
         }
 
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {

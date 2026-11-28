@@ -10,6 +10,9 @@ import WebKit
 protocol EditorMessageSink: AnyObject {
     var isReady: Bool { get }
     func deliver(_ message: EditorBridge.Outgoing)
+    /// Returns once the editor has run the message, and so after any message it posted back while
+    /// running it: WebKit hands script messages to the host in order, ahead of the evaluation's reply.
+    func deliverAndWait(_ message: EditorBridge.Outgoing) async
 }
 
 /// A handle for sending commands into a live editor.
@@ -61,6 +64,13 @@ public final class EditorController {
 
     public func blur() {
         send(.blur(.init()))
+    }
+
+    /// Have the editor report typing still inside its debounce, returning once that report has
+    /// reached `EditorWebView.onDocumentChanged`. For a host about to store the body.
+    public func flush() async {
+        guard let sink, sink.isReady else { return }
+        await sink.deliverAndWait(.flush(.init()))
     }
 
     /// Insert an image the app has already written into the workspace.

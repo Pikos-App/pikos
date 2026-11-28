@@ -32,6 +32,10 @@ export const HOST_TO_WEBVIEW = {
     doc: "Release focus and dismiss the keyboard.",
     fields: {},
   },
+  flush: {
+    doc: "Send typing still inside the docChanged debounce now, before the host stores the body.",
+    fields: {},
+  },
   focus: {
     doc: "Put the caret in the editor and raise the keyboard.",
     fields: {},

@@ -1,7 +1,10 @@
+import PhotosUI
 import PikosCore
+import PikosEditorBridge
 import PikosSupport
 import SwiftUI
 import UIKit
+import os
 
 /// Create a page without leaving the list.
 ///
@@ -16,6 +19,9 @@ import UIKit
 ///
 /// It opens on the view it was opened from (a folder, the day the calendar shows), and anything
 /// typed in the line still overrules the view.
+///
+/// Under the line are the page's subtitle and the page editor itself, so a page is written here as
+/// it would be once open, and nothing is stored until Add (`PKOS-0224`).
 struct QuickAddSheet: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(SettingsStore.self) private var settings
@@ -23,13 +29,25 @@ struct QuickAddSheet: View {
     @Environment(Route.self) private var route
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openURL) private var openURL
 
-    /// Added or cancelled. A sheet swiped away without either keeps its line as a draft for the next
-    /// open, so a sentence is never lost to a stray swipe.
+    /// Added or cancelled. A sheet swiped away without either keeps what was written as a draft for
+    /// the next open, so a sentence is never lost to a stray swipe.
     @State private var isFinished = false
 
     @State private var line: String
-    @State private var note = ""
+    @State private var subtitle: String
+    /// The editor's body, nil while it is blank.
+    @State private var document: String?
+    @State private var controller = EditorController()
+    @State private var assetsURL: URL?
+    @State private var selection = EditorSelection()
+    @State private var isKeyboardVisible = false
+    @State private var isLineFocused = false
+    @FocusState private var isSubtitleFocused: Bool
+    @State private var isPickingPhoto = false
+    @State private var pickedPhoto: PhotosPickerItem?
     @State private var folderId: String?
     @State private var schedule: Schedule = .none
     @State private var date = Date()
@@ -51,14 +69,17 @@ struct QuickAddSheet: View {
     @State private var priority: Priority?
     @State private var priorityIsManual = false
 
-    /// `prefill` arrives from a `pikos://quick-add` link and is parsed on appearance, as if typed.
-    /// `prefillDate` arrives from a long press on a calendar slot and counts as a choice already
-    /// made: a date the line happens to mention does not move it.
+    /// `draft`'s line, from a `pikos://quick-add` link or a sheet swiped away, is parsed on
+    /// appearance, as if typed. `prefillDate` arrives from a long press on a calendar slot and
+    /// counts as a choice already made: a date the line happens to mention does not move it.
     init(
-        prefill: String = "", prefillDate: Date? = nil, prefillMinutes: Int? = nil,
+        draft: Route.QuickAddDraft = .init(), prefillDate: Date? = nil, prefillMinutes: Int? = nil,
         context: Route.QuickAddContext = .init()
     ) {
-        _line = State(initialValue: prefill)
+        _line = State(initialValue: draft.line)
+        _subtitle = State(initialValue: draft.subtitle)
+        _document = State(initialValue: draft.document)
+        self.initialDocument = draft.document ?? plainTextToDocument(text: "")
         self.context = context
         if let prefillDate {
             _date = State(initialValue: prefillDate)
@@ -74,6 +95,13 @@ struct QuickAddSheet: View {
     }
 
     private let context: Route.QuickAddContext
+    /// What the editor loads. The editor owns its body once loaded, so this is read once.
+    private let initialDocument: String
+
+    /// The editor has no page id until Add, and needs one to load a body.
+    private static let draftPageId = "quick-add-draft"
+
+    private static let log = Logger(subsystem: "app.pikos", category: "quick-add")
 
     private var preferredFolderId: String? {
         switch context.filing {
@@ -127,26 +155,147 @@ struct QuickAddSheet: View {
                 parsedTitle: parsed?.hasAnything == true ? parsed?.title : nil,
                 priority: parsed?.priority,
                 focusOnAppear: true,
-                onSubmit: { Task { await save() } }
+                onSubmit: { Task { await save() } },
+                onFocusChange: { isLineFocused = $0 }
             )
             .onChange(of: line) { _, _ in reparse() }
             .padding(.horizontal, 20)
             .padding(.top, 4)
-            .padding(.bottom, 12)
+            .padding(.bottom, 8)
 
             if let parsed, parsed.hasAnything {
                 ExtrasRow(parsed: parsed, unmatchedFolder: unmatchedFolder)
                     .padding(.horizontal, 20)
-                    .padding(.bottom, parsed.hasExtras || unmatchedFolder != nil ? 12 : 0)
+                    .padding(.bottom, parsed.hasExtras || unmatchedFolder != nil ? 8 : 0)
                     .transition(.opacity)
             }
 
-            TextField("Add a note", text: $note, axis: .vertical)
-                .font(.pkBodySm)
-                .foregroundStyle(.textPrimary)
-                .lineLimit(1...6)
+            TextField("Add a subtitle", text: $subtitle, axis: .vertical)
+                .font(.pkBody)
+                .foregroundStyle(.textSecondary)
+                .lineLimit(1...3)
+                .focused($isSubtitleFocused)
+                .submitLabel(.next)
+                .onSubmit { controller.focus() }
+                .accessibilityLabel("Subtitle")
                 .padding(.horizontal, 20)
-                .padding(.bottom, 12)
+                .padding(.bottom, 4)
+
+            if let assetsURL {
+                editor(assetsURL: assetsURL)
+            } else {
+                Spacer(minLength: 0)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .background(.surfaceElevated)
+        .animation(reduceMotion ? nil : .pkQuick, value: parsed?.hasAnything)
+        .animation(reduceMotion ? nil : .pkQuick, value: isPickingDate)
+        .animation(reduceMotion ? nil : .snappy, value: isDocumentFocused)
+        .photosPicker(isPresented: $isPickingPhoto, selection: $pickedPhoto, matching: .images)
+        .onChange(of: pickedPhoto) { _, item in
+            guard let item, let assetsURL else { return }
+            pickedPhoto = nil
+            Task {
+                await PhotoInsert.insert(
+                    item, into: assetsURL, pageId: Self.draftPageId, controller: controller,
+                    store: store)
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)
+        ) { _ in isKeyboardVisible = true }
+        .onReceive(
+            NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)
+        ) { _ in isKeyboardVisible = false }
+        .onChange(of: schedule) { _, new in
+            if new != appliedSchedule { takeScheduleByHand() }
+        }
+        .onChange(of: date) { _, new in
+            if new != appliedDate { takeScheduleByHand() }
+        }
+        .onChange(of: folderId) { _, new in
+            if new != appliedFolderId { folderIsManual = true }
+        }
+        .onAppear {
+            do {
+                assetsURL = try WorkspaceLocation.assetsURL()
+            } catch {
+                Self.log.error(
+                    "quick add has no editor, the images folder is unreachable: \(FailureText.kind(error), privacy: .public)"
+                )
+                store.failure = FailureNotice(doing: "open the page editor", error: error)
+            }
+            // Applied through `appliedFolderId` so "~work" in the line still wins over the view's folder.
+            if !folderIsManual, let preferred = preferredFolderId,
+                store.fileableFolders.contains(where: { $0.id == preferred })
+            {
+                folderId = preferred
+                appliedFolderId = preferred
+            }
+            // A prefill never fired `onChange`, so it has not been read yet.
+            if !line.isEmpty { reparse() }
+        }
+        .onDisappear {
+            route.quickAddDraft =
+                isFinished
+                ? .init() : .init(line: line, subtitle: subtitle, document: document)
+        }
+    }
+
+    private func editor(assetsURL: URL) -> some View {
+        EditorWebView(
+            pageId: Self.draftPageId,
+            documentJSON: initialDocument,
+            assetRoot: assetsURL,
+            controller: controller,
+            colorScheme: colorScheme,
+            accentColor: Brand.linkHex(dark: colorScheme == .dark),
+            // In place rather than through a Task, so the body is current once a flush returns.
+            onDocumentChanged: { _, json, _ in
+                MainActor.assumeIsolated { document = PageDocument.isBlank(json) ? nil : json }
+            },
+            onSelectionChanged: { marks, nodeType, isEmpty in
+                Task { @MainActor in
+                    selection = EditorSelection(marks: Set(marks), nodeType: nodeType, isEmpty: isEmpty)
+                }
+            },
+            onLinkTapped: { url in Task { @MainActor in openURL(url) } },
+            onImageRequested: { Task { @MainActor in isPickingPhoto = true } }
+        )
+        .padding(.horizontal, 4)
+    }
+
+    /// The formatting bar while the body has the keyboard, as on an open page; the chips otherwise.
+    @ViewBuilder
+    private var footer: some View {
+        if isDocumentFocused {
+            FormattingToolbar(
+                selection: selection,
+                controller: controller,
+                onInsertImage: { isPickingPhoto = true },
+                onDismissKeyboard: { controller.blur() }
+            )
+            .background(.surfaceSecondary)
+            .overlay(alignment: .top) {
+                Rectangle().fill(.borderSecondary).frame(height: 1)
+            }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else {
+            chipFooter
+        }
+    }
+
+    private var chipFooter: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Only before the first word: once there is a sentence, its lines need the room more.
+            if line.isEmpty {
+                Text("Type a date, !priority, #tag or ~folder, or set them with the buttons below.")
+                    .font(.pkUISm)
+                    .foregroundStyle(.textTertiary)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
+            }
 
             Rectangle().fill(.borderSecondary).frame(height: 1)
 
@@ -171,44 +320,12 @@ struct QuickAddSheet: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
             }
-
-            Spacer(minLength: 0)
-
-            // Only before the first word: once there is a sentence, its lines need the room more.
-            if line.isEmpty {
-                Text("Type a date, !priority, #tag or ~folder, or set them with the buttons above.")
-                    .font(.pkUISm)
-                    .foregroundStyle(.textTertiary)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 12)
-            }
         }
         .background(.surfaceElevated)
-        .animation(reduceMotion ? nil : .pkQuick, value: parsed?.hasAnything)
-        .animation(reduceMotion ? nil : .pkQuick, value: isPickingDate)
-        .onChange(of: schedule) { _, new in
-            if new != appliedSchedule { takeScheduleByHand() }
-        }
-        .onChange(of: date) { _, new in
-            if new != appliedDate { takeScheduleByHand() }
-        }
-        .onChange(of: folderId) { _, new in
-            if new != appliedFolderId { folderIsManual = true }
-        }
-        .onAppear {
-            // Applied through `appliedFolderId` so "~work" in the line still wins over the view's folder.
-            if !folderIsManual, let preferred = preferredFolderId,
-                store.fileableFolders.contains(where: { $0.id == preferred })
-            {
-                folderId = preferred
-                appliedFolderId = preferred
-            }
-            // A prefill never fired `onChange`, so it has not been read yet.
-            if !line.isEmpty { reparse() }
-        }
-        .onDisappear {
-            route.quickAddDraft = isFinished ? "" : lineWithNote
-        }
+    }
+
+    private var isDocumentFocused: Bool {
+        isKeyboardVisible && !isLineFocused && !isSubtitleFocused
     }
 
     /// A date picked by hand takes the typed one out of the line, so the line never names a day
@@ -218,21 +335,20 @@ struct QuickAddSheet: View {
         if let rest = parsed?.removingWhen(from: line) { line = rest }
     }
 
-    private var typedNote: String? {
-        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+    private var typedSubtitle: String? {
+        let trimmed = subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    /// The line with the note after it as the `//` body, which the parser already makes the
-    /// page's content.
-    private var lineWithNote: String {
-        guard let typedNote else { return line }
-        return parsed?.content == nil ? "\(line) // \(typedNote)" : "\(line)\n\(typedNote)"
-    }
+    /// The editor's body after `base`, the body a `//` in the line gave the page, so neither is
+    /// lost. Only a body that fails to parse can't be joined; the editor's is kept then.
+    private func body(after base: String?) -> String? {
+        guard let document else { return base }
+        guard let base else { return document }
 
-    private var pageContent: String? {
-        let parts = [parsed?.content, typedNote].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: "\n")
+        if let joined = PageDocument.appending(document, to: base) { return joined }
+        Self.log.fault("quick add couldn't join the line's note to the body, so the note was left off")
+        return document
     }
 
     private var canSave: Bool { !savedTitle.isEmpty && !isSaving }
@@ -452,6 +568,7 @@ struct QuickAddSheet: View {
         isSaving = true
         isFinished = true
         defer { isSaving = false }
+        await controller.flush()
         // Felt before the sheet goes, since the page lands in a list the user may not be looking at.
         // A generator call rather than `.sensoryFeedback`, whose trigger would be on a dismissing view.
         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -462,11 +579,19 @@ struct QuickAddSheet: View {
             // The same reference the summary was computed from, not the clock when Add was tapped,
             // or a line typed at 23:59 could land on a different day than the one shown.
             let created = await store.createFromQuickAdd(
-                lineWithNote, reference: parsed?.reference ?? Date(), folderId: folderId)
+                line, reference: parsed?.reference ?? Date(), folderId: folderId)
             // The chip overrules the line, as a picked date does: a priority chosen by hand after
             // typing "!high" is the later decision, and "None" is a real one.
             if priorityIsManual, let first = created.first, priority != parsed?.priority {
                 await store.setPriority(pageId: first.id, priority: priority)
+            }
+            // Every page of a series, as a `//` note reaches every one.
+            if typedSubtitle != nil || document != nil {
+                for page in created {
+                    await store.fillInAdded(
+                        page: page, subtitle: typedSubtitle,
+                        body: document == nil ? nil : body(after: page.content))
+                }
             }
             if created.isEmpty { sayNothingWasSaved() }
             dismiss()
@@ -478,8 +603,9 @@ struct QuickAddSheet: View {
         let created = await store.createPage(
             NewPage(
                 title: savedTitle,
+                subtitle: typedSubtitle,
                 folderId: folderId,
-                content: pageContent.map { plainTextToDocument(text: $0) },
+                content: body(after: parsed?.content.map { plainTextToDocument(text: $0) }),
                 tags: parsed?.tags,
                 scheduledStart: manualScheduledStart,
                 scheduledEnd: manualEnd.map(Self.storedWallClock)

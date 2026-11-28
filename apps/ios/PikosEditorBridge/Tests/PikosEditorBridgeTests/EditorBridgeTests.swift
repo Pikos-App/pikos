@@ -132,6 +132,10 @@ private final class RecordingSink: EditorMessageSink {
         delivered.append(message)
     }
 
+    func deliverAndWait(_ message: EditorBridge.Outgoing) async {
+        delivered.append(message)
+    }
+
     /// The message types that arrived, in order. Type names rather than payloads, so assertions
     /// stay about routing, which the controller decides.
     var types: [String] {
@@ -187,6 +191,19 @@ final class EditorControllerTests: XCTestCase {
 
         XCTAssertEqual(
             sink.types, ["toggleMark", "toggleBlock", "focus", "blur", "insertImage"])
+    }
+
+    func testAFlushWaitsForAnEditorThatHasLoaded() async {
+        let sink = RecordingSink()
+        let controller = EditorController()
+        controller.attach(sink)
+
+        await controller.flush()
+        XCTAssertEqual(sink.delivered.count, 0)
+
+        sink.isReady = true
+        await controller.flush()
+        XCTAssertEqual(sink.types, ["flush"])
     }
 
     /// Every reload delivered gets one answer, and the host pairs answers with bodies in order, so

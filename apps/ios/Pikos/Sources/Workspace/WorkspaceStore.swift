@@ -1399,6 +1399,21 @@ public final class WorkspaceStore {
         }
     }
 
+    /// Give a page quick add just created the subtitle and body written beside its line, which
+    /// the parser has no words for. `body` replaces the content the line gave it, so it must
+    /// already hold that content.
+    public func fillInAdded(page: Page, subtitle: String?, body: String?) async {
+        guard let workspace else { return }
+        do {
+            _ = try await workspace.updatePage(
+                id: page.id,
+                edit: PageEdit(subtitle: subtitle, content: body, baseContent: body.map { _ in page.content }))
+            await refresh()
+        } catch {
+            fail("save the new page's subtitle and body", error, id: page.id)
+        }
+    }
+
     /// Say where a new page went when it did not land in front of the user: adding "buy milk" on
     /// Today files it in the Inbox and nothing on screen changes, which reads as failure. Silent
     /// when the page landed in the current view.

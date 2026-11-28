@@ -225,6 +225,18 @@ test.describe("reporting changes", () => {
     );
   });
 
+  test("a flush sends typing still inside the debounce before it returns", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docWithText(""), pageId: "p1" });
+    await clearMessages(page);
+
+    await page.locator(".ProseMirror").click();
+    await page.keyboard.type("Pack the charger");
+    await sendToEditor(page, "flush", {});
+
+    const changes = await messagesOfType(page, "docChanged");
+    expect(changes.at(-1)?.payload["plainText"]).toContain("Pack the charger");
+  });
+
   test("reports the selection when it moves", async ({ page }) => {
     await sendToEditor(page, "load", { doc: docWithText("Some text here"), pageId: "p1" });
     await page.locator(".ProseMirror").click();

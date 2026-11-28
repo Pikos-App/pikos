@@ -35,6 +35,8 @@ interface Mounted {
   editor: Editor;
   /** Typing still inside the debounce, which no docChanged has carried yet. */
   hasUnsentChange: () => boolean;
+  /** Sends that typing now, so it reaches the host before this evaluation's reply does. */
+  flushChange: () => void;
 }
 
 function mount(): Mounted {
@@ -101,7 +103,7 @@ function mount(): Mounted {
   });
   window.addEventListener("pagehide", () => sendDocChanged.flush());
 
-  return { editor, hasUnsentChange: sendDocChanged.isPending };
+  return { editor, flushChange: sendDocChanged.flush, hasUnsentChange: sendDocChanged.isPending };
 }
 
 function reportSelection(editor: Editor): void {
@@ -172,7 +174,7 @@ function parseDocument(editor: Editor, doc: string): ReturnType<typeof createDoc
   }
 }
 
-function handleHostMessage({ editor, hasUnsentChange }: Mounted, raw: unknown): void {
+function handleHostMessage({ editor, flushChange, hasUnsentChange }: Mounted, raw: unknown): void {
   const parsed = parseHostMessage(raw);
   if (!parsed.ok) {
     // Logged, not thrown: the JS evaluation context swallows a throw and the host sees only a
@@ -238,6 +240,9 @@ function handleHostMessage({ editor, hasUnsentChange }: Mounted, raw: unknown): 
       return;
     case "blur":
       editor.commands.blur();
+      return;
+    case "flush":
+      flushChange();
       return;
     case "insertImage": {
       const { assetPath } = parsed.payload as { assetPath: string };

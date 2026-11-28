@@ -240,7 +240,8 @@ struct RootView: View {
             onDismiss: { route.clearQuickAddPrefill() }
         ) {
             QuickAddSheet(
-                prefill: route.quickAddPrefill.isEmpty ? route.quickAddDraft : route.quickAddPrefill,
+                draft: route.quickAddPrefill.isEmpty
+                    ? route.quickAddDraft : Route.QuickAddDraft(line: route.quickAddPrefill),
                 prefillDate: route.quickAddPrefillDate,
                 prefillMinutes: route.quickAddPrefillMinutes,
                 context: route.quickAddContext)

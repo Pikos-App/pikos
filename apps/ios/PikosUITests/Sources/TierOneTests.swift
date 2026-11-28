@@ -192,22 +192,27 @@ final class TierOneTests: PikosUITestCase {
     }
 
     // qa: IOS-75
-    func testANoteTypedInQuickAddIsThePagesContent() {
+    func testASubtitleAndABodyWrittenInQuickAddAreThePagesOwn() {
         app.buttons["New page"].firstMatch.tap()
         let input = textInput("What needs doing?")
         XCTAssertTrue(input.waitForExistence(timeout: Self.timeout))
         input.tap()
         input.typeText("Trip notes today")
-        let note = textInput("Add a note")
-        note.tap()
-        note.typeText("Pack the charger")
+        let subtitle = textInput("Subtitle")
+        subtitle.tap()
+        subtitle.typeText("For the weekend")
+        let body = app.webViews.firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: Self.timeout), "the page editor is in the sheet")
+        body.tap()
+        app.typeText("Pack the charger")
         app.buttons["Add"].firstMatch.tap()
 
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
         XCTAssertTrue(
             app.webViews.firstMatch.staticTexts["Pack the charger"].waitForExistence(timeout: Self.timeout),
-            "the note opens as the page's content")
+            "what was written in the editor opens as the page's body, typed up to the tap on Add")
+        XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend", "under its subtitle")
     }
 
     // qa: IOS-19

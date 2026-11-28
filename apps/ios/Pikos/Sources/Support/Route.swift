@@ -48,6 +48,13 @@ final class Route {
     /// How long the page runs from that time, when the slot was dragged out rather than pressed.
     var quickAddPrefillMinutes: Int?
 
+    struct QuickAddDraft {
+        var line = ""
+        var subtitle = ""
+        /// The editor's Tiptap JSON, nil until something is written in it.
+        var document: String?
+    }
+
     /// The view quick add was opened from, which a line that says nothing else lands in, so the page
     /// added is in the view it was added from.
     struct QuickAddContext {
@@ -81,8 +88,8 @@ final class Route {
 
     var quickAddContext = QuickAddContext()
 
-    /// A line swiped away before it was added, offered again when quick add next opens empty.
-    var quickAddDraft = ""
+    /// A new page swiped away before it was added, offered again when quick add next opens empty.
+    var quickAddDraft = QuickAddDraft()
 
     /// Quick add from the bar, landing where the reader is looking: `pane` is the one the bar sits
     /// under, which is the list whenever both are on screen.

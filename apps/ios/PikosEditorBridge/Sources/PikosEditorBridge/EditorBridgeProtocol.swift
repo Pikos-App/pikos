@@ -26,6 +26,12 @@ public enum EditorBridge {
         public init() {}
     }
 
+    /// Send typing still inside the docChanged debounce now, before the host stores
+    /// the body.
+    public struct OutgoingFlushPayload: Codable, Equatable {
+        public init() {}
+    }
+
     /// Put the caret in the editor and raise the keyboard.
     public struct OutgoingFocusPayload: Codable, Equatable {
         public init() {}
@@ -121,6 +127,7 @@ public enum EditorBridge {
     /// Encodes to `{ "v": 1, "type": "...", "payload": { ... } }`.
     public enum Outgoing {
         case blur(OutgoingBlurPayload)
+        case flush(OutgoingFlushPayload)
         case focus(OutgoingFocusPayload)
         case insertImage(OutgoingInsertImagePayload)
         case load(OutgoingLoadPayload)
@@ -133,6 +140,7 @@ public enum EditorBridge {
         var messageType: String {
             switch self {
             case .blur: return "blur"
+            case .flush: return "flush"
             case .focus: return "focus"
             case .insertImage: return "insertImage"
             case .load: return "load"
@@ -154,6 +162,7 @@ public enum EditorBridge {
             let payloadData: Data
             switch self {
             case .blur(let p): payloadData = try encoder.encode(p)
+            case .flush(let p): payloadData = try encoder.encode(p)
             case .focus(let p): payloadData = try encoder.encode(p)
             case .insertImage(let p): payloadData = try encoder.encode(p)
             case .load(let p): payloadData = try encoder.encode(p)

@@ -166,7 +166,10 @@ struct EditorScreen: View {
         .onChange(of: pickedPhoto) { _, item in
             guard let item else { return }
             pickedPhoto = nil
-            Task { await insert(photo: item, into: assetsURL) }
+            Task {
+                await PhotoInsert.insert(
+                    item, into: assetsURL, pageId: pageId, controller: controller, store: store)
+            }
         }
         .onReceive(
             NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)
@@ -266,38 +269,6 @@ struct EditorScreen: View {
             offer: { body, changesSeen in
                 controller.reload(pageId: pageId, doc: body, changesSeen: changesSeen)
             })
-    }
-
-    /// Write a picked photo into the workspace and put it in the document.
-    ///
-    /// The document stores `assets/<file>`, the form the desktop stores, never an absolute path,
-    /// which would be wrong after a restore to a new device. JPEG, PNG and GIF are stored as they
-    /// are; anything else, most often a HEIC, is re-encoded as JPEG so it renders on both apps.
-    private func insert(photo item: PhotosPickerItem, into assets: URL) async {
-        do {
-            guard let data = try await item.loadTransferable(type: Data.self) else { return }
-            let name: String
-            let bytes: Data
-            if let ext = AssetName.storableExtension(for: item.supportedContentTypes) {
-                name = AssetName.fresh(extension: ext)
-                bytes = data
-            } else {
-                guard let image = UIImage(data: data),
-                    let jpeg = image.jpegData(compressionQuality: 0.85)
-                else {
-                    Self.log.error("a picked photo for \(pageId, privacy: .public) didn't decode: \(item.supportedContentTypes.map(\.identifier), privacy: .public)")
-                    store.errorMessage = String(localized: "That image could not be read.")
-                    return
-                }
-                name = AssetName.fresh(extension: "jpg")
-                bytes = jpeg
-            }
-            try bytes.write(to: assets.appendingPathComponent(name), options: .atomic)
-            controller.insertImage(assetPath: "assets/\(name)")
-        } catch {
-            Self.log.error("adding a photo to \(pageId, privacy: .public) failed: \(FailureText.kind(error), privacy: .public)")
-            store.failure = FailureNotice(doing: "add the photo", error: error)
-        }
     }
 
     /// Re-read the page after a write from the menu, only once it has loaded: the first load owns
