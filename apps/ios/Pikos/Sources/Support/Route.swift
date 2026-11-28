@@ -148,8 +148,10 @@ final class Route {
     /// of which open on the hour before now.
     var calendarTopHour: Int?
 
-    /// The `YYYY-MM-DD` the calendar pane is on, so a page added from there lands on that day.
-    var calendarDay: String { WallClockDay.string(from: calendarAnchor) }
+    /// The `YYYY-MM-DD` a page added from the calendar pane lands on.
+    var calendarDay: String {
+        WallClockDay.string(from: (calendarSpan ?? .day).addingDay(anchoredOn: calendarAnchor))
+    }
 
     /// The page open on top of the workspace, if any.
     var openPageId: String? {

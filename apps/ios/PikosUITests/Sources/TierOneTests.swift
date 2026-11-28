@@ -1050,6 +1050,24 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(header.waitForExistence(timeout: Self.timeout), "three days head each column with its day")
     }
 
+    // qa: IOS-97
+    func testTheBarsAddIn3DaysLandsOnTodayWhileTodayIsAColumn() {
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(app.otherElements["Week"].waitForExistence(timeout: Self.timeout))
+        app.buttons["Previous"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch.tap()
+        app.buttons["3 Days"].firstMatch.tap()
+
+        quickAdd("Water the plants")
+
+        let today = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let expected = String(format: "%04d-%02d-%02d", today.year!, today.month!, today.day!)
+        let isScheduled = NSPredicate { _, _ in self.scheduledStart(titled: "Water the plants") != nil }
+        expectation(for: isScheduled, evaluatedWith: nil)
+        waitForExpectations(timeout: Self.timeout)
+        XCTAssertEqual(scheduledStart(titled: "Water the plants"), expected, "today, the second column, not yesterday")
+    }
+
     // qa: IOS-27
     func testTheWeekStripMarksTheDayItMovedTo() {
         app.buttons["Calendar"].firstMatch.tap()
