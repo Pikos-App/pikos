@@ -312,7 +312,9 @@ final class TierOneTests: PikosUITestCase {
         app.buttons["Add"].firstMatch.tap()
 
         assertRowExists("Fix the sink", "the line typed after the words lands, titled without the tag")
-        XCTAssertTrue(row(titled: "Fix the sink").staticTexts["#home"].exists, "and tagged with it")
+        let tagged = expectation(
+            for: NSPredicate { _, _ in self.storedTags(titled: "Fix the sink") == "home" }, evaluatedWith: nil)
+        wait(for: [tagged], timeout: 5)
     }
 
     // qa: IOS-73
