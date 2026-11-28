@@ -1396,30 +1396,28 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func moveOccurrence(ruleId: String, originalDate: String, scheduledStart: String, scheduledEnd: String?, timezone: String) async throws 
     
     /**
-     * Move a page to the trash. Recoverable — see `restore_page`.
      * Move everything overdue onto today.
      *
      * The one-tap answer to a Today view whose Overdue section has grown past
      * reading. Every page keeps its wall-clock shape — a 9:00–10:00 from last
      * week is 9:00–10:00 today, a two-day all-day span is still two days —
-     * because what slipped is the day, not the appointment.
+     * because what slipped is the day, not the appointment. A repeating page
+     * moves its overdue date alone, as `move_page_date` does, written in
+     * `timezone`, the phone's own.
      *
-     * Two kinds of page are left alone and *counted*, never silently skipped.
-     * A recurring one, because an overdue occurrence means the series has a
-     * gap and dragging the anchor forward erases it rather than resolving it.
-     * And one a calendar owns, because that schedule is not ours. The result's
-     * `label` says so in a sentence; the counts are there for a caller that
-     * wants to say it differently.
+     * A page a calendar owns is left alone and *counted*, never silently
+     * skipped, because that schedule is not ours. The result's `label` says so
+     * in a sentence.
      *
      * Which pages are overdue is decided here rather than taken from the
      * caller. A list on screen is as old as the last refresh, and a bulk write
      * keyed on a stale list moves pages the user can no longer see.
      *
      * Writes run one at a time, and one refusal does not strand the rest: each
-     * goes through the same schedule write a single date edit does, so a page
-     * that has become locked since the plan was made fails alone.
+     * goes through the same write a single date edit does, so a page that has
+     * become locked since the plan was made fails alone.
      */
-    func moveOverdueToToday() async throws  -> OverdueMoveResult
+    func moveOverdueToToday(timezone: String) async throws  -> OverdueMoveResult
     
     /**
      * Move one date of a repeating page, leaving the rest of the series where it is.
@@ -3192,35 +3190,33 @@ open func moveOccurrence(ruleId: String, originalDate: String, scheduledStart: S
 }
     
     /**
-     * Move a page to the trash. Recoverable — see `restore_page`.
      * Move everything overdue onto today.
      *
      * The one-tap answer to a Today view whose Overdue section has grown past
      * reading. Every page keeps its wall-clock shape — a 9:00–10:00 from last
      * week is 9:00–10:00 today, a two-day all-day span is still two days —
-     * because what slipped is the day, not the appointment.
+     * because what slipped is the day, not the appointment. A repeating page
+     * moves its overdue date alone, as `move_page_date` does, written in
+     * `timezone`, the phone's own.
      *
-     * Two kinds of page are left alone and *counted*, never silently skipped.
-     * A recurring one, because an overdue occurrence means the series has a
-     * gap and dragging the anchor forward erases it rather than resolving it.
-     * And one a calendar owns, because that schedule is not ours. The result's
-     * `label` says so in a sentence; the counts are there for a caller that
-     * wants to say it differently.
+     * A page a calendar owns is left alone and *counted*, never silently
+     * skipped, because that schedule is not ours. The result's `label` says so
+     * in a sentence.
      *
      * Which pages are overdue is decided here rather than taken from the
      * caller. A list on screen is as old as the last refresh, and a bulk write
      * keyed on a stale list moves pages the user can no longer see.
      *
      * Writes run one at a time, and one refusal does not strand the rest: each
-     * goes through the same schedule write a single date edit does, so a page
-     * that has become locked since the plan was made fails alone.
+     * goes through the same write a single date edit does, so a page that has
+     * become locked since the plan was made fails alone.
      */
-open func moveOverdueToToday()async throws  -> OverdueMoveResult  {
+open func moveOverdueToToday(timezone: String)async throws  -> OverdueMoveResult  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_pikos_ffi_fn_method_workspace_move_overdue_to_today(
-                        self.uniffiCloneHandle()
+                        self.uniffiCloneHandle(),FfiConverterString.lower(timezone)
                 )
             },
             pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
@@ -5613,14 +5609,11 @@ public struct OverdueMoveResult: Equatable, Hashable {
     public var label: String
     /**
      * Every page that moved, with the date it came from. Hand this straight
-     * back to `undo_overdue_move`.
+     * back to `undo_overdue_move`. A repeating page's date moved to today is
+     * not in it: that date became a page of its own, which putting back would
+     * delete.
      */
     public var moved: [MovedPage]
-    /**
-     * Left where they were because the series has a gap, and closing it is a
-     * decision rather than a drag.
-     */
-    public var recurringKept: UInt32
     /**
      * Left where they were because a calendar owns the schedule.
      */
@@ -5635,18 +5628,15 @@ public struct OverdueMoveResult: Equatable, Hashable {
          */label: String, 
         /**
          * Every page that moved, with the date it came from. Hand this straight
-         * back to `undo_overdue_move`.
+         * back to `undo_overdue_move`. A repeating page's date moved to today is
+         * not in it: that date became a page of its own, which putting back would
+         * delete.
          */moved: [MovedPage], 
-        /**
-         * Left where they were because the series has a gap, and closing it is a
-         * decision rather than a drag.
-         */recurringKept: UInt32, 
         /**
          * Left where they were because a calendar owns the schedule.
          */syncedKept: UInt32) {
         self.label = label
         self.moved = moved
-        self.recurringKept = recurringKept
         self.syncedKept = syncedKept
     }
 
@@ -5668,7 +5658,6 @@ public struct FfiConverterTypeOverdueMoveResult: FfiConverterRustBuffer {
             try OverdueMoveResult(
                 label: FfiConverterString.read(from: &buf), 
                 moved: FfiConverterSequenceTypeMovedPage.read(from: &buf), 
-                recurringKept: FfiConverterUInt32.read(from: &buf), 
                 syncedKept: FfiConverterUInt32.read(from: &buf)
         )
     }
@@ -5676,7 +5665,6 @@ public struct FfiConverterTypeOverdueMoveResult: FfiConverterRustBuffer {
     public static func write(_ value: OverdueMoveResult, into buf: inout [UInt8]) {
         FfiConverterString.write(value.label, into: &buf)
         FfiConverterSequenceTypeMovedPage.write(value.moved, into: &buf)
-        FfiConverterUInt32.write(value.recurringKept, into: &buf)
         FfiConverterUInt32.write(value.syncedKept, into: &buf)
     }
 }
@@ -11941,7 +11929,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_move_occurrence() != 25049) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_move_overdue_to_today() != 5053) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_move_overdue_to_today() != 5831) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_move_page_date() != 45651) {

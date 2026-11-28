@@ -240,7 +240,7 @@ appTest(
 );
 
 appTest(
-  "Overdue holds only earlier days, and Move to today moves plain pages and names what it leaves",
+  "Overdue holds only earlier days, and Move to today moves plain and repeating pages and names what it leaves",
   { tag: ["@LIST-04"] },
   async ({ app }) => {
     await seedSynced(app);
@@ -269,18 +269,18 @@ appTest(
     });
 
     await appTest.step(
-      "LIST-04 Move to today moves the plain page and names the rest",
+      "LIST-04 Move to today moves the plain page and the repeating page's date, and names the rest",
       async () => {
         await app.getByRole("button", { name: "Move to today" }).click();
         await expect(
           app.getByRole("alert", {
-            name: /^Moved 1 page to today\. Left 1 repeating page to catch up and \d+ pages? set by a synced calendar$/,
+            name: /^Moved 2 pages to today\. Left \d+ pages? set by a synced calendar$/,
           })
         ).toBeVisible();
         await overdue.click();
         await expect(overdue).toHaveAttribute("aria-expanded", "false");
         await expect(items.filter({ hasText: "call the landlord" })).toBeVisible();
-        await expect(items.filter({ hasText: "water the plants" })).toHaveCount(0);
+        await expect(items.filter({ hasText: "water the plants" })).toBeVisible();
         await expect(items.filter({ hasText: "Budget sign-off" })).toHaveCount(0);
       }
     );

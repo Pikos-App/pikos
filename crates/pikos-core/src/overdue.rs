@@ -4,15 +4,11 @@
 //! The caller runs the resulting list through the ordinary one-page schedule write, so a bulk
 //! move gets the same validation and refusals as single reschedules.
 //!
-//! Two kinds of overdue page stay where they are, and both are reported rather than skipped:
+//! A synced mirror stays where it is, and is reported rather than skipped: the calendar owns its
+//! schedule, and the write is refused.
 //!
-//!   - **A recurring occurrence.** Overdue means the series has a gap, and closing it is a
-//!     decision (skip or complete the missed occurrences). Dragging the anchor forward would
-//!     erase the gap silently.
-//!   - **A synced mirror.** The calendar owns its schedule; the write is refused and the row
-//!     snaps back.
-//!
-//! Everything else shifts by a whole number of days, keeping its wall-clock shape. The
+//! Everything else shifts by a whole number of days, keeping its wall-clock shape. A repeating
+//! page moves only its overdue date, which leaves the series as a page of its own. The
 //! TypeScript needs `addDays` because a JavaScript `Date` is an instant, so adding
 //! 7 × 86,400 seconds across a DST change moves the wall clock. `NaiveDateTime` has no zone,
 //! so `Duration::days` is for legibility here, not DST safety.
@@ -38,15 +34,17 @@ pub struct OverdueMove {
     pub page_id: String,
     pub start: String,
     pub end: Option<String>,
-    /// What it was, so one undo puts the whole batch back.
+    /// What it was, so one undo puts the batch back.
     pub previous_start: String,
     pub previous_end: Option<String>,
+    /// Only `previous_start`'s date moves, through the one-date write. Undo leaves it: the date
+    /// became a page of its own, which putting back would delete.
+    pub is_recurring: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OverdueMovePlan {
     pub moves: Vec<OverdueMove>,
-    pub recurring_kept: u32,
     pub synced_kept: u32,
 }
 
@@ -76,10 +74,6 @@ pub fn plan_move_overdue_to_today(pages: &[OverdueRow<'_>], today: &str) -> Over
         let Some(start) = page.scheduled_start else {
             continue;
         };
-        if page.is_recurring {
-            plan.recurring_kept += 1;
-            continue;
-        }
         if page.schedule_locked {
             plan.synced_kept += 1;
             continue;
@@ -103,6 +97,7 @@ pub fn plan_move_overdue_to_today(pages: &[OverdueRow<'_>], today: &str) -> Over
             end: moved_end,
             previous_start: start.to_string(),
             previous_end: page.scheduled_end.map(str::to_string),
+            is_recurring: page.is_recurring,
         });
     }
 
@@ -110,27 +105,24 @@ pub fn plan_move_overdue_to_today(pages: &[OverdueRow<'_>], today: &str) -> Over
 }
 
 /// The sentence shown after the move, shared so both apps tell the user the same way that
-/// something stayed behind.
-///
-/// The clean case names the destination ("Moved 4 to today"); once something stayed it is
-/// dropped so the sentence fits one line.
+/// something stayed behind ("Moved 4 pages to today. Left 2 pages set by a synced calendar").
 pub fn move_overdue_to_today_label(plan: &OverdueMovePlan) -> String {
-    let mut kept: Vec<String> = Vec::new();
-    if plan.recurring_kept > 0 {
-        kept.push(format!("{} recurring", plan.recurring_kept));
+    let moved = if plan.moves.is_empty() {
+        "Nothing to move".to_string()
+    } else {
+        format!("Moved {} to today", count_pages(plan.moves.len()))
+    };
+
+    if plan.synced_kept == 0 {
+        return moved;
     }
-    if plan.synced_kept > 0 {
-        kept.push(format!("{} synced", plan.synced_kept));
-    }
-    if plan.moves.is_empty() {
-        return if kept.is_empty() {
-            "Nothing to move".to_string()
-        } else {
-            format!("Nothing to move · {} left", kept.join(", "))
-        };
-    }
-    if kept.is_empty() {
-        return format!("Moved {} to today", plan.moves.len());
-    }
-    format!("Moved {} · {} left", plan.moves.len(), kept.join(", "))
+
+    format!(
+        "{moved}. Left {} set by a synced calendar",
+        count_pages(plan.synced_kept as usize)
+    )
+}
+
+fn count_pages(count: usize) -> String {
+    format!("{count} {}", if count == 1 { "page" } else { "pages" })
 }

@@ -658,11 +658,10 @@ pub struct OverdueMoveResult {
     /// this is the only place they are told that something stayed behind.
     pub label: String,
     /// Every page that moved, with the date it came from. Hand this straight
-    /// back to `undo_overdue_move`.
+    /// back to `undo_overdue_move`. A repeating page's date moved to today is
+    /// not in it: that date became a page of its own, which putting back would
+    /// delete.
     pub moved: Vec<MovedPage>,
-    /// Left where they were because the series has a gap, and closing it is a
-    /// decision rather than a drag.
-    pub recurring_kept: u32,
     /// Left where they were because a calendar owns the schedule.
     pub synced_kept: u32,
 }
@@ -2312,29 +2311,30 @@ impl Workspace {
         Ok(cleared)
     }
 
-    /// Move a page to the trash. Recoverable — see `restore_page`.
     /// Move everything overdue onto today.
     ///
     /// The one-tap answer to a Today view whose Overdue section has grown past
     /// reading. Every page keeps its wall-clock shape — a 9:00–10:00 from last
     /// week is 9:00–10:00 today, a two-day all-day span is still two days —
-    /// because what slipped is the day, not the appointment.
+    /// because what slipped is the day, not the appointment. A repeating page
+    /// moves its overdue date alone, as `move_page_date` does, written in
+    /// `timezone`, the phone's own.
     ///
-    /// Two kinds of page are left alone and *counted*, never silently skipped.
-    /// A recurring one, because an overdue occurrence means the series has a
-    /// gap and dragging the anchor forward erases it rather than resolving it.
-    /// And one a calendar owns, because that schedule is not ours. The result's
-    /// `label` says so in a sentence; the counts are there for a caller that
-    /// wants to say it differently.
+    /// A page a calendar owns is left alone and *counted*, never silently
+    /// skipped, because that schedule is not ours. The result's `label` says so
+    /// in a sentence.
     ///
     /// Which pages are overdue is decided here rather than taken from the
     /// caller. A list on screen is as old as the last refresh, and a bulk write
     /// keyed on a stale list moves pages the user can no longer see.
     ///
     /// Writes run one at a time, and one refusal does not strand the rest: each
-    /// goes through the same schedule write a single date edit does, so a page
-    /// that has become locked since the plan was made fails alone.
-    pub async fn move_overdue_to_today(&self) -> Result<OverdueMoveResult, WorkspaceError> {
+    /// goes through the same write a single date edit does, so a page that has
+    /// become locked since the plan was made fails alone.
+    pub async fn move_overdue_to_today(
+        &self,
+        timezone: String,
+    ) -> Result<OverdueMoveResult, WorkspaceError> {
         let (today, _) = pikos_db::now_local_parts();
         let open = pikos_db::list_pages_impl(
             &self.pool,
@@ -2373,6 +2373,25 @@ impl Workspace {
         for m in &plan.moves {
             // Serial: each write reads the schedule rows back, and concurrent readers are the
             // WAL contention the desktop's bulk toggle serialises away.
+            if m.is_recurring {
+                let written = self
+                    .move_page_date(
+                        m.page_id.clone(),
+                        pikos_core::views::day_key(&m.previous_start).to_string(),
+                        m.start.clone(),
+                        m.end.clone(),
+                        timezone.clone(),
+                    )
+                    .await;
+                if let Err(error) = written {
+                    log::warn!(
+                        "move_overdue_to_today: moving one date of page {} failed: {error}",
+                        m.page_id
+                    );
+                }
+                continue;
+            }
+
             match self
                 .set_page_schedule(m.page_id.clone(), m.start.clone(), m.end.clone())
                 .await
@@ -2390,7 +2409,6 @@ impl Workspace {
         Ok(OverdueMoveResult {
             label,
             moved,
-            recurring_kept: plan.recurring_kept,
             synced_kept: plan.synced_kept,
         })
     }

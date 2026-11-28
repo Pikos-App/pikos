@@ -4410,7 +4410,7 @@ async fn the_bulk_move_lands_every_overdue_page_on_today_and_keeps_its_shape() {
     )
     .await;
 
-    let result = ws.move_overdue_to_today().await.unwrap();
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
     assert_eq!(result.moved.len(), 2, "{}", result.label);
 
     let moved_all_day = ws.get_page(all_day).await.unwrap();
@@ -4433,9 +4433,10 @@ async fn the_bulk_move_lands_every_overdue_page_on_today_and_keeps_its_shape() {
     );
 }
 
-/// What the button must not touch, and must say it did not touch.
+/// A repeating page's overdue date comes along as a page of its own; a calendar's page stays,
+/// and the sentence says so.
 #[tokio::test]
-async fn a_recurring_series_and_a_calendars_page_are_left_where_they_are() {
+async fn a_repeating_pages_date_moves_alone_and_a_calendars_page_stays() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
 
@@ -4444,7 +4445,7 @@ async fn a_recurring_series_and_a_calendars_page_are_left_where_they_are() {
     let series = ws.create_page(new_page("Standup")).await.unwrap();
     ws.set_recurrence(
         series.id.clone(),
-        "FREQ=DAILY".to_string(),
+        "FREQ=WEEKLY".to_string(),
         format!("{}T09:00:00", days_ago(4)),
         None,
         "UTC".to_string(),
@@ -4454,31 +4455,46 @@ async fn a_recurring_series_and_a_calendars_page_are_left_where_they_are() {
 
     let mirrored = overdue_page(&ws, "Book club", &format!("{}T19:00:00", days_ago(2)), None).await;
     link_to_a_calendar(&tmp.path, &mirrored).await;
-
-    let before_series = ws
-        .get_page(series.id.clone())
-        .await
-        .unwrap()
-        .scheduled_start;
     let before_mirror = ws.get_page(mirrored.clone()).await.unwrap().scheduled_start;
 
-    let result = ws.move_overdue_to_today().await.unwrap();
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
 
     assert_eq!(
         result.moved.iter().map(|m| &m.page_id).collect::<Vec<_>>(),
         vec![&plain],
-        "only the ordinary page moves"
+        "only the plain page can be put back"
     );
-    assert_eq!(result.recurring_kept, 1);
     assert_eq!(result.synced_kept, 1);
     assert_eq!(
-        result.label, "Moved 1 · 1 recurring, 1 synced left",
-        "and the sentence names both, or the user thinks it moved everything"
+        result.label, "Moved 2 pages to today. Left 1 page set by a synced calendar",
+        "the sentence names what stayed, or the user thinks it moved everything"
     );
+
+    let (today, _) = pikos_db::now_local_parts();
+    let next_week = {
+        let parsed = pikos_core::dates::parse_local_iso(&days_ago(4)).unwrap();
+        pikos_core::dates::format_date_only(&(parsed + chrono::Duration::days(7)))
+    };
     assert_eq!(
-        ws.get_page(series.id).await.unwrap().scheduled_start,
-        before_series,
-        "dragging a series anchor forward erases the gap rather than resolving it"
+        ws.get_page(series.id.clone())
+            .await
+            .unwrap()
+            .scheduled_start,
+        Some(format!("{next_week}T09:00:00")),
+        "the series goes on from its next date"
+    );
+    let standups: Vec<Option<String>> = ws
+        .list_pages(PageQuery::default())
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|p| p.title == "Standup" && p.id != series.id)
+        .map(|p| p.scheduled_start)
+        .collect();
+    assert_eq!(
+        standups,
+        vec![Some(format!("{today}T09:00:00"))],
+        "the overdue date is a page of its own today, at its own hour"
     );
     assert_eq!(
         ws.get_page(mirrored).await.unwrap().scheduled_start,
@@ -4495,33 +4511,21 @@ async fn a_clear_backlog_reports_that_there_was_nothing_to_do() {
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     overdue_page(&ws, "Next week", "2099-01-01", None).await;
 
-    let result = ws.move_overdue_to_today().await.unwrap();
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
     assert!(result.moved.is_empty());
     assert_eq!(result.label, "Nothing to move");
 }
 
-/// A series that is not late is not "left behind".
+/// A page that is not late is not "left behind".
 #[tokio::test]
-async fn a_series_dated_ahead_is_not_counted_as_left_behind() {
+async fn a_calendars_page_dated_ahead_is_not_counted_as_left_behind() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
-
-    let series = ws.create_page(new_page("Standup")).await.unwrap();
-    ws.set_recurrence(
-        series.id.clone(),
-        "FREQ=DAILY".to_string(),
-        "2099-03-02T09:00:00".to_string(),
-        None,
-        "UTC".to_string(),
-    )
-    .await
-    .unwrap();
 
     let mirrored = overdue_page(&ws, "Book club", "2099-04-01T19:00:00", None).await;
     link_to_a_calendar(&tmp.path, &mirrored).await;
 
-    let result = ws.move_overdue_to_today().await.unwrap();
-    assert_eq!(result.recurring_kept, 0);
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
     assert_eq!(result.synced_kept, 0);
     assert_eq!(
         result.label, "Nothing to move",
@@ -4538,7 +4542,7 @@ async fn the_bulk_move_leaves_completed_pages_alone() {
     let was = ws.get_page(done.clone()).await.unwrap().scheduled_start;
     ws.set_page_status(done.clone(), true).await.unwrap();
 
-    let result = ws.move_overdue_to_today().await.unwrap();
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
     assert!(result.moved.is_empty(), "{}", result.label);
     assert_eq!(
         ws.get_page(done).await.unwrap().scheduled_start,
@@ -4556,7 +4560,7 @@ async fn undoing_the_bulk_move_puts_every_page_back_where_it_was() {
     let end = format!("{}T09:30:00", days_ago(3));
     let page = overdue_page(&ws, "Standup", &start, Some(&end)).await;
 
-    let result = ws.move_overdue_to_today().await.unwrap();
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
     assert_eq!(result.moved.len(), 1);
     assert_ne!(
         ws.get_page(page.clone())

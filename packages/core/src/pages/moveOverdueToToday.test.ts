@@ -34,6 +34,7 @@ describe("planMoveOverdueToToday — timed pages", () => {
     expect(moves).toEqual([
       {
         end: "2026-03-25T10:00:00",
+        isRecurring: false,
         pageId: "p",
         previousEnd: "2026-03-18T10:00:00",
         previousStart: "2026-03-18T09:00:00",
@@ -78,16 +79,21 @@ describe("planMoveOverdueToToday — all-day pages", () => {
 });
 
 describe("planMoveOverdueToToday — exclusions", () => {
-  it("leaves recurring occurrences in place and counts them", () => {
+  it("moves a repeating page's overdue date to today, keeping its time", () => {
     const plan = planMoveOverdueToToday(
-      [
-        makePage({ id: "r", isRecurring: true, scheduledStart: "2026-03-20T09:00:00" }),
-        makePage({ id: "p", scheduledStart: "2026-03-20T09:00:00" }),
-      ],
+      [makePage({ id: "r", isRecurring: true, scheduledStart: "2026-03-20T09:00:00" })],
       TODAY
     );
-    expect(plan.moves.map((m) => m.pageId)).toEqual(["p"]);
-    expect(plan.recurringKept).toBe(1);
+    expect(plan.moves).toEqual([
+      {
+        end: undefined,
+        isRecurring: true,
+        pageId: "r",
+        previousEnd: undefined,
+        previousStart: "2026-03-20T09:00:00",
+        start: "2026-03-25T09:00:00",
+      },
+    ]);
     expect(plan.syncedKept).toBe(0);
   });
 
@@ -109,7 +115,7 @@ describe("planMoveOverdueToToday — exclusions", () => {
     expect(plan.syncedKept).toBe(1);
   });
 
-  it("counts a recurring synced mirror once, as recurring", () => {
+  it("leaves a repeating synced mirror in place, counted as synced", () => {
     const plan = planMoveOverdueToToday(
       [
         makePage({
@@ -121,8 +127,8 @@ describe("planMoveOverdueToToday — exclusions", () => {
       ],
       TODAY
     );
-    expect(plan.recurringKept).toBe(1);
-    expect(plan.syncedKept).toBe(0);
+    expect(plan.moves).toHaveLength(0);
+    expect(plan.syncedKept).toBe(1);
   });
 
   it("skips a page already dated today without reporting it as left behind", () => {
@@ -131,7 +137,7 @@ describe("planMoveOverdueToToday — exclusions", () => {
       [makePage({ scheduledStart: "2026-03-25T09:00:00" })],
       TODAY
     );
-    expect(plan).toEqual({ moves: [], recurringKept: 0, syncedKept: 0 });
+    expect(plan).toEqual({ moves: [], syncedKept: 0 });
   });
 
   it("skips unscheduled pages", () => {
@@ -151,13 +157,13 @@ describe("planMoveOverdueToToday — exclusions", () => {
 describe("moveOverdueToTodayLabel", () => {
   const plan = (over: Partial<ReturnType<typeof planMoveOverdueToToday>>) => ({
     moves: [],
-    recurringKept: 0,
     syncedKept: 0,
     ...over,
   });
   const moves = (n: number) =>
     Array.from({ length: n }, (_, i) => ({
       end: undefined,
+      isRecurring: false,
       pageId: String(i),
       previousEnd: undefined,
       previousStart: "2026-03-20",
@@ -170,22 +176,17 @@ describe("moveOverdueToTodayLabel", () => {
   });
 
   it("reports what stayed behind and why", () => {
-    expect(moveOverdueToTodayLabel(plan({ moves: moves(4), recurringKept: 1 }))).toBe(
-      "Moved 4 pages to today. Left 1 repeating page to catch up"
-    );
     expect(moveOverdueToTodayLabel(plan({ moves: moves(4), syncedKept: 1 }))).toBe(
       "Moved 4 pages to today. Left 1 page set by a synced calendar"
     );
-    expect(
-      moveOverdueToTodayLabel(plan({ moves: moves(4), recurringKept: 2, syncedKept: 3 }))
-    ).toBe(
-      "Moved 4 pages to today. Left 2 repeating pages to catch up and 3 pages set by a synced calendar"
+    expect(moveOverdueToTodayLabel(plan({ moves: moves(1), syncedKept: 3 }))).toBe(
+      "Moved 1 page to today. Left 3 pages set by a synced calendar"
     );
   });
 
   it("says so when everything stayed behind", () => {
-    expect(moveOverdueToTodayLabel(plan({ recurringKept: 3 }))).toBe(
-      "Nothing to move. Left 3 repeating pages to catch up"
+    expect(moveOverdueToTodayLabel(plan({ syncedKept: 3 }))).toBe(
+      "Nothing to move. Left 3 pages set by a synced calendar"
     );
   });
 

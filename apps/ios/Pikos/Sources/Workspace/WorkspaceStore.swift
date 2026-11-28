@@ -1647,15 +1647,16 @@ public final class WorkspaceStore {
     }
 
     /// Move everything overdue onto today, saying what it did through `notice` with the way back
-    /// attached. The sentence names what stayed behind (a series, a calendar's page), or a reader
-    /// would believe the section cleared.
+    /// attached. The sentence names what stayed behind (a calendar's page), or a reader would
+    /// believe the section cleared.
     ///
     /// Which pages are overdue is decided by the workspace, since the list on screen can be stale
     /// and a bulk write keyed on it moves pages the reader can no longer see.
     public func moveOverdueToToday() async {
         guard let workspace else { return }
         do {
-            let result = try await workspace.moveOverdueToToday()
+            let result = try await workspace.moveOverdueToToday(
+                timezone: TimeZone.current.identifier)
             await refresh()
             let moved = result.moved
             notice = Notice(

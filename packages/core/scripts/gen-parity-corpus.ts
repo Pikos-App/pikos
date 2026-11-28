@@ -416,7 +416,7 @@ const OVERDUE_PAGES: PageSummary[] = [
     scheduledStart: "2026-03-09",
     sortOrder: 3,
   },
-  // Recurring: the gap is a decision, not a drag.
+  // Repeating: its overdue date moves alone, through the one-date write.
   { ...TEMPLATE_PAGE, id: "o_recurring", isRecurring: true, scheduledStart: "2026-03-08", sortOrder: 4 },
   // Mirrored: the calendar owns the schedule.
   { ...TEMPLATE_PAGE, id: "o_locked", scheduledStart: "2026-03-08", scheduleLocked: true, sortOrder: 5 },
