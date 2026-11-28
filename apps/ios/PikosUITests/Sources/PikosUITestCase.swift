@@ -142,7 +142,7 @@ class PikosUITestCase: XCTestCase {
             titled: title)
     }
 
-    private func pageColumn(_ column: String, titled title: String) -> String? {
+    func pageColumn(_ column: String, titled title: String) -> String? {
         var db: OpaquePointer?
         let path = workspaceDirectory.appendingPathComponent("pikos.sqlite").path
         guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return nil }
@@ -164,6 +164,17 @@ class PikosUITestCase: XCTestCase {
         XCTAssertEqual(sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE, nil), SQLITE_OK)
         defer { sqlite3_close(db) }
         XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK, String(cString: sqlite3_errmsg(db)))
+    }
+
+    /// Take the first-run welcome page off Today, for a test whose drag is aimed at the first row.
+    /// Late in the evening it is already on tomorrow.
+    func tickTheWelcomePageOffToday() {
+        let welcome = app.staticTexts["Welcome to Pikos"].firstMatch
+        guard welcome.waitForExistence(timeout: Self.timeout) else { return }
+
+        row(titled: "Welcome to Pikos").buttons["Mark as done"].firstMatch.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: welcome)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: Self.timeout), .completed, "the welcome page leaves Today")
     }
 
     /// The field or text view a vertical-axis `TextField` became, by its label.

@@ -15,12 +15,41 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(app.buttons["Calendar"].firstMatch.exists, "and the way to the calendar")
     }
 
+    // qa: IOS-100
+    func testANewWorkspacesWelcomePageIsDatedAsTheMacsIs() {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = formatter.string(from: Date())
+        let tomorrow = formatter.string(from: Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
+
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.waitForExistence(timeout: Self.timeout))
+        let welcome = scheduledStart(titled: "Welcome to Pikos")
+        XCTAssertNotNil(welcome, "the welcome page has a time")
+        XCTAssertEqual(scheduledStart(titled: "How it works"), "\(tomorrow)T09:00:00", "How it works is at 9am tomorrow")
+        XCTAssertNil(scheduledStart(titled: "Gestures & tips"), "and the tips stay undated")
+
+        let isWelcomeToday = welcome?.hasPrefix(today) == true
+        if isWelcomeToday {
+            assertRowExists("Welcome to Pikos", "Today shows the welcome page")
+        } else {
+            XCTAssertEqual(welcome, "\(tomorrow)T09:00:00", "late in the evening it waits for 9am tomorrow")
+        }
+
+        let neverReminds = "(SELECT group_concat(minutes_before) FROM page_reminders r WHERE r.page_id = pages.id)"
+        XCTAssertEqual(pageColumn(neverReminds, titled: "Welcome to Pikos"), "-1", "the dated pages never remind")
+        XCTAssertEqual(pageColumn(neverReminds, titled: "How it works"), "-1")
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        XCTAssertFalse(allow.waitForExistence(timeout: 3), "so a first launch asks nothing")
+    }
+
     // qa: IOS-22
     func testSelectIsOfferedOnlyWhenThereIsAPageToSelect() {
+        showView("Inbox")
         XCTAssertTrue(app.staticTexts["Nothing here yet"].waitForExistence(timeout: Self.timeout))
-        XCTAssertFalse(app.buttons["Select"].exists, "an empty Today has nothing to select")
+        XCTAssertFalse(app.buttons["Select"].exists, "an empty Inbox has nothing to select")
 
-        quickAdd("Buy milk today")
+        quickAdd("Buy milk")
         assertRowExists("Buy milk")
         XCTAssertTrue(app.buttons["Select"].waitForExistence(timeout: 5), "a page to select brings it back")
     }
@@ -347,6 +376,7 @@ final class TierOneTests: PikosUITestCase {
     // qa: IOS-19
     /// A workspace a test build made under a migration number that now means something else.
     func testAWorkspaceFromAnotherBuildIsSetAsideAndANewOneWorks() {
+        showView("Inbox")
         assertRowExists("Nothing here yet")
         app.terminate()
         alterWorkspace("UPDATE _sqlx_migrations SET checksum = x'00' WHERE version = 13")
@@ -396,7 +426,7 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Buy milk today")
         assertRowExists("Buy milk")
 
-        app.buttons["Mark as done"].firstMatch.tap()
+        row(titled: "Buy milk").buttons["Mark as done"].firstMatch.tap()
 
         XCTAssertTrue(
             waitForDisappearance(of: app.staticTexts["Buy milk"]),
@@ -459,7 +489,7 @@ final class TierOneTests: PikosUITestCase {
     func testSearchCountsCompletedMatchesAndOffersTheToggleOnlyWhenOneMatches() {
         quickAdd("Quarterly review today")
         assertRowExists("Quarterly review")
-        app.buttons["Mark as done"].firstMatch.tap()
+        row(titled: "Quarterly review").buttons["Mark as done"].firstMatch.tap()
         XCTAssertTrue(waitForDisappearance(of: app.staticTexts["Quarterly review"]))
         quickAdd("Quarterly budget today")
         assertRowExists("Quarterly budget")
@@ -950,6 +980,7 @@ final class TierOneTests: PikosUITestCase {
 
     // qa: IOS-12:2
     func testDraggingAPageOntoTheDayGivesItATime() {
+        tickTheWelcomePageOffToday()
         quickAdd("Plan the offsite today")
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
@@ -1351,6 +1382,7 @@ final class TierOneTests: PikosUITestCase {
     // qa: IOS-13
     /// A drag that ends anywhere but the day must not leave the day waiting for a drop.
     func testALiftedPageLetGoOverTheListLeavesTheDayAsItWas() {
+        tickTheWelcomePageOffToday()
         quickAdd("Plan the offsite today")
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
