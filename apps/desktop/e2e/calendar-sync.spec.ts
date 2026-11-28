@@ -5,6 +5,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import {
+  answerMove,
   test as appTest,
   bridgeCall,
   expect,
@@ -623,6 +624,7 @@ appTest("dragging a detached series' virtual leaves one block and no clone", asy
   await app.mouse.move(startX, startY + 12, { steps: 5 }); // past the drag threshold
   await app.mouse.move(startX, startY + 60, { steps: 5 }); // one hour later
   await app.mouse.up();
+  await answerMove(app, "This date");
 
   // The occurrence moved rather than duplicating: nothing left at the old slot.
   await expect(sprintBlocks(app, /Detached sprint, 8:15/)).toHaveCount(1);

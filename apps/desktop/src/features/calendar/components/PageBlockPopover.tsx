@@ -17,6 +17,7 @@ import { SyncedEventDetails } from "@/shared/components/SyncedEventDetails";
 import { SyncedLockHint } from "@/shared/components/SyncedLockHint";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { usePages } from "@/shared/context/PagesContext";
+import { useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
 import { useKeyboardScope } from "@/shared/keyboard/useKeyboard";
@@ -42,6 +43,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
     updatePage,
     updateRecurrence,
   } = usePages();
+  const { moveDates } = useSeriesMove();
   const togglePageStatus = useRecurringStatusToggle();
   const { openPage } = useUI();
 
@@ -118,13 +120,13 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
       { end: page.scheduledEnd, start: page.scheduledStart },
       iso
     );
-    void scheduleOnce(page.id, start, end);
+    moveDates([{ end, pageId: page.id, start }]);
   }
 
   function handleEndChange(endIso: string | null) {
     if (!page.scheduledStart) return;
     const next = normalizeEndInput(page.scheduledStart, endIso);
-    void scheduleOnce(page.id, page.scheduledStart, next);
+    moveDates([{ end: next, pageId: page.id, start: page.scheduledStart }]);
   }
 
   async function handleRecurrenceChange(rrule: string | null) {

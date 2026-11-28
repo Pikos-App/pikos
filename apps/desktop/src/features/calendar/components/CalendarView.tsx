@@ -9,6 +9,7 @@ import {
   useCalendarSettings,
 } from "@/shared/context/CalendarSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
+import { useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useCalendarExpansionHold, useWorkspace } from "@/shared/context/WorkspaceContext";
@@ -35,11 +36,10 @@ export function CalendarView() {
     flushPage,
     getPage,
     listOverridesForRules,
-    moveToDate,
     overridesVersion,
     recurrenceRules,
-    rescheduleVirtualOccurrence,
   } = usePages();
+  const { moveDates, moveOccurrence } = useSeriesMove();
   const { on } = useWorkspace();
   const { openPage } = useUI();
   const { setReferenceDate } = useCalendarDate();
@@ -93,17 +93,17 @@ export function CalendarView() {
 
   /**
    * Drag-to-reschedule or resize. With `originalDate` the block is a virtual rrule occurrence
-   * sharing the head's id, so a write to the page would corrupt the head's denorm: materialise a
-   * clone at the new time and exdate the original date instead.
+   * sharing the head's id, so a write to the page would corrupt the head's denorm.
    */
   function handleReschedule(pageId: string, start: string, end?: string, originalDate?: string) {
     if (originalDate) {
       const rule = recurrenceRules.find((r) => r.pageId === pageId);
       if (!rule) return;
-      void rescheduleVirtualOccurrence(rule.id, originalDate, start, end);
+      moveOccurrence({ end, originalDate, pageId, ruleId: rule.id, start });
       return;
     }
-    void moveToDate(pageId, start, end);
+
+    moveDates([{ end, pageId, start }]);
   }
 
   /**

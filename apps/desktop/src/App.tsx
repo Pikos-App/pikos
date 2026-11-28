@@ -31,6 +31,7 @@ import { InterfaceSettingsProvider } from "@/shared/context/InterfaceSettingsCon
 import { PagesProvider, usePages } from "@/shared/context/PagesContext";
 import { RecurringGapDialogProvider } from "@/shared/context/RecurringGapDialogContext";
 import { SelectionProvider } from "@/shared/context/SelectionContext";
+import { SeriesMoveProvider } from "@/shared/context/SeriesMoveContext";
 import { ThemeProvider } from "@/shared/context/ThemeContext";
 import { UIProvider, useUI } from "@/shared/context/UIContext";
 import { UndoDeleteProvider, useUndoDelete } from "@/shared/context/UndoDeleteContext";
@@ -454,20 +455,22 @@ export default function App() {
                             <InterfaceSettingsProvider>
                               <UndoDeleteProvider>
                                 <RecurringGapDialogProvider>
-                                  <TooltipProvider delayDuration={400}>
-                                    <WorkspaceGate />
-                                    <ErrorBoundary
-                                      fallback={({ error, reset }) => (
-                                        <PaneErrorFallback
-                                          error={error}
-                                          label="Recurring page dialog"
-                                          onReset={reset}
-                                        />
-                                      )}
-                                    >
-                                      <RecurringGapDialog />
-                                    </ErrorBoundary>
-                                  </TooltipProvider>
+                                  <SeriesMoveProvider>
+                                    <TooltipProvider delayDuration={400}>
+                                      <WorkspaceGate />
+                                      <ErrorBoundary
+                                        fallback={({ error, reset }) => (
+                                          <PaneErrorFallback
+                                            error={error}
+                                            label="Recurring page dialog"
+                                            onReset={reset}
+                                          />
+                                        )}
+                                      >
+                                        <RecurringGapDialog />
+                                      </ErrorBoundary>
+                                    </TooltipProvider>
+                                  </SeriesMoveProvider>
                                 </RecurringGapDialogProvider>
                               </UndoDeleteProvider>
                             </InterfaceSettingsProvider>

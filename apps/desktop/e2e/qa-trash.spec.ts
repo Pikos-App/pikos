@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { test as appTest, createFolder, expect, mod, quickAdd } from "./fixtures";
+import { answerMove, test as appTest, createFolder, expect, mod, quickAdd } from "./fixtures";
 
 appTest(
   "a deleted page leaves every list and search, and comes back from the trash",
@@ -209,7 +209,8 @@ appTest(
       if (!(await cell.isVisible()))
         await picker.getByRole("button", { name: "Previous month" }).click();
       await cell.click();
-      await app.keyboard.press("Escape");
+      await answerMove(app, "All dates");
+      if (await picker.isVisible()) await app.keyboard.press("Escape");
       await app.getByRole("button", { name: "Mark done" }).click();
       await expect(
         app.getByRole("dialog").filter({ hasText: /days before today are still open/ })

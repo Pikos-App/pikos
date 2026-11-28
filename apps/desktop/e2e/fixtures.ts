@@ -174,6 +174,13 @@ export async function clickBlockCheckbox(block: Locator, title: string) {
   });
 }
 
+/** Answer the question moving a repeating page's date or time asks. */
+export async function answerMove(page: Page, answer: "This date" | "All dates") {
+  const prompt = page.getByRole("alertdialog", { name: /^Move / });
+  await prompt.getByRole("button", { exact: true, name: answer }).click();
+  await expect(prompt).toHaveCount(0);
+}
+
 /** Open a page from the list and put the caret in its body. */
 export async function openEditorForPage(page: Page, title: string) {
   await page.locator("[data-page-list-item]").getByText(title).click();

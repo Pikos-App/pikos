@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { test as appTest, expect, mod, openCalendarMode } from "./fixtures";
+import { answerMove, test as appTest, expect, mod, openCalendarMode } from "./fixtures";
 
 /** The last visible all-day column, within the current week so denorms hold. */
 function lastAllDayColumn(app: Page) {
@@ -373,6 +373,7 @@ appTest(
     await app.mouse.move(startX, startY - 12, { steps: 5 }); // cross drag-threshold
     await app.mouse.move(startX, dropY, { steps: 5 });
     await app.mouse.up();
+    await answerMove(app, "This date");
 
     // After drop: one fewer "Recurring" icon (the dragged virtual is now a real page); the total chip count is
     // unchanged (remaining virtuals + the materialised page).

@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 
 import { pikosCli } from "./cli";
 import {
+  answerMove,
   test as appTest,
   bridgeCall,
   createFolder,
@@ -19,7 +20,12 @@ import {
 } from "./fixtures";
 
 /** Schedule a page by clicking a day in its date picker: Quick Add has no past dates. */
-async function scheduleOnPickerDay(app: Page, title: string, offset: number) {
+async function scheduleOnPickerDay(
+  app: Page,
+  title: string,
+  offset: number,
+  answer?: "This date" | "All dates"
+) {
   const { picker: day } = await dayFrom(app, offset);
   await app.locator("[data-page-list-item]").filter({ hasText: title }).click();
   await app.getByRole("button", { name: /^(Set schedule|Scheduled: )/ }).click();
@@ -28,7 +34,8 @@ async function scheduleOnPickerDay(app: Page, title: string, offset: number) {
   if (!(await cell.isVisible()))
     await dialog.getByRole("button", { name: "Previous month" }).click();
   await cell.click();
-  await app.keyboard.press("Escape");
+  if (answer) await answerMove(app, answer);
+  if (await dialog.isVisible()) await app.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
 }
 
@@ -249,7 +256,7 @@ appTest(
     // On yesterday's weekday, so yesterday is one of its dates: a daily series would
     // also have today's, and a head moved off its rule snaps forward.
     await quickAdd(app, `water the plants every ${(await dayFrom(app, -1)).weekday}`);
-    await scheduleOnPickerDay(app, "water the plants", -1);
+    await scheduleOnPickerDay(app, "water the plants", -1, "All dates");
     await quickAdd(app, "early sync @today at 12:05am");
     const items = app.locator("[data-page-list-item]");
     await app.getByRole("button", { name: /^Today/ }).click();

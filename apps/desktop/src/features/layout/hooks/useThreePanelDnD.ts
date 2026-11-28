@@ -23,6 +23,7 @@ import { useActiveSortMode } from "@/features/pages/hooks/useActiveSortMode";
 import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useSelection } from "@/shared/context/SelectionContext";
+import { type DateMove, useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useViewCacheController } from "@/shared/context/WorkspaceContext";
 import { cachedListNow } from "@/shared/viewCache/useCachedView";
@@ -59,7 +60,8 @@ function unlockedIds(ids: string[], lookup: (id: string) => PageSummary | undefi
 }
 
 export function useThreePanelDnD() {
-  const { folders, movePages, moveToDate, reorderFolders, updatePage } = usePages();
+  const { folders, movePages, reorderFolders, updatePage } = usePages();
+  const { moveDates } = useSeriesMove();
   const { activeViewId } = useUI();
   const sortMode = useActiveSortMode();
   const viewCache = useViewCacheController();
@@ -210,12 +212,13 @@ export function useThreePanelDnD() {
         } else {
           calendarEnd = allDayDropEnd(target, calendarStart);
         }
-        void moveToDate(target.id, calendarStart, calendarEnd);
+        moveDates([{ end: calendarEnd, pageId: target.id, start: calendarStart }]);
       } else if (targets.length > 1) {
         const isTimedDrop = isTimedIso(calendarStart);
         if (isTimedDrop) {
           const baseTime = parseLocalISO(calendarStart);
           let offset = 0;
+          const moves: DateMove[] = [];
           for (const id of targets) {
             const page = lookup(id);
             const durationMin = page ? getPageDurationMin(page) : undefined;
@@ -225,16 +228,24 @@ export function useThreePanelDnD() {
               durationMin != null
                 ? format(addClockMinutes(startTime, durationMin), "yyyy-MM-dd'T'HH:mm:ss")
                 : undefined;
-            void moveToDate(id, start, end);
+            moves.push({ end, pageId: id, start });
             offset +=
               (durationMin ?? 0) +
               (durationMin != null ? MULTI_DROP_GAP_MIN : MULTI_DROP_POINT_GAP_MIN);
           }
+
+          moveDates(moves);
         } else {
-          for (const id of targets) {
-            const page = lookup(id);
-            void moveToDate(id, calendarStart, page && allDayDropEnd(page, calendarStart));
-          }
+          moveDates(
+            targets.map((id) => {
+              const page = lookup(id);
+              return {
+                end: page && allDayDropEnd(page, calendarStart),
+                pageId: id,
+                start: calendarStart,
+              };
+            })
+          );
         }
       }
       clearSelection();
@@ -265,12 +276,8 @@ export function useThreePanelDnD() {
       clearSelection();
     } else if (at === "page" && ot === "view-today") {
       const today = format(new Date(), "yyyy-MM-dd");
-      for (const id of unlockedIds(
-        idsToMove.length > 0 ? idsToMove : [String(active.id)],
-        lookup
-      )) {
-        void moveToDate(id, today);
-      }
+      const ids = unlockedIds(idsToMove.length > 0 ? idsToMove : [String(active.id)], lookup);
+      moveDates(ids.map((id) => ({ pageId: id, start: today })));
       clearSelection();
     } else if (at === "folder" && ot === "folder") {
       const oldIdx = folders.findIndex((f) => f.id === active.id);

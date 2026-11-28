@@ -76,9 +76,8 @@ export interface PagesContextValue {
   setPagesStatus: (ids: string[], status: PageStatus, completedAt: string | null) => Promise<void>;
   reorderFolders: (orderedIds: string[]) => Promise<void>;
   scheduleOnce: (pageId: string, start: string, end?: string) => Promise<void>;
-  /** A page put on a new date by a drag, or a day picked beside a row or a search result. A
-   *  repeating page moves only the head's date, and the series goes on from its next one; a
-   *  plain page goes to scheduleOnce. */
+  /** A repeating page moves only the head's date, and the series goes on from its next one; a
+   *  plain page goes to scheduleOnce. A person's move asks first, through useSeriesMove. */
   moveToDate: (pageId: string, start: string, end?: string) => Promise<void>;
   clearSchedule: (pageId: string) => Promise<void>;
   createRecurrence: (data: NewRecurrenceRule) => Promise<PageRecurrenceRule>;

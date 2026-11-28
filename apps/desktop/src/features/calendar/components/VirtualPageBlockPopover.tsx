@@ -1,10 +1,17 @@
 import type { VirtualOccurrence } from "@pikos/core";
-import { isDone, normalizeEndInput, PRIORITY_LABELS, syncedScheduleLabel } from "@pikos/core";
+import {
+  computeScheduleTransition,
+  isDone,
+  normalizeEndInput,
+  PRIORITY_LABELS,
+  syncedScheduleLabel,
+} from "@pikos/core";
 import { CalendarX, ExternalLink } from "lucide-react";
 
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { usePages } from "@/shared/context/PagesContext";
+import { useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
 import { useKeyboardScope } from "@/shared/keyboard/useKeyboard";
@@ -25,32 +32,27 @@ interface VirtualPageBlockPopoverProps {
  * series Date is read-only too, since the backend rejects the reschedule.
  */
 export function VirtualPageBlockPopover({ onClose, onDelete, page }: VirtualPageBlockPopoverProps) {
-  const { folders, recurrenceRules, rescheduleVirtualOccurrence } = usePages();
+  const { folders, recurrenceRules } = usePages();
+  const { moveOccurrence } = useSeriesMove();
   const { openPage } = useUI();
   const togglePageStatus = useRecurringStatusToggle();
+  const occurrence = { originalDate: page.originalDate, pageId: page.id, ruleId: page.ruleId };
 
-  // A new start materialises a page_schedules override and the virtual drops out (excluded by
-  // originalDate). Close the popover so it isn't left anchored to a chip that's about to move.
+  // Close the popover so it isn't left anchored to a chip that's about to move.
   function handleDateChange(iso: string | null) {
     if (!iso) return; // clearing a virtual's date isn't meaningful — use Skip instead
-    void rescheduleVirtualOccurrence(
-      page.ruleId,
-      page.originalDate,
-      iso,
-      page.scheduledEnd ?? undefined
+    const { end, start } = computeScheduleTransition(
+      { end: page.scheduledEnd, start: page.scheduledStart },
+      iso
     );
+    moveOccurrence({ ...occurrence, end, start });
     onClose?.();
   }
 
   function handleEndChange(endIso: string | null) {
     if (!page.scheduledStart) return;
     const next = normalizeEndInput(page.scheduledStart, endIso);
-    void rescheduleVirtualOccurrence(
-      page.ruleId,
-      page.originalDate,
-      page.scheduledStart,
-      next ?? undefined
-    );
+    moveOccurrence({ ...occurrence, end: next ?? undefined, start: page.scheduledStart });
     onClose?.();
   }
 

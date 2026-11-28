@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { MiniCalendar } from "@/shared/components/MiniCalendar";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
+import { useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useMonthNav } from "@/shared/hooks/useMonthNav";
 
 import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
@@ -31,7 +32,8 @@ export function ScheduleDateButton({
   anchored?: AnchoredOpen;
   page: PageSummary;
 }) {
-  const { clearSchedule, moveToDate } = usePages();
+  const { clearSchedule } = usePages();
+  const { moveDates } = useSeriesMove();
   const { weekStart } = useAppSettings();
   const start = page.scheduledStart ?? null;
   const parsedStart = start ? parseLocalISO(start) : null;
@@ -54,7 +56,7 @@ export function ScheduleDateButton({
   function pick(date: Date) {
     monthNav.reset(date);
     const next = scheduleOnDay({ end: page.scheduledEnd, start }, date);
-    void moveToDate(page.id, next.start, next.end);
+    moveDates([{ end: next.end, pageId: page.id, start: next.start }]);
     anchored?.onPicked?.();
   }
 

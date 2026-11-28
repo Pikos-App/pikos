@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import {
+  answerMove,
   test as appTest,
   bridgeCall,
   clickBlockCheckbox,
@@ -67,11 +68,12 @@ function pickerDay(app: Page, offset: number) {
 }
 
 /** Set the open page's date from its byline picker, keeping any time. A past day
- *  pages the picker back, a future one forward. */
+ *  pages the picker back, a future one forward. A repeating page needs the answer to its move. */
 async function setBylineDate(
   app: Page,
   dayLabel: string,
-  direction: "back" | "forward" = "forward"
+  direction: "back" | "forward" = "forward",
+  answer?: "This date" | "All dates"
 ) {
   await app.getByRole("button", { name: /^Scheduled: / }).click();
   const picker = app.getByRole("dialog", { name: "Schedule picker" });
@@ -81,7 +83,8 @@ async function setBylineDate(
     await picker.getByRole("button", { name: turn }).click();
   }
   await cell.click();
-  await app.keyboard.press("Escape");
+  if (answer) await answerMove(app, answer);
+  if (await picker.isVisible()) await app.keyboard.press("Escape");
   await expect(picker).not.toBeVisible();
 }
 
@@ -186,7 +189,7 @@ appTest(
 
 appTest(
   "a virtual moved by its popover date or by a resize becomes its own page",
-  { tag: ["@RECUR-05:2"] },
+  { tag: ["@RECUR-05:3"] },
   async ({ app }) => {
     await quickAdd(app, "standup every day at 9am");
     await openCalendarMode(app);
@@ -203,6 +206,7 @@ appTest(
         .getByRole("dialog", { name: "Schedule picker" })
         .getByRole("option", { exact: true, name: "11:00am" })
         .click();
+      await answerMove(app, "This date");
       await expect(virtuals).toHaveCount(before - 1);
       await expect(realBlocksOf(app, "standup")).toHaveCount(1);
       await expect(realBlocksOf(app, "standup")).toHaveAccessibleName(/^standup, 11/);
@@ -220,6 +224,7 @@ appTest(
         await app.mouse.down();
         await app.mouse.move(box.x + box.width / 2, box.y + box.height + 60, { steps: 10 });
         await app.mouse.up();
+        await answerMove(app, "This date");
         await expect(virtuals).toHaveCount(before - 2);
         await expect(realBlocksOf(app, "standup")).toHaveCount(2);
       }
@@ -234,7 +239,7 @@ appTest(
 
 appTest(
   "dragging the head or picking it a date from its row moves its own date alone",
-  { tag: ["@RECUR-05:2"] },
+  { tag: ["@RECUR-05:3"] },
   async ({ app }) => {
     await quickAdd(app, "standup every day at 9am");
     await openInEditor(app, listRows(app, "standup"));
@@ -255,6 +260,7 @@ appTest(
       await app.mouse.move(x, y - 12, { steps: 5 });
       await app.mouse.move(x, y - 60, { steps: 5 });
       await app.mouse.up();
+      await answerMove(app, "This date");
       await expect(calendarOf(app).getByRole("button", { name: /^standup, 8/ })).toHaveCount(1);
     });
 
@@ -282,7 +288,57 @@ appTest(
           await picker.getByRole("button", { name: "Next month" }).click();
         }
         await cell.click();
+        await answerMove(app, "This date");
         await expect(listRows(app, "standup")).toHaveCount(3);
+      }
+    );
+
+    await appTest.step(
+      "RECUR-05 the byline asks too, and This date moves its date alone",
+      async () => {
+        await listRows(app, "standup")
+          .filter({ has: app.getByRole("img", { name: "Repeats" }) })
+          .click();
+        await setBylineDate(app, await pickerDay(app, 20), "forward", "This date");
+        await expect(listRows(app, "standup")).toHaveCount(4);
+      }
+    );
+  }
+);
+
+appTest(
+  "All dates on a later date moves the whole series by as many days",
+  { tag: ["@RECUR-05:3"] },
+  async ({ app }) => {
+    await quickAdd(app, "standup every day at 9am");
+    await openInEditor(app, listRows(app, "standup"));
+    const headSchedule = await bylineSchedule(app);
+    await openCalendarMode(app);
+    await weekPastTheHead(app);
+    const virtuals = virtualsOf(app, "standup");
+    await expect(virtuals.first()).toBeVisible();
+
+    await appTest.step("RECUR-05 a later date given a new time with All dates", async () => {
+      await virtuals.first().scrollIntoViewIfNeeded();
+      await virtuals.first().click();
+      await app.getByRole("button", { name: /^Scheduled: / }).click();
+      await app
+        .getByRole("dialog", { name: "Schedule picker" })
+        .getByRole("option", { exact: true, name: "11:00am" })
+        .click();
+      await answerMove(app, "All dates");
+      await expect(realBlocksOf(app, "standup")).toHaveCount(0);
+      await expect(virtuals.first()).toHaveAccessibleName(/^standup, 11/);
+    });
+
+    await appTest.step(
+      "RECUR-05 the series is still one page, its head at the new time",
+      async () => {
+        await app.getByRole("button", { name: "Editor view" }).click();
+        await expect(listRows(app, "standup")).toHaveCount(1);
+        await listRows(app, "standup").click();
+        expect(await bylineSchedule(app)).not.toBe(headSchedule);
+        await expect(app.getByRole("button", { name: /^Scheduled: .*11/ })).toBeVisible();
       }
     );
   }
@@ -309,7 +365,7 @@ appTest(
       .getByRole("dialog", { name: "Schedule picker" })
       .getByRole("option", { exact: true, name: "11:00am" })
       .click();
-    await app.keyboard.press("Escape");
+    await answerMove(app, "This date");
     const moved = realBlocksOf(app, "standup");
     await expect(moved).toHaveCount(1);
     await expect(virtuals).toHaveCount(virtualCount);
@@ -365,7 +421,7 @@ appTest(
 
     await appTest.step("RECUR-07 after an edit a week out, this week has none", async () => {
       await app.getByRole("button", { name: "Editor view" }).click();
-      await setBylineDate(app, await pickerDay(app, 7));
+      await setBylineDate(app, await pickerDay(app, 7), "forward", "All dates");
       await openCalendarMode(app);
       await thisWeek(app);
       await expect(blocks).toHaveCount(0);
@@ -572,7 +628,7 @@ appTest(
       await openInEditor(app, listRows(app, "team lunch"));
       // The head starts a week out, since a weekday rule typed on that weekday starts next
       // week, so tomorrow is behind it: in the last week of a month, a month back.
-      await setBylineDate(app, await pickerDay(app, 1), "back");
+      await setBylineDate(app, await pickerDay(app, 1), "back", "All dates");
       await expect(app.getByRole("button", { name: "Scheduled: Tomorrow" })).toBeVisible();
       await expect(
         app.getByRole("button", {
@@ -588,7 +644,7 @@ appTest(
         const d = new Date();
         return ((6 - d.getDay() + 7) % 7) + 7;
       });
-      await setBylineDate(app, await pickerDay(app, offset));
+      await setBylineDate(app, await pickerDay(app, offset), "forward", "All dates");
       const saturday = await app.evaluate((days) => {
         const d = new Date();
         d.setDate(d.getDate() + days);
@@ -611,10 +667,13 @@ appTest(
     const toNextMonday = await app.evaluate(() => (8 - new Date().getDay()) % 7 || 7);
     await quickAdd(app, "conference every week");
     await openInEditor(app, listRows(app, "conference"));
-    await setBylineDate(app, await pickerDay(app, toNextMonday));
+    await setBylineDate(app, await pickerDay(app, toNextMonday), "forward", "All dates");
     await app.getByRole("button", { name: /^Scheduled: / }).click();
     await app.getByRole("button", { name: "Ends in 3d" }).click();
-    await app.keyboard.press("Escape");
+    await answerMove(app, "All dates");
+    if (await app.getByRole("dialog", { name: "Schedule picker" }).isVisible()) {
+      await app.keyboard.press("Escape");
+    }
     await expect(app.getByRole("button", { name: /^Scheduled: .* – / })).toBeVisible();
     const columnWidth = async () =>
       (
@@ -652,7 +711,7 @@ appTest(
 async function overdueSeries(app: Page, text: string, title: string) {
   await quickAdd(app, text);
   await openInEditor(app, listRows(app, title));
-  await setBylineDate(app, await pickerDay(app, -3), "back");
+  await setBylineDate(app, await pickerDay(app, -3), "back", "All dates");
   await expect(app.getByRole("button", { name: /^Scheduled: / })).not.toHaveAccessibleName(/Today/);
 }
 
