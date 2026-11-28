@@ -7,6 +7,7 @@ import {
   clickBlockCheckbox,
   createFolder,
   expect,
+  flushWrites,
   gutterLabel,
   hourLineY,
   mod,
@@ -15,7 +16,6 @@ import {
   quickAdd,
   seedSynced,
   stamp,
-  WRITE_QUEUE_DEBOUNCE_MS,
 } from "./fixtures";
 
 function calendarOf(app: Page) {
@@ -228,7 +228,7 @@ appTest(
     });
 
     await appTest.step("CAL-06 after a relaunch both the length and the title stick", async () => {
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await openCalendarMode(app);
       await expect(calendar.getByRole("button", { name: /^Design review, 2–4 PM$/ })).toHaveCount(
@@ -1132,7 +1132,7 @@ appTest(
       await app.locator("[data-page-list-item]").filter({ hasText: title }).click();
       await app.getByRole("textbox", { name: "Page content" }).click();
       await app.keyboard.type("Ours now.");
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
     }
     await app.getByRole("button", { name: "Open settings" }).click();
     await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();

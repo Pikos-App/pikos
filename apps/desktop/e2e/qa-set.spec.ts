@@ -5,6 +5,7 @@ import {
   bridgeCall,
   createFolder,
   expect,
+  flushWrites,
   gutterLabel,
   hourLineY,
   mod,
@@ -12,7 +13,6 @@ import {
   openEditorForPage,
   quickAdd,
   stamp,
-  WRITE_QUEUE_DEBOUNCE_MS,
 } from "./fixtures";
 
 appTest("every settings panel opens without an error", { tag: ["@SET-01"] }, async ({ app }) => {
@@ -208,7 +208,7 @@ appTest(
     });
 
     await appTest.step("SET-02 each survives a relaunch", async () => {
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await expect(html).not.toHaveClass(/\bdark\b/);
@@ -375,7 +375,7 @@ appTest(
     const taxes = app.locator("[data-page-list-item]").filter({ hasText: "file taxes" });
     await taxes.getByRole("checkbox", { name: "Mark done" }).click();
     await expect(taxes).toHaveCount(0);
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
 
     await appTest.step(
       "SET-11 the figures read right, counting pages not schedule rows",

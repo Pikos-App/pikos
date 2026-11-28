@@ -5,6 +5,7 @@ import {
   test as appTest,
   bridgeCall,
   createFolder,
+  flushWrites,
   mod,
   openEditorForPage,
   quickAdd,
@@ -274,7 +275,7 @@ appTest(
     await quickAdd(app, "Elsewhere");
     const body = await openEditorForPage(app, "Agent notes");
     await app.keyboard.type("typed in the app");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     const id = (await body.getAttribute("data-page-id")) ?? "";
 
     await writeBodyOutside(app, id, "written by an agent");
@@ -288,7 +289,7 @@ appTest(
     await app.locator("[data-page-list-item]").getByText("Elsewhere").click();
     await app.locator("[data-page-list-item]").getByText("Agent notes").click();
     await expect(body).toContainText("written by an agent");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     expect(await storedBody(app, id)).toBe("written by an agent");
   }
 );
@@ -302,12 +303,12 @@ appTest(
     await quickAdd(app, "Elsewhere");
     const body = await openEditorForPage(app, "Agent notes");
     await app.keyboard.type("typed in the app");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     const id = (await body.getAttribute("data-page-id")) ?? "";
 
     await writeBodyOutside(app, id, "written by an agent");
     await app.locator("[data-page-list-item]").getByText("Elsewhere").click();
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
 
     expect(await storedBody(app, id)).toBe("written by an agent");
   }
@@ -328,7 +329,7 @@ appTest(
     await expect(app.getByRole("status").getByText(/edited in a newer version/)).toBeVisible();
     await expect(body).toHaveAttribute("contenteditable", "false");
     await app.keyboard.type("typed anyway");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     expect(await storedBody(app, id)).toBe("written by a newer Pikos");
 
     await expect(writeBodyOutside(app, id, "from the CLI")).rejects.toThrow(/newer version/);
@@ -431,7 +432,7 @@ appTest.describe("with lists loaded a window at a time", () => {
       await expect(app.getByLabel("Page title")).toHaveText("first opened");
       await rows.filter({ hasText: "second opened" }).click();
       await expect(app.getByLabel("Page title")).toHaveText("second opened");
-      await app.waitForTimeout(WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       // An empty folder on screen, so after the reload no list holds the pages.
       await createFolder(app, "Elsewhere");
       await app.reload();

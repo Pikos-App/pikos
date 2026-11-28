@@ -1,10 +1,4 @@
-import {
-  test as appTest,
-  expect,
-  openCalendarMode,
-  quickAdd,
-  WRITE_QUEUE_DEBOUNCE_MS,
-} from "./fixtures";
+import { test as appTest, expect, flushWrites, openCalendarMode, quickAdd } from "./fixtures";
 
 appTest(
   "tags added and removed in the tag picker update the chip and persist",
@@ -39,7 +33,7 @@ appTest(
     });
 
     await appTest.step("TASK-03 the tags persist across a relaunch", async () => {
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await row.click();
@@ -68,7 +62,7 @@ appTest(
     });
 
     await appTest.step("TASK-01 the status persists across a relaunch", async () => {
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await expect(row).toHaveCount(0);
@@ -80,7 +74,7 @@ appTest(
       await row.click();
       await app.getByRole("button", { name: "Mark not done" }).click();
       await expect(app.getByRole("button", { name: "Mark done" })).toBeVisible();
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await expect(row.getByRole("checkbox", { name: "Mark done" })).toBeVisible();

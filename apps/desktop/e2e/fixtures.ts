@@ -8,7 +8,8 @@ const MOD = process.platform === "darwin" ? "Meta" : "Control";
 
 /** The page write queue's debounce (see `PagesContext`). An edit reaches the writer
  *  only after it, and a reload inside it loses the edit: a known gap, not a row's.
- *  A person relaunching takes longer than twice this. */
+ *  A test that only needs the edit stored calls `flushWrites`; sleeping past this is for
+ *  tests whose subject is the debounce itself. */
 export const WRITE_QUEUE_DEBOUNCE_MS = 800;
 
 /** Which writer a lane runs the specs against. The bridge lane sets it in its config. */
@@ -199,6 +200,15 @@ export async function bridgeCall<T>(
   const payload = (await response.json()) as { error?: unknown; value?: T };
   if (payload.error !== undefined) throw new Error(`${command}: ${JSON.stringify(payload.error)}`);
   return payload.value as T;
+}
+
+/** Commit every edit waiting in the editor and the write queue, and wait for it to land. */
+export async function flushWrites(page: Page) {
+  await page.evaluate(() =>
+    (
+      globalThis as unknown as { __PIKOS_E2E_FLUSH_WRITES__: () => Promise<void> }
+    ).__PIKOS_E2E_FLUSH_WRITES__()
+  );
 }
 
 /** Quit the app: leave the page, and have the writer close this test's database as the

@@ -9,13 +9,13 @@ import {
   createFolder,
   dayFrom,
   expect,
+  flushWrites,
   mod,
   openCalendarMode,
   quickAdd,
   ringDoorbell,
   seedSynced,
   stamp,
-  WRITE_QUEUE_DEBOUNCE_MS,
 } from "./fixtures";
 
 /** Schedule a page by clicking a day in its date picker: Quick Add has no past dates. */
@@ -434,7 +434,7 @@ appTest(
     });
 
     await appTest.step("LIST-07 both choices survive a relaunch", async () => {
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await inbox.click();
@@ -467,7 +467,7 @@ appTest(
     await app.keyboard.press(mod("Mod+a"));
     await app.keyboard.press("Space");
     await expect(app.locator("[data-page-list-item]")).toHaveCount(0);
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     await app.reload();
     await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
 
@@ -1060,7 +1060,7 @@ appTest(
         await app.keyboard.press(mod("Mod+a"));
         await app.keyboard.type("Plans for spring");
         await app.keyboard.press("Enter");
-        await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+        await flushWrites(app);
         expect(cli("read", id)).toContain("See [[Plans for spring]]");
       }
     );

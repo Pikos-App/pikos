@@ -6,6 +6,7 @@ import {
   test as appTest,
   bridgeCall,
   expect,
+  flushWrites,
   mod,
   openEditorForPage,
   quickAdd,
@@ -372,7 +373,7 @@ appTest(
     const list = app.locator("[data-page-list-item]");
 
     await app.keyboard.type("Rained all morning");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
 
     await appTest.step("EDIT-12 the content is there after switching away and back", async () => {
       await list.filter({ hasText: "Elsewhere" }).click();
@@ -498,7 +499,7 @@ appTest(
     await app.keyboard.press("Enter");
     const link = (title: string) => body.getByRole("button", { exact: true, name: title });
     await expect(link("Plans")).toBeVisible();
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     const items = app.locator("[data-page-list-item]");
     const backlinks = app.getByRole("button", { name: "Linked from 1 page" });
 
@@ -566,7 +567,7 @@ appTest(
     });
 
     await appTest.step("EDIT-29 the text stays through a rename of the page", async () => {
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await items.filter({ hasText: "Plans" }).click();
       await app.getByLabel("Page title").click();
       await app.keyboard.press(mod("Mod+a"));
@@ -720,7 +721,7 @@ appTest(
       sql("DROP TRIGGER refuse_writes;");
       await notSaved.click();
       await expect(notSaved).toHaveCount(0);
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await app.locator("[data-page-list-item]").filter({ hasText: "Ledger" }).click();

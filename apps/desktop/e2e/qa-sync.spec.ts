@@ -4,12 +4,12 @@ import {
   test as appTest,
   bridgeCall,
   expect,
+  flushWrites,
   mod,
   openCalendarMode,
   quickAdd,
   seedSynced,
   stamp,
-  WRITE_QUEUE_DEBOUNCE_MS,
 } from "./fixtures";
 
 appTest.use({ timezoneId: "America/New_York" });
@@ -815,7 +815,7 @@ appTest(
     await appTest.step(
       "SYNC-16 a later change is parked again, and Dismiss leaves the body alone",
       async () => {
-        await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+        await flushWrites(app);
         await upstream(app, "upstream_sync", {
           calendar: "Personal",
           events: [{ description: "Agenda three: cancelled.", title: "Team standup" }],
@@ -917,7 +917,7 @@ appTest(
         await app.getByRole("textbox", { name: "Page content" }).click();
         await app.keyboard.type("Bring flowers.");
         await rows(app, "Swim meet").click();
-        await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+        await flushWrites(app);
         await turnOff("Family");
 
         await expect(app.getByRole("button", { exact: true, name: "Family" })).toBeVisible();

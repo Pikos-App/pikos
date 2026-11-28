@@ -8,10 +8,11 @@ import type { Page, PageUpdate, StorageAdapter, StorageError } from "@pikos/core
 import { storageErrorUserMessage, toPageSummary, toStorageError } from "@pikos/core";
 import { useEffect, useRef, useState } from "react";
 
+import { IS_TEST_MODE } from "@/shared/constants/testMode";
 import { postNotice } from "@/shared/events/noticeBus";
 import type { WorkspaceEventBus } from "@/shared/events/workspaceEvents";
 import { createLogger } from "@/shared/logger";
-import { flushPendingWrites, onDrainPending } from "@/shared/pendingWrites";
+import { flushPendingProducers, flushPendingWrites, onDrainPending } from "@/shared/pendingWrites";
 import type { WriteMirror } from "@/shared/viewCache/writeMirror";
 
 const log = createLogger("PageWriteQueue");
@@ -284,6 +285,25 @@ export function usePageWriteQueue({
 
     await Promise.allSettled(Array.from(mutationQueues.current.values()));
   }
+
+  /** Every pending write committed now, through the path its timer would have taken, so the cache
+   *  and listeners see it land. drainAll skips both, which is right only on the way out. */
+  async function flushAllThroughQueue(): Promise<void> {
+    await flushPendingProducers();
+    const ids = new Set([...pendingPatches.current.keys(), ...mutationQueues.current.keys()]);
+    await Promise.allSettled([...ids].map((id) => flushPage(id)));
+  }
+
+  // A test waits on this instead of sleeping past both debounces.
+  useEffect(() => {
+    if (!IS_TEST_MODE) return;
+
+    const hook = globalThis as { __PIKOS_E2E_FLUSH_WRITES__?: () => Promise<void> };
+    hook.__PIKOS_E2E_FLUSH_WRITES__ = flushAllThroughQueue;
+    return () => {
+      delete hook.__PIKOS_E2E_FLUSH_WRITES__;
+    };
+  }, [adapter, emit, mirror]);
 
   useEffect(() => {
     if (import.meta.env["VITE_TEST_MODE"] === "true") return;
