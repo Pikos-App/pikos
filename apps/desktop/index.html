@@ -9,11 +9,12 @@
     <script>
       (function () {
         var t = localStorage.getItem("pikos-theme");
-        // "system" follows OS preference; anything else (including null) defaults to dark.
+        var linux = /Linux/.test(navigator.platform) && !/Android/.test(navigator.userAgent);
+        // Mirrors ThemeContext's readStoredMode, so the first paint matches the app's theme.
+        if (t !== "dark" && t !== "light" && t !== "system") t = linux ? "dark" : "system";
+        if (t === "system" && linux) t = "dark";
         var dark =
-          t === "system"
-            ? window.matchMedia("(prefers-color-scheme: dark)").matches
-            : t !== "light";
+          t === "system" ? window.matchMedia("(prefers-color-scheme: dark)").matches : t === "dark";
         if (dark) document.documentElement.classList.add("dark");
         // Sync meta theme-color with resolved theme
         var meta = document.querySelector('meta[name="theme-color"]');

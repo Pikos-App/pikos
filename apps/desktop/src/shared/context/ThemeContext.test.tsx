@@ -41,10 +41,41 @@ afterEach(() => {
 });
 
 describe("ThemeContext", () => {
-  it("defaults to dark mode", () => {
+  it("starts a new install on System, following a light Mac", () => {
+    const { result } = setup();
+    expect(result.current.mode).toBe("system");
+    expect(result.current.resolvedTheme).toBe("light");
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+  });
+
+  it("starts a new install on System, following a dark Mac", () => {
+    matchMediaMatches = true;
+    const { result } = setup();
+    expect(result.current.mode).toBe("system");
+    expect(result.current.resolvedTheme).toBe("dark");
+  });
+
+  it("keeps a stored Dark on a light Mac", () => {
+    localStorage.setItem("pikos-theme", "dark");
     const { result } = setup();
     expect(result.current.mode).toBe("dark");
     expect(result.current.resolvedTheme).toBe("dark");
+  });
+
+  it("starts a new Linux install dark, since Linux hides System", async () => {
+    vi.resetModules();
+    vi.doMock("@/shared/constants/platform", () => ({ IS_LINUX: true }));
+    const linux = await import("./ThemeContext");
+
+    const { result } = renderHook(() => linux.useTheme(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <linux.ThemeProvider>{children}</linux.ThemeProvider>
+      ),
+    });
+
+    expect(result.current.mode).toBe("dark");
+    expect(result.current.resolvedTheme).toBe("dark");
+    vi.doUnmock("@/shared/constants/platform");
   });
 
   it("reads stored mode from localStorage", () => {
@@ -54,10 +85,10 @@ describe("ThemeContext", () => {
     expect(result.current.resolvedTheme).toBe("light");
   });
 
-  it("falls back to dark for unknown localStorage values", () => {
+  it("falls back to System for unknown localStorage values", () => {
     localStorage.setItem("pikos-theme", "garbage");
     const { result } = setup();
-    expect(result.current.mode).toBe("dark");
+    expect(result.current.mode).toBe("system");
   });
 
   it("setTheme persists to localStorage and updates state", () => {
@@ -71,6 +102,7 @@ describe("ThemeContext", () => {
   });
 
   it("applies .dark class to document.documentElement", () => {
+    localStorage.setItem("pikos-theme", "dark");
     setup();
     expect(document.documentElement.classList.contains("dark")).toBe(true);
   });
@@ -95,6 +127,7 @@ describe("ThemeContext", () => {
   });
 
   it("updates meta theme-color tag", () => {
+    localStorage.setItem("pikos-theme", "dark");
     const { result } = setup();
     const meta = document.querySelector('meta[name="theme-color"]');
     expect(meta?.getAttribute("content")).toBe("#161613");
@@ -125,8 +158,8 @@ describe("ThemeContext", () => {
   });
 
   it("does not listen for OS changes when not in system mode", () => {
+    localStorage.setItem("pikos-theme", "dark");
     setup();
-    // In dark mode (default) — no listeners should be registered
     expect(matchMediaListeners).toHaveLength(0);
   });
 

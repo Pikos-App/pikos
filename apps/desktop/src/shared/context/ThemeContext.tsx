@@ -24,12 +24,18 @@ const META_COLORS: Record<ResolvedTheme, string> = {
   light: tokenHex("surface-primary", "light"),
 };
 
+/** A new install follows the system's appearance, as the HIG asks, except on Linux, which hides
+ *  System (see platform.ts) and so starts dark. */
+const DEFAULT_MODE: ThemeMode = IS_LINUX ? "dark" : "system";
+
 function readStoredMode(): ThemeMode {
   const t = getKeyValueStore().getItem(STORAGE_KEYS.theme);
-  // "system" not offered on Linux (see platform.ts); coerce existing values to dark.
+
   if (t === "system" && IS_LINUX) return "dark";
-  if (t === "light" || t === "system") return t;
-  return "dark";
+
+  if (t === "dark" || t === "light" || t === "system") return t;
+
+  return DEFAULT_MODE;
 }
 
 function resolveTheme(mode: ThemeMode): ResolvedTheme {
