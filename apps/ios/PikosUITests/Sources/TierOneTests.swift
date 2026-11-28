@@ -84,6 +84,41 @@ final class TierOneTests: PikosUITestCase {
         wait(for: [settled], timeout: 5)
     }
 
+    // qa: IOS-91
+    func testQuickAddsChipsReadAsTheMacsAndSetARepeatAndATag() {
+        showView("Inbox")
+        quickAdd("Fix the gate #home")
+        assertRowExists("Fix the gate")
+
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout))
+        let chips = ["When: No date", "Repeat: Does not repeat", "Priority: No priority", "Tags: No tags"]
+            .map { app.buttons[$0].firstMatch }
+        for chip in chips {
+            XCTAssertTrue(chip.waitForExistence(timeout: 5), "\(chip.label) shows")
+        }
+        let lefts = chips.map(\.frame.minX)
+        XCTAssertEqual(lefts, lefts.sorted(), "in the Mac's order")
+
+        input.tap()
+        input.typeText("Water the plants")
+        chips[1].tap()
+        app.buttons["Every day"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["When: Today"].waitForExistence(timeout: 5), "a repeat starts today")
+        app.buttons["Tags: No tags"].firstMatch.tap()
+        app.buttons["#home"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Tags: #home"].waitForExistence(timeout: 5))
+        app.buttons["Add"].firstMatch.tap()
+
+        let settled = expectation(
+            for: NSPredicate { _, _ in
+                self.storedRule(titled: "Water the plants")?.contains("FREQ=DAILY") == true
+                    && self.storedTags(titled: "Water the plants") == "home"
+            }, evaluatedWith: nil)
+        wait(for: [settled], timeout: 5)
+    }
+
     // qa: IOS-89
     func testATrashedPageIsDeletedForeverAndTheTrashEmpties() {
         showView("Inbox")

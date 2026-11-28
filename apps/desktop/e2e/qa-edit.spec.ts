@@ -771,8 +771,9 @@ appTest(
       await expect(row.getByRole("button", { name: "Priority: High" })).toHaveText("High");
     });
 
-    await appTest.step("EDIT-30 an empty priority and tags read as empty", async () => {
+    await appTest.step("EDIT-30 an empty date, priority and tags read as empty", async () => {
       await openEditorForPage(app, "Loose thought");
+      await expect(row.getByRole("button", { name: "Set schedule" })).toHaveText("No date");
       await expect(row.getByRole("button", { name: "Priority: No priority" })).toHaveText("No priority");
       await expect(row.getByRole("button", { name: "Tags: none" })).toHaveText("No tags");
     });

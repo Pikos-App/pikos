@@ -131,6 +131,17 @@ class PikosUITestCase: XCTestCase {
         pageColumn("priority", titled: title)
     }
 
+    func storedRule(titled title: String) -> String? {
+        pageColumn("(SELECT rrule FROM page_recurrence_rules r WHERE r.page_id = pages.id)", titled: title)
+    }
+
+    /// A page's tag names, comma-joined in no set order.
+    func storedTags(titled title: String) -> String? {
+        pageColumn(
+            "(SELECT group_concat(t.name) FROM page_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.page_id = pages.id)",
+            titled: title)
+    }
+
     private func pageColumn(_ column: String, titled title: String) -> String? {
         var db: OpaquePointer?
         let path = workspaceDirectory.appendingPathComponent("pikos.sqlite").path

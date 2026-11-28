@@ -68,6 +68,13 @@ struct QuickAddSheet: View {
     /// The priority, from the line or from the chip. Manual once the chip has been used.
     @State private var priority: Priority?
     @State private var priorityIsManual = false
+    /// A repeat picked from the chip, which overrules one the line asked for, as on the desktop.
+    @State private var repeatRule: Repeat?
+    @State private var repeatIsManual = false
+    /// Tags from the chip, on top of the line's, and the line's tags the chip took off.
+    @State private var manualTags: [String] = []
+    @State private var droppedTags: Set<String> = []
+    @State private var knownTags: [String] = []
 
     /// `draft`'s line, from a `pikos://quick-add` link or a sheet swiped away, is parsed on
     /// appearance, as if typed. `prefillDate` arrives from a long press on a calendar slot and
@@ -236,6 +243,7 @@ struct QuickAddSheet: View {
             // A prefill never fired `onChange`, so it has not been read yet.
             if !line.isEmpty { reparse() }
         }
+        .task { knownTags = await store.allTags() }
         .onDisappear {
             route.quickAddDraft =
                 isFinished
@@ -378,13 +386,16 @@ struct QuickAddSheet: View {
         }
     }
 
+    /// The desktop's order, so a page is described the same way on both.
     @ViewBuilder
     private var chips: some View {
-        whenMenu
-        priorityMenu
         if !store.fileableFolders.isEmpty {
             folderMenu
         }
+        whenMenu
+        repeatMenu
+        priorityMenu
+        tagsMenu
     }
 
     /// Priority is the one thing about a task usually decided after the words are typed.
@@ -415,7 +426,7 @@ struct QuickAddSheet: View {
     }
 
     private var priorityLabel: String {
-        priorityLevel?.name ?? String(localized: "Priority")
+        priorityLevel?.name ?? String(localized: "No priority")
     }
 
     /// The label is the current answer, so the closed row reads as a summary.
@@ -434,6 +445,8 @@ struct QuickAddSheet: View {
                     : {
                         schedule = .none
                         isPickingDate = false
+                        // A repeat needs a day to start from.
+                        repeatRule = nil
                     })
         } label: {
             ControlChip(
@@ -475,6 +488,103 @@ struct QuickAddSheet: View {
         return date.addingTimeInterval(TimeInterval(minutes * 60))
     }
 
+    /// Icon alone until it repeats, as the desktop's chip.
+    private var repeatMenu: some View {
+        Menu {
+            ForEach(repeatPresets, id: \.title) { preset in
+                Button {
+                    choose(repeat: preset)
+                } label: {
+                    if isChosen(preset) {
+                        Label(preset.title, systemImage: "checkmark")
+                    } else {
+                        Text(preset.title)
+                    }
+                }
+            }
+        } label: {
+            ControlChip(
+                title: repeatTitle, systemImage: "repeat",
+                tint: repeatTitle == nil ? nil : .textAction)
+        }
+        .accessibilityLabel("Repeat: \(repeatTitle ?? String(localized: "Does not repeat"))")
+    }
+
+    private var repeatPresets: [RepeatPreset] {
+        RepeatPreset.all(from: RepeatAnchor(schedule == .none ? Date() : date))
+    }
+
+    /// What the page will repeat as, nil when it won't: the chip's pick, else the line's.
+    private var repeatTitle: String? {
+        guard repeatIsManual else { return parsed?.repeats }
+        guard let repeatRule else { return nil }
+        // A weekly pick is named from the day it was picked on, which a later date can move off.
+        return repeatPresets.first { $0.rule == repeatRule }?.title ?? String(localized: "Repeats")
+    }
+
+    private func isChosen(_ preset: RepeatPreset) -> Bool {
+        repeatIsManual ? preset.rule == repeatRule : preset.rule == nil && parsed?.repeats == nil
+    }
+
+    /// A repeat starts from the page's day, so an undated page takes today, as on the desktop.
+    private func choose(repeat preset: RepeatPreset) {
+        repeatRule = preset.rule
+        repeatIsManual = true
+        let needsADay = preset.rule != nil && schedule == .none
+        if needsADay { choose(day: Date()) }
+    }
+
+    /// A tag can't be typed in a menu, so a new one is typed in the line, which the hint says.
+    private var tagsMenu: some View {
+        Menu {
+            if tagChoices.isEmpty {
+                Text("Type #tag in the line to add one")
+            }
+            ForEach(tagChoices, id: \.self) { tag in
+                Button {
+                    toggle(tag: tag)
+                } label: {
+                    if tags.contains(tag) {
+                        Label("#\(tag)", systemImage: "checkmark")
+                    } else {
+                        Text("#\(tag)")
+                    }
+                }
+            }
+        } label: {
+            ControlChip(
+                title: tagsLabel, systemImage: "number",
+                tint: tags.isEmpty ? nil : .textAction)
+        }
+        .accessibilityLabel("Tags: \(tagsLabel)")
+    }
+
+    /// The tags the page will be saved with.
+    private var tags: [String] {
+        Self.unique((parsed?.tags ?? []).filter { !droppedTags.contains($0) } + manualTags)
+    }
+
+    private var tagChoices: [String] { Self.unique(tags + knownTags) }
+
+    private var tagsLabel: String {
+        tags.isEmpty ? String(localized: "No tags") : tags.map { "#\($0)" }.joined(separator: " ")
+    }
+
+    private func toggle(tag: String) {
+        if tags.contains(tag) {
+            manualTags.removeAll { $0 == tag }
+            droppedTags.insert(tag)
+        } else {
+            droppedTags.remove(tag)
+            manualTags.append(tag)
+        }
+    }
+
+    private static func unique(_ tags: [String]) -> [String] {
+        var seen = Set<String>()
+        return tags.filter { seen.insert($0).inserted }
+    }
+
     private var folderMenu: some View {
         Menu {
             Picker("Folder", selection: $folderId) {
@@ -503,12 +613,13 @@ struct QuickAddSheet: View {
     }
 
     /// Whether saving goes through the quick-add path, the only one that can produce a recurrence
-    /// or a series. A hand-picked date overrules a parsed one, except on a line that also asked for
+    /// from the line or a series. A repeat picked from the chip is set after the page is built
+    /// instead. A hand-picked date overrules a parsed one, except on a line that also asked for
     /// a recurrence: there is no way to express "this rule but that start", and dropping the rule
     /// is the larger loss. A line naming no date in a view that has one is saved from the picker,
     /// or its silence would undate a page the view had dated.
     private var usesParse: Bool {
-        guard let parsed else { return false }
+        guard let parsed, !repeatIsManual else { return false }
         if parsed.repeats != nil { return true }
         let takesTheViewsDay = contextDay != nil && parsed.scheduledStart == nil && schedule != .none
         return !scheduleIsManual && !takesTheViewsDay
@@ -585,6 +696,14 @@ struct QuickAddSheet: View {
             if priorityIsManual, let first = created.first, priority != parsed?.priority {
                 await store.setPriority(pageId: first.id, priority: priority)
             }
+            let tagsChangedByHand = !manualTags.isEmpty || !droppedTags.isEmpty
+            if tagsChangedByHand {
+                for page in created {
+                    await store.setTags(
+                        pageId: page.id,
+                        to: Self.unique(page.tags.filter { !droppedTags.contains($0) } + manualTags))
+                }
+            }
             // Every page of a series, as a `//` note reaches every one.
             if typedSubtitle != nil || document != nil {
                 for page in created {
@@ -606,7 +725,7 @@ struct QuickAddSheet: View {
                 subtitle: typedSubtitle,
                 folderId: folderId,
                 content: body(after: parsed?.content.map { plainTextToDocument(text: $0) }),
-                tags: parsed?.tags,
+                tags: tags,
                 scheduledStart: manualScheduledStart,
                 scheduledEnd: manualEnd.map(Self.storedWallClock)
             ))
@@ -619,6 +738,9 @@ struct QuickAddSheet: View {
         // dropped on any line whose date was picked by hand.
         if let priority {
             await store.setPriority(pageId: created.id, priority: priority)
+        }
+        if let repeatRule {
+            await store.setRepeat(pageId: created.id, to: repeatRule)
         }
         // Reminders were resolved against the shape the line had, and the picker may have chosen
         // the other: an all-day page carries the day-before anchor alone, a timed one carries minutes.
@@ -731,7 +853,7 @@ struct ParsedLine {
 
     /// What the line said that neither the colouring nor a chip below shows.
     var hasExtras: Bool {
-        repeats != nil || !reminders.isEmpty || content != nil
+        !reminders.isEmpty || content != nil
     }
 
     var reminderLabel: String? {
@@ -781,8 +903,8 @@ struct ParsedLine {
     }
 }
 
-/// What the line said that has no control and no colour of its own: a repeat, a reminder, a note, a
-/// folder name that matches none. Also where VoiceOver hears the whole reading, since colour is
+/// What the line said that has no control and no colour of its own: a reminder, a note, a folder
+/// name that matches none. Also where VoiceOver hears the whole reading, since colour is
 /// not read aloud.
 private struct ExtrasRow: View {
     let parsed: ParsedLine
@@ -790,9 +912,6 @@ private struct ExtrasRow: View {
 
     var body: some View {
         FlowLayout(spacing: 6, lineSpacing: 6) {
-            if let repeats = parsed.repeats {
-                Chip(text: repeats, icon: "repeat", tint: .textAction)
-            }
             if let unmatchedFolder {
                 Chip(text: String(localized: "No folder called \(unmatchedFolder)"), icon: "folder", tint: .textSecondary)
             }
@@ -866,7 +985,7 @@ private struct Chip: View {
 
 /// An override control under the divider: outlined until it holds an answer.
 private struct ControlChip: View {
-    let title: String
+    let title: String?
     var systemImage: String? = nil
     var mark: String? = nil
     var tint: Color? = nil
@@ -881,7 +1000,9 @@ private struct ControlChip: View {
             } else if let systemImage {
                 Image(systemName: systemImage).font(.system(size: 13, weight: .medium))
             }
-            Text(title).lineLimit(1)
+            if let title {
+                Text(title).lineLimit(1)
+            }
         }
         .font(.pkUI)
         .foregroundStyle(tint ?? .textSecondary)

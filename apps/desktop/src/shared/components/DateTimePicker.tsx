@@ -312,7 +312,7 @@ export function DateTimePicker({
     label: triggerLabel,
   } = value
     ? formatTriggerLabel(value, endValue, isDone)
-    : { isDueSoon: false, isPast: false, label: "Schedule" };
+    : { isDueSoon: false, isPast: false, label: "No date" };
 
   const durationMinutes =
     value && !isAllDayIso(value) && endValue && !isAllDayIso(endValue)
