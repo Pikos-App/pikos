@@ -22,8 +22,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { FolderSwitcher } from "@/features/folders";
+import { cn } from "@/lib/utils";
 import { IconToolbar } from "@/shared/components/IconToolbar";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
+
+import { useWindowButtonsOverlay, WINDOW_BUTTONS_INSET } from "../hooks/useWindowButtonsOverlay";
 
 interface PageListHeaderProps {
   activeViewId: string;
@@ -64,12 +67,24 @@ export function PageListHeader({
   sidebarHidden,
   sortMode,
 }: PageListHeaderProps) {
+  const windowButtonsOverlay = useWindowButtonsOverlay();
+  const clearsWindowButtons = windowButtonsOverlay && sidebarHidden;
+
   return (
-    <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-3">
+    <div
+      className={cn(
+        "flex h-12 shrink-0 items-center justify-between border-b border-border px-3",
+        clearsWindowButtons && WINDOW_BUTTONS_INSET
+      )}
+      data-tauri-drag-region={windowButtonsOverlay || undefined}
+    >
       {sidebarHidden ? (
         <FolderSwitcher />
       ) : (
-        <span className="type-ui min-w-0 truncate text-foreground">
+        <span
+          className="type-ui min-w-0 truncate text-foreground"
+          data-tauri-drag-region={windowButtonsOverlay || undefined}
+        >
           {viewName(activeViewId, folders)}
         </span>
       )}

@@ -1,0 +1,19 @@
+import { IS_MACOS, IS_TAURI } from "@/shared/constants/platform";
+import { useIsFullscreen } from "@/shared/hooks/useIsFullscreen";
+
+/**
+ * Clears macOS's close, minimise and zoom buttons, which `tauri.conf.json`'s `trafficLightPosition`
+ * centres in the panes' 48px top row. Only the leftmost pane's header takes it.
+ */
+export const WINDOW_BUTTONS_INSET = "pl-[80px]";
+
+/**
+ * True while macOS draws its window buttons over the panes' top row, so the panes' headers are
+ * the title bar: they drag the window and the leftmost one clears the buttons. Full screen hides
+ * the buttons.
+ */
+export function useWindowButtonsOverlay(): boolean {
+  const isFullscreen = useIsFullscreen();
+
+  return IS_MACOS && IS_TAURI && !isFullscreen;
+}

@@ -2,18 +2,17 @@ import type { PlatformWindowAction } from "@pikos/core";
 import { Minus, Square, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { IS_MACOS, IS_TAURI } from "@/shared/constants/platform";
+import { IS_TAURI } from "@/shared/constants/platform";
 import { getPlatform } from "@/shared/platform";
 
 const BAR_H = "h-[30px]";
 
+/** Windows and Linux only: on macOS the panes' headers are the title bar. */
 export function TitleBar() {
   const initialized = useRef(false);
 
-  // On Windows/Linux, remove native decorations at startup.
-  // macOS uses titleBarStyle "Overlay" from tauri.conf.json instead.
   useEffect(() => {
-    if (initialized.current || !IS_TAURI || IS_MACOS) return;
+    if (initialized.current || !IS_TAURI) return;
     initialized.current = true;
     void getPlatform().setWindowDecorations(false);
   }, []);
@@ -28,11 +27,9 @@ export function TitleBar() {
       className={`flex ${BAR_H} shrink-0 items-center border-b border-titlebar-border bg-titlebar`}
       data-tauri-drag-region
     >
-      {IS_MACOS && <div className="w-[70px] shrink-0" data-tauri-drag-region />}
-
       <div className="flex-1" data-tauri-drag-region />
 
-      {!IS_MACOS && IS_TAURI && (
+      {IS_TAURI && (
         <div className="flex items-center">
           <button
             aria-label="Minimize"

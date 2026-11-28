@@ -1,3 +1,4 @@
+import { shouldOverlayPageList } from "@pikos/core";
 import { Calendar, FileText, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -7,7 +8,9 @@ import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { useUI } from "@/shared/context/UIContext";
 
+import { useLayoutMode } from "../breakpoints";
 import { useLeftNavToggle } from "../hooks/useLeftNavToggle";
+import { useWindowButtonsOverlay, WINDOW_BUTTONS_INSET } from "../hooks/useWindowButtonsOverlay";
 
 interface RightPanelHeaderProps {
   children?: ReactNode;
@@ -16,9 +19,19 @@ interface RightPanelHeaderProps {
 export function RightPanelHeader({ children }: RightPanelHeaderProps) {
   const ui = useUI();
   const leftNav = useLeftNavToggle();
+  const windowButtonsOverlay = useWindowButtonsOverlay();
+  const pageListOverlay = shouldOverlayPageList(useLayoutMode());
+  const isLeftmostPane = ui.sidebarCollapsed || ui.focusZen || pageListOverlay;
+  const clearsWindowButtons = windowButtonsOverlay && isLeftmostPane;
 
   return (
-    <div className="flex h-[calc(3rem*var(--ui-text-scale,1))] shrink-0 items-center gap-2 border-border pr-3 pl-2">
+    <div
+      className={cn(
+        "flex h-[calc(3rem*var(--ui-text-scale,1))] shrink-0 items-center gap-2 border-border pr-3 pl-2",
+        clearsWindowButtons && WINDOW_BUTTONS_INSET
+      )}
+      data-tauri-drag-region={windowButtonsOverlay || undefined}
+    >
       <TooltipIconButton
         className="text-text-tertiary/50"
         icon={leftNav.isOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
@@ -27,7 +40,12 @@ export function RightPanelHeader({ children }: RightPanelHeaderProps) {
         shortcut="mod+\"
       />
 
-      <div className="flex min-w-0 flex-1 items-center gap-1">{children}</div>
+      <div
+        className="flex min-w-0 flex-1 items-center gap-1"
+        data-tauri-drag-region={windowButtonsOverlay || undefined}
+      >
+        {children}
+      </div>
 
       <div className="flex items-center gap-0.5 rounded-md border border-border/50 bg-background">
         <Tooltip>

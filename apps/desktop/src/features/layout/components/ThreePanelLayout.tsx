@@ -9,6 +9,7 @@ import { shouldHideSidebar, shouldOverlayPageList } from "@pikos/core";
 import { AnimatePresence, motion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
+import { IS_MACOS } from "@/shared/constants/platform";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
@@ -122,7 +123,7 @@ export function ThreePanelLayout() {
         }}
         role="main"
       >
-        {!isFullscreen && <TitleBar />}
+        {!isFullscreen && !IS_MACOS && <TitleBar />}
         <div className="relative flex min-h-0 flex-1">
           <motion.div
             animate={{ opacity: leftHidden || hideSidebar ? 0 : 1 }}

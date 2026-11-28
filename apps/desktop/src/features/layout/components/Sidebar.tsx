@@ -3,6 +3,8 @@ import { Settings } from "lucide-react";
 import { FolderList } from "@/features/folders";
 import { useUI } from "@/shared/context/UIContext";
 
+import { useWindowButtonsOverlay } from "../hooks/useWindowButtonsOverlay";
+
 interface SidebarProps {
   width: number;
   onResizeStart: (e: React.MouseEvent) => void;
@@ -10,6 +12,7 @@ interface SidebarProps {
 
 export function Sidebar({ onResizeStart, width }: SidebarProps) {
   const { setSettingsOpen } = useUI();
+  const windowButtonsOverlay = useWindowButtonsOverlay();
 
   return (
     <nav
@@ -17,6 +20,8 @@ export function Sidebar({ onResizeStart, width }: SidebarProps) {
       className="group relative flex h-full shrink-0 flex-col overflow-hidden border-r border-border-secondary bg-surface-tertiary"
       style={{ width }}
     >
+      {windowButtonsOverlay && <div className="h-12 shrink-0" data-tauri-drag-region />}
+
       <div className="min-h-0 flex-1">
         <FolderList />
       </div>
