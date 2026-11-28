@@ -19,7 +19,7 @@ appTest(
       (window as unknown as Record<string, unknown>)["__PIKOS_TEST_VAULT__"] = vault;
     }, VAULT);
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Data" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
 
@@ -55,7 +55,7 @@ async function importVault(app: Page, files: VaultFile[]) {
     { files, path: "/tmp/pikos-e2e-vault" }
   );
   await app.getByRole("button", { name: "Open settings" }).click();
-  await app.getByRole("button", { exact: true, name: "Data" }).click();
+  await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select folder/ }).click();
   await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
 }
@@ -65,7 +65,7 @@ async function importCsv(app: Page, csv: string) {
     (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = text;
   }, csv);
   await app.getByRole("button", { name: "Open settings" }).click();
-  await app.getByRole("button", { exact: true, name: "Data" }).click();
+  await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select file/ }).click();
   await expect(app.getByRole("heading", { name: "Map CSV Columns" })).toBeVisible();
 }
@@ -329,7 +329,7 @@ appTest(
       await importVault(app, [{ content: "Hello.", path: "Note.md" }]);
       await commitImport(app, 1);
       await app.getByRole("button", { name: "Open settings" }).click();
-      await app.getByRole("button", { exact: true, name: "Data" }).click();
+      await app.getByRole("button", { exact: true, name: "Your data" }).click();
       await expect(snapshot).toBeVisible();
     });
   }
@@ -351,7 +351,7 @@ appTest(
 
     await appTest.step("IMP-08 Undo import takes every imported page", async () => {
       await app.getByRole("button", { name: "Open settings" }).click();
-      await app.getByRole("button", { exact: true, name: "Data" }).click();
+      await app.getByRole("button", { exact: true, name: "Your data" }).click();
       await app.getByRole("button", { name: "Undo import" }).click();
       await app.keyboard.press("Escape");
       await expect(folderRow(app, "Batch")).toHaveCount(0);

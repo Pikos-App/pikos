@@ -1,4 +1,4 @@
-import { Bug, Check, Copy, FileText } from "lucide-react";
+import { Bug, Check, Copy, ExternalLink, FileText } from "lucide-react";
 import { useState } from "react";
 
 import { IS_MACOS } from "@/shared/constants/platform";
@@ -20,7 +20,7 @@ export function GeneralSettingsFeedback() {
 
         <div className="flex items-center justify-between border-t border-border py-3">
           <div>
-            <p className="text-sm font-medium">Report a bug…</p>
+            <p className="text-sm font-medium">Report a bug</p>
             <p className="text-xs text-muted-foreground">
               Opens pikos.app with your version info pre-filled.
             </p>
@@ -50,6 +50,23 @@ export function GeneralSettingsFeedback() {
             onClick={() => void handleOpenLogFile()}
           >
             <FileText className="h-3.5 w-3.5" />
+            Open
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-border py-3">
+          <div>
+            <p className="text-sm font-medium">Privacy</p>
+            <p className="text-xs text-muted-foreground">
+              What Pikos stores, and that none of it leaves your device.
+            </p>
+          </div>
+          <button
+            aria-label="Open the privacy page"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent"
+            onClick={() => void getPlatform().openExternal("https://pikos.app/privacy")}
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
             Open
           </button>
         </div>

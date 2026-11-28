@@ -44,7 +44,7 @@ appTest("markdown import: folder pick → preview → commit", async ({ app }) =
   );
 
   await app.getByRole("button", { name: "Open settings" }).click();
-  await app.getByRole("button", { exact: true, name: "Data" }).click();
+  await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await expect(app.getByRole("heading", { name: "Import" })).toBeVisible();
 
   await app.getByRole("button", { name: /Select folder/ }).click();
@@ -64,7 +64,7 @@ appTest("markdown import: folder pick → preview → commit", async ({ app }) =
     timeout: 5_000,
   });
   await app.keyboard.press("Escape");
-  await expect(app.getByRole("button", { exact: true, name: "Data" })).not.toBeVisible({
+  await expect(app.getByRole("button", { exact: true, name: "Your data" })).not.toBeVisible({
     timeout: 5_000,
   });
 
@@ -99,7 +99,7 @@ appTest(
     );
 
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Data" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
 
     await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
@@ -131,7 +131,7 @@ appTest(
     );
 
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Data" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
 
     await expect(app.getByText(/No \.md files found/)).toBeVisible();
@@ -156,7 +156,7 @@ appTest(
     );
 
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Data" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
 
@@ -205,7 +205,7 @@ appTest(
     );
 
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Data" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
 
@@ -240,7 +240,7 @@ appTest(
     );
 
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Data" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
     await app.getByRole("button", { name: /Import 1 page/ }).click();
@@ -276,7 +276,7 @@ appTest(
     }, TICKTICK_CSV);
 
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Data" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select file/ }).click();
 
     await expect(app.getByRole("heading", { name: "Map CSV Columns" })).toBeVisible();
@@ -321,7 +321,7 @@ appTest(
     }, TICKTICK_CSV);
 
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Data" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select file/ }).click();
     await expect(app.getByRole("heading", { name: "Map CSV Columns" })).toBeVisible();
 

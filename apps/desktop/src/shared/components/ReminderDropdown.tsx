@@ -18,12 +18,13 @@ import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import type { ReminderLeadTime } from "@/shared/context/AppSettingsContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 
-const LEAD_TIME_OPTIONS: { id: ReminderLeadTime; label: string }[] = [
-  { id: 0, label: "At time of event" },
-  { id: 5, label: "5 min before" },
-  { id: 10, label: "10 min before" },
-  { id: 15, label: "15 min before" },
-  { id: 30, label: "30 min before" },
+/** Spelled out, as the phone writes them; Settings' default reminder offers the same list. */
+export const LEAD_TIME_OPTIONS: { id: ReminderLeadTime; label: string }[] = [
+  { id: 0, label: "At the time" },
+  { id: 5, label: "5 minutes before" },
+  { id: 10, label: "10 minutes before" },
+  { id: 15, label: "15 minutes before" },
+  { id: 30, label: "30 minutes before" },
   { id: 60, label: "1 hour before" },
   { id: 120, label: "2 hours before" },
   { id: 1440, label: "1 day before" },

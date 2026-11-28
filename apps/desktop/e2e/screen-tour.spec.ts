@@ -623,9 +623,9 @@ test("6 Settings @tour", async ({ page }) => {
       await openSection("General");
       await settings.getByRole("button", { name: /Inbox$/ }).click();
     });
-    await t.capture(4, "Notifications", () => openSection("Notifications"));
+    await t.capture(4, "Notifications", () => openSection("Reminders"));
     await further(5, "Notifications, further down");
-    await t.capture(6, "Calendar sync", () => openSection("Calendar sync"));
+    await t.capture(6, "Calendar sync", () => openSection("Calendar accounts"));
     await t.capture(7, "Add a calendar account", () =>
       settings.getByRole("button", { name: "Add account" }).click()
     );
@@ -636,7 +636,7 @@ test("6 Settings @tour", async ({ page }) => {
         .click()
     );
     await t.capture(9, "A connected account", async () => {
-      await openSection("Calendar sync");
+      await openSection("Calendar accounts");
       await settings.getByRole("button", { name: "Add account" }).click();
       await page
         .getByRole("dialog")
@@ -650,7 +650,7 @@ test("6 Settings @tour", async ({ page }) => {
       () => settings.getByRole("button", { name: /^Account actions for/ }).click(),
       { rows: ["F115", "F116", "F117", "F118"] }
     );
-    await t.capture(11, "Data", () => openSection("Data"));
+    await t.capture(11, "Data", () => openSection("Your data"));
     await further(12, "Data, further down");
     await t.capture(13, "Delete all data", async () => {
       await settings.getByRole("button", { exact: true, name: "Delete" }).click();
@@ -885,7 +885,7 @@ test("10 A calendar's pages @tour", async ({ page }) => {
       async () => {
         await t.launch(TODAY, origin);
         await page.keyboard.press(`${MODIFIER}+,`);
-        await page.getByRole("button", { exact: true, name: "Calendar sync" }).click();
+        await page.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
         await page.waitForTimeout(500);
       },
       { rows: ["F75"] }

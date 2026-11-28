@@ -71,7 +71,7 @@ struct CaldavAccountSheet: View {
                     }
 
                     Section {
-                        SecureField("Password", text: $password)
+                        SecureField("App password", text: $password)
                             .textContentType(.password)
                             .focused($focus, equals: .password)
                             .submitLabel(mode.isReconnect ? .done : .next)

@@ -65,7 +65,7 @@ async function upstream(app: Page, command: string, args: Record<string, unknown
 
 async function openSyncPanel(app: Page) {
   await app.getByRole("button", { name: "Open settings" }).click();
-  await app.getByRole("button", { exact: true, name: "Calendar sync" }).click();
+  await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
 }
 
 async function dragBy(app: Page, from: { x: number; y: number }, dx: number, dy: number) {
@@ -184,7 +184,7 @@ appTest(
         await expect(app.getByRole("button", { name: "Priority: High" })).toBeVisible();
 
         await app.getByRole("button", { name: "Page reminders" }).click();
-        const lead = app.getByRole("menu").getByRole("menuitemcheckbox", { name: "30 min before" });
+        const lead = app.getByRole("menu").getByRole("menuitemcheckbox", { name: "30 minutes before" });
         await lead.click();
         await expect(lead).toBeChecked();
         await app.keyboard.press("Escape");

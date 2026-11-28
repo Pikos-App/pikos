@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { LEAD_TIME_OPTIONS } from "@/shared/components/ReminderDropdown";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
-import type { ReminderLeadTime } from "@/shared/context/AppSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { createLogger } from "@/shared/logger";
@@ -15,17 +15,6 @@ import { NotificationHistory } from "./NotificationHistory";
 import { SettingPicker } from "./SettingPicker";
 
 const log = createLogger("NotificationSettings");
-
-const LEAD_TIME_OPTIONS: { id: ReminderLeadTime; label: string }[] = [
-  { id: 0, label: "At time of event" },
-  { id: 5, label: "5 min before" },
-  { id: 10, label: "10 min before" },
-  { id: 15, label: "15 min before" },
-  { id: 30, label: "30 min before" },
-  { id: 60, label: "1 hour before" },
-  { id: 120, label: "2 hours before" },
-  { id: 1440, label: "1 day before" },
-];
 
 /** Enough to cover the log's 30-day retention for a normal week of reminders
  *  without turning the settings panel into an unbounded list. */
@@ -154,7 +143,7 @@ export function NotificationSettings() {
   return (
     <div className="max-w-settings">
       <section className="mb-8">
-        <h2 className="mb-1 text-base font-semibold">Notifications</h2>
+        <h2 className="mb-1 text-base font-semibold">Reminders</h2>
         <p className="mb-4 text-sm text-muted-foreground">
           Desktop reminders for scheduled pages. Notifications are fully local. Nothing leaves your
           device.

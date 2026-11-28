@@ -53,7 +53,7 @@ struct SettingsScreen: View {
                             LabeledContent {
                                 Text(calendarSummary)
                             } label: {
-                                Label("Calendars", systemImage: "calendar.badge.plus")
+                                Label("Calendar accounts", systemImage: "calendar.badge.plus")
                             }
                         }
                         NavigationLink {

@@ -22,9 +22,10 @@ appTest("every settings panel opens without an error", { tag: ["@SET-01"] }, asy
 
   const panels: [string, string][] = [
     ["General", "About"],
-    ["Notifications", "Notifications"],
-    ["Calendar sync", "Calendar sync"],
-    ["Data", "Your workspace"],
+    ["Calendar", "Calendar"],
+    ["Reminders", "Reminders"],
+    ["Calendar accounts", "Calendar accounts"],
+    ["Your data", "Your workspace"],
     ["Shortcuts", "Keyboard shortcuts"],
   ];
   for (const [tab, heading] of panels) {
@@ -143,7 +144,7 @@ appTest(
     await appTest.step("SET-02 interface text size and density apply", async () => {
       await pickIn(app, "Interface text size", "130%");
       await expect.poll(measure.textScale).toBe("1.3");
-      await chooseIn(app, "Interface density", "Spacious");
+      await chooseIn(app, "List density", "Spacious");
     });
 
     await appTest.step("SET-02 editor text size and line width apply", async () => {
@@ -154,10 +155,12 @@ appTest(
     await appTest.step(
       "SET-02 calendar text size, density, days and week start apply",
       async () => {
+        await settingsOf(app).getByRole("button", { exact: true, name: "Calendar" }).click();
         await pickIn(app, "Calendar text size", "16");
-        await chooseIn(app, "Calendar density", "5");
+        await pickIn(app, "Calendar density", "Roomy");
         await chooseIn(app, "Calendar days shown", "3");
         await chooseIn(app, "Week starts on", "Sunday");
+        await settingsOf(app).getByRole("button", { exact: true, name: "General" }).click();
       }
     );
 
@@ -222,6 +225,7 @@ appTest(
       await expect(
         settingsOf(app).getByRole("button", { name: "Default folder for new pages: Errands" })
       ).toBeVisible();
+      await settingsOf(app).getByRole("button", { exact: true, name: "Calendar" }).click();
       const weekStart = settingsOf(app).getByRole("group", { name: "Week starts on" });
       await expect(weekStart.getByRole("button", { name: "Sunday" })).toHaveAttribute(
         "aria-pressed",
@@ -347,7 +351,7 @@ appTest(
     const card = (name: string) => settingsOf(app).getByRole("group", { exact: true, name });
 
     await appTest.step("SET-11 an empty workspace lights nothing", async () => {
-      await openSettings(app, "Data");
+      await openSettings(app, "Your data");
       for (const feature of [
         "Notes",
         "Tasks",
@@ -376,7 +380,7 @@ appTest(
     await appTest.step(
       "SET-11 the figures read right, counting pages not schedule rows",
       async () => {
-        await openSettings(app, "Data");
+        await openSettings(app, "Your data");
         await expect(card("Pages")).toContainText("3");
         await expect(card("Words")).toContainText("3");
         await expect(card("Completed")).toContainText("1");
@@ -415,7 +419,7 @@ appTest(
     await session(0, 25);
     await session(21, 50);
 
-    await openSettings(app, "Data");
+    await openSettings(app, "Your data");
     const bars = settingsOf(app).locator('[title$="m"]');
     await expect(bars).toHaveCount(12);
     const titles = await bars.evaluateAll((els) => els.map((el) => el.getAttribute("title")));

@@ -22,7 +22,7 @@ async function openSyncPanel(app: Page) {
   await app.getByRole("button", { name: "Open settings" }).click();
   // Settings reopens on the tab it was last left on, and Developer's "Seed Mock
   // calendar sync" also matches loosely — the nav item is the exact name.
-  await app.getByRole("button", { exact: true, name: "Calendar sync" }).click();
+  await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
 }
 
 /** Connect a mock CalDAV account, leaving the Sync panel open on its card. The
@@ -1088,7 +1088,7 @@ appTest("no folder picker offers a synced calendar's folder", async ({ app }) =>
       };
     });
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Data" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await app.getByRole("button", { name: /Import 1 page/ }).click();
     await expect(app.getByRole("heading", { name: "Import Preview" })).toHaveCount(0);

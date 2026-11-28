@@ -56,14 +56,28 @@ async function drag(app: Page, from: { x: number; y: number }, to: { x: number; 
 
 async function choose(app: Page, setting: string, option: string) {
   await app.getByRole("button", { name: "Open settings" }).click();
-  const choice = app
-    .getByRole("region", { name: "Settings" })
+  const settings = app.getByRole("region", { name: "Settings" });
+  await settings.getByRole("button", { exact: true, name: "Calendar" }).click();
+  const choice = settings
     .getByRole("group", { name: setting })
     .getByRole("button", { exact: true, name: option });
   await choice.click();
   await expect(choice).toHaveAttribute("aria-pressed", "true");
   await app.keyboard.press("Escape");
   await expect(app.getByRole("region", { name: "Settings" })).not.toBeVisible();
+}
+
+async function pickDensity(app: Page, option: string) {
+  await app.getByRole("button", { name: "Open settings" }).click();
+  const settings = app.getByRole("region", { name: "Settings" });
+  await settings.getByRole("button", { exact: true, name: "Calendar" }).click();
+  await settings.getByRole("button", { name: /^Calendar density:/ }).click();
+  await app.getByRole("button", { exact: true, name: option }).click();
+  await expect(
+    settings.getByRole("button", { name: `Calendar density: ${option}` })
+  ).toBeVisible();
+  await app.keyboard.press("Escape");
+  await expect(settings).not.toBeVisible();
 }
 
 /** "All-day events, Monday October 5" → "October 5". The year isn't shown, and
@@ -612,10 +626,10 @@ appTest("calendar density scales the hour rows", { tag: ["@CAL-18"] }, async ({ 
   const hourPitch = async () => (await hourLineY(app, 10)) - (await hourLineY(app, 9));
   const pitches: number[] = [];
 
-  const steps = ["1", "2", "3", "4", "5", "6"];
+  const steps = ["Tight", "Compact", "Snug", "Normal", "Roomy", "Spacious"];
   for (const step of steps) {
     await appTest.step(`CAL-18 step ${step} sets its own hour height`, async () => {
-      await choose(app, "Calendar density", step);
+      await pickDensity(app, step);
       await openCalendarMode(app);
       pitches.push(await hourPitch());
     });
@@ -640,6 +654,7 @@ appTest(
   async ({ app }) => {
     await quickAdd(app, "Planning today at 10am for 2h");
     await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Calendar" }).click();
     await app.getByRole("button", { name: /^Calendar text size:/ }).click();
     await app.getByRole("button", { exact: true, name: "28" }).click();
     await expect(app.getByRole("button", { name: "Calendar text size: 28" })).toBeVisible();
@@ -892,6 +907,7 @@ appTest(
 
 async function setCalendarTextSize(app: Page, size: number) {
   await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Calendar" }).click();
   await app.getByRole("button", { name: /^Calendar text size:/ }).click();
   await app.getByRole("button", { exact: true, name: String(size) }).click();
   await expect(app.getByRole("button", { name: `Calendar text size: ${size}` })).toBeVisible();
@@ -977,7 +993,7 @@ appTest(
   { tag: ["@CAL-23"] },
   async ({ app }) => {
     await app.setViewportSize({ height: 480, width: 1280 });
-    await choose(app, "Calendar density", "1");
+    await pickDensity(app, "Tight");
     await quickAdd(app, "Coffee today 9am for 15m");
     await quickAdd(app, "Sync today 9:15am for 30m");
     await openCalendarMode(app);
@@ -1017,13 +1033,11 @@ appTest(
   async ({ app }) => {
     await app.setViewportSize({ height: 480, width: 1280 });
     const hourPitch = async () => (await hourLineY(app, 10)) - (await hourLineY(app, 9));
-    const density = app
-      .getByRole("region", { name: "Settings" })
-      .getByRole("group", { name: "Calendar density" });
+    const settings = app.getByRole("region", { name: "Settings" });
 
     for (const [preset, height, step] of [
-      ["compact", 40, "2"],
-      ["spacious", 88, "6"],
+      ["compact", 40, "Compact"],
+      ["spacious", 88, "Spacious"],
     ] as const) {
       await appTest.step(
         `CAL-24 ${preset} keeps ${height}px an hour and reads as step ${step}`,
@@ -1035,10 +1049,10 @@ appTest(
           await openCalendarMode(app);
           await expect.poll(async () => Math.round(await hourPitch())).toBe(height);
           await app.getByRole("button", { name: "Open settings" }).click();
-          await expect(density.getByRole("button", { exact: true, name: step })).toHaveAttribute(
-            "aria-pressed",
-            "true"
-          );
+          await settings.getByRole("button", { exact: true, name: "Calendar" }).click();
+          await expect(
+            settings.getByRole("button", { name: `Calendar density: ${step}` })
+          ).toBeVisible();
           await app.keyboard.press("Escape");
         }
       );
@@ -1071,7 +1085,7 @@ appTest(
     });
     await app.reload();
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Calendar sync" }).click();
+    await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
     await app.getByRole("switch", { name: "Sync Family" }).click();
     await expect(app.getByRole("switch", { name: "Sync Family" })).toBeChecked();
     await app.keyboard.press("Escape");
@@ -1123,7 +1137,7 @@ appTest(
       await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
     }
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Calendar sync" }).click();
+    await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
     await app.getByRole("switch", { name: "Sync Family" }).click();
     await app
       .getByRole("alertdialog", { name: "Turn Family off?" })

@@ -12,10 +12,10 @@ appTest("settings opens and each tab renders @smoke", async ({ app }) => {
   await expect(app.getByRole("heading", { name: "About" })).toBeVisible();
   await expect(app.getByRole("heading", { name: "Preferences" })).toBeVisible();
 
-  await app.getByRole("button", { name: "Notifications" }).click();
-  await expect(app.getByRole("heading", { exact: true, name: "Notifications" })).toBeVisible();
+  await app.getByRole("button", { name: "Reminders" }).click();
+  await expect(app.getByRole("heading", { exact: true, name: "Reminders" })).toBeVisible();
 
-  await app.getByRole("button", { exact: true, name: "Data" }).click();
+  await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await expect(app.getByRole("heading", { name: "Your workspace" })).toBeVisible();
   await expect(app.getByRole("heading", { name: "Import" })).toBeVisible();
   await expect(app.getByRole("heading", { name: "Export" })).toBeVisible();
@@ -52,7 +52,7 @@ appTest(
     await app.getByRole("button", { name: "Open settings" }).click();
     await expect(app.getByRole("heading", { name: "About" })).toBeVisible();
 
-    await app.getByRole("button", { exact: true, name: "Data" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
 
     const trigger = app.getByRole("button", { exact: true, name: "Delete" });
     await trigger.scrollIntoViewIfNeeded();
@@ -84,7 +84,7 @@ appTest("Data tab reads the workspace as it is on open", async ({ app }) => {
   await quickAdd(app, "Stand-up every monday at 9am");
 
   await app.getByRole("button", { name: "Open settings" }).click();
-  await app.getByRole("button", { exact: true, name: "Data" }).click();
+  await app.getByRole("button", { exact: true, name: "Your data" }).click();
 
   await expect(app.getByLabel("Recurring: in use")).toBeVisible();
 });

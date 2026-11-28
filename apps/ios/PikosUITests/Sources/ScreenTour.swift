@@ -324,9 +324,9 @@ final class ScreenTour: PikosUITestCase {
         }
 
         relaunch(["PIKOS_DEMO_SETTINGS": "1"])
-        if tap(buttonStarting("Calendars"), "calendars") {
+        if tap(buttonStarting("Calendar accounts"), "calendars") {
             settle(1)
-            shot(section, 13, "Calendars")
+            shot(section, 13, "Calendar accounts")
             if tap(button("Add CalDAV account"), "add account") {
                 shot(section, 14, "Add a CalDAV account")
             }

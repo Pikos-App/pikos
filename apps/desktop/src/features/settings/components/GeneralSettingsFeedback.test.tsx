@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe("GeneralSettingsFeedback", () => {
-  // qa: SET-10:3
+  // qa: SET-10:4
   it("copies the feedback address and says so", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
@@ -25,7 +25,7 @@ describe("GeneralSettingsFeedback", () => {
     expect(writeText).toHaveBeenCalledWith("hello@pikos.app");
   });
 
-  // qa: SET-10:3
+  // qa: SET-10:4
   it("reports a bug on the bug page with the OS and version filled in", () => {
     vi.stubGlobal("__APP_VERSION__", "9.9.9");
     const platform = new NoopPlatformAdapter();
@@ -39,5 +39,19 @@ describe("GeneralSettingsFeedback", () => {
     expect(url.origin + url.pathname).toBe("https://pikos.app/bugs");
     expect(url.searchParams.get("os")).toMatch(/^(macOS|Linux)$/);
     expect(url.searchParams.get("version")).toBe("9.9.9");
+  });
+
+  // qa: SET-10:4
+  it("opens the privacy page, as the phone's About does", () => {
+    const platform = new NoopPlatformAdapter();
+    setPlatform(platform);
+    render(<GeneralSettingsFeedback />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Open the privacy page" }));
+
+    expect(platform.calls).toContainEqual({
+      args: ["https://pikos.app/privacy"],
+      method: "openExternal",
+    });
   });
 });

@@ -28,7 +28,7 @@ struct NewPagesSettings: View {
     /// sentence that looks like the preference silently reset itself, which is
     /// the one reading that would send somebody looking for a bug.
     private var defaultFolderFooter: String {
-        let base = String(localized: "Where a new page lands when you create one from a widget or a link.")
+        let base = String(localized: "Where a new page goes when you make it outside a folder or the Inbox, such as from Today.")
         guard let id = settings.defaultFolderID,
             !store.fileableFolders.contains(where: { $0.id == id })
         else { return base }

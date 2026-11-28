@@ -101,8 +101,8 @@ appTest(
 
     await appTest.step("EXP-14 the whole workspace writes the link by the new title", async () => {
       await app.getByRole("button", { name: "Open settings" }).click();
-      await app.getByRole("button", { exact: true, name: "Data" }).click();
-      await app.getByRole("button", { exact: true, name: "Export as Markdown" }).click();
+      await app.getByRole("button", { exact: true, name: "Your data" }).click();
+      await app.getByRole("button", { exact: true, name: "Markdown" }).click();
       await expect(app.getByText("Saved to Downloads")).toBeVisible();
       const [folder] = readdirSync(downloads).filter((name) => name.startsWith("pikos-markdown-"));
       const tree = join(downloads, folder!);

@@ -3,11 +3,11 @@ import XCTest
 final class SettingsTests: PikosUITestCase {
     // qa: CLOUD-124:2
     func testABuildWithoutAContainerShowsNoICloudSection() {
-        app.buttons["Settings"].firstMatch.tap()
+        openSettings()
         let form = app.collectionViews.firstMatch
         XCTAssertTrue(form.waitForExistence(timeout: Self.timeout), "Settings is open")
-        let calendars = app.staticTexts["Calendars"]
-        let yourData = app.staticTexts["On this device"]
+        let calendars = app.staticTexts["Calendar accounts"]
+        let yourData = app.staticTexts["Your data"]
         for _ in 0..<6 where !(calendars.exists && yourData.exists) { form.swipeUp() }
 
         XCTAssertTrue(calendars.exists && yourData.exists, "the sections either side of iCloud's are on screen")
@@ -18,10 +18,14 @@ final class SettingsTests: PikosUITestCase {
     func testBackingUpToFilesSaysWhenAndLeavesTodaysFolderInTheAppsDocuments() throws {
         let backups = try appDocuments().appendingPathComponent("Backups", isDirectory: true)
         try? FileManager.default.removeItem(at: backups)
-        app.buttons["Settings"].firstMatch.tap()
+        openSettings()
         let form = app.collectionViews.firstMatch
         XCTAssertTrue(form.waitForExistence(timeout: Self.timeout), "Settings is open")
+        let yourData = app.collectionViews.buttons["Your data"].firstMatch
+        XCTAssertTrue(yourData.waitForExistence(timeout: Self.timeout), "Settings lists Your data")
+        yourData.tap()
         let backUp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back up to Files'")).firstMatch
+        XCTAssertTrue(backUp.waitForExistence(timeout: Self.timeout), "Your data is open")
         for _ in 0..<6 where !backUp.isHittable { form.swipeUp() }
         XCTAssertTrue(backUp.label.contains("Never backed up"), backUp.label)
 
@@ -37,6 +41,38 @@ final class SettingsTests: PikosUITestCase {
         let today = try XCTUnwrap(folders.first { $0.hasPrefix(day.string(from: Date())) }, "a folder named for today")
         let database = backups.appendingPathComponent(today).appendingPathComponent("pikos.sqlite")
         XCTAssertTrue(FileManager.default.fileExists(atPath: database.path), "holding the workspace")
+    }
+
+    // qa: IOS-99
+    func testDeleteAllDataWaitsForTheTypedWord() {
+        openSettings()
+        let yourData = app.collectionViews.buttons["Your data"].firstMatch
+        XCTAssertTrue(yourData.waitForExistence(timeout: Self.timeout), "Settings is open")
+        yourData.tap()
+        let deleteAll = app.collectionViews.buttons["Delete all data"].firstMatch
+        XCTAssertTrue(deleteAll.waitForExistence(timeout: Self.timeout), "Your data is open")
+        for _ in 0..<6 where !deleteAll.isHittable { app.collectionViews.firstMatch.swipeUp() }
+
+        deleteAll.tap()
+
+        let alert = app.alerts["Delete everything on this device?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout), "the guard asks")
+        let confirm = alert.buttons["Delete all data"]
+        XCTAssertFalse(confirm.isEnabled, "nothing typed, nothing deleted")
+        let word = alert.textFields.firstMatch
+        word.tap()
+        word.typeText("Delete ")
+        XCTAssertTrue(confirm.isEnabled, "the word, in any case and with a trailing space")
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(deleteAll.waitForExistence(timeout: Self.timeout), "cancel keeps everything")
+    }
+
+    /// From the menu drawer, where Settings lives.
+    private func openSettings() {
+        let menu = app.buttons["Switch view"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "the list is up")
+        menu.tap()
+        app.buttons["Settings"].firstMatch.tap()
     }
 
     /// The app's own Documents, where backups go rather than the workspace directory a test hands

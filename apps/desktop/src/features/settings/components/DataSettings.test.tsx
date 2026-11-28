@@ -56,14 +56,14 @@ describe("DataSettings export", () => {
   // qa: EXP-08:5
   it("leaves the calendar toggle out until a calendar is synced", async () => {
     renderDataSettings();
-    expect(await screen.findByRole("button", { name: "Export as CSV" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "CSV" })).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: /Include synced calendar events/ })).toBeNull();
   });
 
   // qa: EXP-08:5
   it("exports without the synced calendar's events by default", async () => {
     renderDataSettings();
-    fireEvent.click(await screen.findByRole("button", { name: "Export as CSV" }));
+    fireEvent.click(await screen.findByRole("button", { name: "CSV" }));
 
     await waitFor(() =>
       expect(exportWorkspace).toHaveBeenCalledWith("csv", { includeSynced: false })
@@ -72,7 +72,7 @@ describe("DataSettings export", () => {
 
   it("exports the calendar without the synced events by default", async () => {
     renderDataSettings();
-    fireEvent.click(await screen.findByRole("button", { name: "Export as Calendar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Calendar (.ics)" }));
 
     await waitFor(() =>
       expect(exportWorkspace).toHaveBeenCalledWith("ics", { includeSynced: false })
@@ -85,9 +85,9 @@ describe("DataSettings export", () => {
     await connectAndEnableCalendar();
 
     fireEvent.click(await screen.findByLabelText("Include synced calendar events"));
-    fireEvent.click(screen.getByRole("button", { name: "Export as CSV" }));
-    fireEvent.click(screen.getByRole("button", { name: "Export as Markdown" }));
-    fireEvent.click(screen.getByRole("button", { name: "Export as Calendar" }));
+    fireEvent.click(screen.getByRole("button", { name: "CSV" }));
+    fireEvent.click(screen.getByRole("button", { name: "Markdown" }));
+    fireEvent.click(screen.getByRole("button", { name: "Calendar (.ics)" }));
 
     await waitFor(() => {
       expect(exportWorkspace).toHaveBeenCalledWith("csv", { includeSynced: true });
@@ -105,11 +105,12 @@ describe("DataSettings export rows", () => {
     renderDataSettings();
 
     for (const [label, path] of [
-      ["Export as SQLite", "/mock/pikos-backup.sqlite"],
-      ["Export as CSV", "/mock/pikos-export.csv"],
+      ["Back up", "/mock/pikos-backup.sqlite"],
+      ["CSV", "/mock/pikos-export.csv"],
     ] as const) {
-      fireEvent.click(await screen.findByRole("button", { name: label }));
-      const row = (await screen.findByText(label)).parentElement!.parentElement!;
+      const button = await screen.findByRole("button", { name: label });
+      fireEvent.click(button);
+      const row = button.parentElement!.parentElement!;
       expect(await within(row).findByText("Saved to Downloads")).toBeInTheDocument();
       fireEvent.click(within(row).getByRole("button", { name: "Show in Finder" }));
       expect(platform.calls).toContainEqual({ args: [path], method: "revealInDir" });

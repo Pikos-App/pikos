@@ -145,7 +145,7 @@ describe("PageBlockPopover — reminder bell", () => {
       await screen.findByRole("menuitemcheckbox", { name: /Day before at 9:00/ })
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("menuitemcheckbox", { name: /10 min before/ })
+      screen.queryByRole("menuitemcheckbox", { name: /10 minutes before/ })
     ).not.toBeInTheDocument();
   });
 
@@ -154,7 +154,7 @@ describe("PageBlockPopover — reminder bell", () => {
 
     fireEvent.pointerDown(screen.getByLabelText("Page reminders"), { button: 0, ctrlKey: false });
     expect(
-      await screen.findByRole("menuitemcheckbox", { name: /10 min before/ })
+      await screen.findByRole("menuitemcheckbox", { name: /10 minutes before/ })
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("menuitemcheckbox", { name: /Day before at 9:00/ })

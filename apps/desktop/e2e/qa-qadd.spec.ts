@@ -185,7 +185,7 @@ appTest(
         "ask about the crown"
       );
       const menu = await openReminders(app);
-      await expect(menu.getByRole("menuitemcheckbox", { name: "30 min before" })).toHaveAttribute(
+      await expect(menu.getByRole("menuitemcheckbox", { name: "30 minutes before" })).toHaveAttribute(
         "aria-checked",
         "true"
       );

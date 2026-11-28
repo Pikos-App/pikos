@@ -1,4 +1,14 @@
-import { Bell, CalendarClock, Cloud, Code2, Database, Keyboard, Settings, X } from "lucide-react";
+import {
+  Bell,
+  Calendar,
+  CalendarClock,
+  Cloud,
+  Code2,
+  Database,
+  Keyboard,
+  Settings,
+  X,
+} from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -7,10 +17,11 @@ import type { SettingsSection } from "@/shared/context/UIContext";
 
 const NAV_ITEMS: { id: SettingsSection; label: string; icon: React.ElementType }[] = [
   { icon: Settings, id: "general", label: "General" },
-  { icon: Bell, id: "notifications", label: "Notifications" },
-  { icon: CalendarClock, id: "calendar-sync", label: "Calendar sync" },
+  { icon: Calendar, id: "calendar", label: "Calendar" },
+  { icon: Bell, id: "notifications", label: "Reminders" },
+  { icon: CalendarClock, id: "calendar-sync", label: "Calendar accounts" },
   ...(__PIKOS_ICLOUD_SYNC__ ? [{ icon: Cloud, id: "icloud" as const, label: "iCloud" }] : []),
-  { icon: Database, id: "data", label: "Data" },
+  { icon: Database, id: "data", label: "Your data" },
   { icon: Keyboard, id: "shortcuts", label: "Shortcuts" },
   ...(import.meta.env.DEV ? [{ icon: Code2, id: "developer" as const, label: "Developer" }] : []),
 ];

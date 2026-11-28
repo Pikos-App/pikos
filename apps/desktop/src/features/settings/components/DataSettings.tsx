@@ -23,6 +23,10 @@ import type { UsageStatsData } from "./UsageStats";
 
 const log = createLogger("DataSettings");
 
+/** Worded as the phone's, so the two apps warn the same way. */
+const DELETE_ALL_WARNING =
+  "Deletes every page, folder, tag, setting and calendar connection on this device for good, so back up first if you want a copy.";
+
 type ExportState =
   | { status: "idle" }
   | { status: "saving" }
@@ -211,9 +215,9 @@ export function DataSettings({
       <SettingsSection description="Download your data in different formats." title="Export">
         <div className="rounded-lg border border-border bg-card px-4">
           <ExportRow
-            description="Full database backup. Best for restoring data."
+            description="Your whole workspace as one SQLite file. Best for restoring data."
             disabled={!workspace}
-            label="Export as SQLite"
+            label="Back up"
             onExport={() =>
               void runExport(setSqliteExport, "exporting your SQLite backup", () => {
                 if (!storage) throw new Error("Workspace not ready");
@@ -225,21 +229,21 @@ export function DataSettings({
           <ExportRow
             description="Spreadsheet of all pages with metadata. Re-importable."
             disabled={!workspace}
-            label="Export as CSV"
+            label="CSV"
             onExport={() => exportAs("csv", setCsvExport, "exporting your CSV")}
             state={csvExport}
           />
           <ExportRow
             description="Markdown files with YAML frontmatter. Obsidian-compatible."
             disabled={!workspace}
-            label="Export as Markdown"
+            label="Markdown"
             onExport={() => exportAs("markdown", setMarkdownExport, "exporting your Markdown")}
             state={markdownExport}
           />
           <ExportRow
             description="Scheduled pages as an .ics file. Opens in any calendar app."
             disabled={!workspace}
-            label="Export as Calendar"
+            label="Calendar (.ics)"
             onExport={() => exportAs("ics", setIcsExport, "exporting your calendar")}
             state={icsExport}
           />
@@ -272,10 +276,7 @@ export function DataSettings({
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">Delete all data</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Permanently deletes all pages, folders, tags, and settings on this device, and
-                disconnects any calendar account you've connected. This cannot be undone.
-              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{DELETE_ALL_WARNING}</p>
             </div>
             <Button
               disabled={deleting}
@@ -295,7 +296,7 @@ export function DataSettings({
         cancelLabel="Cancel"
         confirmLabel="Delete everything"
         confirmPhrase="delete"
-        description="This will permanently delete all pages, folders, tags, and settings on this device, and disconnect any calendar account you've connected. Your data is stored locally and cannot be recovered after deletion."
+        description={DELETE_ALL_WARNING}
         onConfirm={() => void handleDeleteAll()}
         onOpenChange={setDeleteOpen}
         open={deleteOpen}

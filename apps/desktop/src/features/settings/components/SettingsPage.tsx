@@ -11,6 +11,7 @@ import { useIsFullscreen } from "@/shared/hooks/useIsFullscreen";
 import { createLogger } from "@/shared/logger";
 
 import { CalendarSyncSettings } from "./CalendarSyncSettings";
+import { CalendarViewSettings } from "./CalendarViewSettings";
 import { DataSettings } from "./DataSettings";
 import { GeneralSettings } from "./GeneralSettings";
 import { ICloudSyncSettings } from "./ICloudSyncSettings";
@@ -148,6 +149,7 @@ export function SettingsPage() {
       ) : (
         <div className="flex-1 overflow-y-auto p-8">
           {section === "general" && <GeneralSettings />}
+          {section === "calendar" && <CalendarViewSettings />}
           {section === "notifications" && <NotificationSettings />}
           {section === "calendar-sync" && <CalendarSyncSettings />}
           {__PIKOS_ICLOUD_SYNC__ && section === "icloud" && <ICloudSyncSettings />}

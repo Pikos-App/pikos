@@ -33,11 +33,11 @@ public final class ExportStore {
         public var detail: String {
             switch self {
             case .markdown:
-                return String(localized: "One file per page, in folders. Readable anywhere.")
+                return String(localized: "Markdown files with YAML frontmatter. Obsidian-compatible.")
             case .csv:
-                return String(localized: "A spreadsheet of every page. Imports back into Pikos.")
+                return String(localized: "Spreadsheet of all pages with metadata. Re-importable.")
             case .ics:
-                return String(localized: "Your scheduled pages as calendar events.")
+                return String(localized: "Scheduled pages as an .ics file. Opens in any calendar app.")
             case .backup:
                 return String(localized: "The whole workspace as one file, trash included.")
             }

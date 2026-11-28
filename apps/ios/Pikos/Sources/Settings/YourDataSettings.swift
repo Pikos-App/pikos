@@ -20,8 +20,10 @@ struct YourDataSettings: View {
     @Environment(CalendarSyncStore.self) private var sync
     @Environment(ExportStore.self) private var exports
     @Environment(DeviceSync.self) private var deviceSync
+    @Environment(SettingsStore.self) private var settings
 
     @State private var isDeleteConfirmed = false
+    @State private var typedDeleteWord = ""
     @State private var isDeleting = false
     @State private var includeSyncedInExport = false
 
@@ -140,37 +142,41 @@ struct YourDataSettings: View {
                     Text("Deleting…").foregroundStyle(.textSecondary)
                 }
             } else {
-                // On the button, not the screen: iOS shows the confirmation as a popover
-                // pointing at what it's attached to.
                 Button("Delete all data", role: .destructive) {
+                    typedDeleteWord = ""
                     isDeleteConfirmed = true
                 }
-                .confirmationDialog(
-                    "Delete everything on this device?", isPresented: $isDeleteConfirmed,
-                    titleVisibility: .visible
-                ) {
+                .alert("Delete everything on this device?", isPresented: $isDeleteConfirmed) {
+                    TextField(Self.deleteWord, text: $typedDeleteWord)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                     Button("Delete all data", role: .destructive) {
                         Task { await deleteEverything() }
                     }
+                    .disabled(!isDeleteWordTyped)
                     Button("Cancel", role: .cancel) {}
                 } message: {
                     if deviceSync.isOn {
                         Text(
-                            "Every page, folder and calendar connection. This cannot be undone. The copy in iCloud stays, and iCloud sync turns off on this device until you turn it on again."
+                            "Type \(Self.deleteWord) to confirm. The copy in iCloud stays, and iCloud sync turns off on this device until you turn it on again."
                         )
                     } else {
-                        Text("Every page, folder and calendar connection. This cannot be undone.")
+                        Text("Type \(Self.deleteWord) to confirm.")
                     }
                 }
             }
         } footer: {
-            // Said before the tap. The trash makes an ordinary delete
-            // recoverable, and somebody who has learned that will
-            // reasonably expect the same here.
             Text(
-                "Removes every page, folder and calendar connection from this device. There is no trash to recover from, so back up first if you want a copy."
+                "Deletes every page, folder, tag, setting and calendar connection on this device for good, so back up first if you want a copy."
             )
         }
+    }
+
+    /// Typed, as on the Mac, so one stray tap can't wipe the phone.
+    private static let deleteWord = "delete"
+
+    private var isDeleteWordTyped: Bool {
+        typedDeleteWord.trimmingCharacters(in: .whitespaces).lowercased() == Self.deleteWord
     }
 
     private var hasCalendars: Bool {
@@ -191,6 +197,7 @@ struct YourDataSettings: View {
         // First, so a fetch can't pour the other devices' pages back into the emptied workspace.
         await deviceSync.turnOff()
         await store.deleteAllData()
+        settings.resetAll()
         // The home screen's search must forget the titles too: a phone wiped
         // of its notes that keeps offering them from Spotlight has not been
         // wiped.

@@ -436,7 +436,7 @@ appTest(
       await app.getByRole("button", { name: "Expand sidebar" }).click();
       await app.getByRole("button", { name: "Open settings" }).click();
       const settings = app.getByRole("region", { name: "Settings" });
-      await settings.getByRole("button", { exact: true, name: "Data" }).click();
+      await settings.getByRole("button", { exact: true, name: "Your data" }).click();
       await expect(settings.getByRole("group", { name: "Focus: not used" })).toBeVisible();
     });
   }

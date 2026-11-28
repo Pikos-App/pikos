@@ -848,7 +848,7 @@ appTest(
       (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = text;
     }, csv);
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Data" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select file/ }).click();
     await app.getByRole("button", { name: "Continue" }).click();
     await app.getByRole("button", { name: /Import 1 page/ }).click();

@@ -240,7 +240,7 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
 mod tests {
     use super::*;
 
-    // qa: SET-10:3
+    // qa: SET-10:4
     #[test]
     fn report_a_bug_opens_the_bug_page_with_the_os_and_version() {
         let url = help_url(HELP_BUG).expect("Report a Bug opens a page");

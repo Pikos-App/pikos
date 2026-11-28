@@ -30,7 +30,7 @@ describe("SettingsNav", () => {
     renderNav(true);
 
     expect(screen.getByRole("button", { name: "General" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Data" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Your data" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Close settings" })).toBeEnabled();
   });
 
@@ -38,7 +38,7 @@ describe("SettingsNav", () => {
   it("offers no iCloud section in a build without iCloud sync, which the release build is", () => {
     renderNav(false);
 
-    expect(screen.getByRole("button", { name: "Calendar sync" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Calendar accounts" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "iCloud" })).not.toBeInTheDocument();
   });
 });

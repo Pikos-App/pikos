@@ -9,6 +9,12 @@ struct AboutSettings: View {
                 // saved over by this one, and when somebody hits that the
                 // first useful question is which version each device is on.
                 LabeledContent("Version", value: Self.version)
+                Link(destination: URL(string: "https://pikos.app")!) {
+                    Label("Website", systemImage: "globe")
+                }
+                Link(destination: URL(string: "https://pikos.app/release-notes")!) {
+                    Label("Release notes", systemImage: "doc.text")
+                }
                 Link(destination: URL(string: "mailto:hello@pikos.app")!) {
                     LabeledContent {
                         Text(verbatim: "hello@pikos.app").foregroundStyle(.textSecondary)
