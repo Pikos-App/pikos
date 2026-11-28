@@ -38,6 +38,8 @@ interface PageRowMenuProps {
   folders: Folder[];
   actsOn: number;
   onCloseAutoFocus: (e: Event) => void;
+  /** Finishes every open page in the selection, the menu's Complete when it acts on several. */
+  onCompleteSelection: () => void;
   onToggleStatus: () => void;
   onSendToDay: (day: SendDay) => void;
   onPriorityChange: (priority: PagePriority) => void;
@@ -59,6 +61,7 @@ export function PageRowMenu({
   folders,
   onClearDate,
   onCloseAutoFocus,
+  onCompleteSelection,
   onDelete,
   onMoveToFolder,
   onOpenPicker,
@@ -87,7 +90,13 @@ export function PageRowMenu({
 
   return (
     <ContextMenuContent onCloseAutoFocus={onCloseAutoFocus}>
-      {offers("complete") && (
+      {offers("complete") && !isOnePage && (
+        <ContextMenuItem onSelect={onCompleteSelection}>
+          <CircleCheck aria-hidden />
+          Complete
+        </ContextMenuItem>
+      )}
+      {offers("complete") && isOnePage && (
         <ContextMenuItem onSelect={onToggleStatus}>
           {isDone(page) ? <RotateCcw aria-hidden /> : <CircleCheck aria-hidden />}
           {isDone(page) ? "Reopen" : "Complete"}

@@ -4,6 +4,7 @@ import {
   buildPageListRows,
   groupTodayPages,
   groupUpcomingPages,
+  isDone,
   nowLocalISO,
   occurrenceDateOf,
   partitionToggleSelection,
@@ -327,7 +328,15 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   // Registered globally so Space works after Cmd+A whichever non-editable element holds focus; the
   // `when` gate keeps it inert outside the page-list context.
   async function toggleSelected() {
+    await flipStatuses(cached ? await selectedPages() : loadedSelection());
+  }
+
+  async function completeSelected() {
     const selected = cached ? await selectedPages() : loadedSelection();
+    await flipStatuses(selected.filter((p) => !isDone(p)));
+  }
+
+  async function flipStatuses(selected: PageSummary[]) {
     const { recurring, toComplete, toUncomplete } = partitionToggleSelection(selected, (id) =>
       recurrenceRules.some((r) => r.pageId === id)
     );
@@ -477,6 +486,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         key={page.id}
         menuActsOn={menuActsOn(page.id)}
         onClearDate={() => batchAction(page, (p) => void clearSchedule(p.id))}
+        onCompleteSelection={() => void completeSelected()}
         onDelete={() => onMenuTargets(page, (ps) => requestDeleteMany(ps, menuActsOn(page.id)))}
         onMoveToFolder={(folderId) => batchAction(page, (p) => handleMoveToFolder(p.id, folderId))}
         onPriorityChange={(priority) =>

@@ -28,6 +28,7 @@ function makePage(overrides: Partial<PageSummary> = {}): PageSummary {
 
 interface ItemHandlers {
   menuActsOn?: number;
+  onCompleteSelection?: () => void;
   onDelete?: () => void;
   onSelect?: () => void;
   onSendToDay?: (day: string) => void;
@@ -44,6 +45,7 @@ function renderItem(page: PageSummary, onRenameStart: () => void, handlers: Item
           isSelected={false}
           menuActsOn={handlers.menuActsOn ?? 1}
           onClearDate={() => {}}
+          onCompleteSelection={handlers.onCompleteSelection ?? (() => {})}
           onDelete={handlers.onDelete ?? (() => {})}
           onMoveToFolder={() => {}}
           onPriorityChange={() => {}}
@@ -244,6 +246,7 @@ describe("PageListItem menu", () => {
     fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
 
     expect(menuItems()).toEqual([
+      "Complete",
       "Today",
       "Tomorrow",
       "Priority",
@@ -251,6 +254,16 @@ describe("PageListItem menu", () => {
       "Move to folder",
       "Delete 3 pages",
     ]);
+  });
+
+  it("completes the whole selection from Complete", () => {
+    const onCompleteSelection = vi.fn();
+    renderItem(makePage({ status: "done" }), vi.fn(), { menuActsOn: 3, onCompleteSelection });
+
+    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Complete" }));
+
+    expect(onCompleteSelection).toHaveBeenCalledTimes(1);
   });
 
   it("opens the day picker beside the row from When › Pick a date…", async () => {

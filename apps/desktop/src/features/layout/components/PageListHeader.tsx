@@ -36,11 +36,12 @@ interface PageListHeaderProps {
   onOpenDialog: (dialog: "search" | "quick-add") => void;
 }
 
+/** Manual leads, as on the phone. */
 const SORT_OPTIONS: { value: SortMode; label: string; icon: React.ReactNode }[] = [
+  { icon: <GripVertical size={13} />, label: "Manual", value: "manual" },
   { icon: <CalendarDays size={13} />, label: "Date", value: "date" },
   { icon: <CaseSensitive size={13} />, label: "Title", value: "title" },
   { icon: <Flag size={13} />, label: "Priority", value: "priority" },
-  { icon: <GripVertical size={13} />, label: "Manual", value: "manual" },
 ];
 
 function viewName(activeViewId: string, folders: Folder[]): string {

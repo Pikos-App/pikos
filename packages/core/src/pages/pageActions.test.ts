@@ -51,6 +51,13 @@ describe("pageActions", () => {
     expect(offered).toEqual(["complete", "priority", "tags", "delete"]);
   });
 
+  it("completes a selection, as the phone's select bar does", () => {
+    expect(pageActions(series, 3).find((a) => a.id === "complete")).toEqual({
+      id: "complete",
+      offered: true,
+    });
+  });
+
   it("opens a picker on one page only, and on a series of your own", () => {
     const pickers = (page: typeof dated, actsOn = 1) =>
       pageActions(page, actsOn).filter((a) => ["pick-date", "tags", "repeat"].includes(a.id));

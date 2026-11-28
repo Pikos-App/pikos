@@ -523,7 +523,7 @@ appTest(
 
 appTest(
   "a page's menu puts Complete, Today and Tomorrow first, clears a date, and counts a selection",
-  { tag: ["@LIST-12:2"] },
+  { tag: ["@LIST-12:3"] },
   async ({ app }) => {
     await quickAdd(app, "dated page @tomorrow");
     await quickAdd(app, "other page");
@@ -573,8 +573,37 @@ appTest(
 );
 
 appTest(
+  "a selection's menu Complete finishes its open pages and leaves a done one done",
+  { tag: ["@LIST-12:3"] },
+  async ({ app }) => {
+    await quickAdd(app, "first open");
+    await quickAdd(app, "second open");
+    await quickAdd(app, "already done");
+    const list = app.locator("[data-page-list-item]");
+    const done = list.filter({ hasText: "already done" });
+    await done.getByRole("checkbox", { name: /^Mark done/i }).click();
+    await app.getByRole("button", { name: /^Completed/ }).click();
+
+    await appTest.step("LIST-12 with three selected, Complete finishes the open two", async () => {
+      await list.filter({ hasText: "first open" }).click();
+      await list.filter({ hasText: "second open" }).click({ modifiers: ["ControlOrMeta"] });
+      await done.click({ modifiers: ["ControlOrMeta"] });
+      await expect(app.locator("[data-page-list-item][data-selected=true]")).toHaveCount(3);
+      await done.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "Complete" }).click();
+
+      for (const title of ["first open", "second open", "already done"]) {
+        await expect(
+          list.filter({ hasText: title }).getByRole("checkbox", { name: /Mark not done/i })
+        ).toBeVisible();
+      }
+    });
+  }
+);
+
+appTest(
   "a page's menu opens its day, tag and repeat pickers beside the row, and each writes",
-  { tag: ["@LIST-12:2"] },
+  { tag: ["@LIST-12:3"] },
   async ({ app }) => {
     await quickAdd(app, "picked page");
     const row = app.locator("[data-page-list-item]").filter({ hasText: "picked page" });

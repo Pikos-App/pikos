@@ -51,8 +51,8 @@ function answer(id: PageActionId, reason: PageActionRefusal | null): PageAction 
  * offers, not what the writer permits: the writer stays the enforcement point.
  * Delete, completion and priority are offered on every origin: a mirror can be
  * removed locally, and its status and priority are the user's, not the calendar's.
- * Completion names one page because a selection's checkbox and Space flip each page
- * its own way, which one menu label can't say. Pick a date, Tags and Repeat open a
+ * On a selection, Complete finishes every open page and leaves done ones done, as the
+ * phone's select bar does; only one page's menu can say Reopen. Pick a date, Tags and Repeat open a
  * picker that shows one page's value, so they name one page too. Pick a date and
  * Repeat stay on a series of your own: they are how its date and its rule change.
  */
@@ -61,7 +61,7 @@ export function pageActions(page: PageActionFacts, actsOn = 1): PageAction[] {
   const several = actsOn > 1 ? "several-pages" : null;
   const sendToDay = owned ?? (page.isRecurring ? "repeats" : null);
   return [
-    answer("complete", several),
+    answer("complete", null),
     answer("send-today", sendToDay),
     answer("send-tomorrow", sendToDay),
     answer("priority", null),

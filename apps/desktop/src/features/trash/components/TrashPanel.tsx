@@ -108,7 +108,9 @@ export function TrashPanel({
       <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
         <div className="min-w-0">
           <h2 className="type-ui truncate font-semibold text-foreground">Trash</h2>
-          <p className="type-ui-sm text-subtle">Kept for {TRASH_RETENTION_DAYS} days</p>
+          <p className="type-ui-sm text-subtle">
+            Pages are removed permanently after {TRASH_RETENTION_DAYS} days.
+          </p>
         </div>
         <Button
           disabled={entries.length === 0 || busy}
@@ -127,7 +129,13 @@ export function TrashPanel({
       )}
 
       {entries.length === 0 ? (
-        <EmptyState icon={Trash2} message={loading ? "Loading…" : "The trash is empty."} />
+        <EmptyState icon={Trash2} message={loading ? "Loading…" : "Nothing deleted"}>
+          {!loading && (
+            <p className="type-ui-sm mt-1 text-subtle">
+              Deleted pages appear here for {TRASH_RETENTION_DAYS} days.
+            </p>
+          )}
+        </EmptyState>
       ) : (
         <ul aria-label="Deleted pages" className="flex flex-col overflow-y-auto">
           {entries.map((entry) => (

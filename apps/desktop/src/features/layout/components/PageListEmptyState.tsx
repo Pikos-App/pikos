@@ -53,7 +53,10 @@ export function PageListEmptyState({ activeViewId, isExternalCalendar }: PageLis
   if (activeViewId === "inbox") {
     return (
       <div className="border-b border-border">
-        <EmptyState icon={Inbox} message="No pages in your inbox">
+        <EmptyState icon={Inbox} message="Nothing here yet">
+          <p className="type-ui-sm mt-1 text-subtle">
+            Pages you haven&apos;t filed or dated wait here.
+          </p>
           <CmdNHint />
         </EmptyState>
       </div>

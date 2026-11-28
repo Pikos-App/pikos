@@ -69,9 +69,9 @@ appTest(
     await deleteRow(app, "old draft");
     await listRow(app, "open page").click();
 
-    await appTest.step("TRASH-03 it opens in the page-list column under Kept for 30 days", async () => {
+    await appTest.step("TRASH-03 it opens in the page-list column under Pages are removed permanently after 30 days.", async () => {
       await openTrash(app);
-      await expect(app.getByText("Kept for 30 days")).toBeVisible();
+      await expect(app.getByText("Pages are removed permanently after 30 days.")).toBeVisible();
       await expect(app.getByRole("group", { name: "Work" })).toHaveCount(0);
     });
 
@@ -145,7 +145,7 @@ appTest(
       const confirm = app.getByRole("alertdialog", { name: "Empty the trash?" });
       await expect(confirm.getByRole("textbox")).toHaveCount(0);
       await confirm.getByRole("button", { name: "Empty trash" }).click();
-      await expect(app.getByText("The trash is empty.")).toBeVisible();
+      await expect(app.getByText("Nothing deleted")).toBeVisible();
     });
 
     await appTest.step("TRASH-06 none of them is found anywhere afterwards", async () => {
@@ -247,7 +247,7 @@ appTest(
 
     await appTest.step("TRASH-11 none of them is left in the trash", async () => {
       await openTrash(app);
-      await expect(app.getByText("The trash is empty.")).toBeVisible();
+      await expect(app.getByText("Nothing deleted")).toBeVisible();
     });
   }
 );

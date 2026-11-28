@@ -731,7 +731,7 @@ test("7 Folders and trash @tour", async ({ page }) => {
     await t.capture(11, "Trash, empty", async () => {
       await t.launch(TODAY);
       await openView(page, "Trash");
-      await expect(page.getByText("The trash is empty.")).toBeVisible();
+      await expect(page.getByText("Nothing deleted")).toBeVisible();
     });
   });
 });

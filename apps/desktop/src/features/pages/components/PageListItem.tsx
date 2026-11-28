@@ -54,6 +54,7 @@ interface PageListItemProps {
   onDelete: () => void;
   onMoveToFolder: (folderId: string | null) => void;
   onToggleStatus: () => void;
+  onCompleteSelection: () => void;
   onPriorityChange: (priority: PagePriority) => void;
   onSendToDay: (day: SendDay) => void;
   onStopRepeating: () => void;
@@ -66,6 +67,7 @@ export function PageListItem({
   isSelected,
   menuActsOn = 1,
   onClearDate,
+  onCompleteSelection,
   onDelete,
   onMoveToFolder,
   onPriorityChange,
@@ -308,6 +310,7 @@ export function PageListItem({
           contextMenuContentProps.onCloseAutoFocus(e);
           rowPicker.openRequested(rowRef.current);
         }}
+        onCompleteSelection={onCompleteSelection}
         onDelete={onDelete}
         onMoveToFolder={onMoveToFolder}
         onOpenPicker={rowPicker.request}
