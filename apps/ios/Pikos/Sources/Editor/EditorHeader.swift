@@ -249,8 +249,11 @@ struct EditorHeader: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "tag")
-                Text(page.tags.isEmpty ? String(localized: "Add tags") : page.tags.map { "#\($0)" }.joined(separator: " "))
-                    .foregroundStyle(.textTertiary)
+
+                if !page.tags.isEmpty {
+                    Text(page.tags.map { "#\($0)" }.joined(separator: " "))
+                        .foregroundStyle(.textTertiary)
+                }
             }
             .touchTarget()
         }

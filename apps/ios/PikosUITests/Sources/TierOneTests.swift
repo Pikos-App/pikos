@@ -1021,6 +1021,18 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(reminders.waitForExistence(timeout: Self.timeout), "and the header shows what a dated page does")
     }
 
+    // qa: IOS-87
+    func testAPageWithNoTagsShowsOnlyTheTagIcon() {
+        showView("Inbox")
+        quickAdd("Pack the lunch")
+        assertRowExists("Pack the lunch")
+        app.collectionViews.staticTexts["Pack the lunch"].firstMatch.tap()
+
+        let tags = app.buttons["Add tags"].firstMatch
+        XCTAssertTrue(tags.waitForExistence(timeout: Self.timeout), "the tags button is still there to tap")
+        XCTAssertLessThan(tags.frame.width, tags.frame.height,"and it is the icon alone, with no words beside it")
+    }
+
     // qa: IOS-67
     /// Delete ends the left swipe and goes to the trash with Undo.
     func testARowSwipesLeftToDeleteWithUndo() {
