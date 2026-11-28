@@ -57,6 +57,7 @@ struct MoveOccurrenceSheet: View {
                         .datePickerStyle(.graphical)
                     if !isAllDay {
                         DatePicker("Starts at", selection: Binding(get: { start }, set: { moveStart(to: $0) }), displayedComponents: .hourAndMinute)
+                        DurationPills(start: start, hasEnd: $hasEnd, end: $end)
                     }
                     if hasEnd {
                         DatePicker(
@@ -80,11 +81,12 @@ struct MoveOccurrenceSheet: View {
                 }
             }
         }
-        // A new time is kept however the sheet closes; a day tapped has already moved it.
+        // A new time or length is kept however the sheet closes; a day tapped has already moved it.
         .onDisappear {
-            guard !isMoved, moveTarget.start != entry.scheduledStart else { return }
-            isMoved = true
             let target = moveTarget
+            let isChanged = target.start != entry.scheduledStart || target.end != entry.scheduledEnd
+            guard !isMoved, isChanged else { return }
+            isMoved = true
             Task { await store.moveDate(of: PageFacts(entry), to: target.start, end: target.end) }
         }
         .presentationDetents([.medium, .large])

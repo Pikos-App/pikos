@@ -18,8 +18,8 @@ extension TierOneTests {
         XCTAssertFalse(app.buttons["List"].exists, "and the bar has no pane to switch")
 
         calendarTitle.tap()
-        XCTAssertTrue(app.buttons["3 Days"].firstMatch.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Day"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["Three days"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["One day"].firstMatch.exists)
         XCTAssertFalse(app.buttons["Week"].exists, "seven columns are not offered in 400 points of height")
         calendarTitle.tap()
 
@@ -62,7 +62,7 @@ extension TierOneTests {
         XCTAssertTrue(visibleDays.waitForHittable())
         XCTAssertFalse(switcher.isHittable, "and takes the whole screen when chosen")
         visibleDays.tap()
-        XCTAssertTrue(app.buttons["3 Days"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Three days"].firstMatch.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["Week"].exists)
     }
 

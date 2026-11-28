@@ -102,8 +102,10 @@ struct CalendarScreen: View {
             scopeQuestion?.title ?? "", isPresented: hasScopeQuestion,
             titleVisibility: .visible, presenting: scopeQuestion
         ) { question in
-            Button(question.justThisOne) { Task { await resolve(question, scope: .one) } }
-            Button(question.everything) { Task { await resolve(question, scope: .all) } }
+            Button("Just this one") { Task { await resolve(question, scope: .one) } }
+            Button("This and everything before today") {
+                Task { await resolve(question, scope: .all) }
+            }
             Button("Cancel", role: .cancel) { scopeQuestion = nil }
         } message: { question in
             Text(question.message)
@@ -326,29 +328,26 @@ struct CalendarScreen: View {
         /// Open days before today, oldest first, not counting this one.
         let backlog: [String]
 
-        var total: Int { backlog.count + 1 }
-
         var title: String {
-            verb == .complete ? "Mark complete" : "Skip occurrence"
+            let name = "“\(entry.title.isEmpty ? "Untitled" : entry.title)”"
+            let day = DayLabel.short(gesturedDay)
+            return verb == .complete ? "Mark \(name) done for \(day)?" : "Skip \(name) on \(day)?"
         }
 
-        /// The earlier days, named. Three at most: eleven dates in a sheet's message go unread.
+        /// Every day the second choice acts on, so its count can be checked. Three named at most,
+        /// as on the Mac: eleven dates in a sheet's message go unread.
         var message: String {
-            let shown = backlog.prefix(3).map { DayLabel.short($0) }.joined(separator: ", ")
-            let rest = backlog.count - min(backlog.count, 3)
-            let days = backlog.count == 1 ? "day is" : "days are"
-            let list = rest > 0 ? "\(shown), and \(rest) more" : shown
-            return "\(backlog.count) earlier \(days) still open: \(list)."
+            let all = ([gesturedDay] + backlog).sorted()
+            let list =
+                all.count <= 3
+                ? all.map { DayLabel.short($0) }.joined(separator: ", ")
+                : all.prefix(2).map { DayLabel.short($0) }.joined(separator: ", ")
+                    + ", and \(all.count - 2) more"
+            return "\(all.count) days before today are still open: \(list)."
         }
 
-        // An action sheet's buttons are bare labels, so the counts do the work the desktop's
-        // helper line under each choice does.
-        var justThisOne: String {
-            verb == .complete ? "Complete just this one" : "Skip just this one"
-        }
-
-        var everything: String {
-            verb == .complete ? "Complete all \(total) days" : "Skip all \(total) days"
+        private var gesturedDay: String {
+            entry.originalDate ?? String(entry.scheduledStart.prefix(10))
         }
     }
 

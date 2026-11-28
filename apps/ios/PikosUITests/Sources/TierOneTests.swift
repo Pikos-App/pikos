@@ -1045,7 +1045,7 @@ final class TierOneTests: PikosUITestCase {
 
         let title = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
         title.tap()
-        app.buttons["3 Days"].firstMatch.tap()
+        app.buttons["Three days"].firstMatch.tap()
 
         XCTAssertTrue(header.waitForExistence(timeout: Self.timeout), "three days head each column with its day")
     }
@@ -1056,7 +1056,7 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(app.otherElements["Week"].waitForExistence(timeout: Self.timeout))
         app.buttons["Previous"].firstMatch.tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch.tap()
-        app.buttons["3 Days"].firstMatch.tap()
+        app.buttons["Three days"].firstMatch.tap()
 
         quickAdd("Water the plants")
 
@@ -1066,6 +1066,42 @@ final class TierOneTests: PikosUITestCase {
         expectation(for: isScheduled, evaluatedWith: nil)
         waitForExpectations(timeout: Self.timeout)
         XCTAssertEqual(scheduledStart(titled: "Water the plants"), expected, "today, the second column, not yesterday")
+    }
+
+    // qa: IOS-98
+    func testTickingALaterPastDateOfARepeatAsksTheMacsQuestion() {
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(app.otherElements["Week"].waitForExistence(timeout: Self.timeout))
+        app.buttons["Previous"].firstMatch.tap()
+        app.buttons["Previous"].firstMatch.tap()
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout))
+        input.tap()
+        input.typeText("Standup")
+        app.buttons["Repeat: Does not repeat"].firstMatch.tap()
+        app.buttons["Every day"].firstMatch.tap()
+        app.buttons["Add"].firstMatch.tap()
+        allowNotificationsIfAsked()
+        app.buttons["Next"].firstMatch.tap()
+
+        let blocks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Standup'"))
+        XCTAssertTrue(blocks.firstMatch.waitForExistence(timeout: Self.timeout), "yesterday's date of the series")
+        let block = blocks.allElementsBoundByIndex.first(where: \.isHittable) ?? blocks.firstMatch
+        block.press(forDuration: 1.0)
+        let complete = app.buttons["Complete this one"].firstMatch
+        XCTAssertTrue(complete.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(complete.isEnabled, "a later date before today can be ticked")
+        complete.tap()
+
+        let justThisOne = app.buttons["Just this one"].firstMatch
+        XCTAssertTrue(justThisOne.waitForExistence(timeout: 5), "the earlier open day makes it ask")
+        XCTAssertTrue(app.buttons["This and everything before today"].exists)
+        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Mark “Standup” done for'")).firstMatch
+        XCTAssertTrue(title.exists, "the Mac's title, naming the day")
+        justThisOne.tap()
+
+        XCTAssertTrue(waitForDisappearance(of: justThisOne))
     }
 
     // qa: IOS-27

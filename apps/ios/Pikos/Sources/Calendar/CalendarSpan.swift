@@ -17,8 +17,8 @@ enum CalendarSpan: String, CaseIterable, Identifiable, Hashable {
 
     var label: String {
         switch self {
-        case .day: return String(localized: "Day")
-        case .threeDays: return String(localized: "3 Days")
+        case .day: return String(localized: "One day")
+        case .threeDays: return String(localized: "Three days")
         case .week: return String(localized: "Week")
         case .month: return String(localized: "Month")
         }

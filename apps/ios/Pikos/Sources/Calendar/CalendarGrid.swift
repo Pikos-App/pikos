@@ -710,10 +710,14 @@ struct CalendarGrid: View {
         CalendarPalette.tint(folderId: entry.folderId, colors: folderColors)
     }
 
-    /// The desktop's checkbox rule (`useRecurringActions.showsCheckbox`): an imported occurrence is
-    /// resolved on its own day, while a native series funnels to its head, which is a real block.
+    /// An imported occurrence is resolved on its own day, and a native series from its head, which
+    /// is a real block. A later native date up to today is offered too: the head behind it is
+    /// still open, so the tick asks Just this one or everything before today, the Mac's question.
+    /// A native date after today stays the head's to reach, so a series isn't finished weeks early.
     private func canComplete(_ entry: CalendarEntry) -> Bool {
-        entry.isSyncedOrigin || !entry.isVirtual
+        let isDueByToday = (entry.originalDate ?? "") <= DayLabel.today()
+
+        return entry.isSyncedOrigin || !entry.isVirtual || isDueByToday
     }
 
     /// Any date of a series can be re-timed on its own, the head's included, but never on an
