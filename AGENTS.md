@@ -55,6 +55,10 @@ Test logic that branches, not pass-through components or layout. Which layer pro
 change, from unit to e2e to a person, is `.agent/guides/testing-layers.md`. Read it before
 deciding something needs driving by hand.
 
+The mock storage adapter is frozen. It keeps what the `@mock-only` and `@smoke` tests
+already drive, a new adapter method gets only the stub that compiles, and new behaviour is
+tested against the real writer, so the mock never grows a second writer to drift from it.
+
 ## Finishing a task
 
 `pnpm verify` is the gate, and it always runs the full unit suite (`adr 97`). For Rust,
