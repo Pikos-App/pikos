@@ -162,6 +162,7 @@ export function AddAccountDialog({
             busy={busy}
             busyLabel="Connecting…"
             error={error}
+            onCancel={() => close(false)}
             onPasswordChange={setPassword}
             onSecondary={() => setProvider("pick")}
             onSubmit={() => void submit()}

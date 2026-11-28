@@ -2396,7 +2396,6 @@ async fn an_unreachable_server_reads_as_a_network_problem() {
             "https://nothing.invalid/dav/".to_string(),
             "someone".to_string(),
             "hunter2".to_string(),
-            "Nowhere".to_string(),
         )
         .await
     {

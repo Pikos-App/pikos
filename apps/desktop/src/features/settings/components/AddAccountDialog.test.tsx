@@ -267,4 +267,14 @@ describe("AddAccountDialog", () => {
     expect(screen.queryByLabelText("Server URL")).not.toBeInTheDocument();
     expect(screen.getByText("CalDAV")).toBeInTheDocument();
   });
+
+  it("Cancel closes the dialog from the CalDAV form", () => {
+    const onOpenChange = vi.fn();
+    render({ onOpenChange });
+    fireEvent.click(screen.getByText("CalDAV"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
 });

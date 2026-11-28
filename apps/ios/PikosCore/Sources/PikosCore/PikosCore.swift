@@ -1146,7 +1146,7 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * reconnecting safe: a second row would re-sync every event a second time
      * and leave the first row's mirrors orphaned.
      */
-    func connectCaldav(baseUrl: String, username: String, password: String, displayName: String) async throws  -> SyncAccountWithCalendars
+    func connectCaldav(baseUrl: String, username: String, password: String) async throws  -> SyncAccountWithCalendars
     
     /**
      * The editor schema this build writes. A page whose
@@ -2561,12 +2561,12 @@ open func completeRecurringOccurrence(pageId: String, occurrence: Occurrence?)as
      * reconnecting safe: a second row would re-sync every event a second time
      * and leave the first row's mirrors orphaned.
      */
-open func connectCaldav(baseUrl: String, username: String, password: String, displayName: String)async throws  -> SyncAccountWithCalendars  {
+open func connectCaldav(baseUrl: String, username: String, password: String)async throws  -> SyncAccountWithCalendars  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_pikos_ffi_fn_method_workspace_connect_caldav(
-                        self.uniffiCloneHandle(),FfiConverterString.lower(baseUrl),FfiConverterString.lower(username),FfiConverterString.lower(password),FfiConverterString.lower(displayName)
+                        self.uniffiCloneHandle(),FfiConverterString.lower(baseUrl),FfiConverterString.lower(username),FfiConverterString.lower(password)
                 )
             },
             pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
@@ -11845,7 +11845,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_complete_recurring_occurrence() != 65429) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_connect_caldav() != 61641) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_connect_caldav() != 47571) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_content_schema_version() != 7147) {

@@ -52,9 +52,7 @@ public final class CalendarSyncStore {
     /// Connect a CalDAV server; returns whether it worked, so the sheet knows whether to close.
     /// Discovery runs before anything is stored, so a wrong URL or password leaves no
     /// half-connected account.
-    public func connect(
-        baseURL: String, username: String, password: String, displayName: String
-    ) async -> Bool {
+    public func connect(baseURL: String, username: String, password: String) async -> Bool {
         guard let workspace = workspace() else { return false }
         busyAccountID = Self.connecting
         defer { busyAccountID = nil }
@@ -62,8 +60,7 @@ public final class CalendarSyncStore {
             _ = try await workspace.connectCaldav(
                 baseUrl: baseURL.trimmingCharacters(in: .whitespacesAndNewlines),
                 username: username.trimmingCharacters(in: .whitespacesAndNewlines),
-                password: password,
-                displayName: displayName.trimmingCharacters(in: .whitespacesAndNewlines))
+                password: password)
             await load()
             return true
         } catch {

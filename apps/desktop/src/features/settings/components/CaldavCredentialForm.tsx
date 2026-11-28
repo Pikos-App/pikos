@@ -24,6 +24,8 @@ interface CaldavCredentialFormProps {
   onSubmit: () => void;
   secondaryLabel: string;
   onSecondary: () => void;
+  /** Present when the secondary action is a step back rather than a way out. */
+  onCancel?: () => void;
 }
 
 /** Joins names as "a, b and c". */
@@ -36,6 +38,7 @@ export function CaldavCredentialForm({
   busy,
   busyLabel,
   error,
+  onCancel,
   onPasswordChange,
   onSecondary,
   onSubmit,
@@ -111,6 +114,11 @@ export function CaldavCredentialForm({
       )}
 
       <div className="mt-1 flex justify-end gap-2">
+        {onCancel && (
+          <Button className="mr-auto" disabled={busy} onClick={onCancel} size="sm" variant="ghost">
+            Cancel
+          </Button>
+        )}
         <Button disabled={busy} onClick={onSecondary} size="sm" variant="ghost">
           {secondaryLabel}
         </Button>

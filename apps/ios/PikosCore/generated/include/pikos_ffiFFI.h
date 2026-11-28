@@ -455,7 +455,7 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_complete_recurring_occurrence(uint
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CONNECT_CALDAV
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CONNECT_CALDAV
-uint64_t uniffi_pikos_ffi_fn_method_workspace_connect_caldav(uint64_t ptr, RustBuffer base_url, RustBuffer username, RustBuffer password, RustBuffer display_name
+uint64_t uniffi_pikos_ffi_fn_method_workspace_connect_caldav(uint64_t ptr, RustBuffer base_url, RustBuffer username, RustBuffer password
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CONTENT_SCHEMA_VERSION

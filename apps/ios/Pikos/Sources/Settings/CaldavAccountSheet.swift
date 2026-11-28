@@ -4,7 +4,7 @@ import SwiftUI
 /// Connect a CalDAV server, or repair one whose password stopped working.
 ///
 /// One sheet for both so the field settings don't drift. Reconnecting asks for the password
-/// alone, as `CalendarSyncStore.reconnect` does. Identity is provider plus display name.
+/// alone, as `CalendarSyncStore.reconnect` does. The shared Rust names a new account.
 struct CaldavAccountSheet: View {
     enum Mode {
         case connect
@@ -24,11 +24,10 @@ struct CaldavAccountSheet: View {
     @State private var baseURL = ""
     @State private var username = ""
     @State private var password = ""
-    @State private var displayName = ""
     @State private var isWorking = false
     @FocusState private var focus: Field?
 
-    private enum Field { case url, username, password, name }
+    private enum Field { case url, username, password }
 
     var body: some View {
         NavigationStack {
@@ -74,25 +73,8 @@ struct CaldavAccountSheet: View {
                         SecureField("App password", text: $password)
                             .textContentType(.password)
                             .focused($focus, equals: .password)
-                            .submitLabel(mode.isReconnect ? .done : .next)
-                            .onSubmit {
-                                if mode.isReconnect {
-                                    Task { await submit() }
-                                } else {
-                                    focus = .name
-                                }
-                            }
-                    }
-
-                    if !mode.isReconnect {
-                        Section {
-                            TextField("Name this account", text: $displayName)
-                                .focused($focus, equals: .name)
-                                .submitLabel(.done)
-                                .onSubmit { Task { await submit() } }
-                        } footer: {
-                            Text("How it appears in Pikos. Reconnecting later matches on this name, so pick something you will use again.")
-                        }
+                            .submitLabel(.done)
+                            .onSubmit { Task { await submit() } }
                     }
                 }
                 .pikosFormRows()
@@ -125,7 +107,6 @@ struct CaldavAccountSheet: View {
         guard !password.isEmpty else { return false }
         if mode.isReconnect { return true }
         return !trimmed(baseURL).isEmpty && !trimmed(username).isEmpty
-            && !trimmed(displayName).isEmpty
     }
 
     private func trimmed(_ value: String) -> String {
@@ -142,9 +123,7 @@ struct CaldavAccountSheet: View {
         let ok: Bool
         switch mode {
         case .connect:
-            ok = await sync.connect(
-                baseURL: baseURL, username: username, password: password,
-                displayName: displayName)
+            ok = await sync.connect(baseURL: baseURL, username: username, password: password)
         case .reconnect(let account):
             ok = await sync.reconnect(accountID: account.id, password: password)
         }
