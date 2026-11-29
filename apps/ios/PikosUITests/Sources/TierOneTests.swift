@@ -1219,8 +1219,9 @@ final class TierOneTests: PikosUITestCase {
 
     // qa: IOS-24
     func testTappingABlockOpensItsPage() throws {
-        let hour = Calendar.current.component(.hour, from: Date()) + 1
-        try XCTSkipIf(hour > 23, "an hour from now is tomorrow")
+        // An hour from now, kept inside the hours the grid draws: a block wholly in the folded early
+        // or late hours is counted by its band rather than drawn, as on the Mac.
+        let hour = min(max(Calendar.current.component(.hour, from: Date()) + 1, 7), 21)
         let clock = "\(hour % 12 == 0 ? 12 : hour % 12)\(hour < 12 ? "am" : "pm")"
         quickAdd("Dentist today at \(clock) for 30m")
         assertRowExists("Dentist")
@@ -1260,8 +1261,13 @@ final class TierOneTests: PikosUITestCase {
     // qa: IOS-76
     func testPagingTheCalendarKeepsTheHoursOnScreen() throws {
         try XCTSkipIf(Calendar.current.component(.hour, from: Date()) >= 15, "late in the day the grid opens near the evening anyway")
+        // The week strip shows the week of the day on screen, so the second evening is on the
+        // neighbour that shares today's week: tomorrow, or yesterday when today ends the week.
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        let forward = Calendar.current.isDate(tomorrow, equalTo: Date(), toGranularity: .weekOfYear)
+        let step = app.buttons[forward ? "Next" : "Previous"].firstMatch
         quickAdd("Late swim today at 9pm")
-        quickAdd("Late run tomorrow at 9pm")
+        quickAdd("Late run \(forward ? "tomorrow" : "yesterday") at 9pm")
         app.buttons["Calendar"].firstMatch.tap()
 
         let grid = app.scrollViews.firstMatch
@@ -1272,16 +1278,16 @@ final class TierOneTests: PikosUITestCase {
         for _ in 0..<6 where !swim.isHittable { grid.swipeUp(velocity: .fast) }
         XCTAssertTrue(swim.isHittable, "scrolled down to the evening")
 
-        app.buttons["Next"].firstMatch.tap()
+        step.tap()
         let run = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late run'")).firstMatch
-        XCTAssertTrue(run.waitForExistence(timeout: Self.timeout), "the next day is on screen")
+        XCTAssertTrue(run.waitForExistence(timeout: Self.timeout), "the neighbouring day is on screen")
         XCTAssertTrue(run.isHittable, "still in the evening")
 
-        grid.swipeRight()
-        XCTAssertTrue(swim.waitForExistence(timeout: Self.timeout), "a swipe goes back a day")
+        if forward { grid.swipeRight() } else { grid.swipeLeft() }
+        XCTAssertTrue(swim.waitForExistence(timeout: Self.timeout), "a swipe goes back to today")
         XCTAssertTrue(swim.isHittable, "still in the evening after a swipe")
 
-        app.buttons["Next"].firstMatch.tap()
+        step.tap()
         XCTAssertTrue(run.waitForExistence(timeout: Self.timeout))
         app.otherElements["Week"].buttons.matching(NSPredicate(format: "label CONTAINS ', today'")).firstMatch.tap()
         XCTAssertTrue(swim.waitForExistence(timeout: Self.timeout), "the week strip goes back to today")
