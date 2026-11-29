@@ -27,6 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { IconToolbar } from "@/shared/components/IconToolbar";
 import { InsertionLine } from "@/shared/components/InsertionLine";
+import { SIDEBAR_ROW_HEIGHT } from "@/shared/components/sidebarRow";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
@@ -42,6 +43,8 @@ import type { FolderSortOrder } from "../hooks/useFolderList";
 import { ExternalCalendarItem } from "./ExternalCalendarItem";
 import { FolderItem } from "./FolderItem";
 import { SmartViewEntry } from "./SmartViewEntry";
+
+const SIDEBAR_SECTION_LABEL = "text-xs font-semibold text-subtle";
 
 export function FolderList() {
   const scrollElementRef = useRef<HTMLDivElement | null>(null);
@@ -78,7 +81,7 @@ export function FolderList() {
   };
   useEffect(() => registerScreenMenu("new_folder", () => newFolderRef.current()), []);
   const { density } = useInterfaceSettings();
-  const folderRowHeight = density === "compact" ? 28 : density === "spacious" ? 38 : 32;
+  const folderRowHeight = SIDEBAR_ROW_HEIGHT[density];
   const [calendarsCollapsed, setCalendarsCollapsed] = useLocalStorage(
     STORAGE_KEYS.calendarsCollapsed,
     false
@@ -163,8 +166,8 @@ export function FolderList() {
           onSelect={() => setActiveViewId("inbox")}
         />
 
-        <div className="mt-4 mb-1 flex items-center justify-between pr-1 pl-2">
-          <span className="type-ui-sm tracking-wide text-subtle uppercase">Folders</span>
+        <div className="mt-4 mb-1 flex items-center justify-between pr-1 pl-[calc(8px*var(--ui-text-scale,1))]">
+          <span className={SIDEBAR_SECTION_LABEL}>Folders</span>
           <IconToolbar
             aria-label="Folder actions"
             className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
@@ -290,7 +293,7 @@ export function FolderList() {
                 )}
                 size={11}
               />
-              <span className="type-ui-sm tracking-wide text-subtle uppercase">Calendars</span>
+              <span className={SIDEBAR_SECTION_LABEL}>Calendars</span>
             </button>
             {!calendarsCollapsed &&
               calendarGroups.map((group) => {
@@ -328,9 +331,9 @@ export function FolderList() {
         )}
       </div>
 
-      {/* Under everything, behind the same hairline the sidebar puts above Settings. It reads as a smart
-          view but isn't somewhere pages live or can be dropped, so it stays out of the scrolling list. */}
-      <div className="shrink-0 border-t border-border-subtle px-1 py-2">
+      {/* At the foot, beside Settings. It reads as a smart view but isn't somewhere pages live or can
+          be dropped, so it stays out of the scrolling list. */}
+      <div className="shrink-0 px-1 pt-2">
         <SmartViewEntry
           icon={<Trash2 size={16} />}
           id="nav-trash"

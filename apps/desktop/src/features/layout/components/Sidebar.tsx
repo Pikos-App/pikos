@@ -2,6 +2,9 @@ import { Settings } from "lucide-react";
 
 import { FolderList } from "@/features/folders";
 import { cn } from "@/lib/utils";
+import { SidebarIconSlot } from "@/shared/components/SidebarListItem";
+import { SIDEBAR_ENTRY_BOX, sidebarRowStyle } from "@/shared/components/sidebarRow";
+import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 
 import { useLeftNavToggle } from "../hooks/useLeftNavToggle";
@@ -15,6 +18,7 @@ interface SidebarProps {
 
 export function Sidebar({ onResizeStart, width }: SidebarProps) {
   const { setSettingsOpen } = useUI();
+  const { density } = useInterfaceSettings();
   const windowButtonsOverlay = useWindowButtonsOverlay();
   const showsToggle = useLeftNavToggle().host === "sidebar";
 
@@ -35,13 +39,19 @@ export function Sidebar({ onResizeStart, width }: SidebarProps) {
         <FolderList />
       </div>
 
-      <div className="shrink-0 border-t border-border-subtle px-2 py-1.5">
+      <div className="shrink-0 px-1 pb-2">
         <button
           aria-label="Open settings"
-          className="type-ui flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground transition-[background-color,color] duration-[120ms] ease-out hover:bg-surface-hover-fill hover:text-foreground"
+          className={cn(
+            SIDEBAR_ENTRY_BOX,
+            "w-full font-normal text-muted-foreground transition-[background-color,color] duration-[120ms] ease-out hover:bg-surface-hover-fill hover:text-foreground"
+          )}
           onClick={() => setSettingsOpen(true)}
+          style={sidebarRowStyle(density)}
         >
-          <Settings className="h-3.5 w-3.5 shrink-0" />
+          <SidebarIconSlot>
+            <Settings size={16} />
+          </SidebarIconSlot>
           <span>Settings</span>
         </button>
       </div>

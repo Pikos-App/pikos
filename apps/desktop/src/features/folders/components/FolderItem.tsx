@@ -13,7 +13,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { SidebarCount } from "@/shared/components/SidebarCount";
-import { SidebarListItem } from "@/shared/components/SidebarListItem";
+import { SidebarIconSlot, SidebarListItem } from "@/shared/components/SidebarListItem";
 import { useInlineRename } from "@/shared/hooks/useInlineRename";
 
 import { FolderColorSubmenu } from "./FolderColorSubmenu";
@@ -72,7 +72,6 @@ export function FolderItem({
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <SidebarListItem
-          className="items-center gap-2"
           dragProps={{ ...attributes, ...listeners }}
           dragRef={setNodeRef}
           dragStyle={{
@@ -90,11 +89,13 @@ export function FolderItem({
           onRenameStart={onRenameStart}
           onSelect={onSelect}
           prefix={
-            <span
-              className="color-dot mt-0.75 h-2 w-2 shrink-0 rounded-sm"
-              data-testid="folder-color"
-              style={{ backgroundColor: folder.color ?? "var(--text-tertiary)" }}
-            />
+            <SidebarIconSlot>
+              <span
+                className="color-dot size-[10px] rounded-[3px]"
+                data-testid="folder-color"
+                style={{ backgroundColor: folder.color ?? "var(--text-tertiary)" }}
+              />
+            </SidebarIconSlot>
           }
           tabIndex={-1}
         >

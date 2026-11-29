@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { pikosCli } from "./cli";
 import {
@@ -305,6 +305,55 @@ appTest(
     );
   }
 );
+
+for (const scale of [1, 2]) {
+  appTest(
+    `at ${scale * 100}% interface text every sidebar row's label starts at one x`,
+    { tag: ["@LIST-24:2"] },
+    async ({ app }) => {
+      // Wide enough that 200% text keeps the sidebar rather than folding it away.
+      await app.setViewportSize({ height: 900, width: 2400 });
+      if (scale !== 1) {
+        await app.evaluate(
+          (value) => localStorage.setItem("pikos:interfaceTextScale", String(value)),
+          scale
+        );
+        await app.reload();
+      }
+      await seedSynced(app);
+      await createFolder(app, "Errands");
+      const sidebar = app.getByRole("group", { name: "Views and folders" });
+      const labelX = async (row: Locator, name: string) => {
+        const box = await row.getByText(name, { exact: true }).boundingBox();
+        if (!box) throw new Error(`the sidebar's ${name} label has no box`);
+        return Math.round(box.x);
+      };
+
+      const today = await labelX(app.locator("#nav-today"), "Today");
+      const folder = await labelX(
+        sidebar.getByRole("button", { exact: true, name: "Errands" }),
+        "Errands"
+      );
+      const calendar = await labelX(
+        sidebar.locator('[aria-label="Personal"]:not([aria-roledescription="sortable"])'),
+        "Personal"
+      );
+      const trash = await labelX(app.locator("#nav-trash"), "Trash");
+      const settings = await labelX(app.getByRole("button", { name: "Open settings" }), "Settings");
+
+      expect({ calendar, folder, settings, trash }).toEqual({
+        calendar: today,
+        folder: today,
+        settings: today,
+        trash: today,
+      });
+      await expect(sidebar.getByText("Folders", { exact: true })).toHaveCSS(
+        "text-transform",
+        "none"
+      );
+    }
+  );
+}
 
 appTest(
   "folders are created, renamed, recolored, reordered, deleted and jumped to by position",

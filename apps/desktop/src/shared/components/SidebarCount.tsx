@@ -19,7 +19,7 @@ export function SidebarCount({ value }: { value: number }) {
   return (
     <span
       className={cn(
-        "type-ui-sm shrink-0 text-subtle tabular-nums",
+        "shrink-0 text-sm font-normal text-subtle tabular-nums",
         hasChanged && "animate-count-change"
       )}
       // Remounting replays the animation on every change, not just the first.

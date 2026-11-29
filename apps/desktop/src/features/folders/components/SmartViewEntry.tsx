@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { SidebarCount } from "@/shared/components/SidebarCount";
-import { SIDEBAR_ENTRY_BOX } from "@/shared/components/SidebarListItem";
+import { SidebarIconSlot } from "@/shared/components/SidebarListItem";
+import { SIDEBAR_ENTRY_BOX, sidebarRowStyle } from "@/shared/components/sidebarRow";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
 
 interface SmartViewEntryProps {
@@ -30,12 +31,12 @@ export function SmartViewEntry({
       aria-current={isActive ? "true" : undefined}
       className={cn(
         SIDEBAR_ENTRY_BOX,
-        "type-ui flex w-full items-center gap-2.5 transition-[background-color,border-color,color] duration-[120ms] ease-out select-none",
-        density === "compact" ? "py-1.5" : density === "spacious" ? "py-3" : "py-2.5",
+        "w-full transition-[background-color,color] duration-[120ms] ease-out select-none",
+        isActive ? "font-medium" : "font-normal",
         isDragOver
           ? "bg-accent text-accent-foreground"
           : isActive
-            ? "border-border bg-surface-sidebar-selected text-foreground"
+            ? "bg-surface-sidebar-selected text-foreground"
             : "text-muted-foreground hover:bg-surface-hover-fill hover:text-foreground"
       )}
       // Stryker disable next-line StringLiteral: a hook only tests read
@@ -43,9 +44,10 @@ export function SmartViewEntry({
       id={id}
       onClick={onSelect}
       ref={dragRef}
+      style={sidebarRowStyle(density)}
       tabIndex={-1}
     >
-      <span className="shrink-0">{icon}</span>
+      <SidebarIconSlot>{icon}</SidebarIconSlot>
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       {badge !== undefined && badge > 0 && <SidebarCount value={badge} />}
     </button>
