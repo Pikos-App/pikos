@@ -358,6 +358,12 @@ appTest(
         await expect(app.getByRole("heading", { name: "Keyboard shortcuts" })).toBeVisible();
         await app.keyboard.press("Escape");
       },
+      "Move page down": async () => {
+        await run("Move page down");
+        await expect(rows.first()).not.toContainText("alpha page");
+        await run("Move page up");
+        await expect(rows.first()).toContainText("alpha page");
+      },
       "New page": async () => {
         await run("New page");
         await expect(app.getByRole("dialog", { name: "Quick add" })).toBeVisible();
