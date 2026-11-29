@@ -5,7 +5,6 @@ import {
   clampDayCount,
   formatDateOnly,
   getCalendarDayCount,
-  getLayoutMode,
   monthGridDays,
 } from "@pikos/core";
 import { isSameDay } from "date-fns";
@@ -13,24 +12,18 @@ import { isSameDay } from "date-fns";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { useCalendarDate } from "@/shared/context/CalendarDateContext";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
-import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
+import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 import { useNow } from "@/shared/hooks/useNow";
-import { useWindowWidth } from "@/shared/hooks/useWindowWidth";
 
 /**
  * The days the time grid shows: the preferred count, capped by what the window can hold.
  * The grid and the header's arrows both read it, so a step never skips the days not shown.
- *
- * The window is judged at its width in 100% interface text, since the breakpoints were set for
- * panels at 100% and the sidebar and page list grow with the text while the calendar takes what is
- * left. Judged on the raw width, 200% text kept seven days in a calendar squeezed to its minimum.
  */
 export function useCalendarDayCount(): CalendarDayCount {
   const { dayCount: preferredDayCount } = useCalendarSettings();
-  const { textScale } = useInterfaceSettings();
-  const widthAtBaseText = useWindowWidth() / textScale;
+  const layoutMode = useLayoutMode();
 
-  return clampDayCount(preferredDayCount, getCalendarDayCount(getLayoutMode(widthAtBaseText)));
+  return clampDayCount(preferredDayCount, getCalendarDayCount(layoutMode));
 }
 
 /** The days the calendar shows: the month's padded grid, or the run of days around its date. */

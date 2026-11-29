@@ -1,8 +1,7 @@
 import { shouldOverlayPageList } from "@pikos/core";
 
 import { useUI } from "@/shared/context/UIContext";
-
-import { useLayoutMode } from "../breakpoints";
+import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 interface LeftNavToggle {
   isOpen: boolean;
   toggle: () => void;

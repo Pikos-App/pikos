@@ -24,7 +24,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useLayoutMode } from "@/features/layout/breakpoints";
 import { cn } from "@/lib/utils";
 import { IconToolbar } from "@/shared/components/IconToolbar";
 import { InsertionLine } from "@/shared/components/InsertionLine";
@@ -33,6 +32,7 @@ import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useInsertionLine } from "@/shared/hooks/useInsertionLine";
+import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
 import { registerScreenMenu } from "@/shared/menu/screenMenu";
 

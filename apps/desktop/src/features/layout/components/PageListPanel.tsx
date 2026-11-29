@@ -16,7 +16,6 @@ import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
 
-import { useLayoutMode } from "@/features/layout/breakpoints";
 import { useScrollAnchor } from "@/features/layout/hooks/useScrollAnchor";
 import { PageListItem, useMoveOverdueToToday, usePageListContext } from "@/features/pages";
 import { useActiveSortMode } from "@/features/pages/hooks/useActiveSortMode";
@@ -32,6 +31,7 @@ import { useSelection } from "@/shared/context/SelectionContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useInsertionLine } from "@/shared/hooks/useInsertionLine";
+import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
 import { useNow } from "@/shared/hooks/useNow";
 import { type SendDay, usePageRowActions } from "@/shared/hooks/usePageRowActions";

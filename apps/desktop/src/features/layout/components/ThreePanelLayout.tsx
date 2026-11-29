@@ -16,10 +16,10 @@ import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext"
 import { useSelection } from "@/shared/context/SelectionContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useIsFullscreen } from "@/shared/hooks/useIsFullscreen";
+import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 import { useWindowWidth } from "@/shared/hooks/useWindowWidth";
 
 import { besideCursor } from "../besideCursor";
-import { useLayoutMode } from "../breakpoints";
 import { usePanelResize } from "../hooks/usePanelResize";
 import { PANEL_SPRING, usePanelWidthMotion } from "../hooks/usePanelWidthMotion";
 import { useThreePanelDnD } from "../hooks/useThreePanelDnD";

@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { useUI } from "@/shared/context/UIContext";
+import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 
-import { useLayoutMode } from "../breakpoints";
 import { useLeftNavToggle } from "../hooks/useLeftNavToggle";
 import { useWindowButtonsOverlay, WINDOW_BUTTONS_INSET } from "../hooks/useWindowButtonsOverlay";
 

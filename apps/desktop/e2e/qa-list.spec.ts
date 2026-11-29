@@ -861,6 +861,23 @@ appTest(
         await expect(switcher).toContainText("Today");
       }
     );
+
+    await appTest.step(
+      "LIST-13 at 200% interface text the sidebar and list fold away and the page takes the window",
+      async () => {
+        const windowWidth = 1100;
+        const emptyPage = app.getByText("Select a page to start editing");
+        const emptyPageCentre = async () => {
+          const box = await emptyPage.boundingBox();
+          return box ? box.x + box.width / 2 : 0;
+        };
+        await app.setViewportSize({ height: 720, width: windowWidth });
+        await app.evaluate(() => localStorage.setItem("pikos:interfaceTextScale", "2"));
+        await app.reload();
+        await expect(emptyPage).toBeVisible();
+        await expect.poll(emptyPageCentre).toBeCloseTo(windowWidth / 2, -2);
+      }
+    );
   }
 );
 
