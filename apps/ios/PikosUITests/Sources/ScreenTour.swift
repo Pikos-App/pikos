@@ -636,13 +636,16 @@ final class ScreenTour: PikosUITestCase {
     }
 
     /// An element's label, or, for one with neither label nor identifier, its type and frame so it
-    /// can be found at all.
+    /// can be found at all. Read from one snapshot, which may find nothing: a notice can time out
+    /// between the audit finding it and this describing it, and reading a property of a gone element
+    /// fails the test.
     private static func describe(_ element: XCUIElement) -> String {
-        let name = element.label.isEmpty ? element.identifier : element.label
+        guard let found = try? element.snapshot() else { return "an element that has since gone" }
+        let name = found.label.isEmpty ? found.identifier : found.label
         guard name.isEmpty else { return name }
 
-        let frame = element.frame
-        return "\(element.elementType.rawValue) at \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))×\(Int(frame.height))"
+        let frame = found.frame
+        return "\(found.elementType.rawValue) at \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))×\(Int(frame.height))"
     }
 
     private func settle(_ seconds: TimeInterval) {
