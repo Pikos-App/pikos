@@ -5,7 +5,7 @@ public enum PikosToken {
     public static let surfacePrimary = TokenColor(light: 0xFFFFFFFF, dark: 0x161613FF)
     public static let surfaceSecondary = TokenColor(light: 0xFBFBF9FF, dark: 0x141412FF)
     public static let surfaceTertiary = TokenColor(light: 0xF6F6F4FF, dark: 0x121210FF)
-    public static let surfaceSidebar = TokenColor(light: 0xF4F4F1FF, dark: 0x0C0C0AFF)
+    public static let surfaceSidebar = TokenColor(light: 0xF3F2EFFF, dark: 0x232321FF)
     public static let surfaceElevated = TokenColor(light: 0xFFFFFFFF, dark: 0x1C1C19FF)
     public static let surfaceInset = TokenColor(light: 0xEAE9E6FF, dark: 0x0F0F0DFF)
     public static let surfaceHover = TokenColor(light: 0xF0EFEDFF, dark: 0x272724FF)
@@ -61,7 +61,8 @@ public enum PikosToken {
     public static let pink400 = TokenColor(light: 0xF472B6FF, dark: 0xF472B6FF)
     public static let pink500 = TokenColor(light: 0xEC4899FF, dark: 0xEC4899FF)
 
-    public static let typeDisplay = TokenType(size: 24, weight: 500, lineHeight: 1.3)
+    public static let typePageTitle = TokenType(size: 28, weight: 600, lineHeight: 1.2)
+    public static let typeTitle = TokenType(size: 22, weight: 600, lineHeight: 1.25)
     public static let typeHeadingLg = TokenType(size: 18, weight: 500, lineHeight: 1.4)
     public static let typeHeadingSm = TokenType(size: 15, weight: 500, lineHeight: 1.4)
     public static let typeBody = TokenType(size: 14, weight: 400, lineHeight: 1.6)

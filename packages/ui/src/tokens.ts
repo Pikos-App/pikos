@@ -177,6 +177,13 @@ export const PRIMITIVE_GROUPS: readonly TokenGroup[] = [
 
 const SELECTION_TINT = hex("#2dd4a8");
 
+/** One value for both schemes, since its ring is a themed hairline. */
+const POPOVER_SHADOW = shadow(
+  layer(0, 0, 0, 0.5, ref("border-hairline-strong")),
+  layer(0, 2, 6, 0, rgba(0, 0, 0, 0.06)),
+  layer(0, 18, 48, 0, rgba(0, 0, 0, 0.18))
+);
+
 export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
   {
     comment: ["Identity"],
@@ -196,10 +203,10 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       { dark: hex("#141412"), name: "surface-secondary", value: hex("#fbfbf9") },
       { dark: hex("#121210"), name: "surface-tertiary", value: hex("#f6f6f4") },
       {
-        dark: hex("#0c0c0a"),
-        doc: "The desktop sidebar: a step below the list pane beside it in both schemes, so the two read apart. Darker rather than lighter in dark, where a lighter ground swallows border-subtle.",
+        dark: hex("#232321"),
+        doc: "The desktop sidebar, the one pane a shade off the shared content ground. Lighter than that ground in dark, where surfaces lighten as they come forward and hairlines are white at a fixed alpha, so they stay visible on it.",
         name: "surface-sidebar",
-        value: hex("#f4f4f1"),
+        value: hex("#f3f2ef"),
       },
       { dark: hex("#1c1c19"), name: "surface-elevated", value: hex("#ffffff") },
       { dark: hex("#0f0f0d"), name: "surface-inset", value: hex("#eae9e6") },
@@ -244,6 +251,47 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       // An unchecked checkbox's stroke. border-primary is 1.6:1 on the dark ground and 1.3:1 on a
       // selected row; this is 3.3:1 on that row.
       { dark: hex("#7a7975"), name: "border-control", value: hex("#d5d4d0") },
+    ],
+  },
+  {
+    comment: [
+      "Desktop — the Mac's grounds, lines and fills. Not a native group, so the phone keeps the",
+      "shared surfaces and borders above until it takes its own polish.",
+    ],
+    tokens: [
+      {
+        dark: hex("#1b1b19"),
+        doc: "The list and page panes' one ground.",
+        name: "surface-content",
+        value: hex("#ffffff"),
+      },
+      { dark: hex("#262624"), name: "surface-popover", value: hex("#ffffff") },
+      { dark: rgba(255, 255, 255, 0.07), name: "surface-chip", value: hex("#f3f2ef") },
+      {
+        dark: rgba(255, 255, 255, 0.06),
+        name: "surface-hover-fill",
+        value: rgba(22, 22, 19, 0.05),
+      },
+      // Each tint is the strongest that keeps text-tertiary, a row's date or a sidebar count,
+      // at 4.5:1 on it; the lighter sidebar ground leaves dark the least room.
+      {
+        dark: mix("srgb", SELECTION_TINT, 14, transparent),
+        name: "surface-row-selected",
+        value: mix("srgb", hex("#1aae8a"), 11, transparent),
+      },
+      {
+        dark: mix("srgb", SELECTION_TINT, 9, transparent),
+        name: "surface-sidebar-selected",
+        value: mix("srgb", hex("#1aae8a"), 12, transparent),
+      },
+      { dark: rgba(255, 255, 255, 0.08), name: "border-hairline", value: rgba(22, 22, 19, 0.08) },
+      {
+        dark: rgba(255, 255, 255, 0.14),
+        doc: "A bordered control's edge, and the ring around a popover.",
+        name: "border-hairline-strong",
+        value: rgba(22, 22, 19, 0.14),
+      },
+      { dark: rgba(255, 255, 255, 0.06), name: "border-grid", value: rgba(22, 22, 19, 0.06) },
     ],
   },
   {
@@ -313,17 +361,7 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
           layer(0, 2, 8, 0, rgba(0, 0, 0, 0.06))
         ),
       },
-      {
-        dark: shadow(
-          layer(0, 4, 16, 0, rgba(0, 0, 0, 0.4)),
-          layer(0, 0, 0, 1, ref("border-primary"))
-        ),
-        name: "shadow-app-popover",
-        value: shadow(
-          layer(0, 4, 16, 0, rgba(0, 0, 0, 0.12)),
-          layer(0, 0, 0, 1, ref("border-primary"))
-        ),
-      },
+      { dark: POPOVER_SHADOW, name: "shadow-app-popover", value: POPOVER_SHADOW },
     ],
   },
   {
@@ -343,9 +381,13 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
     ],
   },
   {
-    comment: ["Type scale (CSS font shorthand — use via font: var(--text-*))"],
+    comment: [
+      "Type scale (CSS font shorthand — use via font: var(--text-*))",
+      "Every size is one of 11, 12, 13, 14, 15, 18, 22 and 28, at weight 400, 500 or 600.",
+    ],
     tokens: [
-      { name: "text-display", value: typeStyle(500, 24, 1.3, "display") },
+      { name: "text-page-title", value: typeStyle(600, 28, 1.2, "display") },
+      { name: "text-title", value: typeStyle(600, 22, 1.25, "display") },
       { name: "text-heading-lg", value: typeStyle(500, 18, 1.4, "sans") },
       { name: "text-heading-sm", value: typeStyle(500, 15, 1.4, "sans") },
       { name: "text-body", value: typeStyle(400, 14, 1.6, "sans") },
@@ -358,11 +400,11 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
   {
     comment: ["shadcn/ui backward-compatible aliases"],
     tokens: [
-      alias("background", "surface-primary"),
+      alias("background", "surface-content"),
       alias("foreground", "text-primary"),
-      alias("card", "surface-elevated"),
+      alias("card", "surface-popover"),
       alias("card-foreground", "text-primary"),
-      alias("popover", "surface-elevated"),
+      alias("popover", "surface-popover"),
       alias("popover-foreground", "text-primary"),
       alias("primary", "interactive-primary"),
       alias("primary-foreground", "text-inverse"),
@@ -373,8 +415,8 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       alias("accent", "surface-hover"),
       alias("accent-foreground", "text-primary"),
       alias("destructive", "status-overdue"),
-      alias("border", "border-primary"),
-      alias("input", "border-primary"),
+      alias("border", "border-hairline-strong"),
+      alias("input", "border-hairline-strong"),
       alias("ring", "border-focus"),
     ],
   },
@@ -396,9 +438,9 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       alias("sidebar-foreground", "text-primary"),
       alias("sidebar-primary", "interactive-primary"),
       alias("sidebar-primary-foreground", "text-inverse"),
-      alias("sidebar-accent", "surface-hover"),
+      alias("sidebar-accent", "surface-hover-fill"),
       alias("sidebar-accent-foreground", "text-primary"),
-      alias("sidebar-border", "border-secondary"),
+      alias("sidebar-border", "border-hairline"),
       alias("sidebar-ring", "border-focus"),
     ],
   },
@@ -407,11 +449,7 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
     darkComment: ["Titlebar"],
     tokens: [
       { dark: hex("#121210"), name: "titlebar", value: hex("#f6f6f4") },
-      {
-        dark: rgba(255, 255, 255, 0.07),
-        name: "titlebar-border",
-        value: rgba(0, 0, 0, 0.1),
-      },
+      alias("titlebar-border", "border-hairline"),
     ],
   },
 ];
@@ -429,7 +467,13 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       "surface-hover",
       "surface-active",
       "surface-selected",
-      "surface-nav-selected"
+      "surface-nav-selected",
+      "surface-content",
+      "surface-popover",
+      "surface-chip",
+      "surface-hover-fill",
+      "surface-row-selected",
+      "surface-sidebar-selected"
     ),
     comment: ["Semantic surface tokens"],
   },
@@ -451,7 +495,10 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       "border-secondary",
       "border-subtle",
       "border-focus",
-      "border-control"
+      "border-control",
+      "border-hairline",
+      "border-hairline-strong",
+      "border-grid"
     ),
     comment: ["Semantic border tokens"],
   },

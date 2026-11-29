@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { renderTokenCss, renderValue } from "./css.ts";
-import type { TokenValue } from "./token-types.ts";
+import { resolveColor } from "./swift.ts";
+import type { ColorScheme, ColorValue, TokenValue } from "./token-types.ts";
 import { isColorValue } from "./token-types.ts";
 import {
   PRIMITIVES,
@@ -29,17 +30,17 @@ describe("CSS rendering", () => {
       "color-mix(in srgb, #2dd4a8 12%, transparent)"
     );
     expect(renderValue(tokenValue("shadow-app-popover", "light"))).toBe(
-      "0 4px 16px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--border-primary)"
+      "0 0 0 0.5px var(--border-hairline-strong), 0 2px 6px rgba(0, 0, 0, 0.06), 0 18px 48px rgba(0, 0, 0, 0.18)"
     );
-    expect(renderValue(tokenValue("text-display", "light"))).toBe(
-      "500 24px/1.3 var(--font-display)"
+    expect(renderValue(tokenValue("text-page-title", "light"))).toBe(
+      "600 28px/1.2 var(--font-display)"
     );
     expect(renderValue(tokenValue("font-mono", "light"))).toBe(
       '"SF Mono", ui-monospace, monospace'
     );
     expect(renderValue(tokenValue("tracking-tight", "light"))).toBe("-0.02em");
     expect(renderValue(tokenValue("transition-fast", "light"))).toBe("120ms ease");
-    expect(renderValue(tokenValue("titlebar-border", "dark"))).toBe("rgba(255, 255, 255, 0.07)");
+    expect(renderValue(tokenValue("border-hairline", "dark"))).toBe("rgba(255, 255, 255, 0.08)");
   });
 
   it("emits the three tiers in the order app.css declares them", () => {
@@ -51,6 +52,16 @@ describe("CSS rendering", () => {
     expect(css).toContain("  --color-brand-500: #a65544;");
     expect(css).toContain("  --surface-primary: #ffffff;");
     expect(css).toContain("  --color-surface-primary: var(--surface-primary);");
+  });
+
+  it("breaks a shadow too long for one line the way prettier does", () => {
+    expect(renderTokenCss()).toContain(
+      [
+        "  --shadow-app-popover:",
+        "    0 0 0 0.5px var(--border-hairline-strong), 0 2px 6px rgba(0, 0, 0, 0.06),",
+        "    0 18px 48px rgba(0, 0, 0, 0.18);",
+      ].join("\n")
+    );
   });
 });
 
@@ -72,8 +83,8 @@ describe("light / dark completeness", () => {
   });
 
   it("resolves the surface color the theme-color meta tag uses", () => {
-    expect(tokenHex("surface-primary", "light")).toBe("#ffffff");
-    expect(tokenHex("surface-primary", "dark")).toBe("#161613");
+    expect(tokenHex("surface-content", "light")).toBe("#ffffff");
+    expect(tokenHex("surface-content", "dark")).toBe("#1b1b19");
     expect(tokenHex("brand-identity", "light")).toBe("#a65544");
     expect(tokenHex("brand-identity", "dark")).toBe("#c06a58");
   });
@@ -143,26 +154,96 @@ describe("text contrast", () => {
   );
 });
 
-describe("sidebar ground", () => {
+/** A token drawn over a flat ground, as the eye sees it: a translucent fill composited in. */
+function over(name: string, ground: string, scheme: ColorScheme): string {
+  const fill = resolveColor(tokenValue(name, scheme) as ColorValue, scheme);
+  const base = resolveColor(tokenValue(ground, scheme) as ColorValue, scheme);
+  const channel = (top: number, bottom: number) =>
+    Math.round((top * fill.a + bottom * (1 - fill.a)) * 255)
+      .toString(16)
+      .padStart(2, "0");
+
+  return `#${channel(fill.r, base.r)}${channel(fill.g, base.g)}${channel(fill.b, base.b)}`;
+}
+
+describe("the Mac's grounds", () => {
   it.each(["light", "dark"] as const)(
-    "sits a visible step off the list pane, with hover and selection still showing on it, in %s",
+    "sets the sidebar a visible step off the content ground, with hover and selection showing on it, in %s",
     (scheme) => {
       const sidebar = tokenHex("surface-sidebar", scheme);
 
-      expect(contrast(sidebar, tokenHex("surface-secondary", scheme))).toBeGreaterThanOrEqual(1.05);
-      expect(contrast(sidebar, tokenHex("surface-hover", scheme))).toBeGreaterThanOrEqual(1.04);
-      expect(contrast(sidebar, tokenHex("surface-nav-selected", scheme))).toBeGreaterThanOrEqual(
-        1.04
-      );
+      expect(contrast(sidebar, tokenHex("surface-content", scheme))).toBeGreaterThanOrEqual(1.05);
+      expect(
+        contrast(sidebar, over("surface-hover-fill", "surface-sidebar", scheme))
+      ).toBeGreaterThanOrEqual(1.04);
+      expect(
+        contrast(sidebar, over("surface-sidebar-selected", "surface-sidebar", scheme))
+      ).toBeGreaterThanOrEqual(1.04);
+    }
+  );
+
+  it("lifts dark surfaces as they come forward", () => {
+    const content = luminance(tokenHex("surface-content", "dark"));
+    const sidebar = luminance(tokenHex("surface-sidebar", "dark"));
+    const popover = luminance(tokenHex("surface-popover", "dark"));
+
+    expect(content).toBeLessThan(sidebar);
+    expect(sidebar).toBeLessThan(popover);
+  });
+
+  const grounds: readonly (readonly [string, string])[] = [
+    ["surface-content", "surface-content"],
+    ["surface-sidebar", "surface-sidebar"],
+    ["surface-popover", "surface-popover"],
+    ["surface-chip", "surface-content"],
+    ["surface-hover-fill", "surface-content"],
+    ["surface-hover-fill", "surface-sidebar"],
+    ["surface-row-selected", "surface-content"],
+    ["surface-sidebar-selected", "surface-sidebar"],
+  ];
+
+  it.each(["light", "dark"] as const)(
+    "keeps primary, secondary and tertiary text at 4.5:1 on every ground and fill, in %s",
+    (scheme) => {
+      const failures = grounds.flatMap(([fill, ground]) => {
+        const drawn = over(fill, ground, scheme);
+        return ["text-primary", "text-secondary", "text-tertiary"]
+          .map((text) => ({ ratio: contrast(tokenHex(text, scheme), drawn), text }))
+          .filter(({ ratio }) => ratio < 4.5)
+          .map(({ ratio, text }) => `${text} on ${fill} over ${ground}: ${ratio.toFixed(2)}`);
+      });
+
+      expect(failures).toEqual([]);
     }
   );
 });
 
+describe("type scale", () => {
+  const SCALE = new Set([11, 12, 13, 14, 15, 18, 22, 28]);
+
+  it("names only the scale's sizes, at weight 400, 500 or 600", () => {
+    const group = SEMANTIC_GROUPS.find((g) => g.comment?.[0]?.startsWith("Type scale"));
+    const steps = (group?.tokens ?? []).map((t) => t.value);
+
+    expect(steps.length).toBeGreaterThan(0);
+    for (const step of steps) {
+      if (step.kind !== "type") throw new Error(`${step.kind} in the type scale`);
+      expect(SCALE.has(step.sizePx)).toBe(true);
+      expect([400, 500, 600]).toContain(step.weight);
+    }
+  });
+});
+
 describe("control edges", () => {
-  it("draws an unchecked control at 3:1 against the dark ground and popover", () => {
+  it("draws an unchecked control at 3:1 against the dark grounds and popovers", () => {
     const control = tokenHex("border-control", "dark");
 
-    for (const surface of ["surface-primary", "surface-elevated"]) {
+    for (const surface of [
+      "surface-primary",
+      "surface-elevated",
+      "surface-content",
+      "surface-popover",
+    ]) {
       expect(contrast(control, tokenHex(surface, "dark"))).toBeGreaterThanOrEqual(3);
     }
   });

@@ -20,8 +20,8 @@ export interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const META_COLORS: Record<ResolvedTheme, string> = {
-  dark: tokenHex("surface-primary", "dark"),
-  light: tokenHex("surface-primary", "light"),
+  dark: tokenHex("surface-content", "dark"),
+  light: tokenHex("surface-content", "light"),
 };
 
 /** A new install follows the system's appearance, as the HIG asks, except on Linux, which hides

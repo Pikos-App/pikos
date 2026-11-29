@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/pikos-symbol.svg" />
     <title>Pikos</title>
-    <meta name="theme-color" content="#161613" />
+    <meta name="theme-color" content="#1b1b19" />
     <script>
       (function () {
         var t = localStorage.getItem("pikos-theme");
@@ -18,7 +18,7 @@
         if (dark) document.documentElement.classList.add("dark");
         // Sync meta theme-color with resolved theme
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", dark ? "#161613" : "#ffffff");
+        if (meta) meta.setAttribute("content", dark ? "#1b1b19" : "#ffffff");
       })();
     </script>
   </head>

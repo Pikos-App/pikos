@@ -130,7 +130,7 @@ describe("ThemeContext", () => {
     localStorage.setItem("pikos-theme", "dark");
     const { result } = setup();
     const meta = document.querySelector('meta[name="theme-color"]');
-    expect(meta?.getAttribute("content")).toBe("#161613");
+    expect(meta?.getAttribute("content")).toBe("#1b1b19");
 
     act(() => result.current.setTheme("light"));
     expect(meta?.getAttribute("content")).toBe("#ffffff");

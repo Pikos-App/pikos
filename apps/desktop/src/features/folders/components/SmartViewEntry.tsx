@@ -35,8 +35,8 @@ export function SmartViewEntry({
         isDragOver
           ? "bg-accent text-accent-foreground"
           : isActive
-            ? "border-border bg-surface-nav-selected text-foreground"
-            : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+            ? "border-border bg-surface-sidebar-selected text-foreground"
+            : "text-muted-foreground hover:bg-surface-hover-fill hover:text-foreground"
       )}
       // Stryker disable next-line StringLiteral: a hook only tests read
       data-drag-over={isDragOver ? "true" : undefined}

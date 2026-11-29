@@ -394,7 +394,7 @@ export function EditorPane() {
     }
     // While a new page loads, render a blank surface; the empty state would flash.
     if (isLoading) {
-      return <div className="flex flex-1 flex-col bg-surface-primary" />;
+      return <div className="flex flex-1 flex-col bg-surface-content" />;
     }
     return (
       <div className="flex flex-1 items-center justify-center">
@@ -413,7 +413,7 @@ export function EditorPane() {
 
   return (
     <div
-      className="group/editor relative flex flex-1 flex-col overflow-hidden bg-surface-primary"
+      className="group/editor relative flex flex-1 flex-col overflow-hidden bg-surface-content"
       style={{ "--ui-text-scale": editorTextScale(fontSize) } as CSSProperties}
     >
       {page && (

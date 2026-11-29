@@ -145,9 +145,9 @@ export function PageListItem({
                 ? "gap-3 py-4"
                 : "gap-3 py-3",
             isActive
-              ? "border-l-interactive-primary bg-surface-selected text-accent-foreground window-inactive:border-l-text-tertiary"
+              ? "border-l-interactive-primary bg-surface-row-selected text-accent-foreground window-inactive:border-l-text-tertiary"
               : isSelected
-                ? "border-l-interactive-primary/50 bg-surface-selected/50 text-accent-foreground window-inactive:border-l-text-tertiary/50"
+                ? "border-l-interactive-primary/50 bg-surface-row-selected/50 text-accent-foreground window-inactive:border-l-text-tertiary/50"
                 : "border-l-transparent hover:bg-surface-hover",
             dropSettle.isSettling && "animate-row-settle"
           )}

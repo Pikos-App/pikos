@@ -78,8 +78,8 @@ export const SidebarListItem = forwardRef<HTMLDivElement, SidebarListItemProps>(
           isDragOver
             ? "bg-primary/10 text-foreground ring-1 ring-primary/40"
             : isActive
-              ? "border-border bg-surface-nav-selected text-foreground"
-              : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+              ? "border-border bg-surface-sidebar-selected text-foreground"
+              : "text-muted-foreground hover:bg-surface-hover-fill hover:text-foreground",
           className
         )}
         onClick={isRenaming ? undefined : onSelect}

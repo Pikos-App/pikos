@@ -220,8 +220,8 @@ button,
   --surface-primary: #ffffff;
   --surface-secondary: #fbfbf9;
   --surface-tertiary: #f6f6f4;
-  /* The desktop sidebar: a step below the list pane beside it in both schemes, so the two read apart. Darker rather than lighter in dark, where a lighter ground swallows border-subtle. */
-  --surface-sidebar: #f4f4f1;
+  /* The desktop sidebar, the one pane a shade off the shared content ground. Lighter than that ground in dark, where surfaces lighten as they come forward and hairlines are white at a fixed alpha, so they stay visible on it. */
+  --surface-sidebar: #f3f2ef;
   --surface-elevated: #ffffff;
   --surface-inset: #eae9e6;
   --surface-hover: #f0efed;
@@ -246,6 +246,20 @@ button,
   --border-subtle: #f0efed;
   --border-focus: #2dd4a8;
   --border-control: #d5d4d0;
+
+  /* ─── Desktop — the Mac's grounds, lines and fills. Not a native group, so the phone keeps the
+         shared surfaces and borders above until it takes its own polish. ─── */
+  /* The list and page panes' one ground. */
+  --surface-content: #ffffff;
+  --surface-popover: #ffffff;
+  --surface-chip: #f3f2ef;
+  --surface-hover-fill: rgba(22, 22, 19, 0.05);
+  --surface-row-selected: color-mix(in srgb, #1aae8a 11%, transparent);
+  --surface-sidebar-selected: color-mix(in srgb, #1aae8a 12%, transparent);
+  --border-hairline: rgba(22, 22, 19, 0.08);
+  /* A bordered control's edge, and the ring around a popover. */
+  --border-hairline-strong: rgba(22, 22, 19, 0.14);
+  --border-grid: rgba(22, 22, 19, 0.06);
 
   /* ─── Interactive ─── */
   --interactive-primary: #1aae8a;
@@ -277,7 +291,9 @@ button,
   --shadow-app-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-app-md: 0 2px 8px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-app-lg: 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
-  --shadow-app-popover: 0 4px 16px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--border-primary);
+  --shadow-app-popover:
+    0 0 0 0.5px var(--border-hairline-strong), 0 2px 6px rgba(0, 0, 0, 0.06),
+    0 18px 48px rgba(0, 0, 0, 0.18);
 
   /* ─── Transitions (used via var()) ─── */
   --transition-fast: 120ms ease;
@@ -289,8 +305,10 @@ button,
   --tracking-normal: 0em;
   --tracking-wide: 0.03em;
 
-  /* ─── Type scale (CSS font shorthand — use via font: var(--text-*)) ─── */
-  --text-display: 500 24px/1.3 var(--font-display);
+  /* ─── Type scale (CSS font shorthand — use via font: var(--text-*))
+         Every size is one of 11, 12, 13, 14, 15, 18, 22 and 28, at weight 400, 500 or 600. ─── */
+  --text-page-title: 600 28px/1.2 var(--font-display);
+  --text-title: 600 22px/1.25 var(--font-display);
   --text-heading-lg: 500 18px/1.4 var(--font-sans);
   --text-heading-sm: 500 15px/1.4 var(--font-sans);
   --text-body: 400 14px/1.6 var(--font-sans);
@@ -300,11 +318,11 @@ button,
   --text-mono: 400 12px/1.5 var(--font-mono);
 
   /* ─── shadcn/ui backward-compatible aliases ─── */
-  --background: var(--surface-primary);
+  --background: var(--surface-content);
   --foreground: var(--text-primary);
-  --card: var(--surface-elevated);
+  --card: var(--surface-popover);
   --card-foreground: var(--text-primary);
-  --popover: var(--surface-elevated);
+  --popover: var(--surface-popover);
   --popover-foreground: var(--text-primary);
   --primary: var(--interactive-primary);
   --primary-foreground: var(--text-inverse);
@@ -315,8 +333,8 @@ button,
   --accent: var(--surface-hover);
   --accent-foreground: var(--text-primary);
   --destructive: var(--status-overdue);
-  --border: var(--border-primary);
-  --input: var(--border-primary);
+  --border: var(--border-hairline-strong);
+  --input: var(--border-hairline-strong);
   --ring: var(--border-focus);
   --chart-1: #e5534b;
   --chart-2: #1aae8a;
@@ -327,12 +345,12 @@ button,
   --sidebar-foreground: var(--text-primary);
   --sidebar-primary: var(--interactive-primary);
   --sidebar-primary-foreground: var(--text-inverse);
-  --sidebar-accent: var(--surface-hover);
+  --sidebar-accent: var(--surface-hover-fill);
   --sidebar-accent-foreground: var(--text-primary);
-  --sidebar-border: var(--border-secondary);
+  --sidebar-border: var(--border-hairline);
   --sidebar-ring: var(--border-focus);
   --titlebar: #f6f6f4;
-  --titlebar-border: rgba(0, 0, 0, 0.1);
+  --titlebar-border: var(--border-hairline);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════
@@ -347,7 +365,7 @@ button,
   --surface-primary: #161613;
   --surface-secondary: #141412;
   --surface-tertiary: #121210;
-  --surface-sidebar: #0c0c0a;
+  --surface-sidebar: #232321;
   --surface-elevated: #1c1c19;
   --surface-inset: #0f0f0d;
   --surface-hover: #272724;
@@ -372,6 +390,18 @@ button,
   --border-subtle: #1e1e1b;
   --border-focus: #2dd4a8;
   --border-control: #7a7975;
+
+  /* ─── Desktop — the Mac's grounds, lines and fills. Not a native group, so the phone keeps the
+         shared surfaces and borders above until it takes its own polish. ─── */
+  --surface-content: #1b1b19;
+  --surface-popover: #262624;
+  --surface-chip: rgba(255, 255, 255, 0.07);
+  --surface-hover-fill: rgba(255, 255, 255, 0.06);
+  --surface-row-selected: color-mix(in srgb, #2dd4a8 14%, transparent);
+  --surface-sidebar-selected: color-mix(in srgb, #2dd4a8 9%, transparent);
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-hairline-strong: rgba(255, 255, 255, 0.14);
+  --border-grid: rgba(255, 255, 255, 0.06);
 
   /* ─── Interactive ─── */
   --interactive-primary: #2dd4a8;
@@ -403,7 +433,9 @@ button,
   --shadow-app-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
   --shadow-app-md: 0 2px 8px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
   --shadow-app-lg: 0 8px 24px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.2);
-  --shadow-app-popover: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--border-primary);
+  --shadow-app-popover:
+    0 0 0 0.5px var(--border-hairline-strong), 0 2px 6px rgba(0, 0, 0, 0.06),
+    0 18px 48px rgba(0, 0, 0, 0.18);
 
   /* ─── Chart colors ─── */
   --chart-1: #f87171;
@@ -414,7 +446,6 @@ button,
 
   /* ─── Titlebar ─── */
   --titlebar: #121210;
-  --titlebar-border: rgba(255, 255, 255, 0.07);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════
@@ -433,6 +464,12 @@ button,
   --color-surface-active: var(--surface-active);
   --color-surface-selected: var(--surface-selected);
   --color-surface-nav-selected: var(--surface-nav-selected);
+  --color-surface-content: var(--surface-content);
+  --color-surface-popover: var(--surface-popover);
+  --color-surface-chip: var(--surface-chip);
+  --color-surface-hover-fill: var(--surface-hover-fill);
+  --color-surface-row-selected: var(--surface-row-selected);
+  --color-surface-sidebar-selected: var(--surface-sidebar-selected);
 
   /* ── Semantic text tokens ── */
   --color-text-primary: var(--text-primary);
@@ -449,6 +486,9 @@ button,
   --color-border-subtle: var(--border-subtle);
   --color-border-focus: var(--border-focus);
   --color-border-control: var(--border-control);
+  --color-border-hairline: var(--border-hairline);
+  --color-border-hairline-strong: var(--border-hairline-strong);
+  --color-border-grid: var(--border-grid);
 
   /* ── Semantic interactive tokens ── */
   --color-interactive-primary: var(--interactive-primary);
@@ -514,7 +554,8 @@ button,
    window does. Each is the theme's text colour at about the strength of the tint it replaces, so
    one rule reads on either theme. */
 :root[data-window-inactive] {
-  --surface-selected: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  --surface-row-selected: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  --surface-sidebar-selected: color-mix(in srgb, var(--text-primary) 8%, transparent);
   --surface-nav-selected: color-mix(in srgb, var(--text-primary) 5%, transparent);
 }
 
@@ -528,32 +569,33 @@ button,
 
    Multiplying only the `--text-*` scale moves type without moving anything else,
    and it reaches every `text-xs`/`text-sm` in the app rather than the handful of
-   call sites that adopted the `.type-*` classes. At scale 1 every value below is
-   byte-identical to the Tailwind default it replaces, so this is inert until a
-   setting moves it.
+   call sites that adopted the `.type-*` classes.
 
    The calendar and the editor each override `--ui-text-scale` on their own
    subtree, which is how one variable serves three independent settings. That
    needs `inline`: without it a utility reads `var(--text-sm)`, which resolved
-   once at the root, so a subtree's override never reached a `text-sm`. */
+   once at the root, so a subtree's override never reached a `text-sm`.
+
+   Each utility is the step of the type scale in tokens.ts nearest the size it
+   had at the 13px root, so a name says less about its size than Tailwind's
+   does: `text-xs` was 9.75px and is 11. Line heights keep their old values, so
+   nothing moves vertically. */
 @theme inline {
-  /* Below Tailwind's scale. These existed as `text-[10px]` and `text-[11px]`
-     literals, which no theme value can reach; named here so they scale too. */
-  --text-3xs: calc(10px * var(--ui-text-scale, 1));
+  --text-3xs: calc(11px * var(--ui-text-scale, 1));
   --text-3xs--line-height: calc(14px * var(--ui-text-scale, 1));
   --text-2xs: calc(11px * var(--ui-text-scale, 1));
   --text-2xs--line-height: calc(15px * var(--ui-text-scale, 1));
-  --text-xs: calc(0.75rem * var(--ui-text-scale, 1));
+  --text-xs: calc(11px * var(--ui-text-scale, 1));
   --text-xs--line-height: calc(1rem * var(--ui-text-scale, 1));
-  --text-sm: calc(0.875rem * var(--ui-text-scale, 1));
+  --text-sm: calc(12px * var(--ui-text-scale, 1));
   --text-sm--line-height: calc(1.25rem * var(--ui-text-scale, 1));
-  --text-base: calc(1rem * var(--ui-text-scale, 1));
+  --text-base: calc(13px * var(--ui-text-scale, 1));
   --text-base--line-height: calc(1.5rem * var(--ui-text-scale, 1));
-  --text-lg: calc(1.125rem * var(--ui-text-scale, 1));
+  --text-lg: calc(15px * var(--ui-text-scale, 1));
   --text-lg--line-height: calc(1.75rem * var(--ui-text-scale, 1));
-  --text-xl: calc(1.25rem * var(--ui-text-scale, 1));
+  --text-xl: calc(15px * var(--ui-text-scale, 1));
   --text-xl--line-height: calc(1.75rem * var(--ui-text-scale, 1));
-  --text-2xl: calc(1.5rem * var(--ui-text-scale, 1));
+  --text-2xl: calc(18px * var(--ui-text-scale, 1));
   --text-2xl--line-height: calc(2rem * var(--ui-text-scale, 1));
 
   /* Settings is a reading column beside a nav, and both are measured in text.
@@ -674,11 +716,11 @@ button,
 
 @layer utilities {
   /* Display & headings — used in editor, always include line-height */
-  .type-display {
+  .type-page-title {
     font-family: var(--font-display);
-    font-size: calc(24px * var(--ui-text-scale, 1));
-    font-weight: 500;
-    line-height: 1.3;
+    font-size: calc(28px * var(--ui-text-scale, 1));
+    font-weight: 600;
+    line-height: 1.2;
     letter-spacing: var(--tracking-tight);
   }
   .type-heading-lg {

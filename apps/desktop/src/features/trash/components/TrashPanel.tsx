@@ -102,7 +102,7 @@ export function TrashPanel({
 
   return (
     <div
-      className="relative flex h-full shrink-0 flex-col border-r border-border-secondary bg-surface-secondary"
+      className="relative flex h-full shrink-0 flex-col border-r border-border-hairline bg-surface-content"
       style={{ width }}
     >
       <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
@@ -154,7 +154,7 @@ export function TrashPanel({
       <div
         aria-label="Resize page list"
         aria-orientation="vertical"
-        className="absolute top-0 right-0 h-full w-px cursor-col-resize border-r border-border-secondary transition-[width,background-color,border-color] duration-[var(--transition-fast)] hover:w-[3px] hover:border-r-0 hover:bg-border/40 data-[dragging]:w-[3px] data-[dragging]:border-r-0 data-[dragging]:bg-border/60"
+        className="absolute top-0 right-0 h-full w-px cursor-col-resize border-r border-border-hairline transition-[width,background-color,border-color] duration-[var(--transition-fast)] hover:w-[3px] hover:border-r-0 hover:bg-border/40 data-[dragging]:w-[3px] data-[dragging]:border-r-0 data-[dragging]:bg-border/60"
         onMouseDown={onResizeStart}
         role="separator"
       />

@@ -209,7 +209,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
                 autoCapitalize="off"
                 autoComplete="off"
                 autoCorrect="off"
-                className="type-display [margin:0] block w-full resize-none overflow-hidden bg-transparent [padding:0] outline-none [border:none] placeholder:text-faint"
+                className="type-page-title[margin:0] block w-full resize-none overflow-hidden bg-transparent [padding:0] outline-none [border:none] placeholder:text-faint"
                 onBlur={() => {
                   setTitleFocused(false);
                   commitField();
@@ -237,7 +237,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
                 <div
                   aria-label="Page title"
                   // eslint-disable-next-line pikos/no-bare-outline-none -- a locked title is read-only text, reached only to be read aloud
-                  className="type-display line-clamp-2 min-w-0 cursor-default bg-transparent outline-none"
+                  className="type-page-titleline-clamp-2 min-w-0 cursor-default bg-transparent outline-none"
                   ref={titleDivRef}
                 >
                   {titleValue || <span className="text-faint">Untitled</span>}
@@ -248,7 +248,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
               <div
                 aria-label="Page title"
                 // eslint-disable-next-line pikos/no-bare-outline-none -- focus swaps this for the title field, where the caret shows it
-                className="type-display line-clamp-2 w-full cursor-text bg-transparent outline-none"
+                className="type-page-titleline-clamp-2 w-full cursor-text bg-transparent outline-none"
                 onClick={handleTitleFocus}
                 onFocus={handleTitleFocus}
                 onKeyDown={(e) => {

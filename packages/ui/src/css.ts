@@ -2,7 +2,7 @@
 // apps/desktop/src/app.css out. The output must be prettier-clean (printWidth 100),
 // because the prettier gate reads app.css like any other file.
 
-import type { ColorScheme, ColorValue, TokenValue } from "./token-types.ts";
+import type { ColorScheme, ColorValue, ShadowValue, TokenValue } from "./token-types.ts";
 import { PRIMITIVE_GROUPS, SEMANTIC_GROUPS, TAILWIND_ALIAS_GROUPS } from "./tokens.ts";
 
 /** The generator locates the block by this marker's first line. */
@@ -29,17 +29,44 @@ function renderColor(value: ColorValue): string {
 
 const pxOrZero = (n: number): string => (n === 0 ? "0" : `${n}px`);
 
+function renderShadowLayers(value: ShadowValue): string[] {
+  return value.layers.map((l) => {
+    const parts = [pxOrZero(l.x), pxOrZero(l.y), pxOrZero(l.blur)];
+    if (l.spread !== 0) parts.push(pxOrZero(l.spread));
+    parts.push(renderColor(l.color));
+    return parts.join(" ");
+  });
+}
+
+const PRINT_WIDTH = 100;
+
+/** A shadow too long for one line breaks as prettier does: the layers move under the name,
+ *  filled greedily, each line ending in its comma. */
+function declaration(name: string, value: TokenValue): string[] {
+  const line = `  --${name}: ${renderValue(value)};`;
+  const fits = line.length <= PRINT_WIDTH;
+  if (fits || value.kind !== "shadow") return [line];
+
+  const lines: string[] = [];
+  let current = "";
+  for (const layer of renderShadowLayers(value)) {
+    const candidate = current === "" ? `    ${layer}` : `${current}, ${layer}`;
+    const overflows = candidate.length + 1 > PRINT_WIDTH;
+    if (overflows && current !== "") {
+      lines.push(`${current},`);
+      current = `    ${layer}`;
+    } else {
+      current = candidate;
+    }
+  }
+
+  return [`  --${name}:`, ...lines, `${current};`];
+}
+
 export function renderValue(value: TokenValue): string {
   switch (value.kind) {
     case "shadow":
-      return value.layers
-        .map((l) => {
-          const parts = [pxOrZero(l.x), pxOrZero(l.y), pxOrZero(l.blur)];
-          if (l.spread !== 0) parts.push(pxOrZero(l.spread));
-          parts.push(renderColor(l.color));
-          return parts.join(" ");
-        })
-        .join(", ");
+      return renderShadowLayers(value).join(", ");
     case "fontStack":
       return value.families.map((f) => (f.includes(" ") ? `"${f}"` : f)).join(", ");
     case "type":
@@ -104,7 +131,7 @@ function renderScheme(scheme: ColorScheme): string[] {
     for (const token of tokens) {
       if (scheme === "light" && token.doc) out.push(`  /* ${token.doc} */`);
       const value = scheme === "dark" ? (token.dark ?? token.value) : token.value;
-      out.push(`  --${token.name}: ${renderValue(value)};`);
+      out.push(...declaration(token.name, value));
     }
   }
   return out;
