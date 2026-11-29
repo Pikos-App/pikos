@@ -110,8 +110,22 @@ pub(crate) fn stamped_file_name(stem: &str, ext: &str) -> String {
     )
 }
 
-fn home_dir() -> AppResult<String> {
+#[cfg(not(test))]
+pub(crate) fn home_dir() -> AppResult<String> {
     std::env::var("HOME").map_err(|e| AppError::Internal(format!("$HOME not set: {e}")))
+}
+
+/// Tests get a scratch home, because the IPC probes drive every export. Pointed at the real
+/// `~/Downloads`, they leave their files there, and a run with no one at the screen blocks in
+/// `open()` on macOS's folder-access prompt until it is killed.
+#[cfg(test)]
+pub(crate) fn home_dir() -> AppResult<String> {
+    let home = std::env::temp_dir().join(format!("pikos-test-home-{}", std::process::id()));
+    let downloads = home.join("Downloads");
+    std::fs::create_dir_all(&downloads)
+        .map_err(|e| AppError::io_at("creating the test home's Downloads", &downloads, e))?;
+
+    Ok(home.to_string_lossy().into_owned())
 }
 
 /// Export all pages as Markdown files to ~/Downloads/pikos-markdown-<timestamp>/.

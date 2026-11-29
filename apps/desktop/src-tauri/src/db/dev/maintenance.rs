@@ -109,8 +109,7 @@ pub async fn wipe_app_data(
 pub async fn backup_db(state: tauri::State<'_, DbState>) -> AppResult<String> {
     let pool = state.get_pool().await?;
 
-    let home =
-        std::env::var("HOME").map_err(|e| AppError::Internal(format!("$HOME not set: {e}")))?;
+    let home = super::export::home_dir()?;
     let dest = write_sqlite_export(&pool, &std::path::Path::new(&home).join("Downloads")).await?;
 
     let dest = dest.to_string_lossy().to_string();
