@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COMMAND_MENU_ITEMS, useGlobalShortcuts, useMenuEvents } from "@/App";
 import { Keyboard } from "@/shared/keyboard/registry";
+import { isScreenMenuId, registerScreenMenu, type ScreenMenuId } from "@/shared/menu/screenMenu";
 
 const stubs = vi.hoisted(() => {
   const calls: unknown[][] = [];
@@ -168,6 +169,40 @@ describe("the native menu", () => {
     for (const [id, label] of Object.entries(COMMAND_MENU_ITEMS)) {
       expect(labels, `${id} runs "${label}"`).toContain(label);
     }
+  });
+
+  // qa: WIN-13:3
+  it("hands each Page item and New Folder to the screen that registered it", () => {
+    const { unmount } = renderHook(() => useMenuEvents());
+    const pageItems = /const PAGE_ITEMS[^=]*= \[([\s\S]*?)\];/.exec(MENU_RS)?.[1] ?? "";
+    const ids = [...pageItems.matchAll(/\("([a-z_]+)"/g)].map(([, id = ""]) => id);
+    expect(ids).toHaveLength(4);
+
+    for (const id of [...ids, "new_folder"]) {
+      expect(isScreenMenuId(id), `${id} is a screen's item`).toBe(true);
+      const handler = vi.fn();
+      const unregister = registerScreenMenu(id as ScreenMenuId, handler);
+      window.__onMenuEvent?.(id as ScreenMenuId);
+      unregister();
+      window.__onMenuEvent?.(id as ScreenMenuId);
+
+      expect(handler, `${id} reaches its screen while registered`).toHaveBeenCalledTimes(1);
+    }
+
+    unmount();
+  });
+
+  // qa: WIN-13:3
+  it("opens Import… on Settings' Your data", () => {
+    const { unmount } = renderHook(() => useMenuEvents());
+
+    window.__onMenuEvent?.("import");
+
+    expect(takeCalls()).toEqual([
+      ["ui.setSettingsSection", "data"],
+      ["ui.setSettingsOpen", true],
+    ]);
+    unmount();
   });
 
   it("forwards every item with a key to the webview", () => {

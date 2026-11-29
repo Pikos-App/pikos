@@ -90,4 +90,7 @@ export interface PlatformAdapter {
   /** Dims or restores the menu bar's items that act on the open page. No-op where there is no
    *  menu bar. */
   setPageMenuEnabled(enabled: boolean): Promise<void>;
+  /** Dims or restores the menu bar's items that act on the open or selected pages in the list.
+   *  No-op where there is no menu bar. */
+  setPageListMenuEnabled(enabled: boolean): Promise<void>;
 }

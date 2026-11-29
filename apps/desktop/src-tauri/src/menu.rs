@@ -67,9 +67,16 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let delete_page = MenuItemBuilder::new("Delete Page")
         .id("delete_page")
         .build(handle)?;
+    let new_folder = MenuItemBuilder::new("New Folder")
+        .id("new_folder")
+        .build(handle)?;
+    let import = MenuItemBuilder::new("Import…").id("import").build(handle)?;
     let file_menu = SubmenuBuilder::with_id(handle, FILE_MENU, "File")
         .item(&new_page)
+        .item(&new_folder)
         .item(&close_page)
+        .separator()
+        .item(&import)
         .separator()
         .item(&export_page)
         .separator()
@@ -116,6 +123,7 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .build()?;
 
     let format_menu = format_menu(handle)?;
+    let page_menu = page_menu(handle)?;
 
     let search = MenuItemBuilder::new("Search…")
         .id("search")
@@ -231,6 +239,7 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&file_menu)
         .item(&edit_menu)
         .item(&format_menu)
+        .item(&page_menu)
         .item(&view_menu)
         .item(&window_menu)
         .item(&help_menu)
@@ -241,6 +250,16 @@ const FILE_MENU: &str = "file";
 const EDIT_MENU: &str = "edit";
 const FIND_MENU: &str = "find_menu";
 const FORMAT_MENU: &str = "format";
+const PAGE_MENU: &str = "page_menu";
+
+/// What the list row's menu does to a page, for the open page or the selection. None takes a key:
+/// Space already completes in the list, and a menu key would take it from every text field.
+const PAGE_ITEMS: [(&str, &str); 4] = [
+    ("page_complete", "Complete"),
+    ("page_today", "Today"),
+    ("page_tomorrow", "Tomorrow"),
+    ("page_rename", "Rename"),
+];
 
 /// The editor's marks, each with the key the editor already binds to it.
 const FORMAT_MARKS: [(&str, &str, &str); 5] = [
@@ -289,6 +308,49 @@ fn format_menu<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
     }
 
     menu.build()
+}
+
+fn page_menu<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    let item = |(id, title): (&str, &str)| {
+        MenuItemBuilder::new(title)
+            .id(id)
+            .enabled(false)
+            .build(handle)
+    };
+    let [complete, today, tomorrow, rename] = PAGE_ITEMS;
+
+    SubmenuBuilder::with_id(handle, PAGE_MENU, "Page")
+        .item(&item(complete)?)
+        .item(&item(today)?)
+        .item(&item(tomorrow)?)
+        .separator()
+        .item(&item(rename)?)
+        .build()
+}
+
+/// Dims the Page menu while the list has no open or selected page, since each item acts on one.
+/// It is built dimmed and the list turns it on once it has one.
+#[tauri::command]
+pub async fn set_page_list_menu_enabled<R: Runtime>(
+    app: AppHandle<R>,
+    enabled: bool,
+) -> AppResult<()> {
+    let menu_error = |e: tauri::Error| AppError::Internal(format!("page list menu: {e}"));
+    let Some(page_menu) = app
+        .menu()
+        .and_then(|menu| menu.get(PAGE_MENU))
+        .and_then(|item| item.as_submenu().cloned())
+    else {
+        return Ok(());
+    };
+
+    for item in page_menu.items().map_err(menu_error)? {
+        if let Some(item) = item.as_menuitem() {
+            item.set_enabled(enabled).map_err(menu_error)?;
+        }
+    }
+
+    Ok(())
 }
 
 /// Dims the Format menu, Edit › Find and File › Export Page while no page is open, since each acts
@@ -412,11 +474,16 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
         | "go_to_today"
         | "export_page"
         | "delete_page"
+        | "new_folder"
+        | "import"
         | "find"
         | "find_next"
         | "find_previous"
         | "find_use_selection" => forward_to_webview(app, &id),
         format_id if is_format_item(format_id) => forward_to_webview(app, &id),
+        page_id if PAGE_ITEMS.iter().any(|(item, _)| *item == page_id) => {
+            forward_to_webview(app, &id)
+        }
         _ => {}
     }
 }

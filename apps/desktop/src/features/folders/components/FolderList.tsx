@@ -1,5 +1,6 @@
 import { useDndMonitor, useDroppable } from "@dnd-kit/core";
 import { SortableContext } from "@dnd-kit/sortable";
+import { shouldHideSidebar } from "@pikos/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowUpDown,
@@ -13,7 +14,7 @@ import {
   Text,
   Trash2,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type React from "react";
 
 import {
@@ -23,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useLayoutMode } from "@/features/layout/breakpoints";
 import { cn } from "@/lib/utils";
 import { IconToolbar } from "@/shared/components/IconToolbar";
 import { InsertionLine } from "@/shared/components/InsertionLine";
@@ -32,6 +34,7 @@ import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext"
 import { useUI } from "@/shared/context/UIContext";
 import { useInsertionLine } from "@/shared/hooks/useInsertionLine";
 import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
+import { registerScreenMenu } from "@/shared/menu/screenMenu";
 
 import { useCalendarAccountGroups } from "../hooks/useCalendarAccountGroups";
 import { useFolderList } from "../hooks/useFolderList";
@@ -61,7 +64,18 @@ export function FolderList() {
     upcomingCount,
   } = useFolderList();
   const calendarGroups = useCalendarAccountGroups(externalFolders);
-  const { openSortMenu, setOpenSortMenu } = useUI();
+  const { openSortMenu, setOpenSortMenu, setSidebarCollapsed } = useUI();
+  const sidebarHidden = shouldHideSidebar(useLayoutMode());
+
+  // A narrow window draws no sidebar to name the folder in, so the menu's New Folder waits for one.
+  const newFolderRef = useRef(() => {});
+  newFolderRef.current = () => {
+    if (sidebarHidden) return;
+
+    setSidebarCollapsed(false);
+    void handleCreateFolder();
+  };
+  useEffect(() => registerScreenMenu("new_folder", () => newFolderRef.current()), []);
   const { density } = useInterfaceSettings();
   const folderRowHeight = density === "compact" ? 28 : density === "spacious" ? 38 : 32;
   const [calendarsCollapsed, setCalendarsCollapsed] = useLocalStorage(

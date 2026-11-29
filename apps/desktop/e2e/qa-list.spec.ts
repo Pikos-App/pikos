@@ -609,6 +609,58 @@ appTest(
 );
 
 appTest(
+  "the menu bar's Page items act on the open page, or on the selection when there is one",
+  { tag: ["@WIN-13:3"] },
+  async ({ app }) => {
+    await quickAdd(app, "open page");
+    await quickAdd(app, "second page");
+    const list = app.locator("[data-page-list-item]");
+    const open = list.filter({ hasText: "open page" });
+    const second = list.filter({ hasText: "second page" });
+    const menu = (id: string) =>
+      app.evaluate((item) => {
+        const shell = window as unknown as { __onMenuEvent?: (menuId: string) => void };
+        shell.__onMenuEvent?.(item);
+      }, id);
+
+    await appTest.step("WIN-13 Page › Tomorrow moves the open page", async () => {
+      await open.click();
+      await menu("page_tomorrow");
+      const { monthDay } = await dayFrom(app, 1);
+      await expect(open.getByRole("button", { name: `Date: ${monthDay}` })).toBeVisible();
+    });
+
+    await appTest.step("WIN-13 Page › Rename renames the open page in its row", async () => {
+      await menu("page_rename");
+      await expect(open.getByRole("textbox")).toBeFocused();
+      await app.keyboard.press("Escape");
+    });
+
+    await appTest.step("WIN-13 Page › Today moves both selected pages", async () => {
+      await second.click({ modifiers: ["ControlOrMeta"] });
+      await expect(app.locator("[data-page-list-item][data-selected=true]")).toHaveCount(2);
+      await menu("page_today");
+      for (const row of [open, second]) {
+        await expect(row.getByRole("button", { name: "Date: Today" })).toBeVisible();
+      }
+    });
+
+    await appTest.step(
+      "WIN-13 Page › Complete finishes the open page and never reopens it",
+      async () => {
+        await second.click();
+        await menu("page_complete");
+        await app.getByRole("button", { name: /^Completed/ }).click();
+        const doneBox = second.getByRole("checkbox", { name: /Mark not done/i });
+        await expect(doneBox).toBeVisible();
+        await menu("page_complete");
+        await expect(doneBox).toBeVisible();
+      }
+    );
+  }
+);
+
+appTest(
   "a page's menu opens its day, tag and repeat pickers beside the row, and each writes",
   { tag: ["@LIST-12:3"] },
   async ({ app }) => {

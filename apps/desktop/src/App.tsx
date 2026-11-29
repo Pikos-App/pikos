@@ -45,6 +45,7 @@ import { useExternalChangeReload } from "@/shared/hooks/useExternalChangeReload"
 import { useSyncAppliedReload } from "@/shared/hooks/useSyncAppliedReload";
 import { Keyboard } from "@/shared/keyboard/registry";
 import { useKeyboardListener, useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
+import { isScreenMenuId, runScreenMenu, type ScreenMenuId } from "@/shared/menu/screenMenu";
 import { getPlatform } from "@/shared/platform";
 
 function useTrackPageOpened() {
@@ -76,7 +77,9 @@ type MenuEventId =
   | "calendar_density_up"
   | "calendar_density_down"
   | "calendar_density_reset"
+  | "import"
   | keyof typeof COMMAND_MENU_ITEMS
+  | ScreenMenuId
   | PageMenuId;
 
 /** Menu items that stand for a command a screen binds to a key, by that command's label. */
@@ -143,6 +146,10 @@ export function useMenuEvents() {
           ui.setSettingsSection("shortcuts");
           ui.setSettingsOpen(true);
           break;
+        case "import":
+          ui.setSettingsSection("data");
+          ui.setSettingsOpen(true);
+          break;
         case "go_back":
           void ui.stepHistory(-1);
           break;
@@ -160,6 +167,7 @@ export function useMenuEvents() {
           break;
         default:
           if (isCommandMenuItem(id)) Keyboard.runCommand(COMMAND_MENU_ITEMS[id]);
+          else if (isScreenMenuId(id)) runScreenMenu(id);
           else runPageMenuCommand(id);
       }
     };

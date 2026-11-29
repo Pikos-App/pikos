@@ -7,6 +7,7 @@ import {
   isDone,
   nowLocalISO,
   occurrenceDateOf,
+  pageActions,
   partitionToggleSelection,
   shouldHideSidebar,
 } from "@pikos/core";
@@ -30,9 +31,10 @@ import { useUI } from "@/shared/context/UIContext";
 import { useInsertionLine } from "@/shared/hooks/useInsertionLine";
 import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
 import { useNow } from "@/shared/hooks/useNow";
-import { usePageRowActions } from "@/shared/hooks/usePageRowActions";
+import { type SendDay, usePageRowActions } from "@/shared/hooks/usePageRowActions";
 import { isArrowKeyConsumer, isInteractiveTarget } from "@/shared/keyboard/isInteractiveTarget";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
+import { registerScreenMenu, setPageListMenuEnabled } from "@/shared/menu/screenMenu";
 
 import { PageListEmptyState } from "./PageListEmptyState";
 import { PageListHeader, viewName } from "./PageListHeader";
@@ -468,6 +470,68 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       action(batch);
       clearSelection();
     });
+  }
+
+  /** The menu bar's Page items act on the selection, or on the open page when nothing is selected,
+   *  as the row menu acts on the selection its row is in. */
+  const hasMenuTarget = selectedPageIds.size > 0 || activePage !== null;
+  useEffect(() => {
+    setPageListMenuEnabled(hasMenuTarget);
+  }, [hasMenuTarget]);
+  useEffect(() => () => setPageListMenuEnabled(false), []);
+
+  const menuCommandsRef = useRef({ completeFromMenu, renameFromMenu, sendFromMenu });
+  menuCommandsRef.current = { completeFromMenu, renameFromMenu, sendFromMenu };
+  useEffect(() => {
+    const unregister = [
+      registerScreenMenu("page_complete", () => menuCommandsRef.current.completeFromMenu()),
+      registerScreenMenu("page_today", () => menuCommandsRef.current.sendFromMenu("send-today")),
+      registerScreenMenu("page_tomorrow", () =>
+        menuCommandsRef.current.sendFromMenu("send-tomorrow")
+      ),
+      registerScreenMenu("page_rename", () => menuCommandsRef.current.renameFromMenu()),
+    ];
+    return () => {
+      for (const off of unregister) off();
+    };
+  }, []);
+
+  /** Complete only finishes, never reopens, since the item's name says so. */
+  function completeFromMenu() {
+    if (selectedPageIds.size > 0) {
+      void completeSelected();
+      return;
+    }
+
+    if (activePage && !isDone(activePage)) handleToggleStatus(activePage.id, activePage.status);
+  }
+
+  function sendFromMenu(day: SendDay) {
+    if (selectedPageIds.size === 0) {
+      if (activePage) sendToDay([activePage], day);
+      return;
+    }
+
+    void selectedPages().then((pages) => {
+      sendToDay(pages, day);
+      clearSelection();
+    });
+  }
+
+  /** Renames in the row, so only a page this list shows, and only one. */
+  function renameFromMenu() {
+    const isSeveral = selectedPageIds.size > 1;
+    if (isSeveral) return;
+
+    const page = selectedPageIds.size === 1 ? loadedSelection()[0] : activePage;
+    if (!page) return;
+
+    const rowIndex = pageToRowIndex.get(page.id);
+    const canRename = pageActions(page).some((a) => a.id === "rename" && a.offered);
+    if (rowIndex === undefined || !canRename) return;
+
+    virtualizer.scrollToIndex(rowIndex, { align: "auto" });
+    setRenamingId(page.id);
   }
 
   function batchAction(page: PageSummary, action: (p: PageSummary) => void) {

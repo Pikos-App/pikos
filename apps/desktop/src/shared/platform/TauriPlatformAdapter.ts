@@ -145,4 +145,8 @@ export class TauriPlatformAdapter implements PlatformAdapter {
   async setPageMenuEnabled(enabled: boolean): Promise<void> {
     await invokeCommand("set_page_menu_enabled", { enabled });
   }
+
+  async setPageListMenuEnabled(enabled: boolean): Promise<void> {
+    await invokeCommand("set_page_list_menu_enabled", { enabled });
+  }
 }
