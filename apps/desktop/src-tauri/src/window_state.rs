@@ -6,9 +6,12 @@
 //! pixels round-trip across scale factors. On restore, size and position are clamped to
 //! the target monitor's visible work area, so a stale or corrupted file (or a
 //! disconnected monitor) can never leave the window off-screen or larger than the screen.
+//!
+//! A window in full screen keeps the geometry it had before entering it, so leaving full
+//! screen after a relaunch gives back the ordinary window rather than one the screen's size.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Runtime};
@@ -21,6 +24,8 @@ struct SavedState {
     height: f64,
     x: f64,
     y: f64,
+    #[serde(default)]
+    fullscreen: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -47,16 +52,35 @@ fn clamp_to_work_area(saved: &SavedState, area: LogicalRect) -> SavedState {
         height,
         x: saved.x.clamp(area.x, max_x),
         y: saved.y.clamp(area.y, max_y),
+        fullscreen: saved.fullscreen,
+    }
+}
+
+fn read_state(path: &Path) -> Option<SavedState> {
+    let data = fs::read_to_string(path).ok()?;
+
+    match serde_json::from_str(&data) {
+        Ok(state) => Some(state),
+        Err(e) => {
+            log::warn!("window state: could not read the saved size and position: {e}");
+            None
+        }
+    }
+}
+
+/// What to save for a window now in full screen: the last ordinary geometry, marked full screen.
+/// With nothing saved before, the full-screen geometry is all there is.
+fn fullscreen_state(previous: Option<SavedState>, current: SavedState) -> SavedState {
+    SavedState {
+        fullscreen: true,
+        ..previous.unwrap_or(current)
     }
 }
 
 /// No-op if the state file is missing or corrupted: the window keeps the config default.
 pub fn restore<R: Runtime>(app: &AppHandle<R>) {
     let Some(path) = state_path(app) else { return };
-    let Ok(data) = fs::read_to_string(&path) else {
-        return;
-    };
-    let Ok(state) = serde_json::from_str::<SavedState>(&data) else {
+    let Some(state) = read_state(&path) else {
         return;
     };
     let Some(window) = app.get_webview_window("main") else {
@@ -96,6 +120,12 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>) {
 
     let _ = window.set_size(LogicalSize::new(target.width, target.height));
     let _ = window.set_position(LogicalPosition::new(target.x, target.y));
+
+    if target.fullscreen {
+        if let Err(e) = window.set_fullscreen(true) {
+            log::warn!("window state: could not reopen the window in full screen: {e}");
+        }
+    }
 }
 
 /// Silently no-ops on any error.
@@ -115,14 +145,24 @@ pub fn save<R: Runtime>(app: &AppHandle<R>) {
 
     let size = size.to_logical::<f64>(scale);
     let pos = pos.to_logical::<f64>(scale);
-    let state = SavedState {
+    let current = SavedState {
         width: size.width,
         height: size.height,
         x: pos.x,
         y: pos.y,
+        fullscreen: false,
     };
 
     let Some(path) = state_path(app) else { return };
+    let Ok(is_fullscreen) = window.is_fullscreen() else {
+        return;
+    };
+    let state = if is_fullscreen {
+        fullscreen_state(read_state(&path), current)
+    } else {
+        current
+    };
+
     if let Some(parent) = path.parent() {
         if let Err(e) = fs::create_dir_all(parent) {
             log::warn!("window state: could not create its folder: {e}");
@@ -152,7 +192,46 @@ mod tests {
             height,
             x,
             y,
+            fullscreen: false,
         }
+    }
+
+    #[test]
+    fn a_full_screen_window_keeps_the_ordinary_geometry_it_had_before() {
+        let before = geom(1000.0, 700.0, 100.0, 100.0);
+        let screen = geom(1440.0, 900.0, 0.0, 0.0);
+
+        let r = fullscreen_state(Some(before), screen);
+
+        assert!(r.fullscreen);
+        assert_eq!((r.width, r.height, r.x, r.y), (1000.0, 700.0, 100.0, 100.0));
+    }
+
+    #[test]
+    fn a_full_screen_window_with_nothing_saved_before_keeps_its_own_geometry() {
+        let r = fullscreen_state(None, geom(1440.0, 900.0, 0.0, 0.0));
+
+        assert!(r.fullscreen);
+        assert_eq!((r.width, r.height), (1440.0, 900.0));
+    }
+
+    #[test]
+    fn a_state_file_saved_before_full_screen_was_kept_reads_as_not_full_screen() {
+        let json = r#"{"width":1000.0,"height":700.0,"x":10.0,"y":20.0}"#;
+
+        let state: SavedState = serde_json::from_str(json).unwrap();
+
+        assert!(!state.fullscreen);
+    }
+
+    #[test]
+    fn clamping_keeps_the_full_screen_flag() {
+        let saved = SavedState {
+            fullscreen: true,
+            ..geom(800.0, 600.0, 0.0, 25.0)
+        };
+
+        assert!(clamp_to_work_area(&saved, AREA).fullscreen);
     }
 
     #[test]
