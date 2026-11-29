@@ -42,8 +42,9 @@ function settingsOf(app: Page) {
   return app.getByRole("region", { name: "Settings" });
 }
 
+/** By Cmd+, since the sidebar's settings button folds away at large interface text. */
 async function openSettings(app: Page, tab = "General") {
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.keyboard.press(mod("Mod+,"));
   await settingsOf(app).getByRole("button", { exact: true, name: tab }).click();
   return settingsOf(app);
 }
@@ -66,6 +67,12 @@ async function pickIn(app: Page, setting: string, option: string) {
   await expect(
     settingsOf(app).getByRole("button", { name: `${setting}: ${option}` })
   ).toBeVisible();
+}
+
+/** By the list's switcher, since the sidebar folds away at large interface text. */
+async function switchView(app: Page, view: RegExp) {
+  await app.getByRole("button", { name: "Switch view" }).click();
+  await app.getByRole("dialog").getByRole("button", { name: view }).click();
 }
 
 appTest(
@@ -196,12 +203,9 @@ appTest(
       expect(applied.editorWidth).toBeLessThan(before.editorWidth);
       expect(applied.hourPitch).toBeGreaterThan(before.hourPitch);
       expect(applied.rowHeight).toBeGreaterThan(before.rowHeight);
-      await app.getByRole("button", { name: /^Today/ }).click();
+      await switchView(app, /^Today/);
       await quickAdd(app, "sort the post");
-      await app
-        .getByRole("group", { name: "Views and folders" })
-        .getByRole("button", { exact: true, name: "Errands" })
-        .click();
+      await switchView(app, /^Errands/);
       await expect(
         app.locator("[data-page-list-item]").filter({ hasText: "sort the post" })
       ).toBeVisible();

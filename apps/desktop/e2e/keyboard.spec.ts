@@ -145,7 +145,9 @@ appTest("Arrow Up/Down navigates the page list off-list focus", async ({ app }) 
 async function deleteMiddlePageAndStep(app: Page, key: "ArrowDown" | "ArrowUp") {
   const list = app.locator("[data-page-list-item]");
   await expect(list).toHaveCount(3);
-  const before = await list.evaluateAll((rows) => rows.map((row) => row.ariaLabel ?? ""));
+  const before = await list.evaluateAll((rows) =>
+    rows.map((row) => row.getAttribute("data-page-id") ?? "")
+  );
 
   await list.nth(1).click();
   await app.getByRole("button", { name: "Page title" }).click();
@@ -154,7 +156,10 @@ async function deleteMiddlePageAndStep(app: Page, key: "ArrowDown" | "ArrowUp") 
 
   await app.keyboard.press(key);
   const expected = key === "ArrowDown" ? before[2] : before[0];
-  await expect(app.getByLabel("Page title")).toHaveText(expected!);
+  await expect(app.locator("[data-page-list-item][data-active='true']")).toHaveAttribute(
+    "data-page-id",
+    expected!
+  );
 }
 
 appTest(

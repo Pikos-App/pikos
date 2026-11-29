@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import {
+  answerMove,
   test as appTest,
   bridgeCall,
   expect,
@@ -1014,6 +1015,7 @@ appTest(
       const moved = await findBlock(app, at3);
       const box = (await moved.boundingBox())!;
       await dragBy(app, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 0, 60);
+      await answerMove(app, "This date");
       await expect(app.getByRole("button", { name: at4 })).toHaveCount(1);
       await expect(app.getByRole("button", { name: at3 })).toHaveCount(0);
     });
