@@ -21,6 +21,7 @@ import { useScrollAnchor } from "@/features/layout/hooks/useScrollAnchor";
 import { PageListItem, useMoveOverdueToToday, usePageListContext } from "@/features/pages";
 import { useActiveSortMode } from "@/features/pages/hooks/useActiveSortMode";
 import { cn } from "@/lib/utils";
+import { FolderChip } from "@/shared/components/FolderChip";
 import { InsertionLine } from "@/shared/components/InsertionLine";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
@@ -53,6 +54,14 @@ interface PageListPanelProps {
   width: number;
   onResizeStart: (e: React.MouseEvent) => void;
 }
+
+function sharedFolderId(pages: PageSummary[]): string | null | undefined {
+  const folderIds = new Set(pages.map((p) => p.folderId ?? null));
+  return folderIds.size === 1 ? [...folderIds][0] : undefined;
+}
+
+const canMoveToFolder = (page: PageSummary) =>
+  pageActions(page).some((a) => a.id === "move-to-folder" && a.offered);
 
 export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const {
@@ -136,6 +145,10 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     isDraggingOverCalendar || sortMode !== "manual" ? undefined : insertBeforeIdRaw;
 
   const listRef = useRef<HTMLDivElement>(null);
+  /** Where the menu bar's Move to Folder… opens its picker: under the header, since the pages it
+   *  moves may be off screen or not in this list at all. */
+  const [folderPickerAnchor, setFolderPickerAnchor] = useState<HTMLDivElement | null>(null);
+  const [folderPickerPages, setFolderPickerPages] = useState<PageSummary[] | null>(null);
   const navRafRef = useRef<number | null>(null);
 
   const isTodayView = activeViewId === "today";
@@ -480,14 +493,27 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   }, [hasMenuTarget]);
   useEffect(() => () => setPageListMenuEnabled(false), []);
 
-  const menuCommandsRef = useRef({ completeFromMenu, renameFromMenu, sendFromMenu });
-  menuCommandsRef.current = { completeFromMenu, renameFromMenu, sendFromMenu };
+  const menuCommandsRef = useRef({
+    completeFromMenu,
+    moveToFolderFromMenu,
+    renameFromMenu,
+    sendFromMenu,
+  });
+  menuCommandsRef.current = {
+    completeFromMenu,
+    moveToFolderFromMenu,
+    renameFromMenu,
+    sendFromMenu,
+  };
   useEffect(() => {
     const unregister = [
       registerScreenMenu("page_complete", () => menuCommandsRef.current.completeFromMenu()),
       registerScreenMenu("page_today", () => menuCommandsRef.current.sendFromMenu("send-today")),
       registerScreenMenu("page_tomorrow", () =>
         menuCommandsRef.current.sendFromMenu("send-tomorrow")
+      ),
+      registerScreenMenu("page_move_to_folder", () =>
+        menuCommandsRef.current.moveToFolderFromMenu()
       ),
       registerScreenMenu("page_rename", () => menuCommandsRef.current.renameFromMenu()),
     ];
@@ -516,6 +542,27 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       sendToDay(pages, day);
       clearSelection();
     });
+  }
+
+  /** A calendar's pages stay in its folder, so they're left out, as the row menu leaves them. */
+  function moveToFolderFromMenu() {
+    const openMovable = (pages: PageSummary[]) => {
+      const movable = pages.filter(canMoveToFolder);
+      if (movable.length > 0) setFolderPickerPages(movable);
+    };
+
+    if (selectedPageIds.size === 0) {
+      if (activePage) openMovable([activePage]);
+      return;
+    }
+
+    void selectedPages().then(openMovable);
+  }
+
+  function moveFolderPickerPages(folderId: string | null) {
+    for (const page of folderPickerPages ?? []) handleMoveToFolder(page.id, folderId);
+
+    if (selectedPageIds.size > 0) clearSelection();
   }
 
   /** Renames in the row, so only a page this list shows, and only one. */
@@ -707,7 +754,18 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         sortMode={sortMode}
       />
 
-      {}
+      <div aria-hidden className="mx-3 h-0" ref={setFolderPickerAnchor} />
+      {folderPickerPages && folderPickerAnchor && (
+        <FolderChip
+          anchored={{
+            anchor: folderPickerAnchor,
+            onClose: () => setFolderPickerPages(null),
+          }}
+          folders={folders}
+          onChange={moveFolderPickerPages}
+          value={sharedFolderId(folderPickerPages)}
+        />
+      )}
       <div
         aria-busy={cached?.loading ?? false}
         aria-label={viewName(activeViewId, folders)}

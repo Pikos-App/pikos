@@ -4,38 +4,47 @@ import { Check, FolderOpen, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
+import type { AnchoredOpen } from "@/shared/components/PickerTrigger";
 import { SearchablePopover, SearchablePopoverItem } from "@/shared/components/SearchablePopover";
 import { usePages } from "@/shared/context/PagesContext";
 
 export interface FolderChipProps {
   folders: Folder[];
-  value: string | null;
+  /** The pages' folder, null for the Inbox, or undefined for pages in more than one. */
+  value: string | null | undefined;
   onChange: (folderId: string | null) => void;
   onClose?: () => void;
+  anchored?: AnchoredOpen;
 }
 
-export function FolderChip({ folders, onChange, onClose, value }: FolderChipProps) {
+export function FolderChip({ anchored, folders, onChange, onClose, value }: FolderChipProps) {
   const { createFolder } = usePages();
   const [open, setOpen] = useState(false);
   const activeFolder = folders.find((folder) => folder.id === value) ?? null;
   const label = activeFolder?.name ?? "Inbox";
   const selectableFolders = writableFolders(folders);
 
+  function close() {
+    setOpen(false);
+    anchored?.onClose();
+  }
+
   async function handleCreate(name: string) {
     const trimmed = name.trim();
     if (!trimmed) return;
     const folder = await createFolder({ name: trimmed });
     onChange(folder.id);
-    setOpen(false);
+    close();
   }
 
   return (
     <SearchablePopover
+      {...(anchored && { anchored })}
       onEnter={(q) => {
         const exists = selectableFolders.find((f) => f.name.toLowerCase() === q.toLowerCase());
         if (exists) {
           onChange(exists.id);
-          setOpen(false);
+          close();
           return;
         }
         void handleCreate(q);

@@ -610,7 +610,7 @@ appTest(
 
 appTest(
   "the menu bar's Page items act on the open page, or on the selection when there is one",
-  { tag: ["@WIN-13:3"] },
+  { tag: ["@WIN-13:4"] },
   async ({ app }) => {
     await quickAdd(app, "open page");
     await quickAdd(app, "second page");
@@ -655,6 +655,53 @@ appTest(
         await expect(doneBox).toBeVisible();
         await menu("page_complete");
         await expect(doneBox).toBeVisible();
+      }
+    );
+  }
+);
+
+appTest(
+  "the menu bar's Page › Move to Folder… files the open page or the selection, and can create the folder",
+  { tag: ["@WIN-13:4"] },
+  async ({ app }) => {
+    await createFolder(app, "Work");
+    await app.getByRole("button", { name: /Inbox/ }).click();
+    await quickAdd(app, "open page");
+    await quickAdd(app, "second page");
+    const list = app.locator("[data-page-list-item]");
+    const open = list.filter({ hasText: "open page" });
+    const second = list.filter({ hasText: "second page" });
+    const search = app.getByPlaceholder("Search or create…");
+    const menu = (id: string) =>
+      app.evaluate((item) => {
+        const shell = window as unknown as { __onMenuEvent?: (menuId: string) => void };
+        shell.__onMenuEvent?.(item);
+      }, id);
+
+    await appTest.step("WIN-13 Page › Move to Folder… files the open page", async () => {
+      await open.click();
+      await menu("page_move_to_folder");
+      await expect(search).toBeFocused();
+      await app.getByRole("dialog").getByRole("button", { name: "Work" }).click();
+      await expect(open).toHaveCount(0);
+      await expect(search).toHaveCount(0);
+    });
+
+    await appTest.step(
+      "WIN-13 Page › Move to Folder… files the selection in a folder it creates",
+      async () => {
+        await quickAdd(app, "third page");
+        const third = list.filter({ hasText: "third page" });
+        await second.click();
+        await third.click({ modifiers: ["ControlOrMeta"] });
+        await menu("page_move_to_folder");
+        await search.fill("Errands");
+        await search.press("Enter");
+        await expect(list).toHaveCount(0);
+
+        await app.getByRole("button", { exact: true, name: "Errands" }).click();
+        await expect(second).toBeVisible();
+        await expect(third).toBeVisible();
       }
     );
   }

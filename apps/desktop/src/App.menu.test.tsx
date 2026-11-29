@@ -171,12 +171,12 @@ describe("the native menu", () => {
     }
   });
 
-  // qa: WIN-13:3
+  // qa: WIN-13:4
   it("hands each Page item and New Folder to the screen that registered it", () => {
     const { unmount } = renderHook(() => useMenuEvents());
     const pageItems = /const PAGE_ITEMS[^=]*= \[([\s\S]*?)\];/.exec(MENU_RS)?.[1] ?? "";
     const ids = [...pageItems.matchAll(/\("([a-z_]+)"/g)].map(([, id = ""]) => id);
-    expect(ids).toHaveLength(4);
+    expect(ids).toHaveLength(5);
 
     for (const id of [...ids, "new_folder"]) {
       expect(isScreenMenuId(id), `${id} is a screen's item`).toBe(true);
@@ -192,7 +192,7 @@ describe("the native menu", () => {
     unmount();
   });
 
-  // qa: WIN-13:3
+  // qa: WIN-13:4
   it("opens Import… on Settings' Your data", () => {
     const { unmount } = renderHook(() => useMenuEvents());
 
