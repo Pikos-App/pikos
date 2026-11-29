@@ -1,5 +1,6 @@
 import {
   test as appTest,
+  createFolder,
   expect,
   mod,
   openEditorForPage,
@@ -355,6 +356,42 @@ appTest("bubble toolbar inserts a link around the selection", async ({ app }) =>
   const link = editor.locator('a[href="https://pikos.app"]');
   await expect(link).toHaveText("Pikos");
 });
+
+appTest(
+  "the page toolbar holds the folder, Focus, the view control and More",
+  { tag: ["@EDIT-32"] },
+  async ({ app }) => {
+    await createFolder(app, "Work");
+    await quickAdd(app, "Deep work");
+    await openEditorForPage(app, "Deep work");
+    const breadcrumb = app.getByTestId("page-breadcrumb");
+    const more = app.getByRole("button", { name: "More" });
+
+    await appTest.step("EDIT-32 the breadcrumb names the page's folder", async () => {
+      await expect(breadcrumb).toHaveText("Work");
+    });
+
+    await appTest.step("EDIT-32 More moves the open page to tomorrow", async () => {
+      await more.click();
+      await app.getByRole("menuitem", { name: "Tomorrow" }).click();
+      await expect(app.getByText("Moved to tomorrow")).toBeVisible();
+    });
+
+    await appTest.step("EDIT-32 More files the open page in a folder", async () => {
+      await more.click();
+      await app.getByRole("menuitem", { name: "Move to folder" }).click();
+      await app.getByRole("menuitem", { name: "Inbox" }).click();
+      await expect(breadcrumb).toHaveText("Inbox");
+    });
+
+    await appTest.step("EDIT-32 Focus shows the running time in its place", async () => {
+      await app.getByRole("button", { name: "Start focus timer" }).click();
+      await expect(app.getByTestId("focus-elapsed")).toHaveText("0:00");
+      await app.getByRole("button", { name: "Stop focus timer" }).click();
+      await expect(app.getByRole("button", { name: "Start focus timer" })).toHaveText("Focus");
+    });
+  }
+);
 
 // The session hides the left panels without writing the user's standing sidebar preference: quitting
 // mid-run would otherwise leave them gone on the next launch.

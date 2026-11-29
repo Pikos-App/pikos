@@ -3,7 +3,7 @@ import { addDays, addMonths, startOfMonth, subDays, subMonths } from "date-fns";
 import { Activity, useRef } from "react";
 
 import { CalendarHeader, CalendarView, usePreloadCalendarRange } from "@/features/calendar";
-import { EditorPane } from "@/features/editor";
+import { EditorPane, FocusTimer, PageBreadcrumb, PageMoreMenu } from "@/features/editor";
 import { CalendarNotSyncingBanner } from "@/features/settings";
 import { PaneErrorFallback } from "@/shared/components/PaneErrorFallback";
 import { useCalendarDate } from "@/shared/context/CalendarDateContext";
@@ -11,6 +11,7 @@ import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { useSelection } from "@/shared/context/SelectionContext";
 import { useUI } from "@/shared/context/UIContext";
 import { ErrorBoundary } from "@/shared/ErrorBoundary";
+import { useActivePage } from "@/shared/hooks/useActivePage";
 import { useCalendarDayCount } from "@/shared/hooks/useCalendarDays";
 import { Keyboard } from "@/shared/keyboard/registry";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
@@ -28,6 +29,7 @@ export function EditorPanel() {
   const isMonth = viewMode === "month";
   const leftNav = useLeftNavToggle();
   const { clearSelection, selectedPageIds } = useSelection();
+  const activePage = useActivePage();
   usePreloadCalendarRange();
 
   useKeyboardShortcut(
@@ -43,6 +45,7 @@ export function EditorPanel() {
   );
 
   const editorPaneRef = useRef<HTMLDivElement>(null);
+  const isEditorShown = ui.rightPanel === "editor";
 
   useKeyboardShortcut(
     "Escape",
@@ -127,7 +130,19 @@ export function EditorPanel() {
   // would grow the panel past the window and push the sidebar and page list off screen.
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-background">
-      <RightPanelHeader>
+      <RightPanelHeader
+        actions={
+          ui.activePageId && (
+            // Hidden rather than unmounted under the calendar, as the editor is: unmounting ends
+            // a running session.
+            <div hidden={!isEditorShown}>
+              <FocusTimer key={ui.activePageId} pageId={ui.activePageId} />
+            </div>
+          )
+        }
+        more={isEditorShown && activePage && <PageMoreMenu page={activePage} />}
+      >
+        {isEditorShown && activePage && <PageBreadcrumb page={activePage} />}
         {ui.rightPanel === "calendar" && (
           <CalendarHeader
             dayCount={dayCount}

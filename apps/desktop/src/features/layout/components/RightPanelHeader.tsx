@@ -12,9 +12,16 @@ import { SidebarToggleButton } from "./SidebarToggleButton";
 
 interface RightPanelHeaderProps {
   children?: ReactNode;
+  /** Sits just before the Page/Calendar control, the toolbar's primary group. */
+  actions?: ReactNode;
+  /** Sits after the control, at the trailing end. */
+  more?: ReactNode;
 }
 
-export function RightPanelHeader({ children }: RightPanelHeaderProps) {
+const SEGMENT_CLASS =
+  "flex h-[calc(1.5rem*var(--ui-text-scale,1))] w-[calc(1.75rem*var(--ui-text-scale,1))] items-center justify-center rounded-[5px] transition-[background-color,color] duration-[var(--transition-fast)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+
+export function RightPanelHeader({ actions, children, more }: RightPanelHeaderProps) {
   const ui = useUI();
   const isLeftmostPane = useLeftNavToggle().host === "rightPanel";
   const windowButtonsOverlay = useWindowButtonsOverlay();
@@ -37,26 +44,33 @@ export function RightPanelHeader({ children }: RightPanelHeaderProps) {
         {children}
       </div>
 
-      <div className="flex items-center gap-0.5 rounded-md border border-border/50 bg-background">
+      {actions}
+
+      <div
+        aria-label="Show"
+        className="flex items-center rounded-[7px] bg-surface-chip p-0.5"
+        role="group"
+      >
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               aria-label="Editor view"
               aria-pressed={ui.rightPanel === "editor"}
               className={cn(
-                "ui-control flex items-center justify-center rounded-md transition-[background-color,color] duration-[var(--transition-fast)]",
+                SEGMENT_CLASS,
                 ui.rightPanel === "editor"
-                  ? "bg-surface-active text-text-secondary"
-                  : "text-text-tertiary/50 hover:bg-surface-hover hover:text-text-secondary"
+                  ? "bg-surface-popover text-text-primary shadow-[var(--shadow-app-sm)]"
+                  : "text-text-tertiary hover:text-text-secondary"
               )}
               onClick={() => ui.setRightPanel("editor")}
+              type="button"
             >
-              <FileText size={16} />
+              <FileText size={14} />
             </button>
           </TooltipTrigger>
           <TooltipContent side="bottom">
             <span className="inline-flex items-center gap-1.5">
-              Editor <KeyboardShortcut shortcut="mod+shift+c" />
+              Page <KeyboardShortcut shortcut="mod+shift+c" />
             </span>
           </TooltipContent>
         </Tooltip>
@@ -66,14 +80,15 @@ export function RightPanelHeader({ children }: RightPanelHeaderProps) {
               aria-label="Calendar view"
               aria-pressed={ui.rightPanel === "calendar"}
               className={cn(
-                "ui-control flex items-center justify-center rounded-md transition-[background-color,color] duration-[var(--transition-fast)]",
+                SEGMENT_CLASS,
                 ui.rightPanel === "calendar"
-                  ? "bg-surface-active text-text-secondary"
-                  : "text-text-tertiary/50 hover:bg-surface-hover hover:text-text-secondary"
+                  ? "bg-surface-popover text-text-primary shadow-[var(--shadow-app-sm)]"
+                  : "text-text-tertiary hover:text-text-secondary"
               )}
               onClick={() => ui.setRightPanel("calendar")}
+              type="button"
             >
-              <Calendar size={16} />
+              <Calendar size={14} />
             </button>
           </TooltipTrigger>
           <TooltipContent side="bottom">
@@ -83,6 +98,8 @@ export function RightPanelHeader({ children }: RightPanelHeaderProps) {
           </TooltipContent>
         </Tooltip>
       </div>
+
+      {more}
     </div>
   );
 }

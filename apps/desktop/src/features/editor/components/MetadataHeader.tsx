@@ -21,7 +21,6 @@ import { tryParseTiptapJson } from "@/shared/utils/jsonContent";
 import { useCaretAtEndOnFocus } from "../hooks/useCaretAtEndOnFocus";
 import { Byline } from "./Byline";
 import { CalendarDescriptionNotice } from "./CalendarDescriptionNotice";
-import { FocusTimer } from "./FocusTimer";
 
 interface MetadataHeaderProps {
   page: Page;
@@ -323,30 +322,20 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
           </div>
         )}
 
-        {/* The timer repeats the byline's own `pt-2 pb-4` so both boxes have the
-            same vertical padding: `items-center` aligns boxes, not text, and the
-            byline's asymmetric padding would otherwise push the timer below the
-            copy it sits beside. `min-w-0` lets the byline keep truncating its
-            chips instead of pushing the timer off. */}
         {/* The body's own top padding makes up the rest of the 20pt under the hairline. */}
         <div className="mb-2 border-b border-border-hairline">
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <Byline
-                allTags={allTagNames}
-                folders={folders}
-                onFolderChange={handleFolderChange}
-                {...(page.scheduledStart ? { onOpenInCalendar: handleOpenInCalendar } : {})}
-                onPriorityChange={handlePriorityChange}
-                onRecurrenceChange={(rrule) => void changeRecurrence(page, rrule)}
-                onStatusChange={handleStatusChange}
-                onTagToggle={(name) => toggleTag(page, name)}
-                page={page}
-              />
-            </div>
-            <div className="pt-2 pb-4">
-              <FocusTimer pageId={page.id} />
-            </div>
+          <div className="min-w-0">
+            <Byline
+              allTags={allTagNames}
+              folders={folders}
+              onFolderChange={handleFolderChange}
+              {...(page.scheduledStart ? { onOpenInCalendar: handleOpenInCalendar } : {})}
+              onPriorityChange={handlePriorityChange}
+              onRecurrenceChange={(rrule) => void changeRecurrence(page, rrule)}
+              onStatusChange={handleStatusChange}
+              onTagToggle={(name) => toggleTag(page, name)}
+              page={page}
+            />
           </div>
 
           {titleLocked && (

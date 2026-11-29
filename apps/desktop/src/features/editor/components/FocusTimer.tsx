@@ -1,5 +1,5 @@
-// A focus stopwatch for the open page, at the end of the byline row. Deliberately quiet: a ghost
-// icon button at rest, a monospaced elapsed count and a stop button while running. No target, chime
+// A focus stopwatch for the open page, in the page toolbar. Deliberately quiet: a ghost "Focus"
+// button at rest, a monospaced elapsed count and a stop button while running. No target, chime
 // or persistence of a running session (see `useFocusTimer`). Stopping writes one `focus_sessions`
 // row, which the Data panel's "Focus time" card sums.
 
@@ -27,7 +27,7 @@ export function FocusTimer({ pageId }: { pageId: string }) {
         <TooltipTrigger asChild>
           <button
             aria-label="Start focus timer"
-            className="inline-flex shrink-0 items-center rounded p-1 text-subtle transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="type-ui inline-flex h-[calc(1.75rem*var(--ui-text-scale,1))] shrink-0 items-center gap-1.5 rounded-md px-2 text-text-secondary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             onClick={() => {
               start();
               setFocusZen(true);
@@ -35,6 +35,7 @@ export function FocusTimer({ pageId }: { pageId: string }) {
             type="button"
           >
             <Play aria-hidden="true" size={13} />
+            Focus
           </button>
         </TooltipTrigger>
         <TooltipContent side="bottom">Start focus timer</TooltipContent>
@@ -43,7 +44,7 @@ export function FocusTimer({ pageId }: { pageId: string }) {
   }
 
   return (
-    <div className="inline-flex shrink-0 items-center gap-1.5">
+    <div className="inline-flex shrink-0 items-center gap-1 pl-2">
       {/* aria-live so a screen reader user gets the running total on stop and on
           the coarse changes in between, without every second being announced. */}
       <span
