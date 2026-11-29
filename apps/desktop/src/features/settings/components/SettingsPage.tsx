@@ -144,7 +144,7 @@ export function SettingsPage() {
       ) : showingProgress ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Importing...</p>
+          <p className="text-sm text-muted-foreground">Importing…</p>
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto p-8">

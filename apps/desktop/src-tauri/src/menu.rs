@@ -33,7 +33,7 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                 .license(Some("BUSL-1.1"))
                 .website(Some("https://pikos.app"))
                 .website_label(Some("pikos.app"))
-                .comments(Some("Notes, tasks, and calendar — local-first"))
+                .comments(Some("Local-first notes, tasks, and calendar"))
                 .build(),
         ))
         .separator()
@@ -223,7 +223,7 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .id("keyboard_shortcuts")
         .accelerator("CmdOrCtrl+/")
         .build(handle)?;
-    let help_bug = MenuItemBuilder::new("Report a Bug…")
+    let help_bug = MenuItemBuilder::new("Report a Bug")
         .id(HELP_BUG)
         .build(handle)?;
     let help_menu = SubmenuBuilder::new(handle, "Help")
