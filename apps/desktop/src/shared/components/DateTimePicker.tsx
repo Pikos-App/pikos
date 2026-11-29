@@ -371,9 +371,9 @@ export function DateTimePicker({
           className={cn(
             "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
             isPast
-              ? "text-status-overdue hover:text-status-overdue/80"
+              ? "text-status-overdue"
               : isDueSoon
-                ? "text-due-soon hover:text-due-soon/80"
+                ? "text-due-soon"
                 : hasDate
                   ? "text-muted-foreground hover:text-foreground"
                   : "text-subtle hover:text-muted-foreground"

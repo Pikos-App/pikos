@@ -40,6 +40,7 @@ export function FolderChip({ anchored, folders, onChange, onClose, value }: Fold
   return (
     <SearchablePopover
       {...(anchored && { anchored })}
+      label="Folder"
       onEnter={(q) => {
         const exists = selectableFolders.find((f) => f.name.toLowerCase() === q.toLowerCase());
         if (exists) {

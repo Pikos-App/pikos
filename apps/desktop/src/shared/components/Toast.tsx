@@ -137,7 +137,7 @@ function SingleToast({
       {action && (
         <button
           aria-label={action.label}
-          className="shrink-0 text-xs font-medium text-action hover:text-action/80"
+          className="shrink-0 text-xs font-medium text-action"
           onClick={handleAction}
         >
           {action.label}

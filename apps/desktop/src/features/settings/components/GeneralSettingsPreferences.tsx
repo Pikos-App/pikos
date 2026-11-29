@@ -116,6 +116,7 @@ export function GeneralSettingsPreferences() {
           </div>
           <SearchablePopover
             align="end"
+            label="Default folder for new pages"
             placeholder="Search folders…"
             trigger={
               <PickerTrigger ariaLabel={`Default folder for new pages: ${defaultFolderName}`}>

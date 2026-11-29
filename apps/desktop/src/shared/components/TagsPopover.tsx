@@ -38,6 +38,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
   const popover = (
     <SearchablePopover
       {...(anchored && { anchored })}
+      label="Tags"
       onEnter={(q) => {
         if (q && !listedTags.some((t) => t.toLowerCase() === q.toLowerCase())) {
           onToggle(q.toLowerCase());

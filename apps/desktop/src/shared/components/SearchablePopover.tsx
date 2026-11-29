@@ -5,6 +5,8 @@ import { Popover, PopoverContent } from "@/components/ui/popover";
 import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
 
 interface SearchablePopoverProps {
+  /** The popover's accessible name; a dialog without one is announced as just "dialog". */
+  label: string;
   trigger: ReactNode;
   placeholder?: string;
   align?: "start" | "center" | "end";
@@ -25,6 +27,7 @@ export function SearchablePopover({
   anchored,
   children,
   className = "w-52",
+  label,
   onCloseAutoFocus,
   onEnter,
   onOpenChange,
@@ -60,6 +63,7 @@ export function SearchablePopover({
 
       <PopoverContent
         align={align}
+        aria-label={label}
         className={`${className} p-0`}
         {...(onCloseAutoFocus && {
           onCloseAutoFocus: (e: Event) => {
