@@ -50,6 +50,53 @@ export function isDueSoon(iso: string, now: Date = new Date()): boolean {
   return date >= windowStart && date <= windowEnd;
 }
 
+/** How a list row's date is coloured: red, amber, or the tertiary grey every other date takes. */
+export type RowDateTone = "overdue" | "next" | "quiet";
+
+export interface DatedRow {
+  id: string;
+  start: string;
+  isDone: boolean;
+}
+
+/**
+ * The one row in a list whose date is amber: the earliest open timed page still ahead today, or,
+ * once no timed page is left ahead, the first open all-day page today in the list's order. Amber
+ * on every page due within days coloured nearly every row by late morning.
+ */
+export function nextDueTodayId(rows: readonly DatedRow[], now: Date): string | undefined {
+  const todayEnd = endOfDay(now);
+  const openToday = rows.filter((row) => {
+    const date = parseLocalISO(row.start);
+    return !row.isDone && date >= startOfDay(now) && date <= todayEnd;
+  });
+  const timedAhead = openToday.filter(
+    (row) => !isAllDayIso(row.start) && parseLocalISO(row.start) >= now
+  );
+
+  if (timedAhead.length > 0) {
+    return timedAhead.reduce((a, b) => (parseLocalISO(b.start) < parseLocalISO(a.start) ? b : a))
+      .id;
+  }
+
+  return openToday.find((row) => isAllDayIso(row.start))?.id;
+}
+
+/** Red only for an open page from an earlier day, so a time already past today stays grey. */
+export function rowDateTone(
+  start: string,
+  isDone: boolean,
+  isNextDue: boolean,
+  now: Date
+): RowDateTone {
+  const isEarlierDay = parseLocalISO(start) < startOfDay(now);
+
+  if (isDone) return "quiet";
+  if (isEarlierDay) return "overdue";
+
+  return isNextDue ? "next" : "quiet";
+}
+
 export function formatPageDate(iso: string, now: Date = new Date()): PageDateLabel {
   const isAllDay = isAllDayIso(iso);
   const date = parseLocalISO(iso);

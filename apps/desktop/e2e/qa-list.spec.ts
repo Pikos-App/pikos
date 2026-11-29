@@ -1349,28 +1349,84 @@ appTest(
   }
 );
 
+/** The computed colour of a list row's date, by the row's title. */
+function rowDateColour(app: Page, title: string) {
+  return app
+    .locator("[data-page-list-item]")
+    .filter({ hasText: title })
+    .getByRole("button", { name: /^Date: / })
+    .evaluate((el) => getComputedStyle(el).color);
+}
+
+/** Quick Add's words for a clock time: 9:00am, 3:30pm. */
+function quickAddTime(hour: number, minutes: "00" | "30") {
+  return `${hour % 12 || 12}:${minutes}${hour < 12 ? "am" : "pm"}`;
+}
+
 appTest(
-  "an all-day page due today reads Today in the due-soon colour",
+  "only the next page due today is amber, an earlier day red, and every other date grey",
   { tag: ["@LIST-19"] },
   async ({ app }) => {
+    const hour = await app.evaluate(() => new Date().getHours());
+    const hasHoursEitherSide = hour >= 1 && hour <= 22;
+    appTest.skip(
+      !hasHoursEitherSide,
+      "the real writer reads the machine's clock, and in the first and last hour of the day there is no earlier or later hour today"
+    );
+
+    await quickAdd(app, "file the report");
+    await scheduleOnPickerDay(app, "file the report", -1);
+    await quickAdd(app, `morning standup today at ${quickAddTime(hour - 1, "00")}`);
+    await quickAdd(app, `lunch walk today at ${quickAddTime(hour + 1, "00")}`);
+    await quickAdd(app, `evening call today at ${quickAddTime(hour + 1, "30")}`);
     await quickAdd(app, "renew the permit today");
-    await quickAdd(app, "return the books in 2 days");
+    await quickAdd(app, "design review tomorrow");
     await quickAdd(app, "book the venue in 10 days");
-    const date = (title: string) =>
-      app
-        .locator("[data-page-list-item]")
-        .filter({ hasText: title })
-        .getByRole("button", { name: /^Date: / });
-    const colour = (title: string) => date(title).evaluate((el) => getComputedStyle(el).color);
+    const colours = async () =>
+      Object.fromEntries(
+        await Promise.all(
+          [
+            "file the report",
+            "morning standup",
+            "lunch walk",
+            "evening call",
+            "renew the permit",
+            "design review",
+            "book the venue",
+          ].map(async (title) => [title, await rowDateColour(app, title)] as const)
+        )
+      );
 
-    await appTest.step("LIST-19 its date reads Today", async () => {
-      await expect(date("renew the permit")).toHaveText("Today");
+    await appTest.step("LIST-19 the next time today is amber and yesterday red", async () => {
+      const seen = await colours();
+      const grey = seen["design review"];
+
+      expect(new Set([seen["file the report"], seen["lunch walk"], grey]).size).toBe(3);
+      for (const title of [
+        "morning standup",
+        "evening call",
+        "renew the permit",
+        "book the venue",
+      ]) {
+        expect(seen[title], title).toBe(grey);
+      }
     });
 
-    await appTest.step("LIST-19 in the colour of a page due in the next few days", async () => {
-      expect(await colour("renew the permit")).toBe(await colour("return the books"));
-      expect(await colour("renew the permit")).not.toBe(await colour("book the venue"));
-    });
+    await appTest.step(
+      "LIST-19 once the timed pages are done, the all-day page's Today is amber",
+      async () => {
+        const amber = (await colours())["lunch walk"];
+        for (const title of ["lunch walk", "evening call"]) {
+          await app
+            .locator("[data-page-list-item]")
+            .filter({ hasText: title })
+            .getByRole("checkbox")
+            .click();
+        }
+
+        await expect.poll(() => rowDateColour(app, "renew the permit")).toBe(amber);
+      }
+    );
   }
 );
 

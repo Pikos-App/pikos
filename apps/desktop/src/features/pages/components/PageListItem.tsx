@@ -1,17 +1,17 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { Folder, PagePriority, PageSummary } from "@pikos/core";
+import type { Folder, PagePriority, PageSummary, RowDateTone } from "@pikos/core";
 import {
   formatDateRange,
   formatLongDate,
   formatPageDate,
   isAllDayIso,
   isDone,
-  isDueSoon,
   isOpen,
   pageActions,
   parseLocalISO,
   PRIORITY_CHECKBOX_COLORS,
+  rowDateTone,
   viewerEnd,
   viewerStart,
 } from "@pikos/core";
@@ -38,6 +38,8 @@ import { useDropSettle } from "../hooks/useDropSettle";
 interface PageListItemProps {
   page: PageSummary;
   isActive: boolean;
+  /** The list's one amber date: its next open page due today. */
+  isNextDue?: boolean;
   isSelected: boolean;
   isRenaming: boolean;
   folders: Folder[];
@@ -65,6 +67,7 @@ interface PageListItemProps {
 export function PageListItem({
   folders,
   isActive,
+  isNextDue = false,
   isRenaming,
   isSelected,
   menuActsOn = 1,
@@ -248,8 +251,8 @@ export function PageListItem({
                 <SyncSourceIcon className="h-3 w-3" syncState={page.syncState} />
                 {date &&
                   (() => {
-                    const { isPast, label, start, tooltip } = date;
-                    const dueSoon = !isCompleted && !isPast && isDueSoon(start, now);
+                    const { label, start, tooltip } = date;
+                    const tone = rowDateTone(start, isCompleted, isNextDue, now);
                     const hoverText = page.scheduleLocked
                       ? `${tooltip} · Its calendar sets this date`
                       : tooltip;
@@ -260,13 +263,9 @@ export function PageListItem({
                         aria-haspopup={canPickDate ? "dialog" : undefined}
                         aria-label={`Date: ${label}, ${title}`}
                         className={cn(
-                          "type-ui-sm shrink-0",
+                          "type-ui-sm shrink-0 tabular-nums",
                           canPickDate ? "cursor-pointer hover:opacity-80" : "cursor-default",
-                          isPast && !isCompleted
-                            ? "text-status-overdue"
-                            : dueSoon
-                              ? "text-due-soon"
-                              : "text-subtle"
+                          ROW_DATE_TONE_CLASS[tone]
                         )}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -340,9 +339,14 @@ function rowDate(page: PageSummary, now: Date) {
   if (!isAllDaySpan) return { ...single, start };
 
   return {
-    isPast: single.isPast,
     label: formatDateRange(start, end),
     start,
     tooltip: `${single.tooltip} – ${formatLongDate(parseLocalISO(end))}`,
   };
 }
+
+const ROW_DATE_TONE_CLASS: Record<RowDateTone, string> = {
+  next: "text-due-soon",
+  overdue: "text-status-overdue",
+  quiet: "text-subtle",
+};

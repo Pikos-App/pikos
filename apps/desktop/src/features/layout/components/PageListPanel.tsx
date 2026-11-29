@@ -5,11 +5,13 @@ import {
   groupTodayPages,
   groupUpcomingPages,
   isDone,
+  nextDueTodayId,
   nowLocalISO,
   occurrenceDateOf,
   pageActions,
   partitionToggleSelection,
   shouldHideSidebar,
+  viewerStart,
 } from "@pikos/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronRight } from "lucide-react";
@@ -165,6 +167,13 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     ? groupTodayPages(visiblePages, now)
     : { overdue: [], today: [] };
   const daySections = isUpcomingView ? groupUpcomingPages(visiblePages) : [];
+  const nextDueId = nextDueTodayId(
+    visiblePages.flatMap((p) => {
+      const start = viewerStart(p);
+      return start ? [{ id: p.id, isDone: isDone(p), start }] : [];
+    }),
+    now
+  );
 
   const { pageToRowIndex, rows } = buildPageListRows({
     completedCollapsed,
@@ -667,6 +676,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       <PageListItem
         folders={folders}
         isActive={activePage?.id === page.id}
+        isNextDue={page.id === nextDueId}
         isRenaming={renamingId === page.id}
         isSelected={selectedPageIds.has(page.id)}
         key={page.id}

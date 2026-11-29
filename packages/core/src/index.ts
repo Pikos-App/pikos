@@ -155,8 +155,10 @@ export {
   formatLongDate,
   formatPageDate,
   isDueSoon,
+  nextDueTodayId,
+  rowDateTone,
 } from "./format/pageDateLabel";
-export type { PageDateLabel } from "./format/pageDateLabel";
+export type { DatedRow, PageDateLabel, RowDateTone } from "./format/pageDateLabel";
 export { syncedScheduleLabel } from "./format/syncedScheduleLabel";
 export {
   applyMappings,

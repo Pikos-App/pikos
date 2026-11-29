@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { formatCompactTime, formatLongDate, formatPageDate, isDueSoon } from "./pageDateLabel";
+import type { DatedRow } from "./pageDateLabel";
+import {
+  formatCompactTime,
+  formatLongDate,
+  formatPageDate,
+  isDueSoon,
+  nextDueTodayId,
+  rowDateTone,
+} from "./pageDateLabel";
 
 // Vitest pins TZ=UTC, so local wall clock equals the instants below.
 const NOW = new Date("2026-06-15T12:00:00Z");
@@ -49,6 +57,56 @@ describe("isDueSoon", () => {
   it("stops counting a timed schedule once its time has passed", () => {
     expect(isDueSoon("2026-06-15T09:00:00")).toBe(false);
     expect(isDueSoon("2026-06-15T14:00:00")).toBe(true);
+  });
+});
+
+describe("a list row's date tone", () => {
+  const row = (id: string, start: string, isDone = false): DatedRow => ({ id, isDone, start });
+  const tones = (rows: DatedRow[]) => {
+    const nextId = nextDueTodayId(rows, NOW);
+    return Object.fromEntries(
+      rows.map((r) => [r.id, rowDateTone(r.start, r.isDone, r.id === nextId, NOW)])
+    );
+  };
+
+  it("reds an earlier day, ambers only the next page today and greys the rest", () => {
+    expect(
+      tones([
+        row("earlier day", "2026-06-14T16:00:00"),
+        row("past today", "2026-06-15T09:00:00"),
+        row("later today", "2026-06-15T17:00:00"),
+        row("next today", "2026-06-15T13:00:00"),
+        row("all-day today", "2026-06-15"),
+        row("tomorrow", "2026-06-16"),
+      ])
+    ).toEqual({
+      "all-day today": "quiet",
+      "earlier day": "overdue",
+      "later today": "quiet",
+      "next today": "next",
+      "past today": "quiet",
+      tomorrow: "quiet",
+    });
+  });
+
+  it("ambers an all-day page today once no timed page is left ahead", () => {
+    expect(
+      tones([
+        row("past today", "2026-06-15T09:00:00"),
+        row("done later", "2026-06-15T17:00:00", true),
+        row("all-day today", "2026-06-15"),
+        row("second all-day", "2026-06-15"),
+      ])
+    ).toEqual({
+      "all-day today": "next",
+      "done later": "quiet",
+      "past today": "quiet",
+      "second all-day": "quiet",
+    });
+  });
+
+  it("keeps a completed page's date grey, even from an earlier day", () => {
+    expect(tones([row("done earlier", "2026-06-10", true)])).toEqual({ "done earlier": "quiet" });
   });
 });
 
