@@ -90,6 +90,24 @@ describe("PageBlock — detached synced rendering", () => {
   });
 });
 
+describe("PageBlock — accessible name", () => {
+  it("says its time and its day", () => {
+    renderBlock(makePage({ syncState: null }));
+
+    expect(
+      screen.getByRole("button", { name: "Standup, 9–10 AM, Monday January 5" })
+    ).toBeInTheDocument();
+  });
+
+  it("says done when the page is done", () => {
+    renderBlock(makePage({ status: "done", syncState: null }));
+
+    expect(
+      screen.getByRole("button", { name: "Standup, 9–10 AM, Monday January 5, done" })
+    ).toBeInTheDocument();
+  });
+});
+
 describe("PageBlock — too narrow for its title", () => {
   it("shows its checkbox alone and still names the page", () => {
     renderBlock(makePage({ syncState: null }), false);

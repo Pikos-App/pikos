@@ -26,16 +26,16 @@ appTest("a date-only page sits in the all-day strip", { tag: ["@SCHED-01"] }, as
     await app.getByRole("button", { name: "Calendar view" }).click();
     const calendar = app.getByRole("region", { name: "Week calendar" });
 
-    // A timed block's name carries its time; an all-day chip's is the title alone.
-    const chip = calendar.getByRole("button", { exact: true, name: "Pay rent" });
-    await expect(chip).toBeVisible();
-
     const today = await app.evaluate(() => {
       const now = new Date();
       const part = (options: Intl.DateTimeFormatOptions) =>
         now.toLocaleDateString("en-US", options);
       return `${part({ weekday: "long" })} ${part({ month: "long" })} ${part({ day: "numeric" })}`;
     });
+    const chip = calendar.getByRole("button", { exact: true, name: `Pay rent, all day, ${today}` });
+    await expect(chip).toBeVisible();
+    await expect(calendar.getByRole("group", { exact: true, name: today })).toBeVisible();
+
     const strip = await calendar.getByLabel(`All-day events, ${today}`).boundingBox();
     const placed = await chip.boundingBox();
     if (!strip || !placed) throw new Error("today's all-day cell or the chip has no box");

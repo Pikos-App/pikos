@@ -1,7 +1,6 @@
 // A detached synced all-day bar stays a real, editable page: it shows the broken-sync glyph
 // but is not dimmed-as-done. Only a `done` status applies the done treatment (opacity-50, no
-// line-through), so "not done" is asserted as the absence of that class, the only handle since
-// done state isn't otherwise exposed accessibly inside the bar.
+// line-through), so "not done" is asserted as the absence of that class.
 
 import type { AllDayBar as AllDayBarData, PageSummary } from "@pikos/core";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
@@ -71,25 +70,53 @@ describe("AllDayBar — detached synced rendering", () => {
     renderBar(makePage({ status: "not_started", syncState: "detached" }));
     expect(screen.getByLabelText("Not synced with a calendar")).toBeInTheDocument();
     expect(screen.getByText("Conference")).toBeInTheDocument();
-    const bar = screen.getByRole("button", { name: "Conference" });
+    const bar = screen.getByRole("button", { name: /^Conference, all day/ });
     expect(bar.className).not.toContain("opacity-50");
   });
 
   it("is drawn at full strength, the same as a native page", () => {
     renderBar(makePage({ syncState: null }));
-    const nativeClasses = screen.getByRole("button", { name: "Conference" }).className;
+    const nativeClasses = screen.getByRole("button", { name: /^Conference, all day/ }).className;
     cleanup();
 
     renderBar(makePage({ syncState: "detached" }));
-    const bar = screen.getByRole("button", { name: "Conference" });
+    const bar = screen.getByRole("button", { name: /^Conference, all day/ });
 
     expect(bar.className).toBe(nativeClasses);
   });
 
   it("applies the done treatment when the page is done", () => {
     renderBar(makePage({ status: "done", syncState: "detached" }));
-    const bar = screen.getByRole("button", { name: "Conference" });
+    const bar = screen.getByRole("button", { name: /^Conference, all day/ });
     expect(bar.className).toContain("opacity-50");
+  });
+});
+
+describe("AllDayBar — accessible name", () => {
+  it("says all day and the day", () => {
+    renderBar(makePage({ syncState: null }));
+
+    expect(
+      screen.getByRole("button", { name: "Conference, all day, Monday January 5" })
+    ).toBeInTheDocument();
+  });
+
+  it("names its first and last day when it spans several", () => {
+    renderBar(makePage({ scheduledEnd: "2099-01-07", syncState: null }));
+
+    expect(
+      screen.getByRole("button", {
+        name: "Conference, all day, Monday January 5 to Wednesday January 7",
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("says done when the page is done", () => {
+    renderBar(makePage({ status: "done", syncState: null }));
+
+    expect(
+      screen.getByRole("button", { name: "Conference, all day, Monday January 5, done" })
+    ).toBeInTheDocument();
   });
 });
 
@@ -110,7 +137,7 @@ describe("AllDayBar — occurrence identity on drag", () => {
     };
     const onDragStart = renderBar(occurrence);
 
-    dragPast(screen.getByRole("button", { name: "Conference" }));
+    dragPast(screen.getByRole("button", { name: /^Conference, all day/ }));
 
     expect(onDragStart).toHaveBeenCalledWith(
       expect.objectContaining({ originalDate: "2099-01-05", pageId: "p1" })
@@ -120,7 +147,7 @@ describe("AllDayBar — occurrence identity on drag", () => {
   it("omits it for a plain all-day page", () => {
     const onDragStart = renderBar(makePage({ syncState: null }));
 
-    dragPast(screen.getByRole("button", { name: "Conference" }));
+    dragPast(screen.getByRole("button", { name: /^Conference, all day/ }));
 
     expect(onDragStart).toHaveBeenCalledWith({ folderColor: undefined, pageId: "p1" });
   });

@@ -149,7 +149,7 @@ appTest(
     await appTest.step("CAL-03 the page is at the clicked time", async () => {
       await nameTitle(app, "Call the bank");
       await expect(
-        calendarOf(app).getByRole("button", { name: /^Call the bank, 2(–| PM$)/ })
+        calendarOf(app).getByRole("button", { name: /^Call the bank, 2(–| PM,)/ })
       ).toHaveCount(1);
     });
   }
@@ -174,7 +174,7 @@ appTest(
         { x: await centerX(column), y: (await hourLineY(app, 9)) + INTO_THE_HOUR }
       );
 
-      const block = calendarOf(app).getByRole("button", { name: /^Draft the brief, 9(–| AM$)/ });
+      const block = calendarOf(app).getByRole("button", { name: /^Draft the brief, 9(–| AM,)/ });
       await expect(block).toHaveCount(1);
       const blockX = await centerX(block);
       const columnBox = await column.boundingBox();
@@ -212,7 +212,7 @@ appTest(
       await app.mouse.down();
       await app.mouse.move(x, (await hourLineY(app, 16)) + 2, { steps: 10 });
       await app.mouse.up();
-      await expect(calendar.getByRole("button", { name: /^Review, 2–4 PM$/ })).toHaveCount(1);
+      await expect(calendar.getByRole("button", { name: /^Review, 2–4 PM, / })).toHaveCount(1);
     });
 
     await appTest.step("CAL-06 a title edited in the block's popover renames it", async () => {
@@ -222,7 +222,7 @@ appTest(
       await expect(titleInput).toHaveValue("Review");
       await titleInput.fill("Design review");
       await app.keyboard.press("Enter");
-      await expect(calendar.getByRole("button", { name: /^Design review, 2–4 PM$/ })).toHaveCount(
+      await expect(calendar.getByRole("button", { name: /^Design review, 2–4 PM, / })).toHaveCount(
         1
       );
     });
@@ -231,7 +231,7 @@ appTest(
       await flushWrites(app);
       await app.reload();
       await openCalendarMode(app);
-      await expect(calendar.getByRole("button", { name: /^Design review, 2–4 PM$/ })).toHaveCount(
+      await expect(calendar.getByRole("button", { name: /^Design review, 2–4 PM, / })).toHaveCount(
         1
       );
     });
@@ -764,7 +764,7 @@ appTest(
     );
     if (shown) {
       await expect(
-        calendarOf(app).getByRole("button", { exact: true, name: "Shift change, 12 AM" })
+        calendarOf(app).getByRole("button", { name: /^Shift change, 12 AM, / })
       ).toBeVisible();
     }
   }
@@ -923,7 +923,7 @@ appTest(
     const strip = calendarOf(app).getByRole("group", { name: "All-day events" });
     const handle = calendarOf(app).getByRole("separator", { name: "Resize all-day section" });
     const bars = ["Alpha day", "Bravo day", "Charlie day"].map((name) =>
-      calendarOf(app).getByRole("button", { exact: true, name })
+      calendarOf(app).getByRole("button", { name: new RegExp(`^${name}, all day, `) })
     );
     const stripHeight = async () => (await strip.boundingBox())!.height;
     async function rowsShown() {
@@ -1146,7 +1146,7 @@ appTest(
 
     await openCalendarMode(app);
     const block = calendarOf(app).getByRole("button", { name: /^Swim meet, / });
-    const bar = calendarOf(app).getByRole("button", { exact: true, name: "Field day" });
+    const bar = calendarOf(app).getByRole("button", { name: /^Field day, all day, / });
     const synced = calendarOf(app).getByRole("button", { name: /^Garden club, / });
     for (let i = 0; i < 4 && (await block.count()) === 0; i++) {
       await app.getByRole("button", { exact: true, name: "Next week" }).click();

@@ -12,6 +12,7 @@ import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
+import { allDayBarLabel } from "../utils/blockLabel";
 import { CHIP_BASE_CLASSES, chipFolderStyle } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
@@ -153,7 +154,7 @@ export function AllDayBar({
       <CalendarBlockMenu onOpen={handleMenuOpen} onRename={() => setPopoverOpen(true)} page={page}>
         <PopoverTrigger asChild>
           <button
-            aria-label={page.title || "Untitled"}
+            aria-label={allDayBarLabel(page)}
             className={cn(
               "pointer-events-auto absolute flex cursor-default! items-center gap-1",
               CHIP_BASE_CLASSES,

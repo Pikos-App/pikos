@@ -122,7 +122,7 @@ appTest(
     // Own one more Personal mirror so teardown keeps it. A status change lands immediately; a body edit waits
     // on two debounces and would still be unowned when teardown runs. The seed already ships one owned mirror
     // here ("Team standup", whose parked description implies an edit), so the kept count is two.
-    const offsite = app.getByRole("button", { exact: true, name: "Company offsite" });
+    const offsite = app.getByRole("button", { name: /^Company offsite, all day, / });
     await offsite.click();
     await app.getByRole("button", { name: "Mark done" }).click();
     await app.keyboard.press("Escape");
@@ -314,9 +314,9 @@ appTest(
       // block is what a collision would take away.
       await expect(app.getByRole("button", { name }).first()).toBeVisible();
     }
-    // All-day events sit in their own bar, with no time.
-    for (const name of ["Company offsite", "Product summit", "On-call rotation"]) {
-      await expect(app.getByRole("button", { exact: true, name }).first()).toBeVisible();
+    for (const title of ["Company offsite", "Product summit", "On-call rotation"]) {
+      const bar = app.getByRole("button", { name: new RegExp(`^${title}, all day, `) });
+      await expect(bar.first()).toBeVisible();
     }
   }
 );

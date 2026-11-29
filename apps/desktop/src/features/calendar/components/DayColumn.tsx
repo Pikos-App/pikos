@@ -13,7 +13,7 @@ import {
   remapBlocksForCollapse,
   TITLE_MIN_WIDTH_PX,
 } from "@pikos/core";
-import { isSameDay } from "date-fns";
+import { format, isSameDay } from "date-fns";
 import { Check } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 
+import { SPOKEN_DAY_FORMAT } from "../utils/blockLabel";
 import { BLOCK_TIME_TEXT_CLASS, chipFolderStyle } from "../utils/calendarColors";
 import { NowIndicator } from "./NowIndicator";
 import { OverflowPill } from "./OverflowPill";
@@ -263,10 +264,12 @@ export function DayColumn({
 
   return (
     <div
+      aria-label={format(day, SPOKEN_DAY_FORMAT)}
       className={cn(
         "relative min-w-0 flex-1 border-l border-border/50 first:border-l-0",
         weekend ? "bg-white/[0.012]" : ""
       )}
+      role="group"
     >
       <div aria-hidden className="pointer-events-none absolute inset-0">
         {collapse.topCollapsed && (

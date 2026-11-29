@@ -21,6 +21,7 @@ import { useUI } from "@/shared/context/UIContext";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
+import { timedBlockLabel } from "../utils/blockLabel";
 import { BLOCK_TIME_TEXT_CLASS, CHIP_BASE_CLASSES, chipFolderStyle } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
@@ -126,6 +127,7 @@ export function PageBlock({
   // vertical edges of its square, which reads as a rendering fault.
   const checkboxMaxPx = Math.max(displayHeight - BLOCK_PADDING_PX * metrics.zoom, 1);
   const done = isDone(page);
+  const label = timedBlockLabel(page, startDate, timeLabel);
   // Multi-day events read as one bar: only the first day shows the title and checkbox.
   const showLabel = !isContinuationBefore;
   const showTitle = showLabel && hasRoomForTitle;
@@ -274,7 +276,7 @@ export function PageBlock({
         <PopoverTrigger asChild>
           {isRenderingCompact ? (
             <button
-              aria-label={`${page.title || "Untitled"}, ${timeLabel}`}
+              aria-label={label}
               className={cn(
                 "absolute select-none",
                 CHIP_BASE_CLASSES,
@@ -311,7 +313,7 @@ export function PageBlock({
             </button>
           ) : (
             <button
-              aria-label={`${page.title || "Untitled"}, ${timeLabel}`}
+              aria-label={label}
               className={cn(
                 "absolute flex flex-col items-start overflow-hidden rounded-tl-xs rounded-tr-[3px] rounded-br-[3px] rounded-bl-xs border-l-2 px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 done

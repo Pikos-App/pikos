@@ -329,7 +329,7 @@ appTest(
 
     await appTest.step('QADD-07 "from Mon to Fri" is one bar across five days', async () => {
       await addAndView("offsite from Mon to Fri", "offsite");
-      const bar = calendar.getByRole("button", { exact: true, name: "offsite" });
+      const bar = calendar.getByRole("button", { name: /^offsite, all day, / });
       await expect(bar).toHaveCount(1);
       const barBox = await bar.boundingBox();
       const cellBox = await calendar.getByLabel(/^All-day events, Monday /).boundingBox();
