@@ -124,7 +124,7 @@ appTest(
       await expect(rowOf(app, "Mortgage")).toHaveCount(0);
       await app.getByRole("button", { exact: true, name: "Completed" }).click();
       await expect(
-        rowOf(app, "Mortgage").getByRole("checkbox", { name: /^Mark .+ not done$/ })
+        rowOf(app, "Mortgage").getByRole("checkbox", { name: /^Reopen / })
       ).toBeVisible();
     });
 

@@ -56,7 +56,7 @@ function StatusChip({
   const label = checked ? "Done" : "Open";
   return (
     <button
-      aria-label={checked ? "Mark not done" : "Mark done"}
+      aria-label={checked ? "Reopen" : "Complete"}
       className={
         layout === "byline"
           ? "group/status inline-flex items-center gap-ui-sm rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

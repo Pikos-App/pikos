@@ -426,7 +426,7 @@ test("3 Calendar @tour", async ({ page }) => {
         .filter({ has: page.getByLabel("Recurring") })
         .last()
         .click();
-      await expect(page.getByRole("button", { name: "Delete this occurrence" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Delete this date" })).toBeVisible();
     });
     await t.capture(13, "Drag to create", async () => {
       await t.launch(CALENDAR);
@@ -471,7 +471,7 @@ test("3 Calendar @tour", async ({ page }) => {
     await t.capture(16, "Missed repeat: ticking a page with days behind it", async () => {
       await t.launch(CALENDAR);
       await row(page, "Water the plants")
-        .getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })
+        .getByRole("checkbox", { name: /^Complete / })
         .click();
       await expect(page.getByText(/days before today are still open/)).toBeVisible();
     });
@@ -482,7 +482,7 @@ test("3 Calendar @tour", async ({ page }) => {
         .filter({ has: page.getByLabel("Recurring") })
         .first()
         .click();
-      await page.getByRole("button", { name: "Delete this occurrence" }).click();
+      await page.getByRole("button", { name: "Delete this date" }).click();
       await expect(page.getByText(/days before today are still open/)).toBeVisible();
     });
   });
@@ -605,7 +605,7 @@ test("5 Editor @tour", async ({ page }) => {
     });
     await t.capture(17, "A completed page", async () => {
       await openPageFromToday(t, flexispot);
-      await page.getByRole("button", { name: "Mark done" }).first().click();
+      await page.getByRole("button", { exact: true, name: "Complete" }).first().click();
     });
   });
 });

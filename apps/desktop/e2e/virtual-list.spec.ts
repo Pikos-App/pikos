@@ -43,7 +43,7 @@ appTest(
     await seedPages(app, 5);
 
     const firstItem = app.locator("[data-page-list-item]").filter({ hasText: "virt 000" });
-    await firstItem.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
+    await firstItem.getByRole("checkbox", { name: /^Complete / }).click();
 
     await expect(firstItem).not.toBeVisible();
 

@@ -172,7 +172,7 @@ appTest(
     const untouched = async () => {
       await expect(listRow(app, "keep me")).toHaveCount(1);
       await expect(
-        listRow(app, "keep me").getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })
+        listRow(app, "keep me").getByRole("checkbox", { name: /^Complete / })
       ).toBeVisible();
     };
     async function pressAll() {
@@ -211,7 +211,7 @@ appTest(
       await cell.click();
       await answerMove(app, "All dates");
       if (await picker.isVisible()) await app.keyboard.press("Escape");
-      await app.getByRole("button", { name: "Mark done" }).click();
+      await app.getByRole("button", { exact: true, name: "Complete" }).click();
       await expect(
         app.getByRole("dialog").filter({ hasText: /days before today are still open/ })
       ).toBeVisible();
@@ -220,7 +220,7 @@ appTest(
       await app.keyboard.press("Escape");
       await expect(listRow(app, "stretch")).toHaveCount(1);
       await expect(
-        listRow(app, "stretch").getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })
+        listRow(app, "stretch").getByRole("checkbox", { name: /^Complete / })
       ).toBeVisible();
       await untouched();
     });

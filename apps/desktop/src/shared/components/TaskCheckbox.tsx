@@ -46,8 +46,8 @@ export function TaskCheckbox({
   // Rendered as a `<span>` the box is nested in an interactive parent (a calendar block <button>),
   // and role="checkbox" there trips axe-core's nested-interactive rule.
   const isSpan = Tag === "span";
-  const named = pageTitle ? `${pageTitle} ` : "";
-  const label = checked ? `Mark ${named}not done` : `Mark ${named}done`;
+  const verb = checked ? "Reopen" : "Complete";
+  const label = pageTitle ? `${verb} ${pageTitle}` : verb;
 
   return (
     <Tag

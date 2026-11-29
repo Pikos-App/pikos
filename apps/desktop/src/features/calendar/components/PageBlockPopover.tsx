@@ -340,7 +340,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
             <TooltipIconButton
               className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               icon={<CalendarX size={11} />}
-              label="Remove date"
+              label="No date"
               onClick={() => {
                 void clearSchedule(page.id);
                 onRemoveDate();
@@ -351,7 +351,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
             <TooltipIconButton
               className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               icon={isOccurrence ? <CalendarX size={11} /> : <Trash2 size={11} />}
-              label={isOccurrence ? occurrenceDeleteLabel(locked) : "Delete page"}
+              label={isOccurrence ? occurrenceDeleteLabel(locked) : "Delete"}
               onClick={onDelete}
               shortcut="mod+backspace"
             />

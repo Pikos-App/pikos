@@ -55,9 +55,9 @@ appTest(
     const completed = app.getByRole("button", { exact: true, name: "Completed" });
     await row.click();
 
-    await appTest.step("TASK-01 Mark done completes the page", async () => {
-      await app.getByRole("button", { name: "Mark done" }).click();
-      await expect(app.getByRole("button", { name: "Mark not done" })).toBeVisible();
+    await appTest.step("TASK-01 Complete finishes the page", async () => {
+      await app.getByRole("button", { exact: true, name: "Complete" }).click();
+      await expect(app.getByRole("button", { exact: true, name: "Reopen" })).toBeVisible();
       await expect(row).toHaveCount(0);
     });
 
@@ -67,17 +67,17 @@ appTest(
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await expect(row).toHaveCount(0);
       await completed.click();
-      await expect(row.getByRole("checkbox", { name: /^Mark .+ not done$/ })).toBeVisible();
+      await expect(row.getByRole("checkbox", { name: /^Reopen / })).toBeVisible();
     });
 
-    await appTest.step("TASK-01 Mark not done reopens it, and that persists too", async () => {
+    await appTest.step("TASK-01 Reopen reopens it, and that persists too", async () => {
       await row.click();
-      await app.getByRole("button", { name: "Mark not done" }).click();
-      await expect(app.getByRole("button", { name: "Mark done" })).toBeVisible();
+      await app.getByRole("button", { exact: true, name: "Reopen" }).click();
+      await expect(app.getByRole("button", { exact: true, name: "Complete" })).toBeVisible();
       await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
-      await expect(row.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })).toBeVisible();
+      await expect(row.getByRole("checkbox", { name: /^Complete / })).toBeVisible();
     });
   }
 );
@@ -88,7 +88,7 @@ appTest(
   async ({ app }) => {
     await quickAdd(app, "Quarterly plan today at 3pm");
     const row = app.locator("[data-page-list-item]").filter({ hasText: "Quarterly plan" });
-    const checkbox = row.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ });
+    const checkbox = row.getByRole("checkbox", { name: /^Complete / });
     const border = () => checkbox.evaluate((el) => getComputedStyle(el).borderColor);
     await row.click();
     const plain = await border();

@@ -85,13 +85,13 @@ describe("PageListItem names", () => {
   it("names its page on the checkbox, so two rows' boxes differ", () => {
     renderItem(makePage(), vi.fn());
 
-    expect(screen.getByRole("checkbox")).toHaveAccessibleName("Mark Weekly 1:1 done");
+    expect(screen.getByRole("checkbox")).toHaveAccessibleName("Complete Weekly 1:1");
   });
 
   it("names its page on a done page's checkbox", () => {
     renderItem(makePage({ status: "done" }), vi.fn());
 
-    expect(screen.getByRole("checkbox")).toHaveAccessibleName("Mark Weekly 1:1 not done");
+    expect(screen.getByRole("checkbox")).toHaveAccessibleName("Reopen Weekly 1:1");
   });
 
   it("names its page on the date, so two rows on one day differ", () => {

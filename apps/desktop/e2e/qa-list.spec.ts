@@ -123,14 +123,14 @@ appTest(
       await app.getByRole("button", { name: /^Completed/ }).click();
       for (const title of ["plain one", "plain two"]) {
         await expect(
-          list.filter({ hasText: title }).getByRole("checkbox", { name: /^Mark .+ not done$/ })
+          list.filter({ hasText: title }).getByRole("checkbox", { name: /^Reopen / })
         ).toBeVisible();
       }
     });
 
     await appTest.step("LIST-10 the recurring page advances exactly one occurrence", async () => {
       const head = standup.filter({
-        has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }),
+        has: app.getByRole("checkbox", { name: /^Complete / }),
       });
       await expect(head).toHaveCount(1);
       await head.click();
@@ -600,7 +600,7 @@ appTest(
     await quickAdd(app, "already done");
     const list = app.locator("[data-page-list-item]");
     const done = list.filter({ hasText: "already done" });
-    await done.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
+    await done.getByRole("checkbox", { name: /^Complete / }).click();
     await app.getByRole("button", { name: /^Completed/ }).click();
 
     await appTest.step("LIST-12 with three selected, Complete finishes the open two", async () => {
@@ -613,7 +613,7 @@ appTest(
 
       for (const title of ["first open", "second open", "already done"]) {
         await expect(
-          list.filter({ hasText: title }).getByRole("checkbox", { name: /^Mark .+ not done$/ })
+          list.filter({ hasText: title }).getByRole("checkbox", { name: /^Reopen / })
         ).toBeVisible();
       }
     });
@@ -662,13 +662,9 @@ appTest(
         await dated.click({ modifiers: ["ControlOrMeta"] });
         await filed.click({ button: "right" });
         await app.getByRole("menuitem", { exact: true, name: "Complete" }).click();
-        await expect(list.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })).toHaveCount(
-          0
-        );
+        await expect(list.getByRole("checkbox", { name: /^Complete / })).toHaveCount(0);
         await undoOn("Marked 2 done").click();
-        await expect(list.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })).toHaveCount(
-          2
-        );
+        await expect(list.getByRole("checkbox", { name: /^Complete / })).toHaveCount(2);
       }
     );
   }
@@ -717,7 +713,7 @@ appTest(
         await second.click();
         await menu("page_complete");
         await app.getByRole("button", { name: /^Completed/ }).click();
-        const doneBox = second.getByRole("checkbox", { name: /^Mark .+ not done$/ });
+        const doneBox = second.getByRole("checkbox", { name: /^Reopen / });
         await expect(doneBox).toBeVisible();
         await menu("page_complete");
         await expect(doneBox).toBeVisible();

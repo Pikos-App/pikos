@@ -86,7 +86,7 @@ appTest("complete a page via status toggle @smoke", async ({ app }) => {
   const pageItem = app.locator("[data-page-list-item]").filter({ hasText: "task to complete" });
   await expect(pageItem).toBeVisible();
 
-  await pageItem.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
+  await pageItem.getByRole("checkbox", { name: /^Complete / }).click();
 
   await expect(pageItem).not.toBeVisible();
 

@@ -71,10 +71,10 @@ appTest(
 
     await appTest.step("GOLD-04 completing it moves it to Completed and out of Today", async () => {
       await app.getByRole("button", { name: /^Today/ }).click();
-      await row.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
+      await row.getByRole("checkbox", { name: /^Complete / }).click();
       await expect(row).not.toBeVisible();
       await app.getByRole("button", { name: /^Completed/ }).click();
-      await expect(row.getByRole("checkbox", { name: /^Mark .+ not done$/ })).toBeVisible();
+      await expect(row.getByRole("checkbox", { name: /^Reopen / })).toBeVisible();
     });
 
     await appTest.step(
@@ -86,7 +86,7 @@ appTest(
         await app.getByRole("button", { name: /^Today/ }).click();
         await expect(row).not.toBeVisible();
         await app.getByRole("button", { name: /^Completed/ }).click();
-        await expect(row.getByRole("checkbox", { name: /^Mark .+ not done$/ })).toBeVisible();
+        await expect(row.getByRole("checkbox", { name: /^Reopen / })).toBeVisible();
 
         await row.click();
         await expect(body.locator("p")).toHaveText(BODY);

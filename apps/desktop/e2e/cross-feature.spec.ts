@@ -25,9 +25,9 @@ appTest(
     await expect(list.filter({ hasText: "ship release notes" })).toBeVisible();
     await expect(list.filter({ hasText: "someday backlog" })).not.toBeVisible();
 
-    // The active list scopes before the Completed accordion expands, so a "Mark done" checkbox outside Completed must belong to the open page.
+    // The active list scopes before the Completed accordion expands, so a "Complete <title>" checkbox outside Completed must belong to the open page.
     const release = list.filter({ hasText: "ship release notes" });
-    await release.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
+    await release.getByRole("checkbox", { name: /^Complete / }).click();
 
     await expect(release).not.toBeVisible();
 

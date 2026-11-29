@@ -202,14 +202,14 @@ appTest(
     await app.keyboard.press("Enter");
     await app.keyboard.type("Toggle me");
 
-    const status = app.getByRole("button", { name: "Mark done" });
+    const status = app.getByRole("button", { exact: true, name: "Complete" });
     await expect(status).toHaveText("Open");
 
     const checkbox = editor.locator("ul[data-type='taskList'] input[type='checkbox']");
     await checkbox.click();
     await expect(checkbox).toBeChecked();
 
-    // A flipped page status renames the chip to "Mark not done", so this resolves
+    // A flipped page status renames the chip to "Reopen", so this resolves
     // to nothing rather than reading "Done".
     await expect(status).toHaveText("Open");
   }

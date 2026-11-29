@@ -329,8 +329,8 @@ appTest(
     await app.keyboard.type("Alpha beta gamma");
     await app.keyboard.press("Enter");
     await app.keyboard.type("delta");
-    await app.getByRole("button", { name: "Mark done" }).click();
-    await expect(app.getByRole("button", { name: "Mark not done" })).toBeVisible();
+    await app.getByRole("button", { exact: true, name: "Complete" }).click();
+    await expect(app.getByRole("button", { exact: true, name: "Reopen" })).toBeVisible();
 
     const info = app.getByRole("button", { name: "Page info" });
     const popover = app.getByRole("dialog");

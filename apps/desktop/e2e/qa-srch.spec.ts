@@ -323,9 +323,9 @@ appTest(
       },
       "Complete or reopen": async () => {
         await run("Complete or reopen");
-        await expect(app.getByRole("button", { name: "Mark not done" })).toBeVisible();
+        await expect(app.getByRole("button", { exact: true, name: "Reopen" })).toBeVisible();
         await run("Complete or reopen");
-        await expect(app.getByRole("button", { name: "Mark done" })).toBeVisible();
+        await expect(app.getByRole("button", { exact: true, name: "Complete" })).toBeVisible();
       },
       "Decrease text size": async () => {
         await run("Increase text size");

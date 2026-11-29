@@ -208,34 +208,42 @@ describe("PageBlockPopover — the delete names what it removes", () => {
     return renderWithProviders(
       <AppSettingsProvider>
         <TooltipProvider>
-          <PageBlockPopover onClose={vi.fn()} onDelete={vi.fn()} page={page} />
+          <PageBlockPopover
+            onClose={vi.fn()}
+            onDelete={vi.fn()}
+            onRemoveDate={vi.fn()}
+            page={page}
+          />
         </TooltipProvider>
       </AppSettingsProvider>
     );
   }
 
-  it("names a moved occurrence of an active mirror as a local-only removal", () => {
+  it("names clearing the date as the date picker does", () => {
+    renderWithDelete(makePage({}));
+    expect(screen.getByRole("button", { name: "No date" })).toBeInTheDocument();
+  });
+
+  it("names a moved date of an active mirror as a local-only removal", () => {
     renderWithDelete({
       ...makePage({ scheduleLocked: true, syncState: "active" }),
       originalDate: "2099-01-03T09:00:00",
     } as PageSummary);
-    expect(
-      screen.getByRole("button", { name: "Remove this occurrence from Pikos" })
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete page" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove this date from Pikos" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
-  it("names a moved occurrence of an unlocked series as that occurrence", () => {
+  it("names a moved date of an unlocked series as that date", () => {
     renderWithDelete({
       ...makePage({ syncState: "detached" }),
       originalDate: "2099-01-03T09:00:00",
     } as PageSummary);
-    expect(screen.getByRole("button", { name: "Delete this occurrence" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete this date" })).toBeInTheDocument();
   });
 
-  it("names a real page as the page", () => {
+  it("names a real page's delete as the list row's menu does", () => {
     renderWithDelete(makePage({}));
-    expect(screen.getByRole("button", { name: "Delete page" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
 });
 

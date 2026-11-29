@@ -124,7 +124,7 @@ appTest(
     // here ("Team standup", whose parked description implies an edit), so the kept count is two.
     const offsite = app.getByRole("button", { name: /^Company offsite, all day, / });
     await offsite.click();
-    await app.getByRole("button", { name: "Mark done" }).click();
+    await app.getByRole("button", { exact: true, name: "Complete" }).click();
     await app.keyboard.press("Escape");
 
     await openSyncPanel(app);
@@ -407,10 +407,10 @@ appTest(
     await openPersonalFolder(app);
 
     const head = seriesRows(app).filter({
-      has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }),
+      has: app.getByRole("checkbox", { name: /^Complete / }),
     });
     await expect(head).toHaveCount(1);
-    await head.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
+    await head.getByRole("checkbox", { name: /^Complete / }).click();
 
     // Never surfaces the locked-mirror error (a mis-route to updatePage would).
     await expect(app.getByText(/read-only/i)).toHaveCount(0);
@@ -419,13 +419,13 @@ appTest(
     // regression on the completion path would show two.
     await app.getByRole("button", { exact: true, name: "Completed" }).click();
     const doneClone = seriesRows(app).filter({
-      has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }),
+      has: app.getByRole("checkbox", { name: /^Reopen / }),
     });
     await expect(doneClone).toHaveCount(1);
     // The head stayed open and advanced (still checkable) — it did not get marked done.
     await expect(
       seriesRows(app).filter({
-        has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }),
+        has: app.getByRole("checkbox", { name: /^Complete / }),
       })
     ).toHaveCount(1);
   }
@@ -436,24 +436,24 @@ appTest("unchecking a synced recurring done clone restores the occurrence", asyn
   await openPersonalFolder(app);
 
   await seriesRows(app)
-    .filter({ has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }) })
-    .getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })
+    .filter({ has: app.getByRole("checkbox", { name: /^Complete / }) })
+    .getByRole("checkbox", { name: /^Complete / })
     .click();
 
   await app.getByRole("button", { exact: true, name: "Completed" }).click();
   const doneClone = seriesRows(app).filter({
-    has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }),
+    has: app.getByRole("checkbox", { name: /^Reopen / }),
   });
   await expect(doneClone).toHaveCount(1);
 
   // uncompleteRecurringOccurrence drops the clone and rewinds the head onto the
   // restored occurrence.
-  await doneClone.getByRole("checkbox", { name: /^Mark .+ not done$/ }).click();
+  await doneClone.getByRole("checkbox", { name: /^Reopen / }).click();
   await expect(
-    seriesRows(app).filter({ has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }) })
+    seriesRows(app).filter({ has: app.getByRole("checkbox", { name: /^Reopen / }) })
   ).toHaveCount(0);
   await expect(
-    seriesRows(app).filter({ has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }) })
+    seriesRows(app).filter({ has: app.getByRole("checkbox", { name: /^Complete / }) })
   ).toHaveCount(1);
 });
 
@@ -487,14 +487,14 @@ appTest(
     await expect(app.getByRole("dialog").getByRole("textbox")).toHaveCount(0);
 
     // Routes through completeSyncedOccurrence, keyed on the ORIGINAL occurrence.
-    await app.getByRole("button", { name: "Mark done" }).click();
+    await app.getByRole("button", { exact: true, name: "Complete" }).click();
     await expect(app.getByText(/read-only/i)).toHaveCount(0);
 
     // The done clone lands at the moved slot — the override drops out once its
     // original occurrence is completed. A mis-keyed occurrence would reject with
     // no clone, leaving the slot open.
     await app.getByRole("button", { name: /Recurring review, 3/ }).click();
-    await expect(app.getByRole("button", { name: "Mark not done" })).toBeVisible();
+    await expect(app.getByRole("button", { exact: true, name: "Reopen" })).toBeVisible();
   }
 );
 
@@ -520,7 +520,7 @@ appTest("a synced virtual completes itself; a native virtual has no checkbox", a
   // popover offers the same status toggle a real block does.
   await expect(virtual.getByLabel("Recurring")).toHaveCount(0);
   await virtual.click();
-  await app.getByRole("button", { name: "Mark done" }).click();
+  await app.getByRole("button", { exact: true, name: "Complete" }).click();
   await expect(app.getByText(/read-only/i)).toHaveCount(0);
 
   // That occurrence alone is resolved: its slot shows a done page, and the series
@@ -528,7 +528,7 @@ appTest("a synced virtual completes itself; a native virtual has no checkbox", a
   await expect(app.getByRole("button", { name: virtualLabel }).first()).toBeVisible();
   await openPersonalFolder(app);
   await expect(
-    seriesRows(app).filter({ has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }) })
+    seriesRows(app).filter({ has: app.getByRole("checkbox", { name: /^Complete / }) })
   ).toHaveCount(1);
 
   // A native series' virtual is the other arm of the split: glyph, no checkbox.
@@ -550,7 +550,7 @@ appTest("a synced virtual completes itself; a native virtual has no checkbox", a
     .first();
   await expect(nativeVirtual).toBeVisible({ timeout: 5_000 });
   await nativeVirtual.click();
-  await expect(app.getByRole("button", { name: "Mark done" })).toHaveCount(0);
+  await expect(app.getByRole("button", { exact: true, name: "Complete" })).toHaveCount(0);
 });
 
 // A detached synced series is the user's to move, but it still has an upstream to re-link to, so a moved
@@ -589,20 +589,20 @@ appTest(
     await expect(title).toHaveValue("Detached sprint");
     await expect(title).not.toHaveAttribute("readonly", "");
 
-    await app.getByRole("button", { name: "Mark done" }).click();
+    await app.getByRole("button", { exact: true, name: "Complete" }).click();
 
     // The done clone lands at the moved slot and the override drops out. Completion
     // keyed on the moved day instead of the original would be rejected as not part
     // of the series, leaving the slot open.
     await moved.click();
-    await expect(app.getByRole("button", { name: "Mark not done" })).toBeVisible();
+    await expect(app.getByRole("button", { exact: true, name: "Reopen" })).toBeVisible();
     await app.keyboard.press("Escape");
 
     // The head is still open at its own date — an occurrence was completed, not the
     // series (the done clone is the only other row, and it isn't the head).
     await expect(
       sprintRows(app).filter({
-        has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }),
+        has: app.getByRole("checkbox", { name: /^Complete / }),
       })
     ).toHaveCount(1);
   }
@@ -662,9 +662,7 @@ appTest("a synced recurring occurrence's popover offers no editable date", async
   await occurrence.click();
   // The virtual popover, not the page one: its delete names the local copy, and it
   // has no title input.
-  await expect(
-    app.getByRole("button", { name: "Remove this occurrence from Pikos" })
-  ).toBeVisible();
+  await expect(app.getByRole("button", { name: "Remove this date from Pikos" })).toBeVisible();
   await expect(app.getByPlaceholder("Untitled")).toHaveCount(0);
 
   // Date renders as the read-only synced label — neither picker trigger is present.
@@ -717,7 +715,7 @@ appTest(
     // by being left closed.
     await page.clock.setFixedTime(new Date("2026-06-22T09:00:00"));
 
-    await head.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
+    await head.getByRole("checkbox", { name: /^Complete / }).click();
 
     await expect(page.getByRole("button", { name: /Just this one/ })).toBeVisible();
     await page.getByRole("button", { name: /This and everything before today/ }).click();
@@ -744,7 +742,7 @@ appTest("a past synced one-off shows in Today and clears when ticked", async ({ 
   const signoff = list.filter({ hasText: "Budget sign-off" });
   await expect(signoff).toBeVisible();
 
-  await signoff.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
+  await signoff.getByRole("checkbox", { name: /^Complete / }).click();
 
   await expect(signoff).not.toBeVisible();
 

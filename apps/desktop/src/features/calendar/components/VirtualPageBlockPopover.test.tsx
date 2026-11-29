@@ -113,20 +113,18 @@ describe("VirtualPageBlockPopover — completion", () => {
   it("offers a status toggle on a synced-origin occurrence", () => {
     renderPopover(makeOccurrence({ scheduleLocked: true, syncState: "active" }));
 
-    expect(screen.getByRole("button", { name: "Mark done" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Complete" })).toBeInTheDocument();
   });
 
   it("offers none on a native occurrence — those funnel to the head", () => {
     renderPopover(makeOccurrence({}));
 
-    expect(screen.queryByRole("button", { name: "Mark done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Complete" })).not.toBeInTheDocument();
   });
 
   it("names the dismissal local-only on an active mirror", () => {
     renderPopover(makeOccurrence({ scheduleLocked: true, syncState: "active" }));
 
-    expect(
-      screen.getByRole("button", { name: "Remove this occurrence from Pikos" })
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove this date from Pikos" })).toBeInTheDocument();
   });
 });

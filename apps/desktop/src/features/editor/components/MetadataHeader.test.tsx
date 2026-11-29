@@ -126,7 +126,7 @@ describe("MetadataHeader — a locked mirror keeps what the calendar doesn't own
 
   it("offers the status toggle", async () => {
     await renderHeader(mirror());
-    expect(screen.getByRole("button", { name: "Mark done" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Complete" })).toBeEnabled();
   });
 });
 
