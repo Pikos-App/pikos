@@ -1,5 +1,6 @@
 import { AlertTriangle, ExternalLink, FileSpreadsheet, FolderOpen, Loader2 } from "lucide-react";
 
+import { useStillGoing } from "@/shared/hooks/useStillGoing";
 import { getPlatform } from "@/shared/platform";
 
 import type { ImportState } from "../hooks/useImport";
@@ -106,7 +107,10 @@ function ImportSupportNote() {
 }
 
 function ImportStatusBar({ onReset, state }: { state: ImportState; onReset: () => void }) {
-  if (state.step === "parsing") {
+  const parsing = state.step === "parsing";
+  const stillParsing = useStillGoing(parsing);
+
+  if (parsing) {
     return (
       <div
         aria-live="polite"
@@ -114,7 +118,7 @@ function ImportStatusBar({ onReset, state }: { state: ImportState; onReset: () =
         role="status"
       >
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        Reading files...
+        {stillParsing ? "Still reading files. A large folder takes a while." : "Reading files…"}
       </div>
     );
   }

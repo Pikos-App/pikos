@@ -13,6 +13,7 @@ import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { useStillGoing } from "@/shared/hooks/useStillGoing";
 import { createLogger } from "@/shared/logger";
 import { getPlatform } from "@/shared/platform";
 
@@ -48,12 +49,19 @@ function ExportRow({
 }) {
   const saving = state.status === "saving";
   const done = state.status === "done";
+  const stillSaving = useStillGoing(saving);
 
   return (
     <div className="flex items-center justify-between gap-6 border-b border-border py-3 last:border-0">
       <div className="min-w-0">
         <p className="text-sm font-medium">{label}</p>
-        {done ? (
+        {saving ? (
+          <p className="mt-0.5 text-xs text-muted-foreground" role="status">
+            {stillSaving
+              ? "Still saving to Downloads. A large workspace takes a while."
+              : "Saving to Downloads…"}
+          </p>
+        ) : done ? (
           <p className="mt-0.5 truncate text-xs text-muted-foreground">Saved to Downloads</p>
         ) : state.status === "error" ? (
           <p className="mt-0.5 text-xs text-destructive">{state.message}</p>

@@ -4,9 +4,10 @@
 
 import { NoopPlatformAdapter } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { STILL_GOING_AFTER_MS } from "@/shared/hooks/useStillGoing";
 import { setPlatform } from "@/shared/platform";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
@@ -114,6 +115,27 @@ describe("DataSettings export rows", () => {
       expect(await within(row).findByText("Saved to Downloads")).toBeInTheDocument();
       fireEvent.click(within(row).getByRole("button", { name: "Show in Finder" }));
       expect(platform.calls).toContainEqual({ args: [path], method: "revealInDir" });
+    }
+  });
+
+  // qa: EXP-17
+  it("an export says it's saving, then that it's still saving after a few seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    exportWorkspace.mockReturnValueOnce(new Promise(() => {}));
+    try {
+      renderDataSettings();
+      const button = await screen.findByRole("button", { name: "CSV" });
+      fireEvent.click(button);
+      const row = button.parentElement!.parentElement!;
+      expect(within(row).getByRole("status")).toHaveTextContent("Saving to Downloads…");
+
+      await act(() => vi.advanceTimersByTime(STILL_GOING_AFTER_MS));
+      expect(within(row).getByRole("status")).toHaveTextContent(
+        "Still saving to Downloads. A large workspace takes a while."
+      );
+      expect(button).toBeDisabled();
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

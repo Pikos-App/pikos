@@ -22,6 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useStillGoing } from "@/shared/hooks/useStillGoing";
 
 import { ReconnectAccountDialog } from "./ReconnectAccountDialog";
 import { SyncCalendarRow } from "./SyncCalendarRow";
@@ -53,6 +54,7 @@ export function SyncAccountCard({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [reconnectOpen, setReconnectOpen] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
+  const stillSyncing = useStillGoing(busy);
   const connection = accountConnectionState(
     account.calendars.map((c) => results[c.id]),
     account.reconnectNeeded
@@ -70,7 +72,7 @@ export function SyncAccountCard({
           {busy ? (
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <RefreshCw className="size-3 animate-spin" />
-              {accountProviderLabel(account)} · Syncing…
+              {accountProviderLabel(account)} · {stillSyncing ? "Still syncing…" : "Syncing…"}
             </p>
           ) : connection === "reconnectNeeded" ? (
             <p className="text-xs text-destructive">

@@ -1,6 +1,8 @@
 import type { AccountWithCalendars, SyncCalendar } from "@pikos/core";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { STILL_GOING_AFTER_MS } from "@/shared/hooks/useStillGoing";
 
 import { SyncAccountCard } from "./SyncAccountCard";
 
@@ -86,6 +88,18 @@ describe("SyncAccountCard", () => {
     render_({ busy: true });
     expect(screen.getByText("CalDAV · Syncing…")).toBeInTheDocument();
     expect(screen.queryByText("CalDAV · Connected")).not.toBeInTheDocument();
+  });
+
+  // qa: SYNC-40
+  it("says the account is still syncing once a sync runs past a few seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      render_({ busy: true });
+      await act(() => vi.advanceTimersByTime(STILL_GOING_AFTER_MS));
+      expect(screen.getByText("CalDAV · Still syncing…")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // qa: SYNC-09:5
