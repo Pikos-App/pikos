@@ -83,6 +83,9 @@ iphone() {
   local sim
   sim=$(simulator)
   [ -n "$sim" ] || { echo "No iPhone simulator is installed; add one in Xcode's Settings › Components."; return 1; }
+  # From a fresh boot, which xcodebuild does itself. A simulator left running stopped turning apps
+  # sideways while still reporting each turn as made, and every landscape test failed until a reboot.
+  xcrun simctl shutdown "$sim" >/dev/null 2>&1
   xcodebuild test \
     -project apps/ios/Pikos/Pikos.xcodeproj \
     -scheme Pikos \
