@@ -9,6 +9,7 @@ import { loadMockStorage } from "./shared/adapters/mockStorageChunk";
 import { STORAGE_BACKEND } from "./shared/constants/testMode";
 import { createLogger, installGlobalErrorHandlers } from "./shared/logger";
 import { followReducedMotion } from "./shared/reducedMotion";
+import { followWindowFocus } from "./shared/windowFocus";
 
 installGlobalErrorHandlers();
 const calendarLog = createLogger("calendar");
@@ -16,6 +17,7 @@ setUnplaceablePageReporter((pageId, zone, cause) =>
   calendarLog.warn(`calendar_page_unplaceable page=${pageId} zone=${zone ?? "none"}`, cause)
 );
 followReducedMotion();
+followWindowFocus();
 
 // Radix ContextMenu preventDefault()s events it handles, so custom menus still work; this only
 // blocks the OS menu on non-interactive areas.

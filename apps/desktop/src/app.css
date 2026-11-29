@@ -104,6 +104,7 @@ button,
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant window-inactive (&:is(:root[data-window-inactive] *));
 
 /* GENERATED: design tokens — emitted from packages/ui/src/tokens.ts by scripts/gen-ui-tokens.mjs.
    Edit the tokens, then re-run the generator; scripts/check-ui-tokens.sh fails the build on drift. */
@@ -505,6 +506,14 @@ button,
 }
 
 /* GENERATED: end design tokens */
+
+/* A window in the background draws its selections in a neutral grey, as a Mac app's non-key
+   window does. Each is the theme's text colour at about the strength of the tint it replaces, so
+   one rule reads on either theme. */
+:root[data-window-inactive] {
+  --surface-selected: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  --surface-nav-selected: color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════════
    TEXT SIZE — one multiplier the whole type scale rides on
