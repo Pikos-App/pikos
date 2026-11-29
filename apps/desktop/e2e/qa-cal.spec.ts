@@ -454,7 +454,7 @@ appTest(
 
       await app.keyboard.press(mod("Mod+Shift+K"));
       const palette = app.getByRole("dialog", { name: "Search pages" });
-      for (const label of ["Previous month", "Next month", "Switch to time grid"]) {
+      for (const label of ["Previous month", "Next month", "Switch to week view"]) {
         await expect(palette.getByRole("button", { name: new RegExp(`^${label}`) })).toBeVisible();
       }
       await app.keyboard.press("Escape");
@@ -615,6 +615,51 @@ appTest(
         await expect(cells).toHaveCount(5);
       }
     );
+  }
+);
+
+appTest(
+  "the calendar header leads with the month, and Day, Week and Month pick the span",
+  { tag: ["@CAL-32"] },
+  async ({ app }) => {
+    const cells = allDayCells(app);
+    const now = new Date();
+    const dayHeading = app.getByRole("heading", { name: "Visible day" });
+    const dayTitle = (day: Date) => `${format(day, "MMMM yyyy")} ${format(day, "EEE, MMM d")}`;
+    await openCalendarMode(app);
+
+    await appTest.step("CAL-32 Week leads with the month, then the range of days", async () => {
+      await expect(cells).toHaveCount(7);
+      await expect(app.getByRole("heading", { name: "Visible week" })).toHaveText(
+        /^[A-Z][a-z]+ \d{4} [A-Z][a-z]{2} \d+ – ([A-Z][a-z]{2} )?\d+$/
+      );
+      await expect(app.getByRole("button", { name: "Week view" })).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+    });
+
+    await appTest.step("CAL-32 Day shows one day, and its arrows step a day", async () => {
+      await app.getByRole("button", { name: "Day view" }).click();
+      await expect(cells).toHaveCount(1);
+      await expect(dayHeading).toHaveText(dayTitle(now));
+      await app.getByRole("button", { exact: true, name: "Next day" }).click();
+      await expect(dayHeading).toHaveText(dayTitle(addDays(now, 1)));
+      await app.getByRole("button", { name: "Jump to today" }).click();
+      await expect(dayHeading).toHaveText(dayTitle(now));
+    });
+
+    await appTest.step("CAL-32 Month shows the month alone", async () => {
+      await app.getByRole("button", { name: "Month view" }).click();
+      await expect(app.getByRole("heading", { name: "Visible month" })).toHaveText(
+        format(now, "MMMM yyyy")
+      );
+    });
+
+    await appTest.step("CAL-32 Week goes back to the days-shown setting", async () => {
+      await app.getByRole("button", { name: "Week view" }).click();
+      await expect(cells).toHaveCount(7);
+    });
   }
 );
 

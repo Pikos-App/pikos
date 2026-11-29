@@ -16,12 +16,16 @@ import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 import { useNow } from "@/shared/hooks/useNow";
 
 /**
- * The days the time grid shows: the preferred count, capped by what the window can hold.
- * The grid and the header's arrows both read it, so a step never skips the days not shown.
+ * The days the time grid shows: one in day view, else the preferred count, capped by what the
+ * window can hold. The grid and the header's arrows both read it, so a step never skips the days
+ * not shown.
  */
 export function useCalendarDayCount(): CalendarDayCount {
-  const { dayCount: preferredDayCount } = useCalendarSettings();
+  const { dayCount: preferredDayCount, viewMode } = useCalendarSettings();
   const layoutMode = useLayoutMode();
+
+  const isDayView = viewMode === "day";
+  if (isDayView) return 1;
 
   return clampDayCount(preferredDayCount, getCalendarDayCount(layoutMode));
 }

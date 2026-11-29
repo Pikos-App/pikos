@@ -104,7 +104,7 @@ export function EditorPanel() {
   // shows: the shortcuts page lists what has registered, and a Calendar section
   // missing until the calendar was first opened documented nothing.
   const calendarShown = () => ui.rightPanel === "calendar";
-  const unit = isMonth ? "month" : "week";
+  const unit = isMonth ? "month" : viewMode === "day" ? "day" : "week";
   useKeyboardShortcut("ArrowLeft", handlePrevWeek, {
     group: "Calendar",
     label: `Previous ${unit}`,
@@ -122,7 +122,7 @@ export function EditorPanel() {
   });
   useKeyboardShortcut("m", () => setViewMode(isMonth ? "time" : "month"), {
     group: "Calendar",
-    label: isMonth ? "Switch to time grid" : "Switch to month view",
+    label: isMonth ? "Switch to week view" : "Switch to month view",
     when: calendarShown,
   });
 

@@ -5,8 +5,9 @@ import { dateKey, formatDateOnly, isAllDayIso, parseLocalISO } from "../utils/da
 import { viewerEnd, viewerStart } from "../utils/syncedTime";
 
 /** Persisted separately from `CalendarDayCount`, so the time grid remembers "5 days" while the
- * user is in month view. */
-export type CalendarViewMode = "time" | "month";
+ * user is in day or month view. "time" is the week: the time grid at the preferred day count,
+ * named before day view existed and kept so a stored choice still reads. */
+export type CalendarViewMode = "day" | "time" | "month";
 
 /** Chips a month cell shows before it collapses the rest. */
 export const MONTH_CELL_MAX_EVENTS = 3;

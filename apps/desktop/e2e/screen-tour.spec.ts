@@ -378,7 +378,7 @@ test("3 Calendar @tour", async ({ page }) => {
     await t.capture(2, "Five days", () => t.launch({ ...CALENDAR, "pikos:calendarDayCount": 5 }));
     await t.capture(3, "Weekdays", () => t.launch({ ...CALENDAR, "pikos:calendarDayCount": "mf" }));
     await t.capture(4, "Three days", () => t.launch({ ...CALENDAR, "pikos:calendarDayCount": 3 }));
-    await t.capture(5, "One day", () => t.launch({ ...CALENDAR, "pikos:calendarDayCount": 1 }));
+    await t.capture(5, "Day", () => t.launch({ ...CALENDAR, "pikos:calendarViewMode": "day" }));
     await t.capture(6, "Month", async () => {
       await t.launch({ ...CALENDAR, "pikos:calendarViewMode": "month" });
       await expect(page.getByRole("region", { name: "Month calendar" })).toBeVisible();
@@ -402,7 +402,7 @@ test("3 Calendar @tour", async ({ page }) => {
       "Header tooltip",
       async () => {
         await t.launch(CALENDAR);
-        await page.getByRole("button", { name: "Month view" }).hover();
+        await page.getByRole("button", { name: "Next week" }).hover();
         await expect(page.getByRole("tooltip").first()).toBeVisible();
       },
       { pointer: "keep" }

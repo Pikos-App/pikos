@@ -571,7 +571,7 @@ appTest(
         }
         const cell = month.getByLabel(date.cell.replace(/^Go to /, "Events on "));
         await expect(cell.getByRole("button", { name: new RegExp(`^${title}`) })).toBeVisible();
-        await app.getByRole("button", { name: "Time grid view" }).click();
+        await app.getByRole("button", { name: "Week view" }).click();
         await app.getByRole("button", { name: "Editor view" }).click();
       });
     }

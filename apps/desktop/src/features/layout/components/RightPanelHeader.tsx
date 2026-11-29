@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
+import { SEGMENT_TRACK_CLASS, segmentClass } from "@/shared/components/segmented";
 import { useUI } from "@/shared/context/UIContext";
 
 import { useLeftNavToggle } from "../hooks/useLeftNavToggle";
@@ -18,8 +19,7 @@ interface RightPanelHeaderProps {
   more?: ReactNode;
 }
 
-const SEGMENT_CLASS =
-  "flex h-[calc(1.5rem*var(--ui-text-scale,1))] w-[calc(1.75rem*var(--ui-text-scale,1))] items-center justify-center rounded-[5px] transition-[background-color,color] duration-[var(--transition-fast)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const SEGMENT_WIDTH_CLASS = "w-[calc(1.75rem*var(--ui-text-scale,1))]";
 
 export function RightPanelHeader({ actions, children, more }: RightPanelHeaderProps) {
   const ui = useUI();
@@ -46,22 +46,13 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
 
       {actions}
 
-      <div
-        aria-label="Show"
-        className="flex items-center rounded-[7px] bg-surface-chip p-0.5"
-        role="group"
-      >
+      <div aria-label="Show" className={SEGMENT_TRACK_CLASS} role="group">
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               aria-label="Editor view"
               aria-pressed={ui.rightPanel === "editor"}
-              className={cn(
-                SEGMENT_CLASS,
-                ui.rightPanel === "editor"
-                  ? "bg-surface-popover text-text-primary shadow-[var(--shadow-app-sm)]"
-                  : "text-text-tertiary hover:text-text-secondary"
-              )}
+              className={cn(segmentClass(ui.rightPanel === "editor"), SEGMENT_WIDTH_CLASS)}
               onClick={() => ui.setRightPanel("editor")}
               type="button"
             >
@@ -79,12 +70,7 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
             <button
               aria-label="Calendar view"
               aria-pressed={ui.rightPanel === "calendar"}
-              className={cn(
-                SEGMENT_CLASS,
-                ui.rightPanel === "calendar"
-                  ? "bg-surface-popover text-text-primary shadow-[var(--shadow-app-sm)]"
-                  : "text-text-tertiary hover:text-text-secondary"
-              )}
+              className={cn(segmentClass(ui.rightPanel === "calendar"), SEGMENT_WIDTH_CLASS)}
               onClick={() => ui.setRightPanel("calendar")}
               type="button"
             >
