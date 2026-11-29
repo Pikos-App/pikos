@@ -44,6 +44,10 @@ class PikosUITestCase: XCTestCase {
 
         app = XCUIApplication()
         app.launchEnvironment["PIKOS_WORKSPACE_DIRECTORY"] = workspaceDirectory.path
+        // Tests that read the clock are tried at another hour by moving both processes to a time
+        // zone where it is that hour: `TEST_RUNNER_TZ=Asia/Tokyo xcodebuild test …` sets the
+        // runner's, and the app is handed the same one.
+        if let zone = ProcessInfo.processInfo.environment["TZ"] { app.launchEnvironment["TZ"] = zone }
         for (key, value) in Self.launchEnvironment { app.launchEnvironment[key] = value }
         app.launch()
     }
