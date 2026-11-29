@@ -147,7 +147,7 @@ describe("the Format menu", () => {
       .filter(({ method }) => method === "setPageMenuEnabled")
       .map(({ args }) => args[0]);
     expect(toggles).toEqual([true, false]);
-    expect(MENU_RS.match(/\.enabled\(false\)/g)).toHaveLength(6);
+    expect(MENU_RS.match(/\.enabled\(false\)/g)).toHaveLength(7);
   });
 });
 

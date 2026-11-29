@@ -680,3 +680,56 @@ describe("palette / shortcuts page parity", () => {
     expect(handler).toHaveBeenCalledOnce();
   });
 });
+
+describe("runCommand", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("runs the active command of that label", () => {
+    const handler = vi.fn();
+    Keyboard.register({ combo: "Mod+k", handler, id: "run-1", label: "Search pages" });
+
+    Keyboard.runCommand("Search pages");
+
+    expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it("skips a command whose gate is closed", () => {
+    const handler = vi.fn();
+    Keyboard.register({
+      combo: "t",
+      handler,
+      id: "run-2",
+      label: "Jump to today",
+      when: () => false,
+    });
+
+    Keyboard.runCommand("Jump to today");
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("stands down under a dialog unless its key works in inputs, as the key does", () => {
+    const blocked = vi.fn();
+    const allowed = vi.fn();
+    Keyboard.register({ combo: "Mod+Backspace", handler: blocked, id: "run-3", label: "Delete" });
+    Keyboard.register({
+      allowInInputs: true,
+      combo: "Mod+=",
+      handler: allowed,
+      id: "run-4",
+      label: "Bigger",
+    });
+    const dialog = document.createElement("div");
+    dialog.setAttribute("data-slot", "dialog-content");
+    dialog.setAttribute("data-state", "open");
+    document.body.appendChild(dialog);
+
+    Keyboard.runCommand("Delete");
+    Keyboard.runCommand("Bigger");
+
+    expect(blocked).not.toHaveBeenCalled();
+    expect(allowed).toHaveBeenCalledOnce();
+  });
+});

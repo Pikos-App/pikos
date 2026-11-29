@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useGlobalShortcuts, useMenuEvents } from "@/App";
+import { COMMAND_MENU_ITEMS, useGlobalShortcuts, useMenuEvents } from "@/App";
 import { Keyboard } from "@/shared/keyboard/registry";
 
 const stubs = vi.hoisted(() => {
@@ -110,7 +110,24 @@ const SHELL_MENU_ITEMS = [
   "calendar_density_up",
   "calendar_density_down",
   "calendar_density_reset",
+  "text_bigger",
+  "text_smaller",
+  "text_actual_size",
 ];
+
+/** Every label a key binding in the app's source gives its command. */
+function bindingLabels(): Set<string> {
+  const labels = new Set<string>();
+  const sources = readdirSync(__dirname, { recursive: true, withFileTypes: true }).filter(
+    (entry) => entry.isFile() && /\.tsx?$/.test(entry.name) && !entry.name.includes(".test.")
+  );
+  for (const entry of sources) {
+    const source = readFileSync(join(entry.parentPath, entry.name), "utf8");
+    for (const [, label = ""] of source.matchAll(/label: "([^"]+)"/g)) labels.add(label);
+  }
+
+  return labels;
+}
 
 describe("the native menu", () => {
   beforeEach(() => {
@@ -145,10 +162,19 @@ describe("the native menu", () => {
     unmount();
   });
 
+  it("names a command some screen binds for each item that stands for one", () => {
+    const labels = bindingLabels();
+
+    for (const [id, label] of Object.entries(COMMAND_MENU_ITEMS)) {
+      expect(labels, `${id} runs "${label}"`).toContain(label);
+    }
+  });
+
   it("forwards every item with a key to the webview", () => {
     const forwarded = /match id\.as_str\(\) \{([\s\S]*?)=>/.exec(MENU_RS)?.[1] ?? "";
     const forwardedIds = [...forwarded.matchAll(/"([a-z_]+)"/g)].map(([, id]) => id);
 
     expect(forwardedIds).toEqual(expect.arrayContaining([...menuAccelerators().keys()]));
+    expect(forwardedIds).toEqual(expect.arrayContaining(Object.keys(COMMAND_MENU_ITEMS)));
   });
 });

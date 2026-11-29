@@ -76,7 +76,24 @@ type MenuEventId =
   | "calendar_density_up"
   | "calendar_density_down"
   | "calendar_density_reset"
+  | keyof typeof COMMAND_MENU_ITEMS
   | PageMenuId;
+
+/** Menu items that stand for a command a screen binds to a key, by that command's label. */
+export const COMMAND_MENU_ITEMS = {
+  delete_page: "Delete page",
+  export_page: "Export page as Markdown",
+  go_to_today: "Jump to today",
+  run_command: "Run a command",
+  search: "Search pages",
+  text_actual_size: "Reset text size",
+  text_bigger: "Increase text size",
+  text_smaller: "Decrease text size",
+};
+
+function isCommandMenuItem(id: MenuEventId): id is keyof typeof COMMAND_MENU_ITEMS {
+  return id in COMMAND_MENU_ITEMS;
+}
 
 declare global {
   interface Window {
@@ -142,7 +159,8 @@ export function useMenuEvents() {
           calendarRef.current.setDensity(DEFAULT_CALENDAR_DENSITY);
           break;
         default:
-          runPageMenuCommand(id);
+          if (isCommandMenuItem(id)) Keyboard.runCommand(COMMAND_MENU_ITEMS[id]);
+          else runPageMenuCommand(id);
       }
     };
     return () => {

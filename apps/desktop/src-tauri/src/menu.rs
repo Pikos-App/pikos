@@ -58,9 +58,22 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .id("close_page")
         .accelerator("CmdOrCtrl+W")
         .build(handle)?;
-    let file_menu = SubmenuBuilder::new(handle, "File")
+    let export_page = MenuItemBuilder::new("Export Page as Markdown…")
+        .id("export_page")
+        .accelerator("CmdOrCtrl+Shift+E")
+        .enabled(false)
+        .build(handle)?;
+    // No key: ⌘⌫ deletes text in a field, and ⇧⌘⌫ deletes the block in an open calendar popover.
+    let delete_page = MenuItemBuilder::new("Delete Page")
+        .id("delete_page")
+        .build(handle)?;
+    let file_menu = SubmenuBuilder::with_id(handle, FILE_MENU, "File")
         .item(&new_page)
         .item(&close_page)
+        .separator()
+        .item(&export_page)
+        .separator()
+        .item(&delete_page)
         .build()?;
 
     let find = MenuItemBuilder::new("Find…")
@@ -104,6 +117,33 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 
     let format_menu = format_menu(handle)?;
 
+    let search = MenuItemBuilder::new("Search…")
+        .id("search")
+        .accelerator("CmdOrCtrl+K")
+        .build(handle)?;
+    // No key: ⇧⌘K links the selected text while there is one.
+    let run_command = MenuItemBuilder::new("Run a Command…")
+        .id("run_command")
+        .build(handle)?;
+
+    let text_bigger = MenuItemBuilder::new("Bigger Text")
+        .id("text_bigger")
+        .accelerator("CmdOrCtrl+=")
+        .build(handle)?;
+    let text_smaller = MenuItemBuilder::new("Smaller Text")
+        .id("text_smaller")
+        .accelerator("CmdOrCtrl+-")
+        .build(handle)?;
+    let text_actual_size = MenuItemBuilder::new("Actual Size")
+        .id("text_actual_size")
+        .accelerator("CmdOrCtrl+0")
+        .build(handle)?;
+
+    // No key: the calendar's T is a bare letter, which a menu would take from every text field.
+    let go_to_today = MenuItemBuilder::new("Go to Today")
+        .id("go_to_today")
+        .build(handle)?;
+
     let toggle_sidebar = MenuItemBuilder::new("Toggle Sidebar")
         .id("toggle_sidebar")
         .accelerator("CmdOrCtrl+\\")
@@ -136,9 +176,17 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .build(handle)?;
 
     let view_menu = SubmenuBuilder::new(handle, "View")
+        .item(&search)
+        .item(&run_command)
+        .separator()
         .item(&toggle_sidebar)
         .separator()
+        .item(&text_bigger)
+        .item(&text_smaller)
+        .item(&text_actual_size)
+        .separator()
         .item(&toggle_calendar)
+        .item(&go_to_today)
         .item(&taller_hours)
         .item(&shorter_hours)
         .item(&reset_hours)
@@ -189,6 +237,7 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .build()
 }
 
+const FILE_MENU: &str = "file";
 const EDIT_MENU: &str = "edit";
 const FIND_MENU: &str = "find_menu";
 const FORMAT_MENU: &str = "format";
@@ -242,8 +291,8 @@ fn format_menu<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
     menu.build()
 }
 
-/// Dims the Format menu and Edit › Find while no page is open, since each acts on the open page.
-/// They are built dimmed and the editor turns them on once it has a page.
+/// Dims the Format menu, Edit › Find and File › Export Page while no page is open, since each acts
+/// on the open page. They are built dimmed and the editor turns them on once it has a page.
 #[tauri::command]
 pub async fn set_page_menu_enabled<R: Runtime>(app: AppHandle<R>, enabled: bool) -> AppResult<()> {
     let menu_error = |e: tauri::Error| AppError::Internal(format!("page menu: {e}"));
@@ -259,6 +308,15 @@ pub async fn set_page_menu_enabled<R: Runtime>(app: AppHandle<R>, enabled: bool)
         .and_then(|item| item.as_submenu().cloned())
         .and_then(|edit| edit.get(FIND_MENU))
         .and_then(|item| item.as_submenu().cloned());
+
+    let export_page = menu
+        .get(FILE_MENU)
+        .and_then(|item| item.as_submenu().cloned())
+        .and_then(|file| file.get("export_page"))
+        .and_then(|item| item.as_menuitem().cloned());
+    if let Some(item) = export_page {
+        item.set_enabled(enabled).map_err(menu_error)?;
+    }
 
     for submenu in [format, find].into_iter().flatten() {
         for item in submenu.items().map_err(menu_error)? {
@@ -346,6 +404,14 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
         | "calendar_density_up"
         | "calendar_density_down"
         | "calendar_density_reset"
+        | "search"
+        | "run_command"
+        | "text_bigger"
+        | "text_smaller"
+        | "text_actual_size"
+        | "go_to_today"
+        | "export_page"
+        | "delete_page"
         | "find"
         | "find_next"
         | "find_previous"
