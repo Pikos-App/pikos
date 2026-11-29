@@ -145,7 +145,7 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
         autoCapitalize="off"
         autoComplete="off"
         autoCorrect="off"
-        className="h-7 w-48 rounded border border-border/60 bg-background px-2 text-sm text-foreground outline-none placeholder:text-subtle focus:border-ring/50"
+        className="h-[calc(1.75rem*var(--ui-text-scale,1))] w-[calc(12rem*var(--ui-text-scale,1))] rounded border border-border/60 bg-background px-2 text-sm text-foreground outline-none placeholder:text-subtle focus:border-ring/50"
         onChange={(e) => handleQueryChange(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Find…"

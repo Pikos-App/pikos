@@ -387,7 +387,7 @@ export function DateTimePicker({
       <PopoverContent
         align="start"
         aria-label="Schedule picker"
-        className="w-[380px] p-0"
+        className="w-[calc(380px*var(--ui-text-scale,1))] p-0"
         side={side}
         {...(onClose && {
           onCloseAutoFocus: (e: Event) => {
@@ -446,7 +446,7 @@ export function DateTimePicker({
             </div>
 
             <div
-              className="flex w-32 shrink-0 flex-col gap-1.5 border-l border-border/40 pl-3"
+              className="flex w-[calc(8rem*var(--ui-text-scale,1))] shrink-0 flex-col gap-1.5 border-l border-border/40 pl-3"
               style={{ height: CAL_HEIGHT }}
             >
               <button
@@ -561,14 +561,14 @@ export function DateTimePicker({
                 );
               })}
 
-              <div className="flex w-20 shrink-0 items-center whitespace-nowrap">
+              <div className="flex w-[calc(5rem*var(--ui-text-scale,1))] shrink-0 items-center whitespace-nowrap">
                 {customDurationActive ? (
                   <input
                     autoCapitalize="off"
                     autoComplete="off"
                     autoCorrect="off"
                     autoFocus
-                    className="h-6 w-full cursor-text border-none bg-transparent px-0.5 text-xs text-foreground/80 outline-none placeholder:text-subtle"
+                    className="h-[calc(1.5rem*var(--ui-text-scale,1))] w-full cursor-text border-none bg-transparent px-0.5 text-xs text-foreground/80 outline-none placeholder:text-subtle"
                     inputMode="text"
                     onBlur={applyCustomDuration}
                     onChange={(event) => setCustomDurationStr(event.target.value)}
@@ -595,7 +595,7 @@ export function DateTimePicker({
                     }
                     aria-pressed={isCustomDuration}
                     className={cn(
-                      "group inline-flex h-6 w-full items-center gap-1 rounded px-1.5 text-xs transition-colors",
+                      "group inline-flex h-[calc(1.5rem*var(--ui-text-scale,1))] w-full items-center gap-1 rounded px-1.5 text-xs transition-colors",
                       isCustomDuration
                         ? "font-medium text-action"
                         : "text-subtle hover:text-foreground"
@@ -669,7 +669,7 @@ export function DateTimePicker({
                     }
                     aria-pressed={isCustomSpan}
                     className={cn(
-                      "group inline-flex h-6 shrink-0 items-center gap-1 rounded px-1.5 text-xs transition-colors",
+                      "group inline-flex h-[calc(1.5rem*var(--ui-text-scale,1))] shrink-0 items-center gap-1 rounded px-1.5 text-xs transition-colors",
                       isCustomSpan ? "font-medium text-action" : "text-subtle hover:text-foreground"
                     )}
                   >
@@ -683,7 +683,7 @@ export function DateTimePicker({
                 </PopoverTrigger>
                 <PopoverContent
                   align="start"
-                  className="w-[260px] p-3"
+                  className="w-[calc(260px*var(--ui-text-scale,1))] p-3"
                   side="bottom"
                   sideOffset={4}
                 >

@@ -40,7 +40,7 @@ export function RecurrenceCustomEditor({
         <span>Every</span>
         <input
           aria-label="Recurrence interval"
-          className="w-8 rounded border border-border/60 bg-transparent py-0.5 text-center text-xs text-foreground transition-colors outline-none focus:border-primary/60"
+          className="w-[calc(2rem*var(--ui-text-scale,1))] rounded border border-border/60 bg-transparent py-0.5 text-center text-xs text-foreground transition-colors outline-none focus:border-primary/60"
           inputMode="numeric"
           onBlur={onIntervalCommit}
           onChange={(event) => onIntervalChange(event.target.value.replace(/\D/g, "").slice(0, 3))}
@@ -75,7 +75,7 @@ export function RecurrenceCustomEditor({
               <ChevronDown aria-hidden="true" size={10} />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-[120px] p-1">
+          <PopoverContent align="start" className="w-[calc(120px*var(--ui-text-scale,1))] p-1">
             {(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"] as RecurrenceFreq[]).map((freq) => {
               const isActive = options?.freq === freq;
               return (
@@ -115,7 +115,7 @@ export function RecurrenceCustomEditor({
                 aria-label={full}
                 aria-pressed={isActive}
                 className={cn(
-                  "h-6 w-6 rounded-full text-xs transition-colors",
+                  "size-[calc(1.5rem*var(--ui-text-scale,1))] rounded-full text-xs transition-colors",
                   isActive
                     ? "bg-primary/20 font-medium text-action"
                     : "text-subtle hover:bg-accent hover:text-foreground"

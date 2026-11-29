@@ -93,7 +93,11 @@ export function ScheduleDateButton({
         </button>
       </PickerTrigger>
 
-      <PopoverContent align="start" aria-label="Schedule picker" className="w-[260px] p-3">
+      <PopoverContent
+        align="start"
+        aria-label="Schedule picker"
+        className="w-[calc(260px*var(--ui-text-scale,1))] p-3"
+      >
         <div className="mb-3 flex items-start justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             {DATE_PRESETS.map(([label, resolve]) => {

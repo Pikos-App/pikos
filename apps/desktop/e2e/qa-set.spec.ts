@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
   test as appTest,
@@ -429,5 +429,57 @@ appTest(
     expect(titles[8]).toMatch(/: 50m$/);
     expect(titles.filter((t) => !t?.endsWith(": 0m"))).toHaveLength(2);
     expect(heights[8]).toBe(2 * (heights[11] ?? 0));
+  }
+);
+
+function overflows(target: Locator) {
+  return target.evaluate(
+    (el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight
+  );
+}
+
+appTest(
+  "at 200% interface text the date picker and the Undo notice grow with their text",
+  { tag: ["@SET-14"] },
+  async ({ app }) => {
+    await app.setViewportSize({ height: 1200, width: 2600 });
+    await app.evaluate(() => localStorage.setItem("pikos:interfaceTextScale", "2"));
+    await app.reload();
+    await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
+    await quickAdd(app, "Call the plumber today");
+    await openEditorForPage(app, "Call the plumber");
+
+    await appTest.step("SET-14 the date picker's days hold their numbers", async () => {
+      await app.getByRole("button", { name: /^Scheduled: / }).click();
+      const picker = app.getByRole("dialog", { name: "Schedule picker" });
+      await expect(picker).toBeVisible();
+      const days = picker.getByRole("button", { name: /^\w+ \d+, \d{4}$/ });
+      const lastDay = await days.last().boundingBox();
+      const typedDate = await picker.getByLabel("Type a date").boundingBox();
+
+      expect(await overflows(days.first().locator("span").first())).toBe(false);
+      expect((lastDay?.y ?? Infinity) + (lastDay?.height ?? 0)).toBeLessThanOrEqual(
+        typedDate?.y ?? 0
+      );
+      await app.keyboard.press("Escape");
+    });
+
+    await appTest.step(
+      "SET-14 the Undo notice wraps its message rather than cutting it",
+      async () => {
+        const title =
+          "Ask the landlord about the radiator in the back bedroom before winter sets in";
+        await quickAdd(app, title);
+        await app
+          .locator("[data-page-list-item]")
+          .filter({ hasText: title })
+          .click({ button: "right" });
+        await app.getByRole("menuitem", { name: "Delete" }).click();
+        const notice = app.getByRole("alert", { name: /Ask the landlord/ });
+        await expect(notice).toBeVisible();
+
+        expect(await overflows(notice.getByText(/Ask the landlord/))).toBe(false);
+      }
+    );
   }
 );

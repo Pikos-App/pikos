@@ -103,7 +103,7 @@ function SingleToast({
     <motion.div
       animate={{ opacity: 1, y: 0 }}
       aria-label={item.label}
-      className="relative flex w-80 items-center gap-3 overflow-hidden rounded-lg border border-border bg-popover px-3 py-2.5 shadow-lg"
+      className="relative flex w-[calc(20rem*var(--ui-text-scale,1))] items-center gap-3 overflow-hidden rounded-lg border border-border bg-popover px-3 py-2.5 shadow-lg"
       exit={{ opacity: 0, y: 8 }}
       initial={{ opacity: 0, y: 8 }}
       onMouseEnter={handleMouseEnter}
@@ -111,7 +111,7 @@ function SingleToast({
       role={action ? "alert" : "status"}
       transition={{ duration: 0.18 }}
     >
-      <span className="line-clamp-2 flex-1 text-sm text-foreground">{item.label}</span>
+      <span className="min-w-0 flex-1 text-sm break-words text-foreground">{item.label}</span>
       {action && (
         <button
           aria-label={action.label}

@@ -313,7 +313,7 @@ export function RecurrencePopover({
 
       <PopoverContent
         align="start"
-        className="w-[260px] p-0"
+        className="w-[calc(260px*var(--ui-text-scale,1))] p-0"
         {...(onClose && {
           onCloseAutoFocus: (e: Event) => {
             e.preventDefault();
