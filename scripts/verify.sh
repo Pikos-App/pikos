@@ -106,7 +106,8 @@ run_check "shortcut-conflicts" node scripts/check-shortcut-conflicts.mjs &
 # against the real crate graph. Reads Cargo manifests only, so it costs a fraction of a second.
 run_check "rust-slice"        node --test scripts/rust-affected.test.mjs &
 # The repo's own lint rules: a rule that stops flagging passes every file it was meant to catch.
-run_check "eslint-rules"      node --test scripts/eslint/no-silent-catch.test.mjs &
+# Every rule's test, by glob, so a new rule's test can't be left off this list.
+run_check "eslint-rules"      node --test scripts/eslint/*.test.mjs &
 # Release cleanup removes worktrees and branches, so what it counts as merged is tested.
 run_check "merged-cleanup"    node --test scripts/clean-merged-work.test.mjs &
 # The build sweep deletes build output after every pull, so what it picks to remove is tested.
