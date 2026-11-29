@@ -241,7 +241,7 @@ db_commands! {
         crate::notifications::scheduler::request_notification_permission,
         crate::notifications::scheduler::check_notification_permission,
         crate::notifications::scheduler::open_notification_settings,
-        crate::notifications::click::replay_pending_notification_clicks,
+        crate::deep_link::replay_held_opens,
         crate::db::dev::backup_db,
         crate::db::dev::backup_db_before_import,
         crate::db::dev::list_backups,

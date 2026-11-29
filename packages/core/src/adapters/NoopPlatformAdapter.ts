@@ -71,8 +71,8 @@ export class NoopPlatformAdapter implements PlatformAdapter {
     return Promise.resolve();
   }
 
-  replayPendingNotificationClicks(): Promise<void> {
-    this.record("replayPendingNotificationClicks");
+  replayHeldOpens(): Promise<void> {
+    this.record("replayHeldOpens");
     return Promise.resolve();
   }
 

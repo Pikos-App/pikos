@@ -71,8 +71,8 @@ export class TauriPlatformAdapter implements PlatformAdapter {
     await invokeCommand("update_notification_settings", { settings });
   }
 
-  async replayPendingNotificationClicks(): Promise<void> {
-    await invokeCommand("replay_pending_notification_clicks");
+  async replayHeldOpens(): Promise<void> {
+    await invokeCommand("replay_held_opens");
   }
 
   async pickDirectory(title: string): Promise<string | null> {

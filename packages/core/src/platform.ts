@@ -63,10 +63,10 @@ export interface PlatformAdapter {
   /** No-op where there are none. */
   openNotificationSettings(): Promise<void>;
   applyNotificationSettings(settings: PlatformNotificationSettings): Promise<void>;
-  /** Tell the host the app can be navigated now. It holds a notification clicked while the app
-   *  was closed until this call, so calling it late delays the page and calling it twice does
-   *  nothing. */
-  replayPendingNotificationClicks(): Promise<void>;
+  /** Tell the host the app can be navigated now. It holds a link that launched the app, and a
+   *  notification clicked while the app was closed, until this call, so calling it late delays
+   *  the page and calling it twice does nothing. */
+  replayHeldOpens(): Promise<void>;
 
   /** `null` when the user cancels. */
   pickDirectory(title: string): Promise<string | null>;
