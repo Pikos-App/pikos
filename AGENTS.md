@@ -61,7 +61,9 @@ Run the test files your change writes or touches, by path, then `SKIP_UNIT_TESTS
 which is what the commit hook runs. The whole unit suite runs at pre-push, in CI and before each
 runner run (`adr 243`); `pnpm verify` alone runs it when you want it sooner. For Rust,
 also run `cargo test -p <crate>` and `cargo clippy -p <crate> --all-targets -- -D
-warnings`.
+warnings`. For the iPhone, run `swift test` for the package you changed and only the UI test
+class that covers your change (`-only-testing:PikosUITests/<Class>`), never the whole UI suite:
+`scripts/full-gate.sh` runs every suite once a day, and before a release.
 
 Self-audit the diff. There's no per-task review subagent. Mechanical subagents, like broad
 searches and verification passes, run on `model: sonnet`.
