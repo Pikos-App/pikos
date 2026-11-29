@@ -800,6 +800,8 @@ appTest(
   "a page's title, properties and body follow the editor text size, not the interface's",
   { tag: ["@EDIT-31"] },
   async ({ app }) => {
+    // Wide enough that 200% text keeps the page list open rather than folding it away.
+    await app.setViewportSize({ height: 900, width: 1600 });
     await app.evaluate(() => localStorage.setItem("pikos:interfaceTextScale", "2"));
     await app.reload();
     await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
