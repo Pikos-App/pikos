@@ -2,8 +2,9 @@ import { IS_MACOS, IS_TAURI } from "@/shared/constants/platform";
 import { useIsFullscreen } from "@/shared/hooks/useIsFullscreen";
 
 /**
- * The panes' top row, which is the Mac's title bar. `tauri.conf.json`'s `trafficLightPosition`
- * puts the window buttons' top at 19, which centres them on this 52px row.
+ * The panes' top row, which is the Mac's title bar. `tauri.conf.json`'s `trafficLightPosition` y
+ * of 28 centres the window buttons on this 52px row: Tauri makes y plus the 14pt buttons the title
+ * bar's height, and macOS sits the buttons 9pt above its foot, so their centre lands at y - 2.
  */
 export const TITLE_BAR_ROW = "h-[52px]";
 
