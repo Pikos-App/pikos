@@ -308,7 +308,7 @@ appTest(
 
 for (const scale of [1, 2]) {
   appTest(
-    `at ${scale * 100}% interface text every sidebar row's label starts at one x`,
+    `at ${scale * 100}% interface text every sidebar row is one height with its label at one x`,
     { tag: ["@LIST-24:2"] },
     async ({ app }) => {
       // Wide enough that 200% text keeps the sidebar rather than folding it away.
@@ -329,15 +329,20 @@ for (const scale of [1, 2]) {
         return Math.round(box.x);
       };
 
-      const today = await labelX(app.locator("#nav-today"), "Today");
-      const folder = await labelX(
-        sidebar.getByRole("button", { exact: true, name: "Errands" }),
-        "Errands"
+      const rowHeight = async (row: Locator) => {
+        const box = await row.boundingBox();
+        if (!box) throw new Error("a sidebar row has no box");
+        return Math.round(box.height);
+      };
+      const todayRow = app.locator("#nav-today");
+      const folderRow = sidebar.getByRole("button", { exact: true, name: "Errands" });
+      const calendarRow = sidebar.locator(
+        '[aria-label="Personal"]:not([aria-roledescription="sortable"])'
       );
-      const calendar = await labelX(
-        sidebar.locator('[aria-label="Personal"]:not([aria-roledescription="sortable"])'),
-        "Personal"
-      );
+
+      const today = await labelX(todayRow, "Today");
+      const folder = await labelX(folderRow, "Errands");
+      const calendar = await labelX(calendarRow, "Personal");
       const trash = await labelX(app.locator("#nav-trash"), "Trash");
       const settings = await labelX(app.getByRole("button", { name: "Open settings" }), "Settings");
 
@@ -347,6 +352,11 @@ for (const scale of [1, 2]) {
         settings: today,
         trash: today,
       });
+      const todayHeight = await rowHeight(todayRow);
+      expect({
+        calendar: await rowHeight(calendarRow),
+        folder: await rowHeight(folderRow),
+      }).toEqual({ calendar: todayHeight, folder: todayHeight });
       await expect(sidebar.getByText("Folders", { exact: true })).toHaveCSS(
         "text-transform",
         "none"

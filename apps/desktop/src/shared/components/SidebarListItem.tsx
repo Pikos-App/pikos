@@ -50,6 +50,7 @@ export const SidebarListItem = forwardRef<HTMLDivElement, SidebarListItemProps>(
       onRenameStart,
       onSelect,
       prefix,
+      style,
       tabIndex,
       ...rest
     }: SidebarListItemProps,
@@ -73,8 +74,8 @@ export const SidebarListItem = forwardRef<HTMLDivElement, SidebarListItemProps>(
           if (dragRef) dragRef(node as HTMLDivElement);
         }}
         role="button"
-        style={{ ...sidebarRowStyle(density), ...dragStyle }}
         {...rest}
+        style={{ ...style, ...sidebarRowStyle(density), ...dragStyle }}
         {...(dragProps as React.HTMLAttributes<HTMLDivElement>)}
         className={cn(
           SIDEBAR_ENTRY_BOX,
