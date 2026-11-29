@@ -2,9 +2,12 @@ import { IS_MACOS, IS_TAURI } from "@/shared/constants/platform";
 import { useIsFullscreen } from "@/shared/hooks/useIsFullscreen";
 
 /**
- * Clears macOS's close, minimise and zoom buttons, which `tauri.conf.json`'s `trafficLightPosition`
- * centres in the panes' 48px top row. Only the leftmost pane's header takes it.
+ * The panes' top row, which is the Mac's title bar. `tauri.conf.json`'s `trafficLightPosition`
+ * puts the window buttons' top at 19, which centres them on this 52px row.
  */
+export const TITLE_BAR_ROW = "h-[52px]";
+
+/** Clears macOS's close, minimise and zoom buttons. Only the leftmost pane's header takes it. */
 export const WINDOW_BUTTONS_INSET = "pl-[80px]";
 
 /**

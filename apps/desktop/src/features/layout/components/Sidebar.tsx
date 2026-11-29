@@ -1,9 +1,12 @@
 import { Settings } from "lucide-react";
 
 import { FolderList } from "@/features/folders";
+import { cn } from "@/lib/utils";
 import { useUI } from "@/shared/context/UIContext";
 
-import { useWindowButtonsOverlay } from "../hooks/useWindowButtonsOverlay";
+import { useLeftNavToggle } from "../hooks/useLeftNavToggle";
+import { TITLE_BAR_ROW, useWindowButtonsOverlay } from "../hooks/useWindowButtonsOverlay";
+import { SidebarToggleButton } from "./SidebarToggleButton";
 
 interface SidebarProps {
   width: number;
@@ -13,6 +16,7 @@ interface SidebarProps {
 export function Sidebar({ onResizeStart, width }: SidebarProps) {
   const { setSettingsOpen } = useUI();
   const windowButtonsOverlay = useWindowButtonsOverlay();
+  const showsToggle = useLeftNavToggle().host === "sidebar";
 
   return (
     <nav
@@ -20,7 +24,12 @@ export function Sidebar({ onResizeStart, width }: SidebarProps) {
       className="group relative flex h-full shrink-0 flex-col overflow-hidden border-r border-border-hairline bg-sidebar"
       style={{ width }}
     >
-      {windowButtonsOverlay && <div className="h-12 shrink-0" data-tauri-drag-region />}
+      <div
+        className={cn(TITLE_BAR_ROW, "flex shrink-0 items-center justify-end px-2")}
+        data-tauri-drag-region={windowButtonsOverlay || undefined}
+      >
+        {showsToggle && <SidebarToggleButton />}
+      </div>
 
       <div className="min-h-0 flex-1">
         <FolderList />

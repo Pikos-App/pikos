@@ -26,7 +26,13 @@ import { cn } from "@/lib/utils";
 import { IconToolbar } from "@/shared/components/IconToolbar";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 
-import { useWindowButtonsOverlay, WINDOW_BUTTONS_INSET } from "../hooks/useWindowButtonsOverlay";
+import { useLeftNavToggle } from "../hooks/useLeftNavToggle";
+import {
+  TITLE_BAR_ROW,
+  useWindowButtonsOverlay,
+  WINDOW_BUTTONS_INSET,
+} from "../hooks/useWindowButtonsOverlay";
+import { SidebarToggleButton } from "./SidebarToggleButton";
 
 interface PageListHeaderProps {
   activeViewId: string;
@@ -69,25 +75,33 @@ export function PageListHeader({
 }: PageListHeaderProps) {
   const windowButtonsOverlay = useWindowButtonsOverlay();
   const clearsWindowButtons = windowButtonsOverlay && sidebarHidden;
+  const showsToggle = useLeftNavToggle().host === "pageList";
 
   return (
     <div
       className={cn(
-        "flex h-12 shrink-0 items-center justify-between border-b border-border px-3",
+        TITLE_BAR_ROW,
+        "flex shrink-0 items-center justify-between gap-2 border-b border-border px-3",
         clearsWindowButtons && WINDOW_BUTTONS_INSET
       )}
       data-tauri-drag-region={windowButtonsOverlay || undefined}
     >
-      {sidebarHidden ? (
-        <FolderSwitcher />
-      ) : (
-        <span
-          className="type-ui min-w-0 truncate text-foreground"
-          data-tauri-drag-region={windowButtonsOverlay || undefined}
-        >
-          {viewName(activeViewId, folders)}
-        </span>
-      )}
+      <div
+        className="flex min-w-0 items-center gap-1"
+        data-tauri-drag-region={windowButtonsOverlay || undefined}
+      >
+        {showsToggle && <SidebarToggleButton />}
+        {sidebarHidden ? (
+          <FolderSwitcher />
+        ) : (
+          <span
+            className="type-ui min-w-0 truncate text-foreground"
+            data-tauri-drag-region={windowButtonsOverlay || undefined}
+          >
+            {viewName(activeViewId, folders)}
+          </span>
+        )}
+      </div>
       <IconToolbar aria-label="Page actions" className="flex items-center gap-0.5">
         <TooltipIconButton
           icon={<Search size={13} />}

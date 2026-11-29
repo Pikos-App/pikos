@@ -853,18 +853,28 @@ appTest(
     );
 
     await appTest.step("LIST-13 Cmd+\\ hides the sidebar and brings it back", async () => {
+      await expect(nav.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
       await app.keyboard.press(mod("Mod+\\"));
       await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
       await app.keyboard.press(mod("Mod+\\"));
-      await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+      await expect(nav.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
     });
 
     await appTest.step(
-      "LIST-13 a window too narrow for the sidebar gets the switcher",
+      "LIST-13 a window too narrow for the sidebar gets the switcher, with the toggle before it",
       async () => {
         const switcher = app.getByRole("button", { name: "Switch view" });
         await expect(switcher).toHaveCount(0);
         await app.setViewportSize({ height: 720, width: 900 });
+        await expect(switcher).toBeVisible();
+        const toggleBox = await app.getByRole("button", { name: "Collapse sidebar" }).boundingBox();
+        const switcherBox = await switcher.boundingBox();
+        if (!toggleBox || !switcherBox) throw new Error("no toggle or switcher on screen");
+        expect(toggleBox.x).toBeLessThan(switcherBox.x);
+        expect(toggleBox.y + toggleBox.height / 2).toBeCloseTo(
+          switcherBox.y + switcherBox.height / 2,
+          0
+        );
         await switcher.click();
         await app
           .getByRole("dialog")
