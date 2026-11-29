@@ -664,8 +664,8 @@ appTest(
   "an all-day series spans each occurrence and keeps the span on its clones",
   { tag: ["@RECUR-15"] },
   async ({ app }) => {
-    // The week starts Monday and a bar clips at the week's edge, so a head on any
-    // later weekday would show its occurrences cut short.
+    // A bar clips at the week's edge, Sunday or Monday by locale, so a head late in
+    // the week would show its occurrences cut short.
     const toNextMonday = await app.evaluate(() => (8 - new Date().getDay()) % 7 || 7);
     await quickAdd(app, "conference every week");
     await openInEditor(app, listRows(app, "conference"));

@@ -166,7 +166,7 @@ appTest(
         await pickIn(app, "Calendar text size", "16");
         await pickIn(app, "Calendar density", "Roomy");
         await chooseIn(app, "Calendar days shown", "3");
-        await chooseIn(app, "Week starts on", "Sunday");
+        await chooseIn(app, "Week starts on", "Monday");
         await settingsOf(app).getByRole("button", { exact: true, name: "General" }).click();
       }
     );
@@ -231,11 +231,11 @@ appTest(
       ).toBeVisible();
       await settingsOf(app).getByRole("button", { exact: true, name: "Calendar" }).click();
       const weekStart = settingsOf(app).getByRole("group", { name: "Week starts on" });
-      await expect(weekStart.getByRole("button", { name: "Sunday" })).toHaveAttribute(
+      await expect(weekStart.getByRole("button", { name: "Monday" })).toHaveAttribute(
         "aria-pressed",
         "true"
       );
-      await expect(weekStart.getByRole("button", { name: "Monday" })).toHaveAttribute(
+      await expect(weekStart.getByRole("button", { name: "Sunday" })).toHaveAttribute(
         "aria-pressed",
         "false"
       );

@@ -11,6 +11,24 @@ const log = createLogger("AppSettings");
 
 export type WeekStart = 0 | 1;
 
+type LocaleWithWeekInfo = Intl.Locale & {
+  getWeekInfo?: () => { firstDay: number };
+  weekInfo?: { firstDay: number };
+};
+
+const WEEK_INFO_SUNDAY = 7;
+
+/** The first day of the week in the region's calendar, the week start until one is chosen. Only
+ *  Sunday and Monday are offered, so a Saturday-first region gets Monday, as on the phone. Older
+ *  engines expose the week as a `weekInfo` getter rather than `getWeekInfo()`, and one with
+ *  neither gets Monday. */
+export function localeWeekStart(locale: string = navigator.language): WeekStart {
+  const intlLocale = new Intl.Locale(locale) as LocaleWithWeekInfo;
+  const firstDay = intlLocale.getWeekInfo?.().firstDay ?? intlLocale.weekInfo?.firstDay;
+
+  return firstDay === WEEK_INFO_SUNDAY ? 0 : 1;
+}
+
 /** Reminder lead time options in minutes. 0 = "at start time". The scheduler's arms do the date
  *  arithmetic in SQLite, so a lead that crosses midnight fires on the right day. */
 export type ReminderLeadTime = 0 | 5 | 10 | 15 | 30 | 60 | 120 | 1440;
@@ -45,7 +63,10 @@ export interface AppSettingsValue {
 }
 
 function useAppSettingsValue(): AppSettingsValue {
-  const [weekStart, setWeekStart] = useLocalStorage<WeekStart>(STORAGE_KEYS.weekStart, 1);
+  const [weekStart, setWeekStart] = useLocalStorage<WeekStart>(
+    STORAGE_KEYS.weekStart,
+    localeWeekStart()
+  );
   const [defaultFolderId, setDefaultFolderId] = useLocalStorage<string | null>(
     STORAGE_KEYS.defaultFolderId,
     null
