@@ -128,14 +128,16 @@ export function NotificationSettings() {
     }
   }
 
+  /** Always asks rather than checking first: an unanswered macOS prompt reads as allowed to
+   *  the check, and the request itself is a no-op for someone who has already answered. */
   async function handleToggleEnabled(enabled: boolean) {
     setNotificationsEnabled(enabled);
-    if (enabled) {
-      const alreadyGranted = await checkPermission();
-      if (!alreadyGranted) {
-        await handleRequestPermission();
-      }
-    }
+    if (enabled) await handleRequestPermission();
+  }
+
+  async function handleToggleDailySummary(enabled: boolean) {
+    setOverdueAlerts(enabled);
+    if (enabled) await handleRequestPermission();
   }
 
   const disabled = !notificationsEnabled;
@@ -263,7 +265,7 @@ export function NotificationSettings() {
               <Switch
                 checked={overdueAlerts}
                 id="notifications-daily-summary"
-                onCheckedChange={setOverdueAlerts}
+                onCheckedChange={(v) => void handleToggleDailySummary(v)}
               />
             </div>
 

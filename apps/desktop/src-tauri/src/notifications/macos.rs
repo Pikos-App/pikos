@@ -125,6 +125,9 @@ fn auth_status_str(status: UNAuthorizationStatus) -> &'static str {
 
 /// Call once at startup on the main thread. `false` on an unbundled dev binary, where the
 /// caller relies on the plugin fallback.
+///
+/// It doesn't ask for permission: a prompt at launch lands before the person has any
+/// reminder, so the ask waits for a reason (`notifications_off_asking_first`).
 pub fn setup(app: &AppHandle) -> bool {
     if !is_bundled() {
         log::warn!("un_setup_unavailable (unbundled build) — using plugin fallback");
@@ -139,21 +142,6 @@ pub fn setup(app: &AppHandle) -> bool {
         let delegate = PikosNotificationDelegate::new();
         center.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
         std::mem::forget(delegate);
-
-        let options = UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound;
-        let handler = RcBlock::new(move |granted: Bool, error: *mut NSError| {
-            // A non-null error means the request itself failed (e.g. a code-signature mismatch),
-            // distinct from a user "Don't Allow"; name the cause rather than guess.
-            match unsafe { error.as_ref() } {
-                Some(err) => log::warn!(
-                    "un_authorization granted={} error={}",
-                    granted.as_bool(),
-                    err.localizedDescription()
-                ),
-                None => log::info!("un_authorization granted={}", granted.as_bool()),
-            }
-        });
-        center.requestAuthorizationWithOptions_completionHandler(options, &handler);
 
         // Delivery depends on this value, and it can disagree with System Settings when the request
         // errored: Denied/NotDetermined there means this binary isn't the one usernoted authorized.
@@ -184,8 +172,24 @@ const AUTHORIZATION_READ_TIMEOUT: std::time::Duration = std::time::Duration::fro
 /// alert style set to None is not a denial either, since macOS still lists the
 /// notification in Notification Center.
 pub async fn notifications_off() -> bool {
+    authorization_status().await == Some(UNAuthorizationStatus::Denied)
+}
+
+/// As `notifications_off`, but a person who hasn't yet answered is asked first, and the
+/// answer waits for them. For a moment Pikos has a reason to ask: a notification about to
+/// go out, or a switch turned on in Settings.
+pub async fn notifications_off_asking_first() -> bool {
+    match authorization_status().await {
+        Some(UNAuthorizationStatus::NotDetermined) => !request_authorization().await,
+        Some(UNAuthorizationStatus::Denied) => true,
+        _ => false,
+    }
+}
+
+/// `None` on an unbundled build and when the read fails or times out.
+async fn authorization_status() -> Option<UNAuthorizationStatus> {
     if !is_bundled() {
-        return false;
+        return None;
     }
 
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -205,20 +209,60 @@ pub async fn notifications_off() -> bool {
     .map(|e| format!("exception={e:?}"));
     if let Some(why) = read_failed {
         note_settings_unread(&why);
-        return false;
+        return None;
     }
 
     match tokio::time::timeout(AUTHORIZATION_READ_TIMEOUT, rx).await {
-        Ok(Ok(status)) => status == UNAuthorizationStatus::Denied,
+        Ok(Ok(status)) => Some(status),
         Ok(Err(_)) => {
             note_settings_unread("the handler was dropped without answering");
-            false
+            None
         }
         Err(_) => {
             note_settings_unread("no answer within the timeout");
-            false
+            None
         }
     }
+}
+
+/// Shows the system's prompt and waits, with no timeout, since the answer is the person's.
+/// `true` when they allowed notifications.
+async fn request_authorization() -> bool {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let tx = std::sync::Mutex::new(Some(tx));
+    let request_failed = objc2::exception::catch(AssertUnwindSafe(|| {
+        let handler = RcBlock::new(move |granted: Bool, error: *mut NSError| {
+            // A non-null error means the request itself failed (e.g. a code-signature mismatch),
+            // distinct from a user "Don't Allow"; name the cause rather than guess.
+            match unsafe { error.as_ref() } {
+                Some(err) => log::warn!(
+                    "un_authorization granted={} error={}",
+                    granted.as_bool(),
+                    err.localizedDescription()
+                ),
+                None => log::info!("un_authorization granted={}", granted.as_bool()),
+            }
+            if let Some(tx) = tx.lock().ok().and_then(|mut tx| tx.take()) {
+                let _ = tx.send(granted.as_bool());
+            }
+        });
+        UNUserNotificationCenter::currentNotificationCenter()
+            .requestAuthorizationWithOptions_completionHandler(
+                UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound,
+                &handler,
+            );
+    }))
+    .err()
+    .map(|e| format!("exception={e:?}"));
+    if let Some(why) = request_failed {
+        log::warn!("un_authorization_request_failed {why}");
+        return false;
+    }
+
+    rx.await.unwrap_or_else(|_| {
+        log::warn!("un_authorization_request_failed the handler was dropped without answering");
+        false
+    })
 }
 
 /// The read runs every tick, so a failure that persists is logged once per launch rather than

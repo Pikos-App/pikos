@@ -62,6 +62,26 @@ describe("NotificationSettings permission", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
+  it("asks the system when notifications or the daily summary are turned on, though the check reads allowed", async () => {
+    listNotificationHistory.mockResolvedValue([]);
+    const platform = new NoopPlatformAdapter();
+    vi.spyOn(platform, "checkNotificationPermission").mockResolvedValue(true);
+    const request = vi.spyOn(platform, "requestNotificationPermission").mockResolvedValue(true);
+    setPlatform(platform);
+    renderWithProviders(<NotificationSettings />);
+    await screen.findByText(/Nothing yet/);
+    const enable = screen.getByRole("switch", { name: "Enable notifications" });
+    const summary = screen.getByRole("switch", { name: "Daily summary" });
+
+    fireEvent.click(enable);
+    fireEvent.click(enable);
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    fireEvent.click(summary);
+    fireEvent.click(summary);
+
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  });
+
   it("shows the blocked banner when the window comes back after notifications were turned off", async () => {
     listNotificationHistory.mockResolvedValue([]);
     const platform = new NoopPlatformAdapter();

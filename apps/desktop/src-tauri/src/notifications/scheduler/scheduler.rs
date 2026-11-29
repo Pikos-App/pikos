@@ -89,9 +89,10 @@ pub async fn update_notification_settings(
     Ok(())
 }
 
-/// Tauri command: request OS notification permission. Returns true if granted. macOS
-/// never asks again once notifications are turned off, so there it opens Pikos's page
-/// in System Settings, and the panel's check on returning to the window sees the change.
+/// Tauri command: request OS notification permission. Returns true if granted. On macOS
+/// it shows the system's prompt only to someone who hasn't answered it, and since macOS
+/// never asks again once notifications are turned off, there it opens Pikos's page in
+/// System Settings, and the panel's check on returning to the window sees the change.
 #[tauri::command]
 pub async fn request_notification_permission(
     app: tauri::AppHandle,
@@ -101,9 +102,10 @@ pub async fn request_notification_permission(
         let blocked = crate::notifications::macos::notifications_off().await;
         if blocked {
             open_settings_page(&app)?;
+            return Ok(false);
         }
 
-        Ok(!blocked)
+        Ok(!crate::notifications::macos::notifications_off_asking_first().await)
     }
     #[cfg(not(target_os = "macos"))]
     match app.notification().request_permission() {
@@ -165,14 +167,6 @@ pub async fn run(app: AppHandle) {
     }
 
     log::info!("Notification scheduler started");
-
-    // Request notification permission on startup. On macOS this triggers
-    // the OS permission dialog if not yet determined. Foreign error from
-    // tauri-plugin-notification can include OS-level strings — log only
-    // the operation, not the message.
-    if app.notification().request_permission().is_err() {
-        log::warn!("notification_permission_request_failed");
-    }
 
     loop {
         tokio::time::sleep(until_next_minute(chrono::Local::now())).await;
@@ -358,12 +352,6 @@ async fn check_and_fire(app: &AppHandle) -> Result<(), sqlx::Error> {
         }
     };
 
-    // Linux and Windows have no authorization read, so they always deliver.
-    #[cfg(target_os = "macos")]
-    let notifications_off = crate::notifications::macos::notifications_off().await;
-    #[cfg(not(target_os = "macos"))]
-    let notifications_off = false;
-
     let runtime_state = app.state::<SchedulerRuntimeState>();
     let mut runtime = runtime_state.lock().await.clone();
     let result = tick(
@@ -371,7 +359,13 @@ async fn check_and_fire(app: &AppHandle) -> Result<(), sqlx::Error> {
         &settings,
         &mut runtime,
         chrono::Local::now(),
-        notifications_off,
+        async || {
+            // Linux and Windows have no authorization read, so they always deliver.
+            #[cfg(target_os = "macos")]
+            return crate::notifications::macos::notifications_off_asking_first().await;
+            #[cfg(not(target_os = "macos"))]
+            false
+        },
         &mut |title, body, log_id| deliver(app, title, body, log_id),
     )
     .await;
@@ -381,17 +375,27 @@ async fn check_and_fire(app: &AppHandle) -> Result<(), sqlx::Error> {
     result
 }
 
-/// With `notifications_off`, a due reminder is logged as not shown rather than handed to a
+/// With notifications off, a due reminder is logged as not shown rather than handed to a
 /// system that would drop it.
+///
+/// `notifications_off` is asked only when the tick has something to show, since on macOS
+/// asking is what puts the permission prompt up for someone who hasn't answered it.
 async fn tick(
     pool: &SqlitePool,
     settings: &NotificationSettings,
     runtime: &mut SchedulerRuntime,
     now: chrono::DateTime<chrono::Local>,
-    notifications_off: bool,
+    notifications_off: impl AsyncFnOnce() -> bool,
     show: &mut impl FnMut(&str, &str, &str) -> bool,
 ) -> Result<(), sqlx::Error> {
     let batch = collect_due(pool, settings, runtime, &now).await?;
+
+    let summary_to_show = matches!(
+        batch.summary,
+        DueSummary::Due { today_count, overdue_count } if today_count > 0 || overdue_count > 0
+    );
+    let reminders_to_show = !batch.quiet && !batch.reminders.is_empty();
+    let notifications_off = (summary_to_show || reminders_to_show) && notifications_off().await;
 
     match batch.summary {
         DueSummary::NotDue => {}

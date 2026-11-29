@@ -505,7 +505,7 @@ async fn run_tick_with(
         settings,
         runtime,
         now,
-        notifications_off,
+        async || notifications_off,
         &mut |title, body, id| {
             shown.push((title.into(), body.into(), id.into()));
             true
@@ -648,6 +648,55 @@ async fn quiet_hours_name_a_reminder_they_silence_even_with_notifications_off() 
 
     assert_eq!(logged(&pool, "suppressed").await.len(), 5);
     assert!(logged(&pool, "refused").await.is_empty());
+}
+
+async fn asks_for_permission(
+    pool: &SqlitePool,
+    settings: &NotificationSettings,
+    now: chrono::DateTime<chrono::Local>,
+) -> bool {
+    let mut asked = false;
+    tick(
+        pool,
+        settings,
+        &mut SchedulerRuntime::default(),
+        now,
+        async || {
+            asked = true;
+            false
+        },
+        &mut |_, _, _| true,
+    )
+    .await
+    .unwrap();
+    asked
+}
+
+#[tokio::test]
+async fn a_tick_with_nothing_to_show_never_asks_for_notification_permission() {
+    let pool = test_pool().await;
+    let mut settings = settings_with_quiet("22:00", "08:00");
+    settings.quiet_hours_enabled = false;
+
+    assert!(!asks_for_permission(&pool, &settings, local_at(2026, 5, 25, 9, 0)).await);
+}
+
+#[tokio::test]
+async fn a_quiet_tick_never_asks_for_notification_permission() {
+    let pool = test_pool().await;
+    let now = local_at(2026, 5, 25, 9, 0);
+    seed_every_due_class(&pool, &now).await;
+
+    assert!(!asks_for_permission(&pool, &settings_with_quiet("08:00", "10:00"), now).await);
+}
+
+#[tokio::test]
+async fn a_tick_asks_for_notification_permission_once_a_reminder_is_due() {
+    let pool = test_pool().await;
+    let now = local_at(2026, 5, 25, 9, 0);
+    seed_every_due_class(&pool, &now).await;
+
+    assert!(asks_for_permission(&pool, &reminders_only(), now).await);
 }
 
 #[test]
@@ -1078,7 +1127,7 @@ async fn a_reminder_the_system_would_not_show_is_not_logged_as_fired() {
         &settings,
         &mut SchedulerRuntime::default(),
         now,
-        false,
+        async || false,
         &mut |_, _, log_id| {
             handed.push(log_id.to_string());
             false
