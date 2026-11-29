@@ -62,7 +62,7 @@ export function RecurrenceCustomEditor({
         <Popover onOpenChange={setUnitMenuOpen} open={unitMenuOpen}>
           <PopoverTrigger asChild>
             <button
-              className="inline-flex items-center gap-1 rounded border border-border/60 px-1.5 py-0.5 text-xs text-foreground transition-colors hover:border-primary/60 focus:outline-none"
+              className="inline-flex items-center gap-1 rounded border border-border/60 px-1.5 py-0.5 text-xs text-foreground transition-colors hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               type="button"
             >
               <span>

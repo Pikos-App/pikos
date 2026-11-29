@@ -259,7 +259,7 @@ export function RecurrencePopover({
     <button
       aria-label={hasLabelContent ? `Recurrence: ${ariaTriggerLabel}` : "Set recurrence"}
       className={cn(
-        "inline-flex items-center gap-1 rounded transition-colors focus:outline-none",
+        "inline-flex items-center gap-1 rounded transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         isIconOnly
           ? "shrink-0 whitespace-nowrap"
           : // In label mode the chip may shrink inside a bounded flex row; the label truncates, the

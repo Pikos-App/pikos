@@ -139,7 +139,7 @@ export function Byline({
                     <TooltipTrigger asChild>
                       <button
                         aria-label="View in calendar"
-                        className="inline-flex items-center rounded transition-colors hover:text-muted-foreground focus:outline-none"
+                        className="inline-flex items-center rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         onClick={onOpenInCalendar}
                       >
                         <CalendarDays size={13} />

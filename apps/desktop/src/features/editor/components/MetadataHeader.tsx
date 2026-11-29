@@ -236,6 +236,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
               <div className="flex items-center gap-2">
                 <div
                   aria-label="Page title"
+                  // eslint-disable-next-line pikos/no-bare-outline-none -- a locked title is read-only text, reached only to be read aloud
                   className="type-display line-clamp-2 min-w-0 cursor-default bg-transparent outline-none"
                   ref={titleDivRef}
                 >
@@ -246,6 +247,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
             ) : (
               <div
                 aria-label="Page title"
+                // eslint-disable-next-line pikos/no-bare-outline-none -- focus swaps this for the title field, where the caret shows it
                 className="type-display line-clamp-2 w-full cursor-text bg-transparent outline-none"
                 onClick={handleTitleFocus}
                 onFocus={handleTitleFocus}
@@ -299,6 +301,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
         ) : (
           <div
             aria-label="Page description"
+            // eslint-disable-next-line pikos/no-bare-outline-none -- focus swaps this for the description field, where the caret shows it
             className="type-body mt-1 min-h-[1.643em] w-full cursor-text leading-[1.643] text-muted-foreground outline-none"
             onClick={handleSubtitleFocus}
             onFocus={handleSubtitleFocus}

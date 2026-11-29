@@ -56,7 +56,7 @@ export function FolderChip({ anchored, folders, onChange, onClose, value }: Fold
       trigger={
         <button
           aria-label={`Folder: ${label}`}
-          className="inline-flex min-w-0 items-center gap-ui-xs rounded text-sm text-subtle transition-colors hover:text-muted-foreground focus:outline-none"
+          className="inline-flex min-w-0 items-center gap-ui-xs rounded text-sm text-subtle transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <FolderOpen aria-hidden="true" className="shrink-0" size={13} />
           <span className="max-w-[calc(100px*var(--ui-text-scale,1))] truncate">{label}</span>

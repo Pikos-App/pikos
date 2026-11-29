@@ -137,6 +137,7 @@ export function PageListItem({
           aria-describedby={undefined}
           aria-roledescription={undefined}
           className={cn(
+            // eslint-disable-next-line pikos/no-bare-outline-none -- the active row shows keyboard focus with its selected background and stripe
             "flex cursor-pointer items-start border-b border-l-2 border-border px-3 transition-[background-color] duration-[120ms] ease-out outline-none select-none",
             density === "compact"
               ? "gap-2 py-2.5"
@@ -191,6 +192,7 @@ export function PageListItem({
               <div className="min-w-0 flex-1">
                 <span
                   className={cn(
+                    // eslint-disable-next-line pikos/no-bare-outline-none -- the title is edited in place here, where the caret shows focus
                     "type-body block leading-none font-medium outline-none [transition:color_var(--transition-fast)]",
                     isRenaming
                       ? "cursor-text overflow-hidden whitespace-nowrap caret-foreground"

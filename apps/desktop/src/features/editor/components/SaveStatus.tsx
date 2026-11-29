@@ -50,7 +50,7 @@ export function SaveStatus({
           <TooltipTrigger asChild>
             <button
               aria-label="Save failed. Click to retry"
-              className="type-ui-sm inline-flex items-center gap-1 rounded-md px-2 py-1 text-amber-500/70 transition-colors hover:text-amber-500 focus:outline-none"
+              className="type-ui-sm inline-flex items-center gap-1 rounded-md px-2 py-1 text-amber-500/70 transition-colors hover:text-amber-500 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               onClick={handleRetry}
             >
               <AlertTriangle size={12} strokeWidth={2} />

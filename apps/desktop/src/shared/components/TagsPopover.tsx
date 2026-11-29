@@ -51,7 +51,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
         <button
           aria-label={`Tags: ${hasSelected ? selected.join(", ") : "none"}`}
           className={cn(
-            "inline-flex min-w-0 items-center gap-1 rounded text-sm transition-colors hover:text-muted-foreground focus:outline-none",
+            "inline-flex min-w-0 items-center gap-1 rounded text-sm transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
             hasSelected ? "text-muted-foreground" : "text-subtle"
           )}
         >

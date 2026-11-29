@@ -59,8 +59,8 @@ function StatusChip({
       aria-label={checked ? "Mark not done" : "Mark done"}
       className={
         layout === "byline"
-          ? "group/status inline-flex items-center gap-ui-sm rounded transition-colors hover:text-muted-foreground focus:outline-none"
-          : "group/status inline-flex items-center gap-ui-sm rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus:outline-none"
+          ? "group/status inline-flex items-center gap-ui-sm rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          : "group/status inline-flex items-center gap-ui-sm rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       }
       onClick={onToggle}
     >

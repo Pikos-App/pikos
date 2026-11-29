@@ -369,7 +369,7 @@ export function DateTimePicker({
         <button
           aria-label={hasDate ? `Scheduled: ${triggerLabel}` : "Set schedule"}
           className={cn(
-            "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap transition-colors focus:outline-none",
+            "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
             isPast
               ? "text-status-overdue hover:text-status-overdue/80"
               : isDueSoon
@@ -464,6 +464,7 @@ export function DateTimePicker({
 
               <div
                 aria-label="Select start time"
+                // eslint-disable-next-line pikos/no-bare-outline-none -- the time list highlights its focused slot instead of ringing the list
                 className="min-h-0 flex-1 overflow-y-auto rounded-sm mask-b-from-80% pb-6 focus:outline-none [&::-webkit-scrollbar]:hidden"
                 onBlur={(event) => {
                   if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {

@@ -6,9 +6,16 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 import renderClock from "./scripts/eslint/no-render-clock.js";
+import noBareOutlineNone from "./scripts/eslint/no-bare-outline-none.js";
 import noSilentCatch from "./scripts/eslint/no-silent-catch.js";
 
-const pikos = { rules: { ...renderClock.rules, "no-silent-catch": noSilentCatch } };
+const pikos = {
+  rules: {
+    ...renderClock.rules,
+    "no-bare-outline-none": noBareOutlineNone,
+    "no-silent-catch": noSilentCatch,
+  },
+};
 
 const memoSyntax = {
   message:
@@ -127,6 +134,7 @@ export default tseslint.config(
     plugins: { pikos },
     rules: {
       "pikos/no-render-clock": "error",
+      "pikos/no-bare-outline-none": "error",
     },
   },
   // Tests, e2e specs, seeds and scripts build fixture dates by hand, so the Date

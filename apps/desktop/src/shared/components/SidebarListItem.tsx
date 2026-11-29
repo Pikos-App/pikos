@@ -72,6 +72,7 @@ export const SidebarListItem = forwardRef<HTMLDivElement, SidebarListItemProps>(
         {...(dragProps as React.HTMLAttributes<HTMLDivElement>)}
         className={cn(
           SIDEBAR_ENTRY_BOX,
+          // eslint-disable-next-line pikos/no-bare-outline-none -- keyboard focus moves the selection, and the selected background shows it
           "type-ui flex cursor-pointer transition-[background-color,border-color,color] duration-[120ms] ease-out outline-none select-none",
           density === "compact" ? "py-1.5" : density === "spacious" ? "py-3" : "py-2.5",
           isDragOver

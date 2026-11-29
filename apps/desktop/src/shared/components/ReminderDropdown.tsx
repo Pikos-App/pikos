@@ -79,7 +79,7 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
         <button
           aria-label="Page reminders"
           className={cn(
-            "inline-flex items-center rounded transition-colors hover:text-muted-foreground focus:outline-none",
+            "inline-flex items-center rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
             (!notificationsEnabled || isNone) && "opacity-40"
           )}
         >

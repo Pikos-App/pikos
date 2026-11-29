@@ -19,7 +19,7 @@ export function BacklinksButton({ backlinks }: { backlinks: PageSummary[] }) {
       <DropdownMenuTrigger asChild>
         <button
           aria-label={label}
-          className="inline-flex shrink-0 items-center gap-1 rounded transition-colors hover:text-muted-foreground focus:outline-none"
+          className="inline-flex shrink-0 items-center gap-1 rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           title={label}
           type="button"
         >

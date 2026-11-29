@@ -825,6 +825,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       <div
         aria-busy={cached?.loading ?? false}
         aria-label={viewName(activeViewId, folders)}
+        // eslint-disable-next-line pikos/no-bare-outline-none -- the list shows keyboard focus on its active row, not around the whole list
         className="flex flex-col overflow-y-auto focus-visible:outline-none"
         onPointerMove={(e) => e.currentTarget.removeAttribute("data-keyboard-nav")}
         ref={listRef}

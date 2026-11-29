@@ -29,19 +29,19 @@ export function CalendarDescriptionNotice({
         <span className="type-ui-sm flex-1">The calendar description changed.</span>
         <button
           aria-expanded={open}
-          className="type-ui-sm rounded underline-offset-2 hover:underline focus:outline-none"
+          className="type-ui-sm rounded underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           onClick={() => setOpen((v) => !v)}
         >
           {open ? "Hide" : "View"}
         </button>
         <button
-          className="type-ui-sm rounded underline-offset-2 hover:underline focus:outline-none"
+          className="type-ui-sm rounded underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           onClick={onAppend}
         >
           Append
         </button>
         <button
-          className="type-ui-sm rounded underline-offset-2 hover:underline focus:outline-none"
+          className="type-ui-sm rounded underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           onClick={onDismiss}
         >
           Dismiss

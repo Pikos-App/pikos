@@ -107,7 +107,7 @@ export function MiniCalendar({
             <button
               aria-label={`${MONTH_NAMES[month]} ${dayNum}, ${year}`}
               aria-pressed={isSelected}
-              className="flex h-[calc(2rem*var(--ui-text-scale,1))] w-full items-center justify-center focus:outline-none"
+              className="flex h-[calc(2rem*var(--ui-text-scale,1))] w-full items-center justify-center rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               key={dayNum}
               onClick={() => onSelect(new Date(year, month, dayNum))}
             >
