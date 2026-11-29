@@ -26,6 +26,7 @@ import { useSelection } from "@/shared/context/SelectionContext";
 import { type DateMove, useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useViewCacheController } from "@/shared/context/WorkspaceContext";
+import { usePageRowActions } from "@/shared/hooks/usePageRowActions";
 import { cachedListNow } from "@/shared/viewCache/useCachedView";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
@@ -60,8 +61,9 @@ function unlockedIds(ids: string[], lookup: (id: string) => PageSummary | undefi
 }
 
 export function useThreePanelDnD() {
-  const { folders, movePages, reorderFolders, updatePage } = usePages();
-  const { moveDates } = useSeriesMove();
+  const { folders, movePages, reorderFolders } = usePages();
+  const { dropDates } = useSeriesMove();
+  const { moveToFolder } = usePageRowActions();
   const { activeViewId } = useUI();
   const sortMode = useActiveSortMode();
   const viewCache = useViewCacheController();
@@ -212,7 +214,7 @@ export function useThreePanelDnD() {
         } else {
           calendarEnd = allDayDropEnd(target, calendarStart);
         }
-        moveDates([{ end: calendarEnd, pageId: target.id, start: calendarStart }]);
+        dropDates([{ end: calendarEnd, pageId: target.id, start: calendarStart }]);
       } else if (targets.length > 1) {
         const isTimedDrop = isTimedIso(calendarStart);
         if (isTimedDrop) {
@@ -234,9 +236,9 @@ export function useThreePanelDnD() {
               (durationMin != null ? MULTI_DROP_GAP_MIN : MULTI_DROP_POINT_GAP_MIN);
           }
 
-          moveDates(moves);
+          dropDates(moves);
         } else {
-          moveDates(
+          dropDates(
             targets.map((id) => {
               const page = lookup(id);
               return {
@@ -267,17 +269,16 @@ export function useThreePanelDnD() {
         moveBetweenNeighbours(cached.pages, idsToMove, String(active.id), String(over.id));
     } else if (at === "page" && ot === "folder") {
       const folderId = (over.data.current?.["folderId"] as string | null | undefined) ?? null;
-      for (const id of unlockedIds(
-        idsToMove.length > 0 ? idsToMove : [String(active.id)],
-        lookup
-      )) {
-        updatePage(id, { folderId });
-      }
+      const ids = unlockedIds(idsToMove.length > 0 ? idsToMove : [String(active.id)], lookup);
+      moveToFolder(
+        ids.flatMap((id) => lookup(id) ?? []),
+        folderId
+      );
       clearSelection();
     } else if (at === "page" && ot === "view-today") {
       const today = format(new Date(), "yyyy-MM-dd");
       const ids = unlockedIds(idsToMove.length > 0 ? idsToMove : [String(active.id)], lookup);
-      moveDates(ids.map((id) => ({ pageId: id, start: today })));
+      dropDates(ids.map((id) => ({ pageId: id, start: today })));
       clearSelection();
     } else if (at === "folder" && ot === "folder") {
       const oldIdx = folders.findIndex((f) => f.id === active.id);

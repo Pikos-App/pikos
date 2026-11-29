@@ -39,7 +39,7 @@ export function CalendarView() {
     overridesVersion,
     recurrenceRules,
   } = usePages();
-  const { moveDates, moveOccurrence } = useSeriesMove();
+  const { dropDates, moveOccurrence } = useSeriesMove();
   const { on } = useWorkspace();
   const { openPage } = useUI();
   const { setReferenceDate } = useCalendarDate();
@@ -103,7 +103,7 @@ export function CalendarView() {
       return;
     }
 
-    moveDates([{ end, pageId, start }]);
+    dropDates([{ end, pageId, start }]);
   }
 
   /**

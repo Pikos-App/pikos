@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { usePagesNow } from "@/test/usePagesNow";
@@ -19,7 +20,8 @@ interface Seeded {
 function Harness() {
   const { selectWorkspace } = useWorkspace();
   const pages = usePagesNow();
-  const { moveDates, moveOccurrence } = useSeriesMove();
+  const { dropDates, moveDates, moveOccurrence } = useSeriesMove();
+  const { toastItems } = useUndoDelete();
   const [ids, setIds] = useState<Seeded | null>(null);
 
   async function daily(title: string, start: string) {
@@ -66,6 +68,17 @@ function Harness() {
           >
             Move all three
           </button>
+          <button onClick={() => dropDates([{ pageId: ids.plain, start: "2099-02-01" }])}>
+            Drop the plain page
+          </button>
+          <button onClick={() => dropDates([{ pageId: ids.series, start: "2099-01-07T10:00:00" }])}>
+            Drop the series
+          </button>
+          {toastItems.map((toast) => (
+            <button key={toast.id} onClick={toast.action?.onClick}>
+              {toast.label}
+            </button>
+          ))}
           <button
             onClick={() =>
               moveOccurrence({
@@ -185,5 +198,35 @@ describe("SeriesMoveProvider", () => {
       )
     );
     expect(screen.getByText("Standup 2099-01-05T09:00:00")).toBeInTheDocument();
+  });
+
+  // qa: LIST-23:3
+  it("offers Undo for a plain page dropped on a date, which puts it back undated", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page" }));
+    expect(await screen.findByText("Groceries 2099-02-01")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Moved “Groceries”" }));
+
+    expect(await screen.findByText("Groceries none")).toBeInTheDocument();
+  });
+
+  it("offers no Undo for a repeating page's drop, whose date became a page of its own", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Drop the series" }));
+    fireEvent.click(await screen.findByRole("button", { name: "All dates" }));
+
+    expect(await screen.findByText("Standup 2099-01-07T10:00:00")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Moved/ })).not.toBeInTheDocument();
+  });
+
+  it("offers no Undo for a move that isn't a drop", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move the plain page" }));
+
+    expect(await screen.findByText("Groceries 2099-02-01")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Moved/ })).not.toBeInTheDocument();
   });
 });

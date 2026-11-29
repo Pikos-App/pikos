@@ -337,36 +337,6 @@ describe("usePageList — handleToggleStatus", () => {
 });
 
 describe("usePageList — handlers", () => {
-  it("handlePriorityChange writes priority through to workspace", async () => {
-    const hook = setup();
-    await init(hook);
-    const page = await makePage(hook, { title: "Plain" });
-
-    act(() => hook.result.current.pageList.handlePriorityChange(page.id, 1));
-
-    await waitFor(() => {
-      const updated = hook.result.current.pages.pages.find((p) => p.id === page.id);
-      expect(updated?.priority).toBe(1);
-    });
-  });
-
-  it("handleMoveToFolder updates folderId", async () => {
-    const hook = setup();
-    await init(hook);
-
-    let work!: { id: string };
-    await act(async () => {
-      work = await hook.result.current.pages.createFolder({ name: "Work" });
-    });
-    const page = await makePage(hook, { folderId: null, title: "P" });
-
-    act(() => hook.result.current.pageList.handleMoveToFolder(page.id, work.id));
-
-    await waitFor(() => {
-      expect(hook.result.current.pages.pages.find((p) => p.id === page.id)?.folderId).toBe(work.id);
-    });
-  });
-
   it("handleRenameCommit writes the title and clears renamingId", async () => {
     const hook = setup();
     await init(hook);

@@ -609,6 +609,56 @@ appTest(
 );
 
 appTest(
+  "the row menu's folder move, No date and a selection's Complete each offer Undo",
+  { tag: ["@LIST-23:3"] },
+  async ({ app }) => {
+    await createFolder(app, "Work");
+    await app.getByRole("button", { name: /^Inbox/ }).click();
+    await quickAdd(app, "filed page");
+    await quickAdd(app, "dated page @tomorrow");
+    const list = app.locator("[data-page-list-item]");
+    const filed = list.filter({ hasText: "filed page" });
+    const dated = list.filter({ hasText: "dated page" });
+    const undoOn = (name: string) =>
+      app.getByRole("alert", { name }).getByRole("button", { name: "Undo" });
+
+    await appTest.step("LIST-23 Undo puts a page moved to a folder back in the Inbox", async () => {
+      await filed.click({ button: "right" });
+      await app.getByRole("menuitem", { name: "Move to folder" }).click();
+      await app.getByRole("menuitem", { name: /Work/ }).click();
+      await expect(filed).toHaveCount(0);
+      await undoOn("Moved to Work").click();
+      await expect(filed).toHaveCount(1);
+    });
+
+    await appTest.step("LIST-23 Undo gives a cleared date back", async () => {
+      const { monthDay } = await dayFrom(app, 1);
+      const date = dated.getByRole("button", { name: `Date: ${monthDay}` });
+      await expect(date).toBeVisible();
+      await dated.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "When" }).click();
+      await app.getByRole("menuitem", { exact: true, name: "No date" }).click();
+      await expect(date).toHaveCount(0);
+      await undoOn("Cleared the date").click();
+      await expect(date).toBeVisible();
+    });
+
+    await appTest.step(
+      "LIST-23 Undo reopens the pages a selection's Complete finished",
+      async () => {
+        await filed.click();
+        await dated.click({ modifiers: ["ControlOrMeta"] });
+        await filed.click({ button: "right" });
+        await app.getByRole("menuitem", { exact: true, name: "Complete" }).click();
+        await expect(list.getByRole("checkbox", { name: /^Mark done/i })).toHaveCount(0);
+        await undoOn("Marked 2 done").click();
+        await expect(list.getByRole("checkbox", { name: /^Mark done/i })).toHaveCount(2);
+      }
+    );
+  }
+);
+
+appTest(
   "the menu bar's Page items act on the open page, or on the selection when there is one",
   { tag: ["@WIN-13:4"] },
   async ({ app }) => {

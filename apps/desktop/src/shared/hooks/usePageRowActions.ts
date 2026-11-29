@@ -1,5 +1,5 @@
-import type { PageSummary } from "@pikos/core";
-import { pageActions, scheduleOnDay } from "@pikos/core";
+import type { PagePriority, PageSummary } from "@pikos/core";
+import { pageActions, PRIORITY_LABELS, scheduleOnDay } from "@pikos/core";
 import { addDays, nextMonday, startOfDay } from "date-fns";
 
 import { usePages } from "@/shared/context/PagesContext";
@@ -28,10 +28,21 @@ interface ScheduleEntry {
   end: string | undefined;
 }
 
-/** The list row menu's writes that no other list control already makes. */
+function countOf(pages: unknown[]): string {
+  return pages.length === 1 ? "" : ` ${pages.length}`;
+}
+
+/** The list row menu's writes that no other list control already makes, each with Undo. */
 export function usePageRowActions() {
-  const { clearSchedule, createRecurrence, deleteRecurrence, recurrenceRules, scheduleOnce } =
-    usePages();
+  const {
+    clearSchedule,
+    createRecurrence,
+    deleteRecurrence,
+    folders,
+    recurrenceRules,
+    scheduleOnce,
+    updatePage,
+  } = usePages();
   const { requestUndoableAction } = useUndoDelete();
 
   // One page at a time, as `useMoveOverdueToToday` does and for the same reason.
@@ -63,11 +74,64 @@ export function usePageRowActions() {
     }));
     void apply(moves);
 
-    const count = movable.length === 1 ? "" : ` ${movable.length}`;
     requestUndoableAction(
       `send-to-day:${crypto.randomUUID()}`,
-      `Moved${count} to ${DAY_NAMES[day]}`,
+      `Moved${countOf(movable)} to ${DAY_NAMES[day]}`,
       () => void apply(previous)
+    );
+  }
+
+  /** Clears each page's date. Undo gives a plain page its date back; a repeating page's date
+   *  belongs to its rule, which clearing leaves alone, so it has nothing to give back. */
+  function clearDates(pages: PageSummary[]): void {
+    const dated = pages.filter((p) => p.scheduledStart);
+    if (dated.length === 0) return;
+
+    for (const page of dated) void clearSchedule(page.id);
+
+    const restorable = dated.filter((p) => !recurrenceRules.some((r) => r.pageId === p.id));
+    if (restorable.length === 0) return;
+
+    const previous = restorable.map((p) => ({
+      end: p.scheduledEnd ?? undefined,
+      pageId: p.id,
+      start: p.scheduledStart ?? null,
+    }));
+    const label = dated.length === 1 ? "Cleared the date" : `Cleared ${dated.length} dates`;
+    requestUndoableAction(`clear-date:${crypto.randomUUID()}`, label, () => void apply(previous));
+  }
+
+  /** Files the pages in a folder, or the Inbox for null; Undo puts each back where it was. */
+  function moveToFolder(pages: PageSummary[], folderId: string | null): void {
+    const moving = pages.filter((p) => p.folderId !== folderId);
+    if (moving.length === 0) return;
+
+    for (const page of moving) updatePage(page.id, { folderId });
+
+    const folderName = folders.find((f) => f.id === folderId)?.name ?? "Inbox";
+    requestUndoableAction(
+      `move-to-folder:${crypto.randomUUID()}`,
+      `Moved${countOf(moving)} to ${folderName}`,
+      () => {
+        for (const page of moving) updatePage(page.id, { folderId: page.folderId });
+      }
+    );
+  }
+
+  /** Undo gives each page back the priority it had. */
+  function setPriority(pages: PageSummary[], priority: PagePriority): void {
+    const changing = pages.filter((p) => p.priority !== priority);
+    if (changing.length === 0) return;
+
+    for (const page of changing) updatePage(page.id, { priority });
+
+    const name = priority === 0 ? "No priority" : `${PRIORITY_LABELS[priority]} priority`;
+    requestUndoableAction(
+      `set-priority:${crypto.randomUUID()}`,
+      `Set${countOf(changing)} to ${name}`,
+      () => {
+        for (const page of changing) updatePage(page.id, { priority: page.priority });
+      }
     );
   }
 
@@ -93,5 +157,5 @@ export function usePageRowActions() {
     );
   }
 
-  return { sendToDay, stopRepeating };
+  return { clearDates, moveToFolder, sendToDay, setPriority, stopRepeating };
 }

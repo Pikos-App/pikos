@@ -1,0 +1,107 @@
+import type { PageSummary } from "@pikos/core";
+import { act, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
+import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { renderHookWithProviders } from "@/test/renderWithProviders";
+import { usePagesNow } from "@/test/usePagesNow";
+
+import { usePageRowActions } from "./usePageRowActions";
+
+afterEach(() => localStorage.clear());
+
+async function setup() {
+  const hook = renderHookWithProviders(() => ({
+    actions: usePageRowActions(),
+    pages: usePagesNow(),
+    undo: useUndoDelete(),
+    workspace: useWorkspace(),
+  }));
+  await act(async () => {
+    await hook.result.current.workspace.selectWorkspace();
+  });
+
+  return hook;
+}
+
+type Hook = Awaited<ReturnType<typeof setup>>;
+
+function pageNow(hook: Hook, id: string): PageSummary {
+  const page = hook.result.current.pages.pages.find((p) => p.id === id);
+  if (!page) throw new Error(`page ${id} isn't loaded`);
+  return page;
+}
+
+function pressUndo(hook: Hook, label: string) {
+  const toast = hook.result.current.undo.toastItems.find((t) => t.label === label);
+  if (!toast?.action) throw new Error(`no undo toast reads "${label}"`);
+  act(() => toast.action?.onClick());
+}
+
+describe("usePageRowActions", () => {
+  it("moves pages to a folder, and Undo puts each back in the folder it left", async () => {
+    const hook = await setup();
+    let ids!: { home: string; inboxPage: string; homePage: string; work: string };
+    await act(async () => {
+      const { pages } = hook.result.current;
+      const home = await pages.createFolder({ name: "Home" });
+      const work = await pages.createFolder({ name: "Work" });
+      const inboxPage = await pages.createPage({ folderId: null, title: "A" });
+      const homePage = await pages.createPage({ folderId: home.id, title: "B" });
+      ids = { home: home.id, homePage: homePage.id, inboxPage: inboxPage.id, work: work.id };
+    });
+
+    act(() =>
+      hook.result.current.actions.moveToFolder(
+        [pageNow(hook, ids.inboxPage), pageNow(hook, ids.homePage)],
+        ids.work
+      )
+    );
+    await waitFor(() => expect(pageNow(hook, ids.homePage).folderId).toBe(ids.work));
+    expect(pageNow(hook, ids.inboxPage).folderId).toBe(ids.work);
+    pressUndo(hook, "Moved 2 to Work");
+
+    await waitFor(() => expect(pageNow(hook, ids.homePage).folderId).toBe(ids.home));
+    expect(pageNow(hook, ids.inboxPage).folderId ?? null).toBeNull();
+  });
+
+  // qa: LIST-23:3
+  it("sets priority, and Undo gives each page back the priority it had", async () => {
+    const hook = await setup();
+    let ids!: { high: string; none: string };
+    await act(async () => {
+      const { pages } = hook.result.current;
+      const high = await pages.createPage({ priority: 2, title: "A" });
+      const none = await pages.createPage({ title: "B" });
+      ids = { high: high.id, none: none.id };
+    });
+
+    act(() =>
+      hook.result.current.actions.setPriority([pageNow(hook, ids.high), pageNow(hook, ids.none)], 1)
+    );
+    await waitFor(() => expect(pageNow(hook, ids.none).priority).toBe(1));
+    pressUndo(hook, "Set 2 to Urgent priority");
+
+    await waitFor(() => expect(pageNow(hook, ids.high).priority).toBe(2));
+    expect(pageNow(hook, ids.none).priority).toBe(0);
+  });
+
+  it("clears a date, and Undo gives it back with its time and length", async () => {
+    const hook = await setup();
+    let id!: string;
+    await act(async () => {
+      const { pages } = hook.result.current;
+      const page = await pages.createPage({ title: "Dentist" });
+      await pages.scheduleOnce(page.id, "2099-03-04T09:00:00", "2099-03-04T10:00:00");
+      id = page.id;
+    });
+
+    act(() => hook.result.current.actions.clearDates([pageNow(hook, id)]));
+    await waitFor(() => expect(pageNow(hook, id).scheduledStart).toBeNull());
+    pressUndo(hook, "Cleared the date");
+
+    await waitFor(() => expect(pageNow(hook, id).scheduledStart).toBe("2099-03-04T09:00:00"));
+    expect(pageNow(hook, id).scheduledEnd).toBe("2099-03-04T10:00:00");
+  });
+});

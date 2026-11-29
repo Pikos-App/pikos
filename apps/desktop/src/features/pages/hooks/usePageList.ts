@@ -1,4 +1,4 @@
-import type { PagePriority, PageRecurrenceRule, PageStatus, PageSummary } from "@pikos/core";
+import type { PageRecurrenceRule, PageStatus, PageSummary } from "@pikos/core";
 import { deleteAsksWhichDates } from "@pikos/core";
 import { useState } from "react";
 
@@ -105,10 +105,6 @@ export function usePageList() {
     setRenamingId(null);
   }
 
-  function handleMoveToFolder(pageId: string, folderId: string | null) {
-    updatePage(pageId, { folderId });
-  }
-
   function handleToggleStatus(pageId: string, currentStatus: PageStatus) {
     const nextStatus: PageStatus = currentStatus === "done" ? "not_started" : "done";
     // The rendered row first: on Today it can be an occurrence standing in for
@@ -121,10 +117,6 @@ export function usePageList() {
     if (page) togglePageStatus(page, nextStatus);
   }
 
-  function handlePriorityChange(pageId: string, priority: PagePriority) {
-    updatePage(pageId, { priority });
-  }
-
   return {
     activePage,
     cached,
@@ -134,8 +126,6 @@ export function usePageList() {
     dismissSeriesDelete: () => setDeletingSeries(null),
     folders,
     handleDeleteRequest,
-    handleMoveToFolder,
-    handlePriorityChange,
     handleRenameCancel,
     handleRenameChange,
     handleRenameCommit,

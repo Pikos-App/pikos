@@ -29,6 +29,7 @@ import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext"
 import { usePages } from "@/shared/context/PagesContext";
 import { useSelection } from "@/shared/context/SelectionContext";
 import { useUI } from "@/shared/context/UIContext";
+import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useInsertionLine } from "@/shared/hooks/useInsertionLine";
 import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
 import { useNow } from "@/shared/hooks/useNow";
@@ -70,8 +71,6 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     completedHasMore,
     completedPages,
     folders,
-    handleMoveToFolder,
-    handlePriorityChange,
     handleRenameCancel,
     handleRenameChange,
     handleRenameCommit,
@@ -85,7 +84,6 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     visiblePages,
   } = usePageListContext();
   const {
-    clearSchedule,
     completeRecurringPage,
     completeSyncedOccurrence,
     recurrenceRules,
@@ -111,7 +109,8 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   } = useSelection();
   const { isDraggingOverCalendar } = useCalendarDnD();
   const { moveOverdueToToday } = useMoveOverdueToToday();
-  const { sendToDay, stopRepeating } = usePageRowActions();
+  const { clearDates, moveToFolder, sendToDay, setPriority, stopRepeating } = usePageRowActions();
+  const { requestUndoableAction } = useUndoDelete();
   const sortMode = useActiveSortMode();
   const sidebarHidden = shouldHideSidebar(useLayoutMode());
   const { density } = useInterfaceSettings();
@@ -359,6 +358,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     // Plain flips are ONE transactional write per status group, awaited so nothing else writes concurrently.
     if (toComplete.length > 0) await setPagesStatus(toComplete, "done", nowLocalISO());
     if (toUncomplete.length > 0) await setPagesStatus(toUncomplete, "not_started", null);
+    offerFlipUndo(toComplete, toUncomplete);
     // Recurring completion clones and advances the head, so it can't be a plain flip. Done one at a
     // time to avoid racing the WAL pool, and never through the gap dialog (its single pending slot
     // would drop all but the last), so a bulk tick completes one occurrence each.
@@ -378,6 +378,32 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         });
       } else await completeRecurringPage(p.id);
     }
+  }
+
+  /** Undo flips the plain pages back; a page it reopened is done again as of now, since the list
+   *  doesn't hold when it was first done. A repeating page's tick made a done copy and moved the
+   *  series on, which no write takes back, so it has no Undo. */
+  function offerFlipUndo(completed: string[], reopened: string[]) {
+    const isNothingFlipped = completed.length === 0 && reopened.length === 0;
+    if (isNothingFlipped) return;
+
+    const count = (ids: string[]) => (ids.length === 1 ? "" : ` ${ids.length}`);
+    const label =
+      reopened.length === 0
+        ? `Marked${count(completed)} done`
+        : completed.length === 0
+          ? `Marked${count(reopened)} not done`
+          : `Marked ${completed.length} done, ${reopened.length} not done`;
+    requestUndoableAction(
+      `flip-status:${crypto.randomUUID()}`,
+      label,
+      () => void undoFlip(completed, reopened)
+    );
+  }
+
+  async function undoFlip(completed: string[], reopened: string[]) {
+    if (completed.length > 0) await setPagesStatus(completed, "not_started", null);
+    if (reopened.length > 0) await setPagesStatus(reopened, "done", nowLocalISO());
   }
   useKeyboardShortcut(
     "Space",
@@ -560,7 +586,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   }
 
   function moveFolderPickerPages(folderId: string | null) {
-    for (const page of folderPickerPages ?? []) handleMoveToFolder(page.id, folderId);
+    moveToFolder(folderPickerPages ?? [], folderId);
 
     if (selectedPageIds.size > 0) clearSelection();
   }
@@ -581,12 +607,6 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     setRenamingId(page.id);
   }
 
-  function batchAction(page: PageSummary, action: (p: PageSummary) => void) {
-    onMenuTargets(page, (pages) => {
-      for (const p of pages) action(p);
-    });
-  }
-
   function renderPageItem(page: (typeof visiblePages)[0]) {
     return (
       <PageListItem
@@ -596,13 +616,11 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         isSelected={selectedPageIds.has(page.id)}
         key={page.id}
         menuActsOn={menuActsOn(page.id)}
-        onClearDate={() => batchAction(page, (p) => void clearSchedule(p.id))}
+        onClearDate={() => onMenuTargets(page, clearDates)}
         onCompleteSelection={() => void completeSelected()}
         onDelete={() => onMenuTargets(page, (ps) => requestDeleteMany(ps, menuActsOn(page.id)))}
-        onMoveToFolder={(folderId) => batchAction(page, (p) => handleMoveToFolder(p.id, folderId))}
-        onPriorityChange={(priority) =>
-          batchAction(page, (p) => handlePriorityChange(p.id, priority))
-        }
+        onMoveToFolder={(folderId) => onMenuTargets(page, (ps) => moveToFolder(ps, folderId))}
+        onPriorityChange={(priority) => onMenuTargets(page, (ps) => setPriority(ps, priority))}
         onRenameCancel={handleRenameCancel}
         onRenameChange={(title) => handleRenameChange(page.id, title)}
         onRenameCommit={(title) => handleRenameCommit(page.id, title)}

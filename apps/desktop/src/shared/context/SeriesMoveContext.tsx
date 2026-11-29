@@ -3,10 +3,12 @@
 // that one date and the series goes on from its next one, All dates moves the series' start and
 // time. A plain page moves at once.
 
+import type { PageSummary } from "@pikos/core";
 import { createContext, type ReactNode, useContext, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { usePages } from "@/shared/context/PagesContext";
+import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { postNotice } from "@/shared/events/noticeBus";
 import { createLogger } from "@/shared/logger";
 import { quoteTitle } from "@/shared/utils/quoteTitle";
@@ -37,6 +39,10 @@ interface PendingMove {
 export interface SeriesMoveContextValue {
   /** Pages put on new dates by one gesture. However many repeat, the question is asked once. */
   moveDates: (moves: DateMove[]) => void;
+  /** `moveDates` for a drag, which is easy to let go in the wrong place, so the plain pages it
+   *  moved offer Undo. A repeating page's moved date became a page of its own, which no write
+   *  folds back into its series, so it has none. */
+  dropDates: (moves: DateMove[]) => void;
   moveOccurrence: (move: OccurrenceMove) => void;
 }
 
@@ -49,9 +55,39 @@ export function useSeriesMove(): SeriesMoveContextValue {
 }
 
 export function SeriesMoveProvider({ children }: { children: ReactNode }) {
-  const { moveToDate, recurrenceRules, rescheduleVirtualOccurrence, scheduleOnce } = usePages();
+  const { clearSchedule, moveToDate, recurrenceRules, rescheduleVirtualOccurrence, scheduleOnce } =
+    usePages();
+  const { requestUndoableAction } = useUndoDelete();
   const lookup = usePageLookup();
   const [pending, setPending] = useState<PendingMove | null>(null);
+
+  async function restoreDates(pages: PageSummary[]): Promise<void> {
+    for (const page of pages) {
+      try {
+        if (!page.scheduledStart) await clearSchedule(page.id);
+        else await scheduleOnce(page.id, page.scheduledStart, page.scheduledEnd ?? undefined);
+      } catch (err) {
+        log.error(`putting page ${page.id} back on its date while undoing a drop failed`, err);
+      }
+    }
+  }
+
+  function dropDates(moves: DateMove[]): void {
+    const plain = moves
+      .filter((move) => !recurrenceRules.some((r) => r.pageId === move.pageId))
+      .flatMap((move) => lookup(move.pageId) ?? []);
+
+    moveDates(moves);
+
+    if (plain.length === 0) return;
+
+    const [only] = plain;
+    const label =
+      only && plain.length === 1
+        ? `Moved ${quoteTitle(only.title)}`
+        : `Moved ${plain.length} pages`;
+    requestUndoableAction(`drop:${crypto.randomUUID()}`, label, () => void restoreDates(plain));
+  }
 
   function moveDates(moves: DateMove[]): void {
     const repeats = (move: DateMove) => recurrenceRules.some((r) => r.pageId === move.pageId);
@@ -110,7 +146,7 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <SeriesMoveContext.Provider value={{ moveDates, moveOccurrence }}>
+    <SeriesMoveContext.Provider value={{ dropDates, moveDates, moveOccurrence }}>
       {children}
       <ConfirmDialog
         alternative={{ label: "All dates", onSelect: () => answer("allDates") }}
