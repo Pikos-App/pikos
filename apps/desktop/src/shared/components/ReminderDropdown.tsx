@@ -1,5 +1,5 @@
 import { Bell, BellOff, Check } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import {
   DropdownMenu,
@@ -17,6 +17,10 @@ import { cn } from "@/lib/utils";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import type { ReminderLeadTime } from "@/shared/context/AppSettingsContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { createLogger } from "@/shared/logger";
+import { getPlatform } from "@/shared/platform";
+
+const log = createLogger("ReminderDropdown");
 
 /** Spelled out, as the phone writes them; Settings' default reminder offers the same list. */
 export const LEAD_TIME_OPTIONS: { id: ReminderLeadTime; label: string }[] = [
@@ -46,6 +50,7 @@ export interface ReminderDropdownProps {
 export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: ReminderDropdownProps) {
   const { defaultReminderMinutes, notificationsEnabled } = useAppSettings();
   const { storage } = useWorkspace();
+  const [systemBlocked, setSystemBlocked] = useState(false);
 
   const {
     activeReminders,
@@ -62,6 +67,35 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
     void load();
   }, [storage, pageId]);
 
+  // Asked again on each return to the window, since the block is lifted in System Settings.
+  useEffect(() => {
+    function recheck() {
+      void getPlatform()
+        .checkNotificationPermission()
+        .then((granted) => setSystemBlocked(granted === false));
+    }
+
+    recheck();
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
+  }, []);
+
+  /** The same request Settings › Reminders makes: on macOS, with Pikos blocked, it opens Pikos's
+   *  page in System Settings rather than asking. */
+  async function handleOpenSystemSettings() {
+    try {
+      const granted = await getPlatform().requestNotificationPermission();
+      setSystemBlocked(!granted);
+    } catch (e) {
+      log.error("requestNotificationPermission failed", e);
+    }
+  }
+
+  const wontRingReason = !notificationsEnabled
+    ? "Notifications off globally"
+    : systemBlocked
+      ? "Notifications blocked by your system"
+      : null;
   const options = allDay ? ALL_DAY_OPTIONS : LEAD_TIME_OPTIONS;
 
   function handleToggle(minutes: PageReminderChoice) {
@@ -80,8 +114,9 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
           aria-label="Page reminders"
           className={cn(
             "inline-flex items-center rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-            (!notificationsEnabled || isNone) && "opacity-40"
+            (wontRingReason || isNone) && "opacity-40"
           )}
+          title={wontRingReason ? `Won't ring: ${wontRingReason.toLowerCase()}` : undefined}
         >
           {isNone ? (
             <BellOff style={{ height: iconSize, width: iconSize }} />
@@ -93,8 +128,16 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-52">
-        {!notificationsEnabled && (
-          <div className="px-2 py-1.5 text-xs text-amber-500">Notifications off globally</div>
+        {wontRingReason && (
+          <div className="px-2 py-1.5 text-xs text-amber-500">{wontRingReason}</div>
+        )}
+        {notificationsEnabled && systemBlocked && (
+          <DropdownMenuItem
+            className="text-muted-foreground"
+            onClick={() => void handleOpenSystemSettings()}
+          >
+            Open System Settings
+          </DropdownMenuItem>
         )}
 
         <DropdownMenuItem
