@@ -65,10 +65,15 @@ export function CaldavCredentialForm({
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium">Server URL</span>
             <input
+              autoCapitalize="off"
+              autoComplete="url"
+              autoCorrect="off"
               autoFocus
               className={FORM_INPUT}
               onChange={(e) => server.onUrlChange(e.target.value)}
               placeholder="https://caldav.example.com"
+              spellCheck={false}
+              type="url"
               value={server.url}
             />
           </label>
@@ -80,9 +85,13 @@ export function CaldavCredentialForm({
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium">Username</span>
             <input
+              autoCapitalize="off"
+              autoComplete="username"
+              autoCorrect="off"
               className={FORM_INPUT}
               onChange={(e) => server.onUsernameChange(e.target.value)}
               placeholder="you@example.com"
+              spellCheck={false}
               value={server.username}
             />
           </label>
@@ -91,6 +100,7 @@ export function CaldavCredentialForm({
       <label className="flex flex-col gap-1">
         <span className="text-xs font-medium">App password</span>
         <input
+          autoComplete="current-password"
           autoFocus={!server}
           className={FORM_INPUT}
           onChange={(e) => onPasswordChange(e.target.value)}
