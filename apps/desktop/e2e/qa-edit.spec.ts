@@ -783,7 +783,10 @@ appTest(
   async ({ app }) => {
     // Wide enough that 200% text keeps the page list open rather than folding it away.
     await app.setViewportSize({ height: 900, width: 1600 });
-    await app.evaluate(() => localStorage.setItem("pikos:interfaceTextScale", "2"));
+    await app.evaluate(() => {
+      localStorage.setItem("pikos:interfaceTextScale", "2");
+      localStorage.setItem("pikos:editorFontSize", "14");
+    });
     await app.reload();
     await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
     await quickAdd(app, "Order the desk frame !high");
@@ -814,7 +817,7 @@ appTest(
     await appTest.step(
       "EDIT-31 at editor text 28 title, properties and body double together",
       async () => {
-        const stepsFrom14To28 = 6;
+        const stepsFrom14To28 = 7;
         for (let step = 0; step < stepsFrom14To28; step++) await app.keyboard.press(mod("Mod+="));
 
         await expect.poll(() => fontPx(body)).toBe(28);
