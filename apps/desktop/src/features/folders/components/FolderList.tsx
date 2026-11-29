@@ -3,13 +3,13 @@ import { SortableContext } from "@dnd-kit/sortable";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowUpDown,
-  CalendarDays,
   CalendarRange,
   ChevronRight,
   FolderPlus,
   Hash,
   Inbox,
   Plus,
+  Sun,
   Text,
   Trash2,
 } from "lucide-react";
@@ -119,7 +119,7 @@ export function FolderList() {
         <SmartViewEntry
           badge={todayCount}
           dragRef={todayDropRef}
-          icon={<CalendarDays size={16} />}
+          icon={<Sun size={16} />}
           id="nav-today"
           isActive={activeViewId === "today"}
           isDragOver={isPageOverToday}

@@ -1,6 +1,6 @@
 // View picker shown only at md/sm, where the folder sidebar is hidden.
 
-import { CalendarDays, CalendarRange, ChevronDown, FolderPlus, Inbox } from "lucide-react";
+import { CalendarRange, ChevronDown, FolderPlus, Inbox, Sun } from "lucide-react";
 import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -75,7 +75,7 @@ export function FolderSwitcher() {
       <PopoverContent align="start" className="w-56 p-1" sideOffset={6}>
         <Row
           badge={todayCount}
-          icon={<CalendarDays size={14} />}
+          icon={<Sun size={14} />}
           isActive={activeViewId === "today"}
           label="Today"
           onSelect={() => handleSelect("today")}
