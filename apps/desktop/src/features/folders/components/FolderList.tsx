@@ -49,6 +49,7 @@ export function FolderList() {
     activeViewId,
     externalFolders,
     folders,
+    folderStep,
     handleColorChange,
     handleCreateFolder,
     handleDeleteRequest,
@@ -249,6 +250,8 @@ export function FolderList() {
                       isRenaming={renamingId === folder.id}
                       onColorChange={(color) => handleColorChange(folder.id, color)}
                       onDelete={() => handleDeleteRequest(folder)}
+                      onMoveDown={folderStep(folder.id, 1) ?? undefined}
+                      onMoveUp={folderStep(folder.id, -1) ?? undefined}
                       onRenameCancel={() => setRenamingId(null)}
                       onRenameCommit={(name) => handleRenameCommit(folder.id, name)}
                       onRenameStart={() => setRenamingId(folder.id)}

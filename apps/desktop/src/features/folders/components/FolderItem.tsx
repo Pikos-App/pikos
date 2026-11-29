@@ -2,13 +2,14 @@ import { useDndMonitor } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { Folder } from "@pikos/core";
-import { Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { SidebarCount } from "@/shared/components/SidebarCount";
@@ -28,6 +29,8 @@ export interface FolderItemProps {
   onRenameCancel: () => void;
   onDelete: () => void;
   onColorChange: (color: string) => void;
+  onMoveUp?: (() => void) | undefined;
+  onMoveDown?: (() => void) | undefined;
 }
 
 export function FolderItem({
@@ -36,6 +39,8 @@ export function FolderItem({
   isRenaming,
   onColorChange,
   onDelete,
+  onMoveDown,
+  onMoveUp,
   onRenameCancel,
   onRenameCommit,
   onRenameStart,
@@ -104,6 +109,20 @@ export function FolderItem({
           Rename
         </ContextMenuItem>
         <FolderColorSubmenu current={folder.color} onColorChange={onColorChange} />
+        {(onMoveUp || onMoveDown) && <ContextMenuSeparator />}
+        {onMoveUp && (
+          <ContextMenuItem onSelect={onMoveUp}>
+            <ArrowUp aria-hidden />
+            Move Up
+          </ContextMenuItem>
+        )}
+        {onMoveDown && (
+          <ContextMenuItem onSelect={onMoveDown}>
+            <ArrowDown aria-hidden />
+            Move Down
+          </ContextMenuItem>
+        )}
+        {(onMoveUp || onMoveDown) && <ContextMenuSeparator />}
         <ContextMenuItem className="text-destructive focus:text-destructive" onSelect={onDelete}>
           <Trash2 aria-hidden className="text-destructive" />
           Delete

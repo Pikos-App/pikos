@@ -20,6 +20,7 @@ import { useLayoutMode } from "@/features/layout/breakpoints";
 import { useScrollAnchor } from "@/features/layout/hooks/useScrollAnchor";
 import { PageListItem, useMoveOverdueToToday, usePageListContext } from "@/features/pages";
 import { useActiveSortMode } from "@/features/pages/hooks/useActiveSortMode";
+import { type Step, useStepPage } from "@/features/pages/hooks/useStepPage";
 import { cn } from "@/lib/utils";
 import { FolderChip } from "@/shared/components/FolderChip";
 import { InsertionLine } from "@/shared/components/InsertionLine";
@@ -112,6 +113,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const { clearDates, moveToFolder, sendToDay, setPriority, stopRepeating } = usePageRowActions();
   const { requestUndoableAction } = useUndoDelete();
   const sortMode = useActiveSortMode();
+  const { canStep, stepPage } = useStepPage(cached?.single ?? null);
   const sidebarHidden = shouldHideSidebar(useLayoutMode());
   const { density } = useInterfaceSettings();
   const [overdueCollapsed, setOverdueCollapsed] = useLocalStorage(
@@ -462,6 +464,34 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     when: canNavigatePages,
   });
 
+  /** The keys move the open page, and stand down while a selection is up, since the menu's Move Up
+   *  moves one page and the keys would otherwise pick which one. */
+  function canStepOpenPage(step: Step) {
+    const isListFocused = !renamingId && !isInteractiveTarget(document.activeElement);
+
+    return (
+      isListFocused &&
+      selectedPageIds.size === 0 &&
+      activePage !== null &&
+      canStep(activePage.id, step)
+    );
+  }
+  function stepOpenPage(step: Step) {
+    if (activePage) stepPage(activePage.id, step);
+  }
+  useKeyboardShortcut("Mod+Alt+ArrowUp", () => stepOpenPage(-1), {
+    group: "Page list",
+    label: "Move page up",
+    preventDefault: true,
+    when: () => canStepOpenPage(-1),
+  });
+  useKeyboardShortcut("Mod+Alt+ArrowDown", () => stepOpenPage(1), {
+    group: "Page list",
+    label: "Move page down",
+    preventDefault: true,
+    when: () => canStepOpenPage(1),
+  });
+
   function handlePageClick(page: (typeof visiblePages)[0], e: React.MouseEvent) {
     if (e.shiftKey) {
       const onScreenIds = navigablePages().map((p) => p.id);
@@ -608,6 +638,10 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   }
 
   function renderPageItem(page: (typeof visiblePages)[0]) {
+    const isOnePage = menuActsOn(page.id) === 1;
+    const canMoveUp = isOnePage && canStep(page.id, -1);
+    const canMoveDown = isOnePage && canStep(page.id, 1);
+
     return (
       <PageListItem
         folders={folders}
@@ -619,7 +653,9 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         onClearDate={() => onMenuTargets(page, clearDates)}
         onCompleteSelection={() => void completeSelected()}
         onDelete={() => onMenuTargets(page, (ps) => requestDeleteMany(ps, menuActsOn(page.id)))}
+        onMoveDown={canMoveDown ? () => stepPage(page.id, 1) : undefined}
         onMoveToFolder={(folderId) => onMenuTargets(page, (ps) => moveToFolder(ps, folderId))}
+        onMoveUp={canMoveUp ? () => stepPage(page.id, -1) : undefined}
         onPriorityChange={(priority) => onMenuTargets(page, (ps) => setPriority(ps, priority))}
         onRenameCancel={handleRenameCancel}
         onRenameChange={(title) => handleRenameChange(page.id, title)}

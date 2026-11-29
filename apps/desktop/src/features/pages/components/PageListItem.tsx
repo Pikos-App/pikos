@@ -53,6 +53,8 @@ interface PageListItemProps {
   onRenameCancel: () => void;
   onDelete: () => void;
   onMoveToFolder: (folderId: string | null) => void;
+  onMoveUp?: (() => void) | undefined;
+  onMoveDown?: (() => void) | undefined;
   onToggleStatus: () => void;
   onCompleteSelection: () => void;
   onPriorityChange: (priority: PagePriority) => void;
@@ -69,7 +71,9 @@ export function PageListItem({
   onClearDate,
   onCompleteSelection,
   onDelete,
+  onMoveDown,
   onMoveToFolder,
+  onMoveUp,
   onPriorityChange,
   onRenameCancel,
   onRenameChange: _onRenameChange,
@@ -312,7 +316,9 @@ export function PageListItem({
         }}
         onCompleteSelection={onCompleteSelection}
         onDelete={onDelete}
+        onMoveDown={onMoveDown}
         onMoveToFolder={onMoveToFolder}
+        onMoveUp={onMoveUp}
         onOpenPicker={rowPicker.request}
         onPriorityChange={onPriorityChange}
         onRename={() => prepareRenameFromMenu(onRenameStart)}

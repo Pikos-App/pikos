@@ -1,6 +1,8 @@
 import type { Folder, PageActionId, PagePriority, PageSummary } from "@pikos/core";
 import { isDone, pageActions, PRIORITY_COLORS, rruleEditWouldDegrade } from "@pikos/core";
 import {
+  ArrowDown,
+  ArrowUp,
   Ban,
   CalendarDays,
   Check,
@@ -20,6 +22,7 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuShortcut,
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
@@ -50,6 +53,9 @@ interface PageRowMenuProps {
   /** Absent where the list can't clear a date, which withholds No date. */
   onClearDate?: (() => void) | undefined;
   onDelete: () => void;
+  /** Absent where the page can't go that way: an automatic sort, a date view, or the list's end. */
+  onMoveUp?: (() => void) | undefined;
+  onMoveDown?: (() => void) | undefined;
   /** What this surface can't carry out, on top of what `pageActions` refuses. */
   withholds?: ReadonlySet<PageActionId> | undefined;
 }
@@ -65,7 +71,9 @@ export function PageRowMenu({
   onCloseAutoFocus,
   onCompleteSelection,
   onDelete,
+  onMoveDown,
   onMoveToFolder,
+  onMoveUp,
   onOpenPicker,
   onPriorityChange,
   onRename,
@@ -193,6 +201,21 @@ export function PageRowMenu({
         <ContextMenuItem onSelect={onStopRepeating}>
           <Ban aria-hidden />
           Stop repeating
+        </ContextMenuItem>
+      )}
+
+      {onMoveUp && (
+        <ContextMenuItem onSelect={onMoveUp}>
+          <ArrowUp aria-hidden />
+          Move Up
+          <ContextMenuShortcut>⌥⌘↑</ContextMenuShortcut>
+        </ContextMenuItem>
+      )}
+      {onMoveDown && (
+        <ContextMenuItem onSelect={onMoveDown}>
+          <ArrowDown aria-hidden />
+          Move Down
+          <ContextMenuShortcut>⌥⌘↓</ContextMenuShortcut>
         </ContextMenuItem>
       )}
 

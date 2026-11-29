@@ -8,7 +8,7 @@ import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { renderHookWithProviders } from "@/test/renderWithProviders";
 
-import { useFolderList } from "./useFolderList";
+import { stepFolderOrder, useFolderList } from "./useFolderList";
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -290,5 +290,20 @@ describe("useFolderList — handlers", () => {
     act(() => hook.result.current.folderList.handleDeleteRequest(a));
 
     expect(hook.result.current.undo.toastItems.length).toBeGreaterThan(0);
+  });
+});
+
+describe("stepFolderOrder", () => {
+  it("swaps a folder with the one above it", () => {
+    expect(stepFolderOrder(["a", "b", "c"], ["a", "b", "c"], "b", -1)).toEqual(["b", "a", "c"]);
+  });
+
+  it("steps over a folder the sidebar doesn't show", () => {
+    expect(stepFolderOrder(["a", "hidden", "b"], ["a", "b"], "a", 1)).toEqual(["hidden", "b", "a"]);
+  });
+
+  it("refuses to move past either end", () => {
+    expect(stepFolderOrder(["a", "b"], ["a", "b"], "a", -1)).toBeNull();
+    expect(stepFolderOrder(["a", "b"], ["a", "b"], "b", 1)).toBeNull();
   });
 });

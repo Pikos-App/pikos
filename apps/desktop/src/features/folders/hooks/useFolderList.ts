@@ -1,3 +1,4 @@
+import { arrayMove } from "@dnd-kit/sortable";
 import type { Folder } from "@pikos/core";
 import { emojiAwareCompare, isSmartViewId } from "@pikos/core";
 import { useState } from "react";
@@ -8,6 +9,24 @@ import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useCachedCounts } from "@/shared/viewCache/useCachedCounts";
 
 export type FolderSortOrder = "manual" | "alphabetical" | "page-count";
+
+/**
+ * Every folder's order after `id` swaps places with its neighbour in the sidebar, or null at
+ * either end. The neighbour is the next folder shown, so one hidden while its delete can still
+ * be undone, or a calendar's, is stepped over rather than costing a press that moves nothing.
+ */
+export function stepFolderOrder(
+  allIds: string[],
+  shownIds: string[],
+  id: string,
+  step: -1 | 1
+): string[] | null {
+  const neighbour = shownIds[shownIds.indexOf(id) + step];
+  const isAtEnd = !shownIds.includes(id) || neighbour === undefined;
+  if (isAtEnd) return null;
+
+  return arrayMove(allIds, allIds.indexOf(id), allIds.indexOf(neighbour));
+}
 
 export interface FolderListState {
   folders: Folder[];
@@ -26,10 +45,12 @@ export interface FolderListState {
   handleRenameCommit: (id: string, name: string) => void;
   handleDeleteRequest: (folder: Folder) => void;
   handleColorChange: (id: string, color: string) => void;
+  /** Null where the folder can't go that way: an automatic sort, or the sidebar's end. */
+  folderStep: (id: string, step: -1 | 1) => (() => void) | null;
 }
 
 export function useFolderList(): FolderListState {
-  const { createFolder, folders, updateFolder } = usePages();
+  const { createFolder, folders, reorderFolders, updateFolder } = usePages();
   const { hiddenFolderIds, requestDeleteFolder } = useUndoDelete();
   const { activeViewId, setActiveViewId } = useUI();
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -86,10 +107,23 @@ export function useFolderList(): FolderListState {
     void updateFolder(id, { color });
   }
 
+  function folderStep(id: string, step: -1 | 1): (() => void) | null {
+    if (sortOrder !== "manual") return null;
+
+    const order = stepFolderOrder(
+      folders.map((f) => f.id),
+      userFolders.map((f) => f.id),
+      id,
+      step
+    );
+    return order && (() => void reorderFolders(order));
+  }
+
   return {
     activeViewId,
     externalFolders,
     folders: userFolders,
+    folderStep,
     handleColorChange,
     handleCreateFolder,
     handleDeleteRequest,
