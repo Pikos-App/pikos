@@ -149,7 +149,7 @@ appTest(
       await insert("Quote");
       await app.keyboard.type("Said once");
       await expect(body.getByRole("blockquote")).toHaveText("Said once");
-      await insert("Horizontal Rule");
+      await insert("Horizontal rule");
       await expect(body.getByRole("separator")).toHaveCount(1);
       await insert("Table");
       await expect(body.getByRole("table")).toBeVisible();

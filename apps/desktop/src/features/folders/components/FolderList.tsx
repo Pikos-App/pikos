@@ -204,7 +204,7 @@ export function FolderList() {
             </DropdownMenu>
             <TooltipIconButton
               icon={<Plus size={15} />}
-              label="New Folder"
+              label="New folder"
               onClick={() => void handleCreateFolder()}
               side="right"
               tabIndex={-1}

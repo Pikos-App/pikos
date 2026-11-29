@@ -918,7 +918,7 @@ appTest(
     await app.getByRole("button", { name: /Select file/ }).click();
     await app.getByRole("button", { name: "Continue" }).click();
     await app.getByRole("button", { name: /Import 1 page/ }).click();
-    await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible();
+    await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible();
     await app.keyboard.press("Escape");
     await app
       .getByRole("group", { name: "Views and folders" })

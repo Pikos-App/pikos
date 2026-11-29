@@ -114,7 +114,7 @@ export function mod(combo: string): string {
 export async function createFolder(page: Page, name: string) {
   await page
     .getByRole("toolbar", { name: "Folder actions" })
-    .getByRole("button", { name: "New Folder" })
+    .getByRole("button", { name: "New folder" })
     .click();
   await expect(
     page.getByRole("group", { name: "Views and folders" }).getByRole("textbox")

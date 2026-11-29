@@ -117,7 +117,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     command: (editor) => editor.chain().focus().setHorizontalRule().run(),
     description: "Divider between sections",
     icon: Minus,
-    title: "Horizontal Rule",
+    title: "Horizontal rule",
   },
   {
     aliases: ["grid", "spreadsheet"],

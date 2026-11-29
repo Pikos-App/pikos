@@ -323,7 +323,7 @@ appTest(
     await appTest.step("LIST-06 a folder being named reads Untitled over its list", async () => {
       await app
         .getByRole("toolbar", { name: "Folder actions" })
-        .getByRole("button", { name: "New Folder" })
+        .getByRole("button", { name: "New folder" })
         .click();
       await expect(sidebar.getByRole("textbox")).toBeFocused();
       await expect(app.getByRole("group", { name: "Untitled" })).toBeVisible();

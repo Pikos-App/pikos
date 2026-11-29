@@ -21,7 +21,7 @@ appTest(
     await app.getByRole("button", { name: "Open settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
-    await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
+    await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
 
     await appTest.step("IMP-06 it shows the page count", async () => {
       await expect(app.getByText(/3 pages in 2 folders/)).toBeVisible();
@@ -57,7 +57,7 @@ async function importVault(app: Page, files: VaultFile[]) {
   await app.getByRole("button", { name: "Open settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select folder/ }).click();
-  await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
 }
 
 async function importCsv(app: Page, csv: string) {
@@ -67,14 +67,14 @@ async function importCsv(app: Page, csv: string) {
   await app.getByRole("button", { name: "Open settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select file/ }).click();
-  await expect(app.getByRole("heading", { name: "Map CSV Columns" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Map CSV columns" })).toBeVisible();
 }
 
 /** Settings closes itself once an import lands, sometimes a beat after the preview
  *  goes, so wait for it to be shut before a test opens it again. */
 async function commitImport(app: Page, pages: number) {
   await app.getByRole("button", { name: new RegExp(`^Import ${pages} pages?`) }).click();
-  await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible();
+  await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible();
   const settings = app.getByRole("region", { name: "Settings" });
   await expect(async () => {
     if (await settings.isVisible()) await app.keyboard.press("Escape");
@@ -319,7 +319,7 @@ appTest(
       async () => {
         await importVault(app, [{ content: "Hello.", path: "Note.md" }]);
         await app.getByRole("button", { exact: true, name: "Cancel" }).click();
-        await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible();
+        await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible();
         await expect(snapshot).toHaveCount(0);
       }
     );

@@ -33,7 +33,7 @@ appTest("page list renders under 16ms on folder switch @perf-prod", async ({ app
 
   await app
     .getByRole("toolbar", { name: "Folder actions" })
-    .getByRole("button", { name: "New Folder" })
+    .getByRole("button", { name: "New folder" })
     .click();
   await app.keyboard.press("Enter");
 

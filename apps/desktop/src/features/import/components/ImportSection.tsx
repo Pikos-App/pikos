@@ -26,7 +26,7 @@ export function ImportSection({
             ?.path
         : null;
     const selected =
-      testPath ?? (await getPlatform().pickDirectory("Select Markdown / Obsidian Vault folder"));
+      testPath ?? (await getPlatform().pickDirectory("Select a Markdown or Obsidian vault folder"));
     if (!selected) return;
     await parseMarkdownDir(selected);
   }

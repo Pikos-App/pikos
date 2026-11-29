@@ -302,7 +302,7 @@ test("2 Quick add @tour", async ({ page }) => {
     const sentence = "Call the dentist tomorrow at 3pm !high #health ~Personal";
 
     async function open(text = "") {
-      await page.getByRole("button", { name: "New Page" }).click();
+      await page.getByRole("button", { name: "New page" }).click();
       await expect(input).toBeVisible();
       if (text) {
         await input.fill(text);
@@ -719,7 +719,7 @@ test("7 Folders and trash @tour", async ({ page }) => {
     });
     await t.capture(6, "New folder, named in place", async () => {
       await t.launch(TODAY);
-      await sidebar(page).getByRole("button", { name: "New Folder" }).click();
+      await sidebar(page).getByRole("button", { name: "New folder" }).click();
       await expect(sidebar(page).getByRole("textbox")).toBeFocused();
       await page.keyboard.type("Errands");
     });

@@ -1099,7 +1099,7 @@ appTest("no folder picker offers a synced calendar's folder", async ({ app }) =>
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await app.getByRole("button", { name: /Import 1 page/ }).click();
-    await expect(app.getByRole("heading", { name: "Import Preview" })).toHaveCount(0);
+    await expect(app.getByRole("heading", { name: "Import preview" })).toHaveCount(0);
     await app.keyboard.press("Escape");
     await expect(await calendarPages("Packing list")).toHaveCount(0);
     await expect(

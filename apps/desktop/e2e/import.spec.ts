@@ -51,7 +51,7 @@ appTest("markdown import: folder pick → preview → commit", async ({ app }) =
 
   // The source label is "Markdown / Obsidian"; counts come from the parsed plan: 4 pages in 2 folders
   // (Work × 2, Personal × 1) plus one inbox page.
-  await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
   await expect(app.getByText(/Markdown \/ Obsidian/)).toBeVisible();
   await expect(app.getByText(/4 pages in 2 folders \+ Inbox/)).toBeVisible();
 
@@ -60,7 +60,7 @@ appTest("markdown import: folder pick → preview → commit", async ({ app }) =
   // executeImport should close the overlay and route to inbox, but the auto-close doesn't reliably land before
   // the next click, and Playwright's toBeVisible doesn't check z-stacking, so the lingering overlay intercepts
   // sidebar clicks. Escape dismisses it explicitly.
-  await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible({
+  await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible({
     timeout: 5_000,
   });
   await app.keyboard.press("Escape");
@@ -100,12 +100,12 @@ appTest("markdown import: cancel from preview returns to settings", async ({ app
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select folder/ }).click();
 
-  await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
 
   // Cancel via the back arrow returns to the Data settings tab, not out of settings; the Import heading proves it.
   await app.getByRole("button", { name: "Cancel import" }).click();
   await expect(app.getByRole("heading", { name: "Import" })).toBeVisible();
-  await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible();
+  await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible();
 
   await app.keyboard.press("Escape");
   await expect(app.locator("[data-page-list-item]").getByText("Inbox Note")).not.toBeVisible();
@@ -130,7 +130,7 @@ appTest("markdown import: empty vault shows error and skips preview", async ({ a
   await app.getByRole("button", { name: /Select folder/ }).click();
 
   await expect(app.getByText(/No \.md files found/)).toBeVisible();
-  await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible();
+  await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible();
 });
 
 // The preview's "Skip N completed" checkbox filters the plan and the "Import N pages" button; confirming with it
@@ -152,7 +152,7 @@ appTest(
     await app.getByRole("button", { name: "Open settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
-    await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
+    await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
 
     // The plan has 1 completed page (Quarterly Report) of 4; the button shows the full count until the toggle flips.
     await expect(app.getByRole("button", { name: /Import 4 pages/ })).toBeVisible();
@@ -163,7 +163,7 @@ appTest(
     await expect(app.getByRole("button", { name: /Import 4 pages/ })).not.toBeVisible();
 
     await app.getByRole("button", { name: /Import 3 pages/ }).click();
-    await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible({
+    await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible({
       timeout: 5_000,
     });
     await app.keyboard.press("Escape");
@@ -201,7 +201,7 @@ appTest(
     await app.getByRole("button", { name: "Open settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
-    await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
+    await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
 
     await expect(app.getByText(/2 pages in 2 folders/)).toBeVisible();
 
@@ -236,9 +236,9 @@ appTest(
     await app.getByRole("button", { name: "Open settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
-    await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
+    await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
     await app.getByRole("button", { name: /Import 1 page/ }).click();
-    await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible({
+    await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible({
       timeout: 5_000,
     });
     await app.keyboard.press("Escape");
@@ -271,7 +271,7 @@ appTest("CSV import: TickTick autodetect → mapping → preview → commit", as
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select file/ }).click();
 
-  await expect(app.getByRole("heading", { name: "Map CSV Columns" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Map CSV columns" })).toBeVisible();
   await expect(app.getByText(/Auto-detected as TickTick/)).toBeVisible();
 
   // Continue button is enabled because the autodetect already mapped a Title column.
@@ -279,10 +279,10 @@ appTest("CSV import: TickTick autodetect → mapping → preview → commit", as
   await expect(continueBtn).toBeEnabled();
   await continueBtn.click();
 
-  await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
   await expect(app.getByRole("button", { name: /Import 3 pages/ })).toBeVisible();
   await app.getByRole("button", { name: /Import 3 pages/ }).click();
-  await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible({
+  await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible({
     timeout: 5_000,
   });
   // The overlay sometimes lingers in this harness after the import auto-closes it; Escape makes the sidebar clickable.
@@ -312,13 +312,13 @@ appTest("CSV import: cancel from mapping page returns to Data settings", async (
   await app.getByRole("button", { name: "Open settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select file/ }).click();
-  await expect(app.getByRole("heading", { name: "Map CSV Columns" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Map CSV columns" })).toBeVisible();
 
   // Footer Cancel button (exact match avoids the back-arrow's "Cancel import" name).
   await app.getByRole("button", { exact: true, name: "Cancel" }).click();
 
   await expect(app.getByRole("heading", { name: "Import" })).toBeVisible();
-  await expect(app.getByRole("heading", { name: "Map CSV Columns" })).not.toBeVisible();
+  await expect(app.getByRole("heading", { name: "Map CSV columns" })).not.toBeVisible();
 
   await app.keyboard.press("Escape");
   await expect(

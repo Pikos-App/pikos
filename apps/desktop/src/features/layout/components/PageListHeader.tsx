@@ -134,7 +134,7 @@ export function PageListHeader({
         {!folders.find((f) => f.id === activeViewId)?.isExternalCalendar && (
           <TooltipIconButton
             icon={<Plus size={15} />}
-            label="New Page"
+            label="New page"
             onClick={() => onOpenDialog("quick-add")}
             shortcut="mod+n"
             tabIndex={isDateGroupedView(activeViewId) ? 0 : -1}
