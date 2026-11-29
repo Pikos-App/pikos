@@ -178,7 +178,36 @@ pub async fn run(app: AppHandle) {
             // fragments and parameter values back into the log.
             log::warn!("scheduler_tick_failed kind={}", classify_sqlx(&e));
         }
+
+        #[cfg(target_os = "macos")]
+        if let Err(e) = withdraw_stale_reminders(&app).await {
+            log::warn!("withdraw_stale_reminders_failed kind={}", classify_sqlx(&e));
+        }
     }
+}
+
+/// Takes down delivered reminders that remind about nothing any more, whichever writer made
+/// them stale: this app, the CLI, MCP or sync. Runs whether or not reminders are on, so
+/// turning them off doesn't strand old ones.
+#[cfg(target_os = "macos")]
+async fn withdraw_stale_reminders(app: &AppHandle) -> Result<(), sqlx::Error> {
+    let Ok(pool) = app.state::<DbState>().get_pool().await else {
+        return Ok(());
+    };
+    let Some(delivered) = crate::notifications::macos::delivered_ids().await else {
+        return Ok(());
+    };
+    if delivered.is_empty() {
+        return Ok(());
+    }
+
+    let stale = pikos_db::withdrawn_notification_ids(&pool, &delivered).await?;
+    if !stale.is_empty() {
+        crate::notifications::macos::withdraw(&stale);
+        log::info!("notifications_withdrawn count={}", stale.len());
+    }
+
+    Ok(())
 }
 
 fn until_next_minute(now: chrono::DateTime<chrono::Local>) -> Duration {

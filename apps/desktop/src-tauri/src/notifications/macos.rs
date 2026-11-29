@@ -24,7 +24,7 @@ use block2::{DynBlock, RcBlock};
 use objc2::rc::Retained;
 use objc2::runtime::{Bool, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, msg_send, AllocAnyThread};
-use objc2_foundation::{NSBundle, NSError, NSString};
+use objc2_foundation::{NSArray, NSBundle, NSError, NSString};
 use objc2_user_notifications::{
     UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent, UNNotification,
     UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse,
@@ -163,7 +163,7 @@ pub fn setup(app: &AppHandle) -> bool {
     .is_ok()
 }
 
-const AUTHORIZATION_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+const CENTER_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Whether the system has notifications turned off for Pikos, read fresh so a
 /// change in System Settings counts from the next tick. Only an explicit denial
@@ -212,7 +212,7 @@ async fn authorization_status() -> Option<UNAuthorizationStatus> {
         return None;
     }
 
-    match tokio::time::timeout(AUTHORIZATION_READ_TIMEOUT, rx).await {
+    match tokio::time::timeout(CENTER_READ_TIMEOUT, rx).await {
         Ok(Ok(status)) => Some(status),
         Ok(Err(_)) => {
             note_settings_unread("the handler was dropped without answering");
@@ -271,6 +271,58 @@ fn note_settings_unread(why: &str) {
     static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
         log::warn!("un_settings_unread {why}; delivering as if notifications are on");
+    }
+}
+
+/// The identifiers of Pikos's notifications still in Notification Center, each a
+/// `notification_log` row id. `None` on an unbundled build or when the read fails or goes
+/// unanswered, which the caller takes as nothing to tidy.
+pub async fn delivered_ids() -> Option<Vec<String>> {
+    if !is_bundled() {
+        return None;
+    }
+
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let tx = std::sync::Mutex::new(Some(tx));
+    let read_failed = objc2::exception::catch(AssertUnwindSafe(|| {
+        let handler = RcBlock::new(move |delivered: NonNull<NSArray<UNNotification>>| {
+            let ids: Vec<String> = unsafe { delivered.as_ref() }
+                .to_vec()
+                .iter()
+                .map(|notification| notification.request().identifier().to_string())
+                .collect();
+            if let Some(tx) = tx.lock().ok().and_then(|mut tx| tx.take()) {
+                let _ = tx.send(ids);
+            }
+        });
+        UNUserNotificationCenter::currentNotificationCenter()
+            .getDeliveredNotificationsWithCompletionHandler(&handler);
+    }))
+    .err()
+    .map(|e| format!("exception={e:?}"));
+    if let Some(why) = read_failed {
+        log::warn!("un_delivered_unread {why}; leaving delivered reminders up");
+        return None;
+    }
+
+    match tokio::time::timeout(CENTER_READ_TIMEOUT, rx).await {
+        Ok(Ok(ids)) => Some(ids),
+        Ok(Err(_)) | Err(_) => {
+            log::warn!("un_delivered_unread no answer; leaving delivered reminders up");
+            None
+        }
+    }
+}
+
+/// Takes the named notifications out of Notification Center.
+pub fn withdraw(ids: &[String]) {
+    let ids: Vec<Retained<NSString>> = ids.iter().map(|id| NSString::from_str(id)).collect();
+    let removed = objc2::exception::catch(AssertUnwindSafe(|| {
+        UNUserNotificationCenter::currentNotificationCenter()
+            .removeDeliveredNotificationsWithIdentifiers(&NSArray::from_retained_slice(&ids));
+    }));
+    if let Err(e) = removed {
+        log::warn!("un_withdraw_exception count={} exception={e:?}", ids.len());
     }
 }
 

@@ -79,7 +79,7 @@ hyper-util = { version = "0.1", features = ["tokio"], optional = true }
 # (see notifications/macos.rs) so reminders show even while editing.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.6", features = ["exception"] }
-objc2-foundation = { version = "0.3", features = ["NSString", "NSError", "NSBundle"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSString", "NSError", "NSBundle"] }
 objc2-user-notifications = "0.3"
 block2 = "0.6"
 

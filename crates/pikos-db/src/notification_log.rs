@@ -869,6 +869,47 @@ pub(crate) async fn clear_reminder_log_tx(
     Ok(())
 }
 
+/// Of the notifications still in Notification Center, named by their log row ids, the ones
+/// to take down because they now remind about nothing: the page is done, trashed or gone,
+/// the occurrence they named was ticked or skipped, or the row itself is gone, which is how
+/// a rescheduled page reads, since moving a schedule clears its rows
+/// ([`clear_reminder_log_tx`]). The daily summary names no page and stays.
+pub async fn withdrawn_notification_ids(
+    pool: &SqlitePool,
+    delivered: &[String],
+) -> Result<Vec<String>, sqlx::Error> {
+    let delivered = serde_json::to_string(delivered)
+        .map_err(|e| sqlx::Error::Protocol(format!("encoding delivered ids: {e}")))?;
+    sqlx::query_scalar(
+        "SELECT d.value FROM json_each(?) d
+         WHERE NOT EXISTS (
+           SELECT 1 FROM notification_log nl
+           LEFT JOIN pages p ON p.id = nl.page_id
+           WHERE nl.id = d.value
+             AND (
+               nl.page_id IS NULL
+               OR (
+                 p.status != 'done'
+                 AND p.deleted_at IS NULL
+                 AND NOT EXISTS (
+                   SELECT 1 FROM completed_set cs
+                   WHERE cs.page_id = nl.page_id
+                     AND nl.schedule_id LIKE nl.page_id || '@' || cs.occurrence_date || '%'
+                 )
+                 AND NOT EXISTS (
+                   SELECT 1 FROM skip_set sk
+                   WHERE sk.page_id = nl.page_id
+                     AND nl.schedule_id LIKE nl.page_id || '@' || sk.occurrence_date || '%'
+                 )
+               )
+             )
+         )",
+    )
+    .bind(delivered)
+    .fetch_all(pool)
+    .await
+}
+
 /// Inserts the daily-summary marker (one per local day) and returns its id, as
 /// [`log_reminder_fired`] does. The summary names no page, so a click opens the calendar.
 pub async fn log_daily_summary(pool: &SqlitePool, fired_at: &str) -> Result<String, sqlx::Error> {
