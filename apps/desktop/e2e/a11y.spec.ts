@@ -146,8 +146,17 @@ for (const theme of ["dark", "light"] as const) {
       await quickAdd(app, "context menu scan");
       await listRow(app, "context menu scan").click({ button: "right" });
       await expect(app.getByRole("menuitem", { name: "Delete" })).toBeVisible();
-      // The open menu hides the window behind it from assistive tech while its buttons stay
-      // tabbable; the menu is scanned for everything else until that is fixed.
+
+      const menu = app.getByRole("menu");
+      for (const key of ["Tab", "Shift+Tab", "Tab"]) {
+        await app.keyboard.press(key);
+        await expect
+          .poll(() => menu.evaluate((el) => el.contains(document.activeElement)))
+          .toBe(true);
+      }
+
+      // axe excuses a tabbable window hidden behind an aria-modal dialog but not behind a menu;
+      // the Tab presses above prove the menu keeps focus, which is what the rule guards.
       await scan(app, "right-click menu", ["aria-hidden-focus"]);
     });
 
