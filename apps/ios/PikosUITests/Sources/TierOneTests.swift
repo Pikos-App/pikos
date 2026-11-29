@@ -974,7 +974,7 @@ final class TierOneTests: PikosUITestCase {
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
 
-        title.press(forDuration: 1.2)
+        holdForMenu(title, duration: 1.2)
 
         XCTAssertTrue(app.buttons["Tomorrow"].waitForExistence(timeout: 5), "the page menu is open")
         XCTAssertFalse(app.buttons["Undo"].exists, "and nothing was moved")
@@ -1050,17 +1050,17 @@ final class TierOneTests: PikosUITestCase {
         let title = app.collectionViews.staticTexts["Water the fern"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
 
-        title.press(forDuration: 1.0)
+        holdForMenu(title)
         let complete = app.buttons["Complete"].firstMatch
         XCTAssertTrue(complete.waitForExistence(timeout: 5), "an open page's menu offers Complete")
         XCTAssertFalse(app.buttons["Reopen"].exists, "and not Reopen")
-        complete.tap()
+        tapInMenu(complete)
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: title)
         wait(for: [gone], timeout: 5)
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Completed'")).firstMatch.tap()
         XCTAssertTrue(title.waitForExistence(timeout: 5), "it's listed under Completed")
-        title.press(forDuration: 1.0)
+        holdForMenu(title)
         XCTAssertTrue(app.buttons["Reopen"].firstMatch.waitForExistence(timeout: 5), "a finished page's menu offers Reopen")
     }
 
@@ -1121,11 +1121,11 @@ final class TierOneTests: PikosUITestCase {
         let blocks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Standup'"))
         XCTAssertTrue(blocks.firstMatch.waitForExistence(timeout: Self.timeout), "yesterday's date of the series")
         let block = blocks.allElementsBoundByIndex.first(where: \.isHittable) ?? blocks.firstMatch
-        block.press(forDuration: 1.0)
+        holdForMenu(block)
         let complete = app.buttons["Complete this one"].firstMatch
         XCTAssertTrue(complete.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(complete.isEnabled, "a later date before today can be ticked")
-        complete.tap()
+        tapInMenu(complete)
 
         let justThisOne = app.buttons["Just this one"].firstMatch
         XCTAssertTrue(justThisOne.waitForExistence(timeout: 5), "the earlier open day makes it ask")
@@ -1219,8 +1219,9 @@ final class TierOneTests: PikosUITestCase {
 
     // qa: IOS-24
     func testTappingABlockOpensItsPage() throws {
-        let hour = Calendar.current.component(.hour, from: Date()) + 1
-        try XCTSkipIf(hour > 23, "an hour from now is tomorrow")
+        // An hour from now, kept inside the hours the grid draws: a block wholly in the folded early
+        // or late hours is counted by its band rather than drawn, as on the Mac.
+        let hour = min(max(Calendar.current.component(.hour, from: Date()) + 1, 7), 21)
         let clock = "\(hour % 12 == 0 ? 12 : hour % 12)\(hour < 12 ? "am" : "pm")"
         quickAdd("Dentist today at \(clock) for 30m")
         assertRowExists("Dentist")
@@ -1260,8 +1261,13 @@ final class TierOneTests: PikosUITestCase {
     // qa: IOS-76
     func testPagingTheCalendarKeepsTheHoursOnScreen() throws {
         try XCTSkipIf(Calendar.current.component(.hour, from: Date()) >= 15, "late in the day the grid opens near the evening anyway")
+        // The week strip shows the week of the day on screen, so the second evening is on the
+        // neighbour that shares today's week: tomorrow, or yesterday when today ends the week.
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        let forward = Calendar.current.isDate(tomorrow, equalTo: Date(), toGranularity: .weekOfYear)
+        let step = app.buttons[forward ? "Next" : "Previous"].firstMatch
         quickAdd("Late swim today at 9pm")
-        quickAdd("Late run tomorrow at 9pm")
+        quickAdd("Late run \(forward ? "tomorrow" : "yesterday") at 9pm")
         app.buttons["Calendar"].firstMatch.tap()
 
         let grid = app.scrollViews.firstMatch
@@ -1272,16 +1278,16 @@ final class TierOneTests: PikosUITestCase {
         for _ in 0..<6 where !swim.isHittable { grid.swipeUp(velocity: .fast) }
         XCTAssertTrue(swim.isHittable, "scrolled down to the evening")
 
-        app.buttons["Next"].firstMatch.tap()
+        step.tap()
         let run = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late run'")).firstMatch
-        XCTAssertTrue(run.waitForExistence(timeout: Self.timeout), "the next day is on screen")
+        XCTAssertTrue(run.waitForExistence(timeout: Self.timeout), "the neighbouring day is on screen")
         XCTAssertTrue(run.isHittable, "still in the evening")
 
-        grid.swipeRight()
-        XCTAssertTrue(swim.waitForExistence(timeout: Self.timeout), "a swipe goes back a day")
+        if forward { grid.swipeRight() } else { grid.swipeLeft() }
+        XCTAssertTrue(swim.waitForExistence(timeout: Self.timeout), "a swipe goes back to today")
         XCTAssertTrue(swim.isHittable, "still in the evening after a swipe")
 
-        app.buttons["Next"].firstMatch.tap()
+        step.tap()
         XCTAssertTrue(run.waitForExistence(timeout: Self.timeout))
         app.otherElements["Week"].buttons.matching(NSPredicate(format: "label CONTAINS ', today'")).firstMatch.tap()
         XCTAssertTrue(swim.waitForExistence(timeout: Self.timeout), "the week strip goes back to today")
@@ -1387,10 +1393,10 @@ final class TierOneTests: PikosUITestCase {
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
-        title.press(forDuration: 1.0)
+        holdForMenu(title)
         let delete = app.buttons["Delete"].firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: Self.timeout))
-        delete.tap()
+        tapInMenu(delete)
 
         let thisDate = app.buttons["Delete This Date"].firstMatch
         XCTAssertTrue(thisDate.waitForExistence(timeout: 5), "a series asks before it goes")
@@ -1407,10 +1413,10 @@ final class TierOneTests: PikosUITestCase {
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
-        title.press(forDuration: 1.0)
+        holdForMenu(title)
         let tomorrow = app.buttons["Tomorrow"].firstMatch
         XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout), "a repeating page can be sent to a day")
-        tomorrow.tap()
+        tapInMenu(tomorrow)
 
         let moved = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "moved to Tomorrow")).firstMatch
         XCTAssertTrue(moved.waitForExistence(timeout: 5), "the notice says one date moved")
@@ -1436,21 +1442,27 @@ final class TierOneTests: PikosUITestCase {
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
 
-        let nowhere = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 1.2, thenDragTo: nowhere, withVelocity: .default, thenHoldForDuration: 0.3)
+        // Straight down to the list slides into the menu the hold opens and never lifts the page, so
+        // the drag goes out over the risen day first and comes back up to the list to let go.
+        let window = app.windows.firstMatch.frame
+        TouchPath(stops: [
+            .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
+            .init(point: CGPoint(x: window.width * 0.6, y: window.height * 0.8), hold: 0.6),
+            .init(point: CGPoint(x: window.width * 0.5, y: window.height * 0.35), hold: 0.5),
+        ]).perform()
 
         XCTAssertTrue(
             waitForDisappearance(of: app.staticTexts["Drop on an hour"]), "the day stops waiting for a drop")
         XCTAssertFalse(app.buttons["Undo"].exists, "and nothing was scheduled")
+        XCTAssertFalse(app.buttons["Tomorrow"].exists, "a drag, not a hold that opened the menu")
     }
 
     /// `waitForExistence` has no opposite, and polling `.exists` in a loop races the query.
     private func openRepeat(_ title: String) {
-        app.collectionViews.staticTexts[title].firstMatch.press(forDuration: 1.0)
+        holdForMenu(app.collectionViews.staticTexts[title].firstMatch)
         let repeatItem = app.buttons["Repeat…"].firstMatch
         XCTAssertTrue(repeatItem.waitForExistence(timeout: Self.timeout))
-        repeatItem.tap()
+        tapInMenu(repeatItem)
     }
 
     private func waitForDisappearance(of element: XCUIElement) -> Bool {
