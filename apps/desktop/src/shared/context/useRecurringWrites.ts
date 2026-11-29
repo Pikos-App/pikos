@@ -38,7 +38,10 @@ export interface RecurringWrites {
     pageId: string,
     head?: PageSummary
   ) => Promise<CompleteRecurringResult | null>;
-  completeRecurringToToday: (pageId: string, opts?: GapRunOptions) => Promise<void>;
+  completeRecurringToToday: (
+    pageId: string,
+    opts?: GapRunOptions
+  ) => Promise<PageSummary | undefined>;
   completeSyncedOccurrence: (input: {
     pageId: string;
     occurrenceDate: string;
@@ -299,19 +302,25 @@ export function useRecurringWrites({
   }
 
   /** Each step is the ordinary single completion, so the client never computes a date. Stops when
-   * the recomputed head reaches today, stops advancing, or the step budget runs out. */
-  async function completeRecurringToToday(pageId: string, opts: GapRunOptions = {}): Promise<void> {
+   * the recomputed head reaches today, stops advancing, or the step budget runs out, and returns
+   * the head it stopped on. */
+  async function completeRecurringToToday(
+    pageId: string,
+    opts: GapRunOptions = {}
+  ): Promise<PageSummary | undefined> {
     const todayKey = formatDateOnly(new Date());
     const budget = opts.maxSteps ?? Number.MAX_SAFE_INTEGER;
     let head = opts.fromHead ?? pagesRef.current.find((p) => p.id === pageId);
     for (let step = 0; step < budget; step++) {
       const start = head?.scheduledStart;
-      if (!head || !start || head.status === "done") return;
-      if (dateKey(start) >= todayKey) return;
+      if (!head || !start || head.status === "done") return head;
+      if (dateKey(start) >= todayKey) return head;
       const result = await completeRecurringPage(pageId, head);
-      if (!result || result.head.scheduledStart === start) return;
+      if (!result || result.head.scheduledStart === start) return head;
       head = result.head;
     }
+
+    return head;
   }
 
   async function skipOccurrences(pageId: string, dates: string[]): Promise<() => void> {

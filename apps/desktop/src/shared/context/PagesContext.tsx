@@ -116,7 +116,10 @@ export interface PagesContextValue {
     scheduledStart: string;
     scheduledEnd?: string;
   }) => Promise<CompleteRecurringResult | null>;
-  completeRecurringToToday: (pageId: string, opts?: GapRunOptions) => Promise<void>;
+  completeRecurringToToday: (
+    pageId: string,
+    opts?: GapRunOptions
+  ) => Promise<PageSummary | undefined>;
   skipOccurrences: (pageId: string, dates: string[]) => Promise<() => void>;
   /**
    * Uncomplete a recurring done clone (native or synced) rather than flip its status, which a

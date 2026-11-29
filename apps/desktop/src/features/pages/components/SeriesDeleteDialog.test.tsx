@@ -68,8 +68,9 @@ async function setup() {
   await screen.findByRole("button", { name: "Delete the series" });
 }
 
-// While the dialog is up, everything behind it is aria-hidden.
-const toasts = () => within(screen.getByRole("list", { hidden: true, name: "Toasts" }));
+// While the dialog is up, everything behind it is aria-hidden, which also blanks the list's
+// accessible name, so it is found by its label instead.
+const toasts = () => within(screen.getByLabelText("Toasts"));
 
 describe("SeriesDeleteDialog", () => {
   afterEach(cleanup);
