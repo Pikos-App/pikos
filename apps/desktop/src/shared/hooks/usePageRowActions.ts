@@ -29,7 +29,7 @@ interface ScheduleEntry {
 }
 
 function countOf(pages: unknown[]): string {
-  return pages.length === 1 ? "" : ` ${pages.length}`;
+  return pages.length === 1 ? "" : ` ${pages.length} pages`;
 }
 
 /** The list row menu's writes that no other list control already makes, each with Undo. */

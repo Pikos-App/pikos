@@ -233,7 +233,7 @@ appTest(
   async ({ app }) => {
     const titles = ["sweep one", "sweep two", "sweep three"];
     for (const title of titles) await quickAdd(app, title);
-    const banner = app.getByRole("alert", { name: "3 pages moved to Trash" });
+    const banner = app.getByRole("alert", { name: "Deleted 3 pages" });
     async function deleteAll() {
       for (const title of titles) {
         await listRow(app, title).click({ modifiers: ["ControlOrMeta"] });

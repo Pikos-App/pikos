@@ -60,7 +60,7 @@ describe("usePageRowActions", () => {
     );
     await waitFor(() => expect(pageNow(hook, ids.homePage).folderId).toBe(ids.work));
     expect(pageNow(hook, ids.inboxPage).folderId).toBe(ids.work);
-    pressUndo(hook, "Moved 2 to Work");
+    pressUndo(hook, "Moved 2 pages to Work");
 
     await waitFor(() => expect(pageNow(hook, ids.homePage).folderId).toBe(ids.home));
     expect(pageNow(hook, ids.inboxPage).folderId ?? null).toBeNull();
@@ -81,10 +81,33 @@ describe("usePageRowActions", () => {
       hook.result.current.actions.setPriority([pageNow(hook, ids.high), pageNow(hook, ids.none)], 1)
     );
     await waitFor(() => expect(pageNow(hook, ids.none).priority).toBe(1));
-    pressUndo(hook, "Set 2 to Urgent priority");
+    pressUndo(hook, "Set 2 pages to Urgent priority");
 
     await waitFor(() => expect(pageNow(hook, ids.high).priority).toBe(2));
     expect(pageNow(hook, ids.none).priority).toBe(0);
+  });
+
+  it("sends pages to a day, and its notice names how many pages moved", async () => {
+    const hook = await setup();
+    let ids!: string[];
+    await act(async () => {
+      const { pages } = hook.result.current;
+      const made = await Promise.all(["A", "B", "C"].map((title) => pages.createPage({ title })));
+      ids = made.map((page) => page.id);
+    });
+
+    act(() =>
+      hook.result.current.actions.sendToDay(
+        ids.map((id) => pageNow(hook, id)),
+        "send-tomorrow"
+      )
+    );
+
+    await waitFor(() =>
+      expect(hook.result.current.undo.toastItems.map((t) => t.label)).toContain(
+        "Moved 3 pages to tomorrow"
+      )
+    );
   });
 
   it("clears a date, and Undo gives it back with its time and length", async () => {

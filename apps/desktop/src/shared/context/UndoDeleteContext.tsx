@@ -99,9 +99,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     // exists in any list.
     if (activePageId && ids.includes(activePageId)) setActivePage(null);
     setHiddenPageIds((prev) => new Set([...prev, ...ids]));
-    const label = isSingle
-      ? `Deleted ${quoteTitle(first.title)}`
-      : `${ids.length} pages moved to Trash`;
+    const label = isSingle ? `Deleted ${quoteTitle(first.title)}` : `Deleted ${ids.length} pages`;
     setToastItems((prev) => [
       ...prev,
       { action: { label: "Undo", onClick: () => undoPages(toastId) }, id: toastId, label },
