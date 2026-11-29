@@ -690,22 +690,25 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
 
       case "section-header": {
         // Overdue's header also carries an action, so it can't be a single button (a button inside a
-        // button is invalid); the collapse toggle stays the row-wide target.
+        // button is invalid); the collapse toggle stays the row-wide target. The action sits outside
+        // the heading so VoiceOver's heading list reads only the section's name and count.
         const isOverdueHeader = row.key === "overdue-header";
         return row.collapsible ? (
           <div className="flex w-full items-center border-b border-border pr-2 text-muted-foreground">
-            <button
-              aria-expanded={!row.collapsed}
-              className="type-ui-sm flex min-w-0 flex-1 items-center gap-1.5 px-3 py-1.5 text-left hover:text-foreground"
-              onClick={isOverdueHeader ? toggleOverdue : undefined}
-            >
-              <ChevronRight
-                className={cn("transition-transform", !row.collapsed && "rotate-90")}
-                size={12}
-              />
-              {row.label}
-              <span className="ml-1 tabular-nums">· {row.count}</span>
-            </button>
+            <h2 className="flex min-w-0 flex-1">
+              <button
+                aria-expanded={!row.collapsed}
+                className="type-ui-sm flex min-w-0 flex-1 items-center gap-1.5 px-3 py-1.5 text-left hover:text-foreground"
+                onClick={isOverdueHeader ? toggleOverdue : undefined}
+              >
+                <ChevronRight
+                  className={cn("transition-transform", !row.collapsed && "rotate-90")}
+                  size={12}
+                />
+                {row.label}
+                <span className="ml-1 tabular-nums">· {row.count}</span>
+              </button>
+            </h2>
             {isOverdueHeader && (
               <button
                 className="type-ui-sm shrink-0 rounded px-1.5 py-0.5 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover hover:text-text-secondary"
@@ -720,10 +723,9 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
             )}
           </div>
         ) : (
-          <div className="type-ui-sm border-b border-border px-3 py-1.5 text-muted-foreground">
-            {row.label}
-            <span className="ml-1 tabular-nums">· {row.count}</span>
-          </div>
+          <h2 className="type-ui-sm border-b border-border px-3 py-1.5 text-muted-foreground">
+            {row.label} <span className="tabular-nums">· {row.count}</span>
+          </h2>
         );
       }
 

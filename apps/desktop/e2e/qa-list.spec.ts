@@ -264,6 +264,16 @@ appTest(
     await app.getByRole("button", { name: /^Today/ }).click();
     const overdue = await expandOverdue(app);
 
+    await appTest.step(
+      "LIST-04 Overdue and Today are headings, with Move to today beside Overdue's, not in it",
+      async () => {
+        const overdueHeading = app.getByRole("heading", { level: 2, name: /^Overdue · \d+$/ });
+        await expect(overdueHeading.getByRole("button", { name: /^Overdue/ })).toBeVisible();
+        await expect(overdueHeading.getByRole("button", { name: "Move to today" })).toHaveCount(0);
+        await expect(app.getByRole("heading", { level: 2, name: /^Today · \d+$/ })).toBeVisible();
+      }
+    );
+
     await appTest.step("LIST-04 Overdue holds the earlier days and not today's page", async () => {
       for (const title of ["call the landlord", "water the plants", "Budget sign-off"]) {
         await expect(items.filter({ hasText: title })).toBeVisible();
