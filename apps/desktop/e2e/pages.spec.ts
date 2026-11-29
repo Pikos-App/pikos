@@ -117,6 +117,39 @@ appTest("delete a page and undo @smoke", { tag: ["@TRASH-02:3"] }, async ({ app 
   await expect(pageItem).toBeVisible();
 });
 
+const UNDO_NOTICE_MS = 8000;
+
+appTest(
+  "the undo notice stays while focus is on it and goes once focus leaves",
+  { tag: ["@A11Y-06"] },
+  async ({ app }) => {
+    await quickAdd(app, "page to delete");
+    const pageItem = app.locator("[data-page-list-item]").filter({ hasText: "page to delete" });
+
+    async function deleteAndFocusUndo() {
+      await pageItem.click({ button: "right" });
+      await app.getByRole("menuitem", { name: "Delete" }).click();
+      await expect(pageItem).not.toBeVisible();
+      const undo = app
+        .getByRole("alert", { name: /page to delete/ })
+        .getByRole("button", { name: "Undo" });
+      await undo.focus();
+      return undo;
+    }
+
+    const undo = await deleteAndFocusUndo();
+    await app.waitForTimeout(UNDO_NOTICE_MS + 1000);
+    await expect(undo).toBeVisible();
+    await app.keyboard.press("Enter");
+    await expect(pageItem).toBeVisible();
+
+    const nextUndo = await deleteAndFocusUndo();
+    await nextUndo.blur();
+    await expect(nextUndo).not.toBeVisible({ timeout: UNDO_NOTICE_MS + 2000 });
+    await expect(pageItem).not.toBeVisible();
+  }
+);
+
 appTest("move page to folder via context menu @smoke", { tag: ["@LIST-05:2"] }, async ({ app }) => {
   await createFolder(app, "Work");
 

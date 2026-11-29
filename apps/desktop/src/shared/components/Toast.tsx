@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import type { FocusEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 
 interface ToastAction {
@@ -32,6 +33,7 @@ function SingleToast({
   const [progress, setProgress] = useState(1);
   const stateRef = useRef({
     dismissed: false,
+    focused: false,
     hovering: false,
     raf: null as number | null,
     remaining: duration,
@@ -49,7 +51,8 @@ function SingleToast({
     function tick(now: number) {
       if (s.dismissed) return;
 
-      if (s.hovering) {
+      const isHeld = s.hovering || s.focused;
+      if (isHeld) {
         s.startTime = null;
         s.raf = requestAnimationFrame(tick);
         return;
@@ -76,16 +79,33 @@ function SingleToast({
     };
   }, []);
 
-  function handleMouseEnter() {
+  function hold() {
     const s = stateRef.current;
-    s.hovering = true;
     s.remaining = duration;
     s.startTime = null;
     setProgress(1);
   }
 
+  function handleMouseEnter() {
+    stateRef.current.hovering = true;
+    hold();
+  }
+
   function handleMouseLeave() {
     stateRef.current.hovering = false;
+    stateRef.current.startTime = null;
+  }
+
+  function handleFocus() {
+    stateRef.current.focused = true;
+    hold();
+  }
+
+  function handleBlur(event: FocusEvent<HTMLDivElement>) {
+    const isFocusStayingInside = event.currentTarget.contains(event.relatedTarget);
+    if (isFocusStayingInside) return;
+
+    stateRef.current.focused = false;
     stateRef.current.startTime = null;
   }
 
@@ -106,6 +126,8 @@ function SingleToast({
       className="relative flex w-[calc(20rem*var(--ui-text-scale,1))] items-center gap-3 overflow-hidden rounded-lg border border-border bg-popover px-3 py-2.5 shadow-lg"
       exit={{ opacity: 0, y: 8 }}
       initial={{ opacity: 0, y: 8 }}
+      onBlur={handleBlur}
+      onFocus={handleFocus}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       role={action ? "alert" : "status"}
