@@ -191,7 +191,7 @@ appTest(
         await expect(lead).toBeChecked();
         await app.keyboard.press("Escape");
 
-        await standup.getByRole("checkbox", { name: "Mark done" }).click();
+        await standup.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
         await expect(standup).toHaveCount(0);
         await expect(app.getByText(/read-only/i)).toHaveCount(0);
       }
@@ -400,18 +400,17 @@ appTest(
     await seedSynced(app);
     await openCalendarFolder(app, "Personal");
     const series = rows(app, "Weekly 1:1 (London)");
-    const open = series.filter({ has: app.getByRole("checkbox", { name: "Mark done" }) });
-    const done = series.filter({ has: app.getByRole("checkbox", { name: "Mark not done" }) });
+    const open = series.filter({
+      has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }),
+    });
+    const done = series.filter({ has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }) });
     const today = await dateLabel(open).getAttribute("aria-label");
 
     await appTest.step(
       "SYNC-19 the tick leaves one done clone and the head a week on",
       async () => {
-        await open.getByRole("checkbox", { name: "Mark done" }).click();
-        await expect(dateLabel(open)).toHaveAttribute(
-          "aria-label",
-          `Date: ${await dayLabel(app, 7, "list")}`
-        );
+        await open.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
+        await expect(dateLabel(open)).toHaveText(await dayLabel(app, 7, "list"));
         await expect(app.getByText(/read-only/i)).toHaveCount(0);
         await app.getByRole("button", { exact: true, name: "Completed" }).click();
         await expect(done).toHaveCount(1);
@@ -419,7 +418,7 @@ appTest(
     );
 
     await appTest.step("SYNC-19 unticking the clone puts the head back", async () => {
-      await done.getByRole("checkbox", { name: "Mark not done" }).click();
+      await done.getByRole("checkbox", { name: /^Mark .+ not done$/ }).click();
       await expect(done).toHaveCount(0);
       await expect(dateLabel(open)).toHaveAttribute("aria-label", today!);
     });
@@ -457,18 +456,17 @@ appTest(
     await seedSynced(app);
     await openCalendarFolder(app, "Personal");
     const series = rows(app, "Weekly 1:1 (London)");
-    const open = series.filter({ has: app.getByRole("checkbox", { name: "Mark done" }) });
-    const done = series.filter({ has: app.getByRole("checkbox", { name: "Mark not done" }) });
+    const open = series.filter({
+      has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }),
+    });
+    const done = series.filter({ has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }) });
     const dueIn = async (days: number) =>
-      expect(dateLabel(open)).toHaveAttribute(
-        "aria-label",
-        `Date: ${await dayLabel(app, days, "list")}`
-      );
+      expect(dateLabel(open)).toHaveText(await dayLabel(app, days, "list"));
 
     await appTest.step("SYNC-36 tick this week's and next week's", async () => {
-      await open.getByRole("checkbox", { name: "Mark done" }).click();
+      await open.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
       await dueIn(7);
-      await open.getByRole("checkbox", { name: "Mark done" }).click();
+      await open.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
       await dueIn(14);
     });
 
@@ -726,19 +724,18 @@ appTest(
     await seedSynced(app);
     await openCalendarFolder(app, "Work");
     const series = rows(app, "Release countdown");
-    const head = series.filter({ has: app.getByRole("checkbox", { name: "Mark done" }) });
+    const head = series.filter({
+      has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }),
+    });
 
     await appTest.step("SYNC-26 the head sits on the connect day, nothing earlier", async () => {
-      await expect(dateLabel(head)).toHaveAttribute(
-        "aria-label",
-        `Date: ${await dayLabel(app, -5, "list")}`
-      );
+      await expect(dateLabel(head)).toHaveText(await dayLabel(app, -5, "list"));
     });
 
     await appTest.step(
       "SYNC-26 the tick asks, listing only days since the connect day",
       async () => {
-        await head.getByRole("checkbox", { name: "Mark done" }).click();
+        await head.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
         const headDay = await dayLabel(app, -5, "gap");
         const dialog = app.getByRole("dialog", {
           name: `Mark “Release countdown” done for ${headDay}?`,
@@ -995,7 +992,7 @@ appTest(
         await openCalendarFolder(app, "Work");
         await expect(
           rows(app, "Detached sprint").filter({
-            has: app.getByRole("checkbox", { name: "Mark done" }),
+            has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }),
           })
         ).toHaveCount(1);
       }

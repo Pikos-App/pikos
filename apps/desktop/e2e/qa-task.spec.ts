@@ -67,7 +67,7 @@ appTest(
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await expect(row).toHaveCount(0);
       await completed.click();
-      await expect(row.getByRole("checkbox", { name: "Mark not done" })).toBeVisible();
+      await expect(row.getByRole("checkbox", { name: /^Mark .+ not done$/ })).toBeVisible();
     });
 
     await appTest.step("TASK-01 Mark not done reopens it, and that persists too", async () => {
@@ -77,7 +77,7 @@ appTest(
       await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
-      await expect(row.getByRole("checkbox", { name: "Mark done" })).toBeVisible();
+      await expect(row.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })).toBeVisible();
     });
   }
 );
@@ -88,7 +88,7 @@ appTest(
   async ({ app }) => {
     await quickAdd(app, "Quarterly plan today at 3pm");
     const row = app.locator("[data-page-list-item]").filter({ hasText: "Quarterly plan" });
-    const checkbox = row.getByRole("checkbox", { name: "Mark done" });
+    const checkbox = row.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ });
     const border = () => checkbox.evaluate((el) => getComputedStyle(el).borderColor);
     await row.click();
     const plain = await border();

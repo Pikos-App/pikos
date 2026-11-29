@@ -313,9 +313,7 @@ export default function BenchRunner() {
           const completes: number[] = [];
           for (let i = 0; i < n("completes"); i++) {
             const row = candidates()[pick(Math.min(candidates().length, 12))];
-            const box = row?.querySelector<HTMLElement>(
-              '[role="checkbox"][aria-label="Mark done"]'
-            );
+            const box = row?.querySelector<HTMLElement>('[role="checkbox"][aria-checked="false"]');
             if (!row || !box) break;
             const id = row.dataset["pageId"]!;
             const start = performance.now();

@@ -78,7 +78,7 @@ appTest(
     const list = app.locator("[data-page-list-item]");
     await list
       .filter({ hasText: "done-range-c" })
-      .getByRole("checkbox", { name: /Mark done/i })
+      .getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })
       .click();
     await app.getByRole("button", { exact: true, name: "Completed" }).click();
     const [a, b, c] = ["done-range-a", "done-range-b", "done-range-c"].map((t) =>
@@ -188,7 +188,7 @@ appTest(
     for (const title of titles) {
       const item = list.filter({ hasText: title });
       await expect(item).toBeVisible();
-      await expect(item.getByRole("checkbox", { name: /Mark not done/i })).toBeVisible();
+      await expect(item.getByRole("checkbox", { name: /^Mark .+ not done$/ })).toBeVisible();
     }
   }
 );
@@ -248,7 +248,7 @@ appTest("Cmd+A then Space completes plain pages but advances a recurring one", a
   // Recurring completion advances the head and keeps it open; a plain status flip would corrupt the series.
   const standup = list.filter({ hasText: "standup" });
   await expect(standup).toHaveCount(1);
-  await expect(standup.getByRole("checkbox", { name: /Mark done/i })).toBeVisible();
+  await expect(standup.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })).toBeVisible();
 });
 
 appTest(

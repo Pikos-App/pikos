@@ -63,6 +63,46 @@ function renderItem(page: PageSummary, onRenameStart: () => void, handlers: Item
   );
 }
 
+function row(): HTMLElement {
+  return screen.getByRole("link", { name: /^Weekly 1:1/ });
+}
+
+describe("PageListItem names", () => {
+  afterEach(cleanup);
+
+  it("reads as one page that opens, its name first, then its date", () => {
+    renderItem(makePage({ scheduledStart: "2026-08-10" }), vi.fn());
+
+    expect(row()).toHaveAccessibleName("Weekly 1:1, Aug 10");
+  });
+
+  it("says a done page is done", () => {
+    renderItem(makePage({ status: "done" }), vi.fn());
+
+    expect(row()).toHaveAccessibleName("Weekly 1:1, done");
+  });
+
+  it("names its page on the checkbox, so two rows' boxes differ", () => {
+    renderItem(makePage(), vi.fn());
+
+    expect(screen.getByRole("checkbox")).toHaveAccessibleName("Mark Weekly 1:1 done");
+  });
+
+  it("names its page on a done page's checkbox", () => {
+    renderItem(makePage({ status: "done" }), vi.fn());
+
+    expect(screen.getByRole("checkbox")).toHaveAccessibleName("Mark Weekly 1:1 not done");
+  });
+
+  it("names its page on the date, so two rows on one day differ", () => {
+    renderItem(makePage({ scheduledStart: "2026-08-10" }), vi.fn());
+
+    expect(screen.getByRole("button", { name: /^Date: / })).toHaveAccessibleName(
+      "Date: Aug 10, Weekly 1:1"
+    );
+  });
+});
+
 describe("PageListItem mirror-lock gating", () => {
   // globals: false in vitest config → @testing-library's auto-cleanup never runs.
   afterEach(cleanup);
@@ -71,7 +111,7 @@ describe("PageListItem mirror-lock gating", () => {
     const onRenameStart = vi.fn();
     renderItem(makePage(), onRenameStart);
 
-    fireEvent.doubleClick(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.doubleClick(row());
 
     expect(onRenameStart).toHaveBeenCalledTimes(1);
   });
@@ -80,7 +120,7 @@ describe("PageListItem mirror-lock gating", () => {
     const onRenameStart = vi.fn();
     renderItem(makePage({ scheduleLocked: true, syncState: "active" }), onRenameStart);
 
-    fireEvent.doubleClick(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.doubleClick(row());
 
     expect(onRenameStart).not.toHaveBeenCalled();
   });
@@ -88,7 +128,7 @@ describe("PageListItem mirror-lock gating", () => {
   it("context menu offers Rename for a native page", () => {
     renderItem(makePage(), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
 
     expect(screen.getByText("Rename")).toBeInTheDocument();
   });
@@ -96,7 +136,7 @@ describe("PageListItem mirror-lock gating", () => {
   it("context menu omits Rename for a schedule-locked (synced) page", () => {
     renderItem(makePage({ scheduleLocked: true, syncState: "active" }), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
 
     expect(screen.getByText("Delete")).toBeInTheDocument();
     expect(screen.queryByText("Rename")).not.toBeInTheDocument();
@@ -105,7 +145,7 @@ describe("PageListItem mirror-lock gating", () => {
   it("context menu offers Move to Folder for a native page", () => {
     renderItem(makePage(), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
 
     expect(screen.getByText("Move to folder")).toBeInTheDocument();
   });
@@ -113,7 +153,7 @@ describe("PageListItem mirror-lock gating", () => {
   it("context menu omits Move to Folder for a schedule-locked (synced) page", () => {
     renderItem(makePage({ scheduleLocked: true, syncState: "active" }), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
 
     expect(screen.queryByText("Move to folder")).not.toBeInTheDocument();
   });
@@ -121,7 +161,7 @@ describe("PageListItem mirror-lock gating", () => {
   it("context menu offers No date for a scheduled native page", () => {
     renderItem(makePage({ scheduledStart: "2026-08-10" }), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "When" }));
 
     expect(screen.getByText("No date")).toBeInTheDocument();
@@ -133,7 +173,7 @@ describe("PageListItem mirror-lock gating", () => {
       vi.fn()
     );
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
 
     expect(screen.queryByText("When")).not.toBeInTheDocument();
   });
@@ -141,7 +181,7 @@ describe("PageListItem mirror-lock gating", () => {
   it("context menu keeps Move to Folder on a detached page", () => {
     renderItem(makePage({ scheduleLocked: false, syncState: "detached" }), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
 
     expect(screen.getByText("Move to folder")).toBeInTheDocument();
   });
@@ -175,7 +215,7 @@ describe("PageListItem menu", () => {
   it("lists the commonest edits first and Rename and Delete last, as the phone does", () => {
     renderItem(makePage({ scheduledStart: "2026-08-10" }), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
 
     expect(menuItems()).toEqual([
       "Complete",
@@ -195,7 +235,7 @@ describe("PageListItem menu", () => {
   it("offers Reopen on a done page", () => {
     renderItem(makePage({ status: "done" }), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
 
     expect(screen.getByRole("menuitem", { name: "Reopen" })).toBeInTheDocument();
   });
@@ -203,7 +243,7 @@ describe("PageListItem menu", () => {
   it("keeps a repeating page on its rule's dates and offers to stop it", () => {
     renderItem(makePage({ isRecurring: true, scheduledStart: "2026-08-10" }), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
 
     expect(menuItems()).toEqual([
       "Complete",
@@ -225,7 +265,7 @@ describe("PageListItem menu", () => {
       vi.fn()
     );
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
 
     expect(menuItems()).toEqual(["Complete", "Priority", "Tags…", "Export as Markdown", "Delete"]);
   });
@@ -234,7 +274,7 @@ describe("PageListItem menu", () => {
     const onSendToDay = vi.fn();
     renderItem(makePage(), vi.fn(), { onSendToDay });
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "Tomorrow" }));
 
     expect(onSendToDay).toHaveBeenCalledWith("send-tomorrow");
@@ -243,7 +283,7 @@ describe("PageListItem menu", () => {
   it("drops what names one page and counts the pages when it acts on a selection", () => {
     renderItem(makePage({ scheduledStart: "2026-08-10" }), vi.fn(), { menuActsOn: 3 });
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
 
     expect(menuItems()).toEqual([
       "Complete",
@@ -260,7 +300,7 @@ describe("PageListItem menu", () => {
     const onCompleteSelection = vi.fn();
     renderItem(makePage({ status: "done" }), vi.fn(), { menuActsOn: 3, onCompleteSelection });
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "Complete" }));
 
     expect(onCompleteSelection).toHaveBeenCalledTimes(1);
@@ -269,7 +309,7 @@ describe("PageListItem menu", () => {
   it("opens the day picker beside the row from When › Pick a date…", async () => {
     renderItem(makePage({ scheduledStart: "2026-08-10" }), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "When" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Pick a date…" }));
 
@@ -280,7 +320,7 @@ describe("PageListItem menu", () => {
   it("opens the tag picker beside the row from Tags…", async () => {
     renderItem(makePage(), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "Tags…" }));
 
     expect(await screen.findByPlaceholderText("Add a tag")).toBeInTheDocument();
@@ -289,7 +329,7 @@ describe("PageListItem menu", () => {
   it("opens the repeat picker beside the row from Repeat…", async () => {
     renderItem(makePage({ scheduledStart: "2026-08-10" }), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "Repeat…" }));
 
     expect(await screen.findByRole("button", { name: /^Every week on / })).toBeInTheDocument();
@@ -298,7 +338,7 @@ describe("PageListItem menu", () => {
   it("closes the picker on Escape", async () => {
     renderItem(makePage(), vi.fn());
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "Tags…" }));
     fireEvent.keyDown(await screen.findByPlaceholderText("Add a tag"), { key: "Escape" });
 
@@ -342,7 +382,7 @@ describe("PageListItem menu", () => {
       onDelete,
     });
 
-    fireEvent.contextMenu(screen.getByLabelText("Weekly 1:1"));
+    fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
 
     expect(onDelete).toHaveBeenCalledTimes(1);

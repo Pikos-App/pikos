@@ -373,7 +373,7 @@ appTest(
     await openEditorForPage(app, "draft report");
     await app.keyboard.type("three little words");
     const taxes = app.locator("[data-page-list-item]").filter({ hasText: "file taxes" });
-    await taxes.getByRole("checkbox", { name: "Mark done" }).click();
+    await taxes.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
     await expect(taxes).toHaveCount(0);
     await flushWrites(app);
 

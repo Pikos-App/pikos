@@ -157,7 +157,7 @@ appTest("page-list checkbox completes a recurring page into Completed @smoke", a
   // Today has no missed-day gap, so one click completes immediately (no dialog): the head advances to tomorrow and a done clone is stamped.
   await items
     .first()
-    .getByRole("checkbox", { name: /Mark done/i })
+    .getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })
     .click();
 
   // The head left Today's main list; the only remaining standup is the done clone, reachable once Completed is expanded.
@@ -169,7 +169,7 @@ appTest("page-list checkbox completes a recurring page into Completed @smoke", a
   // the clone remains.
   await app.waitForTimeout(1000);
   await expect(items).toHaveCount(1);
-  await expect(items.first().getByRole("checkbox", { name: /Mark not done/i })).toBeVisible();
+  await expect(items.first().getByRole("checkbox", { name: /^Mark .+ not done$/ })).toBeVisible();
 });
 
 // Unchecking a recurring series' done clone must rewind the occurrence onto the head (delete the clone,
@@ -195,23 +195,23 @@ appTest(
     await expect(items).toHaveCount(1);
     await items
       .first()
-      .getByRole("checkbox", { name: /Mark done/i })
+      .getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })
       .click();
 
     await app.getByRole("button", { exact: true, name: "Completed" }).click();
     // Past the quick-add denorm debounce, so a re-introduced head-revert race would
     // surface here rather than passing by luck (see the completion test above).
     await app.waitForTimeout(1000);
-    const clone = items.filter({ has: app.getByRole("checkbox", { name: /Mark not done/i }) });
+    const clone = items.filter({ has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }) });
     await expect(clone).toHaveCount(1);
 
     // The occurrence rewinds onto the head (back in Today, open) and the clone is gone.
-    await clone.getByRole("checkbox", { name: /Mark not done/i }).click();
+    await clone.getByRole("checkbox", { name: /^Mark .+ not done$/ }).click();
     await expect(
-      items.filter({ has: app.getByRole("checkbox", { name: /Mark not done/i }) })
+      items.filter({ has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }) })
     ).toHaveCount(0);
     await expect(
-      items.filter({ has: app.getByRole("checkbox", { name: /Mark done/i }) })
+      items.filter({ has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }) })
     ).toHaveCount(1);
   }
 );
@@ -442,7 +442,7 @@ appTest(
     const items = await seedOverdueDailyRecurring(page);
     await items
       .first()
-      .getByRole("checkbox", { name: /Mark done/i })
+      .getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })
       .click();
 
     await expect(page.getByText(/3 days before today are still open/)).toBeVisible();
@@ -459,7 +459,7 @@ appTest(
 
     await page.getByRole("button", { exact: true, name: "Completed" }).click();
     await expect(
-      items.filter({ has: page.getByRole("checkbox", { name: /Mark not done/i }) })
+      items.filter({ has: page.getByRole("checkbox", { name: /^Mark .+ not done$/ }) })
     ).toHaveCount(1);
   }
 );
@@ -470,7 +470,7 @@ appTest(
     const items = await seedOverdueDailyRecurring(page);
     await items
       .first()
-      .getByRole("checkbox", { name: /Mark done/i })
+      .getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })
       .click();
 
     await expect(page.getByText(/3 days before today are still open/)).toBeVisible();
@@ -480,10 +480,10 @@ appTest(
     // Mon, Tue and Wed each land as their own done page; the head moves to today.
     await page.getByRole("button", { exact: true, name: "Completed" }).click();
     await expect(
-      items.filter({ has: page.getByRole("checkbox", { name: /Mark not done/i }) })
+      items.filter({ has: page.getByRole("checkbox", { name: /^Mark .+ not done$/ }) })
     ).toHaveCount(3);
     await expect(
-      items.filter({ has: page.getByRole("checkbox", { name: /Mark done/i }) })
+      items.filter({ has: page.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }) })
     ).toHaveCount(1);
   }
 );
@@ -520,7 +520,7 @@ async function expectNothingCompleted(
 ) {
   await page.getByRole("button", { exact: true, name: "Completed" }).click();
   await expect(
-    items.filter({ has: page.getByRole("checkbox", { name: /Mark not done/i }) })
+    items.filter({ has: page.getByRole("checkbox", { name: /^Mark .+ not done$/ }) })
   ).toHaveCount(0);
 }
 

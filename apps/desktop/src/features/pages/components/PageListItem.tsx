@@ -88,6 +88,7 @@ export function PageListItem({
 }: PageListItemProps) {
   const prefetch = usePrefetchOnHover(page.id);
   const { attributes, isDragging, listeners, setNodeRef, transform } = useSortable({
+    attributes: { role: "link" },
     data: { type: "page" },
     disabled: isRenaming,
     id: page.id,
@@ -104,14 +105,17 @@ export function PageListItem({
   const folder = showsFolder ? folders.find((f) => f.id === page.folderId) : undefined;
 
   const now = useNow();
+  const title = page.title || "Untitled";
+  const isCompleted = isDone(page);
+  const date = page.scheduledStart ? rowDate(page, now) : undefined;
+  const rowName = [title, date?.label, isCompleted ? "done" : undefined].filter(Boolean).join(", ");
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- @dnd-kit/sortable injects role="button" + tabIndex via {...attributes}; ESLint can't see through the spread. Proper listbox/option pattern deferred to the post-launch a11y backlog. */}
         <div
           aria-current={isActive ? "true" : undefined}
-          aria-label={page.title || "Untitled"}
+          aria-label={rowName}
           data-active={isActive ? "true" : undefined}
           data-page-id={page.id}
           data-page-list-item
@@ -126,6 +130,12 @@ export function PageListItem({
           {...attributes}
           {...listeners}
           {...prefetch}
+          // A link, over dnd-kit's button or a listbox option: those roles make their children
+          // presentational, which hides the checkbox and date and trips axe's nested-interactive.
+          // No keyboard sensor is wired, so dnd-kit's "sortable" role and pick-up instructions would
+          // describe a drag the keyboard can't do.
+          aria-describedby={undefined}
+          aria-roledescription={undefined}
           className={cn(
             "flex cursor-pointer items-start border-b border-l-2 border-border px-3 transition-[background-color] duration-[120ms] ease-out outline-none select-none",
             density === "compact"
@@ -161,10 +171,7 @@ export function PageListItem({
               });
             }
           }}
-          // Strip dnd-kit's injected role="button": the row holds nested interactive children, so it trips
-          // axe's nested-interactive. It stays keyboard-reachable via tabIndex and aria-label, and the
-          // parent's onKeyDown handles Enter/Space.
-          role={undefined}
+          role="link"
           tabIndex={isActive ? 0 : -1}
         >
           {/* Border color encodes priority when not done. Centred on the title's line, not the row's top
@@ -173,8 +180,9 @@ export function PageListItem({
           <span className="type-body flex h-[1em] shrink-0 items-center leading-none">
             <TaskCheckbox
               borderColor={isOpen(page) ? PRIORITY_CHECKBOX_COLORS[page.priority] : undefined}
-              checked={isDone(page)}
+              checked={isCompleted}
               onChange={() => onToggleStatus()}
+              pageTitle={title}
             />
           </span>
 
@@ -187,7 +195,7 @@ export function PageListItem({
                     isRenaming
                       ? "cursor-text overflow-hidden whitespace-nowrap caret-foreground"
                       : "truncate",
-                    isDone(page) && !isRenaming && "text-subtle"
+                    isCompleted && !isRenaming && "text-subtle"
                   )}
                   contentEditable={isRenaming}
                   key={isRenaming ? "editing" : "display"}
@@ -227,7 +235,7 @@ export function PageListItem({
                   role={isRenaming ? "textbox" : undefined}
                   suppressContentEditableWarning
                 >
-                  {page.title || "Untitled"}
+                  {title}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -235,31 +243,11 @@ export function PageListItem({
                   <Repeat2 aria-label="Repeats" className="h-3 w-3 text-subtle" role="img" />
                 )}
                 <SyncSourceIcon className="h-3 w-3" syncState={page.syncState} />
-                {page.scheduledStart &&
+                {date &&
                   (() => {
-                    const isCompleted = isDone(page);
-                    // A synced event's stored time is its source calendar's, so the row reads the viewer's:
-                    // otherwise a London 5pm meeting reads as upcoming long after it happened here.
-                    const start = viewerStart(page)!;
-                    const end = viewerEnd(page);
-                    // A multi-day all-day span shows the explicit range; timed events and a missing or equal end use the single date.
-                    const isAllDaySpan =
-                      isAllDayIso(start) &&
-                      typeof end === "string" &&
-                      isAllDayIso(end) &&
-                      end > start;
-                    const { isPast, label, tooltip } = isAllDaySpan
-                      ? (() => {
-                          const d = formatPageDate(start, now);
-                          return {
-                            isPast: d.isPast,
-                            label: formatDateRange(start, end),
-                            tooltip: `${d.tooltip} – ${formatLongDate(parseLocalISO(end))}`,
-                          };
-                        })()
-                      : formatPageDate(start, now);
+                    const { isPast, label, start, tooltip } = date;
                     const dueSoon = !isCompleted && !isPast && isDueSoon(start, now);
-                    const title = page.scheduleLocked
+                    const hoverText = page.scheduleLocked
                       ? `${tooltip} · Its calendar sets this date`
                       : tooltip;
 
@@ -267,7 +255,7 @@ export function PageListItem({
                       <button
                         aria-disabled={canPickDate ? undefined : true}
                         aria-haspopup={canPickDate ? "dialog" : undefined}
-                        aria-label={`Date: ${label}`}
+                        aria-label={`Date: ${label}, ${title}`}
                         className={cn(
                           "type-ui-sm shrink-0",
                           canPickDate ? "cursor-pointer hover:opacity-80" : "cursor-default",
@@ -282,7 +270,7 @@ export function PageListItem({
                           if (canPickDate) rowPicker.show("pick-date", e.currentTarget);
                         }}
                         tabIndex={-1}
-                        title={title}
+                        title={hoverText}
                         type="button"
                       >
                         {label}
@@ -332,4 +320,24 @@ export function PageListItem({
       )}
     </ContextMenu>
   );
+}
+
+/** The row's date as the viewer reads it. A synced event's stored time is its source calendar's,
+ *  so a London 5pm meeting would otherwise read as upcoming long after it happened here. */
+function rowDate(page: PageSummary, now: Date) {
+  const start = viewerStart(page)!;
+  const end = viewerEnd(page);
+  // A multi-day all-day span shows the explicit range; timed events and a missing or equal end use the single date.
+  const isAllDaySpan =
+    isAllDayIso(start) && typeof end === "string" && isAllDayIso(end) && end > start;
+  const single = formatPageDate(start, now);
+
+  if (!isAllDaySpan) return { ...single, start };
+
+  return {
+    isPast: single.isPast,
+    label: formatDateRange(start, end),
+    start,
+    tooltip: `${single.tooltip} – ${formatLongDate(parseLocalISO(end))}`,
+  };
 }

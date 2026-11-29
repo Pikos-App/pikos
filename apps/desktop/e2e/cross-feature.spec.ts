@@ -27,7 +27,7 @@ appTest(
 
     // The active list scopes before the Completed accordion expands, so a "Mark done" checkbox outside Completed must belong to the open page.
     const release = list.filter({ hasText: "ship release notes" });
-    await release.getByRole("checkbox", { name: "Mark done" }).click();
+    await release.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
 
     await expect(release).not.toBeVisible();
 

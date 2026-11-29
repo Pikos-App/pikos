@@ -28,6 +28,9 @@ interface TaskCheckboxProps {
    *  tracks the type until it runs out of room. */
   maxPx?: number | undefined;
   className?: string | undefined;
+  /** Names the page in the button's label, so Voice Control and VoiceOver can tell one row's box
+   *  from the next. A span has no label: its interactive parent names the page. */
+  pageTitle?: string;
 }
 
 export function TaskCheckbox({
@@ -37,15 +40,19 @@ export function TaskCheckbox({
   className,
   maxPx,
   onChange,
+  pageTitle,
   size = "md",
 }: TaskCheckboxProps) {
   // Rendered as a `<span>` the box is nested in an interactive parent (a calendar block <button>),
   // and role="checkbox" there trips axe-core's nested-interactive rule.
   const isSpan = Tag === "span";
+  const named = pageTitle ? `${pageTitle} ` : "";
+  const label = checked ? `Mark ${named}not done` : `Mark ${named}done`;
+
   return (
     <Tag
       aria-checked={isSpan ? undefined : checked}
-      aria-label={isSpan ? undefined : checked ? "Mark not done" : "Mark done"}
+      aria-label={isSpan ? undefined : label}
       className={cn(
         "task-checkbox flex shrink-0 items-center justify-center rounded-sm border-[1.5px] [transition:background-color_var(--transition-fast),border-color_var(--transition-fast)]",
         SIZE_CLASS[size],

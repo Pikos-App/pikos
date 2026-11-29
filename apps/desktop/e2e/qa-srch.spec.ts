@@ -219,7 +219,7 @@ appTest(
       await app.getByRole("menuitem", { name: "Tomorrow" }).click();
       await expect(paletteOf(app)).not.toBeVisible();
       await app.getByRole("button", { name: /^Upcoming/ }).click();
-      await expect(app.getByLabel("glaze order", { exact: true })).toBeVisible();
+      await expect(app.getByRole("link", { name: /^glaze order,/ })).toBeVisible();
     });
 
     await appTest.step("SRCH-08 Pick a date… moves the page to the day picked", async () => {
@@ -233,7 +233,7 @@ appTest(
         .click();
       await expect(paletteOf(app)).not.toBeVisible();
       await app.getByRole("button", { name: /^Today/ }).click();
-      await expect(app.getByLabel("glaze order", { exact: true })).toBeVisible();
+      await expect(app.getByRole("link", { name: /^glaze order,/ })).toBeVisible();
     });
 
     await appTest.step("SRCH-08 Move to folder files the page there", async () => {
@@ -242,7 +242,7 @@ appTest(
       await app.getByRole("menuitem", { name: "Move to folder" }).click();
       await app.getByRole("menuitem", { name: "Kilns" }).click();
       await app.getByRole("button", { name: /^Kilns/ }).click();
-      await expect(app.getByLabel("glaze order", { exact: true })).toBeVisible();
+      await expect(app.getByRole("link", { name: /^glaze order,/ })).toBeVisible();
     });
   }
 );

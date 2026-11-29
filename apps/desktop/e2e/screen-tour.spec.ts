@@ -151,7 +151,9 @@ async function openView(page: Page, name: RegExp | string): Promise<void> {
 }
 
 function row(page: Page, title: string): Locator {
-  return page.locator(`[data-page-list-item][aria-label=${JSON.stringify(title)}]`);
+  return page
+    .locator("[data-page-list-item]")
+    .filter({ has: page.getByText(title, { exact: true }) });
 }
 
 async function rightClick(locator: Locator): Promise<void> {
@@ -469,7 +471,7 @@ test("3 Calendar @tour", async ({ page }) => {
     await t.capture(16, "Missed repeat: ticking a page with days behind it", async () => {
       await t.launch(CALENDAR);
       await row(page, "Water the plants")
-        .getByRole("checkbox", { name: /Mark done/ })
+        .getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })
         .click();
       await expect(page.getByText(/days before today are still open/)).toBeVisible();
     });

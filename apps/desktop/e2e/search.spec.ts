@@ -144,7 +144,7 @@ appTest("Cmd+K is:done surfaces completed pages without the toggle", async ({ ap
   await quickAdd(app, "wallet active");
 
   const pageItem = app.locator("[data-page-list-item]").filter({ hasText: "wallet archived" });
-  await pageItem.getByRole("checkbox", { name: "Mark done" }).click();
+  await pageItem.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
   await expect(pageItem).not.toBeVisible();
 
   await app.keyboard.press(mod("Mod+k"));

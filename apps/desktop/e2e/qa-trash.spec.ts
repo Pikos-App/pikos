@@ -172,7 +172,7 @@ appTest(
     const untouched = async () => {
       await expect(listRow(app, "keep me")).toHaveCount(1);
       await expect(
-        listRow(app, "keep me").getByRole("checkbox", { name: "Mark done" })
+        listRow(app, "keep me").getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })
       ).toBeVisible();
     };
     async function pressAll() {
@@ -220,7 +220,7 @@ appTest(
       await app.keyboard.press("Escape");
       await expect(listRow(app, "stretch")).toHaveCount(1);
       await expect(
-        listRow(app, "stretch").getByRole("checkbox", { name: "Mark done" })
+        listRow(app, "stretch").getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ })
       ).toBeVisible();
       await untouched();
     });

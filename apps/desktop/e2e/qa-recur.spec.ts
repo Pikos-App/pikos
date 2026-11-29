@@ -112,7 +112,7 @@ appTest(
       await clickBlockCheckbox(head, "review");
       await app.getByRole("button", { exact: true, name: "Completed" }).click();
       await expect(
-        listRows(app, "review").getByRole("checkbox", { name: "Mark not done" })
+        listRows(app, "review").getByRole("checkbox", { name: /^Mark .+ not done$/ })
       ).toBeVisible();
     });
   }
@@ -124,7 +124,7 @@ appTest(
   async ({ app }) => {
     await quickAdd(app, "water plants every day");
     const head = listRows(app, "water plants").filter({
-      has: app.getByRole("checkbox", { name: "Mark done" }),
+      has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }),
     });
     await openInEditor(app, head);
     const tomorrow = await pickerDay(app, 1);
@@ -150,7 +150,7 @@ appTest(
       await app.getByRole("button", { exact: true, name: "Completed" }).click();
       await expect(
         listRows(app, "water plants").filter({
-          has: app.getByRole("checkbox", { name: "Mark not done" }),
+          has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }),
         })
       ).toHaveCount(2);
     });
@@ -164,7 +164,7 @@ appTest(
     await quickAdd(app, "stretch every day");
     await app.getByRole("button", { name: /^Inbox/ }).click();
     const head = listRows(app, "stretch").filter({
-      has: app.getByRole("checkbox", { name: "Mark done" }),
+      has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }),
     });
 
     await appTest.step("RECUR-02 the head's row carries the repeat mark", async () => {
@@ -174,13 +174,13 @@ appTest(
     await appTest.step("RECUR-02 ticking the row advances it and leaves a done clone", async () => {
       const dateLabel = head.getByRole("button", { name: /^Date/ });
       const before = await dateLabel.getAttribute("aria-label");
-      await head.getByRole("checkbox", { name: "Mark done" }).click();
+      await head.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
       await expect(app.getByRole("alertdialog")).toHaveCount(0);
       await expect(dateLabel).not.toHaveAccessibleName(before ?? "");
       await app.getByRole("button", { exact: true, name: "Completed" }).click();
       await expect(
         listRows(app, "stretch").filter({
-          has: app.getByRole("checkbox", { name: "Mark not done" }),
+          has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }),
         })
       ).toHaveCount(1);
     });
@@ -441,8 +441,10 @@ appTest(
     await app.getByRole("button", { name: "Mark done" }).click();
     await expect(app.getByRole("button", { name: "Scheduled: Tomorrow" })).toBeVisible();
     const completed = app.getByRole("button", { exact: true, name: "Completed" });
-    const clone = rows.filter({ has: app.getByRole("checkbox", { name: "Mark not done" }) });
-    const head = rows.filter({ has: app.getByRole("checkbox", { name: "Mark done" }) });
+    const clone = rows.filter({ has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }) });
+    const head = rows.filter({
+      has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }),
+    });
 
     await appTest.step("RECUR-08 deleting the head takes the series off the calendar", async () => {
       await head.click({ button: "right" });
@@ -483,9 +485,9 @@ appTest(
 
     await appTest.step("RECUR-09 Today shows the head, then its clone once done", async () => {
       await expect(rows).toHaveCount(1);
-      await rows.getByRole("checkbox", { name: "Mark done" }).click();
+      await rows.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }).click();
       await app.getByRole("button", { exact: true, name: "Completed" }).click();
-      await expect(rows.getByRole("checkbox", { name: "Mark not done" })).toBeVisible();
+      await expect(rows.getByRole("checkbox", { name: /^Mark .+ not done$/ })).toBeVisible();
     });
 
     await appTest.step("RECUR-09 search lists both, under the same title", async () => {
@@ -698,7 +700,7 @@ appTest(
       await app.getByRole("button", { name: "Mark done" }).click();
       await app.getByRole("button", { exact: true, name: "Completed" }).click();
       const clone = listRows(app, "conference").filter({
-        has: app.getByRole("checkbox", { name: "Mark not done" }),
+        has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }),
       });
       await clone.click();
       await expect(app.getByRole("button", { name: /^Scheduled: .* – / })).toBeVisible();
@@ -723,7 +725,9 @@ appTest(
   { tag: ["@RECUR-03"] },
   async ({ app }) => {
     const doneRows = (title: string) =>
-      listRows(app, title).filter({ has: app.getByRole("checkbox", { name: "Mark not done" }) });
+      listRows(app, title).filter({
+        has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }),
+      });
 
     await appTest.step(
       "RECUR-03 Just this one completes one day and leaves the rest open",
@@ -958,8 +962,10 @@ appTest(
     appTest.skip(storage !== "bridge", "RECUR-10 seeds the writer directly and reloads");
     await quickAdd(app, "water plants every day");
     const rows = listRows(app, "water plants");
-    const open = rows.filter({ has: app.getByRole("checkbox", { name: "Mark done" }) });
-    const done = rows.filter({ has: app.getByRole("checkbox", { name: "Mark not done" }) });
+    const open = rows.filter({
+      has: app.getByRole("checkbox", { name: /^Mark .+(?<! not) done$/ }),
+    });
+    const done = rows.filter({ has: app.getByRole("checkbox", { name: /^Mark .+ not done$/ }) });
     const completed = app.getByRole("button", { exact: true, name: "Completed" });
     await openInEditor(app, open);
     const headId = (await open.getAttribute("data-page-id")) ?? "";
@@ -970,7 +976,7 @@ appTest(
         await app.getByRole("button", { name: "Mark done" }).click();
         await expect(app.getByRole("button", { name: "Scheduled: Tomorrow" })).toBeVisible();
         await completed.click();
-        await done.getByRole("checkbox", { name: "Mark not done" }).click();
+        await done.getByRole("checkbox", { name: /^Mark .+ not done$/ }).click();
         await expect(done).toHaveCount(0);
         await open.click();
         await expect(app.getByRole("button", { name: "Scheduled: Today" })).toBeVisible();
@@ -1003,7 +1009,7 @@ appTest(
       await completed.click();
       await expect(done).toHaveCount(1);
 
-      await done.getByRole("checkbox", { name: "Mark not done" }).click();
+      await done.getByRole("checkbox", { name: /^Mark .+ not done$/ }).click();
       // Reopened as a page of its own, and the series keeps today excluded.
       await expect(done).toHaveCount(0);
       await expect(open).toHaveCount(2);
