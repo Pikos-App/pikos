@@ -13,7 +13,7 @@ import {
 } from "@pikos/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 
 import { useScrollAnchor } from "@/features/layout/hooks/useScrollAnchor";
@@ -23,6 +23,7 @@ import { type Step, useStepPage } from "@/features/pages/hooks/useStepPage";
 import { cn } from "@/lib/utils";
 import { FolderChip } from "@/shared/components/FolderChip";
 import { InsertionLine } from "@/shared/components/InsertionLine";
+import { ViewTitle } from "@/shared/components/ViewTitle";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
@@ -50,6 +51,11 @@ const PRELOAD_ROWS = 30;
 function placeholderHeight(density: string): number {
   if (density === "compact") return 44;
   return density === "spacious" ? 76 : 68;
+}
+
+/** "Tuesday, September 15". */
+function todaySubtitle(now: Date): string {
+  return now.toLocaleDateString(undefined, { day: "numeric", month: "long", weekday: "long" });
 }
 
 interface PageListPanelProps {
@@ -187,6 +193,19 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     if (isEmptyView) void onExpandCompleted();
   }, [isEmptyView, activeViewId]);
 
+  /** The view title scrolls with the rows above them, so the rows start this far down the list. */
+  const titleRef = useRef<HTMLDivElement>(null);
+  const [titleHeight, setTitleHeight] = useState(0);
+  useLayoutEffect(() => {
+    const title = titleRef.current;
+    if (!title) return;
+
+    const observer = new ResizeObserver(() => setTitleHeight(title.offsetHeight));
+    observer.observe(title);
+    setTitleHeight(title.offsetHeight);
+    return () => observer.disconnect();
+  }, []);
+
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual + React Compiler known issue
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -216,6 +235,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     getItemKey: (index) => rows[index]?.key ?? String(index),
     getScrollElement: () => listRef.current,
     overscan: 15,
+    scrollMargin: titleHeight,
   });
 
   // A cached list loads what scrolls into view, and a little past it, section by section.
@@ -225,6 +245,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const scrollTop = virtualizer.scrollOffset ?? 0;
   // Coarse, so scrolling inside one tail block re-checks every few rows rather than every pixel.
   const scrolledRows = Math.floor(scrollTop / placeholderHeight(density));
+  const isTitleScrolledAway = titleHeight > 0 && scrollTop >= titleHeight;
   useEffect(() => {
     if (!cached) return;
     const spans = new Map<string, { first: number; last: number }>();
@@ -802,6 +823,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       <PageListHeader
         activeViewId={activeViewId}
         folders={folders}
+        isTitleScrolledAway={isTitleScrolledAway}
         onOpenDialog={setOpenDialog}
         openSortMenu={openSortMenu}
         setOpenSortMenu={setOpenSortMenu}
@@ -832,6 +854,12 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         role="group"
         tabIndex={0}
       >
+        <div ref={titleRef}>
+          <ViewTitle
+            subtitle={isTodayView ? todaySubtitle(now) : undefined}
+            title={viewName(activeViewId, folders)}
+          />
+        </div>
         <SortableContext items={pageIds} strategy={() => null}>
           <div
             style={{
@@ -852,7 +880,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
                     left: 0,
                     position: "absolute",
                     top: 0,
-                    transform: `translateY(${virtualItem.start}px)`,
+                    transform: `translateY(${virtualItem.start - titleHeight}px)`,
                     width: "100%",
                   }}
                 >

@@ -366,6 +366,81 @@ for (const scale of [1, 2]) {
 }
 
 appTest(
+  "each list opens with its view title, Today's dated, and the header names the view once it scrolls away",
+  { tag: ["@LIST-25:2"] },
+  async ({ app }) => {
+    await app.setViewportSize({ height: 600, width: 1440 });
+    await seedSynced(app);
+    await createFolder(app, "Errands");
+    const sidebar = app.getByRole("group", { name: "Views and folders" });
+    const title = (name: string) => app.getByRole("heading", { exact: true, level: 1, name });
+    const header = app.getByRole("toolbar", { name: "Page actions" }).locator("..");
+
+    await appTest.step("LIST-25 Today's title has the date under it", async () => {
+      await app.getByRole("button", { name: /^Today/ }).click();
+      await expect(title("Today")).toBeVisible();
+      const longDate = await app.evaluate(() =>
+        new Date().toLocaleDateString(undefined, {
+          day: "numeric",
+          month: "long",
+          weekday: "long",
+        })
+      );
+      await expect(app.getByText(longDate, { exact: true })).toBeVisible();
+    });
+
+    await appTest.step("LIST-25 Inbox, a folder, a calendar and Trash open titled", async () => {
+      await app.getByRole("button", { name: /^Inbox/ }).click();
+      await expect(title("Inbox")).toBeVisible();
+      await expect(header).not.toContainText("Inbox");
+      await sidebar.getByRole("button", { exact: true, name: "Errands" }).click();
+      await expect(title("Errands")).toBeVisible();
+      await sidebar
+        .locator('[aria-label="Personal"]:not([aria-roledescription="sortable"])')
+        .click();
+      await expect(title("Personal")).toBeVisible();
+      await app.locator("#nav-trash").click();
+      await expect(title("Trash")).toBeVisible();
+    });
+
+    await appTest.step("LIST-25 a scrolled list names its view in the header", async () => {
+      await app.getByRole("button", { name: /^Inbox/ }).click();
+      for (let n = 1; n <= 12; n++) await quickAdd(app, `inbox page ${n}`);
+      const list = app.getByRole("group", { exact: true, name: "Inbox" });
+      await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+      await expect(title("Inbox")).not.toBeInViewport();
+      await expect(header).toContainText("Inbox");
+      await list.evaluate((el) => el.scrollTo({ top: 0 }));
+      await expect(header).not.toContainText("Inbox");
+    });
+  }
+);
+
+appTest(
+  "at 200% interface text a list's title and its header's actions both fit",
+  { tag: ["@LIST-25:2"] },
+  async ({ app }) => {
+    // Wide enough that 200% text keeps the list beside the page rather than folding it away.
+    await app.setViewportSize({ height: 900, width: 2000 });
+    await app.evaluate(() => localStorage.setItem("pikos:interfaceTextScale", "2"));
+    await app.reload();
+    const list = app.getByRole("group", { exact: true, name: "Inbox" });
+    const listBox = await list.boundingBox();
+    const titleBox = await app
+      .getByRole("heading", { exact: true, level: 1, name: "Inbox" })
+      .boundingBox();
+    if (!listBox || !titleBox) throw new Error("the list or its title has no box");
+
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(listBox.x + listBox.width);
+    for (const name of ["Search", "New page"]) {
+      await expect(
+        app.getByRole("toolbar", { name: "Page actions" }).getByRole("button", { name })
+      ).toBeInViewport({ ratio: 1 });
+    }
+  }
+);
+
+appTest(
   "folders are created, renamed, recolored, reordered, deleted and jumped to by position",
   { tag: ["@LIST-06"] },
   async ({ app }) => {

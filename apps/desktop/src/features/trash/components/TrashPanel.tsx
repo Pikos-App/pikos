@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/shared/components/EmptyState";
+import { ViewTitle } from "@/shared/components/ViewTitle";
 import { useNow } from "@/shared/hooks/useNow";
 
 import { TRASH_RETENTION_DAYS } from "../constants";
@@ -105,14 +106,13 @@ export function TrashPanel({
       className="relative flex h-full shrink-0 flex-col border-r border-border-hairline bg-surface-content"
       style={{ width }}
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
-        <div className="min-w-0">
-          <h2 className="type-ui truncate font-semibold text-foreground">Trash</h2>
-          <p className="type-ui-sm text-subtle">
-            Pages are removed permanently after {TRASH_RETENTION_DAYS} days.
-          </p>
-        </div>
+      <div className="flex shrink-0 items-start justify-between gap-2 pt-2 pr-3">
+        <ViewTitle
+          subtitle={`Pages are removed permanently after ${TRASH_RETENTION_DAYS} days.`}
+          title="Trash"
+        />
         <Button
+          className="mt-1.5"
           disabled={entries.length === 0 || busy}
           onClick={() => setEmptyOpen(true)}
           size="xs"

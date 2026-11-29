@@ -735,6 +735,13 @@ button,
     line-height: 1.2;
     letter-spacing: var(--tracking-tight);
   }
+  .type-title {
+    font-family: var(--font-display);
+    font-size: calc(22px * var(--ui-text-scale, 1));
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+  }
   .type-heading-lg {
     font-size: calc(18px * var(--ui-text-scale, 1));
     font-weight: 500;

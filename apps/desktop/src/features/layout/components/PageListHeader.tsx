@@ -37,6 +37,8 @@ import { SidebarToggleButton } from "./SidebarToggleButton";
 interface PageListHeaderProps {
   activeViewId: string;
   folders: Folder[];
+  /** The list's view title has scrolled out of sight, so the header names the view instead. */
+  isTitleScrolledAway: boolean;
   sidebarHidden: boolean;
   sortMode: SortMode;
   setSortMode: (viewId: string, mode: SortMode) => void;
@@ -66,6 +68,7 @@ function viewName(activeViewId: string, folders: Folder[]): string {
 export function PageListHeader({
   activeViewId,
   folders,
+  isTitleScrolledAway,
   onOpenDialog,
   openSortMenu,
   setOpenSortMenu,
@@ -94,12 +97,14 @@ export function PageListHeader({
         {sidebarHidden ? (
           <FolderSwitcher />
         ) : (
-          <span
-            className="type-ui min-w-0 truncate text-foreground"
-            data-tauri-drag-region={windowButtonsOverlay || undefined}
-          >
-            {viewName(activeViewId, folders)}
-          </span>
+          isTitleScrolledAway && (
+            <span
+              className="type-ui min-w-0 truncate font-semibold text-foreground"
+              data-tauri-drag-region={windowButtonsOverlay || undefined}
+            >
+              {viewName(activeViewId, folders)}
+            </span>
+          )
         )}
       </div>
       <IconToolbar aria-label="Page actions" className="flex items-center gap-0.5">
