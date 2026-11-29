@@ -313,13 +313,19 @@ appTest(
       "Clear the selection, leave the editor, or go to the calendar": async () => {
         await run("Clear the selection, leave the editor, or go to the calendar");
         await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
-        await run("Toggle calendar / editor");
+        await run("Hide calendar");
         await expect(editor).toBeVisible();
       },
       "Close page": async () => {
         await run("Close page");
         await expect(title).toHaveCount(0);
         await openAlpha();
+      },
+      "Complete or reopen": async () => {
+        await run("Complete or reopen");
+        await expect(app.getByRole("button", { name: "Mark not done" })).toBeVisible();
+        await run("Complete or reopen");
+        await expect(app.getByRole("button", { name: "Mark done" })).toBeVisible();
       },
       "Decrease text size": async () => {
         await run("Increase text size");
@@ -347,6 +353,12 @@ appTest(
         await run("Forward to the next page");
         await expect(title).not.toHaveText(before ?? "");
         await run("Back to the previous page");
+      },
+      "Hide sidebar": async () => {
+        await run("Hide sidebar");
+        await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+        await run("Show sidebar");
+        await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
       },
       "Increase text size": async () => {
         await run("Increase text size");
@@ -408,27 +420,15 @@ appTest(
         const { after, before } = await calendarHoursAfter("Shorter calendar hours");
         expect(after).toBeLessThan(before);
       },
+      "Show calendar": async () => {
+        await run("Show calendar");
+        await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
+        await run("Hide calendar");
+        await expect(editor).toBeVisible();
+      },
       "Taller calendar hours": async () => {
         const { after, before } = await calendarHoursAfter("Taller calendar hours");
         expect(after).toBeGreaterThan(before);
-      },
-      "Toggle calendar / editor": async () => {
-        await run("Toggle calendar / editor");
-        await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
-        await run("Toggle calendar / editor");
-        await expect(editor).toBeVisible();
-      },
-      "Toggle completion": async () => {
-        await run("Toggle completion");
-        await expect(app.getByRole("button", { name: "Mark not done" })).toBeVisible();
-        await run("Toggle completion");
-        await expect(app.getByRole("button", { name: "Mark done" })).toBeVisible();
-      },
-      "Toggle sidebar": async () => {
-        await run("Toggle sidebar");
-        await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
-        await run("Toggle sidebar");
-        await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
       },
       // Runs after "Delete page", which leaves it something to undo; listed only then (SRCH-07).
       "Undo delete": async () => {

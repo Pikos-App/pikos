@@ -9,7 +9,8 @@ export type ScreenMenuId =
   | "page_move_to_folder"
   | "page_rename"
   | "page_today"
-  | "page_tomorrow";
+  | "page_tomorrow"
+  | "toggle_sidebar";
 
 const log = createLogger("screenMenu");
 
@@ -44,4 +45,5 @@ const SCREEN_MENU_IDS = new Set<string>([
   "page_rename",
   "page_today",
   "page_tomorrow",
+  "toggle_sidebar",
 ] satisfies ScreenMenuId[]);

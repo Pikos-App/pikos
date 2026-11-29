@@ -93,4 +93,12 @@ export interface PlatformAdapter {
   /** Dims or restores the menu bar's items that act on the open or selected pages in the list.
    *  No-op where there is no menu bar. */
   setPageListMenuEnabled(enabled: boolean): Promise<void>;
+  /** Names the menu bar's sidebar and calendar items for what they will do now. No-op where there
+   *  is no menu bar. */
+  setViewMenuTitles(panes: ViewMenuPanes): Promise<void>;
+}
+
+export interface ViewMenuPanes {
+  sidebarShown: boolean;
+  calendarShown: boolean;
 }

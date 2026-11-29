@@ -152,11 +152,11 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .id("go_to_today")
         .build(handle)?;
 
-    let toggle_sidebar = MenuItemBuilder::new("Toggle Sidebar")
+    let toggle_sidebar = MenuItemBuilder::new("Hide Sidebar")
         .id("toggle_sidebar")
         .accelerator("CmdOrCtrl+\\")
         .build(handle)?;
-    let toggle_calendar = MenuItemBuilder::new("Toggle Calendar")
+    let toggle_calendar = MenuItemBuilder::new("Show Calendar")
         .id("toggle_calendar")
         .accelerator("CmdOrCtrl+Shift+C")
         .build(handle)?;
@@ -183,7 +183,7 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .accelerator("Alt+CmdOrCtrl+0")
         .build(handle)?;
 
-    let view_menu = SubmenuBuilder::new(handle, "View")
+    let view_menu = SubmenuBuilder::with_id(handle, VIEW_MENU, "View")
         .item(&search)
         .item(&run_command)
         .separator()
@@ -251,6 +251,7 @@ const EDIT_MENU: &str = "edit";
 const FIND_MENU: &str = "find_menu";
 const FORMAT_MENU: &str = "format";
 const PAGE_MENU: &str = "page_menu";
+const VIEW_MENU: &str = "view";
 
 /// What the list row's menu does to a page, for the open page or the selection. None takes a key:
 /// Space already completes in the list, and a menu key would take it from every text field.
@@ -387,6 +388,47 @@ pub async fn set_page_menu_enabled<R: Runtime>(app: AppHandle<R>, enabled: bool)
             if let Some(item) = item.as_menuitem() {
                 item.set_enabled(enabled).map_err(menu_error)?;
             }
+        }
+    }
+
+    Ok(())
+}
+
+/// Names View's sidebar and calendar items for what a click will do, Hide while the pane shows
+/// and Show while it doesn't, as a Mac app's View menu does. The window tells it whenever either
+/// pane changes.
+#[tauri::command]
+pub async fn set_view_menu_titles<R: Runtime>(
+    app: AppHandle<R>,
+    sidebar_shown: bool,
+    calendar_shown: bool,
+) -> AppResult<()> {
+    let menu_error = |e: tauri::Error| AppError::Internal(format!("view menu: {e}"));
+    let Some(view_menu) = app
+        .menu()
+        .and_then(|menu| menu.get(VIEW_MENU))
+        .and_then(|item| item.as_submenu().cloned())
+    else {
+        return Ok(());
+    };
+
+    let sidebar = if sidebar_shown {
+        "Hide Sidebar"
+    } else {
+        "Show Sidebar"
+    };
+    let calendar = if calendar_shown {
+        "Hide Calendar"
+    } else {
+        "Show Calendar"
+    };
+
+    for (id, title) in [("toggle_sidebar", sidebar), ("toggle_calendar", calendar)] {
+        if let Some(item) = view_menu
+            .get(id)
+            .and_then(|item| item.as_menuitem().cloned())
+        {
+            item.set_text(title).map_err(menu_error)?;
         }
     }
 

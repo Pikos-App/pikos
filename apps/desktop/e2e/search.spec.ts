@@ -205,6 +205,6 @@ appTest("shortcuts settings lists registry-registered shortcuts", async ({ app }
 
   await expect(app.getByRole("heading", { name: "Keyboard shortcuts" })).toBeVisible();
   await expect(app.getByText("New page", { exact: true })).toBeVisible();
-  await expect(app.getByText("Toggle sidebar", { exact: true })).toBeVisible();
+  await expect(app.getByText("Hide sidebar", { exact: true })).toBeVisible();
   await expect(app.getByText("Bold", { exact: true })).toBeVisible();
 });

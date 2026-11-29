@@ -12,6 +12,7 @@ import type {
   PlatformDirEntry,
   PlatformNotificationSettings,
   PlatformWindowAction,
+  ViewMenuPanes,
 } from "@pikos/core";
 import { resolveAssetPath } from "@pikos/core";
 import { convertFileSrc } from "@tauri-apps/api/core";
@@ -148,5 +149,9 @@ export class TauriPlatformAdapter implements PlatformAdapter {
 
   async setPageListMenuEnabled(enabled: boolean): Promise<void> {
     await invokeCommand("set_page_list_menu_enabled", { enabled });
+  }
+
+  async setViewMenuTitles(panes: ViewMenuPanes): Promise<void> {
+    await invokeCommand("set_view_menu_titles", { ...panes });
   }
 }

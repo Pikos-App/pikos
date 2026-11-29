@@ -255,6 +255,7 @@ db_commands! {
         crate::db::dev::wipe_app_data,
         crate::menu::set_page_menu_enabled,
         crate::menu::set_page_list_menu_enabled,
+        crate::menu::set_view_menu_titles,
     ];
     // Debug builds only. Each deletes or rewrites data on one call, for the developer
     // menu and the seed scripts, and a release has no business answering it.

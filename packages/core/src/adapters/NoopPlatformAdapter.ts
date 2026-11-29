@@ -10,6 +10,7 @@ import type {
   PlatformDirEntry,
   PlatformNotificationSettings,
   PlatformWindowAction,
+  ViewMenuPanes,
 } from "../platform";
 
 export class NoopPlatformAdapter implements PlatformAdapter {
@@ -138,6 +139,11 @@ export class NoopPlatformAdapter implements PlatformAdapter {
 
   setPageListMenuEnabled(enabled: boolean): Promise<void> {
     this.record("setPageListMenuEnabled", enabled);
+    return Promise.resolve();
+  }
+
+  setViewMenuTitles(panes: ViewMenuPanes): Promise<void> {
+    this.record("setViewMenuTitles", panes);
     return Promise.resolve();
   }
 }

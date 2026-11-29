@@ -419,7 +419,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     },
     {
       group: "Page list",
-      label: "Toggle completion",
+      label: "Complete or reopen",
       preventDefault: true,
       when: () =>
         !renamingId &&

@@ -68,7 +68,6 @@ type MenuEventId =
   | "new_page"
   | "close_page"
   | "settings"
-  | "toggle_sidebar"
   | "toggle_calendar"
   | "check_updates"
   | "keyboard_shortcuts"
@@ -107,7 +106,7 @@ declare global {
 export function useMenuEvents() {
   const ui = useUI();
   const updater = useUpdate();
-  const { setRightPanel, setSidebarCollapsed } = ui;
+  const { setRightPanel } = ui;
   const stateRef = useRef({ rightPanel: ui.rightPanel });
   const updaterRef = useRef(updater);
   const calendar = useCalendarSettings();
@@ -130,9 +129,6 @@ export function useMenuEvents() {
           break;
         case "settings":
           ui.setSettingsOpen(true);
-          break;
-        case "toggle_sidebar":
-          setSidebarCollapsed((prev: boolean) => !prev);
           break;
         case "toggle_calendar": {
           const current = stateRef.current.rightPanel;
@@ -174,7 +170,7 @@ export function useMenuEvents() {
     return () => {
       delete window.__onMenuEvent;
     };
-  }, [setSidebarCollapsed, setRightPanel]);
+  }, [setRightPanel]);
 }
 
 const HISTORY_BUTTONS: Partial<Record<number, -1 | 1>> = { 3: -1, 4: 1 };

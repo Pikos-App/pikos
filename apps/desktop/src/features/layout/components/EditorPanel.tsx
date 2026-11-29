@@ -16,6 +16,7 @@ import { Keyboard } from "@/shared/keyboard/registry";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 
 import { useLeftNavToggle } from "../hooks/useLeftNavToggle";
+import { useViewMenu } from "../hooks/useViewMenu";
 import { RightPanelHeader } from "./RightPanelHeader";
 
 export function EditorPanel() {
@@ -34,7 +35,11 @@ export function EditorPanel() {
     () => {
       ui.setRightPanel(ui.rightPanel === "editor" ? "calendar" : "editor");
     },
-    { allowInInputs: true, group: "Navigation", label: "Toggle calendar / editor" }
+    {
+      allowInInputs: true,
+      group: "Navigation",
+      label: ui.rightPanel === "calendar" ? "Hide calendar" : "Show calendar",
+    }
   );
 
   const editorPaneRef = useRef<HTMLDivElement>(null);
@@ -70,8 +75,9 @@ export function EditorPanel() {
   useKeyboardShortcut("Mod+\\", leftNav.toggle, {
     allowInInputs: true,
     group: "Navigation",
-    label: "Toggle sidebar",
+    label: leftNav.isOpen ? "Hide sidebar" : "Show sidebar",
   });
+  useViewMenu();
 
   // Month view steps a whole month at a time, anchored to the 1st so a long
   // month never skips a short one (Jan 31 → Mar 3 under plain month addition).
