@@ -28,6 +28,11 @@ const MODIFIER = mod("Mod") as "Control" | "Meta";
 const WINDOW = { height: 900, width: 1440 };
 const MEDIUM = { height: 900, width: 960 };
 const SMALL = { height: 900, width: 720 };
+/**
+ * A 14-inch MacBook Pro's screen with the menu bar hidden. A browser can't enter full screen, so
+ * this shows the layout at that size; the window buttons' absence is the packaged app's to show.
+ */
+const FULL_SCREEN = { height: 982, width: 1512 };
 
 type Prefs = Record<string, unknown>;
 
@@ -904,14 +909,22 @@ test("11 Text size @tour", async ({ page }) => {
   await tour(page, "11 Text size", async (t) => {
     const scale = (value: number) => ({ ...TODAY, "pikos:interfaceTextScale": value });
 
+    // At 200% the window folds its list away, so the page is opened from the list's drawer.
+    async function openPage(prefs: Prefs): Promise<void> {
+      await t.launch(prefs);
+      const pageRow = row(page, "Order FlexiSpot E7 frame");
+      const isListFolded = !(await pageRow.isVisible());
+      if (isListFolded) await page.getByRole("button", { name: "Expand sidebar" }).click();
+
+      await pageRow.click();
+      await expect(page.getByRole("textbox", { name: "Page content" })).toBeVisible();
+      await page.waitForTimeout(400);
+    }
+
     await t.capture(1, "Interface text at 115%", () => t.launch(scale(1.15)));
     await t.capture(2, "Interface text at 150%", () => t.launch(scale(1.5)));
     await t.capture(3, "Interface text at 200%", () => t.launch(scale(2)));
-    await t.capture(4, "A page at 200%", async () => {
-      await row(page, "Order FlexiSpot E7 frame").click();
-      await expect(page.getByRole("textbox", { name: "Page content" })).toBeVisible();
-      await page.waitForTimeout(400);
-    });
+    await t.capture(4, "A page at 200%", () => openPage(scale(2)));
     await t.capture(5, "Settings at 200%", async () => {
       await page.keyboard.press(`${MODIFIER}+,`);
       await expect(settingsRegion(page)).toBeVisible();
@@ -929,6 +942,30 @@ test("11 Text size @tour", async ({ page }) => {
     await t.capture(8, "Calendar text at its largest, 28px", () =>
       t.launch({ ...CALENDAR, "pikos:calendarTextSize": 28 })
     );
+    await t.capture(9, "Interface text at its smallest, 85%", () => t.launch(scale(0.85)));
+    await t.capture(10, "A page at editor text 10px", () =>
+      openPage({ ...TODAY, "pikos:editorFontSize": 10 })
+    );
+    await t.capture(11, "A page at editor text 28px", () =>
+      openPage({ ...TODAY, "pikos:editorFontSize": 28 })
+    );
+
+    await page.setViewportSize(MEDIUM);
+    await t.capture(12, "Medium window at 200%", () => t.launch(scale(2)));
+    await t.capture(13, "Medium window, the calendar at 200%", () =>
+      t.launch({ ...CALENDAR, "pikos:interfaceTextScale": 2 })
+    );
+
+    await page.setViewportSize(SMALL);
+    await t.capture(14, "Small window at 200%", () => t.launch(scale(2)));
+    await t.capture(15, "Small window, the calendar at 200%", () =>
+      t.launch({ ...CALENDAR, "pikos:interfaceTextScale": 2 })
+    );
+
+    await page.setViewportSize(FULL_SCREEN);
+    await t.capture(16, "Full screen, a page open", () => openPage(TODAY));
+    await t.capture(17, "Full screen, the calendar", () => t.launch(CALENDAR));
+    await t.capture(18, "Full screen, a page at 200%", () => openPage(scale(2)));
   });
 });
 
