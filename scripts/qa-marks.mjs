@@ -39,12 +39,12 @@ const checkOwed = args.includes("--owed");
 const MASTER =
   args.find((a) => !a.startsWith("--")) ?? join(ROOT, ".agent/qa/full-qa-checklist.md");
 const OWED = join(ROOT, "scripts/qa-owed-tests.json");
-const ROW_TAG = /^([A-Z]+-\d+)(?::(\d+))?$/;
+const ROW_TAG = /^([A-Z][A-Z0-9]*-\d+)(?::(\d+))?$/;
 
 function readMaster(path) {
   const rows = new Map();
   for (const line of readFileSync(path, "utf8").split("\n")) {
-    const match = /^- \[[ x]\] \*\*([A-Z]+-\d+)\*\*/.exec(line);
+    const match = /^- \[[ x]\] \*\*([A-Z][A-Z0-9]*-\d+)\*\*/.exec(line);
     if (match) rows.set(match[1], { manualForGood: line.includes("· 🧑") });
   }
   return rows;

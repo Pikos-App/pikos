@@ -693,7 +693,7 @@ function e2eVerdicts(path, tried, rowsFor) {
     .map((f) => ({
       hash: hashFile(f),
       rows: new Set(
-        [...readFileSync(join(ROOT, f), "utf8").matchAll(/@([A-Z]+-\d+)/g)].map((t) => t[1])
+        [...readFileSync(join(ROOT, f), "utf8").matchAll(/@([A-Z][A-Z0-9]*-\d+)/g)].map((t) => t[1])
       ),
     }));
   const helpers = files.filter((f) => !f.endsWith(".spec.ts")).map(hashFile);
@@ -810,7 +810,9 @@ function swiftPackageStage(mutants, reports) {
       }
       m.seconds = Math.round((Date.now() - started) / 1000);
       verdicts.record(i, m);
-      console.log(`  ${i + 1}/${mine.length} ${m.status} in ${m.seconds}s: ${m.file}:${m.line} ${m.mutator}`);
+      console.log(
+        `  ${i + 1}/${mine.length} ${m.status} in ${m.seconds}s: ${m.file}:${m.line} ${m.mutator}`
+      );
     }
   }
 }
@@ -1027,7 +1029,10 @@ function uiCoverage(sim, tests, reports) {
   }
   rmSync(bundle, { force: true, recursive: true });
   const runnable = new Map(
-    Object.entries(executable ?? {}).map(([file, r]) => [file, [...fromRanges(r)].sort((a, b) => b - a)])
+    Object.entries(executable ?? {}).map(([file, r]) => [
+      file,
+      [...fromRanges(r)].sort((a, b) => b - a),
+    ])
   );
   const ran = new Map(
     tests.map((t) => [
@@ -1079,14 +1084,20 @@ function swiftUiStage(mutants, reports, opts) {
     if (!existsSync(join(ROOT, file))) throw new Error(`the UI stage needs ${what}: ${file}`);
   }
   mkdirSync(IOS_BUILD, { recursive: true });
-  execFileSync("xcodegen", ["generate", "--spec", "apps/ios/Pikos/project.yml", "--project", "apps/ios/Pikos"], {
-    cwd: ROOT,
-    stdio: "ignore",
-  });
+  execFileSync(
+    "xcodegen",
+    ["generate", "--spec", "apps/ios/Pikos/project.yml", "--project", "apps/ios/Pikos"],
+    {
+      cwd: ROOT,
+      stdio: "ignore",
+    }
+  );
   const buildLog = join(reports, "ios-build.log");
   const testLog = join(reports, "ios-test.log");
   const bundle = join(IOS_BUILD, "mutant.xcresult");
-  console.log(`\nUI stage: ${candidates.length} Swift mutant(s) the host tests missed or can't load`);
+  console.log(
+    `\nUI stage: ${candidates.length} Swift mutant(s) the host tests missed or can't load`
+  );
   const sim = createSimulator();
   let restore = null;
   try {
@@ -1125,7 +1136,9 @@ function swiftUiStage(mutants, reports, opts) {
       const started = Date.now();
       restore = apply(m);
       try {
-        m.status = buildApp(sim, buildLog) ? uiVerdict(sim, m, coverage, bundle, testLog) : "CompileError";
+        m.status = buildApp(sim, buildLog)
+          ? uiVerdict(sim, m, coverage, bundle, testLog)
+          : "CompileError";
       } finally {
         restore();
         restore = null;
@@ -1158,7 +1171,8 @@ function uiVerdict(sim, m, coverage, bundle, log) {
       spawnSync("xcrun", ["simctl", "shutdown", sim]);
       bootSimulator(sim);
       results = runUiTests(sim, batch, bundle, log);
-      if (!results) throw new Error(`the simulator failed twice running ${m.file}:${m.line}: ${log}`);
+      if (!results)
+        throw new Error(`the simulator failed twice running ${m.file}:${m.line}: ${log}`);
     }
     if (batch.some((t) => results.get(t.id).result === "Failed")) return "KilledByE2e";
   }

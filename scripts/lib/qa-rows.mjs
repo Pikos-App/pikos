@@ -149,7 +149,7 @@ export function readMaster() {
     const lastRow = section.rows.at(-1);
     const isRowPaths = line.startsWith("  paths: ") && lastRow?.line === i - 1;
     if (isRowPaths) lastRow.paths = [...line.matchAll(/`([^`]+)`/g)].map((m) => rowPath(m[1]));
-    const row = /^- \[[ x]\] \*\*([A-Z]+-\d+)\*\*/.exec(line);
+    const row = /^- \[[ x]\] \*\*([A-Z][A-Z0-9]*-\d+)\*\*/.exec(line);
     if (row) {
       section.rows.push({
         id: row[1],
@@ -460,7 +460,7 @@ export function readCopy(path) {
   const sha = /at `([0-9a-f]+)`/.exec(text)?.[1] ?? null;
   const rows = new Map();
   for (const line of text.split("\n")) {
-    const row = /^- \[([ x])\] \*\*([A-Z]+-\d+)\*\*/.exec(line);
+    const row = /^- \[([ x])\] \*\*([A-Z][A-Z0-9]*-\d+)\*\*/.exec(line);
     if (!row) continue;
     const mark = MARK.exec(line);
     rows.set(row[2], {

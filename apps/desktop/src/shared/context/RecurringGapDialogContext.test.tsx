@@ -280,6 +280,7 @@ describe("completing through the dialog", () => {
 });
 
 describe("announcing the next date", () => {
+  // qa: A11Y-07:3
   it("a tick with no backlog says the date the page comes back on", async () => {
     vi.setSystemTime(new Date("2099-01-01T12:00:00"));
     const { hook, pageId } = await setup();
@@ -295,6 +296,7 @@ describe("announcing the next date", () => {
     );
   });
 
+  // qa: A11Y-07:3
   it("just this one says the next open day", async () => {
     const { hook, pageId } = await setup();
     act(() => {
@@ -310,6 +312,7 @@ describe("announcing the next date", () => {
     expect(await screen.findByText("Done. Next: Tue, Jan 6")).toBeInTheDocument();
   });
 
+  // qa: A11Y-07:3
   it("everything before today says the day the sweep lands on", async () => {
     const { hook, pageId } = await setup();
     act(() => {
