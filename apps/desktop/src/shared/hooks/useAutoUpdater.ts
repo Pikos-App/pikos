@@ -1,16 +1,31 @@
+import { format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
 
+import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
+import { getKeyValueStore } from "@/shared/kv";
 import { createLogger } from "@/shared/logger";
 import { flushPendingWrites } from "@/shared/pendingWrites";
 
 const log = createLogger("AutoUpdater");
 
 /**
- * How often a running app checks again, so a Mac left open for days still hears about a release.
- * WebKit pauses timers while the Mac sleeps, so this is awake time, not wall-clock time.
+ * How often a running app looks at the clock to see whether today's update check is still owed.
+ * Automatic checks ask GitHub for the manifest at most once per local calendar day, at launch or
+ * on the first tick of a new day, so the manifest's download count reads as days of use without
+ * Pikos collecting anything. A manual check always asks. The day is stored only once a check
+ * gets an answer, so a failed one is tried again on the next tick. WebKit pauses timers while the
+ * Mac sleeps, so after a wake the check can come up to a tick late.
  */
-export const RECHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const DAY_CHECK_TICK_MS = 60 * 60 * 1000;
+
+function localDay(): string {
+  return format(new Date(), "yyyy-MM-dd");
+}
+
+function checkedToday(): boolean {
+  return getKeyValueStore().getItem(STORAGE_KEYS.lastUpdateCheckDay) === localDay();
+}
 
 interface UpdateInfo {
   version: string;
@@ -54,6 +69,7 @@ export function useAutoUpdater(): AutoUpdater {
       // check(): the plugin carries it onto the Update and applies it to the download request,
       // which would abort slow, legitimate downloads.
       const update = await check({ timeout: 10_000 });
+      getKeyValueStore().setItem(STORAGE_KEYS.lastUpdateCheckDay, localDay());
 
       if (!update) {
         log.info("Up to date");
@@ -123,7 +139,8 @@ export function useAutoUpdater(): AutoUpdater {
   useEffect(() => {
     if (autoChecked.current) return;
     autoChecked.current = true;
-    if (!autoUpdateEnabled) return;
+    if (!autoUpdateEnabled || checkedToday()) return;
+
     void doCheck();
   }, []);
 
@@ -137,7 +154,11 @@ export function useAutoUpdater(): AutoUpdater {
   useEffect(() => {
     if (!autoUpdateEnabled || isUpdateInFlight) return;
 
-    const timer = window.setInterval(() => void doCheck(), RECHECK_INTERVAL_MS);
+    const timer = window.setInterval(() => {
+      if (checkedToday()) return;
+
+      void doCheck();
+    }, DAY_CHECK_TICK_MS);
 
     return () => window.clearInterval(timer);
   }, [autoUpdateEnabled, isUpdateInFlight, skippedVersion]);

@@ -27,6 +27,7 @@ export const STORAGE_KEYS = {
   lastActivePageId: "pikos:lastActivePageId",
   lastActiveViewId: "pikos:lastActiveViewId",
   lastEditorPageId: "pikos:lastEditorPageId",
+  lastUpdateCheckDay: "pikos:lastUpdateCheckDay",
   lastUsedAt: "pikos:lastUsedAt",
   leftPanelWidth: "pikos:leftPanelWidth",
   lineWidth: "pikos:lineWidth",
