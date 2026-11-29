@@ -94,7 +94,7 @@ fn summary_fires_after_quiet_hours_end_when_summary_time_passed() {
     ));
 }
 
-// qa: NOTIF-05:6
+// qa: NOTIF-05:5
 #[test]
 fn summary_fires_at_configured_time_when_quiet_hours_off() {
     let mut s = settings_with_quiet("22:00", "08:00");
@@ -158,7 +158,7 @@ fn summary_deferred_when_summary_time_inside_late_quiet_hours() {
     ));
 }
 
-// qa: NOTIF-05:6
+// qa: NOTIF-05:5
 #[test]
 fn summary_does_not_refire_same_day() {
     let s = settings_with_quiet("22:00", "08:00");
@@ -1057,37 +1057,22 @@ fn summary_title_format() {
     assert_eq!(t, "Today — Sat, Apr 18");
 }
 
-// qa: NOTIF-05:6
+// qa: NOTIF-05:5
 #[test]
 fn summary_body_both_counts() {
-    assert_eq!(
-        format_summary_body(3, 2),
-        "3 scheduled · 2 overdue\nOpen Pikos to review."
-    );
+    assert_eq!(format_summary_body(3, 2), "3 scheduled · 2 overdue");
 }
 
-// qa: NOTIF-05:6
+// qa: NOTIF-05:5
 #[test]
 fn summary_body_today_only() {
-    assert_eq!(
-        format_summary_body(3, 0),
-        "3 scheduled\nOpen Pikos to review."
-    );
+    assert_eq!(format_summary_body(3, 0), "3 scheduled");
 }
 
-// qa: NOTIF-05:6
+// qa: NOTIF-05:5
 #[test]
 fn summary_body_overdue_only() {
-    assert_eq!(
-        format_summary_body(0, 2),
-        "2 overdue\nOpen Pikos to review."
-    );
-}
-
-// qa: NOTIF-05:6
-#[test]
-fn summary_body_empty() {
-    assert_eq!(format_summary_body(0, 0), "Open Pikos to review.");
+    assert_eq!(format_summary_body(0, 2), "2 overdue");
 }
 
 struct Capture(std::sync::Mutex<Vec<String>>);

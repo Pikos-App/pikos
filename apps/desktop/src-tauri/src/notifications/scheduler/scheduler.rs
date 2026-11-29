@@ -592,10 +592,8 @@ fn format_summary_body(today_count: i64, overdue_count: i64) -> String {
     if overdue_count > 0 {
         parts.push(format!("{} overdue", overdue_count));
     }
-    if parts.is_empty() {
-        return "Open Pikos to review.".to_string();
-    }
-    format!("{}\nOpen Pikos to review.", parts.join(" · "))
+
+    parts.join(" · ")
 }
 
 const NOT_SYNCING_NOTE: &str = "\nCalendar not syncing, so this may have changed";
