@@ -488,6 +488,57 @@ appTest(
 );
 
 appTest(
+  "a list's section headers are lines of text with no band, and Move to today is a teal link",
+  { tag: ["@LIST-27"] },
+  async ({ app }) => {
+    await quickAdd(app, "call the landlord");
+    await scheduleOnPickerDay(app, "call the landlord", -1);
+    await quickAdd(app, "water the plants today");
+    await app.getByRole("button", { name: /^Today/ }).click();
+    const overdue = app.getByRole("heading", { level: 2, name: /^Overdue · \d+$/ });
+    const today = app.getByRole("heading", { level: 2, name: /^Today · \d+$/ });
+    const band = (heading: Locator) =>
+      heading.locator("xpath=..").evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          background: style.backgroundColor,
+          bottom: style.borderBottomWidth,
+          top: style.borderTopWidth,
+        };
+      });
+
+    await appTest.step("LIST-27 no rule or fill around Overdue or Today", async () => {
+      const none = { background: "rgba(0, 0, 0, 0)", bottom: "0px", top: "0px" };
+
+      expect(await band(overdue)).toEqual(none);
+      await expect(today).toHaveCSS("border-bottom-width", "0px");
+      await expect(today).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    });
+
+    await appTest.step("LIST-27 a header is 26pt of text with 10pt above it", async () => {
+      const box = await today.boundingBox();
+      if (!box) throw new Error("the Today heading has no box");
+
+      expect(Math.round(box.height)).toBe(36);
+    });
+
+    await appTest.step("LIST-27 Move to today reads in the action colour", async () => {
+      const move = app.getByRole("button", { name: "Move to today" });
+      const actionColour = await app.evaluate(() => {
+        const probe = document.createElement("span");
+        probe.className = "text-action";
+        document.body.append(probe);
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+      });
+
+      await expect(move).toHaveCSS("color", actionColour);
+    });
+  }
+);
+
+appTest(
   "folders are created, renamed, recolored, reordered, deleted and jumped to by position",
   { tag: ["@LIST-06"] },
   async ({ app }) => {

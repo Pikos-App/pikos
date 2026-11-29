@@ -50,6 +50,14 @@ const PRELOAD_ROWS = 30;
 
 /** A row not loaded yet takes a subtitle row's height, the taller kind, so loading it shrinks the
  *  list below the screen rather than pushing what's on screen down. */
+/** A section header is a line of text 26pt tall with 10pt above it, its chevron in line with the
+ *  rows' checkboxes. Padding rather than margin, so the virtualizer measures the gap. */
+const SECTION_HEADER =
+  "flex w-full items-center pt-[calc(10px*var(--ui-text-scale,1))] px-[calc(18px*var(--ui-text-scale,1))]";
+const SECTION_LABEL =
+  "flex min-h-[calc(26px*var(--ui-text-scale,1))] items-center gap-1.5 text-sm font-semibold text-text-secondary";
+const SECTION_COUNT = "ml-1 font-normal text-text-tertiary tabular-nums";
+
 function placeholderHeight(density: string): number {
   if (density === "compact") return 44;
   return density === "spacious" ? 76 : 68;
@@ -724,12 +732,13 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         // button is invalid); the collapse toggle stays the row-wide target. The action sits outside
         // the heading so VoiceOver's heading list reads only the section's name and count.
         const isOverdueHeader = row.key === "overdue-header";
+        const count = <span className={SECTION_COUNT}>· {row.count}</span>;
         return row.collapsible ? (
-          <div className="flex w-full items-center border-b border-border pr-2 text-muted-foreground">
+          <div className={SECTION_HEADER}>
             <h2 className="flex min-w-0 flex-1">
               <button
                 aria-expanded={!row.collapsed}
-                className="type-ui-sm flex min-w-0 flex-1 items-center gap-1.5 px-3 py-1.5 text-left hover:text-foreground"
+                className={cn(SECTION_LABEL, "min-w-0 flex-1 text-left hover:text-foreground")}
                 onClick={isOverdueHeader ? toggleOverdue : undefined}
               >
                 <ChevronRight
@@ -737,12 +746,12 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
                   size={12}
                 />
                 {row.label}
-                <span className="ml-1 tabular-nums">· {row.count}</span>
+                {count}
               </button>
             </h2>
             {isOverdueHeader && (
               <button
-                className="type-ui-sm shrink-0 rounded px-1.5 py-0.5 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover hover:text-text-secondary"
+                className="shrink-0 text-sm text-action transition-opacity duration-[var(--transition-fast)] hover:opacity-80"
                 onClick={() =>
                   cached
                     ? void cached.sectionPages("overdue").then(moveOverdueToToday)
@@ -754,8 +763,10 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
             )}
           </div>
         ) : (
-          <h2 className="type-ui-sm border-b border-border px-3 py-1.5 text-muted-foreground">
-            {row.label} <span className="tabular-nums">· {row.count}</span>
+          <h2 className={SECTION_HEADER}>
+            <span className={SECTION_LABEL}>
+              {row.label} {count}
+            </span>
           </h2>
         );
       }
@@ -788,17 +799,19 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
                 <InsertionLine />
               </div>
             )}
-            <button
-              aria-expanded={!completedCollapsed}
-              className="type-ui-sm flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-muted-foreground hover:bg-accent/50"
-              onClick={toggleCompletedCollapsed}
-            >
-              <ChevronRight
-                className={cn("transition-transform", !completedCollapsed && "rotate-90")}
-                size={12}
-              />
-              Completed
-            </button>
+            <div className={SECTION_HEADER}>
+              <button
+                aria-expanded={!completedCollapsed}
+                className={cn(SECTION_LABEL, "flex-1 text-left hover:text-foreground")}
+                onClick={toggleCompletedCollapsed}
+              >
+                <ChevronRight
+                  className={cn("transition-transform", !completedCollapsed && "rotate-90")}
+                  size={12}
+                />
+                Completed
+              </button>
+            </div>
           </div>
         );
 
