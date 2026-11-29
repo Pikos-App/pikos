@@ -2,7 +2,7 @@
 
 The Pikos mark and the rules for using it. Everything derives from `src/pikos-master.svg`.
 
-- `src/`: the master SVG and `render.py`, which renders the raster outputs from it.
+- `src/`: the master SVG, `render.py`, which renders the raster outputs from it, and `render_icon.py`, which writes the Mac app's Icon Composer icons for every build from it. Rerun `render_icon.py` after changing the master.
 - `svg/`: the mark on a transparent ground, in the variants below.
 - `oauth/`: the consent-screen image. It's committed because it's uploaded to a third party and reviewed there, so the exact bytes stay in the repo.
 - `contact-sheet.html`: every variant side by side, for review in a browser.
