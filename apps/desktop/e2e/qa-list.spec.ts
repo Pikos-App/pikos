@@ -441,6 +441,53 @@ appTest(
 );
 
 appTest(
+  "list rows are rounded tiles inset from the pane with no rules, selected by a tint alone",
+  { tag: ["@LIST-26"] },
+  async ({ app }) => {
+    await quickAdd(app, "first tile");
+    await quickAdd(app, "second tile");
+    const list = app.getByRole("group", { exact: true, name: "Inbox" });
+    const first = app.locator("[data-page-list-item]").filter({ hasText: "first tile" });
+    const second = app.locator("[data-page-list-item]").filter({ hasText: "second tile" });
+    const background = (row: Locator) => row.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    await appTest.step("LIST-26 no rule or bar, and each row is inset with a gap", async () => {
+      await first.click();
+      for (const row of [first, second]) {
+        await expect(row).toHaveCSS("border-bottom-width", "0px");
+        await expect(row).toHaveCSS("border-left-width", "0px");
+        await expect(row).toHaveCSS("border-radius", "8px");
+      }
+      const listBox = await list.boundingBox();
+      const boxes = await Promise.all([first.boundingBox(), second.boundingBox()]);
+      if (!listBox || !boxes[0] || !boxes[1]) throw new Error("the list or a row has no box");
+      const [top, bottom] = [...boxes].sort((a, b) => a!.y - b!.y);
+
+      expect(Math.round(top!.x - listBox.x)).toBe(8);
+      expect(Math.round(bottom!.y - (top!.y + top!.height))).toBe(2);
+    });
+
+    await appTest.step(
+      "LIST-26 a multi-selected row has a lighter tint than the active one",
+      async () => {
+        await second.click({ modifiers: ["ControlOrMeta"] });
+        await expect(second).toHaveAttribute("data-selected", "true");
+        const tints = [await background(first), await background(second)];
+
+        expect(tints).not.toContain("rgba(0, 0, 0, 0)");
+        expect(tints[0]).not.toBe(tints[1]);
+      }
+    );
+
+    await appTest.step("LIST-26 the selection turns grey in a background window", async () => {
+      const focused = await background(second);
+      await app.evaluate(() => document.documentElement.setAttribute("data-window-inactive", ""));
+      await expect.poll(() => background(second)).not.toBe(focused);
+    });
+  }
+);
+
+appTest(
   "folders are created, renamed, recolored, reordered, deleted and jumped to by position",
   { tag: ["@LIST-06"] },
   async ({ app }) => {

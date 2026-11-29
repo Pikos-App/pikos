@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
  * the tailwind-merge and silently pins the box while the calendar's text size moves around it.
  */
 const SIZE_CLASS = {
+  /** A list row's box, the polish's 14pt. */
+  lg: "h-[calc(14px*var(--ui-text-scale,1))] w-[calc(14px*var(--ui-text-scale,1))]",
   md: "h-[calc(1rem*var(--ui-text-scale,1))] w-[calc(1rem*var(--ui-text-scale,1))]",
   sm: "h-[calc(0.875rem*var(--ui-text-scale,1))] w-[calc(0.875rem*var(--ui-text-scale,1))]",
   /** Month chips, and any row too short for the default. */

@@ -759,7 +759,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
           insertBeforeId === row.page.id &&
           pageIds.includes(row.page.id);
         return (
-          <div className="relative">
+          <div className="relative px-[calc(8px*var(--ui-text-scale,1))] pb-[calc(2px*var(--ui-text-scale,1))]">
             {showLine && (
               <div className="absolute top-0 right-0 left-0 z-10 -translate-y-1/2">
                 <InsertionLine />

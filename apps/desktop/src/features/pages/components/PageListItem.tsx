@@ -137,18 +137,18 @@ export function PageListItem({
           aria-describedby={undefined}
           aria-roledescription={undefined}
           className={cn(
-            // eslint-disable-next-line pikos/no-bare-outline-none -- the active row shows keyboard focus with its selected background and stripe
-            "flex cursor-pointer items-start border-b border-l-2 border-border px-3 transition-[background-color] duration-[120ms] ease-out outline-none select-none",
+            // eslint-disable-next-line pikos/no-bare-outline-none -- the active row shows keyboard focus with its selected background
+            "flex cursor-pointer items-start rounded-lg px-[calc(10px*var(--ui-text-scale,1))] transition-[background-color] duration-[120ms] ease-out outline-none select-none",
             density === "compact"
-              ? "gap-2 py-2.5"
+              ? "gap-2 py-[calc(5px*var(--ui-text-scale,1))]"
               : density === "spacious"
-                ? "gap-3 py-4"
-                : "gap-3 py-3",
+                ? "gap-3 py-[calc(12px*var(--ui-text-scale,1))]"
+                : "gap-3 py-[calc(8px*var(--ui-text-scale,1))]",
             isActive
-              ? "border-l-interactive-primary bg-surface-row-selected text-accent-foreground window-inactive:border-l-text-tertiary"
+              ? "bg-surface-row-selected text-accent-foreground"
               : isSelected
-                ? "border-l-interactive-primary/50 bg-surface-row-selected/50 text-accent-foreground window-inactive:border-l-text-tertiary/50"
-                : "border-l-transparent hover:bg-surface-hover",
+                ? "bg-surface-row-selected/50 text-accent-foreground"
+                : "hover:bg-surface-hover",
             dropSettle.isSettling && "animate-row-settle"
           )}
           data-page-item
@@ -184,6 +184,7 @@ export function PageListItem({
               checked={isCompleted}
               onChange={() => onToggleStatus()}
               pageTitle={title}
+              size="lg"
             />
           </span>
 
@@ -290,7 +291,9 @@ export function PageListItem({
               </div>
             </div>
             {showSubtitle && (
-              <p className="type-body-sm mt-0.5 truncate text-subtle">{page.subtitle}</p>
+              <p className="mt-[calc(2px*var(--ui-text-scale,1))] truncate text-sm text-subtle">
+                {page.subtitle}
+              </p>
             )}
           </div>
         </div>
