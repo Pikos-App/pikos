@@ -57,7 +57,9 @@ deciding something needs driving by hand.
 
 ## Finishing a task
 
-`pnpm verify` is the gate, and it always runs the full unit suite (`adr 97`). For Rust,
+Run the test files your change writes or touches, by path, then `SKIP_UNIT_TESTS=1 pnpm verify`,
+which is what the commit hook runs. The whole unit suite runs at pre-push, in CI and before each
+runner run (`adr 243`); `pnpm verify` alone runs it when you want it sooner. For Rust,
 also run `cargo test -p <crate>` and `cargo clippy -p <crate> --all-targets -- -D
 warnings`.
 

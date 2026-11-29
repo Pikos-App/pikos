@@ -50,8 +50,7 @@ EOF_SLICE
   printf '%s\n' "$pushing" | grep -vE '(\.md|\.txt|LICENSE)$' | grep -qvE "$rust_only" || smoke_needed=0
 fi
 
-# Full unit suite. Pre-commit runs it too, through turbo's cache, so this usually
-# replays it for free; it is here for a push whose commits skipped the hook.
+# Full unit suite. Pre-commit leaves it out, so this is the first place a commit's tests all run.
 echo "Running unit tests (full suite)..."
 pnpm exec turbo test || exit 1
 printf '\033[0;32m✓\033[0m Unit tests — full suite\n'
