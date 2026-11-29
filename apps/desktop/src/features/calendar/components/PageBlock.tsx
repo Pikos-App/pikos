@@ -24,6 +24,7 @@ import { beginDragThreshold } from "../utils/beginDragThreshold";
 import { BLOCK_TIME_TEXT_CLASS, CHIP_BASE_CLASSES, chipFolderStyle } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
+import { CalendarBlockMenu } from "./CalendarBlockMenu";
 import { PageBlockPopover } from "./PageBlockPopover";
 import { VirtualPageBlockPopover } from "./VirtualPageBlockPopover";
 
@@ -131,7 +132,6 @@ export function PageBlock({
 
   const {
     handleClick,
-    handleContextMenu,
     handlePopoverOpenChange,
     markDragging,
     popoverOpen,
@@ -212,6 +212,11 @@ export function PageBlock({
     toggleStatus();
   }
 
+  function handleMenuOpen() {
+    suppressPendingClick();
+    setPopoverOpen(false);
+  }
+
   function handleDelete() {
     setPopoverOpen(false);
     deleteBlock();
@@ -265,107 +270,109 @@ export function PageBlock({
 
   return (
     <Popover onOpenChange={handlePopoverOpenChange} open={popoverOpen}>
-      <PopoverTrigger asChild>
-        {isRenderingCompact ? (
-          <button
-            aria-label={`${page.title || "Untitled"}, ${timeLabel}`}
-            className={cn(
-              "absolute select-none",
-              CHIP_BASE_CLASSES,
-              "flex items-center gap-1 rounded-tl-xs rounded-tr-[3px] rounded-br-[3px] rounded-bl-xs",
-              done && "opacity-50",
-              isHighlighted && "animate-highlight-flash",
-              isSettling && "animate-block-settle",
-              (isContinuationBefore || straddlesTopBand) && "rounded-tl-none rounded-tr-none",
-              (isContinuationAfter || straddlesBottomBand) && "rounded-br-none rounded-bl-none",
-              isResizing
-                ? "cursor-row-resize!"
-                : isDragging
-                  ? "cursor-grabbing! opacity-40"
-                  : "cursor-default!"
-            )}
-            data-cal-page-id={page.id}
-            onAnimationEnd={isSettling ? onSettled : undefined}
-            onClick={handleClick}
-            onContextMenu={handleContextMenu}
-            onMouseEnter={() => applyHoverLink(true)}
-            onMouseLeave={() => applyHoverLink(false)}
-            onPointerDown={handleBlockPointerDown}
-            style={sharedStyle}
-          >
-            {showLabel && checkbox}
-            {showTitle && (
-              <span className="type-body-sm min-w-0 truncate font-medium text-foreground">
-                {page.title || "Untitled"}
-              </span>
-            )}
-            {showTitle && <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />}
-            {resizeHandle}
-          </button>
-        ) : (
-          <button
-            aria-label={`${page.title || "Untitled"}, ${timeLabel}`}
-            className={cn(
-              "absolute flex flex-col items-start overflow-hidden rounded-tl-xs rounded-tr-[3px] rounded-br-[3px] rounded-bl-xs border-l-2 px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              done
-                ? "opacity-50"
-                : "transition-[opacity,box-shadow] hover:opacity-80 hover:shadow-sm",
-              isHighlighted && "animate-highlight-flash",
-              isSettling && "animate-block-settle",
-              isResizing
-                ? "cursor-row-resize!"
-                : isDragging
-                  ? "cursor-grabbing! opacity-40"
-                  : "cursor-default!",
-              (isContinuationBefore || straddlesTopBand) && "rounded-tl-none rounded-tr-none",
-              (isContinuationAfter || straddlesBottomBand) && "rounded-br-none rounded-bl-none"
-            )}
-            data-cal-page-id={page.id}
-            onAnimationEnd={isSettling ? onSettled : undefined}
-            onClick={handleClick}
-            onContextMenu={handleContextMenu}
-            onMouseEnter={() => applyHoverLink(true)}
-            onMouseLeave={() => applyHoverLink(false)}
-            onPointerDown={handleBlockPointerDown}
-            style={sharedStyle}
-          >
-            {showLabel && (
-              <div className="flex w-full min-w-0 items-start gap-1">
-                {checkbox}
-                {hasRoomForTitle && (
-                  <p
-                    className={cn(
-                      "type-body-sm min-w-0 text-left leading-tight font-medium text-foreground",
-                      // `break-words`: the clamp only ellipsizes where it clamps, so a single word wider
-                      // than the column was sliced at the edge. `hyphens-auto` makes that break read as one.
-                      useTwoLineTitle ? "line-clamp-2 break-words hyphens-auto" : "truncate"
-                    )}
-                  >
-                    {page.title || "Untitled"}
-                  </p>
-                )}
-                {/* Stays in flow so a long title reserves space and never runs under it. mt-1 plus the
+      <CalendarBlockMenu onOpen={handleMenuOpen} onRename={() => setPopoverOpen(true)} page={page}>
+        <PopoverTrigger asChild>
+          {isRenderingCompact ? (
+            <button
+              aria-label={`${page.title || "Untitled"}, ${timeLabel}`}
+              className={cn(
+                "absolute select-none",
+                CHIP_BASE_CLASSES,
+                "flex items-center gap-1 rounded-tl-xs rounded-tr-[3px] rounded-br-[3px] rounded-bl-xs",
+                done && "opacity-50",
+                isHighlighted && "animate-highlight-flash",
+                isSettling && "animate-block-settle",
+                (isContinuationBefore || straddlesTopBand) && "rounded-tl-none rounded-tr-none",
+                (isContinuationAfter || straddlesBottomBand) && "rounded-br-none rounded-bl-none",
+                isResizing
+                  ? "cursor-row-resize!"
+                  : isDragging
+                    ? "cursor-grabbing! opacity-40"
+                    : "cursor-default!"
+              )}
+              data-cal-page-id={page.id}
+              onAnimationEnd={isSettling ? onSettled : undefined}
+              onClick={handleClick}
+              onMouseEnter={() => applyHoverLink(true)}
+              onMouseLeave={() => applyHoverLink(false)}
+              onPointerDown={handleBlockPointerDown}
+              style={sharedStyle}
+            >
+              {showLabel && checkbox}
+              {showTitle && (
+                <span className="type-body-sm min-w-0 truncate font-medium text-foreground">
+                  {page.title || "Untitled"}
+                </span>
+              )}
+              {showTitle && (
+                <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />
+              )}
+              {resizeHandle}
+            </button>
+          ) : (
+            <button
+              aria-label={`${page.title || "Untitled"}, ${timeLabel}`}
+              className={cn(
+                "absolute flex flex-col items-start overflow-hidden rounded-tl-xs rounded-tr-[3px] rounded-br-[3px] rounded-bl-xs border-l-2 px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                done
+                  ? "opacity-50"
+                  : "transition-[opacity,box-shadow] hover:opacity-80 hover:shadow-sm",
+                isHighlighted && "animate-highlight-flash",
+                isSettling && "animate-block-settle",
+                isResizing
+                  ? "cursor-row-resize!"
+                  : isDragging
+                    ? "cursor-grabbing! opacity-40"
+                    : "cursor-default!",
+                (isContinuationBefore || straddlesTopBand) && "rounded-tl-none rounded-tr-none",
+                (isContinuationAfter || straddlesBottomBand) && "rounded-br-none rounded-bl-none"
+              )}
+              data-cal-page-id={page.id}
+              onAnimationEnd={isSettling ? onSettled : undefined}
+              onClick={handleClick}
+              onMouseEnter={() => applyHoverLink(true)}
+              onMouseLeave={() => applyHoverLink(false)}
+              onPointerDown={handleBlockPointerDown}
+              style={sharedStyle}
+            >
+              {showLabel && (
+                <div className="flex w-full min-w-0 items-start gap-1">
+                  {checkbox}
+                  {hasRoomForTitle && (
+                    <p
+                      className={cn(
+                        "type-body-sm min-w-0 text-left leading-tight font-medium text-foreground",
+                        // `break-words`: the clamp only ellipsizes where it clamps, so a single word wider
+                        // than the column was sliced at the edge. `hyphens-auto` makes that break read as one.
+                        useTwoLineTitle ? "line-clamp-2 break-words hyphens-auto" : "truncate"
+                      )}
+                    >
+                      {page.title || "Untitled"}
+                    </p>
+                  )}
+                  {/* Stays in flow so a long title reserves space and never runs under it. mt-1 plus the
                     row's py-0.5 is 6px, matching the px-1.5 right inset. */}
-                {hasRoomForTitle && (
-                  <SyncSourceIcon className="mt-1 ml-auto h-3 w-3" syncState={page.syncState} />
-                )}
-              </div>
-            )}
-            {showTimeLabel && (
-              // Indent matches the title's own left edge: checkbox 3.5 + gap 1
-              <p
-                className={cn(
-                  "type-ui-sm mt-[calc(0.125rem*var(--calendar-zoom,1))] w-full truncate pl-[calc(1.125rem*var(--calendar-zoom,1))] text-left",
-                  BLOCK_TIME_TEXT_CLASS
-                )}
-              >
-                {timeLabel}
-              </p>
-            )}
-            {resizeHandle}
-          </button>
-        )}
-      </PopoverTrigger>
+                  {hasRoomForTitle && (
+                    <SyncSourceIcon className="mt-1 ml-auto h-3 w-3" syncState={page.syncState} />
+                  )}
+                </div>
+              )}
+              {showTimeLabel && (
+                // Indent matches the title's own left edge: checkbox 3.5 + gap 1
+                <p
+                  className={cn(
+                    "type-ui-sm mt-[calc(0.125rem*var(--calendar-zoom,1))] w-full truncate pl-[calc(1.125rem*var(--calendar-zoom,1))] text-left",
+                    BLOCK_TIME_TEXT_CLASS
+                  )}
+                >
+                  {timeLabel}
+                </p>
+              )}
+              {resizeHandle}
+            </button>
+          )}
+        </PopoverTrigger>
+      </CalendarBlockMenu>
       <BlockPopoverContent
         align="start"
         className="w-[calc(20rem*var(--ui-text-scale,1))] p-3"

@@ -15,6 +15,7 @@ import { beginDragThreshold } from "../utils/beginDragThreshold";
 import { CHIP_BASE_CLASSES, chipFolderStyle } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
+import { CalendarBlockMenu } from "./CalendarBlockMenu";
 import { PageBlockPopover } from "./PageBlockPopover";
 import { VirtualPageBlockPopover } from "./VirtualPageBlockPopover";
 
@@ -65,7 +66,6 @@ export function AllDayBar({
 
   const {
     handleClick,
-    handleContextMenu,
     handlePopoverOpenChange,
     markDragging,
     popoverOpen,
@@ -108,6 +108,11 @@ export function AllDayBar({
     toggleStatus();
   }
 
+  function handleMenuOpen() {
+    suppressPendingClick();
+    setPopoverOpen(false);
+  }
+
   function handleDelete() {
     setPopoverOpen(false);
     deleteBlock();
@@ -145,60 +150,61 @@ export function AllDayBar({
 
   return (
     <Popover onOpenChange={handlePopoverOpenChange} open={popoverOpen}>
-      <PopoverTrigger asChild>
-        <button
-          aria-label={page.title || "Untitled"}
-          className={cn(
-            "pointer-events-auto absolute flex cursor-default! items-center gap-1",
-            CHIP_BASE_CLASSES,
-            done && "opacity-50",
-            isBeingDragged && "opacity-40",
-            continuesLeft && "rounded-tl-none rounded-bl-none",
-            continuesRight && "rounded-tr-none rounded-br-none"
-          )}
-          onClick={handleClick}
-          onContextMenu={handleContextMenu}
-          onPointerDown={handlePointerDown}
-          style={{ ...chipStyle, ...position }}
-        >
-          {showsCheckbox ? (
-            <TaskCheckbox
-              as="span"
-              borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
-              checked={done}
-              className="cursor-pointer!"
-              maxPx={barContentMaxPx}
-              onChange={handleCheckboxClick}
-              size="sm"
-            />
-          ) : (
-            <Repeat2
-              aria-label="Recurring"
-              className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-            />
-          )}
-          <span className="type-body-sm min-w-0 truncate text-left font-medium text-foreground">
-            {page.title || "Untitled"}
-          </span>
-          <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />
-          {showLeftEdgeHandle && (
-            <span
-              aria-hidden
-              className="absolute inset-y-0 left-0 w-1 cursor-ew-resize! touch-none"
-              data-resize-edge="start"
-              onPointerDown={startEdgeResize("start")}
-            />
-          )}
-          {showRightEdgeHandle && (
-            <span
-              aria-hidden
-              className="absolute inset-y-0 right-0 w-1 cursor-ew-resize! touch-none"
-              data-resize-edge="end"
-              onPointerDown={startEdgeResize("end")}
-            />
-          )}
-        </button>
-      </PopoverTrigger>
+      <CalendarBlockMenu onOpen={handleMenuOpen} onRename={() => setPopoverOpen(true)} page={page}>
+        <PopoverTrigger asChild>
+          <button
+            aria-label={page.title || "Untitled"}
+            className={cn(
+              "pointer-events-auto absolute flex cursor-default! items-center gap-1",
+              CHIP_BASE_CLASSES,
+              done && "opacity-50",
+              isBeingDragged && "opacity-40",
+              continuesLeft && "rounded-tl-none rounded-bl-none",
+              continuesRight && "rounded-tr-none rounded-br-none"
+            )}
+            onClick={handleClick}
+            onPointerDown={handlePointerDown}
+            style={{ ...chipStyle, ...position }}
+          >
+            {showsCheckbox ? (
+              <TaskCheckbox
+                as="span"
+                borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
+                checked={done}
+                className="cursor-pointer!"
+                maxPx={barContentMaxPx}
+                onChange={handleCheckboxClick}
+                size="sm"
+              />
+            ) : (
+              <Repeat2
+                aria-label="Recurring"
+                className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+              />
+            )}
+            <span className="type-body-sm min-w-0 truncate text-left font-medium text-foreground">
+              {page.title || "Untitled"}
+            </span>
+            <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />
+            {showLeftEdgeHandle && (
+              <span
+                aria-hidden
+                className="absolute inset-y-0 left-0 w-1 cursor-ew-resize! touch-none"
+                data-resize-edge="start"
+                onPointerDown={startEdgeResize("start")}
+              />
+            )}
+            {showRightEdgeHandle && (
+              <span
+                aria-hidden
+                className="absolute inset-y-0 right-0 w-1 cursor-ew-resize! touch-none"
+                data-resize-edge="end"
+                onPointerDown={startEdgeResize("end")}
+              />
+            )}
+          </button>
+        </PopoverTrigger>
+      </CalendarBlockMenu>
       <BlockPopoverContent
         align="start"
         className="w-[calc(20rem*var(--ui-text-scale,1))] p-3"

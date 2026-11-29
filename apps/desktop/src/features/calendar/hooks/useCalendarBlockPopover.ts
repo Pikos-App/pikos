@@ -15,7 +15,6 @@ export interface UseCalendarBlockPopoverResult {
   setPopoverOpen: (open: boolean) => void;
   handlePopoverOpenChange: (open: boolean) => void;
   handleClick: (e: React.MouseEvent) => void;
-  handleContextMenu: (e: React.MouseEvent) => void;
   /** Cancels a pending single-click; call from checkbox and edge-resize presses. */
   suppressPendingClick: () => void;
   /**
@@ -84,13 +83,6 @@ export function useCalendarBlockPopover(
     }, CLICK_DELAY);
   }
 
-  function handleContextMenu(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    suppressPendingClick();
-    setPopoverOpen(true);
-  }
-
   function suppressPendingClick() {
     if (clickTimerRef.current !== null) {
       clearTimeout(clickTimerRef.current);
@@ -117,7 +109,6 @@ export function useCalendarBlockPopover(
 
   return {
     handleClick,
-    handleContextMenu,
     handlePopoverOpenChange,
     markDragging,
     popoverOpen,

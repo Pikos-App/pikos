@@ -579,7 +579,8 @@ appTest(
 
     await calendar.getByRole("button", { name: /^Review/ }).click();
     await expect(app.getByRole("dialog")).toBeVisible();
-    await calendar.getByRole("button", { name: /^Retro/ }).click({ button: "right" });
+    await calendar.getByRole("button", { name: /^Retro/ }).click();
+    await expect(app.getByRole("dialog").getByPlaceholder("Untitled")).toHaveValue("Retro");
     await app.keyboard.press(mod("Mod+Shift+Backspace"));
 
     await expect(calendar.getByRole("button", { name: /^Retro/ })).toHaveCount(0);
@@ -601,7 +602,7 @@ appTest("the current-time line moves as time passes @mock-only", async ({ page }
 });
 
 appTest(
-  "right-clicking a block opens its popover at once",
+  "right-clicking a block opens the page's menu, as a list row's does",
   { tag: ["@CAL-20"] },
   async ({ app }) => {
     await quickAdd(app, "Review today 2pm");
@@ -609,22 +610,46 @@ appTest(
     await quickAdd(app, "Standup every day at 10am");
     await openCalendarMode(app);
     const calendar = calendarRegion(app);
-    const popover = app.getByRole("dialog");
+    const menu = app.getByRole("menu");
+    const item = (name: string) => menu.getByRole("menuitem", { exact: true, name });
 
     for (const title of ["Review", "Offsite"]) {
       await appTest.step(`a ${title === "Review" ? "timed" : "all-day"} block`, async () => {
         await calendar.getByRole("button", { name: title }).first().click({ button: "right" });
-        await expect(popover).toBeVisible();
+        await expect(item("Complete")).toBeVisible();
+        await expect(item("Rename")).toBeVisible();
+        await expect(app.getByRole("dialog")).toHaveCount(0);
         await app.keyboard.press("Escape");
-        await expect(popover).not.toBeVisible();
+        await expect(menu).toHaveCount(0);
       });
     }
 
-    await appTest.step("a later occurrence of a repeating page", async () => {
-      await app.locator('button[aria-label="Next week"]').click();
-      await calendar.getByRole("button", { name: "Standup" }).first().click({ button: "right" });
-      await expect(popover).toBeVisible();
+    await appTest.step("Rename opens the block's popover on its title", async () => {
+      await calendar.getByRole("button", { name: /^Review/ }).click({ button: "right" });
+      await item("Rename").click();
+      const title = app.getByRole("dialog").getByPlaceholder("Untitled");
+      await expect(title).toBeFocused();
+      await expect(title).toHaveValue("Review");
+      await app.keyboard.press("Escape");
     });
+
+    await appTest.step("Delete takes the page off the calendar", async () => {
+      await calendar.getByRole("button", { name: "Offsite" }).first().click({ button: "right" });
+      await item("Delete").click();
+      await expect(calendar.getByRole("button", { name: "Offsite" })).toHaveCount(0);
+    });
+
+    await appTest.step(
+      "a later date of a repeating page offers only the series' edits",
+      async () => {
+        await app.locator('button[aria-label="Next week"]').click();
+        await calendar.getByRole("button", { name: "Standup" }).first().click({ button: "right" });
+        await expect(item("Stop repeating")).toBeVisible();
+        await expect(item("Complete")).toHaveCount(0);
+        await expect(item("Rename")).toHaveCount(0);
+        await expect(item("Repeat…")).toHaveCount(0);
+      }
+    );
   }
 );
 

@@ -6,8 +6,7 @@ import { ScheduleDateButton } from "@/shared/components/ScheduleDateButton";
 import { TagsPopover } from "@/shared/components/TagsPopover";
 import { usePages } from "@/shared/context/PagesContext";
 import { usePageMetadataWrites } from "@/shared/hooks/usePageMetadataWrites";
-
-import type { OpenRowPicker } from "../hooks/useRowPicker";
+import type { OpenRowPicker } from "@/shared/hooks/useRowPicker";
 
 /** The byline's date, tags or repeat picker, opened beside a list row from its menu. */
 export function PageRowPicker({

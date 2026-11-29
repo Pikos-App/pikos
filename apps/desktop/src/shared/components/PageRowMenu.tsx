@@ -28,18 +28,18 @@ import { cn } from "@/lib/utils";
 import { MoveToFolderSub } from "@/shared/components/MoveToFolderSub";
 import { ALL_PRIORITIES, PRIORITY_CONFIG } from "@/shared/components/PriorityDropdown";
 import { usePages } from "@/shared/context/PagesContext";
+import { useExportPage } from "@/shared/hooks/useExportPage";
 import type { SendDay } from "@/shared/hooks/usePageRowActions";
-
-import { useExportPage } from "../hooks/useExportPage";
-import type { RowPickerKind } from "../hooks/useRowPicker";
+import type { RowPickerKind } from "@/shared/hooks/useRowPicker";
 
 interface PageRowMenuProps {
   page: PageSummary;
   folders: Folder[];
   actsOn: number;
   onCloseAutoFocus: (e: Event) => void;
-  /** Finishes every open page in the selection, the menu's Complete when it acts on several. */
-  onCompleteSelection: () => void;
+  /** Finishes every open page in the selection, the menu's Complete when it acts on several.
+   *  Absent where the menu only ever acts on one page. */
+  onCompleteSelection?: (() => void) | undefined;
   onToggleStatus: () => void;
   onSendToDay: (day: SendDay) => void;
   onPriorityChange: (priority: PagePriority) => void;
@@ -50,6 +50,8 @@ interface PageRowMenuProps {
   /** Absent where the list can't clear a date, which withholds No date. */
   onClearDate?: (() => void) | undefined;
   onDelete: () => void;
+  /** What this surface can't carry out, on top of what `pageActions` refuses. */
+  withholds?: ReadonlySet<PageActionId> | undefined;
 }
 
 /**
@@ -71,6 +73,7 @@ export function PageRowMenu({
   onStopRepeating,
   onToggleStatus,
   page,
+  withholds,
 }: PageRowMenuProps) {
   const { exportPage } = useExportPage();
   const { recurrenceRules } = usePages();
@@ -80,7 +83,7 @@ export function PageRowMenu({
       .filter((a) => a.offered)
       .map((a) => a.id)
   );
-  const offers = (id: PageActionId) => offered.has(id);
+  const offers = (id: PageActionId) => offered.has(id) && !withholds?.has(id);
   const canClearDate = offers("clear-date") && onClearDate !== undefined;
   const hasTopRow = offers("complete") || offers("send-today") || offers("send-tomorrow");
   const hasWhen = offers("next-week") || offers("pick-date") || canClearDate;
@@ -90,7 +93,7 @@ export function PageRowMenu({
 
   return (
     <ContextMenuContent onCloseAutoFocus={onCloseAutoFocus}>
-      {offers("complete") && !isOnePage && (
+      {offers("complete") && !isOnePage && onCompleteSelection && (
         <ContextMenuItem onSelect={onCompleteSelection}>
           <CircleCheck aria-hidden />
           Complete

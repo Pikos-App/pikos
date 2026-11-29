@@ -21,6 +21,8 @@ import { useRef } from "react";
 
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
+import { PageRowMenu } from "@/shared/components/PageRowMenu";
+import { PageRowPicker } from "@/shared/components/PageRowPicker";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
@@ -28,12 +30,10 @@ import { useUI } from "@/shared/context/UIContext";
 import { useInlineRename } from "@/shared/hooks/useInlineRename";
 import { useNow } from "@/shared/hooks/useNow";
 import type { SendDay } from "@/shared/hooks/usePageRowActions";
+import { useRowPicker } from "@/shared/hooks/useRowPicker";
 import { usePrefetchOnHover } from "@/shared/viewCache/usePrefetchOnHover";
 
 import { useDropSettle } from "../hooks/useDropSettle";
-import { useRowPicker } from "../hooks/useRowPicker";
-import { PageRowMenu } from "./PageRowMenu";
-import { PageRowPicker } from "./PageRowPicker";
 
 interface PageListItemProps {
   page: PageSummary;
