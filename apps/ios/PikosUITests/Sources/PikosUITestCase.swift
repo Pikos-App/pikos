@@ -181,6 +181,38 @@ class PikosUITestCase: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: Self.timeout), .completed, "the welcome page leaves Today")
     }
 
+    /// Hold an element until its menu opens, as `press(forDuration:)` does, but without XCTest's wait
+    /// for the app to go idle.
+    ///
+    /// While the menu of a row or block that can also be dragged is open, XCTest never hears that the
+    /// app's animations are done, though nothing on screen moves and the app does no work: the menu
+    /// keeps the lift ready to become a drag. A row with no drag doesn't do it. So every action taken
+    /// while such a menu was up sat out XCTest's 60-second idle timeout first. These two go to the
+    /// event synthesizer directly, which doesn't wait, and the caller waits on the element it expects.
+    ///
+    /// Unlike `press`, nothing is scrolled into view first: the element has to be on screen already,
+    /// or the touch would land on whatever is at its point instead.
+    func holdForMenu(
+        _ element: XCUIElement, duration: TimeInterval = 1.0, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        guard element.isHittable else {
+            XCTFail("\(element) isn't on screen to be held", file: file, line: line)
+            return
+        }
+        let frame = element.frame
+        TouchPath(stops: [.init(point: CGPoint(x: frame.midX, y: frame.midY), hold: duration)]).perform()
+    }
+
+    /// Tap an item in a menu that `holdForMenu` opened. False, having tapped nothing, if the item never
+    /// appeared.
+    @discardableResult
+    func tapInMenu(_ item: XCUIElement, timeout: TimeInterval = PikosUITestCase.timeout) -> Bool {
+        guard item.waitForExistence(timeout: timeout) else { return false }
+        let frame = item.frame
+        TouchPath(stops: [.init(point: CGPoint(x: frame.midX, y: frame.midY), hold: 0.05)]).perform()
+        return true
+    }
+
     /// The field or text view a vertical-axis `TextField` became, by its label.
     func textInput(_ label: String) -> XCUIElement {
         let view = app.textViews[label].firstMatch

@@ -103,34 +103,34 @@ final class ScreenTour: PikosUITestCase {
         relaunch()
         if longPressRow("Order FlexiSpot E7 frame") {
             shot(section, 16, "Page menu (hold a row)")
-            if tap(app.buttons["When"].firstMatch, "when submenu") {
+            if tapMenuItem(app.buttons["When"].firstMatch, "when submenu") {
                 shot(section, 17, "Page menu: When")
             }
         }
         relaunch()
-        if longPressRow("Order FlexiSpot E7 frame"), tap(app.buttons["Move to folder"].firstMatch, "move submenu") {
+        if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["Move to folder"].firstMatch, "move submenu") {
             shot(section, 18, "Page menu: Move to folder")
         }
         relaunch()
-        if longPressRow("Order FlexiSpot E7 frame"), tap(app.buttons["Rename"].firstMatch, "rename") {
+        if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["Rename"].firstMatch, "rename") {
             shot(section, 19, "Rename page")
         }
         relaunch()
-        if longPressRow("Order FlexiSpot E7 frame"), tap(app.buttons["Tags…"].firstMatch, "tags") {
+        if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["Tags…"].firstMatch, "tags") {
             shot(section, 20, "Tags")
         }
         relaunch()
-        if longPressRow("Order FlexiSpot E7 frame"), tap(app.buttons["When"].firstMatch, "when submenu"),
-            tap(app.buttons["Pick a date…"].firstMatch, "pick a date")
+        if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["When"].firstMatch, "when submenu"),
+            tapMenuItem(app.buttons["Pick a date…"].firstMatch, "pick a date")
         {
             shot(section, 21, "When sheet")
         }
         relaunch()
-        if longPressRow("Order FlexiSpot E7 frame"), tap(app.buttons["Repeat…"].firstMatch, "repeat") {
+        if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["Repeat…"].firstMatch, "repeat") {
             shot(section, 22, "Repeat")
         }
         relaunch()
-        if longPressRow("Water the plants"), tap(app.buttons["Repeat…"].firstMatch, "repeat on a repeating page") {
+        if longPressRow("Water the plants"), tapMenuItem(app.buttons["Repeat…"].firstMatch, "repeat on a repeating page") {
             app.swipeUp()
             shot(section, 23, "Repeat, on a page that repeats, with Ends")
         }
@@ -205,13 +205,13 @@ final class ScreenTour: PikosUITestCase {
         relaunch(["PIKOS_DEMO_PANE": "week"])
         if longPressBlock("Water the plants") {
             shot(section, 8, "Repeating block menu")
-            if tap(app.buttons["Skip this one"].firstMatch, "skip") {
+            if tapMenuItem(app.buttons["Skip this one"].firstMatch, "skip") {
                 settle(1)
                 shot(section, 9, "Skip, with days behind it")
             }
         }
         relaunch(["PIKOS_DEMO_PANE": "week"])
-        if longPressBlock("Water the plants"), tap(app.buttons["Move this one…"].firstMatch, "move one") {
+        if longPressBlock("Water the plants"), tapMenuItem(app.buttons["Move this one…"].firstMatch, "move one") {
             shot(section, 10, "Move one occurrence")
         }
     }
@@ -365,7 +365,7 @@ final class ScreenTour: PikosUITestCase {
 
         relaunch()
         if longPressRow("Get 3 contractor quotes — kitchen") {
-            if tap(app.buttons["Delete"].firstMatch, "menu delete") {
+            if tapMenuItem(app.buttons["Delete"].firstMatch, "menu delete") {
                 settle(1)
                 relaunch(["PIKOS_DEMO_SWITCHER": "1"])
                 if tap(button("Trash"), "trash") {
@@ -583,7 +583,7 @@ final class ScreenTour: PikosUITestCase {
         }
 
         relaunch()
-        if longPressRow("Order FlexiSpot E7 frame"), tap(app.buttons["Rename"].firstMatch, "rename") {
+        if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["Rename"].firstMatch, "rename") {
             settle(1)
             shot(section, 5, "Rename")
             let field = app.alerts.textFields.firstMatch
@@ -670,6 +670,17 @@ final class ScreenTour: PikosUITestCase {
         return true
     }
 
+    /// `tap` for an item in a menu that `longPressRow` or `longPressBlock` opened.
+    @discardableResult
+    private func tapMenuItem(_ item: XCUIElement, _ what: String) -> Bool {
+        guard tapInMenu(item, timeout: 8) else {
+            missed.append("\(name): \(what)")
+            return false
+        }
+        settle(0.8)
+        return true
+    }
+
     private func button(_ label: String) -> XCUIElement {
         app.buttons[label].firstMatch
     }
@@ -697,7 +708,7 @@ final class ScreenTour: PikosUITestCase {
             missed.append("\(name): hold row \(title)")
             return false
         }
-        text.press(forDuration: 1.0)
+        holdForMenu(text)
         settle(0.8)
         return true
     }
@@ -710,7 +721,12 @@ final class ScreenTour: PikosUITestCase {
             missed.append("\(name): block \(title)")
             return false
         }
-        block.press(forDuration: 1.0)
+        // The hold doesn't scroll, so a block above or below the hours on screen is brought into view.
+        let grid = app.scrollViews.firstMatch
+        for _ in 0..<6 where !block.isHittable {
+            if block.frame.midY < grid.frame.midY { grid.swipeDown(velocity: .slow) } else { grid.swipeUp(velocity: .slow) }
+        }
+        holdForMenu(block)
         settle(0.8)
         return true
     }

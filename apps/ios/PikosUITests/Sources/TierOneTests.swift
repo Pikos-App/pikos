@@ -974,7 +974,7 @@ final class TierOneTests: PikosUITestCase {
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
 
-        title.press(forDuration: 1.2)
+        holdForMenu(title, duration: 1.2)
 
         XCTAssertTrue(app.buttons["Tomorrow"].waitForExistence(timeout: 5), "the page menu is open")
         XCTAssertFalse(app.buttons["Undo"].exists, "and nothing was moved")
@@ -1050,17 +1050,17 @@ final class TierOneTests: PikosUITestCase {
         let title = app.collectionViews.staticTexts["Water the fern"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
 
-        title.press(forDuration: 1.0)
+        holdForMenu(title)
         let complete = app.buttons["Complete"].firstMatch
         XCTAssertTrue(complete.waitForExistence(timeout: 5), "an open page's menu offers Complete")
         XCTAssertFalse(app.buttons["Reopen"].exists, "and not Reopen")
-        complete.tap()
+        tapInMenu(complete)
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: title)
         wait(for: [gone], timeout: 5)
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Completed'")).firstMatch.tap()
         XCTAssertTrue(title.waitForExistence(timeout: 5), "it's listed under Completed")
-        title.press(forDuration: 1.0)
+        holdForMenu(title)
         XCTAssertTrue(app.buttons["Reopen"].firstMatch.waitForExistence(timeout: 5), "a finished page's menu offers Reopen")
     }
 
@@ -1121,11 +1121,11 @@ final class TierOneTests: PikosUITestCase {
         let blocks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Standup'"))
         XCTAssertTrue(blocks.firstMatch.waitForExistence(timeout: Self.timeout), "yesterday's date of the series")
         let block = blocks.allElementsBoundByIndex.first(where: \.isHittable) ?? blocks.firstMatch
-        block.press(forDuration: 1.0)
+        holdForMenu(block)
         let complete = app.buttons["Complete this one"].firstMatch
         XCTAssertTrue(complete.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(complete.isEnabled, "a later date before today can be ticked")
-        complete.tap()
+        tapInMenu(complete)
 
         let justThisOne = app.buttons["Just this one"].firstMatch
         XCTAssertTrue(justThisOne.waitForExistence(timeout: 5), "the earlier open day makes it ask")
@@ -1393,10 +1393,10 @@ final class TierOneTests: PikosUITestCase {
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
-        title.press(forDuration: 1.0)
+        holdForMenu(title)
         let delete = app.buttons["Delete"].firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: Self.timeout))
-        delete.tap()
+        tapInMenu(delete)
 
         let thisDate = app.buttons["Delete This Date"].firstMatch
         XCTAssertTrue(thisDate.waitForExistence(timeout: 5), "a series asks before it goes")
@@ -1413,10 +1413,10 @@ final class TierOneTests: PikosUITestCase {
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
-        title.press(forDuration: 1.0)
+        holdForMenu(title)
         let tomorrow = app.buttons["Tomorrow"].firstMatch
         XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout), "a repeating page can be sent to a day")
-        tomorrow.tap()
+        tapInMenu(tomorrow)
 
         let moved = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "moved to Tomorrow")).firstMatch
         XCTAssertTrue(moved.waitForExistence(timeout: 5), "the notice says one date moved")
@@ -1453,10 +1453,10 @@ final class TierOneTests: PikosUITestCase {
 
     /// `waitForExistence` has no opposite, and polling `.exists` in a loop races the query.
     private func openRepeat(_ title: String) {
-        app.collectionViews.staticTexts[title].firstMatch.press(forDuration: 1.0)
+        holdForMenu(app.collectionViews.staticTexts[title].firstMatch)
         let repeatItem = app.buttons["Repeat…"].firstMatch
         XCTAssertTrue(repeatItem.waitForExistence(timeout: Self.timeout))
-        repeatItem.tap()
+        tapInMenu(repeatItem)
     }
 
     private func waitForDisappearance(of element: XCUIElement) -> Bool {
