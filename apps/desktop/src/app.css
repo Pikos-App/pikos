@@ -260,6 +260,10 @@ button,
   /* A bordered control's edge, and the ring around a popover. */
   --border-hairline-strong: rgba(22, 22, 19, 0.14);
   --border-grid: rgba(22, 22, 19, 0.06);
+  --icon-today: #a8741a;
+  /* Terracotta on a row's icon, the one exception to brand-identity's rule: decoration, not a control's colour. */
+  --icon-upcoming: var(--color-brand-400);
+  --icon-inbox: var(--color-primary-600);
 
   /* ─── Interactive ─── */
   --interactive-primary: #1aae8a;
@@ -402,6 +406,9 @@ button,
   --border-hairline: rgba(255, 255, 255, 0.08);
   --border-hairline-strong: rgba(255, 255, 255, 0.14);
   --border-grid: rgba(255, 255, 255, 0.06);
+  --icon-today: #d99a2b;
+  --icon-upcoming: var(--color-brand-300);
+  --icon-inbox: var(--color-primary-400);
 
   /* ─── Interactive ─── */
   --interactive-primary: #2dd4a8;
@@ -479,6 +486,11 @@ button,
   --color-text-inverse: var(--text-inverse);
   --color-text-brand: var(--text-brand);
   --color-text-link: var(--text-link);
+
+  /* ── Smart-list icons ── */
+  --color-icon-today: var(--icon-today);
+  --color-icon-upcoming: var(--icon-upcoming);
+  --color-icon-inbox: var(--icon-inbox);
 
   /* ── Semantic border tokens ── */
   --color-border-primary: var(--border-primary);

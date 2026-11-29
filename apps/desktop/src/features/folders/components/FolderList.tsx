@@ -137,7 +137,7 @@ export function FolderList() {
         <SmartViewEntry
           badge={todayCount}
           dragRef={todayDropRef}
-          icon={<Sun size={16} />}
+          icon={<Sun className="text-icon-today" size={16} />}
           id="nav-today"
           isActive={activeViewId === "today"}
           isDragOver={isPageOverToday}
@@ -149,7 +149,7 @@ export function FolderList() {
             "upcoming" is a range of days, not a date a dropped page could take. */}
         <SmartViewEntry
           badge={upcomingCount}
-          icon={<CalendarRange size={16} />}
+          icon={<CalendarRange className="text-icon-upcoming" size={16} />}
           id="nav-upcoming"
           isActive={activeViewId === "upcoming"}
           label="Upcoming"
@@ -158,7 +158,7 @@ export function FolderList() {
         <SmartViewEntry
           badge={inboxCount}
           dragRef={inboxDropRef}
-          icon={<Inbox size={16} />}
+          icon={<Inbox className="text-icon-inbox" size={16} />}
           id="nav-inbox"
           isActive={activeViewId === "inbox"}
           isDragOver={isPageOverInbox}

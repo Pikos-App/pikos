@@ -75,21 +75,21 @@ export function FolderSwitcher() {
       <PopoverContent align="start" className="w-56 p-1" sideOffset={6}>
         <Row
           badge={todayCount}
-          icon={<Sun size={14} />}
+          icon={<Sun className="text-icon-today" size={14} />}
           isActive={activeViewId === "today"}
           label="Today"
           onSelect={() => handleSelect("today")}
         />
         <Row
           badge={upcomingCount}
-          icon={<CalendarRange size={14} />}
+          icon={<CalendarRange className="text-icon-upcoming" size={14} />}
           isActive={activeViewId === "upcoming"}
           label="Upcoming"
           onSelect={() => handleSelect("upcoming")}
         />
         <Row
           badge={inboxCount}
-          icon={<Inbox size={14} />}
+          icon={<Inbox className="text-icon-inbox" size={14} />}
           isActive={activeViewId === "inbox"}
           label="Inbox"
           onSelect={() => handleSelect("inbox")}

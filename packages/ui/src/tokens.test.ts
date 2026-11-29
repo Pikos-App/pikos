@@ -218,6 +218,27 @@ describe("the Mac's grounds", () => {
   );
 });
 
+describe("smart-list icons", () => {
+  it.each(["light", "dark"] as const)(
+    "draws each icon at 3:1 against the sidebar and its selection, in %s",
+    (scheme) => {
+      const grounds = [
+        tokenHex("surface-sidebar", scheme),
+        over("surface-hover-fill", "surface-sidebar", scheme),
+        over("surface-sidebar-selected", "surface-sidebar", scheme),
+      ];
+      const failures = ["icon-today", "icon-upcoming", "icon-inbox"].flatMap((icon) =>
+        grounds
+          .map((ground) => ({ ground, ratio: contrast(tokenHex(icon, scheme), ground) }))
+          .filter(({ ratio }) => ratio < 3)
+          .map(({ ground, ratio }) => `${icon} on ${ground}: ${ratio.toFixed(2)}`)
+      );
+
+      expect(failures).toEqual([]);
+    }
+  );
+});
+
 describe("type scale", () => {
   const SCALE = new Set([11, 12, 13, 14, 15, 18, 22, 28]);
 

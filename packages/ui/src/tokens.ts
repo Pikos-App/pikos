@@ -292,6 +292,16 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         value: rgba(22, 22, 19, 0.14),
       },
       { dark: rgba(255, 255, 255, 0.06), name: "border-grid", value: rgba(22, 22, 19, 0.06) },
+      // The smart-list icons hold 3:1 on the sidebar and its selection; the light amber and teal
+      // are a step deeper than the dark ones, which reach only about 2:1 on the light sidebar.
+      { dark: hex("#d99a2b"), name: "icon-today", value: hex("#a8741a") },
+      {
+        dark: ref("color-brand-300"),
+        doc: "Terracotta on a row's icon, the one exception to brand-identity's rule: decoration, not a control's colour.",
+        name: "icon-upcoming",
+        value: ref("color-brand-400"),
+      },
+      { dark: ref("color-primary-400"), name: "icon-inbox", value: ref("color-primary-600") },
     ],
   },
   {
@@ -488,6 +498,10 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       "text-link"
     ),
     comment: ["Semantic text tokens"],
+  },
+  {
+    aliases: bridge("icon-today", "icon-upcoming", "icon-inbox"),
+    comment: ["Smart-list icons"],
   },
   {
     aliases: bridge(
