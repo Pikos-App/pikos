@@ -1,10 +1,10 @@
 import type { LineWidth } from "@/shared/context/EditorSettingsContext";
 
 export const LINE_WIDTH_CLASS: Record<LineWidth, string> = {
-  default: "max-w-[720px]",
+  default: "max-w-[640px]",
   full: "max-w-none",
-  narrow: "max-w-[560px]",
-  wide: "max-w-[880px]",
+  narrow: "max-w-[480px]",
+  wide: "max-w-[800px]",
 };
 
 export const EDITOR_ATTRIBUTES = {

@@ -9,7 +9,7 @@ export const EDITOR_FONT_SIZES = TEXT_SIZES;
 
 export type EditorFontSize = TextSize;
 
-export const DEFAULT_EDITOR_FONT_SIZE: EditorFontSize = 14;
+export const DEFAULT_EDITOR_FONT_SIZE: EditorFontSize = 15;
 
 export const stepEditorFontSize = stepTextSize;
 

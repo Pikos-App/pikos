@@ -181,7 +181,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
 
   return (
     <div className="shrink-0">
-      <div className={`mx-auto ${LINE_WIDTH_CLASS[lineWidth] ?? "max-w-[720px]"} px-8`}>
+      <div className={`mx-auto ${LINE_WIDTH_CLASS[lineWidth] ?? "max-w-[640px]"} px-8`}>
         {detached && (
           <div className="mt-10 flex items-center gap-2 rounded-md bg-amber-500/10 px-3 py-2 text-amber-800 dark:text-amber-400/90">
             <CalendarOff aria-hidden="true" className="shrink-0" size={14} />
@@ -209,7 +209,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
                 autoCapitalize="off"
                 autoComplete="off"
                 autoCorrect="off"
-                className="type-page-title[margin:0] block w-full resize-none overflow-hidden bg-transparent [padding:0] outline-none [border:none] placeholder:text-faint"
+                className="type-page-title [margin:0] block w-full resize-none overflow-hidden bg-transparent [padding:0] outline-none [border:none] placeholder:text-faint"
                 onBlur={() => {
                   setTitleFocused(false);
                   commitField();
@@ -237,7 +237,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
                 <div
                   aria-label="Page title"
                   // eslint-disable-next-line pikos/no-bare-outline-none -- a locked title is read-only text, reached only to be read aloud
-                  className="type-page-titleline-clamp-2 min-w-0 cursor-default bg-transparent outline-none"
+                  className="type-page-title line-clamp-2 min-w-0 cursor-default bg-transparent outline-none"
                   ref={titleDivRef}
                 >
                   {titleValue || <span className="text-faint">Untitled</span>}
@@ -248,7 +248,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
               <div
                 aria-label="Page title"
                 // eslint-disable-next-line pikos/no-bare-outline-none -- focus swaps this for the title field, where the caret shows it
-                className="type-page-titleline-clamp-2 w-full cursor-text bg-transparent outline-none"
+                className="type-page-title line-clamp-2 w-full cursor-text bg-transparent outline-none"
                 onClick={handleTitleFocus}
                 onFocus={handleTitleFocus}
                 onKeyDown={(e) => {
@@ -273,7 +273,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            className="type-body [margin-inline:0] mt-1 [margin-bottom:0] block min-h-[1.643em] w-full resize-none overflow-hidden bg-transparent [padding:0] leading-[1.643] text-muted-foreground outline-none [border:none] placeholder:text-subtle"
+            className="[margin-inline:0] mt-0.5 [margin-bottom:0] block min-h-[1.6em] w-full resize-none overflow-hidden bg-transparent [padding:0] text-lg leading-[1.6] font-normal text-muted-foreground outline-none [border:none] placeholder:text-subtle"
             onBlur={() => {
               setSubtitleFocused(false);
               commitField();
@@ -302,7 +302,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
           <div
             aria-label="Page description"
             // eslint-disable-next-line pikos/no-bare-outline-none -- focus swaps this for the description field, where the caret shows it
-            className="type-body mt-1 min-h-[1.643em] w-full cursor-text leading-[1.643] text-muted-foreground outline-none"
+            className="mt-0.5 min-h-[1.6em] w-full cursor-text text-lg leading-[1.6] font-normal text-muted-foreground outline-none"
             onClick={handleSubtitleFocus}
             onFocus={handleSubtitleFocus}
             onKeyDown={(e) => {

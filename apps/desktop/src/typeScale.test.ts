@@ -57,6 +57,24 @@ describe("every desktop font size is a step of the type scale", () => {
     expect(offScaleLines(source)).toHaveLength(7);
   });
 
+  it("uses only type utilities the stylesheet defines", () => {
+    const defined = new Set(
+      [
+        ...readFileSync(join(__dirname, "app.css"), "utf8").matchAll(/^\s*\.(type-[\w-]+)\s*\{/gm),
+      ].map((match) => match[1])
+    );
+    const undefinedUses = ROOTS.flatMap(sourceFiles)
+      .filter((path) => path.endsWith(".tsx"))
+      .flatMap((path) =>
+        [...readFileSync(path, "utf8").matchAll(/className="([^"]*)"/g)]
+          .flatMap(([, classes = ""]) => classes.split(/\s+/))
+          .filter((name) => name.startsWith("type-") && !defined.has(name))
+          .map((name) => `${path}: ${name}`)
+      );
+
+    expect(undefinedUses).toEqual([]);
+  });
+
   it("sets no size the scale doesn't name in a desktop or UI source file", () => {
     const offenders = ROOTS.flatMap(sourceFiles).flatMap((path) =>
       offScaleLines(readFileSync(path, "utf8")).map((line) => `${path}: ${line}`)

@@ -39,7 +39,7 @@ function ChoiceCard({ helper, onClick, title }: ChoiceCardProps) {
     >
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="type-body-sm font-medium text-foreground">{title}</span>
-        <span className="type-ui-xs text-muted-foreground">{helper}</span>
+        <span className="type-ui-sm text-muted-foreground">{helper}</span>
       </span>
       <ChevronRight
         aria-hidden
@@ -103,14 +103,14 @@ export function RecurringGapDialog() {
 
         <div className="flex items-center justify-between gap-3">
           {isDelete && pending?.syncedActive ? (
-            <p className="type-ui-xs text-subtle">
+            <p className="type-ui-sm text-subtle">
               Removes the local copy. Your calendar isn't touched.
             </p>
           ) : (
             <span />
           )}
           <button
-            className="type-ui-xs rounded px-2 py-1 text-muted-foreground hover:text-foreground"
+            className="type-ui-sm rounded px-2 py-1 text-muted-foreground hover:text-foreground"
             onClick={cancel}
             type="button"
           >
