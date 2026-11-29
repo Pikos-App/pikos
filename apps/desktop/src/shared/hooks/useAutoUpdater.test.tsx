@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppSettingsProvider } from "@/shared/context/AppSettingsContext";
 import { onFlushPending } from "@/shared/pendingWrites";
 
-import { useAutoUpdater } from "./useAutoUpdater";
+import { RECHECK_INTERVAL_MS, useAutoUpdater } from "./useAutoUpdater";
 
 const check = vi.fn<() => Promise<unknown>>();
 const downloadAndInstall = vi.fn<() => Promise<void>>();
@@ -72,6 +72,75 @@ describe("build with the updater off", () => {
 
     expect(check).not.toHaveBeenCalled();
     expect(result.current.status.state).toBe("idle");
+  });
+});
+
+describe("an app left running", () => {
+  const release = { body: "notes", date: undefined, version: "1.2.3" };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.setItem("pikos:autoUpdateEnabled", "true");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function settle() {
+    await act(async () => {
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+    });
+  }
+
+  // qa: UPD-06
+  it("offers a version published after launch, without a relaunch", async () => {
+    check.mockResolvedValueOnce(null).mockResolvedValueOnce(release);
+
+    const { result } = renderHook(() => useAutoUpdater(), { wrapper });
+    await settle();
+    expect(result.current.status.state).toBe("up-to-date");
+
+    act(() => {
+      vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
+    });
+    await settle();
+
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(result.current.status.state).toBe("available");
+  });
+
+  it("doesn't offer again a version skipped while it was running", async () => {
+    check.mockResolvedValue(release);
+
+    const { result } = renderHook(() => useAutoUpdater(), { wrapper });
+    await settle();
+    expect(result.current.status.state).toBe("available");
+
+    act(() => {
+      result.current.skipVersion();
+    });
+    act(() => {
+      vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
+    });
+    await settle();
+
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(result.current.status.state).toBe("idle");
+  });
+
+  it("doesn't check again while an offer is on screen", async () => {
+    check.mockResolvedValue(release);
+
+    const { result } = renderHook(() => useAutoUpdater(), { wrapper });
+    await settle();
+    act(() => {
+      vi.advanceTimersByTime(RECHECK_INTERVAL_MS * 2);
+    });
+    await settle();
+
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(result.current.status.state).toBe("available");
   });
 });
 

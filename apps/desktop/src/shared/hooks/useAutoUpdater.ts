@@ -6,6 +6,12 @@ import { flushPendingWrites } from "@/shared/pendingWrites";
 
 const log = createLogger("AutoUpdater");
 
+/**
+ * How often a running app checks again, so a Mac left open for days still hears about a release.
+ * WebKit pauses timers while the Mac sleeps, so this is awake time, not wall-clock time.
+ */
+export const RECHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
 interface UpdateInfo {
   version: string;
   body: string;
@@ -120,6 +126,21 @@ export function useAutoUpdater(): AutoUpdater {
     if (!autoUpdateEnabled) return;
     void doCheck();
   }, []);
+
+  // Rearmed whenever these change, so each recheck sees the current skipped version, and one never
+  // replaces an offer on screen or an install under way.
+  const isUpdateInFlight =
+    status.state === "checking" ||
+    status.state === "available" ||
+    status.state === "downloading" ||
+    (status.state === "error" && status.scope === "install");
+  useEffect(() => {
+    if (!autoUpdateEnabled || isUpdateInFlight) return;
+
+    const timer = window.setInterval(() => void doCheck(), RECHECK_INTERVAL_MS);
+
+    return () => window.clearInterval(timer);
+  }, [autoUpdateEnabled, isUpdateInFlight, skippedVersion]);
 
   function checkForUpdates() {
     void doCheck({ ignoreSkip: true });
