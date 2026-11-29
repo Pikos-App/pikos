@@ -16,6 +16,7 @@ import {
   TauriSQLiteAdapter,
 } from "@/shared/adapters/TauriSQLiteAdapter";
 import { STORAGE_BACKEND } from "@/shared/constants/testMode";
+import { plantTutorial } from "@/shared/context/plantTutorial";
 import {
   createWorkspaceEventBus,
   type WorkspaceEvent,
@@ -250,32 +251,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }
   // Stryker restore all
 
-  /**
-   * What a first launch adds to a freshly connected database: the assets directory
-   * beside it, and the tutorial, opened on its welcome page. The seed is idempotent.
-   * A seed failure must not block workspace creation: an empty workspace is
-   * recoverable for the user, but a hard error screen here would lock them out of
-   * an otherwise-working DB. Log and continue.
-   */
+  /** What a first launch adds to a freshly connected database: the assets directory beside it, and the tutorial, opened on its welcome page. */
   async function prepareFirstWorkspace(): Promise<void> {
     await getPlatform().ensureAssetsDir();
-    try {
-      const { seedTutorial } = await import("@seeds/tutorial");
-      const seedResult = await seedTutorial(adapter);
-      // Stryker disable next-line ConditionalExpression: the seed returns nothing only for a seeded workspace, never on a first launch
-      if (seedResult) {
-        // Stryker disable next-line StringLiteral: log text
-        log.info("Tutorial seed planted");
-        pendingNavigationRef.current = {
-          folderId: seedResult.folderId,
-          pageId: seedResult.welcomePageId,
-        };
-      }
-      // Stryker disable next-line BlockStatement: an empty catch still continues with an empty workspace
-    } catch (seedError) {
-      // Stryker disable next-line StringLiteral: log text
-      log.error("Tutorial seed failed — continuing with empty workspace", seedError);
-    }
+    const welcome = await plantTutorial(adapter);
+    // Stryker disable next-line ConditionalExpression: the seed returns nothing only for a seeded workspace, never on a first launch
+    if (welcome) pendingNavigationRef.current = welcome;
   }
 
   function selectWorkspace(): Promise<void> {
