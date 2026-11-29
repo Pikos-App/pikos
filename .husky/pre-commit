@@ -19,5 +19,9 @@ fi
 # Formats what is staged and stages the result, so the commit holds what verify then checks.
 pnpm exec lint-staged
 
-pnpm verify
+# Everything but the unit suite: type checks, lint and the repo's own checks, all quick. The
+# suite runs where it gates something that leaves: pre-push, CI, and the full gate each runner
+# run starts with. Run here, it re-ran whole for every commit, about three hours of one runner
+# day on items that changed a menu label. While building, run the tests a change touches by path.
+SKIP_UNIT_TESTS=1 pnpm verify
 SOURCE_AUDIT_STAGED=1 pnpm audit:source
