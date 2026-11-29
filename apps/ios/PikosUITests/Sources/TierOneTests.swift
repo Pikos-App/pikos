@@ -1442,13 +1442,19 @@ final class TierOneTests: PikosUITestCase {
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
 
-        let nowhere = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 1.2, thenDragTo: nowhere, withVelocity: .default, thenHoldForDuration: 0.3)
+        // Straight down to the list slides into the menu the hold opens and never lifts the page, so
+        // the drag goes out over the risen day first and comes back up to the list to let go.
+        let window = app.windows.firstMatch.frame
+        TouchPath(stops: [
+            .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
+            .init(point: CGPoint(x: window.width * 0.6, y: window.height * 0.8), hold: 0.6),
+            .init(point: CGPoint(x: window.width * 0.5, y: window.height * 0.35), hold: 0.5),
+        ]).perform()
 
         XCTAssertTrue(
             waitForDisappearance(of: app.staticTexts["Drop on an hour"]), "the day stops waiting for a drop")
         XCTAssertFalse(app.buttons["Undo"].exists, "and nothing was scheduled")
+        XCTAssertFalse(app.buttons["Tomorrow"].exists, "a drag, not a hold that opened the menu")
     }
 
     /// `waitForExistence` has no opposite, and polling `.exists` in a loop races the query.
