@@ -109,6 +109,7 @@ describe("priority colours", () => {
         "surface-primary",
         "surface-secondary",
         "surface-tertiary",
+        "surface-sidebar",
         "surface-hover",
       ];
 
@@ -129,6 +130,7 @@ describe("text contrast", () => {
         "surface-primary",
         "surface-secondary",
         "surface-tertiary",
+        "surface-sidebar",
         "surface-elevated",
         "surface-hover",
         "surface-inset",
@@ -137,6 +139,21 @@ describe("text contrast", () => {
       for (const surface of surfaces) {
         expect(contrast(tertiary, tokenHex(surface, scheme))).toBeGreaterThanOrEqual(4.5);
       }
+    }
+  );
+});
+
+describe("sidebar ground", () => {
+  it.each(["light", "dark"] as const)(
+    "sits a visible step off the list pane, with hover and selection still showing on it, in %s",
+    (scheme) => {
+      const sidebar = tokenHex("surface-sidebar", scheme);
+
+      expect(contrast(sidebar, tokenHex("surface-secondary", scheme))).toBeGreaterThanOrEqual(1.05);
+      expect(contrast(sidebar, tokenHex("surface-hover", scheme))).toBeGreaterThanOrEqual(1.04);
+      expect(contrast(sidebar, tokenHex("surface-nav-selected", scheme))).toBeGreaterThanOrEqual(
+        1.04
+      );
     }
   );
 });

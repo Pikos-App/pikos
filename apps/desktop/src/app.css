@@ -220,6 +220,8 @@ button,
   --surface-primary: #ffffff;
   --surface-secondary: #fbfbf9;
   --surface-tertiary: #f6f6f4;
+  /* The desktop sidebar: a step below the list pane beside it in both schemes, so the two read apart. Darker rather than lighter in dark, where a lighter ground swallows border-subtle. */
+  --surface-sidebar: #f4f4f1;
   --surface-elevated: #ffffff;
   --surface-inset: #eae9e6;
   --surface-hover: #f0efed;
@@ -321,7 +323,7 @@ button,
   --chart-3: #539bf5;
   --chart-4: #d4850f;
   --chart-5: #9b8ae8;
-  --sidebar: var(--surface-tertiary);
+  --sidebar: var(--surface-sidebar);
   --sidebar-foreground: var(--text-primary);
   --sidebar-primary: var(--interactive-primary);
   --sidebar-primary-foreground: var(--text-inverse);
@@ -345,6 +347,7 @@ button,
   --surface-primary: #161613;
   --surface-secondary: #141412;
   --surface-tertiary: #121210;
+  --surface-sidebar: #0c0c0a;
   --surface-elevated: #1c1c19;
   --surface-inset: #0f0f0d;
   --surface-hover: #272724;

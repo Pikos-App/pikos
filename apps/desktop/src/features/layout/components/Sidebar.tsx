@@ -17,7 +17,7 @@ export function Sidebar({ onResizeStart, width }: SidebarProps) {
   return (
     <nav
       aria-label="Workspace navigation"
-      className="group relative flex h-full shrink-0 flex-col overflow-hidden border-r border-border-secondary bg-surface-tertiary"
+      className="group relative flex h-full shrink-0 flex-col overflow-hidden border-r border-border-secondary bg-sidebar"
       style={{ width }}
     >
       {windowButtonsOverlay && <div className="h-12 shrink-0" data-tauri-drag-region />}

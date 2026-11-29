@@ -195,6 +195,12 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       { dark: hex("#161613"), name: "surface-primary", value: hex("#ffffff") },
       { dark: hex("#141412"), name: "surface-secondary", value: hex("#fbfbf9") },
       { dark: hex("#121210"), name: "surface-tertiary", value: hex("#f6f6f4") },
+      {
+        dark: hex("#0c0c0a"),
+        doc: "The desktop sidebar: a step below the list pane beside it in both schemes, so the two read apart. Darker rather than lighter in dark, where a lighter ground swallows border-subtle.",
+        name: "surface-sidebar",
+        value: hex("#f4f4f1"),
+      },
       { dark: hex("#1c1c19"), name: "surface-elevated", value: hex("#ffffff") },
       { dark: hex("#0f0f0d"), name: "surface-inset", value: hex("#eae9e6") },
       { dark: hex("#272724"), name: "surface-hover", value: hex("#f0efed") },
@@ -386,7 +392,7 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
   {
     comment: null,
     tokens: [
-      alias("sidebar", "surface-tertiary"),
+      alias("sidebar", "surface-sidebar"),
       alias("sidebar-foreground", "text-primary"),
       alias("sidebar-primary", "interactive-primary"),
       alias("sidebar-primary-foreground", "text-inverse"),

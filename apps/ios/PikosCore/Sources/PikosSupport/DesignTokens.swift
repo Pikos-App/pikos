@@ -5,6 +5,7 @@ public enum PikosToken {
     public static let surfacePrimary = TokenColor(light: 0xFFFFFFFF, dark: 0x161613FF)
     public static let surfaceSecondary = TokenColor(light: 0xFBFBF9FF, dark: 0x141412FF)
     public static let surfaceTertiary = TokenColor(light: 0xF6F6F4FF, dark: 0x121210FF)
+    public static let surfaceSidebar = TokenColor(light: 0xF4F4F1FF, dark: 0x0C0C0AFF)
     public static let surfaceElevated = TokenColor(light: 0xFFFFFFFF, dark: 0x1C1C19FF)
     public static let surfaceInset = TokenColor(light: 0xEAE9E6FF, dark: 0x0F0F0DFF)
     public static let surfaceHover = TokenColor(light: 0xF0EFEDFF, dark: 0x272724FF)
