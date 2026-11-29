@@ -25,7 +25,7 @@ const BLOCKS = {
   block_heading_1: "Heading 1",
   block_heading_2: "Heading 2",
   block_heading_3: "Heading 3",
-  block_horizontal_rule: "Horizontal Rule",
+  block_horizontal_rule: "Horizontal rule",
   block_image: "Image",
   block_numbered_list: "Numbered list",
   block_quote: "Quote",
