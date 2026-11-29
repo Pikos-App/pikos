@@ -36,6 +36,7 @@ import { usePageLinkTargets } from "../hooks/usePageLinkTargets";
 import { registerActiveEditor } from "../utils/imageDropBridge";
 import { looksLikeMarkdown } from "../utils/markdownPaste";
 import { loadPageContent, openPageContent, type RestOfPage } from "../utils/pageLoad";
+import { attachPageMenu } from "../utils/pageMenu";
 import { saveDelayFor } from "../utils/saveDelay";
 import { FindContentPopover } from "./FindContentPopover";
 import { FormatToolbar } from "./FormatToolbar";
@@ -251,6 +252,12 @@ export function EditorPane() {
     if (!editor || editor.isDestroyed) return;
     return registerActiveEditor(editor);
   }, [editor]);
+
+  const hasPage = page !== null;
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !hasPage) return;
+    return attachPageMenu(editor);
+  }, [editor, hasPage]);
 
   // Page switch: only refs and Tiptap calls mutate here, never setState.
   useEffect(() => {

@@ -55,7 +55,7 @@ function insertTableOnBody(editor: Editor) {
   editor.commands.insertTable({ cols: 3, rows: 3, withHeaderRow: true });
 }
 
-const COMMANDS: SlashCommand[] = [
+export const SLASH_COMMANDS: SlashCommand[] = [
   {
     aliases: ["h1", "heading1"],
     command: (editor) => editor.chain().focus().toggleHeading({ level: 1 }).run(),
@@ -137,8 +137,8 @@ const COMMANDS: SlashCommand[] = [
 
 function filterCommands(query: string): SlashCommand[] {
   const q = query.toLowerCase().trim();
-  if (!q) return COMMANDS;
-  return COMMANDS.filter(
+  if (!q) return SLASH_COMMANDS;
+  return SLASH_COMMANDS.filter(
     (cmd) =>
       cmd.title.toLowerCase().includes(q) ||
       cmd.description.toLowerCase().includes(q) ||

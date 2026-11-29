@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef } from "react";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { RecurringGapDialog } from "@/features/calendar/components/RecurringGapDialog";
+import { type PageMenuId, runPageMenuCommand } from "@/features/editor";
 import { ThreePanelLayout } from "@/features/layout";
 import { QuickAddDialog, UNDO_TOAST_DURATION_MS } from "@/features/pages";
 import { SearchPalette } from "@/features/search";
@@ -74,7 +75,8 @@ type MenuEventId =
   | "go_forward"
   | "calendar_density_up"
   | "calendar_density_down"
-  | "calendar_density_reset";
+  | "calendar_density_reset"
+  | PageMenuId;
 
 declare global {
   interface Window {
@@ -139,6 +141,8 @@ export function useMenuEvents() {
         case "calendar_density_reset":
           calendarRef.current.setDensity(DEFAULT_CALENDAR_DENSITY);
           break;
+        default:
+          runPageMenuCommand(id);
       }
     };
     return () => {

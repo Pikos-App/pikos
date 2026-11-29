@@ -3,9 +3,12 @@
 use std::time::Duration;
 
 use tauri::menu::{
-    AboutMetadataBuilder, Menu, MenuBuilder, MenuEvent, MenuItemBuilder, SubmenuBuilder,
+    AboutMetadataBuilder, Menu, MenuBuilder, MenuEvent, MenuItemBuilder, PredefinedMenuItem,
+    Submenu, SubmenuBuilder,
 };
 use tauri::{AppHandle, Manager, Runtime};
+
+use crate::error::{AppError, AppResult};
 
 pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let settings = MenuItemBuilder::new("Settings…")
@@ -60,7 +63,34 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&close_page)
         .build()?;
 
-    let edit_menu = SubmenuBuilder::new(handle, "Edit")
+    let find = MenuItemBuilder::new("Find…")
+        .id("find")
+        .accelerator("CmdOrCtrl+F")
+        .enabled(false)
+        .build(handle)?;
+    let find_next = MenuItemBuilder::new("Find Next")
+        .id("find_next")
+        .accelerator("CmdOrCtrl+G")
+        .enabled(false)
+        .build(handle)?;
+    let find_previous = MenuItemBuilder::new("Find Previous")
+        .id("find_previous")
+        .accelerator("CmdOrCtrl+Shift+G")
+        .enabled(false)
+        .build(handle)?;
+    // No ⌘E, the usual key for it: the editor gives ⌘E to inline code.
+    let find_use_selection = MenuItemBuilder::new("Use Selection for Find")
+        .id("find_use_selection")
+        .enabled(false)
+        .build(handle)?;
+    let find_menu = SubmenuBuilder::with_id(handle, FIND_MENU, "Find")
+        .item(&find)
+        .item(&find_next)
+        .item(&find_previous)
+        .item(&find_use_selection)
+        .build()?;
+
+    let edit_menu = SubmenuBuilder::with_id(handle, EDIT_MENU, "Edit")
         .undo()
         .redo()
         .separator()
@@ -68,7 +98,11 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .copy()
         .paste()
         .select_all()
+        .separator()
+        .item(&find_menu)
         .build()?;
+
+    let format_menu = format_menu(handle)?;
 
     let toggle_sidebar = MenuItemBuilder::new("Toggle Sidebar")
         .id("toggle_sidebar")
@@ -113,10 +147,14 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&go_forward)
         .build()?;
 
+    let zoom = PredefinedMenuItem::maximize(handle, Some("Zoom"))?;
     let window_menu = SubmenuBuilder::new(handle, "Window")
         .minimize()
+        .item(&zoom)
         .separator()
         .fullscreen()
+        .separator()
+        .bring_all_to_front()
         .build()?;
 
     let help_docs = MenuItemBuilder::new("Pikos FAQ")
@@ -144,10 +182,93 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&app_menu)
         .item(&file_menu)
         .item(&edit_menu)
+        .item(&format_menu)
         .item(&view_menu)
         .item(&window_menu)
         .item(&help_menu)
         .build()
+}
+
+const EDIT_MENU: &str = "edit";
+const FIND_MENU: &str = "find_menu";
+const FORMAT_MENU: &str = "format";
+
+/// The editor's marks, each with the key the editor already binds to it.
+const FORMAT_MARKS: [(&str, &str, &str); 5] = [
+    ("format_bold", "Bold", "CmdOrCtrl+B"),
+    ("format_italic", "Italic", "CmdOrCtrl+I"),
+    ("format_underline", "Underline", "CmdOrCtrl+U"),
+    ("format_strike", "Strikethrough", "CmdOrCtrl+Shift+S"),
+    ("format_code", "Inline Code", "CmdOrCtrl+E"),
+];
+
+/// The block types the slash menu offers, in its order.
+const FORMAT_BLOCKS: [(&str, &str); 11] = [
+    ("block_heading_1", "Heading 1"),
+    ("block_heading_2", "Heading 2"),
+    ("block_heading_3", "Heading 3"),
+    ("block_bullet_list", "Bullet List"),
+    ("block_numbered_list", "Numbered List"),
+    ("block_task_list", "Task List"),
+    ("block_code_block", "Code Block"),
+    ("block_quote", "Quote"),
+    ("block_horizontal_rule", "Horizontal Rule"),
+    ("block_table", "Table"),
+    ("block_image", "Image…"),
+];
+
+fn format_menu<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    let mut menu = SubmenuBuilder::with_id(handle, FORMAT_MENU, "Format");
+
+    for (id, title, accelerator) in FORMAT_MARKS {
+        let item = MenuItemBuilder::new(title)
+            .id(id)
+            .accelerator(accelerator)
+            .enabled(false)
+            .build(handle)?;
+        menu = menu.item(&item);
+    }
+
+    menu = menu.separator();
+
+    for (id, title) in FORMAT_BLOCKS {
+        let item = MenuItemBuilder::new(title)
+            .id(id)
+            .enabled(false)
+            .build(handle)?;
+        menu = menu.item(&item);
+    }
+
+    menu.build()
+}
+
+/// Dims the Format menu and Edit › Find while no page is open, since each acts on the open page.
+/// They are built dimmed and the editor turns them on once it has a page.
+#[tauri::command]
+pub async fn set_page_menu_enabled<R: Runtime>(app: AppHandle<R>, enabled: bool) -> AppResult<()> {
+    let menu_error = |e: tauri::Error| AppError::Internal(format!("page menu: {e}"));
+    let Some(menu) = app.menu() else {
+        return Ok(());
+    };
+
+    let format = menu
+        .get(FORMAT_MENU)
+        .and_then(|item| item.as_submenu().cloned());
+    let find = menu
+        .get(EDIT_MENU)
+        .and_then(|item| item.as_submenu().cloned())
+        .and_then(|edit| edit.get(FIND_MENU))
+        .and_then(|item| item.as_submenu().cloned());
+
+    for submenu in [format, find].into_iter().flatten() {
+        for item in submenu.items().map_err(menu_error)? {
+            if let Some(item) = item.as_menuitem() {
+                item.set_enabled(enabled).map_err(menu_error)?;
+            }
+        }
+    }
+
+    Ok(())
 }
 
 const QUIT: &str = "quit";
@@ -224,15 +345,27 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
         | "go_forward"
         | "calendar_density_up"
         | "calendar_density_down"
-        | "calendar_density_reset" => {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.eval(format!(
-                    "window.__onMenuEvent && window.__onMenuEvent('{}')",
-                    id
-                ));
-            }
-        }
+        | "calendar_density_reset"
+        | "find"
+        | "find_next"
+        | "find_previous"
+        | "find_use_selection" => forward_to_webview(app, &id),
+        format_id if is_format_item(format_id) => forward_to_webview(app, &id),
         _ => {}
+    }
+}
+
+fn is_format_item(id: &str) -> bool {
+    FORMAT_MARKS.iter().any(|(mark, _, _)| *mark == id)
+        || FORMAT_BLOCKS.iter().any(|(block, _)| *block == id)
+}
+
+fn forward_to_webview<R: Runtime>(app: &AppHandle<R>, id: &str) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.eval(format!(
+            "window.__onMenuEvent && window.__onMenuEvent('{}')",
+            id
+        ));
     }
 }
 

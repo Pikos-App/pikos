@@ -25,6 +25,7 @@ const EXTERNAL_SHORTCUTS: ShortcutDoc[] = [
   { combo: "/", group: "Editor", label: "Slash menu" },
   { combo: "Mod+B", group: "Editor", label: "Bold" },
   { combo: "Mod+I", group: "Editor", label: "Italic" },
+  { combo: "Mod+U", group: "Editor", label: "Underline" },
   { combo: "Mod+Shift+S", group: "Editor", label: "Strikethrough" },
   { combo: "Mod+E", group: "Editor", label: "Inline code" },
   { combo: "Tab", group: "Editor", label: "Indent" },

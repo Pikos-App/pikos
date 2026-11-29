@@ -87,4 +87,7 @@ export interface PlatformAdapter {
 
   setWindowDecorations(enabled: boolean): Promise<void>;
   windowAction(action: PlatformWindowAction): Promise<void>;
+  /** Dims or restores the menu bar's items that act on the open page. No-op where there is no
+   *  menu bar. */
+  setPageMenuEnabled(enabled: boolean): Promise<void>;
 }

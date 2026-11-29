@@ -130,4 +130,9 @@ export class NoopPlatformAdapter implements PlatformAdapter {
     this.record("windowAction", action);
     return Promise.resolve();
   }
+
+  setPageMenuEnabled(enabled: boolean): Promise<void> {
+    this.record("setPageMenuEnabled", enabled);
+    return Promise.resolve();
+  }
 }

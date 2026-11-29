@@ -141,4 +141,8 @@ export class TauriPlatformAdapter implements PlatformAdapter {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
     await getCurrentWindow()[action]();
   }
+
+  async setPageMenuEnabled(enabled: boolean): Promise<void> {
+    await invokeCommand("set_page_menu_enabled", { enabled });
+  }
 }

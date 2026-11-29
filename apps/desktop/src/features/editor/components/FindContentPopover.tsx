@@ -1,12 +1,13 @@
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 
 import { useFindDecorations } from "../hooks/useFindDecorations";
 import { docMatches } from "../utils/findDecorations";
+import { registerFindCommands } from "../utils/pageMenu";
 
 interface FindContentPopoverProps {
   editor: Editor;
@@ -21,23 +22,32 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
   const popoverRef = useRef<HTMLDivElement>(null);
   const drawMatches = useFindDecorations(editor, scroller, isOpen);
 
-  useKeyboardShortcut(
-    "Mod+F",
-    () => {
-      setIsOpen(true);
-      const { from, to } = editor.state.selection;
-      if (from !== to) {
-        const selected = editor.state.doc.textBetween(from, to, " ");
-        const MAX_AUTO_POPULATE_LENGTH = 100;
-        if (selected.length <= MAX_AUTO_POPULATE_LENGTH) {
-          setQuery(selected);
-          setActiveIndex(0);
-        }
-      }
-      requestAnimationFrame(() => inputRef.current?.focus());
-    },
-    { allowInInputs: true, group: "Editor", label: "Find in page" }
-  );
+  function selectedText(): string {
+    const { from, to } = editor.state.selection;
+    return editor.state.doc.textBetween(from, to, " ");
+  }
+
+  function show(withQuery?: string) {
+    setIsOpen(true);
+    if (withQuery !== undefined) {
+      setQuery(withQuery);
+      setActiveIndex(0);
+    }
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
+  function handleOpen() {
+    const selected = selectedText();
+    const MAX_AUTO_POPULATE_LENGTH = 100;
+    const fillsQuery = selected !== "" && selected.length <= MAX_AUTO_POPULATE_LENGTH;
+    show(fillsQuery ? selected : undefined);
+  }
+
+  useKeyboardShortcut("Mod+F", handleOpen, {
+    allowInInputs: true,
+    group: "Editor",
+    label: "Find in page",
+  });
 
   // Close when focus leaves the popover (covers click-outside and tab-away).
   // relatedTarget can be null on macOS button clicks — treat that as "still
@@ -110,6 +120,18 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
       else handleNext();
     }
   }
+
+  useEffect(() =>
+    registerFindCommands({
+      next: () => (isOpen ? handleNext() : handleOpen()),
+      open: handleOpen,
+      previous: () => (isOpen ? handlePrev() : handleOpen()),
+      useSelection: () => {
+        const selected = selectedText();
+        if (selected !== "") show(selected);
+      },
+    })
+  );
 
   if (!isOpen) return null;
 
