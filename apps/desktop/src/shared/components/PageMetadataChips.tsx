@@ -4,16 +4,20 @@
 
 import { Fragment, type ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+
 import { BylineSeparator } from "./BylineSeparator";
 import { DateTimePicker, type DateTimePickerProps } from "./DateTimePicker";
 import { FolderChip, type FolderChipProps } from "./FolderChip";
 import { PriorityDropdown, type PriorityDropdownProps } from "./PriorityDropdown";
+import { propertyChipClass, PropertyChipContext } from "./propertyChip";
 import { RecurrencePopover, type RecurrencePopoverProps } from "./RecurrencePopover";
 import { ReminderDropdown, type ReminderDropdownProps } from "./ReminderDropdown";
 import { TagsPopover, type TagsPopoverProps } from "./TagsPopover";
 import { TaskCheckbox } from "./TaskCheckbox";
 
-export type MetadataChipLayout = "byline" | "rows";
+/** `chips` is the page's properties row: each picker draws as a chip, with no separators. */
+export type MetadataChipLayout = "byline" | "chips" | "rows";
 
 export interface StatusChipProps {
   checked: boolean;
@@ -58,9 +62,11 @@ function StatusChip({
     <button
       aria-label={checked ? "Reopen" : "Complete"}
       className={
-        layout === "byline"
-          ? "group/status inline-flex items-center gap-ui-sm rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          : "group/status inline-flex items-center gap-ui-sm rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        layout === "chips"
+          ? cn("group/status", propertyChipClass(true))
+          : layout === "byline"
+            ? "group/status inline-flex items-center gap-ui-sm rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            : "group/status inline-flex items-center gap-ui-sm rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       }
       onClick={onToggle}
     >
@@ -116,7 +122,7 @@ export function PageMetadataChips({ groups, layout }: PageMetadataChipsProps) {
     const chips = group.chips.map((chip) => (
       <Fragment key={chipKey(chip)}>{renderChip(chip, layout)}</Fragment>
     ));
-    if (!group.boxed) return chips;
+    if (!group.boxed || layout === "chips") return chips;
     return (
       <div
         className={
@@ -145,6 +151,16 @@ export function PageMetadataChips({ groups, layout }: PageMetadataChipsProps) {
           </div>
         ))}
       </>
+    );
+  }
+
+  if (layout === "chips") {
+    return (
+      <PropertyChipContext.Provider value>
+        {visible.map((group) => (
+          <Fragment key={group.key}>{renderChips(group)}</Fragment>
+        ))}
+      </PropertyChipContext.Provider>
     );
   }
 

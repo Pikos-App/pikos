@@ -23,6 +23,7 @@ import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { useNow } from "@/shared/hooks/useNow";
 
 import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
+import { propertyChipClass, useIsPropertyChip } from "./propertyChip";
 import { computePresets, type Preset, shapesMatch } from "./recurrence/recurrenceConstants";
 import { RecurrenceCustomEditor } from "./recurrence/RecurrenceCustomEditor";
 import { RecurrenceEndsEditor, type RecurrenceEndType } from "./recurrence/RecurrenceEndsEditor";
@@ -70,6 +71,7 @@ export function RecurrencePopover({
   variant = "label",
 }: RecurrencePopoverProps) {
   const { weekStart } = useAppSettings();
+  const asChip = useIsPropertyChip();
   const [ownOpen, setOwnOpen] = useState(false);
   const open = anchored !== undefined || ownOpen;
   const [customManuallyExpanded, setCustomManuallyExpanded] = useState(false);
@@ -245,8 +247,8 @@ export function RecurrencePopover({
       : "";
 
   const hasLabelContent = hasRule || !!overrideLabel;
-  const showLabel = variant === "label" || (variant === "compact" && hasLabelContent);
-  const isIconOnly = variant === "icon" || !showLabel;
+  const showLabel = variant === "label" || ((variant === "compact" || asChip) && hasLabelContent);
+  const isIconOnly = !showLabel;
   const iconTooltipText = disabled
     ? (disabledHint ?? "Set a date first")
     : degradeLocked
@@ -260,11 +262,13 @@ export function RecurrencePopover({
       aria-label={hasLabelContent ? `Recurrence: ${ariaTriggerLabel}` : "Set recurrence"}
       className={cn(
         "inline-flex items-center gap-1 rounded transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        isIconOnly
-          ? "shrink-0 whitespace-nowrap"
-          : // In label mode the chip may shrink inside a bounded flex row; the label truncates, the
-            // icon never shrinks.
-            "min-w-0 text-sm",
+        asChip
+          ? propertyChipClass(hasLabelContent)
+          : isIconOnly
+            ? "shrink-0 whitespace-nowrap"
+            : // In label mode the chip may shrink inside a bounded flex row; the label truncates,
+              // the icon never shrinks.
+              "min-w-0 text-sm",
         disabled
           ? "cursor-not-allowed text-muted-foreground/30"
           : effectiveReadOnly

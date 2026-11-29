@@ -730,27 +730,6 @@ appTest(
   }
 );
 
-/** For each separator dot a person can see, whether a chip sits on its line to either side. */
-function visibleDotsBetweenChips(row: Locator) {
-  return row.evaluate((el) => {
-    const sharesLine = (a: Element, b: Element | null) => {
-      if (!b) return false;
-      const first = a.getBoundingClientRect();
-      const second = b.getBoundingClientRect();
-      return first.top < second.bottom && second.top < first.bottom;
-    };
-
-    return [...el.children]
-      .filter(
-        (child) => child.textContent === "·" && getComputedStyle(child).visibility === "visible"
-      )
-      .map(
-        (dot) =>
-          sharesLine(dot, dot.previousElementSibling) && sharesLine(dot, dot.nextElementSibling)
-      );
-  });
-}
-
 function lineCount(row: Locator) {
   return row.evaluate(
     (el) =>
@@ -759,7 +738,7 @@ function lineCount(row: Locator) {
 }
 
 appTest(
-  "at editor text 28 the properties row wraps without a stray dot, and empty fields say so",
+  "at editor text 28 the properties chips wrap with no dots, and an empty field is its icon alone",
   { tag: ["@EDIT-30"] },
   async ({ app }) => {
     await app.evaluate(() => localStorage.setItem("pikos:editorFontSize", "28"));
@@ -769,26 +748,28 @@ appTest(
     await quickAdd(app, "Loose thought");
     const row = app.getByRole("group", { name: "Page properties" });
 
-    await appTest.step("EDIT-30 a wrapped row has no dot ending or starting a line", async () => {
+    await appTest.step("EDIT-30 a wrapped row has no separator dots", async () => {
       await openEditorForPage(app, "Order the desk frame");
       await expect.poll(() => lineCount(row)).toBeGreaterThan(1);
-      const dots = await visibleDotsBetweenChips(row);
-      expect(dots.length).toBeGreaterThan(0);
-      expect(dots.every(Boolean)).toBe(true);
+      await expect(row.getByText("·", { exact: true })).toHaveCount(0);
     });
 
-    await appTest.step("EDIT-30 a priority shows as its name alone", async () => {
+    await appTest.step("EDIT-30 a set priority and each tag show their value", async () => {
       await expect(row.getByRole("button", { name: "Priority: High" })).toHaveText("High");
+      await expect(row.getByTestId("tag-chip")).toHaveText(["#home", "#desk"]);
     });
 
-    await appTest.step("EDIT-30 an empty date, priority and tags read as empty", async () => {
-      await openEditorForPage(app, "Loose thought");
-      await expect(row.getByRole("button", { name: "Set schedule" })).toHaveText("No date");
-      await expect(row.getByRole("button", { name: "Priority: No priority" })).toHaveText(
-        "No priority"
-      );
-      await expect(row.getByRole("button", { name: "Tags: none" })).toHaveText("No tags");
-    });
+    await appTest.step(
+      "EDIT-30 an empty date, priority and tags show only their icon",
+      async () => {
+        await openEditorForPage(app, "Loose thought");
+        for (const name of ["Set schedule", "Priority: No priority", "Tags: none"]) {
+          const chip = row.getByRole("button", { name });
+          await expect(chip).toHaveText("");
+          await expect(chip.locator("svg")).toBeVisible();
+        }
+      }
+    );
   }
 );
 

@@ -1,11 +1,12 @@
 // Stays open across toggles for multi-select.
 
-import { Check } from "lucide-react";
+import { Check, Hash } from "lucide-react";
 import { useState } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { AnchoredOpen } from "@/shared/components/PickerTrigger";
+import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
 import { SearchablePopover, SearchablePopoverItem } from "@/shared/components/SearchablePopover";
 
 export interface TagsPopoverProps {
@@ -26,6 +27,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
   const listedTags = [...selected.filter((t) => !allTags.includes(t)), ...allTags];
 
   const hasSelected = selected.length > 0;
+  const asChip = useIsPropertyChip();
   const label =
     selected.length === 0
       ? "No tags"
@@ -49,15 +51,37 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
       open={open}
       placeholder="Add a tag"
       trigger={
-        <button
-          aria-label={`Tags: ${hasSelected ? selected.join(", ") : "none"}`}
-          className={cn(
-            "inline-flex min-w-0 items-center gap-1 rounded text-sm transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-            hasSelected ? "text-muted-foreground" : "text-subtle"
-          )}
-        >
-          <span className="max-w-chip-label truncate">{label}</span>
-        </button>
+        asChip ? (
+          // One trigger holding a chip per tag, so the row keeps a single tab stop for tags.
+          <button
+            aria-label={`Tags: ${hasSelected ? selected.join(", ") : "none"}`}
+            className={
+              hasSelected
+                ? "inline-flex min-w-0 flex-wrap items-center gap-ui-xs rounded-[6px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                : propertyChipClass(false)
+            }
+          >
+            {hasSelected ? (
+              selected.map((tag) => (
+                <span className={propertyChipClass(true)} data-testid="tag-chip" key={tag}>
+                  <span className="max-w-chip-label truncate">#{tag}</span>
+                </span>
+              ))
+            ) : (
+              <Hash aria-hidden="true" className="shrink-0" size={13} />
+            )}
+          </button>
+        ) : (
+          <button
+            aria-label={`Tags: ${hasSelected ? selected.join(", ") : "none"}`}
+            className={cn(
+              "inline-flex min-w-0 items-center gap-1 rounded text-sm transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              hasSelected ? "text-muted-foreground" : "text-subtle"
+            )}
+          >
+            <span className="max-w-chip-label truncate">{label}</span>
+          </button>
+        )
       }
     >
       {({ clearQuery, query }) => {

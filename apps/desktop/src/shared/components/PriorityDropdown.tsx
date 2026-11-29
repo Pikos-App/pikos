@@ -1,6 +1,6 @@
 import type { PagePriority } from "@pikos/core";
 import { PRIORITY_COLORS } from "@pikos/core";
-import { Check } from "lucide-react";
+import { Check, Flag } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -9,6 +9,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+
+import { propertyChipClass, useIsPropertyChip } from "./propertyChip";
 
 interface PriorityConfig {
   label: string;
@@ -41,11 +43,17 @@ export function PriorityDropdown({
   const cfg = PRIORITY_CONFIG[priority];
   const colour = PRIORITY_COLORS[priority];
   const hasPriority = priority !== 0;
+  const asChip = useIsPropertyChip();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        {variant === "badge" ? (
+        {asChip ? (
+          <button aria-label={`Priority: ${cfg.label}`} className={propertyChipClass(hasPriority)}>
+            <Flag aria-hidden="true" className={cn("shrink-0", hasPriority && colour)} size={13} />
+            {hasPriority && <span className={colour}>{cfg.label}</span>}
+          </button>
+        ) : variant === "badge" ? (
           <button
             aria-label={`Priority: ${cfg.label}`}
             className={cn(

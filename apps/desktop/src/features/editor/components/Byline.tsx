@@ -3,8 +3,10 @@ import { isDone, isTimedIso, rruleToLabel, syncedScheduleLabel } from "@pikos/co
 import { CalendarDays, CalendarSync } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 import { type MetadataChip, PageMetadataChips } from "@/shared/components/PageMetadataChips";
+import { propertyChipClass } from "@/shared/components/propertyChip";
 import { usePages } from "@/shared/context/PagesContext";
 
 import { useBacklinks } from "../hooks/useBacklinks";
@@ -52,7 +54,7 @@ export function Byline({
         id: "calendar",
         kind: "node",
         node: (
-          <span className="inline-flex min-w-0 cursor-default items-center gap-1 text-subtle">
+          <span className={cn(propertyChipClass(true), "cursor-default")}>
             <CalendarSync aria-hidden="true" className="shrink-0" size={13} />
             <span className="max-w-[calc(140px*var(--ui-text-scale,1))] truncate">
               {calendarName}
@@ -68,7 +70,10 @@ export function Byline({
           id: "schedule",
           kind: "node",
           node: (
-            <span aria-label={`Scheduled: ${lockedSchedule}`} className="cursor-default">
+            <span
+              aria-label={`Scheduled: ${lockedSchedule}`}
+              className={cn(propertyChipClass(true), "cursor-default")}
+            >
               {lockedSchedule}
             </span>
           ),
@@ -82,7 +87,9 @@ export function Byline({
           id: "recurrence",
           kind: "node",
           node: (
-            <span className="cursor-default truncate text-subtle">{lockedRecurrenceLabel}</span>
+            <span className={cn(propertyChipClass(true), "cursor-default")}>
+              <span className="truncate">{lockedRecurrenceLabel}</span>
+            </span>
           ),
         }
       : null
@@ -101,7 +108,7 @@ export function Byline({
     // order is the ranking: status, folder and date hold the first line, tags move down.
     <div
       aria-label="Page properties"
-      className="type-ui-sm flex flex-wrap items-center gap-ui-md pt-2 pb-4 text-subtle"
+      className="flex flex-wrap items-center gap-ui-xs pt-2 pb-4"
       role="group"
     >
       <PageMetadataChips
@@ -139,7 +146,7 @@ export function Byline({
                     <TooltipTrigger asChild>
                       <button
                         aria-label="View in calendar"
-                        className="inline-flex items-center rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className={propertyChipClass(false)}
                         onClick={onOpenInCalendar}
                       >
                         <CalendarDays size={13} />
@@ -182,7 +189,7 @@ export function Byline({
             key: "backlinks",
           },
         ]}
-        layout="byline"
+        layout="chips"
       />
     </div>
   );

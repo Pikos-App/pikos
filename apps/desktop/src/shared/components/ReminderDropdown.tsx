@@ -14,6 +14,7 @@ import {
   usePageReminders,
 } from "@/features/editor/hooks/usePageReminders";
 import { cn } from "@/lib/utils";
+import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import type { ReminderLeadTime } from "@/shared/context/AppSettingsContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
@@ -51,6 +52,7 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
   const { defaultReminderMinutes, notificationsEnabled } = useAppSettings();
   const { storage } = useWorkspace();
   const [systemBlocked, setSystemBlocked] = useState(false);
+  const asChip = useIsPropertyChip();
 
   const {
     activeReminders,
@@ -113,8 +115,10 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
         <button
           aria-label="Page reminders"
           className={cn(
-            "inline-flex items-center rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-            (wontRingReason || isNone) && "opacity-40"
+            asChip
+              ? propertyChipClass(!isNone)
+              : "inline-flex items-center rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            (wontRingReason || (isNone && !asChip)) && "opacity-40"
           )}
           title={wontRingReason ? `Won't ring: ${wontRingReason.toLowerCase()}` : undefined}
         >

@@ -34,6 +34,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { useMonthNav } from "@/shared/hooks/useMonthNav";
 import { useNow } from "@/shared/hooks/useNow";
@@ -331,6 +332,7 @@ export function DateTimePicker({
   }
 
   const hasDate = value !== null;
+  const asChip = useIsPropertyChip();
   const {
     isDueSoon,
     isPast,
@@ -369,18 +371,20 @@ export function DateTimePicker({
         <button
           aria-label={hasDate ? `Scheduled: ${triggerLabel}` : "Set schedule"}
           className={cn(
-            "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            asChip
+              ? propertyChipClass(hasDate)
+              : "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
             isPast
-              ? "text-status-overdue"
+              ? "text-status-overdue hover:text-status-overdue"
               : isDueSoon
-                ? "text-due-soon"
+                ? "text-due-soon hover:text-due-soon"
                 : hasDate
                   ? "text-muted-foreground hover:text-foreground"
                   : "text-subtle hover:text-muted-foreground"
           )}
         >
           <Calendar aria-hidden="true" size={13} />
-          <span>{triggerLabel}</span>
+          {(hasDate || !asChip) && <span>{triggerLabel}</span>}
         </button>
       </PopoverTrigger>
 

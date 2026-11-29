@@ -155,7 +155,9 @@ describe("MetadataHeader — pages linking here", () => {
 
     const tags = screen.getByRole("button", { name: /^Tags:/ });
     expect(screen.queryByRole("button", { name: /^Linked from/ })).not.toBeInTheDocument();
-    expect(tags.closest(".flex-wrap")?.lastElementChild).toContainElement(tags);
+    expect(
+      screen.getByRole("group", { name: "Page properties" }).lastElementChild
+    ).toContainElement(tags);
   });
 });
 
@@ -510,5 +512,43 @@ describe("MetadataHeader — leaving a field commits it", () => {
       "p1",
       expect.objectContaining({ title: "zenith proposal" })
     );
+  });
+});
+
+describe("MetadataHeader — properties as chips", () => {
+  it("shows a set property's value on its chip", async () => {
+    await renderHeader(makePage({ priority: 1, tags: ["work", "home"] }));
+
+    expect(screen.getByRole("button", { name: /^Scheduled:/ })).toHaveTextContent(/\S/);
+    expect(screen.getByRole("button", { name: "Priority: Urgent" })).toHaveTextContent("Urgent");
+    expect(screen.getByRole("button", { name: "Folder: Inbox" })).toHaveTextContent("Inbox");
+    expect(screen.getAllByTestId("tag-chip").map((chip) => chip.textContent)).toEqual([
+      "#work",
+      "#home",
+    ]);
+  });
+
+  it("gives a coloured folder its swatch", async () => {
+    const { pagesApi, rerender } = await renderHeader(makePage({}));
+    let folderId = "";
+    await act(async () => {
+      folderId = (await pagesApi().createFolder({ color: "#3b82f6", name: "Work" })).id;
+    });
+    rerender(
+      <Harness onApi={vi.fn()} onAppendToBody={vi.fn(() => true)} page={makePage({ folderId })} />
+    );
+
+    const folder = await screen.findByRole("button", { name: "Folder: Work" });
+    expect(folder.querySelector("[data-testid='folder-chip-swatch']")).toBeInTheDocument();
+  });
+
+  it("shows only the icon of a property that isn't set, keeping its name", async () => {
+    await renderHeader(makePage({ scheduledEnd: null, scheduledStart: null }));
+
+    for (const name of ["Set schedule", "Priority: No priority", "Tags: none", "Set recurrence"]) {
+      const chip = screen.getByRole("button", { name });
+      expect(chip).toHaveTextContent(/^$/);
+      expect(chip.querySelector("svg")).toBeInTheDocument();
+    }
   });
 });

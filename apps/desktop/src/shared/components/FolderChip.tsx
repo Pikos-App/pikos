@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 import type { AnchoredOpen } from "@/shared/components/PickerTrigger";
+import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
 import { SearchablePopover, SearchablePopoverItem } from "@/shared/components/SearchablePopover";
 import { usePages } from "@/shared/context/PagesContext";
 
@@ -23,6 +24,8 @@ export function FolderChip({ anchored, folders, onChange, onClose, value }: Fold
   const activeFolder = folders.find((folder) => folder.id === value) ?? null;
   const label = activeFolder?.name ?? "Inbox";
   const selectableFolders = writableFolders(folders);
+  const asChip = useIsPropertyChip();
+  const showSwatch = asChip && !!activeFolder?.color;
 
   function close() {
     setOpen(false);
@@ -57,9 +60,22 @@ export function FolderChip({ anchored, folders, onChange, onClose, value }: Fold
       trigger={
         <button
           aria-label={`Folder: ${label}`}
-          className="inline-flex min-w-0 items-center gap-ui-xs rounded text-sm text-subtle transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className={
+            asChip
+              ? propertyChipClass(true)
+              : "inline-flex min-w-0 items-center gap-ui-xs rounded text-sm text-subtle transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          }
         >
-          <FolderOpen aria-hidden="true" className="shrink-0" size={13} />
+          {showSwatch ? (
+            <span
+              aria-hidden="true"
+              className="color-dot h-2.5 w-2.5 shrink-0 rounded-[3px]"
+              data-testid="folder-chip-swatch"
+              style={{ backgroundColor: activeFolder?.color ?? undefined }}
+            />
+          ) : (
+            <FolderOpen aria-hidden="true" className="shrink-0" size={13} />
+          )}
           <span className="max-w-[calc(100px*var(--ui-text-scale,1))] truncate">{label}</span>
         </button>
       }
