@@ -1,5 +1,5 @@
 import type { MonthCellEvent, VirtualOccurrence } from "@pikos/core";
-import { DEFAULT_EVENT_COLOR, formatTime12h, isDone } from "@pikos/core";
+import { DEFAULT_EVENT_COLOR, formatClockTime, isDone } from "@pikos/core";
 import { Repeat2 } from "lucide-react";
 
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
@@ -61,7 +61,10 @@ export function MonthEventChip({
   const done = isDone(page);
   // Only a timed chip that starts on this very day shows a time — a
   // continuation cell's start time belongs to an earlier day.
-  const timeLabel = !isAllDay && !continuesBefore ? formatTime12h(startDate) : null;
+  const timeLabel =
+    !isAllDay && !continuesBefore
+      ? formatClockTime(startDate.getHours(), startDate.getMinutes())
+      : null;
   const label = timeLabel ? `${page.title || "Untitled"} ${timeLabel}` : page.title || "Untitled";
 
   return (

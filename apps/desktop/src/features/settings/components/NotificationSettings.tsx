@@ -1,4 +1,4 @@
-import type { NotificationHistoryEntry } from "@pikos/core";
+import { formatClockTime, type NotificationHistoryEntry } from "@pikos/core";
 import { AlertTriangle, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -20,19 +20,10 @@ const log = createLogger("NotificationSettings");
  *  without turning the settings panel into an unbounded list. */
 const HISTORY_LIMIT = 50;
 
-function formatTime24to12(time: string): string {
-  const parts = time.split(":").map(Number);
-  const h = parts[0] ?? 0;
-  const m = parts[1] ?? 0;
-  const period = h >= 12 ? "PM" : "AM";
-  const hour12 = h % 12 || 12;
-  return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
-}
-
-const HOUR_PICKER_OPTIONS = Array.from({ length: 24 }, (_, i) => {
-  const id = `${String(i).padStart(2, "0")}:00`;
-  return { id, label: formatTime24to12(id) };
-});
+const HOUR_PICKER_OPTIONS = Array.from({ length: 24 }, (_, hour) => ({
+  id: `${String(hour).padStart(2, "0")}:00`,
+  label: formatClockTime(hour, 0),
+}));
 
 export function NotificationSettings() {
   const {

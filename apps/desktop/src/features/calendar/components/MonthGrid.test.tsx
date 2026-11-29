@@ -104,17 +104,17 @@ describe("MonthGrid — grid rendering", () => {
 describe("MonthGrid — event chips", () => {
   it("renders a timed event in the cell it belongs to", () => {
     renderGrid([makePage({ id: "Standup", scheduledStart: "2026-03-10T09:00:00" })]);
-    const chip = screen.getByRole("button", { name: "Standup 9 AM" });
+    const chip = screen.getByRole("button", { name: "Standup 9:00am" });
     expect(cell("Tuesday March 10, 2026")).toContainElement(chip);
   });
 
   // A month cell is an overview and its width is scarce, so the time stays off the chip and in its name.
   it("shows the title alone, keeping the time in the accessible name", () => {
     renderGrid([makePage({ id: "Standup", scheduledStart: "2026-03-10T09:00:00" })]);
-    const chip = screen.getByRole("button", { name: "Standup 9 AM" });
+    const chip = screen.getByRole("button", { name: "Standup 9:00am" });
 
     expect(chip).toHaveTextContent("Standup");
-    expect(chip).not.toHaveTextContent("9 AM");
+    expect(chip).not.toHaveTextContent("9:00am");
   });
 
   it("colours a chip from its folder, matching the week grid's source", () => {
@@ -173,7 +173,7 @@ describe("MonthGrid — event chips", () => {
     vi.useFakeTimers();
     try {
       renderGrid([makePage({ id: "Standup", scheduledStart: "2026-03-10T09:00:00" })]);
-      fireEvent.click(screen.getByRole("button", { name: "Standup 9 AM" }));
+      fireEvent.click(screen.getByRole("button", { name: "Standup 9:00am" }));
       act(() => {
         vi.runOnlyPendingTimers();
       });
@@ -191,9 +191,9 @@ describe("MonthGrid — overflow and click routing", () => {
 
   it("caps the chips and collapses the rest into a +K more pill", () => {
     renderGrid(crowd);
-    expect(screen.getByRole("button", { name: "Event 0 1 AM" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Event 2 3 AM" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Event 3 4 AM" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Event 0 1:00am" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Event 2 3:00am" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Event 3 4:00am" })).not.toBeInTheDocument();
     expect(screen.getByText("+2 more")).toBeInTheDocument();
   });
 
@@ -226,7 +226,7 @@ describe("MonthGrid — overflow and click routing", () => {
     const { onOpenDay } = renderGrid([
       makePage({ id: "Standup", scheduledStart: "2026-03-10T09:00:00" }),
     ]);
-    fireEvent.click(screen.getByRole("button", { name: "Standup 9 AM" }));
+    fireEvent.click(screen.getByRole("button", { name: "Standup 9:00am" }));
     expect(onOpenDay).not.toHaveBeenCalled();
   });
 });
