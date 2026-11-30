@@ -233,6 +233,7 @@ html.dragging-resize * {
   --text-link: #1aae8a;
   --text-action: #117a60;
   --text-due-soon: #8f5509;
+  --text-overdue: #b91c1c;
 
   /* ─── Borders ─── */
   --border-primary: #d5d4d0;
@@ -382,6 +383,7 @@ html.dragging-resize * {
   --text-link: #2dd4a8;
   --text-action: #2dd4a8;
   --text-due-soon: #f59e42;
+  --text-overdue: #f87171;
 
   /* ─── Borders ─── */
   --border-primary: #3a3a37;
@@ -519,6 +521,7 @@ html.dragging-resize * {
   --color-subtle: var(--text-tertiary);
   --color-faint: var(--text-disabled);
   --color-due-soon: var(--text-due-soon);
+  --color-overdue: var(--text-overdue);
   --color-action: var(--text-action);
 
   /* ── shadcn/ui backward-compatible aliases ── */

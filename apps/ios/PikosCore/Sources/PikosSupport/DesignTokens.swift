@@ -21,6 +21,7 @@ public enum PikosToken {
     public static let textLink = TokenColor(light: 0x1AAE8AFF, dark: 0x2DD4A8FF)
     public static let textAction = TokenColor(light: 0x117A60FF, dark: 0x2DD4A8FF)
     public static let textDueSoon = TokenColor(light: 0x8F5509FF, dark: 0xF59E42FF)
+    public static let textOverdue = TokenColor(light: 0xB91C1CFF, dark: 0xF87171FF)
     public static let borderPrimary = TokenColor(light: 0xD5D4D0FF, dark: 0x3A3A37FF)
     public static let borderSecondary = TokenColor(light: 0xE6E5E2FF, dark: 0x272724FF)
     public static let borderSubtle = TokenColor(light: 0xF0EFEDFF, dark: 0x1E1E1BFF)

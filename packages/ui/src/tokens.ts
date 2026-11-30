@@ -242,6 +242,9 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       // status-due-soon is 2.9:1 as text. Its bright step stays for flags and checkbox strokes, where
       // darkening it would merge with overdue red for a red-green colour-blind reader.
       { dark: hex("#f59e42"), name: "text-due-soon", value: hex("#8f5509") },
+      // status-overdue is 4.3:1 as text on a chip. Destructive buttons and late flags keep its
+      // brighter red.
+      { dark: hex("#f87171"), name: "text-overdue", value: hex("#b91c1c") },
     ],
   },
   {
@@ -548,6 +551,7 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       { from: "text-tertiary", name: "subtle" },
       { from: "text-disabled", name: "faint" },
       { from: "text-due-soon", name: "due-soon" },
+      { from: "text-overdue", name: "overdue" },
       { from: "text-action", name: "action" },
     ],
     comment: ["Short aliases (avoid double text- prefix)"],

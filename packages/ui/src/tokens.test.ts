@@ -220,17 +220,15 @@ describe("the Mac's grounds", () => {
   );
 
   it.each(["light", "dark"] as const)(
-    "keeps a date due soon at 4.5:1 on every ground and fill it is drawn on, in %s",
+    "keeps a date due soon or overdue at 4.5:1 on every ground and fill it is drawn on, in %s",
     (scheme) => {
-      const dueSoon = tokenHex("text-due-soon", scheme);
-      const failures = grounds
-        .map(([fill, ground]) => ({
-          fill,
-          ground,
-          ratio: contrast(dueSoon, over(fill, ground, scheme)),
-        }))
-        .filter(({ ratio }) => ratio < 4.5)
-        .map(({ fill, ground, ratio }) => `on ${fill} over ${ground}: ${ratio.toFixed(2)}`);
+      const failures = grounds.flatMap(([fill, ground]) => {
+        const drawn = over(fill, ground, scheme);
+        return ["text-due-soon", "text-overdue"]
+          .map((text) => ({ ratio: contrast(tokenHex(text, scheme), drawn), text }))
+          .filter(({ ratio }) => ratio < 4.5)
+          .map(({ ratio, text }) => `${text} on ${fill} over ${ground}: ${ratio.toFixed(2)}`);
+      });
 
       expect(failures).toEqual([]);
     }

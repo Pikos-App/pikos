@@ -375,7 +375,7 @@ export function DateTimePicker({
               ? propertyChipClass(hasDate)
               : "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
             isPast
-              ? "text-status-overdue hover:text-status-overdue"
+              ? "text-overdue hover:text-overdue"
               : isDueSoon
                 ? "text-due-soon hover:text-due-soon"
                 : hasDate

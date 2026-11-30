@@ -347,6 +347,6 @@ function rowDate(page: PageSummary, now: Date) {
 
 const ROW_DATE_TONE_CLASS: Record<RowDateTone, string> = {
   next: "text-due-soon",
-  overdue: "text-status-overdue",
+  overdue: "text-overdue",
   quiet: "text-subtle",
 };

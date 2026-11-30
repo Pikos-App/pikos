@@ -80,7 +80,7 @@ export function ScheduleDateButton({
           className={cn(
             "inline-flex shrink-0 items-center gap-1 rounded whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
             schedule?.isPast
-              ? "text-status-overdue"
+              ? "text-overdue"
               : schedule?.isDueSoon
                 ? "text-due-soon"
                 : schedule
