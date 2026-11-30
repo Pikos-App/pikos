@@ -97,7 +97,7 @@ describe("MonthGrid — grid rendering", () => {
   it("marks today's cell on its day number", () => {
     renderGrid([]);
     const today = screen.getByRole("button", { name: "Go to Sunday March 15, 2026" });
-    expect(today.className).toContain("bg-primary");
+    expect(today.className).toContain("bg-interactive-fill");
   });
 });
 
