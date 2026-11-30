@@ -53,6 +53,25 @@ describe("PagesContext delete → undo", () => {
     expect(idsOf(hook)).not.toContain(id);
   });
 
+  it("a title still in its debounce when the page is trashed comes back with the restore", async () => {
+    const hook = await setup();
+    let id = "";
+    await act(async () => {
+      const p = await hook.result.current.pages.createPage({ title: "" });
+      id = p.id;
+    });
+
+    await act(async () => {
+      hook.result.current.pages.updatePage(id, { title: "Renamed" });
+      await hook.result.current.pages.softDeletePage(id);
+    });
+    await act(async () => {
+      await hook.result.current.pages.restorePage(id);
+    });
+
+    expect(hook.result.current.pages.pages.find((p) => p.id === id)?.title).toBe("Renamed");
+  });
+
   it("deleting several pages then undoing all leaves exactly one of each (no doubling)", async () => {
     const hook = await setup();
     const ids: string[] = [];
