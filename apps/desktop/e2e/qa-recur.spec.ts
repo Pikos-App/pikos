@@ -67,6 +67,20 @@ function pickerDay(app: Page, offset: number) {
   }, offset);
 }
 
+/** Click a day in an opening schedule picker, paging toward it. Waits for the picker first:
+ *  checked before it draws, the day reads as absent and the loop pages past its month. */
+async function pickPickerDay(picker: Locator, dayLabel: string, direction: "back" | "forward") {
+  const cell = picker.getByRole("button", { exact: true, name: dayLabel });
+  const turn = direction === "back" ? "Previous month" : "Next month";
+  await expect(picker.getByRole("button", { name: turn })).toBeVisible();
+
+  for (let i = 0; i < 3 && !(await cell.isVisible()); i++) {
+    await picker.getByRole("button", { name: turn }).click();
+  }
+
+  await cell.click();
+}
+
 /** Set the open page's date from its byline picker, keeping any time. A past day
  *  pages the picker back, a future one forward. A repeating page needs the answer to its move. */
 async function setBylineDate(
@@ -77,12 +91,7 @@ async function setBylineDate(
 ) {
   await app.getByRole("button", { name: /^Scheduled: / }).click();
   const picker = app.getByRole("dialog", { name: "Schedule picker" });
-  const cell = picker.getByRole("button", { exact: true, name: dayLabel });
-  const turn = direction === "back" ? "Previous month" : "Next month";
-  for (let i = 0; i < 3 && !(await cell.isVisible()); i++) {
-    await picker.getByRole("button", { name: turn }).click();
-  }
-  await cell.click();
+  await pickPickerDay(picker, dayLabel, direction);
   if (answer) await answerMove(app, answer);
   if (await picker.isVisible()) await app.keyboard.press("Escape");
   await expect(picker).not.toBeVisible();
@@ -283,11 +292,7 @@ appTest(
         await app.getByRole("menuitem", { name: "When" }).click();
         await app.getByRole("menuitem", { name: "Pick a date…" }).click();
         const picker = app.getByRole("dialog", { name: "Schedule picker" });
-        const cell = picker.getByRole("button", { exact: true, name: await pickerDay(app, 10) });
-        for (let i = 0; i < 3 && !(await cell.isVisible()); i++) {
-          await picker.getByRole("button", { name: "Next month" }).click();
-        }
-        await cell.click();
+        await pickPickerDay(picker, await pickerDay(app, 10), "forward");
         await answerMove(app, "This date");
         await expect(listRows(app, "standup")).toHaveCount(3);
       }
