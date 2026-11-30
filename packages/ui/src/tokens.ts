@@ -292,6 +292,12 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         value: rgba(22, 22, 19, 0.14),
       },
       { dark: rgba(255, 255, 255, 0.06), name: "border-grid", value: rgba(22, 22, 19, 0.06) },
+      {
+        dark: rgba(0, 0, 0, 0.25),
+        doc: "What dims the window behind Quick Add and search, light enough that it still reads.",
+        name: "overlay-dim",
+        value: rgba(0, 0, 0, 0.06),
+      },
       // The smart-list icons hold 3:1 on the sidebar and its selection; the light amber and teal
       // are a step deeper than the dark ones, which reach only about 2:1 on the light sidebar.
       { dark: hex("#d99a2b"), name: "icon-today", value: hex("#a8741a") },
@@ -483,7 +489,8 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       "surface-chip",
       "surface-hover-fill",
       "surface-row-selected",
-      "surface-sidebar-selected"
+      "surface-sidebar-selected",
+      "overlay-dim"
     ),
     comment: ["Semantic surface tokens"],
   },

@@ -14,7 +14,6 @@ import {
   localToday,
   NLP_PRIORITY_MAP,
   parseInput,
-  PRIORITY_COLORS,
   quickAddHighlightTokens,
   snapScheduleToRule,
   storageErrorUserMessage,
@@ -27,7 +26,12 @@ import type React from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import {
+  FLOATING_PANEL_CLASS,
+  FLOATING_PANEL_OVERLAY_CLASS,
+} from "@/shared/components/floatingPanel";
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
+import { propertyChipClass } from "@/shared/components/propertyChip";
 import { MOD_KEY_SPOKEN } from "@/shared/constants/platform";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
@@ -54,6 +58,17 @@ function bodyToTiptap(text: string): string {
       line ? { content: [{ text: line, type: "text" }], type: "paragraph" } : { type: "paragraph" }
     );
   return JSON.stringify({ content, type: "doc" });
+}
+
+function KeyHint({ keys, label }: { keys: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <kbd className="rounded border border-border-hairline-strong px-1 py-0.5 font-sans text-xs leading-none text-muted-foreground">
+        {keys}
+      </kbd>
+      {label}
+    </span>
+  );
 }
 
 function firstParsed(result: ParseResult): ParsedInput | undefined {
@@ -91,7 +106,8 @@ export function QuickAddDialog() {
     <Dialog onOpenChange={handleOpenChange} open={isOpen}>
       <DialogContent
         aria-label="Quick add"
-        className="top-[22%] translate-y-0 gap-0 border-border/60 bg-card p-0 shadow-2xl sm:max-w-[540px]"
+        className={FLOATING_PANEL_CLASS}
+        overlayClassName={FLOATING_PANEL_OVERLAY_CLASS}
         showCloseButton={false}
       >
         {/* Radix requires a title + description for screen readers; sr-only
@@ -167,8 +183,10 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
   // Parsed every keystroke rather than on the chips' debounce, so a colour never trails its word.
   const liveParse = inputValue.trim() ? firstParsed(parseInput(inputValue)) : undefined;
   const highlightTokens = liveParse ? quickAddHighlightTokens(inputValue, liveParse.title) : [];
-  const highlightPriorityClass =
-    PRIORITY_COLORS[liveParse?.priority ? (NLP_PRIORITY_MAP[liveParse.priority] ?? 0) : 0];
+  const typedFolder = liveParse?.folderQuery
+    ? fuzzyMatchFolder(liveParse.folderQuery, creatableFolders)
+    : undefined;
+  const landingFolder = typedFolder ?? folders.find((folder) => folder.id === folderValue);
 
   function refocusInput() {
     inputRef.current?.focus();
@@ -455,9 +473,9 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
 
   return (
     <>
-      <div className="px-4 pt-4 pb-3">
+      <div className="px-5 pt-4 pb-3">
         {addedFeedback !== null ? (
-          <p className="animate-in truncate text-base text-muted-foreground fade-in-0">
+          <p className="animate-in truncate text-2xl text-muted-foreground fade-in-0">
             <span className="mr-1.5 text-action">✓</span>
             {addedFeedback}
           </p>
@@ -470,6 +488,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
             autoComplete="off"
             autoCorrect="off"
             className={cn("placeholder:text-subtle", shake && "animate-shake")}
+            folderColor={typedFolder?.color ?? null}
             onChange={(event) => {
               setInputValue(event.target.value);
               if (validationError !== null) setValidationError(null);
@@ -477,7 +496,6 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
             }}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            priorityClass={highlightPriorityClass}
             ref={inputRef}
             tokens={highlightTokens}
             value={inputValue}
@@ -495,7 +513,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
         </div>
       </div>
 
-      <div className="flex items-center gap-2 border-t border-border/40 px-4 py-2.5 text-sm text-subtle">
+      <div className="flex items-center gap-ui-xs px-5 pb-3">
         <PageMetadataChips
           groups={[
             {
@@ -562,7 +580,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
                   kind: "node" as const,
                   node: (
                     <span
-                      className="inline-flex shrink-0 items-center gap-1.5"
+                      className={cn(propertyChipClass(true), "cursor-default")}
                       title="Reminder from the text you typed"
                     >
                       <Bell className="h-3.5 w-3.5 shrink-0" />
@@ -612,15 +630,27 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
               key: "tags",
             },
           ]}
-          layout="byline"
+          layout="chips"
         />
 
         <button
-          className="ml-auto shrink-0 rounded bg-interactive-fill px-3 py-1 text-sm font-medium text-white transition-colors hover:bg-interactive-fill/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md bg-interactive-fill px-3 py-1 text-sm font-medium text-white transition-colors hover:bg-interactive-fill/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => void handleSubmit()}
         >
           Add
+          <span aria-hidden="true">↵</span>
         </button>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="flex items-center gap-4 border-t border-border-hairline px-5 py-2 text-xs text-subtle"
+        data-testid="quick-add-keys"
+      >
+        <KeyHint keys="↵" label="Add" />
+        <KeyHint keys="⇧↵" label="Add and open" />
+        <KeyHint keys="esc" label="Close" />
+        <span className="ml-auto truncate">Adds to {landingFolder?.name ?? "Inbox"}</span>
       </div>
     </>
   );

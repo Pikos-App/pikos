@@ -26,6 +26,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/shared/components/EmptyState";
+import {
+  FLOATING_PANEL_CLASS,
+  FLOATING_PANEL_OVERLAY_CLASS,
+} from "@/shared/components/floatingPanel";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
@@ -166,6 +170,10 @@ async function runFilteredSearch(
 const SEARCH_BURST_MS = 150;
 
 const RECENT_LIMIT = 10;
+
+/** A result row is a list row's tile: rounded, inset from the panel's edge, tinted when selected. */
+const RESULT_ROW_CLASS =
+  "flex w-full gap-2.5 rounded-lg px-[calc(10px*var(--ui-text-scale,1))] py-[calc(8px*var(--ui-text-scale,1))] text-left text-sm transition-[background-color] duration-[120ms] ease-out";
 
 export function SearchPalette() {
   const { activePageId, dialogPrefill, openDialog, openPage, setOpenDialog } = useUI();
@@ -437,8 +445,11 @@ export function SearchPalette() {
       <SearchResultMenu key={item.id} onMoved={resetAndClose} pageId={item.id}>
         <button
           className={cn(
-            "flex w-full items-start gap-2.5 px-4 py-2 text-left text-sm transition-colors",
-            idx === clampedIdx ? "bg-accent text-foreground" : mouseActive && "hover:bg-accent/50"
+            RESULT_ROW_CLASS,
+            "items-start",
+            idx === clampedIdx
+              ? "bg-surface-row-selected text-foreground"
+              : mouseActive && "hover:bg-surface-hover"
           )}
           onClick={() => handleSelect(item.id)}
           onMouseEnter={() => {
@@ -481,8 +492,11 @@ export function SearchPalette() {
     return (
       <button
         className={cn(
-          "flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm transition-colors",
-          idx === clampedIdx ? "bg-accent text-foreground" : mouseActive && "hover:bg-accent/50"
+          RESULT_ROW_CLASS,
+          "items-center",
+          idx === clampedIdx
+            ? "bg-surface-row-selected text-foreground"
+            : mouseActive && "hover:bg-surface-hover"
         )}
         key={binding.id}
         onClick={() => runCommand(binding)}
@@ -521,7 +535,7 @@ export function SearchPalette() {
     <Dialog onOpenChange={handleOpenChange} open={isOpen}>
       <DialogContent
         aria-label="Search pages"
-        className="top-[15%] translate-y-0 gap-0 border-border/60 bg-card p-0 shadow-2xl sm:max-w-[540px]"
+        className={FLOATING_PANEL_CLASS}
         data-command-palette=""
         // Radix's focus scope selects an input's contents when it autofocuses,
         // which makes the first keystroke replace a prefill rather than extend
@@ -533,6 +547,7 @@ export function SearchPalette() {
           input.focus();
           input.setSelectionRange(input.value.length, input.value.length);
         }}
+        overlayClassName={FLOATING_PANEL_OVERLAY_CLASS}
         showCloseButton={false}
       >
         {/* Radix Dialog requires a title and description for screen readers; sr-only hides both. */}
@@ -541,13 +556,13 @@ export function SearchPalette() {
           Search across all pages and folders, or start with &gt; to run a command. Use arrow keys
           to navigate results, Enter to open.
         </DialogDescription>
-        <div className="flex items-center gap-2 border-b border-border/40 px-4 py-3">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+        <div className="flex items-center gap-3 border-b border-border-hairline px-5 py-3.5">
+          <Search className="h-5 w-5 shrink-0 text-muted-foreground/50" />
           <input
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-subtle"
+            className="flex-1 bg-transparent text-2xl text-foreground outline-none placeholder:text-subtle"
             onChange={(e) => {
               const val = e.target.value;
               setQuery(val);
@@ -566,7 +581,7 @@ export function SearchPalette() {
         </div>
 
         <div
-          className="max-h-[340px] overflow-y-auto py-1"
+          className="flex max-h-[340px] flex-col gap-0.5 overflow-y-auto p-2"
           onMouseMove={() => {
             if (!mouseMoved) setMouseMoved(true);
           }}
@@ -580,7 +595,7 @@ export function SearchPalette() {
           ) : (
             <>
               {!trimmedQuery && (
-                <div aria-label="Narrow to" className="px-4 pt-1 pb-2" role="group">
+                <div aria-label="Narrow to" className="px-2.5 pt-1 pb-2" role="group">
                   <p className="pb-1.5 text-3xs font-medium text-subtle">Narrow to</p>
                   <div className="flex flex-wrap gap-1.5">
                     {narrowingChips(folders, tags).map((chip) => (
@@ -616,10 +631,10 @@ export function SearchPalette() {
               {trimmedQuery &&
                 completedCount > 0 &&
                 (parsed.status === "done" ? (
-                  <p className="px-4 py-1.5 text-xs text-subtle">Showing completed: is:done</p>
+                  <p className="px-2.5 py-1.5 text-xs text-subtle">Showing completed: is:done</p>
                 ) : (
                   <button
-                    className="w-full px-4 py-1.5 text-left text-xs text-subtle transition-colors hover:text-muted-foreground"
+                    className="w-full px-2.5 py-1.5 text-left text-xs text-subtle transition-colors hover:text-muted-foreground"
                     onClick={() => setShowCompleted((v) => !v)}
                     type="button"
                   >

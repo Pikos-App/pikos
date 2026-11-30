@@ -260,6 +260,8 @@ button,
   /* A bordered control's edge, and the ring around a popover. */
   --border-hairline-strong: rgba(22, 22, 19, 0.14);
   --border-grid: rgba(22, 22, 19, 0.06);
+  /* What dims the window behind Quick Add and search, light enough that it still reads. */
+  --overlay-dim: rgba(0, 0, 0, 0.06);
   --icon-today: #a8741a;
   /* Terracotta on a row's icon, the one exception to brand-identity's rule: decoration, not a control's colour. */
   --icon-upcoming: var(--color-brand-400);
@@ -406,6 +408,7 @@ button,
   --border-hairline: rgba(255, 255, 255, 0.08);
   --border-hairline-strong: rgba(255, 255, 255, 0.14);
   --border-grid: rgba(255, 255, 255, 0.06);
+  --overlay-dim: rgba(0, 0, 0, 0.25);
   --icon-today: #d99a2b;
   --icon-upcoming: var(--color-brand-300);
   --icon-inbox: var(--color-primary-400);
@@ -477,6 +480,7 @@ button,
   --color-surface-hover-fill: var(--surface-hover-fill);
   --color-surface-row-selected: var(--surface-row-selected);
   --color-surface-sidebar-selected: var(--surface-sidebar-selected);
+  --color-overlay-dim: var(--overlay-dim);
 
   /* ── Semantic text tokens ── */
   --color-text-primary: var(--text-primary);

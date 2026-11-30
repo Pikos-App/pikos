@@ -372,23 +372,24 @@ appTest(
   }
 );
 
-/** Each run of text Quick Add draws over its field, with the colour it is drawn in. */
+/** Each run of text Quick Add draws over its field, with its colour and the fill behind it. */
 function drawnColours(app: Page) {
   return quickAddParts(app).input.evaluate((input) => {
     const backdrop = input.previousElementSibling;
     if (!backdrop) return { input: getComputedStyle(input).color, runs: [] };
-    const runs: { colour: string; text: string }[] = [];
+    const runs: { colour: string; fill: string; text: string }[] = [];
     const walker = document.createTreeWalker(backdrop, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text = node.textContent?.trim();
-      if (text) runs.push({ colour: getComputedStyle(node.parentElement!).color, text });
+      const style = getComputedStyle(node.parentElement!);
+      if (text) runs.push({ colour: style.color, fill: style.backgroundColor, text });
     }
     return { input: getComputedStyle(input).color, runs };
   });
 }
 
 appTest(
-  "the words Quick Add reads are coloured where they were typed, and the title's stay plain",
+  "the words Quick Add reads are pills where they were typed, and the title's stay plain",
   { tag: ["@QADD-12"] },
   async ({ app }) => {
     const line = "Call dentist tomorrow 3pm !high #health ~work // bring forms";
@@ -404,17 +405,22 @@ appTest(
     });
 
     await appTest.step(
-      "QADD-12 date and time, priority, tag, folder and note are coloured",
+      "QADD-12 date and time, priority, tag and folder are pills, the note coloured",
       async () => {
         const { runs } = await drawnColours(app);
-        const colourOf = (word: string) =>
-          runs.find((run) => run.text.split(" ").includes(word))?.colour;
-        for (const word of ["tomorrow", "3pm", "!high", "#health", "~work", "//", "forms"]) {
-          expect(colourOf(word), word).toBeDefined();
-          expect(colourOf(word), word).not.toBe(plain);
+        const runOf = (word: string) => runs.find((run) => run.text.split(" ").includes(word));
+        const noFill = "rgba(0, 0, 0, 0)";
+        for (const word of ["tomorrow", "3pm", "!high", "#health", "~work"]) {
+          expect(runOf(word)?.fill, word).toBeDefined();
+          expect(runOf(word)?.fill, word).not.toBe(noFill);
         }
-        expect(colourOf("Call")).toBe(plain);
-        expect(colourOf("dentist")).toBe(plain);
+        for (const word of ["//", "forms"]) {
+          expect(runOf(word)?.colour, word).not.toBe(plain);
+        }
+        for (const word of ["Call", "dentist"]) {
+          expect(runOf(word)?.colour, word).toBe(plain);
+          expect(runOf(word)?.fill, word).toBe(noFill);
+        }
       }
     );
   }

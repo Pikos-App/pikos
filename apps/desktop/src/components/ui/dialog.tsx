@@ -40,14 +40,16 @@ function DialogOverlay({
 function DialogContent({
   children,
   className,
+  overlayClassName,
   showCloseButton = true,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  overlayClassName?: string;
   showCloseButton?: boolean;
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         className={cn(
           // eslint-disable-next-line pikos/no-bare-outline-none -- Radix focuses the dialog itself only until its first control takes focus

@@ -25,10 +25,11 @@ afterEach(() => {
 });
 
 function Harness() {
-  const { setOpenDialog } = useUI();
+  const { activePageId, setOpenDialog } = useUI();
   return (
     <>
       <button onClick={() => setOpenDialog("quick-add")}>open quick add</button>
+      <output data-testid="open-page">{activePageId}</output>
       <QuickAddDialog />
     </>
   );
@@ -202,5 +203,28 @@ describe("QuickAddDialog — a refused write", () => {
         )
       ).toBeNull()
     );
+  });
+});
+
+describe("QuickAddDialog — the key strip", () => {
+  it("names the keys and where the page lands, the Inbox by default", async () => {
+    await quickAdd("");
+
+    const strip = screen.getByTestId("quick-add-keys");
+    expect(strip.textContent).toBe("↵Add⇧↵Add and openescCloseAdds to Inbox");
+  });
+
+  it("adds and opens the page on the strip's ⇧↵", async () => {
+    const createPage = vi.spyOn(MockStorageAdapter.prototype, "createPage");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Plan the trip" } });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+
+    await waitFor(() => expect(createPage).toHaveBeenCalledOnce());
+    const created = await (createPage.mock.results[0]!.value as ReturnType<
+      MockStorageAdapter["createPage"]
+    >);
+    await waitFor(() => expect(screen.getByTestId("open-page").textContent).toBe(created.id));
+    expect(screen.queryByLabelText("Quick add input")).toBeNull();
   });
 });
