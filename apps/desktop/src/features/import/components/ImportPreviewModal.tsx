@@ -131,10 +131,10 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
         </div>
 
         {completedCount > 0 && (
-          <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm text-muted-foreground select-none">
+          <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground select-none">
             <input
               checked={skipCompleted}
-              className="h-3.5 w-3.5 cursor-pointer rounded border-border accent-primary"
+              className="h-3.5 w-3.5 rounded border-border accent-primary"
               onChange={(e) => setSkipCompleted(e.target.checked)}
               type="checkbox"
             />

@@ -39,7 +39,9 @@ describe("CSS rendering", () => {
       '"SF Mono", ui-monospace, monospace'
     );
     expect(renderValue(tokenValue("tracking-tight", "light"))).toBe("-0.02em");
-    expect(renderValue(tokenValue("transition-fast", "light"))).toBe("120ms ease");
+    expect(renderValue(tokenValue("transition-fast", "light"))).toBe(
+      "120ms cubic-bezier(0.23, 1, 0.32, 1)"
+    );
     expect(renderValue(tokenValue("border-hairline", "dark"))).toBe("rgba(255, 255, 255, 0.08)");
   });
 

@@ -314,7 +314,7 @@ export function DayColumn({
           <button
             aria-label="Expand collapsed early-morning hours"
             className={cn(
-              "absolute inset-x-0 top-0 cursor-pointer",
+              "absolute inset-x-0 top-0",
               hoveredBand === "top" && "bg-foreground/[0.04]"
             )}
             data-cal-no-create
@@ -331,10 +331,7 @@ export function DayColumn({
         {collapse.bottomCollapsed && (
           <button
             aria-label="Expand collapsed late-evening hours"
-            className={cn(
-              "absolute inset-x-0 cursor-pointer",
-              hoveredBand === "bottom" && "bg-foreground/[0.04]"
-            )}
+            className={cn("absolute inset-x-0", hoveredBand === "bottom" && "bg-foreground/[0.04]")}
             data-cal-no-create
             onClick={(e) => {
               e.stopPropagation();
@@ -352,7 +349,7 @@ export function DayColumn({
         {draft && (
           <div
             aria-hidden
-            className="pointer-events-none absolute rounded-[5px] border-l-[3px] opacity-75"
+            className="pointer-events-none absolute rounded-sm border-l-[3px] opacity-75"
             style={{
               ...chipFolderStyle(),
               height: Math.max(draft.endY - draft.startY, metrics.compactBlockHeight),
@@ -367,7 +364,7 @@ export function DayColumn({
           <div
             aria-hidden
             className={cn(
-              "pointer-events-none absolute overflow-hidden rounded-[5px] border-l-[3px] opacity-80",
+              "pointer-events-none absolute overflow-hidden rounded-sm border-l-[3px] opacity-80",
               dragGhost.isCompact
                 ? "flex items-center gap-1 px-1.5"
                 : "flex flex-col items-start px-1.5 py-0.5"
@@ -385,7 +382,7 @@ export function DayColumn({
               <>
                 <span
                   className={cn(
-                    "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[2px] border",
+                    "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
                     dragGhost.isDone ? "border-foreground/40 bg-foreground/10" : "border-current/30"
                   )}
                 >
@@ -400,7 +397,7 @@ export function DayColumn({
                 <div className="flex w-full min-w-0 items-center gap-1">
                   <span
                     className={cn(
-                      "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[2px] border",
+                      "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
                       dragGhost.isDone
                         ? "border-foreground/40 bg-foreground/10"
                         : "border-current/30"

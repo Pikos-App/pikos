@@ -475,7 +475,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     <>
       <div className="px-5 pt-4 pb-3">
         {addedFeedback !== null ? (
-          <p className="animate-in truncate text-2xl text-muted-foreground fade-in-0">
+          <p className="truncate text-2xl text-muted-foreground">
             <span className="mr-1.5 text-action">✓</span>
             {addedFeedback}
           </p>
@@ -634,7 +634,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
         />
 
         <button
-          className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md bg-interactive-fill px-3 py-1 text-sm font-medium text-white transition-colors hover:bg-interactive-fill/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md bg-interactive-fill px-3 py-1 text-sm font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => void handleSubmit()}
         >
           Add

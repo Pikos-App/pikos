@@ -22,7 +22,7 @@ export const BLOCK_TITLE_WEIGHT_CLASS = "font-semibold!";
 export const BLOCK_TIME_TEXT_CLASS = "text-(--event-ink)/72 tabular-nums";
 
 export const CHIP_BASE_CLASSES =
-  `type-body-sm ${CHIP_HEIGHT_CLASS} overflow-hidden truncate rounded-[5px] px-1.5 leading-none ${BLOCK_TITLE_WEIGHT_CLASS} ${BLOCK_INK_CLASS} transition-[opacity,box-shadow] hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none` as const;
+  `type-body-sm ${CHIP_HEIGHT_CLASS} overflow-hidden truncate rounded-sm px-1.5 leading-none ${BLOCK_TITLE_WEIGHT_CLASS} ${BLOCK_INK_CLASS} transition-[opacity,box-shadow] hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none` as const;
 
 /** A block that has ended, or is done, draws at 55%. */
 export const FADED_BLOCK_CLASS = "opacity-[0.55]";

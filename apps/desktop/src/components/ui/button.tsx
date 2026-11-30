@@ -5,7 +5,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-[calc(0.5rem*var(--ui-text-scale,1))] rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-[calc(0.5rem*var(--ui-text-scale,1))] rounded-md text-sm font-medium whitespace-nowrap outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     defaultVariants: {
       size: "default",
@@ -30,17 +30,17 @@ const buttonVariants = cva(
         xs: "h-[calc(1.5rem*var(--ui-text-scale,1))] gap-[calc(0.25rem*var(--ui-text-scale,1))] rounded-md px-[calc(0.5rem*var(--ui-text-scale,1))] text-xs has-[>svg]:px-[calc(0.375rem*var(--ui-text-scale,1))] [&_svg:not([class*='size-'])]:size-3",
       },
       variant: {
+        // As on the Mac, only a ghost button changes on hover; a filled or bordered one doesn't.
         // A filled button fades to 2:1 at half opacity, which reads as a pale live button with an
         // unreadable label, so disabled it turns grey instead.
         default:
-          "bg-interactive-fill text-white hover:bg-interactive-fill/90 disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100",
+          "bg-interactive-fill text-white disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 dark:disabled:bg-secondary",
+          "bg-destructive text-white focus-visible:ring-destructive/20 disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 dark:disabled:bg-secondary",
         ghost: "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
         link: "text-action underline-offset-4 hover:underline",
-        outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        outline: "border bg-background shadow-xs dark:border-input dark:bg-input/30",
+        secondary: "bg-secondary text-secondary-foreground",
       },
     },
   }

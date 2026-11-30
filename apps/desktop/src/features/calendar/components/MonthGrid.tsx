@@ -69,7 +69,7 @@ export function MonthGrid({ onOpenDay, onPageDoubleClick, pages, weeks }: MonthG
                 <div
                   aria-label={`Events on ${format(cell.date, "EEEE MMMM d, yyyy")}`}
                   className={cn(
-                    "flex min-w-0 flex-1 cursor-pointer flex-col gap-px overflow-x-visible overflow-y-clip border-t border-l border-border-grid px-1 pb-1",
+                    "flex min-w-0 flex-1 flex-col gap-px overflow-x-visible overflow-y-clip border-t border-l border-border-grid px-1 pb-1",
                     weekend && WEEKEND_TINT_CLASS,
                     !cell.inMonth && "bg-muted/40"
                   )}

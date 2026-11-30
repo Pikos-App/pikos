@@ -69,7 +69,7 @@ export function FolderChip({ anchored, folders, onChange, onClose, value }: Fold
           {showSwatch ? (
             <span
               aria-hidden="true"
-              className="color-dot h-2.5 w-2.5 shrink-0 rounded-[3px]"
+              className="color-dot h-2.5 w-2.5 shrink-0 rounded-sm"
               data-testid="folder-chip-swatch"
               style={{ backgroundColor: activeFolder?.color ?? undefined }}
             />

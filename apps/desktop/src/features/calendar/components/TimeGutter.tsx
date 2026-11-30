@@ -90,7 +90,7 @@ export function TimeGutter({ now }: { now: Date | null }) {
           aria-label={`Expand ${hourLabel(0)} to ${hourLabel(collapse.topHour)}`}
           className={cn(
             "absolute inset-x-0 top-0 flex flex-col items-center justify-between",
-            "cursor-pointer border-b border-border/60 py-1 text-foreground/70",
+            "border-b border-border/60 py-1 text-foreground/70",
             hoveredBand === "top" && "bg-foreground/[0.04]"
           )}
           onClick={() => setTopCollapsed(false)}
@@ -206,7 +206,7 @@ export function TimeGutter({ now }: { now: Date | null }) {
           aria-label={`Expand ${hourLabel(collapse.bottomHour)} to ${hourLabel(0)}`}
           className={cn(
             "absolute inset-x-0 flex flex-col items-center justify-between",
-            "cursor-pointer border-t border-border/60 py-1 text-foreground/70",
+            "border-t border-border/60 py-1 text-foreground/70",
             hoveredBand === "bottom" && "bg-foreground/[0.04]"
           )}
           onClick={() => setBottomCollapsed(false)}

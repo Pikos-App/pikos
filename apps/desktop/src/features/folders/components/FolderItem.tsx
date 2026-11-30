@@ -91,7 +91,7 @@ export function FolderItem({
           prefix={
             <SidebarIconSlot>
               <span
-                className="color-dot size-[10px] rounded-[3px]"
+                className="color-dot size-[10px] rounded-sm"
                 data-testid="folder-color"
                 style={{ backgroundColor: folder.color ?? "var(--text-tertiary)" }}
               />

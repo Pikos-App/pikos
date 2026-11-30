@@ -24,7 +24,7 @@ export function DragGhostOverlay({
     <div
       aria-hidden
       className={cn(
-        "pointer-events-none absolute z-30 overflow-hidden rounded-[5px] border-l-[3px] opacity-80",
+        "pointer-events-none absolute z-30 overflow-hidden rounded-sm border-l-[3px] opacity-80",
         content.isCompact
           ? "flex items-center gap-1 px-1.5"
           : "flex flex-col items-start px-1.5 py-0.5"
@@ -36,7 +36,7 @@ export function DragGhostOverlay({
         <>
           <span
             className={cn(
-              "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[2px] border",
+              "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
               content.isDone ? "border-foreground/40 bg-foreground/10" : "border-current/30"
             )}
           >
@@ -51,7 +51,7 @@ export function DragGhostOverlay({
           <div className="flex w-full min-w-0 items-center gap-1">
             <span
               className={cn(
-                "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[2px] border",
+                "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
                 content.isDone ? "border-foreground/40 bg-foreground/10" : "border-current/30"
               )}
             >

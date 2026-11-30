@@ -99,7 +99,6 @@ export function MonthEventChip({
               as="span"
               borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
               checked={done}
-              className="cursor-pointer!"
               onChange={handleCheckboxClick}
               size="xs"
             />

@@ -177,6 +177,9 @@ export const PRIMITIVE_GROUPS: readonly TokenGroup[] = [
 
 const SELECTION_TINT = hex("#2dd4a8");
 
+/** A strong ease-out: motion lands almost at once and settles, so a 120ms change never feels slow. */
+const STRONG_EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+
 /** One value for both schemes, since its ring is a themed hairline. */
 const POPOVER_SHADOW = shadow(
   layer(0, 0, 0, 0.5, ref("border-hairline-strong")),
@@ -383,9 +386,8 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
   {
     comment: ["Transitions (used via var())"],
     tokens: [
-      { name: "transition-fast", value: transition(120, "ease") },
-      { name: "transition-normal", value: transition(200, "ease") },
-      { name: "transition-slow", value: transition(300, "ease") },
+      { name: "transition-fast", value: transition(120, STRONG_EASE_OUT) },
+      { name: "transition-normal", value: transition(200, STRONG_EASE_OUT) },
     ],
   },
   {

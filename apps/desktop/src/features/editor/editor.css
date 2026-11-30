@@ -139,7 +139,6 @@
 .editor-content ul[data-type="taskList"] li > label input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
-  cursor: pointer;
   width: 1em;
   height: 1em;
   border: 1.5px solid var(--border-control);
@@ -242,7 +241,6 @@
   background: transparent;
   color: var(--text-secondary);
   font: var(--text-ui-sm);
-  cursor: pointer;
 }
 
 .editor-content pre .code-block-language:hover,
@@ -445,7 +443,7 @@
 
 .find-match {
   background: oklch(0.75 0.15 85 / 0.3);
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
 }
 
 .find-match-active {
@@ -498,7 +496,6 @@
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-tertiary);
-  cursor: pointer;
   flex-shrink: 0;
   transition:
     background var(--transition-fast),
@@ -582,10 +579,9 @@
   width: 26px;
   height: 26px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted-foreground);
-  cursor: pointer;
   flex-shrink: 0;
   transition:
     background 100ms ease,
@@ -610,7 +606,7 @@
   min-width: 200px;
   background: transparent;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   color: var(--foreground);
   font-size: 12px;
   line-height: 1.3;
@@ -671,14 +667,12 @@
   align-items: center;
   background-color: transparent;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   color: var(--foreground);
-  cursor: pointer;
   display: flex;
   gap: 10px;
   padding: 6px 8px;
   text-align: left;
-  transition: background-color var(--transition-fast);
   width: 100%;
 }
 

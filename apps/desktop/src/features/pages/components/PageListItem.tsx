@@ -141,7 +141,7 @@ export function PageListItem({
           aria-roledescription={undefined}
           className={cn(
             // eslint-disable-next-line pikos/no-bare-outline-none -- the active row shows keyboard focus with its selected background
-            "flex cursor-pointer items-start rounded-lg px-[calc(10px*var(--ui-text-scale,1))] transition-[background-color] duration-[120ms] ease-out outline-none select-none",
+            "flex items-start rounded-lg px-[calc(10px*var(--ui-text-scale,1))] outline-none select-none",
             density === "compact"
               ? "gap-2 py-[calc(5px*var(--ui-text-scale,1))]"
               : density === "spacious"
@@ -264,7 +264,7 @@ export function PageListItem({
                         aria-label={`Date: ${label}, ${title}`}
                         className={cn(
                           "type-ui-sm shrink-0 tabular-nums",
-                          canPickDate ? "cursor-pointer hover:opacity-80" : "cursor-default",
+                          canPickDate && "hover:opacity-80",
                           ROW_DATE_TONE_CLASS[tone]
                         )}
                         onClick={(e) => {

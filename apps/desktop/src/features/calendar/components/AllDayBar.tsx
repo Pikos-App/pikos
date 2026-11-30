@@ -177,7 +177,6 @@ export function AllDayBar({
                 as="span"
                 borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
                 checked={done}
-                className="cursor-pointer!"
                 maxPx={barContentMaxPx}
                 onChange={handleCheckboxClick}
                 size="sm"

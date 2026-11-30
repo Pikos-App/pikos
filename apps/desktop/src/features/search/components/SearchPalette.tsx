@@ -173,7 +173,7 @@ const RECENT_LIMIT = 10;
 
 /** A result row is a list row's tile: rounded, inset from the panel's edge, tinted when selected. */
 const RESULT_ROW_CLASS =
-  "flex w-full gap-2.5 rounded-lg px-[calc(10px*var(--ui-text-scale,1))] py-[calc(8px*var(--ui-text-scale,1))] text-left text-sm transition-[background-color] duration-[120ms] ease-out";
+  "flex w-full gap-2.5 rounded-lg px-[calc(10px*var(--ui-text-scale,1))] py-[calc(8px*var(--ui-text-scale,1))] text-left text-sm";
 
 export function SearchPalette() {
   const { activePageId, dialogPrefill, openDialog, openPage, setOpenDialog } = useUI();

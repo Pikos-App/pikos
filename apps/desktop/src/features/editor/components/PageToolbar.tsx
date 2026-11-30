@@ -31,7 +31,7 @@ export function PageBreadcrumb({ page }: { page: PageSummary }) {
       {folder && (
         <span
           aria-hidden="true"
-          className="size-2.5 shrink-0 rounded-[3px]"
+          className="size-2.5 shrink-0 rounded-sm"
           style={{ backgroundColor: folder.color ?? "hsl(var(--muted-foreground) / 0.4)" }}
         />
       )}

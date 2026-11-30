@@ -80,7 +80,7 @@ export const SidebarListItem = forwardRef<HTMLDivElement, SidebarListItemProps>(
         className={cn(
           SIDEBAR_ENTRY_BOX,
           // eslint-disable-next-line pikos/no-bare-outline-none -- keyboard focus moves the selection, and the selected background shows it
-          "cursor-pointer transition-[background-color,color] duration-[120ms] ease-out outline-none select-none",
+          "outline-none select-none",
           isActive ? "font-medium" : "font-normal",
           isDragOver
             ? "bg-primary/10 text-foreground ring-1 ring-primary/40"
