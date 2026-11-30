@@ -4,23 +4,23 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-let built = false;
-
 /**
- * The release `pikos` binary, built on first use in this worker. CI builds it once per run and
- * names it in PIKOS_CLI_BIN, so a shard never compiles it.
+ * Builds the release `pikos` binary and names it in PIKOS_CLI_BIN, for a lane's global setup.
+ * Built inside a test instead, the synchronous cargo call sat past Playwright's timeout, which
+ * can't interrupt it, and on a loaded machine a test stalled for minutes and passed on retry.
  */
+export function buildPikosCli(): void {
+  if (process.env["PIKOS_CLI_BIN"]) return;
+
+  execFileSync("cargo", ["build", "--release", "-p", "pikos-cli"], {
+    cwd: ROOT,
+    stdio: "ignore",
+  });
+  process.env["PIKOS_CLI_BIN"] = join(ROOT, "target/release/pikos");
+}
+
+/** The release `pikos` binary. CI builds it once per run; locally the lane's global setup does. */
 export function pikosCli(): string {
-  const prebuilt = process.env["PIKOS_CLI_BIN"];
-  if (prebuilt) return prebuilt;
-
-  if (!built) {
-    execFileSync("cargo", ["build", "--release", "-p", "pikos-cli"], {
-      cwd: ROOT,
-      stdio: "ignore",
-    });
-    built = true;
-  }
-
-  return join(ROOT, "target/release/pikos");
+  buildPikosCli();
+  return process.env["PIKOS_CLI_BIN"]!;
 }
