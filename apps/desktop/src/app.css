@@ -454,6 +454,33 @@ html.dragging-resize * {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════
+   SEMANTIC TOKENS — Increase Contrast
+   The faint text and every line darken in light and lighten in dark.
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@media (prefers-contrast: more) {
+  :root {
+    --text-tertiary: #53524f;
+    --text-disabled: #62615d;
+    --border-primary: #908f8a;
+    --border-secondary: #b5b4af;
+    --border-control: #7a7975;
+    --border-hairline: rgba(22, 22, 19, 0.22);
+    --border-hairline-strong: rgba(22, 22, 19, 0.45);
+  }
+
+  .dark {
+    --text-tertiary: #bcbbb6;
+    --text-disabled: #a3a29d;
+    --border-primary: #6e6d69;
+    --border-secondary: #53524f;
+    --border-control: #a3a29d;
+    --border-hairline: rgba(255, 255, 255, 0.22);
+    --border-hairline-strong: rgba(255, 255, 255, 0.4);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
    TAILWIND INTEGRATION
    Maps CSS custom properties to Tailwind utilities (responsive to theme).
    ═══════════════════════════════════════════════════════════════════════════════ */

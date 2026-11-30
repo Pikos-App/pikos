@@ -5,6 +5,7 @@
 
 import {
   type ColorScheme,
+  type Contrast,
   em,
   fontStack,
   hex,
@@ -231,9 +232,19 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       // The faintest text a reader has to read: 4.5:1 on every row surface, a hovered row and the
       // inset fill included. An opacity step on any text token drops below 4.5:1 by /75, so faded
       // text is for separators and icons.
-      { dark: hex("#999893"), name: "text-tertiary", value: hex("#686763") },
+      {
+        contrast: { dark: hex("#bcbbb6"), light: hex("#53524f") },
+        dark: hex("#999893"),
+        name: "text-tertiary",
+        value: hex("#686763"),
+      },
       // 3.3:1 on white: disabled controls and display-size type only, never body-size text.
-      { dark: hex("#8e8d88"), name: "text-disabled", value: hex("#8e8d88") },
+      {
+        contrast: { dark: hex("#a3a29d"), light: hex("#62615d") },
+        dark: hex("#8e8d88"),
+        name: "text-disabled",
+        value: hex("#8e8d88"),
+      },
       { dark: hex("#161613"), name: "text-inverse", value: hex("#ffffff") },
       { dark: hex("#2dd4a8"), name: "text-brand", value: hex("#14896c") },
       { dark: hex("#2dd4a8"), name: "text-link", value: hex("#1aae8a") },
@@ -250,13 +261,28 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
   {
     comment: ["Borders"],
     tokens: [
-      { dark: hex("#3a3a37"), name: "border-primary", value: hex("#d5d4d0") },
-      { dark: hex("#272724"), name: "border-secondary", value: hex("#e6e5e2") },
+      {
+        contrast: { dark: hex("#6e6d69"), light: hex("#908f8a") },
+        dark: hex("#3a3a37"),
+        name: "border-primary",
+        value: hex("#d5d4d0"),
+      },
+      {
+        contrast: { dark: hex("#53524f"), light: hex("#b5b4af") },
+        dark: hex("#272724"),
+        name: "border-secondary",
+        value: hex("#e6e5e2"),
+      },
       { dark: hex("#1e1e1b"), name: "border-subtle", value: hex("#f0efed") },
       { dark: hex("#2dd4a8"), name: "border-focus", value: hex("#2dd4a8") },
       // An unchecked checkbox's stroke. border-primary is 1.6:1 on the dark ground and 1.3:1 on a
-      // selected row; this is 3.3:1 on that row.
-      { dark: hex("#7a7975"), name: "border-control", value: hex("#d5d4d0") },
+      // selected row; this is 3.3:1 on that row. Light's is 1.5:1 on white until Increase Contrast.
+      {
+        contrast: { dark: hex("#a3a29d"), light: hex("#7a7975") },
+        dark: hex("#7a7975"),
+        name: "border-control",
+        value: hex("#d5d4d0"),
+      },
     ],
   },
   {
@@ -290,8 +316,14 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         name: "surface-sidebar-selected",
         value: mix("srgb", hex("#1aae8a"), 12, transparent),
       },
-      { dark: rgba(255, 255, 255, 0.08), name: "border-hairline", value: rgba(22, 22, 19, 0.08) },
       {
+        contrast: { dark: rgba(255, 255, 255, 0.22), light: rgba(22, 22, 19, 0.22) },
+        dark: rgba(255, 255, 255, 0.08),
+        name: "border-hairline",
+        value: rgba(22, 22, 19, 0.08),
+      },
+      {
+        contrast: { dark: rgba(255, 255, 255, 0.4), light: rgba(22, 22, 19, 0.45) },
         dark: rgba(255, 255, 255, 0.14),
         doc: "A bordered control's edge, and the ring around a popover.",
         name: "border-hairline-strong",
@@ -608,21 +640,36 @@ export const ALL_TOKENS: ReadonlyMap<string, TokenDefinition> = new Map([
   ...SEMANTIC_TOKENS,
 ]);
 
-/** Throws on an unknown name. Falls back to the light value when the token has no dark one. */
-export function tokenValue(name: string, scheme: ColorScheme): TokenValue {
+/**
+ * Throws on an unknown name. Falls back to the light value when the token has no dark one, and to
+ * the standard value when it has no contrast one.
+ */
+export function tokenValue(
+  name: string,
+  scheme: ColorScheme,
+  contrast: Contrast = "standard"
+): TokenValue {
   const token = ALL_TOKENS.get(name);
   if (!token) throw new Error(`Unknown design token: ${name}`);
+
+  const contrastValue = contrast === "more" ? token.contrast?.[scheme] : undefined;
+  if (contrastValue) return contrastValue;
+
   return scheme === "dark" ? (token.dark ?? token.value) : token.value;
 }
 
 /** The `#rrggbb` a token resolves to, following refs. Throws unless the value is a flat color. */
-export function tokenHex(name: string, scheme: ColorScheme): string {
+export function tokenHex(
+  name: string,
+  scheme: ColorScheme,
+  contrast: Contrast = "standard"
+): string {
   const seen = new Set<string>();
   let current = name;
   for (;;) {
     if (seen.has(current)) throw new Error(`Cyclic design token reference at: ${current}`);
     seen.add(current);
-    const value = tokenValue(current, scheme);
+    const value = tokenValue(current, scheme, contrast);
     if (value.kind === "hex") return value.hex;
     if (value.kind !== "ref") {
       throw new Error(`Design token ${name} does not resolve to a hex color (${value.kind})`);

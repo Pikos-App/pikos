@@ -137,6 +137,25 @@ function renderScheme(scheme: ColorScheme): string[] {
   return out;
 }
 
+function renderContrast(): string[] {
+  const tokens = SEMANTIC_GROUPS.flatMap((g) => g.tokens).flatMap((t) =>
+    t.contrast ? [{ name: t.name, values: t.contrast }] : []
+  );
+  const block = (selector: string, scheme: ColorScheme) => [
+    `  ${selector} {`,
+    ...tokens.map((t) => `    --${t.name}: ${renderValue(t.values[scheme])};`),
+    "  }",
+  ];
+
+  return [
+    "@media (prefers-contrast: more) {",
+    ...block(":root", "light"),
+    "",
+    ...block(".dark", "dark"),
+    "}",
+  ];
+}
+
 function renderTailwindBridge(): string[] {
   const out: string[] = [];
   for (const group of TAILWIND_ALIAS_GROUPS) {
@@ -171,6 +190,12 @@ export function renderTokenCss(): string {
     ".dark {",
     ...renderScheme("dark"),
     "}",
+    "",
+    ...section("SEMANTIC TOKENS — Increase Contrast", [
+      "The faint text and every line darken in light and lighten in dark.",
+    ]),
+    "",
+    ...renderContrast(),
     "",
     ...section("TAILWIND INTEGRATION", [
       "Maps CSS custom properties to Tailwind utilities (responsive to theme).",

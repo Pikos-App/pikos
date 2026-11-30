@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { renderTokenCss, renderValue } from "./css.ts";
 import { resolveColor } from "./swift.ts";
-import type { ColorScheme, ColorValue, TokenValue } from "./token-types.ts";
+import type { ColorScheme, ColorValue, Contrast, TokenValue } from "./token-types.ts";
 import { isColorValue } from "./token-types.ts";
 import {
   PRIMITIVES,
@@ -19,9 +19,11 @@ function walk(value: TokenValue): TokenValue[] {
   return [value];
 }
 
-const semanticValues = [...SEMANTIC_TOKENS.values()].flatMap((t) =>
-  t.dark === undefined ? [t.value] : [t.value, t.dark]
-);
+const semanticValues = [...SEMANTIC_TOKENS.values()].flatMap((t) => [
+  t.value,
+  ...(t.dark ? [t.dark] : []),
+  ...(t.contrast ? [t.contrast.light, t.contrast.dark] : []),
+]);
 
 describe("CSS rendering", () => {
   it("renders each value kind the way app.css spells it", () => {
@@ -157,8 +159,13 @@ describe("text contrast", () => {
 });
 
 /** A token drawn over a flat ground, as the eye sees it: a translucent fill composited in. */
-function over(name: string, ground: string, scheme: ColorScheme): string {
-  const fill = resolveColor(tokenValue(name, scheme) as ColorValue, scheme);
+function over(
+  name: string,
+  ground: string,
+  scheme: ColorScheme,
+  contrast: Contrast = "standard"
+): string {
+  const fill = resolveColor(tokenValue(name, scheme, contrast) as ColorValue, scheme);
   const base = resolveColor(tokenValue(ground, scheme) as ColorValue, scheme);
   const channel = (top: number, bottom: number) =>
     Math.round((top * fill.a + bottom * (1 - fill.a)) * 255)
@@ -284,6 +291,71 @@ describe("control edges", () => {
     ]) {
       expect(contrast(control, tokenHex(surface, "dark"))).toBeGreaterThanOrEqual(3);
     }
+  });
+});
+
+describe("Increase Contrast", () => {
+  const contrasted = [...SEMANTIC_TOKENS.values()].filter((t) => t.contrast).map((t) => t.name);
+  const grounds: readonly (readonly [string, string])[] = [
+    ["surface-content", "surface-content"],
+    ["surface-sidebar", "surface-sidebar"],
+    ["surface-popover", "surface-popover"],
+    ["surface-row-selected", "surface-content"],
+    ["surface-sidebar-selected", "surface-sidebar"],
+  ];
+
+  it("overrides tertiary and disabled text and every border", () => {
+    expect(contrasted).toEqual([
+      "text-tertiary",
+      "text-disabled",
+      "border-primary",
+      "border-secondary",
+      "border-control",
+      "border-hairline",
+      "border-hairline-strong",
+    ]);
+  });
+
+  it.each(["light", "dark"] as const)(
+    "draws each overridden token further from the content ground than it was, in %s",
+    (scheme) => {
+      const ground = tokenHex("surface-content", scheme);
+      const weaker = contrasted.filter((name) => {
+        const standard = contrast(over(name, "surface-content", scheme), ground);
+        const more = contrast(over(name, "surface-content", scheme, "more"), ground);
+        return more <= standard;
+      });
+
+      expect(weaker).toEqual([]);
+    }
+  );
+
+  it.each(["light", "dark"] as const)(
+    "draws an unchecked control at 3:1 and disabled text at 4.5:1 on every ground and selection, in %s",
+    (scheme) => {
+      const control = tokenHex("border-control", scheme, "more");
+      const disabled = tokenHex("text-disabled", scheme, "more");
+      const failures = grounds.flatMap(([fill, ground]) => {
+        const drawn = over(fill, ground, scheme);
+        const controlRatio = contrast(control, drawn);
+        const disabledRatio = contrast(disabled, drawn);
+        return [
+          ...(controlRatio < 3 ? [`control on ${fill}: ${controlRatio.toFixed(2)}`] : []),
+          ...(disabledRatio < 4.5 ? [`disabled on ${fill}: ${disabledRatio.toFixed(2)}`] : []),
+        ];
+      });
+
+      expect(failures).toEqual([]);
+    }
+  );
+
+  it("emits the overrides for both schemes inside the contrast media query, after the dark block", () => {
+    const css = renderTokenCss();
+    const media = css.indexOf("@media (prefers-contrast: more) {");
+
+    expect(media).toBeGreaterThan(css.indexOf(".dark {"));
+    expect(css.slice(media)).toContain("  :root {\n    --text-tertiary: #53524f;");
+    expect(css.slice(media)).toContain("  .dark {\n    --text-tertiary: #bcbbb6;");
   });
 });
 
