@@ -144,6 +144,58 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/_build.yml
 
+  # ── Mac bundle ─────────────────────────────────────────────────────────────
+  # The packaged Mac app, built as a release builds it but unsigned and for this runner's chip
+  # alone. Bundling compiles the macOS 26 icon with Xcode's actool, and until this ran a broken
+  # icon or bundle step was first seen on a release tag, the one build that bundled. On pushes
+  # and the schedule only, not on every pull request: it is the second macOS runner, and the
+  # push that merges a pull request runs it.
+  mac-bundle:
+    name: Mac bundle (unsigned)
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          key: mac-bundle
+          save-if: ${{ github.event_name == 'push' || github.event_name == 'schedule' }}
+
+      - run: pnpm install --frozen-lockfile
+
+      # No signing identity or notary key, so Tauri skips both; the updater archive needs the
+      # signing key, so it is turned off here rather than given one.
+      - name: Bundle the app
+        working-directory: apps/desktop
+        run: pnpm tauri build --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: The bundle holds the app and its compiled icon
+        run: |
+          app=$(find apps/desktop/src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
+          [ -n "$app" ] || { echo "::error::tauri build finished without a .app"; exit 1; }
+          [ -f "$app/Contents/Resources/Assets.car" ] || {
+            echo "::error::$app has no Assets.car, so the macOS 26 icon wasn't compiled"; exit 1; }
+          echo "✓ $(basename "$app") with its compiled icon"
+
   # ── Result ─────────────────────────────────────────────────────────────────
   # The one check main requires. A skipped reusable workflow reports under its caller's name
   # alone, so requiring "validate / Verify" would wait forever on a docs-only PR; this job always
@@ -151,7 +203,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, validate, ios, build]
+    needs: [changes, validate, ios, build, mac-bundle]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
