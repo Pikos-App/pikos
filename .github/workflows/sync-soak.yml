@@ -77,6 +77,8 @@ jobs:
           PIKOS_CONVERGENCE_SEEDS: ${{ inputs.seeds || '2000' }}
         run: |
           set -o pipefail
+          # Whole days since the epoch, times 10,000: the divide has to come first.
+          # shellcheck disable=SC2017
           export PIKOS_CONVERGENCE_FROM=$(( $(date +%s) / 86400 * 10000 ))
           echo "seeds $PIKOS_CONVERGENCE_FROM onward, $PIKOS_CONVERGENCE_SEEDS of them"
           cargo test --release -p pikos-db --lib -- replica::convergence_tests 2>&1 | tee soak.log

@@ -54,6 +54,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EVENT: ${{ github.event_name }}
         run: |
+          # The backticks are markdown for the issue, not command substitution.
+          # shellcheck disable=SC2016
           body=$(printf 'The Homebrew tap check failed on a %s run: %s\n\nUntil it is fixed, `brew install` may fail or install the version before the last release. The run says which step failed; `scripts/brew-check.sh` runs the same check locally.\n' "$EVENT" "$RUN_URL")
           gh label create brew-tap --color B60205 --description "The Homebrew tap check failed" --force
           open=$(gh issue list --label brew-tap --state open --json number --jq '.[0].number // empty')

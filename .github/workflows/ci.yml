@@ -236,6 +236,8 @@ jobs:
         run: |
           failed=$(gh run view "$GITHUB_RUN_ID" --json jobs \
             --jq '.jobs[] | select(.conclusion == "failure") | "- " + .name' || true)
+          # The backticks are markdown for the issue, not command substitution.
+          # shellcheck disable=SC2016
           body=$(printf 'The scheduled CI run on `main` failed: %s\n\n%s\n\nA new seed, a new advisory and a flaky test all land here. Triage each into the backlog.\n' "$RUN_URL" "${failed:-- (no job reported failure)}")
           gh label create ci-scheduled --color B60205 --description "A scheduled CI run failed" --force
           open=$(gh issue list --label ci-scheduled --state open --json number --jq '.[0].number // empty')

@@ -49,7 +49,7 @@ jobs:
         run: |
           xcodebuild -version
           swift --version
-          ls /Applications | grep -i '^Xcode' || true
+          ls -d /Applications/Xcode* 2>/dev/null || true
 
       - uses: pnpm/action-setup@v5
         with:

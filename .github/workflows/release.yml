@@ -459,8 +459,6 @@ jobs:
           MAC_URL=""
           LINUX_SIG=""
           LINUX_URL=""
-          WIN_SIG=""
-          WIN_URL=""
 
           # macOS .tar.gz + .sig
           for f in artifacts/**/*.app.tar.gz; do
