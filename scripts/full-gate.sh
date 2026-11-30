@@ -39,12 +39,6 @@ unit_suite() {
   echo "unit suite: a package failed once and passed on the rerun (pnpm verify)" >>"$FLAKY"
 }
 
-rust_workspace() {
-  bash scripts/clippy.sh --workspace --all-targets --quiet \
-    && cargo test --workspace --quiet \
-    && (cd apps/desktop/src-tauri && bash ../../../scripts/clippy.sh --all-targets --quiet && cargo test --quiet)
-}
-
 # Both lanes, as CI splits them: the mock lane runs only what is tagged @mock-only, the real
 # writer runs everything else. One retry each, and flaky-tests.mjs names whatever needed it.
 e2e_lane() {  # <report name> <command...>
@@ -104,7 +98,7 @@ iphone() {
 }
 
 step "unit suite and checks" unit_suite
-step "Rust workspace" rust_workspace
+step "Rust workspace" bash scripts/rust-gate.sh
 step "e2e, mock lane" e2e_lane e2e-mock pnpm --filter @pikos/desktop exec playwright test --project=e2e --grep @mock-only
 step "e2e, real writer" e2e_lane e2e-bridge pnpm --filter @pikos/desktop exec playwright test --config playwright.bridge.config.ts
 step "iPhone" iphone

@@ -64,39 +64,15 @@ pnpm exec turbo test || exit 1
 printf '\033[0;32m✓\033[0m Unit tests — full suite\n'
 
 # Rust lint + tests — too slow for pre-commit, fine for pre-push.
-#
-# Two Cargo trees, and both need covering: the root workspace is `crates/*` and it *excludes*
-# the Tauri crate, so `--all` inside apps/desktop/src-tauri covers that one crate alone.
 if [ -z "$rust_crates" ] && [ "$rust_desktop" = 0 ] && [ "$rust_swift" = 0 ]; then
   printf '\033[0;32m✓\033[0m %s\n' "$rust_summary"
 elif command -v cargo &>/dev/null; then
   printf '\033[0;32m✓\033[0m %s\n' "$rust_summary"
 
-  echo "Checking Rust formatting..."
-  cargo fmt --all --check || exit 1
-  if [ -f apps/desktop/src-tauri/Cargo.toml ]; then
-    cargo fmt --check --manifest-path apps/desktop/src-tauri/Cargo.toml || exit 1
-  fi
-  printf '\033[0;32m✓\033[0m Rust formatting\n'
-
-  if [ -n "$rust_crates" ]; then
-    # Husky runs this with sh, so a word list rather than an array. Crate names hold no spaces.
-    if [ "$rust_crates" = all ]; then
-      packages=--workspace
-      label=workspace
-    else
-      packages=""
-      for crate in $rust_crates; do packages="$packages -p $crate"; done
-      label=$rust_crates
-    fi
-
-    echo "Running cargo clippy ($label)..."
-    bash scripts/clippy.sh $packages --all-targets --quiet || exit 1
-    printf '\033[0;32m✓\033[0m Rust clippy — crates\n'
-
-    echo "Running cargo test ($label)..."
-    cargo test $packages --quiet || exit 1
-    printf '\033[0;32m✓\033[0m Rust tests — crates\n'
+  if [ "$rust_desktop" = 1 ]; then
+    bash scripts/rust-gate.sh --crates "$rust_crates" || exit 1
+  else
+    bash scripts/rust-gate.sh --crates "$rust_crates" --no-desktop || exit 1
   fi
 
   # CI runs the same check, but only on a push to main or a PR into it, and a
@@ -108,16 +84,6 @@ elif command -v cargo &>/dev/null; then
     git diff --exit-code --quiet -- apps/ios/PikosCore/Sources apps/ios/PikosCore/generated \
       || { echo "Swift bindings are stale; commit the regenerated files"; exit 1; }
     printf '\033[0;32m✓\033[0m Swift bindings\n'
-  fi
-
-  if [ "$rust_desktop" = 1 ] && [ -f apps/desktop/src-tauri/Cargo.toml ]; then
-    echo "Running cargo clippy (desktop)..."
-    (cd apps/desktop/src-tauri && bash ../../../scripts/clippy.sh --all-targets --quiet) || exit 1
-    printf '\033[0;32m✓\033[0m Rust clippy — desktop\n'
-
-    echo "Running cargo test (desktop)..."
-    (cd apps/desktop/src-tauri && cargo test --quiet) || exit 1
-    printf '\033[0;32m✓\033[0m Rust tests — desktop\n'
   fi
 fi
 
