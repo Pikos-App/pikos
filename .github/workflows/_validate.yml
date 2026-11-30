@@ -3,9 +3,10 @@ name: Validate
 # Reusable validation gate shared by CI (on PR/main push) and Release (on tag).
 # Parallel jobs: verify (typecheck/lint), coverage (unit + thresholds), e2e
 # (Playwright, the @mock-only tests), e2e-bridge (every other test, against the
-# real writer), rust (fmt/check/clippy/test), wasm (committed
-# recurrence pkg matches its crate). Warn-only audit steps stay here so release
-# runs emit the same signals CI does.
+# real writer), rust-workspace and rust (scripts/rust-gate.sh for each Cargo
+# tree), wasm (committed recurrence pkg matches its crate), workflows
+# (actionlint). Warn-only audit steps stay here so release runs emit the same
+# signals CI does.
 
 on:
   workflow_call:
@@ -393,16 +394,14 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Cargo fmt --check
-        run: cargo fmt --all --check
-
-      # No separate `cargo check -D warnings`: clippy compiles the same targets and denies the
-      # compiler's warnings along with its own.
-      - name: Cargo clippy (zero warnings)
-        run: bash scripts/clippy.sh --workspace --all-targets
+      # The gate pre-push, validate.sh and full-gate.sh run, so CI can't drift from them:
+      # formatting, clippy at zero warnings, and the workspace's tests. The `rust` job below runs
+      # it for the desktop crate.
+      - name: Rust gate (workspace)
+        run: bash scripts/rust-gate.sh --no-desktop
 
       # The fuzz generators are TypeScript, so this job needs Node as well as Rust. Set up
-      # after fmt and clippy so a failure there surfaces without waiting on an install.
+      # after the gate so a failure there surfaces without waiting on an install.
       - uses: pnpm/action-setup@v5
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -413,10 +412,6 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-
-      # The workspace's only test run in CI. The `rust` job below runs the desktop crate's.
-      - name: Cargo test
-        run: cargo test --workspace --quiet
 
       # The committed fuzz corpus is a sample, so this searches wider. Only the scheduled run
       # draws a new seed, since new ground is what finds bugs: the first 20,000-line sweep found
@@ -660,14 +655,11 @@ jobs:
           sudo apt-get install -y gnome-keyring dbus-x11 libsecret-tools radicale
           bash scripts/linux-sync-check.sh
 
-      - name: Cargo fmt --check (desktop crate)
-        run: cargo fmt --check
-
-      - name: Cargo clippy (desktop crate, zero warnings)
-        run: bash ../../../scripts/clippy.sh --all-targets
-
-      - name: Cargo test (desktop crate)
-        run: cargo test --all --quiet
+      # The same gate as the workspace job's, with no workspace crates: formatting, then the
+      # desktop crate's clippy and tests.
+      - name: Rust gate (desktop crate)
+        working-directory: .
+        run: bash scripts/rust-gate.sh --crates ""
 
       # The release binary, pinned by version and checksum like gitleaks. Compiling it took three
       # minutes whenever its cache had been evicted.
