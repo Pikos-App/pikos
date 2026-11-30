@@ -6,12 +6,20 @@ unset GIT_DIR
 # e2e spec reads a committed .md. Without this, fixing a typo in a doc costs the
 # full Rust workspace and a tier-1 e2e run.
 #
-# @{u}..HEAD is what is about to leave the machine. A branch with no upstream
-# has no range to compute, so it runs everything rather than guessing.
+# @{u}..HEAD is what is about to leave the machine. A branch's first push has no upstream, so it
+# compares from where the branch left origin/main: a stale origin/main only widens that range, so
+# a skip stays safe. With neither, it runs everything rather than guessing.
+push_range=""
 if git rev-parse --verify -q '@{u}' >/dev/null 2>&1; then
-  pushing=$(git diff --name-only '@{u}..HEAD')
+  push_range='@{u}..HEAD'
+elif fork_point=$(git merge-base origin/main HEAD 2>/dev/null); then
+  push_range="$fork_point..HEAD"
+fi
+
+if [ -n "$push_range" ]; then
+  pushing=$(git diff --name-only "$push_range")
   if [ -n "$pushing" ] && ! printf '%s\n' "$pushing" | grep -qvE '(\.md|\.txt|LICENSE)$'; then
-    DIFF_BASE='@{u}..HEAD' ./scripts/verify.sh || exit 1
+    DIFF_BASE="$push_range" ./scripts/verify.sh || exit 1
     printf '\033[0;32m✓\033[0m Docs-only push — code gates skipped\n'
     exit 0
   fi
@@ -25,11 +33,11 @@ fi
 # crate boundaries. A change to pikos-cli tests pikos-cli; one to pikos-db still tests everything
 # built on it. CI runs every crate on every pull request, which is what makes a local slice safe.
 # The mock e2e lane runs the web app on the mock adapter, so it reads nothing Rust builds. With no
-# upstream, `pushing` is empty and everything runs.
+# range, `pushing` is empty and everything runs.
 rust_crates=all
 rust_desktop=1
 rust_swift=1
-rust_summary="Rust gates: every crate, because the branch has no upstream to compare with"
+rust_summary="Rust gates: every crate, because the branch has neither an upstream nor origin/main to compare with"
 smoke_needed=1
 if [ -n "$pushing" ]; then
   slice=$(printf '%s\n' "$pushing" | node scripts/rust-affected.mjs) || {
