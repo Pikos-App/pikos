@@ -58,7 +58,7 @@ export const DEFAULT_COLLAPSE_CONFIG: CalendarCollapseConfig = {
  * Accent (Tailwind blue-500) for a page with no folder colour. It goes through the same
  * `--event-color` rule as folder colours, so block fills stay opaque when blocks stack.
  */
-export const DEFAULT_EVENT_COLOR = "rgb(59 130 246)" as const;
+export const DEFAULT_EVENT_COLOR = "#3B82F6" as const;
 
 /** Height of a single all-day bar. The chip's own `h-[19px]` class must agree;
  * it lives in the desktop app (see `calendarColors.ts`) because Tailwind only

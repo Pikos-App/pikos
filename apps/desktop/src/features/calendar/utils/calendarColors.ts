@@ -1,4 +1,5 @@
 import { DEFAULT_EVENT_COLOR } from "@pikos/core";
+import { tokenHex } from "@pikos/ui";
 import type { CSSProperties } from "react";
 
 /**
@@ -11,35 +12,84 @@ import type { CSSProperties } from "react";
  */
 export const CHIP_HEIGHT_CLASS = "h-[calc(19px*var(--calendar-zoom,1))]";
 
-export const CHIP_BASE_CLASSES =
-  `type-body-sm ${CHIP_HEIGHT_CLASS} overflow-hidden truncate rounded-sm border-l-[2px] px-1.5 leading-none font-medium text-foreground transition-[opacity,box-shadow] hover:opacity-80 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none` as const;
+/** A block's title, and a chip's whole text, in its folder's ink (`eventColors`). */
+export const BLOCK_INK_CLASS = "text-(--event-ink)";
 
-/**
- * The time line inside a tinted block, and the drag ghosts that copy it. Measured against the
- * block's mixed fill, not the page: `text-subtle` falls to 3.5:1 on the pale palette colours in
- * dark, and this stays above 4.5:1 on every palette colour in both themes.
- */
-export const BLOCK_TIME_TEXT_CLASS = "text-muted-foreground";
+/** Semibold over a `type-*` class, whose own weight comes later in the stylesheet and wins. */
+export const BLOCK_TITLE_WEIGHT_CLASS = "font-semibold!";
+
+/** A block's time line: tabular, at 72% of the folder's ink. */
+export const BLOCK_TIME_TEXT_CLASS = "text-(--event-ink)/72 tabular-nums";
+
+export const CHIP_BASE_CLASSES =
+  `type-body-sm ${CHIP_HEIGHT_CLASS} overflow-hidden truncate rounded-[5px] px-1.5 leading-none ${BLOCK_TITLE_WEIGHT_CLASS} ${BLOCK_INK_CLASS} transition-[opacity,box-shadow] hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none` as const;
+
+/** A block that has ended, or is done, draws at 55%. */
+export const FADED_BLOCK_CLASS = "opacity-[0.55]";
 
 /** Ink at 2% in light and white at 2% in dark, over the grid's ground. */
 export const WEEKEND_TINT_CLASS = "bg-foreground/[0.02]";
 
-/** Accepts #RRGGBB or RRGGBB; falls back to muted indigo if the hex cannot be parsed. */
-export function hexToRgba(hex: string, alpha: number): string {
-  const cleaned = hex.startsWith("#") ? hex.slice(1) : hex;
-  const result = /^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(cleaned);
-  if (!result) return `rgba(99,102,241,${alpha})`;
-  const r = parseInt(result[1]!, 16);
-  const g = parseInt(result[2]!, 16);
-  const b = parseInt(result[3]!, 16);
-  return `rgba(${r},${g},${b},${alpha})`;
+type Rgb = readonly [number, number, number];
+
+interface EventColors {
+  fill: string;
+  ink: string;
 }
 
 /**
- * Inline `--event-color` for chips; app.css derives the opaque background and left-edge accent
- * from it. Folderless pages use DEFAULT_EVENT_COLOR. The cast is needed because custom
- * properties aren't part of CSSProperties.
+ * How much of the folder colour each theme mixes into the calendar's ground for a block's fill,
+ * and into black (light) or white (dark) for its ink. The ink shares are the weakest that keep
+ * the time line, at 72% of the ink, above 4.5:1 on every palette colour.
+ */
+const EVENT_MIX = {
+  dark: { fill: 0.24, ink: 0.4, inkToward: [255, 255, 255] },
+  light: { fill: 0.17, ink: 0.25, inkToward: [0, 0, 0] },
+} as const satisfies Record<string, { fill: number; ink: number; inkToward: Rgb }>;
+
+export type EventScheme = keyof typeof EVENT_MIX;
+
+function parseHex(hex: string): Rgb | null {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if (!result) return null;
+
+  return [parseInt(result[1]!, 16), parseInt(result[2]!, 16), parseInt(result[3]!, 16)];
+}
+
+function mixRgb(a: Rgb, b: Rgb, shareOfA: number): Rgb {
+  return [0, 1, 2].map((i) => a[i]! * shareOfA + b[i]! * (1 - shareOfA)) as unknown as Rgb;
+}
+
+function toHex(rgb: Rgb): string {
+  return `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** A block's fill and ink for a folder colour, opaque, over the calendar's ground in `scheme`. */
+export function eventColors(color: string, scheme: EventScheme): EventColors {
+  const rgb = parseHex(color) ?? parseHex(DEFAULT_EVENT_COLOR)!;
+  const ground = parseHex(tokenHex("surface-content", scheme))!;
+  const mix = EVENT_MIX[scheme];
+
+  return {
+    fill: toHex(mixRgb(rgb, ground, mix.fill)),
+    ink: toHex(mixRgb(rgb, mix.inkToward, mix.ink)),
+  };
+}
+
+/**
+ * Inline colours for a chip or block; app.css picks the theme's pair as `--event-fill` and
+ * `--event-ink`. The cast is needed because custom properties aren't part of CSSProperties.
  */
 export function chipFolderStyle(folderColor?: string | null): CSSProperties {
-  return { "--event-color": folderColor ?? DEFAULT_EVENT_COLOR } as CSSProperties;
+  const color = folderColor ?? DEFAULT_EVENT_COLOR;
+  const light = eventColors(color, "light");
+  const dark = eventColors(color, "dark");
+
+  return {
+    "--event-color": color,
+    "--event-fill-dark": dark.fill,
+    "--event-fill-light": light.fill,
+    "--event-ink-dark": dark.ink,
+    "--event-ink-light": light.ink,
+  } as CSSProperties;
 }

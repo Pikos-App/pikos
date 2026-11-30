@@ -802,25 +802,23 @@ button,
   }
 }
 
-/* Event block — mode-aware folder-color backgrounds for calendar chips.
-   --event-color is set inline via chipFolderStyle(). Higher opacity than a
-   typical chip so cascaded events fully cover their host underneath, leaving
-   only the left-edge indent of the host visible (Google-Calendar-style).
-   The left-edge border is full saturation (folder accent); only the left
-   side has a border so stacked blocks stay clean — no surround frame. */
+/* Calendar blocks and chips take the theme's opaque fill and ink from chipFolderStyle(), so a
+   cascaded block covers its host. The bar, where a block draws one, is the full folder colour. */
 [style*="--event-color"] {
-  background: color-mix(in srgb, var(--event-color) 20%, var(--background));
+  --event-fill: var(--event-fill-light);
+  --event-ink: var(--event-ink-light);
+  background: var(--event-fill);
   border-left-color: var(--event-color);
 }
 .dark [style*="--event-color"] {
-  background: color-mix(in srgb, var(--event-color) 24%, var(--background));
+  --event-fill: var(--event-fill-dark);
+  --event-ink: var(--event-ink-dark);
 }
 
 /* Cross-segment hover linkage — when one half of a split cross-midnight
-   event is hovered, both segments share the dimmed look. PageBlock toggles
+   event is hovered, both segments share the hover shadow. PageBlock toggles
    this class via document.querySelectorAll on every [data-cal-page-id]. */
 .cal-segment-hover {
-  opacity: 0.8;
   box-shadow: var(--shadow-sm);
 }
 

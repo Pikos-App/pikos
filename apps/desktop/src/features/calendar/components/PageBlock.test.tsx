@@ -1,7 +1,6 @@
 // A detached synced timed block stays a real, editable page: it shows the broken-sync glyph
-// but is not dimmed-as-done. Only a `done` status applies the done treatment (opacity-50, no
-// line-through), so "not done" is asserted as the absence of that class, the only handle since
-// done state isn't otherwise exposed accessibly inside the block.
+// but is not dimmed-as-done. Only a `done` status, or an end already past, fades a block, so "not
+// done" is asserted as the absence of that class.
 
 import type { CalendarBlock, PageSummary } from "@pikos/core";
 import { cleanup, screen } from "@testing-library/react";
@@ -10,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
+import { FADED_BLOCK_CLASS } from "../utils/calendarColors";
 import { PageBlock } from "./PageBlock";
 
 // globals: false in vitest config → @testing-library's auto-cleanup never runs.
@@ -69,7 +69,7 @@ describe("PageBlock — detached synced rendering", () => {
     expect(screen.getByLabelText("Not synced with a calendar")).toBeInTheDocument();
     expect(screen.getByText("Standup")).toBeInTheDocument();
     const block = screen.getByRole("button", { name: /Standup/ });
-    expect(block.className).not.toContain("opacity-50");
+    expect(block.className).not.toContain(FADED_BLOCK_CLASS);
   });
 
   it("is drawn at full strength, the same as a native page", () => {
@@ -86,7 +86,50 @@ describe("PageBlock — detached synced rendering", () => {
   it("applies the done treatment when the page is done", () => {
     renderBlock(makePage({ status: "done", syncState: "detached" }));
     const block = screen.getByRole("button", { name: /Standup/ });
-    expect(block.className).toContain("opacity-50");
+    expect(block.className).toContain(FADED_BLOCK_CLASS);
+    expect(screen.getByText("Standup").className).toContain("line-through");
+  });
+});
+
+describe("PageBlock — past and short blocks", () => {
+  it("fades a block that has ended, though it isn't done", () => {
+    renderWithProviders(
+      <CalendarSettingsProvider>
+        <PageBlock
+          block={{
+            ...makeBlock(makePage({ syncState: null })),
+            endDate: new Date("2020-01-06T10:00:00"),
+            startDate: new Date("2020-01-06T09:00:00"),
+          }}
+          folderColor={undefined}
+          onDoubleClick={vi.fn()}
+        />
+      </CalendarSettingsProvider>
+    );
+
+    expect(screen.getByRole("button", { name: /Standup/ }).className).toContain(FADED_BLOCK_CLASS);
+    expect(screen.getByText("Standup").className).not.toContain("line-through");
+  });
+
+  it("puts a 15-minute block's time on the title's line, after it", () => {
+    renderWithProviders(
+      <CalendarSettingsProvider>
+        <PageBlock
+          block={{
+            ...makeBlock(makePage({ syncState: null })),
+            endDate: new Date("2099-01-05T09:15:00"),
+          }}
+          folderColor={undefined}
+          onDoubleClick={vi.fn()}
+        />
+      </CalendarSettingsProvider>
+    );
+
+    const title = screen.getByText("Standup");
+    const time = screen.getByText(/9–9:15/);
+
+    expect(time.parentElement).toBe(title.parentElement);
+    expect(title.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

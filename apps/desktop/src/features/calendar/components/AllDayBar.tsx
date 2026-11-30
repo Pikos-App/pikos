@@ -13,7 +13,12 @@ import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
 import { allDayBarLabel } from "../utils/blockLabel";
-import { CHIP_BASE_CLASSES, chipFolderStyle } from "../utils/calendarColors";
+import {
+  BLOCK_TIME_TEXT_CLASS,
+  CHIP_BASE_CLASSES,
+  chipFolderStyle,
+  FADED_BLOCK_CLASS,
+} from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
 import { CalendarBlockMenu } from "./CalendarBlockMenu";
@@ -158,7 +163,7 @@ export function AllDayBar({
             className={cn(
               "pointer-events-auto absolute flex cursor-default! items-center gap-1",
               CHIP_BASE_CLASSES,
-              done && "opacity-50",
+              done && cn(FADED_BLOCK_CLASS, "line-through"),
               isBeingDragged && "opacity-40",
               continuesLeft && "rounded-tl-none rounded-bl-none",
               continuesRight && "rounded-tr-none rounded-br-none"
@@ -180,12 +185,10 @@ export function AllDayBar({
             ) : (
               <Repeat2
                 aria-label="Recurring"
-                className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                className={cn("h-3.5 w-3.5 shrink-0", BLOCK_TIME_TEXT_CLASS)}
               />
             )}
-            <span className="type-body-sm min-w-0 truncate text-left font-medium text-foreground">
-              {page.title || "Untitled"}
-            </span>
+            <span className="min-w-0 truncate text-left">{page.title || "Untitled"}</span>
             <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />
             {showLeftEdgeHandle && (
               <span

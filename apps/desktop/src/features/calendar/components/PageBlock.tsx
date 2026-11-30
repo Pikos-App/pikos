@@ -17,12 +17,20 @@ import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
+import { useNow } from "@/shared/hooks/useNow";
 
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
 import { timedBlockLabel } from "../utils/blockLabel";
-import { BLOCK_TIME_TEXT_CLASS, CHIP_BASE_CLASSES, chipFolderStyle } from "../utils/calendarColors";
+import {
+  BLOCK_INK_CLASS,
+  BLOCK_TIME_TEXT_CLASS,
+  BLOCK_TITLE_WEIGHT_CLASS,
+  CHIP_BASE_CLASSES,
+  chipFolderStyle,
+  FADED_BLOCK_CLASS,
+} from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
 import { CalendarBlockMenu } from "./CalendarBlockMenu";
@@ -31,6 +39,9 @@ import { VirtualPageBlockPopover } from "./VirtualPageBlockPopover";
 
 /** The block's own vertical padding at the default zoom, which its contents sit inside. */
 const BLOCK_PADDING_PX = 4;
+
+/** A block this long or shorter reads on one line, its title then its time. */
+const ONE_LINE_MAX_MINUTES = 30;
 
 /** Bottom-edge resize handle height (px); 3px on blocks under 30px so it stays under a third of the height. */
 function resizeZoneFor(displayHeight: number): number {
@@ -95,11 +106,14 @@ export function PageBlock({
   const { metrics } = useCalendarSettings();
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
   const isHighlighted = highlightedPageId === page.id;
+  const now = useNow();
 
   const isResizing = resizeHeight !== undefined;
   const displayHeight = isResizing ? Math.max(resizeHeight, 0) : height;
-  // While being resized, a compact chip grows into a tall block.
-  const isRenderingCompact = isCompact && !isResizing;
+  const isShortBlock = endDate.getTime() - startDate.getTime() <= ONE_LINE_MAX_MINUTES * 60_000;
+  // While being resized, a one-line block grows into a tall one.
+  const isRenderingCompact = (isCompact || isShortBlock) && !isResizing;
+  const hasEnded = endDate.getTime() <= now.getTime();
   // During resize, show the live end time, snapped to 15 min like the commit.
   const liveEndDate =
     resizeHeight !== undefined
@@ -131,6 +145,8 @@ export function PageBlock({
   // Multi-day events read as one bar: only the first day shows the title and checkbox.
   const showLabel = !isContinuationBefore;
   const showTitle = showLabel && hasRoomForTitle;
+  const showOneLineTime = showTitle && !isCompactWidth;
+  const isFaded = done || hasEnded;
 
   const {
     handleClick,
@@ -241,21 +257,30 @@ export function PageBlock({
   const iconOffset = isRenderingCompact
     ? "mt-[calc(1px*var(--calendar-zoom,1))]"
     : "mt-[calc(3px*var(--calendar-zoom,1))]";
+  // With no title beside it the checkbox is all the block shows, so only then does it stay.
   const checkbox = showsCheckbox ? (
     <TaskCheckbox
       as="span"
       borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
       checked={done}
-      className={cn(iconOffset, "cursor-pointer!")}
+      className={cn(
+        iconOffset,
+        "cursor-pointer!",
+        hasRoomForTitle && "hidden group-hover/block:flex group-focus-visible/block:flex"
+      )}
       maxPx={checkboxMaxPx}
       onChange={handleCheckboxClick}
       size="sm"
     />
-  ) : (
-    <Repeat2
-      aria-label="Recurring"
-      className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground", iconOffset)}
-    />
+  ) : null;
+  const repeatGlyph = showsCheckbox ? null : (
+    <Repeat2 aria-label="Recurring" className={cn("h-3 w-3 shrink-0", BLOCK_TIME_TEXT_CLASS)} />
+  );
+  const titleClass = cn(
+    "type-body-sm min-w-0",
+    BLOCK_TITLE_WEIGHT_CLASS,
+    BLOCK_INK_CLASS,
+    done && "line-through"
   );
 
   const resizeHandle = resizeEnabled ? (
@@ -278,10 +303,10 @@ export function PageBlock({
             <button
               aria-label={label}
               className={cn(
-                "absolute select-none",
+                "group/block absolute select-none",
                 CHIP_BASE_CLASSES,
-                "flex items-center gap-1 rounded-tl-xs rounded-tr-[3px] rounded-br-[3px] rounded-bl-xs",
-                done && "opacity-50",
+                "flex items-center gap-1 border-l-[3px]",
+                isFaded && FADED_BLOCK_CLASS,
                 isHighlighted && "animate-highlight-flash",
                 isSettling && "animate-block-settle",
                 (isContinuationBefore || straddlesTopBand) && "rounded-tl-none rounded-tr-none",
@@ -302,10 +327,14 @@ export function PageBlock({
             >
               {showLabel && checkbox}
               {showTitle && (
-                <span className="type-body-sm min-w-0 truncate font-medium text-foreground">
-                  {page.title || "Untitled"}
+                <span className={cn(titleClass, "truncate")}>{page.title || "Untitled"}</span>
+              )}
+              {showOneLineTime && (
+                <span className={cn("type-ui-sm shrink-0", BLOCK_TIME_TEXT_CLASS)}>
+                  {timeLabel}
                 </span>
               )}
+              {showTitle && repeatGlyph}
               {showTitle && (
                 <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />
               )}
@@ -315,10 +344,8 @@ export function PageBlock({
             <button
               aria-label={label}
               className={cn(
-                "absolute flex flex-col items-start overflow-hidden rounded-tl-xs rounded-tr-[3px] rounded-br-[3px] rounded-bl-xs border-l-2 px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                done
-                  ? "opacity-50"
-                  : "transition-[opacity,box-shadow] hover:opacity-80 hover:shadow-sm",
+                "group/block absolute flex flex-col items-start overflow-hidden rounded-[5px] border-l-[3px] px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] transition-[opacity,box-shadow] select-none hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                isFaded && FADED_BLOCK_CLASS,
                 isHighlighted && "animate-highlight-flash",
                 isSettling && "animate-block-settle",
                 isResizing
@@ -343,7 +370,8 @@ export function PageBlock({
                   {hasRoomForTitle && (
                     <p
                       className={cn(
-                        "type-body-sm min-w-0 text-left leading-tight font-medium text-foreground",
+                        titleClass,
+                        "text-left leading-tight",
                         // `break-words`: the clamp only ellipsizes where it clamps, so a single word wider
                         // than the column was sliced at the edge. `hyphens-auto` makes that break read as one.
                         useTwoLineTitle ? "line-clamp-2 break-words hyphens-auto" : "truncate"
@@ -352,6 +380,7 @@ export function PageBlock({
                       {page.title || "Untitled"}
                     </p>
                   )}
+                  {hasRoomForTitle && !showTimeLabel && repeatGlyph}
                   {/* Stays in flow so a long title reserves space and never runs under it. mt-1 plus the
                     row's py-0.5 is 6px, matching the px-1.5 right inset. */}
                   {hasRoomForTitle && (
@@ -360,15 +389,12 @@ export function PageBlock({
                 </div>
               )}
               {showTimeLabel && (
-                // Indent matches the title's own left edge: checkbox 3.5 + gap 1
-                <p
-                  className={cn(
-                    "type-ui-sm mt-[calc(0.125rem*var(--calendar-zoom,1))] w-full truncate pl-[calc(1.125rem*var(--calendar-zoom,1))] text-left",
-                    BLOCK_TIME_TEXT_CLASS
-                  )}
-                >
-                  {timeLabel}
-                </p>
+                <div className="mt-[calc(0.125rem*var(--calendar-zoom,1))] flex w-full min-w-0 items-center gap-1">
+                  <p className={cn("type-ui-sm min-w-0 truncate text-left", BLOCK_TIME_TEXT_CLASS)}>
+                    {timeLabel}
+                  </p>
+                  {repeatGlyph}
+                </div>
               )}
               {resizeHandle}
             </button>

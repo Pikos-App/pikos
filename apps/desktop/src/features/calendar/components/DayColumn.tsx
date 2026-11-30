@@ -352,7 +352,7 @@ export function DayColumn({
         {draft && (
           <div
             aria-hidden
-            className="pointer-events-none absolute rounded-sm border-l-2 opacity-75"
+            className="pointer-events-none absolute rounded-[5px] border-l-[3px] opacity-75"
             style={{
               ...chipFolderStyle(),
               height: Math.max(draft.endY - draft.startY, metrics.compactBlockHeight),
@@ -367,7 +367,7 @@ export function DayColumn({
           <div
             aria-hidden
             className={cn(
-              "pointer-events-none absolute overflow-hidden rounded-sm border-l-2 opacity-80",
+              "pointer-events-none absolute overflow-hidden rounded-[5px] border-l-[3px] opacity-80",
               dragGhost.isCompact
                 ? "flex items-center gap-1 px-1.5"
                 : "flex flex-col items-start px-1.5 py-0.5"
@@ -391,7 +391,7 @@ export function DayColumn({
                 >
                   {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
                 </span>
-                <span className="type-body-sm min-w-0 truncate font-medium text-foreground">
+                <span className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
                   {dragGhost.title || "Untitled"}
                 </span>
               </>
@@ -408,7 +408,7 @@ export function DayColumn({
                   >
                     {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
                   </span>
-                  <p className="type-body-sm min-w-0 truncate font-medium text-foreground">
+                  <p className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
                     {dragGhost.title || "Untitled"}
                   </p>
                 </div>

@@ -1,6 +1,6 @@
 // A detached synced all-day bar stays a real, editable page: it shows the broken-sync glyph
-// but is not dimmed-as-done. Only a `done` status applies the done treatment (opacity-50, no
-// line-through), so "not done" is asserted as the absence of that class.
+// but is not dimmed-as-done. Only a `done` status applies the done treatment, so "not done" is
+// asserted as the absence of its class.
 
 import type { AllDayBar as AllDayBarData, PageSummary } from "@pikos/core";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
+import { FADED_BLOCK_CLASS } from "../utils/calendarColors";
 import { AllDayBar } from "./AllDayBar";
 
 // globals: false in vitest config → @testing-library's auto-cleanup never runs.
@@ -71,7 +72,7 @@ describe("AllDayBar — detached synced rendering", () => {
     expect(screen.getByLabelText("Not synced with a calendar")).toBeInTheDocument();
     expect(screen.getByText("Conference")).toBeInTheDocument();
     const bar = screen.getByRole("button", { name: /^Conference, all day/ });
-    expect(bar.className).not.toContain("opacity-50");
+    expect(bar.className).not.toContain(FADED_BLOCK_CLASS);
   });
 
   it("is drawn at full strength, the same as a native page", () => {
@@ -88,7 +89,7 @@ describe("AllDayBar — detached synced rendering", () => {
   it("applies the done treatment when the page is done", () => {
     renderBar(makePage({ status: "done", syncState: "detached" }));
     const bar = screen.getByRole("button", { name: /^Conference, all day/ });
-    expect(bar.className).toContain("opacity-50");
+    expect(bar.className).toContain(FADED_BLOCK_CLASS);
   });
 });
 

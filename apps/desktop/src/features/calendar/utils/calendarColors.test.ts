@@ -1,29 +1,71 @@
+import { DEFAULT_EVENT_COLOR, PALETTE_COLORS } from "@pikos/core";
 import { describe, expect, it } from "vitest";
 
-import { chipFolderStyle, hexToRgba } from "./calendarColors";
+import { chipFolderStyle, eventColors, type EventScheme } from "./calendarColors";
 
-describe("chipFolderStyle", () => {
-  it("returns --event-color CSS property when a folder color is provided", () => {
-    const style = chipFolderStyle("#ff0000") as Record<string, string>;
-    expect(style["--event-color"]).toBe("#ff0000");
+function channel(hex: string, at: number): number {
+  return parseInt(hex.slice(at, at + 2), 16) / 255;
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const c = channel(hex, at);
+
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
 
-  it("falls back to the default event color when none is provided", () => {
-    const style = chipFolderStyle() as Record<string, string>;
-    expect(style["--event-color"]).toBeTruthy();
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+
+  return (hi! + 0.05) / (lo! + 0.05);
+}
+
+function atOpacity(fg: string, bg: string, alpha: number): string {
+  const mixed = [1, 3, 5].map((at) =>
+    Math.round((channel(fg, at) * alpha + channel(bg, at) * (1 - alpha)) * 255)
+  );
+
+  return `#${mixed.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+const COLORS = [...PALETTE_COLORS.map((c) => c.value), DEFAULT_EVENT_COLOR];
+const SCHEMES: EventScheme[] = ["light", "dark"];
+
+describe("eventColors", () => {
+  for (const scheme of SCHEMES) {
+    it.each(COLORS)(`keeps the title's ink at 4.5:1 on its fill in ${scheme}: %s`, (color) => {
+      const { fill, ink } = eventColors(color, scheme);
+
+      expect(contrast(ink, fill)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it.each(COLORS)(`keeps the time, at 72% of the ink, at 4.5:1 in ${scheme}: %s`, (color) => {
+      const { fill, ink } = eventColors(color, scheme);
+
+      expect(contrast(atOpacity(ink, fill, 0.72), fill)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  it("tints the light fill with about 17% of the colour, so a block reads as a pale card", () => {
+    expect(eventColors("#539BF5", "light").fill).toBe("#e2eefd");
   });
 });
 
-describe("hexToRgba", () => {
-  it("valid hex → correct rgba string", () => {
-    expect(hexToRgba("#ff0000", 0.5)).toBe("rgba(255,0,0,0.5)");
+describe("chipFolderStyle", () => {
+  it("carries the folder colour and both themes' fill and ink", () => {
+    const style = chipFolderStyle("#D9577A") as Record<string, string>;
+
+    expect(style["--event-color"]).toBe("#D9577A");
+    expect(style["--event-fill-light"]).toBe(eventColors("#D9577A", "light").fill);
+    expect(style["--event-ink-dark"]).toBe(eventColors("#D9577A", "dark").ink);
   });
 
-  it("valid hex without # → correct rgba string", () => {
-    expect(hexToRgba("00ff00", 0.25)).toBe("rgba(0,255,0,0.25)");
-  });
+  it("falls back to the default event colour when none is provided", () => {
+    const style = chipFolderStyle() as Record<string, string>;
 
-  it("invalid hex → fallback indigo", () => {
-    expect(hexToRgba("zzz", 0.5)).toBe("rgba(99,102,241,0.5)");
+    expect(style["--event-color"]).toBe(DEFAULT_EVENT_COLOR);
   });
 });

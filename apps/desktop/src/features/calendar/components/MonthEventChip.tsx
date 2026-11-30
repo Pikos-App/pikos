@@ -9,7 +9,12 @@ import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
 
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
-import { CHIP_BASE_CLASSES, chipFolderStyle } from "../utils/calendarColors";
+import {
+  BLOCK_TIME_TEXT_CLASS,
+  CHIP_BASE_CLASSES,
+  chipFolderStyle,
+  FADED_BLOCK_CLASS,
+} from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
 import { PageBlockPopover } from "./PageBlockPopover";
@@ -75,9 +80,9 @@ export function MonthEventChip({
           className={cn(
             "relative flex w-full cursor-default! items-center gap-1",
             CHIP_BASE_CLASSES,
-            done && "opacity-50",
+            done && cn(FADED_BLOCK_CLASS, "line-through"),
             // Square ends say the event carries on into the previous or next week row.
-            continuesBefore && "rounded-tl-none rounded-bl-none border-l-0",
+            continuesBefore && "rounded-tl-none rounded-bl-none",
             continuesAfter && "rounded-tr-none rounded-br-none"
           )}
           onClick={handleClick}
@@ -85,7 +90,10 @@ export function MonthEventChip({
           style={{ ...chipFolderStyle(folderColor), width }}
         >
           {!showsCheckbox ? (
-            <Repeat2 aria-label="Recurring" className="h-3 w-3 shrink-0 text-muted-foreground" />
+            <Repeat2
+              aria-label="Recurring"
+              className={cn("h-3 w-3 shrink-0", BLOCK_TIME_TEXT_CLASS)}
+            />
           ) : startShownAbove ? null : (
             <TaskCheckbox
               as="span"
