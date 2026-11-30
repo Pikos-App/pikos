@@ -126,6 +126,32 @@ jobs:
         if: inputs.audits
         run: node scripts/check-js-audit.mjs
 
+  # A typo in an expression, a missing `needs`, a wrong input name or an unquoted shell variable
+  # in a `run:` block otherwise surfaces only when the job runs, and a release job runs once a
+  # tag. actionlint reads every workflow and passes each `run:` block to shellcheck, which the
+  # runner image ships.
+  workflows:
+    name: Workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      # Pinned by version and checksum, like gitleaks.
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$tarball"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$tarball" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" actionlint
+
+      - name: actionlint
+        run: '"$RUNNER_TEMP/actionlint" -color'
+
   # The single unit-test pass: desktop + core with per-directory coverage
   # thresholds. Runs in parallel with `verify`.
   coverage:
