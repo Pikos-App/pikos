@@ -19,6 +19,9 @@ jobs:
   tap:
     runs-on: macos-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@v5
 
@@ -40,3 +43,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/brew-check.sh
+
+      # A red Monday run, or a release whose tap didn't move, has nobody watching it, so it opens
+      # an issue, or comments on the one already open, as scheduled CI does.
+      - name: File the failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          body=$(printf 'The Homebrew tap check failed on a %s run: %s\n\nUntil it is fixed, `brew install` may fail or install the version before the last release. The run says which step failed; `scripts/brew-check.sh` runs the same check locally.\n' "$EVENT" "$RUN_URL")
+          gh label create brew-tap --color B60205 --description "The Homebrew tap check failed" --force
+          open=$(gh issue list --label brew-tap --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --label brew-tap --title "Homebrew tap check failed" --body "$body"
+          fi
