@@ -96,9 +96,17 @@ export interface PlatformAdapter {
   /** Names the menu bar's sidebar and calendar items for what they will do now. No-op where there
    *  is no menu bar. */
   setViewMenuTitles(panes: ViewMenuPanes): Promise<void>;
+  /** Lights or dims the menu bar's focus timer item and names it for what it will do now. No-op
+   *  where there is no menu bar. */
+  setFocusMenuItem(item: FocusMenuItem): Promise<void>;
 }
 
 export interface ViewMenuPanes {
   sidebarShown: boolean;
   calendarShown: boolean;
+}
+
+export interface FocusMenuItem {
+  enabled: boolean;
+  running: boolean;
 }

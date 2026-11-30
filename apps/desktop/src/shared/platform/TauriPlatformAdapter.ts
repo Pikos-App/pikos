@@ -6,6 +6,7 @@
 // load, which keeps a browser preview booting.
 
 import type {
+  FocusMenuItem,
   NativeFileDrop,
   PickFileOptions,
   PlatformAdapter,
@@ -153,5 +154,9 @@ export class TauriPlatformAdapter implements PlatformAdapter {
 
   async setViewMenuTitles(panes: ViewMenuPanes): Promise<void> {
     await invokeCommand("set_view_menu_titles", { ...panes });
+  }
+
+  async setFocusMenuItem(item: FocusMenuItem): Promise<void> {
+    await invokeCommand("set_focus_menu_item", { ...item });
   }
 }

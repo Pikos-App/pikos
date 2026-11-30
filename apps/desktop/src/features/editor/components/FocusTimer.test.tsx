@@ -1,9 +1,12 @@
 import type { MockStorageAdapter } from "@pikos/core";
+import { NoopPlatformAdapter } from "@pikos/core";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { runScreenMenu } from "@/shared/menu/screenMenu";
+import { setPlatform } from "@/shared/platform";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 import { FocusTimer } from "./FocusTimer";
@@ -103,5 +106,40 @@ describe("FocusTimer", () => {
     });
 
     expect(createFocusSession).not.toHaveBeenCalled();
+  });
+
+  // qa: EDIT-20:5
+  it("the menu bar's item starts and stops the timer, named for what it will do", async () => {
+    const platform = new NoopPlatformAdapter();
+    setPlatform(platform);
+    const lastMenuItem = async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      const calls = platform.calls.filter(({ method }) => method === "setFocusMenuItem");
+
+      return calls[calls.length - 1]?.args[0];
+    };
+
+    try {
+      const { unmount } = await renderTimer();
+      expect(await lastMenuItem()).toEqual({ enabled: true, running: false });
+
+      act(() => runScreenMenu("page_focus"));
+      expect(screen.getByRole("button", { name: "Stop focus timer" })).toBeInTheDocument();
+      expect(await lastMenuItem()).toEqual({ enabled: true, running: true });
+
+      await act(async () => {
+        runScreenMenu("page_focus");
+        await Promise.resolve();
+      });
+      expect(screen.getByRole("button", { name: "Start focus timer" })).toBeInTheDocument();
+      expect(await lastMenuItem()).toEqual({ enabled: true, running: false });
+
+      unmount();
+      expect(await lastMenuItem()).toEqual({ enabled: false, running: false });
+    } finally {
+      setPlatform(null);
+    }
   });
 });

@@ -6,6 +6,7 @@ import { getPlatform } from "@/shared/platform";
 export type ScreenMenuId =
   | "new_folder"
   | "page_complete"
+  | "page_focus"
   | "page_move_to_folder"
   | "page_rename"
   | "page_today"
@@ -41,6 +42,7 @@ export function isScreenMenuId(id: string): id is ScreenMenuId {
 const SCREEN_MENU_IDS = new Set<string>([
   "new_folder",
   "page_complete",
+  "page_focus",
   "page_move_to_folder",
   "page_rename",
   "page_today",

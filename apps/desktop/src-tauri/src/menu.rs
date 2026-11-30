@@ -263,6 +263,10 @@ const PAGE_ITEMS: [(&str, &str); 5] = [
     ("page_rename", "Rename"),
 ];
 
+/// The page toolbar's Focus, for the open page alone. It is lit by the timer rather than by the
+/// list, so it stays out of `PAGE_ITEMS` and keeps its state when the list dims those.
+const PAGE_FOCUS: &str = "page_focus";
+
 /// The editor's marks, each with the key the editor already binds to it.
 const FORMAT_MARKS: [(&str, &str, &str); 5] = [
     ("format_bold", "Bold", "CmdOrCtrl+B"),
@@ -328,6 +332,8 @@ fn page_menu<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
         .separator()
         .item(&item(move_to_folder)?)
         .item(&item(rename)?)
+        .separator()
+        .item(&item((PAGE_FOCUS, "Start Focus Timer"))?)
         .build()
 }
 
@@ -348,10 +354,45 @@ pub async fn set_page_list_menu_enabled<R: Runtime>(
     };
 
     for item in page_menu.items().map_err(menu_error)? {
-        if let Some(item) = item.as_menuitem() {
+        let Some(item) = item.as_menuitem() else {
+            continue;
+        };
+
+        let is_focus = item.id() == PAGE_FOCUS;
+        if !is_focus {
             item.set_enabled(enabled).map_err(menu_error)?;
         }
     }
+
+    Ok(())
+}
+
+/// Lights Page › Start Focus Timer while a page is open, and names it Stop Focus Timer while the
+/// timer runs. The page's timer tells it whenever either changes.
+#[tauri::command]
+pub async fn set_focus_menu_item<R: Runtime>(
+    app: AppHandle<R>,
+    enabled: bool,
+    running: bool,
+) -> AppResult<()> {
+    let menu_error = |e: tauri::Error| AppError::Internal(format!("focus menu item: {e}"));
+    let Some(item) = app
+        .menu()
+        .and_then(|menu| menu.get(PAGE_MENU))
+        .and_then(|item| item.as_submenu().cloned())
+        .and_then(|page_menu| page_menu.get(PAGE_FOCUS))
+        .and_then(|item| item.as_menuitem().cloned())
+    else {
+        return Ok(());
+    };
+
+    let title = if running {
+        "Stop Focus Timer"
+    } else {
+        "Start Focus Timer"
+    };
+    item.set_text(title).map_err(menu_error)?;
+    item.set_enabled(enabled).map_err(menu_error)?;
 
     Ok(())
 }
@@ -523,7 +564,8 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
         | "find"
         | "find_next"
         | "find_previous"
-        | "find_use_selection" => forward_to_webview(app, &id),
+        | "find_use_selection"
+        | PAGE_FOCUS => forward_to_webview(app, &id),
         format_id if is_format_item(format_id) => forward_to_webview(app, &id),
         page_id if PAGE_ITEMS.iter().any(|(item, _)| *item == page_id) => {
             forward_to_webview(app, &id)

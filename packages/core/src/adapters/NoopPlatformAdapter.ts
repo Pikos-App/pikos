@@ -4,6 +4,7 @@
 // verbs do nothing.
 
 import type {
+  FocusMenuItem,
   NativeFileDrop,
   PickFileOptions,
   PlatformAdapter,
@@ -144,6 +145,11 @@ export class NoopPlatformAdapter implements PlatformAdapter {
 
   setViewMenuTitles(panes: ViewMenuPanes): Promise<void> {
     this.record("setViewMenuTitles", panes);
+    return Promise.resolve();
+  }
+
+  setFocusMenuItem(item: FocusMenuItem): Promise<void> {
+    this.record("setFocusMenuItem", item);
     return Promise.resolve();
   }
 }

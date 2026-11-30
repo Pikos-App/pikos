@@ -398,7 +398,7 @@ appTest(
 
 appTest(
   "a focus session hides the left panels and gives them back",
-  { tag: ["@EDIT-20:4"] },
+  { tag: ["@EDIT-20:5"] },
   async ({ app }) => {
     await quickAdd(app, "Deep work");
     await openEditorForPage(app, "Deep work");
@@ -502,7 +502,7 @@ appTest("stopping a focus session toasts how long it ran @mock-only", async ({ p
 
 appTest(
   "a session under the floor toasts that nothing was recorded",
-  { tag: ["@EDIT-20:4"] },
+  { tag: ["@EDIT-20:5"] },
   async ({ app }) => {
     await quickAdd(app, "Quick glance");
     await openEditorForPage(app, "Quick glance");
