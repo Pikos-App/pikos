@@ -241,7 +241,7 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       { dark: hex("#2dd4a8"), name: "text-action", value: hex("#117a60") },
       // status-due-soon is 2.9:1 as text. Its bright step stays for flags and checkbox strokes, where
       // darkening it would merge with overdue red for a red-green colour-blind reader.
-      { dark: hex("#f59e42"), name: "text-due-soon", value: hex("#a0600a") },
+      { dark: hex("#f59e42"), name: "text-due-soon", value: hex("#8f5509") },
     ],
   },
   {

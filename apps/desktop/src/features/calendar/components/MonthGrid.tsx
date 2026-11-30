@@ -86,7 +86,7 @@ export function MonthGrid({ onOpenDay, onPageDoubleClick, pages, weeks }: MonthG
                     className={cn(
                       "type-ui-sm mx-auto my-0.5 flex h-[calc(24px*var(--ui-text-scale,1))] min-w-[calc(24px*var(--ui-text-scale,1))] shrink-0 items-center justify-center rounded-full px-1 tabular-nums transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                       cell.inMonth ? "text-foreground" : "text-muted-foreground/60",
-                      cell.isToday && "bg-primary font-semibold text-primary-foreground"
+                      cell.isToday && "bg-interactive-fill font-semibold text-white"
                     )}
                     onClick={(e) => {
                       e.stopPropagation();

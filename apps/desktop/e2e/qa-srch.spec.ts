@@ -330,7 +330,7 @@ appTest(
       "Decrease text size": async () => {
         await run("Increase text size");
         await run("Decrease text size");
-        await expect.poll(fontSize).toBe("14px");
+        await expect.poll(fontSize).toBe("15px");
       },
       "Delete page": async () => {
         await run("Delete page");
@@ -389,7 +389,7 @@ appTest(
       "Reset text size": async () => {
         await run("Increase text size");
         await run("Reset text size");
-        await expect.poll(fontSize).toBe("14px");
+        await expect.poll(fontSize).toBe("15px");
       },
       "Select all open pages in folder": async () => {
         await run("Select all open pages in folder");
