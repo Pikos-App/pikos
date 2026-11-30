@@ -226,37 +226,39 @@ mod tests {
         drop(tx);
     }
 
-    #[tokio::test]
-    async fn the_apps_own_background_checkpoint_is_not_an_outside_change() {
-        let dir = tempdir_for("checkpoint");
-        let path = dir.join("workspace.sqlite");
-        let pool = crate::db::open_pool(path.to_str().unwrap()).await.unwrap();
-        sqlx::query("CREATE TABLE notes (body TEXT)")
-            .execute(&pool)
-            .await
-            .unwrap();
-        for _ in 0..200 {
-            sqlx::query("INSERT INTO notes VALUES (randomblob(1000))")
+    /// Serialises the tests that open and close the suppression bracket, which is process-wide.
+    static BRACKET: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn the_apps_own_background_checkpoint_is_not_an_outside_change() {
+        let _bracket = BRACKET.lock().unwrap_or_else(|e| e.into_inner());
+        let (rt, path, pool) = open_settled_workspace("checkpoint");
+        rt.block_on(async {
+            sqlx::query("CREATE TABLE notes (body TEXT)")
                 .execute(&pool)
                 .await
                 .unwrap();
-        }
-        tokio::time::sleep(Duration::from_millis(500)).await;
+            for _ in 0..200 {
+                sqlx::query("INSERT INTO notes VALUES (randomblob(1000))")
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+            }
+        });
+        thread::sleep(Duration::from_millis(500));
 
         let outside = watch_counting(&path, &pool);
 
         let crate::db::Checkpoints::Background(hooks) = crate::db::APP_CHECKPOINTS else {
             panic!("the app checkpoints in the background");
         };
-        pikos_db::checkpoint_once(&pool, hooks).await.unwrap();
-        tokio::time::sleep(Duration::from_millis(1500)).await;
+        rt.block_on(pikos_db::checkpoint_once(&pool, hooks))
+            .unwrap();
+        thread::sleep(Duration::from_millis(1500));
 
         assert_eq!(*outside.lock().unwrap(), 0);
-        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
-
-    /// Serialises the tests that open and close the suppression bracket, which is process-wide.
-    static BRACKET: Mutex<()> = Mutex::new(());
 
     const OUTSIDE_WRITER_DB: &str = "PIKOS_WATCH_OUTSIDE_WRITER_DB";
     const OUTSIDE_TITLE: &str = "Added from the CLI";
