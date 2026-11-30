@@ -4,7 +4,7 @@ name: PR description
 # Its own workflow, since an edit to the description reruns only this, not the whole of CI.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'feat/**']
     types: [opened, edited, reopened, synchronize]
 
 concurrency:
