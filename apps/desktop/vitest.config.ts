@@ -26,8 +26,9 @@ export default defineConfig({
     },
   },
   test: {
-    // Local runs share the machine with the rest of `pnpm verify`; CI doesn't.
-    ...(process.env["CI"] ? {} : { maxWorkers: "50%" }),
+    // Local runs share the machine with builds and the rest of `pnpm verify`; CI doesn't. Four
+    // workers on a loaded 8-core Mac missed vitest's fixed 60s worker start, which no option raises.
+    ...(process.env["CI"] ? {} : { maxWorkers: 3 }),
     coverage: {
       exclude: [
         "src/**/*.test.{ts,tsx}",
