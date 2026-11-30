@@ -18,6 +18,7 @@ on:
 jobs:
   tap:
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 

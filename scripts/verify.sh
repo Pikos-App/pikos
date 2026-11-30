@@ -115,6 +115,9 @@ run_check "build-sweep"       node --test scripts/cap-build-size.test.mjs &
 run_check "flaky-tests"       node --test scripts/flaky-tests.test.mjs &
 run_check "screen-review"     node --test scripts/check-screen-review.test.mjs &
 run_check "pr-description"    node --test scripts/check-pr-body.test.mjs &
+# A job with no timeout holds its runner, and the run's result, for GitHub's six-hour default.
+run_check "workflow-timeouts" node scripts/check-workflow-timeouts.mjs &
+run_check "timeouts-check"    node --test scripts/check-workflow-timeouts.test.mjs &
 # A behaviour lands with a test claiming its QA row. The master is gitignored, so CI has none to
 # read and this gate is local, which is where rows are added.
 #
@@ -163,7 +166,7 @@ fi
 
 wait
 
-for name in typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description qa-rows tests; do
+for name in typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description workflow-timeouts timeouts-check qa-rows tests; do
   [ -f "$tmpdir/$name.status" ] || continue
   status=$(cat "$tmpdir/$name.status")
   if [ "$status" = "pass" ]; then

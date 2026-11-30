@@ -34,6 +34,7 @@ jobs:
   changes:
     name: What changed
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     # A pull request's changed files come from the API, and the last head's result from runs.
     permissions:
       actions: read
@@ -150,6 +151,7 @@ jobs:
     if: always()
     needs: [changes, validate, ios, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Every gate passed or was skipped
         env:
@@ -167,6 +169,7 @@ jobs:
     if: always() && github.event_name == 'schedule' && needs.result.result == 'failure'
     needs: [result]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: read
       issues: write

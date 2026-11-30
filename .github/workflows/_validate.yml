@@ -28,6 +28,7 @@ jobs:
   verify:
     name: Verify
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -130,6 +131,7 @@ jobs:
   coverage:
     name: Coverage
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -189,6 +191,7 @@ jobs:
   editor-e2e:
     name: Mobile Editor E2E
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     steps:
@@ -229,6 +232,7 @@ jobs:
   e2e:
     name: E2E Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # Run in the official Playwright image: browsers + system deps are pre-baked,
     # so there is no `playwright install` download to stall. (A cold download hung
     # for 30min+ frozen at "100%" once an unrelated lockfile bump busted the
@@ -290,6 +294,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: [e2e, e2e-bridge]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
@@ -347,6 +352,7 @@ jobs:
   rust-workspace:
     name: Rust Check (workspace)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
 
@@ -440,6 +446,7 @@ jobs:
   e2e-binaries:
     name: E2E binaries
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     steps:
@@ -502,6 +509,7 @@ jobs:
     name: E2E Tests, real writer (${{ matrix.lane }})
     needs: e2e-binaries
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     # Eight shards, because Playwright splits by test count rather than time, so the shard that
@@ -577,6 +585,7 @@ jobs:
   rust:
     name: Rust Check
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: apps/desktop/src-tauri
@@ -671,6 +680,7 @@ jobs:
   bindings:
     name: Bindings Freshness
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
@@ -710,6 +720,7 @@ jobs:
   wasm:
     name: Wasm Freshness
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
