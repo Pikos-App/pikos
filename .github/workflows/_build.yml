@@ -62,4 +62,13 @@ jobs:
       - name: Perf tests (prod build, warn only)
         env:
           PERF_WARN_ONLY: "true"
-        run: pnpm --filter @pikos/desktop exec playwright test --config playwright.perf.config.ts
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm --filter @pikos/desktop exec playwright test --config playwright.perf.config.ts \
+            2>&1 | tee "$RUNNER_TEMP/perf.txt"
+
+      # The numbers on the run's summary, so a slower build can be seen without opening the log.
+      - name: Perf results to the summary
+        if: ${{ !cancelled() }}
+        run: node scripts/perf-summary.mjs "$RUNNER_TEMP/perf.txt"
