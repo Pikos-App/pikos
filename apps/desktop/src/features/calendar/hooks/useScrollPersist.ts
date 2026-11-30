@@ -10,7 +10,7 @@ const SCROLL_PERSIST_DEBOUNCE_MS = 200;
 /** Values under 0.5h are treated as unset: a persisted scrollHour=0 would pin the calendar to midnight. */
 const MIN_USABLE_SAVED_HOUR = 0.5;
 
-/** An hour's label sits just above its line, so a scroll that puts the line at the very top
+/** An hour's label is centred on its line, so a scroll that puts the line at the very top
  * cuts the label in half under the all-day row. The saved hour is the one this far below the
  * top, which keeps a restore and the next save on the same hour instead of drifting. */
 export const HOUR_LABEL_CLEARANCE_PX = 12;

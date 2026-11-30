@@ -22,8 +22,12 @@ import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 
 import { SPOKEN_DAY_FORMAT } from "../utils/blockLabel";
-import { BLOCK_TIME_TEXT_CLASS, chipFolderStyle } from "../utils/calendarColors";
-import { NowIndicator } from "./NowIndicator";
+import {
+  BLOCK_TIME_TEXT_CLASS,
+  chipFolderStyle,
+  WEEKEND_TINT_CLASS,
+} from "../utils/calendarColors";
+import { NowIndicator, NowSpanLine } from "./NowIndicator";
 import { OverflowPill } from "./OverflowPill";
 import { PageBlock } from "./PageBlock";
 
@@ -138,7 +142,7 @@ export function DayColumn({
     topCollapsedPageIds,
     visible: blocks,
   } = remapBlocksForCollapse(rawBlocks, geometry, metrics.compactBlockHeight);
-  const showNowIndicator = isCurrentWeek && isSameDay(now, day);
+  const isToday = isSameDay(now, day);
   const weekend = day.getDay() === 0 || day.getDay() === 6;
 
   const minDragHeight = metrics.minResizeHeight;
@@ -266,8 +270,8 @@ export function DayColumn({
     <div
       aria-label={format(day, SPOKEN_DAY_FORMAT)}
       className={cn(
-        "relative min-w-0 flex-1 border-l border-border/50 first:border-l-0",
-        weekend ? "bg-white/[0.012]" : ""
+        "relative min-w-0 flex-1 border-l border-border-grid first:border-l-0",
+        weekend && WEEKEND_TINT_CLASS
       )}
       role="group"
     >
@@ -284,21 +288,15 @@ export function DayColumn({
             style={{ height: geometry.bottomBandHeight, top: geometry.middleEnd }}
           />
         )}
-        {hours.map((hour) => (
-          <div
-            className="absolute inset-x-0"
-            key={hour}
-            style={{ height: metrics.hourHeight, top: mapHourToY(hour, geometry) }}
-          >
-            {hour !== GRID_START_HOUR && (
-              <div className="absolute inset-x-0 top-0 border-t border-border/40" />
-            )}
+        {hours
+          .filter((hour) => hour !== GRID_START_HOUR)
+          .map((hour) => (
             <div
-              className="absolute inset-x-0 border-t border-border/20"
-              style={{ top: metrics.hourHeight / 2 }}
+              className="absolute inset-x-0 border-t border-border-grid"
+              key={hour}
+              style={{ top: mapHourToY(hour, geometry) }}
             />
-          </div>
-        ))}
+          ))}
       </div>
 
       {/* Drag-to-create is pointer-only; the keyboard equivalent is Cmd+N (Quick Add). Can't use
@@ -349,7 +347,7 @@ export function DayColumn({
           />
         )}
 
-        {showNowIndicator && <NowIndicator now={now} />}
+        {isCurrentWeek && (isToday ? <NowIndicator now={now} /> : <NowSpanLine now={now} />)}
 
         {draft && (
           <div

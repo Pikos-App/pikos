@@ -249,7 +249,7 @@ export function WeekGrid({
 
         <div aria-label="Time grid" className="min-h-0 flex-1 overflow-y-auto" ref={scrollRef}>
           <div className="flex">
-            <TimeGutter />
+            <TimeGutter now={isCurrentWeek ? today : null} />
             <div className="relative flex flex-1" ref={dayColumnsRef}>
               {days.map((day, i) => {
                 // External page-list drag ghost only; internal drags use the ref-positioned overlay below.

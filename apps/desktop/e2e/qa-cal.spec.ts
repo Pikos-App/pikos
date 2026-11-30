@@ -899,6 +899,26 @@ appTest(
     });
 
     await appTest.step(
+      "CAL-14 today's line is 2pt with an 8pt dot, and a faint line crosses the other days",
+      async () => {
+        const todayLine = (await line.locator('[data-now-line="today"]').boundingBox())!;
+        const dot = (await line.locator("[data-now-dot]").boundingBox())!;
+        expect(Math.round(todayLine.height)).toBe(2);
+        expect(Math.round(dot.width)).toBe(8);
+        expect(Math.round(dot.height)).toBe(8);
+        expect(Math.abs(dot.x + dot.width / 2 - todayLine.x)).toBeLessThan(1);
+
+        const timeGrid = calendarOf(app).locator('[aria-label="Time grid"]');
+        const days = await timeGrid.locator('[role="group"]').count();
+        const spanLines = timeGrid.locator('[data-now-line="span"]');
+        await expect(spanLines).toHaveCount(days - 1);
+        for (const spanLine of await spanLines.all()) {
+          expect(Math.abs((await spanLine.boundingBox())!.y - first)).toBeLessThan(1);
+        }
+      }
+    );
+
+    await appTest.step(
       "CAL-31 back from the editor after the minute turns, it is at the new time at once",
       async () => {
         const minute = () => app.evaluate(() => new Date().getMinutes());

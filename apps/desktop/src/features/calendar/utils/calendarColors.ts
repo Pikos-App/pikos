@@ -21,6 +21,9 @@ export const CHIP_BASE_CLASSES =
  */
 export const BLOCK_TIME_TEXT_CLASS = "text-muted-foreground";
 
+/** Ink at 2% in light and white at 2% in dark, over the grid's ground. */
+export const WEEKEND_TINT_CLASS = "bg-foreground/[0.02]";
+
 /** Accepts #RRGGBB or RRGGBB; falls back to muted indigo if the hex cannot be parsed. */
 export function hexToRgba(hex: string, alpha: number): string {
   const cleaned = hex.startsWith("#") ? hex.slice(1) : hex;

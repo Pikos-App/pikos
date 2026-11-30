@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { usePages } from "@/shared/context/PagesContext";
 
-import { CHIP_HEIGHT_CLASS } from "../utils/calendarColors";
+import { CHIP_HEIGHT_CLASS, WEEKEND_TINT_CLASS } from "../utils/calendarColors";
 import { MonthEventChip } from "./MonthEventChip";
 
 interface MonthGridProps {
@@ -47,12 +47,9 @@ export function MonthGrid({ onOpenDay, onPageDoubleClick, pages, weeks }: MonthG
 
   return (
     <div aria-label="Month calendar" className="flex min-h-0 flex-1 flex-col" role="region">
-      <div className="flex border-b border-border/50">
+      <div className="flex border-b border-border-grid">
         {headerCells.map((label) => (
-          <div
-            className="type-ui-sm flex-1 py-1 text-center font-medium text-subtle uppercase"
-            key={label}
-          >
+          <div className="flex-1 py-1 text-center text-sm font-medium text-subtle" key={label}>
             {label}
           </div>
         ))}
@@ -72,8 +69,8 @@ export function MonthGrid({ onOpenDay, onPageDoubleClick, pages, weeks }: MonthG
                 <div
                   aria-label={`Events on ${format(cell.date, "EEEE MMMM d, yyyy")}`}
                   className={cn(
-                    "flex min-w-0 flex-1 cursor-pointer flex-col gap-px overflow-x-visible overflow-y-clip border-t border-l border-border/40 px-1 pb-1",
-                    weekend && "bg-muted/20",
+                    "flex min-w-0 flex-1 cursor-pointer flex-col gap-px overflow-x-visible overflow-y-clip border-t border-l border-border-grid px-1 pb-1",
+                    weekend && WEEKEND_TINT_CLASS,
                     !cell.inMonth && "bg-muted/40"
                   )}
                   key={cell.key}
@@ -87,7 +84,7 @@ export function MonthGrid({ onOpenDay, onPageDoubleClick, pages, weeks }: MonthG
                   <button
                     aria-label={`Go to ${format(cell.date, "EEEE MMMM d, yyyy")}`}
                     className={cn(
-                      "type-ui-sm mx-auto my-0.5 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 tabular-nums transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      "type-ui-sm mx-auto my-0.5 flex h-[calc(24px*var(--ui-text-scale,1))] min-w-[calc(24px*var(--ui-text-scale,1))] shrink-0 items-center justify-center rounded-full px-1 tabular-nums transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                       cell.inMonth ? "text-foreground" : "text-muted-foreground/60",
                       cell.isToday && "bg-primary font-semibold text-primary-foreground"
                     )}
