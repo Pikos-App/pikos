@@ -1079,10 +1079,12 @@ appTest(
     });
 
     await appTest.step(
-      "CAL-23 a short block drops its time line, then cuts its title",
+      "CAL-23 a short block puts its time on its title's line, then cuts its title",
       async () => {
-        await expect(sync.getByText("Sync", { exact: true })).toBeVisible();
-        await expect(sync.getByText(/–/)).toHaveCount(0);
+        const syncTitle = (await sync.getByText("Sync", { exact: true }).boundingBox())!;
+        const syncTime = (await sync.getByText(/–/).boundingBox())!;
+        expect(Math.abs(syncTime.y - syncTitle.y)).toBeLessThan(syncTitle.height / 2);
+        expect(syncTime.x).toBeGreaterThan(syncTitle.x);
         const title = (await coffee.getByText("Coffee", { exact: true }).boundingBox())!;
         expect(title.y + title.height).toBeGreaterThan(coffeeBox.y + coffeeBox.height);
       }
@@ -1137,7 +1139,8 @@ const opacity = (locator: Locator) => locator.evaluate((el) => getComputedStyle(
 appTest(
   "a page cut off from its calendar is drawn at full strength; a synced one keeps its icon and no handles",
   { tag: ["@CAL-26"] },
-  async ({ app }) => {
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "CAL-26 syncs events through the real writer's server");
     await seedSynced(app);
     await bridgeCall(app, "upstream_discover", {
       calendars: [
@@ -1153,7 +1156,8 @@ appTest(
     await expect(app.getByRole("switch", { name: "Sync Family" })).toBeChecked();
     await app.keyboard.press("Escape");
     // Three weeks out, on a Saturday the seed's weekly series miss unless today is one, since they
-    // repeat on today's weekday; then a Thursday, which only the morning standup shares.
+    // repeat on today's weekday; then a Thursday, which only the morning standup shares. The
+    // synced page goes the day before, which shares the week whether it starts Sunday or Monday.
     const out = await app.evaluate(() => {
       const isSaturday = new Date().getDay() === 6;
       const weekday = isSaturday ? 4 : 6;
@@ -1180,8 +1184,8 @@ appTest(
       calendar: "Personal",
       events: [
         {
-          end: await stamp(app, out + 1, "21:00"),
-          start: await stamp(app, out + 1, "20:00"),
+          end: await stamp(app, out - 1, "21:00"),
+          start: await stamp(app, out - 1, "20:00"),
           timezone: "America/New_York",
           title: "Garden club",
         },

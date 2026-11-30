@@ -41,7 +41,7 @@ appTest("editor text size steps from the keyboard and survives reload", async ({
   await editor.click();
 
   const fontSize = () => editor.evaluate((el) => getComputedStyle(el).fontSize);
-  expect(await fontSize()).toBe("14px");
+  expect(await fontSize()).toBe("15px");
 
   await app.keyboard.press(mod("Mod+="));
   await expect.poll(fontSize).toBe("16px");
@@ -77,5 +77,5 @@ appTest("editor text size steps from the keyboard and survives reload", async ({
   await expect.poll(fontSize).toBe("20px");
 
   await app.keyboard.press(mod("Mod+0"));
-  await expect.poll(fontSize).toBe("14px");
+  await expect.poll(fontSize).toBe("15px");
 });
