@@ -29,6 +29,8 @@ env:
   NODE_VERSION: 24
   PNPM_VERSION: 10.30.3
   SIMULATOR: iPhone 16
+  # Saved by pushes to a branch and by the schedule only, as in _validate.yml, which says why.
+  SAVE_CACHE: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && startsWith(github.ref, 'refs/heads/') }}
 
 jobs:
   ios:
@@ -74,14 +76,15 @@ jobs:
       # the key because the slices and the Xcode it builds with are set here.
       - name: Restore PikosFFI.xcframework
         id: ffi
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: apps/ios/PikosCore/Frameworks/PikosFFI.xcframework
           key: ios-ffi-v1-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'crates/**', 'scripts/build-ios-framework.sh', 'scripts/gen-swift-bindings.sh', '.github/workflows/_ios.yml') }}
 
-      - name: Cache cargo
+      - name: Restore cargo
+        id: cargo
         if: steps.ffi.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.cargo/registry
@@ -112,6 +115,23 @@ jobs:
         env:
           PIKOS_IOS_TARGETS: aarch64-apple-ios-sim aarch64-apple-darwin
         run: bash scripts/build-ios-framework.sh
+
+      - name: Save PikosFFI.xcframework
+        if: steps.ffi.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: apps/ios/PikosCore/Frameworks/PikosFFI.xcframework
+          key: ${{ steps.ffi.outputs.cache-primary-key }}
+
+      - name: Save cargo
+        if: steps.ffi.outputs.cache-hit != 'true' && steps.cargo.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
 
       # ── The fast tests ────────────────────────────────────────────────────
       #

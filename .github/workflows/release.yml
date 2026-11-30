@@ -84,6 +84,8 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri -> target
           key: ${{ matrix.target }}
+          # A tag's cache is read by no later run, so a release saves none.
+          save-if: false
 
       # Linux system deps
       - name: Install Linux dependencies
@@ -296,6 +298,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: cli-${{ matrix.target }}
+          save-if: false
 
       # `pikos --version` is clap reading CARGO_PKG_VERSION, and the crate carries
       # its own number that no release script bumps — so a published binary would

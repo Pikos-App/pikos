@@ -20,6 +20,11 @@ on:
 env:
   PNPM_VERSION: 10.30.3
   NODE_VERSION: 24
+  # Caches are saved by pushes to a branch and by the schedule, never by a pull request or a
+  # release. A pull request's cache can be read only by that pull request, and a tag's only by
+  # that tag, so both are dead weight against the repo's 10 GB, and GitHub evicts the branches'
+  # caches first to make room. A pull request still restores its base branch's.
+  SAVE_CACHE: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && startsWith(github.ref, 'refs/heads/') }}
 
 jobs:
   # Static checks (typecheck + lint + prettier + depcruise) + security audits.
@@ -50,7 +55,7 @@ jobs:
       # run ignores the cache: a test that reads today's date can start failing with no file
       # changed.
       - name: Restore turbo's cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ github.sha }}
@@ -64,6 +69,13 @@ jobs:
           SKIP_UNIT_TESTS: "1"
           TURBO_FORCE: ${{ github.event_name == 'schedule' }}
         run: pnpm verify
+
+      - name: Save turbo's cache
+        if: env.SAVE_CACHE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ github.sha }}
 
       # The editor bridge's Swift half is generated from
       # packages/editor-mobile/src/protocol.ts so the two ends cannot disagree
@@ -179,7 +191,7 @@ jobs:
       # run ignores the cache: a test that reads today's date can start failing with no file
       # changed.
       - name: Restore turbo's cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ github.sha }}
@@ -192,6 +204,13 @@ jobs:
         env:
           TURBO_FORCE: ${{ github.event_name == 'schedule' }}
         run: pnpm exec turbo test:coverage --filter=@pikos/desktop --filter=@pikos/core
+
+      - name: Save turbo's cache
+        if: env.SAVE_CACHE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ github.sha }}
 
       - name: Upload coverage reports
         if: ${{ !cancelled() }}
@@ -393,6 +412,8 @@ jobs:
         run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ env.SAVE_CACHE == 'true' }}
 
       # The gate pre-push, validate.sh and full-gate.sh run, so CI can't drift from them:
       # formatting, clippy at zero warnings, and the workspace's tests. The `rust` job below runs
@@ -477,7 +498,7 @@ jobs:
       # are built changes.
       - name: Restore the binaries
         id: cached
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: e2e-bin
           key: e2e-bin-v1-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'crates/**', 'apps/desktop/src-tauri/**', 'apps/apple/PikosSync/**') }}
@@ -516,6 +537,13 @@ jobs:
           cargo build --release -p pikos-cli
           mkdir -p e2e-bin
           cp apps/desktop/src-tauri/target/debug/pikos-e2e-bridge target/release/pikos e2e-bin/
+
+      - name: Save the binaries
+        if: steps.cached.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: e2e-bin
+          key: ${{ steps.cached.outputs.cache-primary-key }}
 
       - uses: actions/upload-artifact@v7
         with:
@@ -622,6 +650,7 @@ jobs:
           workspaces: |
             . -> target
             apps/desktop/src-tauri -> target
+          save-if: ${{ env.SAVE_CACHE == 'true' }}
 
       - name: Install system dependencies
         run: |
@@ -714,6 +743,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> target
+          save-if: ${{ env.SAVE_CACHE == 'true' }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
