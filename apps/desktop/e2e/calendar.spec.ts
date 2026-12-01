@@ -580,7 +580,11 @@ appTest(
     await calendar.getByRole("button", { name: /^Review/ }).click();
     await expect(app.getByRole("dialog")).toBeVisible();
     await calendar.getByRole("button", { name: /^Retro/ }).click();
-    await expect(app.getByRole("dialog").getByPlaceholder("Untitled")).toHaveValue("Retro");
+    // The open popover, not any: Review's stays mounted, marked closed, through its close
+    // animation, and on a slow runner Retro's mounts beside it, so a bare dialog locator matched
+    // two and failed strict mode. Deleting while Review's is still closing is the case under test.
+    const openPopover = app.locator('[role="dialog"][data-state="open"]');
+    await expect(openPopover.getByPlaceholder("Untitled")).toHaveValue("Retro");
     await app.keyboard.press(mod("Mod+Shift+Backspace"));
 
     await expect(calendar.getByRole("button", { name: /^Retro/ })).toHaveCount(0);
