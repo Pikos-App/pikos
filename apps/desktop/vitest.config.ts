@@ -7,8 +7,9 @@ import { defineConfig } from "vitest/config";
 import { define } from "./vite.config";
 
 // Pin a deterministic timezone so wall-clock-sensitive logic expands identically
-// across machines and CI.
-process.env["TZ"] = "UTC";
+// across machines and CI. CI's second pass sets PIKOS_TEST_TZ to UTC+14, where a week boundary
+// or a day cutoff computed in UTC lands on the wrong day.
+process.env["TZ"] = process.env["PIKOS_TEST_TZ"] ?? "UTC";
 
 export default defineConfig({
   // The build's own flags, so a test sees the features a build made without them has.

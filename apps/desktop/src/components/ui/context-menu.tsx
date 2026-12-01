@@ -90,9 +90,19 @@ function ContextMenuContent({
   );
 }
 
+/**
+ * Radix picks the item a pointer is released over, and a menu shifted up to fit the window opens
+ * under the pointer, so the release of the right-click that opened it picked whatever item landed
+ * there. A right-button release never picks; a click still does.
+ */
+function ignoreRightButtonRelease(event: React.PointerEvent) {
+  if (event.button === 2) event.preventDefault();
+}
+
 function ContextMenuItem({
   className,
   inset,
+  onPointerUp,
   variant = "default",
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Item> & {
@@ -108,6 +118,10 @@ function ContextMenuItem({
       data-inset={inset}
       data-slot="context-menu-item"
       data-variant={variant}
+      onPointerUp={(event) => {
+        ignoreRightButtonRelease(event);
+        onPointerUp?.(event);
+      }}
       {...props}
     />
   );

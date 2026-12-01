@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { pinViewerZone } from "../test/pinViewerZone";
 import { makePage } from "./calendar.testHelpers";
 import {
   CASCADE_OFFSET_PCT,
@@ -274,29 +275,34 @@ describe("buildDayBlocks", () => {
     expect(b.isCompact).toBe(false);
   });
 
-  it("synced (locked) timed event renders absolute in the viewer zone; native floats", () => {
-    // A native 3pm event floats; a synced one is absolute, so with a UTC viewer 15:00 PDT sits
-    // at 22:00. The shift is gated on scheduleLocked.
-    const native = makePage({
-      id: "native",
-      scheduledStart: "2026-03-15T15:00:00",
-      timezone: "America/Los_Angeles",
-      title: "Native 3pm",
+  describe("for a viewer in UTC", () => {
+    pinViewerZone("UTC");
+
+    it("synced (locked) timed event renders absolute in the viewer zone; native floats", () => {
+      // A native 3pm event floats; a synced one is absolute, so with a UTC viewer 15:00 PDT sits
+      // at 22:00. The shift is gated on scheduleLocked.
+      const day = new Date(2026, 2, 15);
+      const native = makePage({
+        id: "native",
+        scheduledStart: "2026-03-15T15:00:00",
+        timezone: "America/Los_Angeles",
+        title: "Native 3pm",
+      });
+      const synced = makePage({
+        detachIsReversible: false,
+        id: "synced",
+        scheduledStart: "2026-03-15T15:00:00",
+        scheduleLocked: true,
+        timezone: "America/Los_Angeles",
+        title: "Synced 3pm PT",
+      });
+      const blocks = buildDayBlocks([native, synced], day);
+      const n = blocks.find((b) => b.page.id === "native")!;
+      const s = blocks.find((b) => b.page.id === "synced")!;
+      expect(n.top).toBe((15 - GRID_START_HOUR) * HOUR_HEIGHT);
+      expect(s.top).toBe((22 - GRID_START_HOUR) * HOUR_HEIGHT);
+      expect(s.startDate.getUTCHours()).toBe(22);
     });
-    const synced = makePage({
-      detachIsReversible: false,
-      id: "synced",
-      scheduledStart: "2026-03-15T15:00:00",
-      scheduleLocked: true,
-      timezone: "America/Los_Angeles",
-      title: "Synced 3pm PT",
-    });
-    const blocks = buildDayBlocks([native, synced], day);
-    const n = blocks.find((b) => b.page.id === "native")!;
-    const s = blocks.find((b) => b.page.id === "synced")!;
-    expect(n.top).toBe((15 - GRID_START_HOUR) * HOUR_HEIGHT);
-    expect(s.top).toBe((22 - GRID_START_HOUR) * HOUR_HEIGHT);
-    expect(s.startDate.getUTCHours()).toBe(22);
   });
 
   it("all-day synced event never shifts", () => {

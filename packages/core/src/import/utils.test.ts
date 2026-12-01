@@ -129,7 +129,7 @@ describe("formatTimeAgo", () => {
   });
 
   it("returns formatted date for timestamps >= 24 hours ago", () => {
-    const twoDaysAgo = new Date("2025-06-13T12:00:00Z").toISOString();
+    const twoDaysAgo = new Date(2025, 5, 13, 12).toISOString();
     const result = formatTimeAgo(twoDaysAgo);
     expect(result).toMatch(/13/);
   });

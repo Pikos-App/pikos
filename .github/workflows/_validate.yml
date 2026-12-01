@@ -3,9 +3,10 @@ name: Validate
 # Reusable validation gate shared by CI (on PR/main push) and Release (on tag).
 # Parallel jobs: verify (typecheck/lint), coverage (unit + thresholds), e2e
 # (Playwright, the @mock-only tests), e2e-bridge (every other test, against the
-# real writer), rust (fmt/check/clippy/test), wasm (committed
-# recurrence pkg matches its crate). Warn-only audit steps stay here so release
-# runs emit the same signals CI does.
+# real writer), rust-workspace and rust (scripts/rust-gate.sh for each Cargo
+# tree), wasm (committed recurrence pkg matches its crate), workflows
+# (actionlint). Warn-only audit steps stay here so release runs emit the same
+# signals CI does.
 
 on:
   workflow_call:
@@ -19,6 +20,11 @@ on:
 env:
   PNPM_VERSION: 10.30.3
   NODE_VERSION: 24
+  # Caches are saved by pushes to a branch and by the schedule, never by a pull request or a
+  # release. A pull request's cache can be read only by that pull request, and a tag's only by
+  # that tag, so both are dead weight against the repo's 10 GB, and GitHub evicts the branches'
+  # caches first to make room. A pull request still restores its base branch's.
+  SAVE_CACHE: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && startsWith(github.ref, 'refs/heads/') }}
 
 jobs:
   # Static checks (typecheck + lint + prettier + depcruise) + security audits.
@@ -28,6 +34,7 @@ jobs:
   verify:
     name: Verify
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -48,7 +55,7 @@ jobs:
       # run ignores the cache: a test that reads today's date can start failing with no file
       # changed.
       - name: Restore turbo's cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ github.sha }}
@@ -62,6 +69,13 @@ jobs:
           SKIP_UNIT_TESTS: "1"
           TURBO_FORCE: ${{ github.event_name == 'schedule' }}
         run: pnpm verify
+
+      - name: Save turbo's cache
+        if: env.SAVE_CACHE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ github.sha }}
 
       # The editor bridge's Swift half is generated from
       # packages/editor-mobile/src/protocol.ts so the two ends cannot disagree
@@ -125,11 +139,46 @@ jobs:
         if: inputs.audits
         run: node scripts/check-js-audit.mjs
 
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
+  # A typo in an expression, a missing `needs`, a wrong input name or an unquoted shell variable
+  # in a `run:` block otherwise surfaces only when the job runs, and a release job runs once a
+  # tag. actionlint reads every workflow and passes each `run:` block to shellcheck, which the
+  # runner image ships.
+  workflows:
+    name: Workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      # Pinned by version and checksum, like gitleaks.
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$tarball"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$tarball" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" actionlint
+
+      - name: actionlint
+        run: '"$RUNNER_TEMP/actionlint" -color'
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   # The single unit-test pass: desktop + core with per-directory coverage
   # thresholds. Runs in parallel with `verify`.
   coverage:
     name: Coverage
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -150,7 +199,7 @@ jobs:
       # run ignores the cache: a test that reads today's date can start failing with no file
       # changed.
       - name: Restore turbo's cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ github.sha }}
@@ -164,6 +213,13 @@ jobs:
           TURBO_FORCE: ${{ github.event_name == 'schedule' }}
         run: pnpm exec turbo test:coverage --filter=@pikos/desktop --filter=@pikos/core
 
+      - name: Save turbo's cache
+        if: env.SAVE_CACHE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ github.sha }}
+
       - name: Upload coverage reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -173,6 +229,41 @@ jobs:
             apps/desktop/coverage/
             packages/core/coverage/
           retention-days: 7
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
+  # The same unit suites again in UTC+14, the zone furthest ahead of UTC. A week boundary or a
+  # day cutoff worked out in UTC, rather than the person's zone, passes in a UTC run and puts a
+  # page on the wrong day for anyone east of it. No turbo cache: the zone is part of every
+  # result, and this pass is cheap enough to run whole.
+  unit-utc14:
+    name: Unit tests (UTC+14)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Unit tests (desktop + core) in Pacific/Kiritimati
+        env:
+          PIKOS_TEST_TZ: Pacific/Kiritimati
+        run: pnpm exec turbo test --filter=@pikos/desktop --filter=@pikos/core
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
 
   # The mobile editor driven in a real browser.
   #
@@ -189,6 +280,7 @@ jobs:
   editor-e2e:
     name: Mobile Editor E2E
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     steps:
@@ -225,10 +317,17 @@ jobs:
           name: editor-e2e-report
           path: packages/editor-mobile/test-results/
           retention-days: 7
+          # Playwright writes test-results only when a test fails.
+          if-no-files-found: ignore
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
 
   e2e:
     name: E2E Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # Run in the official Playwright image: browsers + system deps are pre-baked,
     # so there is no `playwright install` download to stall. (A cold download hung
     # for 30min+ frozen at "100%" once an unrelated lockfile bump busted the
@@ -282,6 +381,10 @@ jobs:
           path: apps/desktop/blob-report/
           retention-days: 7
 
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   # Merge the per-shard blob reports into a single HTML report. Runs even when a
   # shard fails (so the report covers the failures) but never masks them — the
   # e2e job's own conclusion is what gates the run.
@@ -290,6 +393,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: [e2e, e2e-bridge]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
@@ -347,6 +451,7 @@ jobs:
   rust-workspace:
     name: Rust Check (workspace)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
 
@@ -360,17 +465,17 @@ jobs:
         run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ env.SAVE_CACHE == 'true' }}
 
-      - name: Cargo fmt --check
-        run: cargo fmt --all --check
-
-      # No separate `cargo check -D warnings`: clippy compiles the same targets and denies the
-      # compiler's warnings along with its own.
-      - name: Cargo clippy (zero warnings)
-        run: bash scripts/clippy.sh --workspace --all-targets
+      # The gate pre-push, validate.sh and full-gate.sh run, so CI can't drift from them:
+      # formatting, clippy at zero warnings, and the workspace's tests. The `rust` job below runs
+      # it for the desktop crate.
+      - name: Rust gate (workspace)
+        run: bash scripts/rust-gate.sh --no-desktop
 
       # The fuzz generators are TypeScript, so this job needs Node as well as Rust. Set up
-      # after fmt and clippy so a failure there surfaces without waiting on an install.
+      # after the gate so a failure there surfaces without waiting on an install.
       - uses: pnpm/action-setup@v5
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -381,10 +486,6 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-
-      # The workspace's only test run in CI. The `rust` job below runs the desktop crate's.
-      - name: Cargo test
-        run: cargo test --workspace --quiet
 
       # The committed fuzz corpus is a sample, so this searches wider. Only the scheduled run
       # draws a new seed, since new ground is what finds bugs: the first 20,000-line sweep found
@@ -433,6 +534,11 @@ jobs:
               echo "::error::Swift bindings are stale. Run scripts/gen-swift-bindings.sh and commit the result."
               exit 1
             }
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   # The two binaries the real-writer lane runs: the e2e bridge, which is the desktop crate, and
   # the CLI that seeds the @large workspace, from the root one. Built once per run, in the lane's
   # own container so they link against its libraries, rather than once per shard. A run that
@@ -440,6 +546,7 @@ jobs:
   e2e-binaries:
     name: E2E binaries
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     steps:
@@ -449,7 +556,7 @@ jobs:
       # are built changes.
       - name: Restore the binaries
         id: cached
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: e2e-bin
           key: e2e-bin-v1-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'crates/**', 'apps/desktop/src-tauri/**', 'apps/apple/PikosSync/**') }}
@@ -489,11 +596,22 @@ jobs:
           mkdir -p e2e-bin
           cp apps/desktop/src-tauri/target/debug/pikos-e2e-bridge target/release/pikos e2e-bin/
 
+      - name: Save the binaries
+        if: steps.cached.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: e2e-bin
+          key: ${{ steps.cached.outputs.cache-primary-key }}
+
       - uses: actions/upload-artifact@v7
         with:
           name: e2e-bin
           path: e2e-bin/
           retention-days: 1
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
 
   # Every test not tagged @mock-only, against the real Rust writer. Same
   # container as `e2e`, so the browser is the one the mock lane uses. Most of the
@@ -502,6 +620,7 @@ jobs:
     name: E2E Tests, real writer (${{ matrix.lane }})
     needs: e2e-binaries
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     # Eight shards, because Playwright splits by test count rather than time, so the shard that
@@ -574,9 +693,14 @@ jobs:
           path: apps/desktop/blob-report/
           retention-days: 7
 
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   rust:
     name: Rust Check
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: apps/desktop/src-tauri
@@ -592,6 +716,7 @@ jobs:
           workspaces: |
             . -> target
             apps/desktop/src-tauri -> target
+          save-if: ${{ env.SAVE_CACHE == 'true' }}
 
       - name: Install system dependencies
         run: |
@@ -625,14 +750,11 @@ jobs:
           sudo apt-get install -y gnome-keyring dbus-x11 libsecret-tools radicale
           bash scripts/linux-sync-check.sh
 
-      - name: Cargo fmt --check (desktop crate)
-        run: cargo fmt --check
-
-      - name: Cargo clippy (desktop crate, zero warnings)
-        run: bash ../../../scripts/clippy.sh --all-targets
-
-      - name: Cargo test (desktop crate)
-        run: cargo test --all --quiet
+      # The same gate as the workspace job's, with no workspace crates: formatting, then the
+      # desktop crate's clippy and tests.
+      - name: Rust gate (desktop crate)
+        working-directory: .
+        run: bash scripts/rust-gate.sh --crates ""
 
       # The release binary, pinned by version and checksum like gitleaks. Compiling it took three
       # minutes whenever its cache had been evicted.
@@ -664,6 +786,10 @@ jobs:
         if: inputs.audits
         run: cargo audit
 
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   # packages/core/src/generated mirrors pikos-db's wire structs and is committed, so
   # it drifts the moment a Rust field changes without a regeneration — with every
   # other gate still green, since both sides typecheck fine in isolation. Same
@@ -671,6 +797,7 @@ jobs:
   bindings:
     name: Bindings Freshness
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
@@ -686,6 +813,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> target
+          save-if: ${{ env.SAVE_CACHE == 'true' }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -701,6 +829,10 @@ jobs:
             exit 1
           fi
 
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   # packages/recurrence-wasm/pkg is a committed build artifact, so it can drift
   # from the crate it was generated from with every other gate still green: the
   # Rust tests cover the crate, the JS tests cover the stale pkg. Rebuilding and
@@ -710,6 +842,7 @@ jobs:
   wasm:
     name: Wasm Freshness
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -730,3 +863,7 @@ jobs:
             exit 1
           fi
           echo "✓ pkg matches the crate"
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure

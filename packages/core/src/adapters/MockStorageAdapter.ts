@@ -60,7 +60,7 @@ import type {
   ViewWindow,
 } from "../types";
 import { CONTENT_SCHEMA_VERSION } from "../types";
-import { dateKey, formatDateOnly, nowLocalISO, parseLocalISO } from "../utils/dates";
+import { dateKey, formatDateOnly, localToday, nowLocalISO, parseLocalISO } from "../utils/dates";
 import { extractText } from "../utils/extractText";
 import { isDone, isOpen } from "../utils/page";
 import { linkTargets } from "../utils/pageLinks";
@@ -729,7 +729,7 @@ export class MockStorageAdapter implements StorageAdapter {
   }
 
   listPagesToday(): Promise<PageSummary[]> {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localToday();
     const pageIds = new Set(
       [...this.schedules.values()]
         .filter((s) => s.scheduledStart.slice(0, 10) <= today)
@@ -1679,7 +1679,7 @@ export class MockStorageAdapter implements StorageAdapter {
     }
     // The earliest upcoming non-override schedule, else the earliest past one, else null. A
     // past-only event must keep its denorm or the next write reverts a just-created chip.
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localToday();
     const candidates = [...this.schedules.values()].filter((s) => s.pageId === pageId && !s.ruleId);
     const next = candidates.sort((a, b) => {
       const aGroup = a.scheduledStart >= today ? 0 : 1;

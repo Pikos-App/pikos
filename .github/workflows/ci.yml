@@ -4,11 +4,14 @@ name: CI
 # it. Docs-only changes still skip the code gates: the `changes` job decides that per job.
 on:
   # A release branch runs too: TestFlight builds from it, and before this nothing tested what
-  # reached a phone.
+  # reached a phone. So does a hotfix branch cut at the last tag (PKOS-0211), since release.sh
+  # tags only a commit with a green run.
   push:
-    branches: [main, 'feat/**']
+    branches: [main, 'feat/**', 'hotfix/**']
+  # A pull request into a release branch as well, since 0.6.0's work merges into one and those
+  # pull requests were otherwise checked only after they landed.
   pull_request:
-    branches: [main]
+    branches: [main, 'feat/**']
   # GitHub drops a cache nobody has read for seven days, and a run with none takes about 30
   # minutes instead of 12. main can go that long without a push, so this runs twice a week to
   # keep main's caches warm for the next push and every branch that reads them. It also catches
@@ -34,6 +37,7 @@ jobs:
   changes:
     name: What changed
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     # A pull request's changed files come from the API, and the last head's result from runs.
     permissions:
       actions: read
@@ -72,7 +76,7 @@ jobs:
 
       # Everything the phone app is built from. A path missing here is a phone break CI never
       # sees, so in doubt, add it.
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         if: github.event_name != 'schedule'
         with:
@@ -102,7 +106,7 @@ jobs:
 
       # A file counts as code unless it is markdown or the licence. Its own step, because
       # `every` would turn the OR lists above into AND lists.
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: code
         if: github.event_name != 'schedule'
         with:
@@ -118,6 +122,10 @@ jobs:
   validate:
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    # actions: write lets a failing job cancel the rest of the run (stop-run-on-failure).
+    permissions:
+      actions: write
+      contents: read
     uses: ./.github/workflows/_validate.yml
     with:
       audits: ${{ needs.changes.outputs.audits == 'true' }}
@@ -131,6 +139,9 @@ jobs:
   ios:
     needs: changes
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.ios == 'true'
+    permissions:
+      actions: write
+      contents: read
     uses: ./.github/workflows/_ios.yml
 
   # ── Build ──────────────────────────────────────────────────────────────────
@@ -139,7 +150,95 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    permissions:
+      actions: write
+      contents: read
     uses: ./.github/workflows/_build.yml
+
+  # ── Mac bundle ─────────────────────────────────────────────────────────────
+  # The packaged Mac app, built as a release builds it but unsigned and for this runner's chip
+  # alone. Bundling compiles the macOS 26 icon with Xcode's actool, and until this ran a broken
+  # icon or bundle step was first seen on a release tag, the one build that bundled. On pushes
+  # and the schedule only, not on every pull request: it is the second macOS runner, and the
+  # push that merges a pull request runs it.
+  mac-bundle:
+    name: Mac bundle (unsigned)
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          key: mac-bundle
+          save-if: ${{ github.event_name == 'push' || github.event_name == 'schedule' }}
+
+      - run: pnpm install --frozen-lockfile
+
+      # No signing identity or notary key, so Tauri skips both; the updater archive needs the
+      # signing key, so it is turned off here rather than given one.
+      - name: Bundle the app
+        working-directory: apps/desktop
+        run: pnpm tauri build --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: The bundle holds the app and its compiled icon
+        run: |
+          app=$(find apps/desktop/src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
+          [ -n "$app" ] || { echo "::error::tauri build finished without a .app"; exit 1; }
+          [ -f "$app/Contents/Resources/Assets.car" ] || {
+            echo "::error::$app has no Assets.car, so the macOS 26 icon wasn't compiled"; exit 1; }
+          echo "✓ $(basename "$app") with its compiled icon"
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
+  # ── Warnings ───────────────────────────────────────────────────────────────
+  # Reads every finished job's log once the gates have passed, and fails on a warning the allowed
+  # list doesn't name, so the run's warnings stay at zero (scripts/ci-warnings.mjs).
+  warnings:
+    name: No new warnings
+    needs: [changes, validate, ios, build, mac-bundle]
+    if: needs.changes.outputs.code == 'true' && !cancelled() && !contains(needs.*.result, 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            scripts/ci-warnings.mjs
+            .github/ci-warnings-allowed.json
+          sparse-checkout-cone-mode: false
+
+      - name: Read the run's logs for warnings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          THIS_JOB: No new warnings
+        run: node scripts/ci-warnings.mjs
 
   # ── Result ─────────────────────────────────────────────────────────────────
   # The one check main requires. A skipped reusable workflow reports under its caller's name
@@ -148,9 +247,24 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, validate, ios, build]
+    needs: [changes, validate, ios, build, mac-bundle, warnings]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
+      # The job that failed and stopped the run is marked cancelled along with the jobs it cut
+      # short, so on its own the checks list hides which one it was.
+      - name: Name the job that stopped the run
+        if: contains(needs.*.result, 'cancelled')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run view "$GITHUB_RUN_ID" --json jobs --jq '.jobs[]
+            | select(any(.steps[]?; .name == "Stop the run on a failure" and .conclusion == "success"))
+            | "::error title=Stopped the run::\(.name) failed, so the jobs after it were cancelled"'
+
       - name: Every gate passed or was skipped
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
@@ -167,6 +281,7 @@ jobs:
     if: always() && github.event_name == 'schedule' && needs.result.result == 'failure'
     needs: [result]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: read
       issues: write
@@ -179,6 +294,8 @@ jobs:
         run: |
           failed=$(gh run view "$GITHUB_RUN_ID" --json jobs \
             --jq '.jobs[] | select(.conclusion == "failure") | "- " + .name' || true)
+          # The backticks are markdown for the issue, not command substitution.
+          # shellcheck disable=SC2016
           body=$(printf 'The scheduled CI run on `main` failed: %s\n\n%s\n\nA new seed, a new advisory and a flaky test all land here. Triage each into the backlog.\n' "$RUN_URL" "${failed:-- (no job reported failure)}")
           gh label create ci-scheduled --color B60205 --description "A scheduled CI run failed" --force
           open=$(gh issue list --label ci-scheduled --state open --json number --jq '.[0].number // empty')

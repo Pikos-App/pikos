@@ -806,6 +806,8 @@ appTest("a synced page's context menu offers no move, rename or date edit", asyn
 });
 
 async function dragRowToPoint(app: Page, row: Locator, x: number, y: number): Promise<boolean> {
+  // A row pressed at the window's bottom edge never lifts, so the drag starts from the middle.
+  await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const rowBox = await row.boundingBox();
   if (!rowBox) throw new Error("page row missing a bounding box");
   const startX = rowBox.x + rowBox.width / 2;

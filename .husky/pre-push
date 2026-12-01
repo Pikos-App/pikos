@@ -58,9 +58,12 @@ EOF_SLICE
   printf '%s\n' "$pushing" | grep -vE '(\.md|\.txt|LICENSE)$' | grep -qvE "$rust_only" || smoke_needed=0
 fi
 
+. scripts/lib/gate-timer.sh
+gate_begin pre-push
+
 # Full unit suite. Pre-commit leaves it out, so this is the first place a commit's tests all run.
 echo "Running unit tests (full suite)..."
-pnpm exec turbo test || exit 1
+gate_step "unit suite" pnpm exec turbo test || { gate_end 1; exit 1; }
 printf '\033[0;32m✓\033[0m Unit tests — full suite\n'
 
 # Rust lint + tests — too slow for pre-commit, fine for pre-push.
@@ -70,9 +73,9 @@ elif command -v cargo &>/dev/null; then
   printf '\033[0;32m✓\033[0m %s\n' "$rust_summary"
 
   if [ "$rust_desktop" = 1 ]; then
-    bash scripts/rust-gate.sh --crates "$rust_crates" || exit 1
+    gate_step "rust gate" bash scripts/rust-gate.sh --crates "$rust_crates" || { gate_end 1; exit 1; }
   else
-    bash scripts/rust-gate.sh --crates "$rust_crates" --no-desktop || exit 1
+    gate_step "rust gate" bash scripts/rust-gate.sh --crates "$rust_crates" --no-desktop || { gate_end 1; exit 1; }
   fi
 
   # CI runs the same check, but only on a push to main or a PR into it, and a
@@ -80,7 +83,7 @@ elif command -v cargo &>/dev/null; then
   # stale Swift traps at launch.
   if [ "$rust_swift" = 1 ]; then
     echo "Checking Swift bindings..."
-    bash scripts/gen-swift-bindings.sh >/dev/null || exit 1
+    gate_step "swift bindings" sh -c 'bash scripts/gen-swift-bindings.sh >/dev/null' || { gate_end 1; exit 1; }
     git diff --exit-code --quiet -- apps/ios/PikosCore/Sources apps/ios/PikosCore/generated \
       || { echo "Swift bindings are stale; commit the regenerated files"; exit 1; }
     printf '\033[0;32m✓\033[0m Swift bindings\n'
@@ -92,5 +95,7 @@ fi
 if [ "$smoke_needed" = 0 ]; then
   printf '\033[0;32m✓\033[0m E2E smoke skipped — the push is Rust only, and the mock lane runs none\n'
 elif [ -z "$SKIP_E2E" ]; then
-  pnpm --filter @pikos/desktop test:e2e --project e2e --grep @smoke -x
+  gate_step "e2e smoke" pnpm --filter @pikos/desktop test:e2e --project e2e --grep @smoke -x || { gate_end 1; exit 1; }
 fi
+
+gate_end 0

@@ -10,8 +10,8 @@ import {
   rowDateTone,
 } from "./pageDateLabel";
 
-// Vitest pins TZ=UTC, so local wall clock equals the instants below.
-const NOW = new Date("2026-06-15T12:00:00Z");
+// Local wall-clock times throughout, so the suite reads the same in any zone it runs in.
+const NOW = new Date(2026, 5, 15, 12, 0);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -24,20 +24,20 @@ afterEach(() => {
 
 describe("formatCompactTime", () => {
   it("always shows minutes and a single-letter period", () => {
-    expect(formatCompactTime(new Date("2026-06-15T14:00:00Z"))).toBe("2:00pm");
-    expect(formatCompactTime(new Date("2026-06-15T14:30:00Z"))).toBe("2:30pm");
-    expect(formatCompactTime(new Date("2026-06-15T10:00:00Z"))).toBe("10:00am");
-    expect(formatCompactTime(new Date("2026-06-15T12:15:00Z"))).toBe("12:15pm");
+    expect(formatCompactTime(new Date(2026, 5, 15, 14, 0))).toBe("2:00pm");
+    expect(formatCompactTime(new Date(2026, 5, 15, 14, 30))).toBe("2:30pm");
+    expect(formatCompactTime(new Date(2026, 5, 15, 10, 0))).toBe("10:00am");
+    expect(formatCompactTime(new Date(2026, 5, 15, 12, 15))).toBe("12:15pm");
   });
 
   it("renders midnight as 12a", () => {
-    expect(formatCompactTime(new Date("2026-06-15T00:05:00Z"))).toBe("12:05am");
+    expect(formatCompactTime(new Date(2026, 5, 15, 0, 5))).toBe("12:05am");
   });
 });
 
 describe("formatLongDate", () => {
   it("spells out weekday and month", () => {
-    expect(formatLongDate(new Date("2026-06-15T12:00:00Z"))).toBe("Monday, June 15, 2026");
+    expect(formatLongDate(new Date(2026, 5, 15, 12, 0))).toBe("Monday, June 15, 2026");
   });
 });
 
@@ -50,8 +50,8 @@ describe("isDueSoon", () => {
   });
 
   it("counts an all-day date today from the first minute of the day to the last", () => {
-    expect(isDueSoon("2026-06-15", new Date("2026-06-15T00:01:00Z"))).toBe(true);
-    expect(isDueSoon("2026-06-15", new Date("2026-06-15T23:59:00Z"))).toBe(true);
+    expect(isDueSoon("2026-06-15", new Date(2026, 5, 15, 0, 1))).toBe(true);
+    expect(isDueSoon("2026-06-15", new Date(2026, 5, 15, 23, 59))).toBe(true);
   });
 
   it("stops counting a timed schedule once its time has passed", () => {

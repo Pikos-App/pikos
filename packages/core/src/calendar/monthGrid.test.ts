@@ -1,6 +1,7 @@
 import { addDays } from "date-fns";
 import { describe, expect, it } from "vitest";
 
+import { pinViewerZone } from "../test/pinViewerZone";
 import type { PageSummary } from "../types";
 import {
   buildMonthGrid,
@@ -312,8 +313,10 @@ describe("placeMonthCellEvents — overflow capping", () => {
   });
 });
 
-// A cross-zone event belongs in the viewer's cell, not the source calendar's. Vitest pins TZ=UTC.
+// A cross-zone event belongs in the viewer's cell, not the source calendar's.
 describe("placeMonthCellEvents — a synced event lands in the viewer's cell", () => {
+  pinViewerZone("UTC");
+
   function synced(id: string, start: string, timezone: string): PageSummary {
     return page({ id, scheduledStart: start, scheduleLocked: true, syncState: "active", timezone });
   }

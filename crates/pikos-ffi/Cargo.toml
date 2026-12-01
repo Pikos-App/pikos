@@ -60,8 +60,5 @@ pikos-db = { path = "../pikos-db" }
 sqlx = { version = "0.9", features = ["sqlite", "runtime-tokio"] }
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }
 
-[build-dependencies]
-uniffi = { version = "0.32", features = ["build"] }
-
 [lints]
 workspace = true

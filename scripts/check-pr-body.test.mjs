@@ -28,7 +28,10 @@ test("the title follows the commit convention", () => {
 });
 
 test("the opening is one or two plain sentences with no code", () => {
-  const long = GOOD.replace("This makes the job wait for one.", "This makes it wait. It picks by id. It times out.");
+  const long = GOOD.replace(
+    "This makes the job wait for one.",
+    "This makes it wait. It picks by id. It times out."
+  );
   assert.match(prBodyProblems("ci: x", long).join(), /runs 4 sentences/);
   const coded = GOOD.replace("no simulator yet", "no `simctl` device yet");
   assert.match(prBodyProblems("ci: x", coded).join(), /names code/);
@@ -36,18 +39,32 @@ test("the opening is one or two plain sentences with no code", () => {
 });
 
 test("abbreviations and code don't count as sentence ends", () => {
-  const body = GOOD.replace("This makes the job wait for one.", "This makes it wait, e.g. for two minutes.");
+  const body = GOOD.replace(
+    "This makes the job wait for one.",
+    "This makes it wait, e.g. for two minutes."
+  );
   assert.deepEqual(prBodyProblems("ci: x", body), []);
 });
 
 test("Evidence and What changes are required, and other headings aren't allowed", () => {
-  assert.match(prBodyProblems("ci: x", GOOD.replace("## Evidence", "## Testing")).join(), /"## Testing" isn't one/);
-  assert.match(prBodyProblems("ci: x", GOOD.replace("## Evidence", "## Testing")).join(), /"## Evidence" is missing/);
-  assert.match(prBodyProblems("ci: x", GOOD.replace("## What changes", "## What changed")).join(), /"## What changes" is missing/);
+  assert.match(
+    prBodyProblems("ci: x", GOOD.replace("## Evidence", "## Testing")).join(),
+    /"## Testing" isn't one/
+  );
+  assert.match(
+    prBodyProblems("ci: x", GOOD.replace("## Evidence", "## Testing")).join(),
+    /"## Evidence" is missing/
+  );
+  assert.match(
+    prBodyProblems("ci: x", GOOD.replace("## What changes", "## What changed")).join(),
+    /"## What changes" is missing/
+  );
 });
 
 test("sections keep their order and aren't left empty", () => {
-  const swapped = GOOD.replace("## Evidence", "## TMP").replace("## Try by hand", "## Evidence").replace("## TMP", "## Try by hand");
+  const swapped = GOOD.replace("## Evidence", "## TMP")
+    .replace("## Try by hand", "## Evidence")
+    .replace("## TMP", "## Try by hand");
   assert.match(prBodyProblems("ci: x", swapped).join(), /in this order/);
   assert.match(prBodyProblems("ci: x", `${GOOD}\n## Migrations\n`).join(), /is empty/);
 });
@@ -66,6 +83,9 @@ test("a long bullet and an em dash are flagged, but a table's dash isn't", () =>
   assert.deepEqual(prBodyProblems("ci: x", seven), []);
   const dashed = GOOD.replace("and a rerun", "— a rerun");
   assert.match(prBodyProblems("ci: x", dashed).join(), /em dash/);
-  const table = GOOD.replace("## Try by hand", "| Job | Before |\n|---|---|\n| iOS | — |\n\n## Try by hand");
+  const table = GOOD.replace(
+    "## Try by hand",
+    "| Job | Before |\n|---|---|\n| iOS | — |\n\n## Try by hand"
+  );
   assert.deepEqual(prBodyProblems("ci: x", table), []);
 });

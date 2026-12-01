@@ -4,8 +4,9 @@ name: PR description
 # Its own workflow, since an edit to the description reruns only this, not the whole of CI.
 on:
   pull_request:
-    branches: [main]
-    types: [opened, edited, reopened, synchronize]
+    branches: [main, 'feat/**']
+    # Labelled and unlabelled too, so adding the no-test label reruns the test check.
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
@@ -31,3 +32,23 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}
         run: printf '%s' "$BODY" | node scripts/check-pr-body.mjs --title "$TITLE" -
+
+  # A `feat` or `fix` lands with a test that proves it, or the no-test label when only a person
+  # can check it. The QA rows that hold the rest of that rule are gitignored, so CI can hold only
+  # this half.
+  tests:
+    name: A behaviour changes a test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check the diff for a test
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: git diff "$BASE...$HEAD" | node scripts/check-pr-tests.mjs --title "$TITLE" --labels "$LABELS" -

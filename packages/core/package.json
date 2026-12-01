@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/adapters/MockStorageAdapter.ts"
+    "./testing": "./src/adapters/MockStorageAdapter.ts",
+    "./test/pinViewerZone": "./src/test/pinViewerZone.ts"
   },
   "scripts": {
     "lint": "eslint src scripts --cache --cache-location node_modules/.cache/eslint",

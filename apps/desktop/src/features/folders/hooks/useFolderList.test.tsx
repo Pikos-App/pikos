@@ -293,6 +293,44 @@ describe("useFolderList — handlers", () => {
   });
 });
 
+describe("useFolderList — folderStep", () => {
+  it("moves a folder below its neighbour in a manual sidebar", async () => {
+    const hook = setup();
+    await init(hook);
+    const a = await createFolder(hook, "A");
+    const b = await createFolder(hook, "B");
+
+    const step = hook.result.current.folderList.folderStep(a.id, 1);
+    expect(step).not.toBeNull();
+    act(() => step?.());
+
+    await waitFor(() => {
+      const ids = hook.result.current.folderList.folders.map((f) => f.id);
+      expect(ids.indexOf(b.id)).toBeLessThan(ids.indexOf(a.id));
+    });
+  });
+
+  it("offers no move past the sidebar's end", async () => {
+    const hook = setup();
+    await init(hook);
+    await createFolder(hook, "A");
+    const b = await createFolder(hook, "B");
+
+    expect(hook.result.current.folderList.folderStep(b.id, 1)).toBeNull();
+  });
+
+  it("offers no move while the sidebar sorts itself", async () => {
+    const hook = setup();
+    await init(hook);
+    const a = await createFolder(hook, "A");
+    await createFolder(hook, "B");
+
+    act(() => hook.result.current.folderList.setSortOrder("alphabetical"));
+
+    expect(hook.result.current.folderList.folderStep(a.id, 1)).toBeNull();
+  });
+});
+
 describe("stepFolderOrder", () => {
   it("swaps a folder with the one above it", () => {
     expect(stepFolderOrder(["a", "b", "c"], ["a", "b", "c"], "b", -1)).toEqual(["b", "a", "c"]);

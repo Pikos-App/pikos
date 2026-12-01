@@ -52,6 +52,7 @@ jobs:
             label: macos-universal
 
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v5
@@ -83,6 +84,8 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri -> target
           key: ${{ matrix.target }}
+          # A tag's cache is read by no later run, so a release saves none.
+          save-if: false
 
       # Linux system deps
       - name: Install Linux dependencies
@@ -274,6 +277,7 @@ jobs:
             label: macos-x86_64
 
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v5
@@ -294,6 +298,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: cli-${{ matrix.target }}
+          save-if: false
 
       # `pikos --version` is clap reading CARGO_PKG_VERSION, and the crate carries
       # its own number that no release script bumps — so a published binary would
@@ -338,6 +343,7 @@ jobs:
     name: Create Release
     needs: [validate, bundle, build, cli]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
@@ -453,8 +459,6 @@ jobs:
           MAC_URL=""
           LINUX_SIG=""
           LINUX_URL=""
-          WIN_SIG=""
-          WIN_URL=""
 
           # macOS .tar.gz + .sig
           for f in artifacts/**/*.app.tar.gz; do
