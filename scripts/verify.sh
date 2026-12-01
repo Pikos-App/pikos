@@ -170,7 +170,11 @@ if [ -z "$SKIP_UNIT_TESTS" ]; then
   run_check "tests"           pnpm exec turbo test &
 fi
 
-if [ ${#changed[@]} -gt 0 ]; then
+# Locally the changed files were just written above, so the check holds them. CI's clean checkout
+# has none, so there it reads every tracked file and catches what was committed unformatted.
+if [ -n "$CI" ]; then
+  run_check "prettier" bash -c 'git ls-files -z | xargs -0 pnpm exec prettier --check --ignore-unknown --log-level warn' &
+elif [ ${#changed[@]} -gt 0 ]; then
   run_check "prettier" pnpm exec prettier --check "${changed[@]}" &
 fi
 
