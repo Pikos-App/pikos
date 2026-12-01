@@ -249,7 +249,21 @@ jobs:
     needs: [changes, validate, ios, build, mac-bundle, warnings]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
+      # The job that failed and stopped the run is marked cancelled along with the jobs it cut
+      # short, so on its own the checks list hides which one it was.
+      - name: Name the job that stopped the run
+        if: contains(needs.*.result, 'cancelled')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run view "$GITHUB_RUN_ID" --json jobs --jq '.jobs[]
+            | select(any(.steps[]?; .name == "Stop the run on a failure" and .conclusion == "success"))
+            | "::error title=Stopped the run::\(.name) failed, so the jobs after it were cancelled"'
+
       - name: Every gate passed or was skipped
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
