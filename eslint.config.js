@@ -32,6 +32,13 @@ const dateMutationSyntax = {
     "CallExpression[callee.type='MemberExpression'][callee.property.name=/^set(UTC)?(FullYear|Month|Date|Hours|Minutes|Seconds|Milliseconds|Time)$/]",
 };
 
+const utcDaySyntax = {
+  message:
+    "toISOString() is UTC, so its first ten characters name the wrong day east or west of Greenwich. Use localToday() or formatDateOnly() from utils/dates.",
+  selector:
+    "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString']",
+};
+
 const svgSyntax = {
   message: "Use a lucide-react icon instead of a hand-written <svg>.",
   selector: "JSXOpeningElement[name.name='svg']",
@@ -143,7 +150,7 @@ export default tseslint.config(
     files: ["apps/*/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/test/**"],
     rules: {
-      "no-restricted-syntax": ["error", memoSyntax, dateMutationSyntax, svgSyntax],
+      "no-restricted-syntax": ["error", memoSyntax, dateMutationSyntax, utcDaySyntax, svgSyntax],
     },
   },
   // With no telemetry, pikos.log and what the person is shown are the only evidence of a failure,
