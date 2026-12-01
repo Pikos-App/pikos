@@ -30,6 +30,7 @@ test("passes the warnings the allowed list names", () => {
     "2026-11-29T06:28:05.0265343Z Warning:   unmaintained",
     "2026-11-29T06:28:05.0265343Z warning: 17 allowed warnings found",
     "2026-11-29T06:28:05.0265343Z --- xcodebuild: WARNING: Using the first of multiple matching destinations:",
+    "2026-12-01T05:35:58.9846040Z (node:2327) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.",
   ].join("\n");
 
   assert.deepEqual(newWarnings(log, allowed), []);
