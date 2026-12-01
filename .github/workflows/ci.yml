@@ -4,9 +4,10 @@ name: CI
 # it. Docs-only changes still skip the code gates: the `changes` job decides that per job.
 on:
   # A release branch runs too: TestFlight builds from it, and before this nothing tested what
-  # reached a phone.
+  # reached a phone. So does a hotfix branch cut at the last tag (PKOS-0211), since release.sh
+  # tags only a commit with a green run.
   push:
-    branches: [main, 'feat/**']
+    branches: [main, 'feat/**', 'hotfix/**']
   # A pull request into a release branch as well, since 0.6.0's work merges into one and those
   # pull requests were otherwise checked only after they landed.
   pull_request:
