@@ -75,13 +75,19 @@ fi
 
 tmpdir=$(mktemp -d)
 
+. scripts/lib/gate-timer.sh
+gate_begin verify
+
+# The checks run side by side, so each keeps its own time and its own wait for the build slot.
 run_check() {
   local name="$1"; shift
-  if "$@" >"$tmpdir/$name.out" 2>&1; then
+  local start; start=$(gate_now_ms)
+  if KIT_HEAVY_WAIT_LOG="$tmpdir/$name.wait" "$@" >"$tmpdir/$name.out" 2>&1; then
     echo "pass" > "$tmpdir/$name.status"
   else
     echo "fail" > "$tmpdir/$name.status"
   fi
+  echo $(( $(gate_now_ms) - start )) > "$tmpdir/$name.ms"
 }
 
 # Every package that declares a typecheck, not a hand-listed few. Turbo hashes content, so
@@ -118,6 +124,7 @@ run_check "pr-description"    node --test scripts/check-pr-body.test.mjs &
 run_check "perf-summary"      node --test scripts/perf-summary.test.mjs &
 run_check "pr-tests"          node --test scripts/check-pr-tests.test.mjs &
 run_check "ci-warnings"       node --test scripts/ci-warnings.test.mjs &
+run_check "gate-times"        node --test scripts/gate-times.test.mjs &
 # A job with no timeout holds its runner, and the run's result, for GitHub's six-hour default.
 run_check "workflow-timeouts" node scripts/check-workflow-timeouts.mjs &
 run_check "timeouts-check"    node --test scripts/check-workflow-timeouts.test.mjs &
@@ -169,11 +176,16 @@ fi
 
 wait
 
-for name in typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description perf-summary pr-tests ci-warnings workflow-timeouts timeouts-check qa-rows tests; do
+for name in typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description perf-summary pr-tests ci-warnings gate-times workflow-timeouts timeouts-check qa-rows tests; do
   [ -f "$tmpdir/$name.status" ] || continue
   status=$(cat "$tmpdir/$name.status")
+  if [ -f "$tmpdir/$name.ms" ]; then
+    ms=$(cat "$tmpdir/$name.ms")
+    waited=$(awk '{ n += $1 } END { print n + 0 }' "$tmpdir/$name.wait" 2>/dev/null || echo 0)
+    gate_record "$name" "$ms" "${waited:-0}" "$([ "$status" = "pass" ] && echo 0 || echo 1)"
+  fi
   if [ "$status" = "pass" ]; then
-    pass "$name"
+    pass "$name" "$(gate_seconds "$ms")"
   elif [ "$status" = "skip" ]; then
     pass "$name" "skipped, nothing it reads changed"
   else
@@ -205,6 +217,7 @@ else
 fi
 
 rm -rf "$tmpdir"
+gate_end "$overall"
 
 # Mentions `pnpm cleanup` when build artifacts haven't been swept in over 14 days. The marker is
 # written by scripts/cleanup-builds.sh into .git/, so it is per-checkout and survives `cargo clean`.

@@ -22,11 +22,14 @@ FLAKY="${KIT_FLAKY_OUT:-$OUT/flaky.txt}"
 : >"$FLAKY"
 failed=()
 
+. scripts/lib/gate-timer.sh
+gate_begin full-gate
+
 step() {  # <name> <command...>
   local name=$1
   shift
   printf '\n── %s\n' "$name"
-  "$@" || failed+=("$name")
+  gate_step "$name" "$@" || failed+=("$name")
 }
 
 # turbo replays every package that passed, so the rerun re-runs only what failed. Passing then
@@ -109,7 +112,9 @@ if [ -s "$FLAKY" ]; then
   sed 's/^/  /' "$FLAKY"
 fi
 if [ ${#failed[@]} -gt 0 ]; then
+  gate_end 1
   printf 'Failed: %s\n' "${failed[*]}"
   exit 1
 fi
+gate_end 0
 echo "Every suite passed."
