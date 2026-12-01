@@ -139,6 +139,10 @@ jobs:
         if: inputs.audits
         run: node scripts/check-js-audit.mjs
 
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   # A typo in an expression, a missing `needs`, a wrong input name or an unquoted shell variable
   # in a `run:` block otherwise surfaces only when the job runs, and a release job runs once a
   # tag. actionlint reads every workflow and passes each `run:` block to shellcheck, which the
@@ -164,6 +168,10 @@ jobs:
 
       - name: actionlint
         run: '"$RUNNER_TEMP/actionlint" -color'
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
 
   # The single unit-test pass: desktop + core with per-directory coverage
   # thresholds. Runs in parallel with `verify`.
@@ -222,6 +230,10 @@ jobs:
             packages/core/coverage/
           retention-days: 7
 
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   # The mobile editor driven in a real browser.
   #
   # Not a substitute for M0: typing latency, keyboard behaviour and selection
@@ -274,6 +286,10 @@ jobs:
           name: editor-e2e-report
           path: packages/editor-mobile/test-results/
           retention-days: 7
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
 
   e2e:
     name: E2E Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
@@ -331,6 +347,10 @@ jobs:
           name: blob-report-${{ matrix.shard }}
           path: apps/desktop/blob-report/
           retention-days: 7
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
 
   # Merge the per-shard blob reports into a single HTML report. Runs even when a
   # shard fails (so the report covers the failures) but never masks them — the
@@ -481,6 +501,11 @@ jobs:
               echo "::error::Swift bindings are stale. Run scripts/gen-swift-bindings.sh and commit the result."
               exit 1
             }
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   # The two binaries the real-writer lane runs: the e2e bridge, which is the desktop crate, and
   # the CLI that seeds the @large workspace, from the root one. Built once per run, in the lane's
   # own container so they link against its libraries, rather than once per shard. A run that
@@ -550,6 +575,10 @@ jobs:
           name: e2e-bin
           path: e2e-bin/
           retention-days: 1
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
 
   # Every test not tagged @mock-only, against the real Rust writer. Same
   # container as `e2e`, so the browser is the one the mock lane uses. Most of the
@@ -630,6 +659,10 @@ jobs:
           name: blob-report-bridge-${{ strategy.job-index }}
           path: apps/desktop/blob-report/
           retention-days: 7
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
 
   rust:
     name: Rust Check
@@ -720,6 +753,10 @@ jobs:
         if: inputs.audits
         run: cargo audit
 
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   # packages/core/src/generated mirrors pikos-db's wire structs and is committed, so
   # it drifts the moment a Rust field changes without a regeneration — with every
   # other gate still green, since both sides typecheck fine in isolation. Same
@@ -759,6 +796,10 @@ jobs:
             exit 1
           fi
 
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   # packages/recurrence-wasm/pkg is a committed build artifact, so it can drift
   # from the crate it was generated from with every other gate still green: the
   # Rust tests cover the crate, the JS tests cover the stale pkg. Rebuilding and
@@ -789,3 +830,7 @@ jobs:
             exit 1
           fi
           echo "✓ pkg matches the crate"
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure

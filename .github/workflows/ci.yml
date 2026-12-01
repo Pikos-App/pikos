@@ -121,6 +121,10 @@ jobs:
   validate:
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    # actions: write lets a failing job cancel the rest of the run (stop-run-on-failure).
+    permissions:
+      actions: write
+      contents: read
     uses: ./.github/workflows/_validate.yml
     with:
       audits: ${{ needs.changes.outputs.audits == 'true' }}
@@ -134,6 +138,9 @@ jobs:
   ios:
     needs: changes
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.ios == 'true'
+    permissions:
+      actions: write
+      contents: read
     uses: ./.github/workflows/_ios.yml
 
   # ── Build ──────────────────────────────────────────────────────────────────
@@ -142,6 +149,9 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    permissions:
+      actions: write
+      contents: read
     uses: ./.github/workflows/_build.yml
 
   # ── Mac bundle ─────────────────────────────────────────────────────────────
@@ -156,6 +166,9 @@ jobs:
     if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
     runs-on: macos-26
     timeout-minutes: 60
+    permissions:
+      actions: write
+      contents: read
     steps:
       - uses: actions/checkout@v5
 
@@ -195,6 +208,10 @@ jobs:
           [ -f "$app/Contents/Resources/Assets.car" ] || {
             echo "::error::$app has no Assets.car, so the macOS 26 icon wasn't compiled"; exit 1; }
           echo "✓ $(basename "$app") with its compiled icon"
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
 
   # ── Result ─────────────────────────────────────────────────────────────────
   # The one check main requires. A skipped reusable workflow reports under its caller's name
