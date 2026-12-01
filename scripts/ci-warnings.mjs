@@ -49,6 +49,14 @@ async function github(path) {
   return res;
 }
 
+/** The jobs whose logs are read: finished, not this one, and run. A skipped job, like the Mac
+ *  bundle on a pull request, has no log, and asking for it got a 404 that failed the check. */
+export function jobsToRead(jobs, self) {
+  return jobs.filter(
+    (j) => j.status === "completed" && j.conclusion !== "skipped" && j.name !== self
+  );
+}
+
 /** Each finished job of this run, other than this one, with its log. */
 async function runLogs() {
   const { GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: run, THIS_JOB: self } = process.env;
@@ -62,9 +70,8 @@ async function runLogs() {
     jobs.push(...batch);
     if (batch.length < 100) break;
   }
-  const finished = jobs.filter((j) => j.status === "completed" && j.name !== self);
   return Promise.all(
-    finished.map(async (j) => ({
+    jobsToRead(jobs, self).map(async (j) => ({
       name: j.name,
       log: await (await github(`/repos/${repo}/actions/jobs/${j.id}/logs`)).text(),
     }))
