@@ -63,7 +63,12 @@ function listTests(config) {
       ["test", "--config", config, "--list", "--reporter=json"],
       {
         cwd: desktop,
-        env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: out },
+        env: {
+          ...process.env,
+          // Playwright 1.58 registers its loader with module.register(), which Node 26 deprecates.
+          NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --disable-warning=DEP0205`.trim(),
+          PLAYWRIGHT_JSON_OUTPUT_NAME: out,
+        },
         stdio: ["ignore", "ignore", "inherit"],
       }
     );

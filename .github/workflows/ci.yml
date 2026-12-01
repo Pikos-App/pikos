@@ -213,6 +213,32 @@ jobs:
         if: failure()
         uses: ./.github/actions/stop-run-on-failure
 
+  # ── Warnings ───────────────────────────────────────────────────────────────
+  # Reads every finished job's log once the gates have passed, and fails on a warning the allowed
+  # list doesn't name, so the run's warnings stay at zero (scripts/ci-warnings.mjs).
+  warnings:
+    name: No new warnings
+    needs: [changes, validate, ios, build, mac-bundle]
+    if: needs.changes.outputs.code == 'true' && !cancelled() && !contains(needs.*.result, 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            scripts/ci-warnings.mjs
+            .github/ci-warnings-allowed.json
+          sparse-checkout-cone-mode: false
+
+      - name: Read the run's logs for warnings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          THIS_JOB: No new warnings
+        run: node scripts/ci-warnings.mjs
+
   # ── Result ─────────────────────────────────────────────────────────────────
   # The one check main requires. A skipped reusable workflow reports under its caller's name
   # alone, so requiring "validate / Verify" would wait forever on a docs-only PR; this job always
@@ -220,7 +246,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, validate, ios, build, mac-bundle]
+    needs: [changes, validate, ios, build, mac-bundle, warnings]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

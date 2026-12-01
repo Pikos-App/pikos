@@ -286,6 +286,8 @@ jobs:
           name: editor-e2e-report
           path: packages/editor-mobile/test-results/
           retention-days: 7
+          # Playwright writes test-results only when a test fails.
+          if-no-files-found: ignore
 
       - name: Stop the run on a failure
         if: failure()
