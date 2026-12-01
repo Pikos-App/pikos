@@ -196,7 +196,9 @@ appTest(
     await openCalendarMode(app);
     const calendar = calendarOf(app);
 
-    await gutterLabel(app, 16).scrollIntoViewIfNeeded();
+    // Centred on 3 PM so both hours the test uses, 2 PM and 4 PM, are on screen: scrolled only
+    // until 4 PM showed, 2 PM could sit under the all-day row, where the click made nothing.
+    await gutterLabel(app, 15).evaluate((el) => el.scrollIntoView({ block: "center" }));
     await app.mouse.click(
       await centerX(allDayCells(app).last()),
       (await hourLineY(app, 14)) + INTO_THE_HOUR
