@@ -161,9 +161,31 @@ jobs:
   # icon or bundle step was first seen on a release tag, the one build that bundled. On pushes
   # and the schedule only, not on every pull request: it is the second macOS runner, and the
   # push that merges a pull request runs it.
+  # The bundle reports an icon failure only as "failed to run actool". This compiles the icon the
+  # way tauri does and prints actool's own reason, in about a minute with no build, so it runs on
+  # pull requests too and the bundle waits on it.
+  mac-icon:
+    name: Mac icon
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-26
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Compile the app icon
+        run: bash scripts/compile-mac-icon.sh
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   mac-bundle:
     name: Mac bundle (unsigned)
-    needs: changes
+    needs: [changes, mac-icon]
     if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
     runs-on: macos-26
     timeout-minutes: 60
@@ -219,7 +241,7 @@ jobs:
   # list doesn't name, so the run's warnings stay at zero (scripts/ci-warnings.mjs).
   warnings:
     name: No new warnings
-    needs: [changes, validate, ios, build, mac-bundle]
+    needs: [changes, validate, ios, build, mac-icon, mac-bundle]
     if: needs.changes.outputs.code == 'true' && !cancelled() && !contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -247,7 +269,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, validate, ios, build, mac-bundle, warnings]
+    needs: [changes, validate, ios, build, mac-icon, mac-bundle, warnings]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
