@@ -1,6 +1,7 @@
 import { DndContext } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { PageSummary } from "@pikos/core";
+import { pinViewerZone } from "@pikos/core/test/pinViewerZone";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -393,6 +394,8 @@ describe("PageListItem menu", () => {
 // wall-clock put a London 5pm meeting as still to come at 9am here. Vitest pins TZ=UTC, so these
 // offsets are relative to UTC.
 describe("PageListItem — a synced event shows the viewer's time", () => {
+  pinViewerZone("UTC");
+
   afterEach(() => {
     cleanup();
     vi.useRealTimers();

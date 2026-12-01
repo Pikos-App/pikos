@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { pinViewerZone } from "../test/pinViewerZone";
 import type { PageSummary } from "../types";
 import {
   belongsToView,
@@ -399,8 +400,10 @@ describe("belongsToView — past synced events", () => {
 });
 
 // A synced event's stored wall-clock is the source calendar's, so reading it directly files a
-// Tokyo morning under tomorrow. Vitest pins TZ=UTC, so offsets are relative to UTC.
+// Tokyo morning under tomorrow. The offsets below are for a viewer in UTC.
 describe("viewer-zone bucketing", () => {
+  pinViewerZone("UTC");
+
   // 21:00 the previous day in UTC.
   const tokyoMorning = makePage({
     detachIsReversible: false,

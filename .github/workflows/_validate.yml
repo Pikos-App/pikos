@@ -234,6 +234,37 @@ jobs:
         if: failure()
         uses: ./.github/actions/stop-run-on-failure
 
+  # The same unit suites again in UTC+14, the zone furthest ahead of UTC. A week boundary or a
+  # day cutoff worked out in UTC, rather than the person's zone, passes in a UTC run and puts a
+  # page on the wrong day for anyone east of it. No turbo cache: the zone is part of every
+  # result, and this pass is cheap enough to run whole.
+  unit-utc14:
+    name: Unit tests (UTC+14)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Unit tests (desktop + core) in Pacific/Kiritimati
+        env:
+          PIKOS_TEST_TZ: Pacific/Kiritimati
+        run: pnpm exec turbo test --filter=@pikos/desktop --filter=@pikos/core
+
+      - name: Stop the run on a failure
+        if: failure()
+        uses: ./.github/actions/stop-run-on-failure
+
   # The mobile editor driven in a real browser.
   #
   # Not a substitute for M0: typing latency, keyboard behaviour and selection

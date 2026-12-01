@@ -54,6 +54,8 @@
       // `^test` as well keeps the suites from all starting at once. Together with typecheck and
       // lint, that much at once slowed core's tests six times over and timed one out.
       "dependsOn": ["^transit", "^test"],
+      // The zone the suites run in, so a UTC+14 pass is never replayed from a UTC one.
+      "env": ["PIKOS_TEST_TZ"],
       "outputs": ["coverage/**"],
       "inputs": [
         "$TURBO_DEFAULT$",

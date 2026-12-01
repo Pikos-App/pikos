@@ -329,8 +329,8 @@ describe("synced recurring completion routing", () => {
     const { hook, pageId } = await setupRecurringPage();
     const storage = hook.result.current.workspace.storage as MockStorageAdapter;
     await act(async () => {
-      // Tokyo, not London: the runner is pinned to UTC, so a January London source converts to itself
-      // and an unconverted wall-clock would read as correct.
+      // Tokyo, not London: on a UTC runner a January London source converts to itself, and an
+      // unconverted wall-clock would read as correct.
       storage.markPageSynced(pageId, { state: "active", timezone: "Asia/Tokyo" });
       await hook.result.current.workspace.reload();
     });
@@ -347,7 +347,7 @@ describe("synced recurring completion routing", () => {
     expect(completeSpy.mock.calls[0]?.[0]).toMatchObject({
       occurrenceDate: "2099-01-05",
       pageId,
-      scheduledStart: "2099-01-05T00:00:00",
+      scheduledStart: formatLocalISO(resolveSyncedInstant("2099-01-05T09:00:00", "Asia/Tokyo")),
     });
   });
 });

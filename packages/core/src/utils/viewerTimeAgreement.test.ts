@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { makePage } from "../calendar/calendar.testHelpers";
 import { buildDayBlocks } from "../calendar/calendarLayout";
 import { syncedScheduleLabel } from "../format/syncedScheduleLabel";
+import { pinViewerZone } from "../test/pinViewerZone";
 import { viewerStart } from "./syncedTime";
 
 const DAY = new Date("2026-03-15T00:00:00Z");
@@ -37,6 +38,8 @@ function gridHour(page: typeof native): number {
 }
 
 describe("the three conversion paths agree", () => {
+  pinViewerZone("UTC");
+
   it("floats a native page on every surface, though it carries a source zone", () => {
     expect(viewerStart(native)).toBe(SOURCE_WALL_CLOCK);
     expect(gridHour(native)).toBe(15);

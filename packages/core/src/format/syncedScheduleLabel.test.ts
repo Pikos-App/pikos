@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { pinViewerZone } from "../test/pinViewerZone";
 import type { PageSummary } from "../types";
 import { syncedScheduleLabel } from "./syncedScheduleLabel";
 
@@ -33,16 +34,20 @@ describe("syncedScheduleLabel", () => {
     expect(label).toBe("Mar 15, 2099 – Mar 17, 2099");
   });
 
-  it("resolves a timed synced event into the viewer's zone", () => {
-    // TZ is UTC, so 09:00 Europe/Berlin (UTC+1 before the DST switch) reads as 08:00 local.
-    const label = syncedScheduleLabel(
-      makePage({
-        scheduledEnd: "2099-03-15T10:00:00",
-        scheduledStart: "2099-03-15T09:00:00",
-        timezone: "Europe/Berlin",
-      })
-    );
-    expect(label).toBe("Mar 15 8:00am · 1h");
+  describe("for a viewer in UTC", () => {
+    pinViewerZone("UTC");
+
+    it("resolves a timed synced event into the viewer's zone", () => {
+      // 09:00 Europe/Berlin, UTC+1 before the DST switch, reads as 08:00 in UTC.
+      const label = syncedScheduleLabel(
+        makePage({
+          scheduledEnd: "2099-03-15T10:00:00",
+          scheduledStart: "2099-03-15T09:00:00",
+          timezone: "Europe/Berlin",
+        })
+      );
+      expect(label).toBe("Mar 15 8:00am · 1h");
+    });
   });
 
   it("falls back to the stored wall clock when no timezone is recorded", () => {
