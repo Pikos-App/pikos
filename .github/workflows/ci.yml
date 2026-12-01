@@ -122,9 +122,7 @@ jobs:
   validate:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    # actions: write lets a failing job cancel the rest of the run (stop-run-on-failure).
     permissions:
-      actions: write
       contents: read
     uses: ./.github/workflows/_validate.yml
     with:
@@ -140,7 +138,6 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.ios == 'true'
     permissions:
-      actions: write
       contents: read
     uses: ./.github/workflows/_ios.yml
 
@@ -151,7 +148,6 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     permissions:
-      actions: write
       contents: read
     uses: ./.github/workflows/_build.yml
 
@@ -171,17 +167,12 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 10
     permissions:
-      actions: write
       contents: read
     steps:
       - uses: actions/checkout@v5
 
       - name: Compile the app icon
         run: bash scripts/compile-mac-icon.sh
-
-      - name: Stop the run on a failure
-        if: failure()
-        uses: ./.github/actions/stop-run-on-failure
 
   mac-bundle:
     name: Mac bundle (unsigned)
@@ -190,7 +181,6 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     permissions:
-      actions: write
       contents: read
     steps:
       - uses: actions/checkout@v5
@@ -232,10 +222,6 @@ jobs:
             echo "::error::$app has no Assets.car, so the macOS 26 icon wasn't compiled"; exit 1; }
           echo "✓ $(basename "$app") with its compiled icon"
 
-      - name: Stop the run on a failure
-        if: failure()
-        uses: ./.github/actions/stop-run-on-failure
-
   # ── Warnings ───────────────────────────────────────────────────────────────
   # Reads every finished job's log once the gates have passed, and fails on a warning the allowed
   # list doesn't name, so the run's warnings stay at zero (scripts/ci-warnings.mjs).
@@ -275,18 +261,6 @@ jobs:
     permissions:
       actions: read
     steps:
-      # The job that failed and stopped the run is marked cancelled along with the jobs it cut
-      # short, so on its own the checks list hides which one it was.
-      - name: Name the job that stopped the run
-        if: contains(needs.*.result, 'cancelled')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh run view "$GITHUB_RUN_ID" --json jobs --jq '.jobs[]
-            | select(any(.steps[]?; .name == "Stop the run on a failure" and .conclusion == "success"))
-            | "::error title=Stopped the run::\(.name) failed, so the jobs after it were cancelled"'
-
       - name: Every gate passed or was skipped
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
