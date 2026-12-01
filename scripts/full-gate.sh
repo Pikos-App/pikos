@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # Every suite, the slow ones too: the unit suite, the whole Rust workspace, both e2e lanes, and
-# the iPhone's package tests and UI flows. kit's runner runs this once a day before its first task
-# (`adr 243`), since held work reaches no CI until it is pushed. Run it by hand before a release,
-# or whenever you want the whole picture.
+# the iPhone's package tests and UI flows. Run it by hand before a release, or whenever you want
+# the whole picture of work held on a branch, which reaches no CI until it is pushed. kit's runner
+# no longer runs it before a run's first task: a start waited most of an hour on it.
 #
 #   scripts/full-gate.sh
 #
-# A test that fails and then passes on a retry doesn't fail the run: one that does would block
-# every task for a fault none of them caused. Each is written to $KIT_FLAKY_OUT, one per line,
-# where kit files it as a backlog item; without kit, the names are printed at the end. A test that
-# fails twice fails the run.
+# A test that fails and then passes on a retry doesn't fail the run. Each is written to
+# $KIT_FLAKY_OUT, one per line, where kit files it as a backlog item; without kit, the names are
+# printed at the end. A test that fails twice fails the run.
 
 set -uo pipefail
 
