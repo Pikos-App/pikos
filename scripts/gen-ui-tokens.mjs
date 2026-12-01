@@ -66,7 +66,13 @@ const read = (rel) => {
 const targets = [
   {
     next: (current) =>
-      splice(current, "apps/desktop/src/app.css", TOKEN_CSS_START, TOKEN_CSS_END, renderTokenCssBlock()),
+      splice(
+        current,
+        "apps/desktop/src/app.css",
+        TOKEN_CSS_START,
+        TOKEN_CSS_END,
+        renderTokenCssBlock()
+      ),
     rel: "apps/desktop/src/app.css",
   },
   {
