@@ -126,10 +126,18 @@ describe("PageBlock — past and short blocks", () => {
     );
 
     const title = screen.getByText("Standup");
-    const time = screen.getByText(/9–9:15/);
+    const start = screen.getByText("9");
+    const rest = screen.getByText(/^–9:15/);
+    const line = title.parentElement!;
 
-    expect(time.parentElement).toBe(title.parentElement);
-    expect(title.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect([start.parentElement, rest.parentElement]).toEqual([line, line]);
+    expect(title.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(start.compareDocumentPosition(rest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // What doesn't fit wraps onto a clipped second line: the end time first, then the start, so a
+    // narrow block keeps its title.
+    expect(line.className).toMatch(/\bflex-wrap\b/);
+    expect(line.className).toMatch(/\boverflow-hidden\b/);
+    expect(line.className).toMatch(/h-\[1lh\]/);
   });
 });
 

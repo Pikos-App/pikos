@@ -273,6 +273,21 @@ export function PageBlock({
   const repeatGlyph = showsCheckbox ? null : (
     <Repeat2 aria-label="Recurring" className={cn("h-3 w-3 shrink-0", BLOCK_TIME_TEXT_CLASS)} />
   );
+  const timeRow = (
+    <div className="mt-[calc(0.125rem*var(--calendar-zoom,1))] flex w-full min-w-0 items-center gap-1">
+      <p
+        className={cn("type-ui-sm min-w-0 truncate text-left", BLOCK_TIME_TEXT_CLASS)}
+        data-block-time
+      >
+        {timeLabel}
+      </p>
+      {repeatGlyph}
+    </div>
+  );
+  // "9:30–9:45 AM" as "9:30" and "–9:45 AM", so a narrow one-line block can drop the end first.
+  const dashAt = timeLabel.indexOf("–");
+  const timeStart = dashAt === -1 ? timeLabel : timeLabel.slice(0, dashAt);
+  const timeRest = dashAt === -1 ? "" : timeLabel.slice(dashAt);
   const titleClass = cn(
     "type-body-sm min-w-0",
     BLOCK_TITLE_WEIGHT_CLASS,
@@ -324,11 +339,27 @@ export function PageBlock({
             >
               {showLabel && checkbox}
               {showTitle && (
-                <span className={cn(titleClass, "truncate")}>{page.title || "Untitled"}</span>
-              )}
-              {showOneLineTime && (
-                <span className={cn("type-ui-sm shrink-0", BLOCK_TIME_TEXT_CLASS)}>
-                  {timeLabel}
+                // One line that wraps what doesn't fit onto a second, clipped line: the end time
+                // goes first, then the start, and the title keeps the row before it truncates.
+                <span
+                  className="type-body-sm flex h-[1lh] min-w-0 flex-1 flex-wrap items-baseline overflow-hidden leading-tight"
+                  data-block-line
+                >
+                  <span className={cn(titleClass, "mr-1 max-w-full truncate")}>
+                    {page.title || "Untitled"}
+                  </span>
+                  {showOneLineTime && (
+                    <>
+                      <span className={cn("type-ui-sm whitespace-nowrap", BLOCK_TIME_TEXT_CLASS)}>
+                        {timeStart}
+                      </span>
+                      {timeRest && (
+                        <span className={cn("type-ui-sm whitespace-nowrap", BLOCK_TIME_TEXT_CLASS)}>
+                          {timeRest}
+                        </span>
+                      )}
+                    </>
+                  )}
                 </span>
               )}
               {showTitle && repeatGlyph}
@@ -361,37 +392,42 @@ export function PageBlock({
               onPointerDown={handleBlockPointerDown}
               style={sharedStyle}
             >
-              {showLabel && (
+              {showLabel ? (
+                // The checkbox takes a column of its own, so the time starts under the title's
+                // first letter rather than under the checkbox.
                 <div className="flex w-full min-w-0 items-start gap-1">
                   {checkbox}
-                  {hasRoomForTitle && (
-                    <p
-                      className={cn(
-                        titleClass,
-                        "text-left leading-tight",
-                        // `break-words`: the clamp only ellipsizes where it clamps, so a single word wider
-                        // than the column was sliced at the edge. `hyphens-auto` makes that break read as one.
-                        useTwoLineTitle ? "line-clamp-2 break-words hyphens-auto" : "truncate"
+                  <div className="flex min-w-0 flex-1 flex-col items-start">
+                    <div className="flex w-full min-w-0 items-start gap-1">
+                      {hasRoomForTitle && (
+                        <p
+                          className={cn(
+                            titleClass,
+                            "text-left leading-tight",
+                            // `break-words`: the clamp only ellipsizes where it clamps, so a single word wider
+                            // than the column was sliced at the edge. `hyphens-auto` makes that break read as one.
+                            useTwoLineTitle ? "line-clamp-2 break-words hyphens-auto" : "truncate"
+                          )}
+                          data-block-title
+                        >
+                          {page.title || "Untitled"}
+                        </p>
                       )}
-                    >
-                      {page.title || "Untitled"}
-                    </p>
-                  )}
-                  {hasRoomForTitle && !showTimeLabel && repeatGlyph}
-                  {/* Stays in flow so a long title reserves space and never runs under it. mt-1 plus the
-                    row's py-0.5 is 6px, matching the px-1.5 right inset. */}
-                  {hasRoomForTitle && (
-                    <SyncSourceIcon className="mt-1 ml-auto h-3 w-3" syncState={page.syncState} />
-                  )}
+                      {hasRoomForTitle && !showTimeLabel && repeatGlyph}
+                      {/* Stays in flow so a long title reserves space and never runs under it. mt-1 plus the
+                        row's py-0.5 is 6px, matching the px-1.5 right inset. */}
+                      {hasRoomForTitle && (
+                        <SyncSourceIcon
+                          className="mt-1 ml-auto h-3 w-3"
+                          syncState={page.syncState}
+                        />
+                      )}
+                    </div>
+                    {showTimeLabel && timeRow}
+                  </div>
                 </div>
-              )}
-              {showTimeLabel && (
-                <div className="mt-[calc(0.125rem*var(--calendar-zoom,1))] flex w-full min-w-0 items-center gap-1">
-                  <p className={cn("type-ui-sm min-w-0 truncate text-left", BLOCK_TIME_TEXT_CLASS)}>
-                    {timeLabel}
-                  </p>
-                  {repeatGlyph}
-                </div>
+              ) : (
+                showTimeLabel && timeRow
               )}
               {resizeHandle}
             </button>
