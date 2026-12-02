@@ -14,6 +14,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 import type { SettingsSection } from "@/shared/context/UIContext";
+import {
+  TITLE_BAR_ROW,
+  useWindowButtonsOverlay,
+  WINDOW_BUTTONS_INSET,
+} from "@/shared/hooks/useWindowButtonsOverlay";
 
 const NAV_ITEMS: { id: SettingsSection; label: string; icon: React.ElementType }[] = [
   { icon: Settings, id: "general", label: "General" },
@@ -35,10 +40,26 @@ interface SettingsNavProps {
 }
 
 export function SettingsNav({ active, isLocked, onClose, onNavigate }: SettingsNavProps) {
+  // Settings covers the whole window, so on the Mac its header row is the title bar: it drags
+  // the window and clears the window buttons, as the leftmost pane's header does.
+  const windowButtonsOverlay = useWindowButtonsOverlay();
+
   return (
     <div className="flex h-full w-settings-nav shrink-0 flex-col border-r border-border bg-background">
-      <div className="flex min-h-11 items-center justify-between border-b border-border px-ui-lg">
-        <span className="type-ui-sm tracking-wide text-subtle uppercase">Settings</span>
+      <div
+        className={cn(
+          TITLE_BAR_ROW,
+          "flex shrink-0 items-center justify-between border-b border-border px-ui-lg",
+          windowButtonsOverlay && WINDOW_BUTTONS_INSET
+        )}
+        data-tauri-drag-region={windowButtonsOverlay || undefined}
+      >
+        <span
+          className="type-ui-sm tracking-wide text-subtle uppercase"
+          data-tauri-drag-region={windowButtonsOverlay || undefined}
+        >
+          Settings
+        </span>
         <Tooltip>
           <TooltipTrigger asChild>
             <button

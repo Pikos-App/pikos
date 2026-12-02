@@ -5,7 +5,16 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { SettingsNav } from "./SettingsNav";
 
-afterEach(cleanup);
+const overlay = vi.hoisted(() => ({ on: false }));
+vi.mock("@/shared/hooks/useWindowButtonsOverlay", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useWindowButtonsOverlay: () => overlay.on,
+}));
+
+afterEach(() => {
+  cleanup();
+  overlay.on = false;
+});
 
 function renderNav(isLocked: boolean) {
   const onNavigate = vi.fn();
@@ -32,6 +41,23 @@ describe("SettingsNav", () => {
     expect(screen.getByRole("button", { name: "General" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Your data" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Close settings" })).toBeEnabled();
+  });
+
+  it("on the Mac, its header is the title bar: it drags the window and clears the window buttons", () => {
+    overlay.on = true;
+    renderNav(false);
+
+    const header = screen.getByText("Settings").parentElement!;
+    expect(header).toHaveAttribute("data-tauri-drag-region");
+    expect(header.className).toContain("pl-[80px]");
+  });
+
+  it("elsewhere, its header neither drags the window nor leaves room for window buttons", () => {
+    renderNav(false);
+
+    const header = screen.getByText("Settings").parentElement!;
+    expect(header).not.toHaveAttribute("data-tauri-drag-region");
+    expect(header.className).not.toContain("pl-[80px]");
   });
 
   // qa: CLOUD-124:2

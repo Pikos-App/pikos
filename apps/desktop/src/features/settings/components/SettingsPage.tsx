@@ -3,11 +3,14 @@ import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 
 import { CSVColumnMappingPage, ImportPreviewModal, useImport } from "@/features/import";
+import { cn } from "@/lib/utils";
+import { IS_MACOS } from "@/shared/constants/platform";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { useImportBatch } from "@/shared/context/ImportContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { useIsFullscreen } from "@/shared/hooks/useIsFullscreen";
+import { TITLE_BAR_ROW, useWindowButtonsOverlay } from "@/shared/hooks/useWindowButtonsOverlay";
 import { createLogger } from "@/shared/logger";
 
 import { CalendarSyncSettings } from "./CalendarSyncSettings";
@@ -48,6 +51,7 @@ export function SettingsPage() {
     await undoLastImport();
   }
   const isFullscreen = useIsFullscreen();
+  const windowButtonsOverlay = useWindowButtonsOverlay();
   const [usageStats, setUsageStats] = useState<UsageStatsData | null>(null);
   const {
     applyCSVMapping,
@@ -100,7 +104,8 @@ export function SettingsPage() {
       className="fixed inset-x-0 bottom-0 z-50 flex bg-background text-foreground"
       data-modal-surface
       role="region"
-      style={{ top: isFullscreen ? 0 : 30 }}
+      // Below Windows' and Linux's 30px title bar; the Mac has none, its panes' headers are it.
+      style={{ top: isFullscreen || IS_MACOS ? 0 : 30 }}
     >
       <SettingsNav
         active={section}
@@ -109,70 +114,77 @@ export function SettingsPage() {
         onNavigate={setSettingsSection}
       />
 
-      {showingMapping ? (
-        <CSVColumnMappingPage
-          headers={importState.headers}
-          initialConfig={importState.initialConfig}
-          onCancel={reset}
-          onConfirm={applyCSVMapping}
-          rows={importState.rows}
-        />
-      ) : showingPreview ? (
-        <ImportPreviewModal
-          onCancel={reset}
-          onConfirm={(skipCompleted) => {
-            const plan = skipCompleted
-              ? {
-                  ...importState.plan,
-                  pages: importState.plan.pages.filter(isOpen),
-                }
-              : importState.plan;
-            void executeImport(plan).then((shortfall) => {
-              const staysToListShortfall =
-                shortfall === null ||
-                shortfall.missingImages.length > 0 ||
-                shortfall.unlinkedLinks > 0;
-              if (staysToListShortfall) return;
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* On the Mac this row is the title bar over the content: it drags the window, and the
+            content starts below it as the nav's list starts below its header. */}
+        {windowButtonsOverlay && (
+          <div aria-hidden className={cn(TITLE_BAR_ROW, "shrink-0")} data-tauri-drag-region />
+        )}
+        {showingMapping ? (
+          <CSVColumnMappingPage
+            headers={importState.headers}
+            initialConfig={importState.initialConfig}
+            onCancel={reset}
+            onConfirm={applyCSVMapping}
+            rows={importState.rows}
+          />
+        ) : showingPreview ? (
+          <ImportPreviewModal
+            onCancel={reset}
+            onConfirm={(skipCompleted) => {
+              const plan = skipCompleted
+                ? {
+                    ...importState.plan,
+                    pages: importState.plan.pages.filter(isOpen),
+                  }
+                : importState.plan;
+              void executeImport(plan).then((shortfall) => {
+                const staysToListShortfall =
+                  shortfall === null ||
+                  shortfall.missingImages.length > 0 ||
+                  shortfall.unlinkedLinks > 0;
+                if (staysToListShortfall) return;
 
-              reset();
-              setActiveViewId("inbox");
-              setSettingsOpen(false);
-            });
-          }}
-          plan={importState.plan}
-        />
-      ) : showingProgress ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Importing…</p>
-        </div>
-      ) : (
-        <div className="flex-1 overflow-y-auto p-8">
-          {section === "general" && <GeneralSettings />}
-          {section === "calendar" && <CalendarViewSettings />}
-          {section === "notifications" && <NotificationSettings />}
-          {section === "calendar-sync" && <CalendarSyncSettings />}
-          {__PIKOS_ICLOUD_SYNC__ && section === "icloud" && <ICloudSyncSettings />}
-          {section === "data" && (
-            <DataSettings
-              importState={importState}
-              lastImportResult={lastImportResult}
-              onClearImport={clearLastImport}
-              onUndoImport={handleUndoImport}
-              parseCSVFile={parseCSVFile}
-              parseMarkdownDir={parseMarkdownDir}
-              resetImport={reset}
-              usageStats={usageStats}
-            />
-          )}
-          {section === "shortcuts" && <ShortcutsSettings />}
-          {section === "developer" && DeveloperSettings && (
-            <Suspense>
-              <DeveloperSettings />
-            </Suspense>
-          )}
-        </div>
-      )}
+                reset();
+                setActiveViewId("inbox");
+                setSettingsOpen(false);
+              });
+            }}
+            plan={importState.plan}
+          />
+        ) : showingProgress ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">Importing…</p>
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto p-8">
+            {section === "general" && <GeneralSettings />}
+            {section === "calendar" && <CalendarViewSettings />}
+            {section === "notifications" && <NotificationSettings />}
+            {section === "calendar-sync" && <CalendarSyncSettings />}
+            {__PIKOS_ICLOUD_SYNC__ && section === "icloud" && <ICloudSyncSettings />}
+            {section === "data" && (
+              <DataSettings
+                importState={importState}
+                lastImportResult={lastImportResult}
+                onClearImport={clearLastImport}
+                onUndoImport={handleUndoImport}
+                parseCSVFile={parseCSVFile}
+                parseMarkdownDir={parseMarkdownDir}
+                resetImport={reset}
+                usageStats={usageStats}
+              />
+            )}
+            {section === "shortcuts" && <ShortcutsSettings />}
+            {section === "developer" && DeveloperSettings && (
+              <Suspense>
+                <DeveloperSettings />
+              </Suspense>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
