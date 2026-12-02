@@ -111,6 +111,8 @@ run_check "shortcut-conflicts" node scripts/check-shortcut-conflicts.mjs &
 # Pre-push tests only the crates a push reaches, and this is what keeps that selection honest
 # against the real crate graph. Reads Cargo manifests only, so it costs a fraction of a second.
 run_check "rust-slice"        node --test scripts/rust-affected.test.mjs &
+# Which commits a push sends, and whether they are docs and CI alone, decide what pre-push skips.
+run_check "push-range"        node --test scripts/push-range.test.mjs &
 # The repo's own lint rules: a rule that stops flagging passes every file it was meant to catch.
 # Every rule's test, by glob, so a new rule's test can't be left off this list.
 run_check "eslint-rules"      node --test scripts/eslint/*.test.mjs &
@@ -188,7 +190,23 @@ fi
 
 wait
 
-for name in typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description perf-summary pr-tests ci-warnings gate-times cli-formula workflow-timeouts timeouts-check driver-release driver-check qa-rows tests; do
+checks="typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice push-range eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description perf-summary pr-tests ci-warnings gate-times cli-formula workflow-timeouts timeouts-check driver-release driver-check qa-rows tests"
+
+# A check missing from the list above ran, but its result would never be read: it passes whatever
+# it found. So one that isn't listed fails, by name.
+for f in "$tmpdir"/*.status; do
+  name=$(basename "$f" .status)
+  case " $checks " in
+    *" $name "*) ;;
+    *)
+      fail "$name"
+      errors+="$(printf "\n── %s ──\n%s\n" "$name" "ran, but verify.sh's list of checks doesn't name it, so its result was never read. Add it to \$checks.")"
+      overall=1
+      ;;
+  esac
+done
+
+for name in $checks; do
   [ -f "$tmpdir/$name.status" ] || continue
   status=$(cat "$tmpdir/$name.status")
   if [ -f "$tmpdir/$name.ms" ]; then
