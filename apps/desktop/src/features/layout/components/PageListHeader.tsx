@@ -99,7 +99,7 @@ export function PageListHeader({
         ) : (
           isTitleScrolledAway && (
             <span
-              className="type-ui min-w-0 truncate font-semibold text-foreground"
+              className="type-ui min-w-0 truncate font-semibold! text-foreground"
               data-tauri-drag-region={windowButtonsOverlay || undefined}
             >
               {viewName(activeViewId, folders)}

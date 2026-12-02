@@ -66,7 +66,7 @@ export function OverflowPill({ onOpen, pagesById, pill }: OverflowPillProps) {
                 }}
                 onMouseDown={(e) => e.stopPropagation()}
               >
-                <span className="type-body-sm min-w-0 truncate font-medium text-foreground">
+                <span className="type-body-sm min-w-0 truncate font-medium! text-foreground">
                   {p.title || "Untitled"}
                 </span>
                 <span className="type-ui-sm shrink-0 text-subtle">{time}</span>

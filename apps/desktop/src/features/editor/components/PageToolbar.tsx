@@ -25,7 +25,7 @@ export function PageBreadcrumb({ page }: { page: PageSummary }) {
 
   return (
     <span
-      className="type-ui flex min-w-0 items-center gap-1.5 px-1 font-normal text-text-secondary"
+      className="type-ui flex min-w-0 items-center gap-1.5 px-1 font-normal! text-text-secondary"
       data-testid="page-breadcrumb"
     >
       {folder && (

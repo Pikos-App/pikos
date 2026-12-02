@@ -38,6 +38,23 @@ function offScaleLines(source: string): string[] {
     .map((line) => line.trim());
 }
 
+/**
+ * String literals that pair a weighted `type-*` class with a plain weight utility. The type class
+ * is defined later in the stylesheet, so its weight wins and the utility silently does nothing;
+ * `font-medium!` is the form that applies.
+ */
+function overriddenWeights(source: string, weighted: Set<string>): string[] {
+  return [...source.matchAll(/"[^"\n]*"|`[^`]*`/g)]
+    .map(([literal]) => literal)
+    .filter((literal) => {
+      const names = literal.slice(1, -1).split(/\s+/);
+      return (
+        names.some((name) => weighted.has(name)) &&
+        names.some((name) => /^font-(?:normal|medium|semibold|bold)$/.test(name))
+      );
+    });
+}
+
 describe("every desktop font size is a step of the type scale", () => {
   it("finds each way of setting a size off the scale", () => {
     const source = [
@@ -73,6 +90,34 @@ describe("every desktop font size is a step of the type scale", () => {
       );
 
     expect(undefinedUses).toEqual([]);
+  });
+
+  it("sets no weight beside a type utility that the utility's own weight would override", () => {
+    const sample = [
+      `"type-body truncate font-medium"`,
+      `"type-body truncate font-medium!"`,
+      "`type-ui-sm ${x} font-semibold`",
+      `"type-mono font-semibold"`,
+    ].join("\n");
+    expect(overriddenWeights(sample, new Set(["type-body", "type-ui-sm"]))).toEqual([
+      `"type-body truncate font-medium"`,
+      "`type-ui-sm ${x} font-semibold`",
+    ]);
+
+    const weighted = new Set(
+      [
+        ...readFileSync(join(__dirname, "app.css"), "utf8").matchAll(
+          /^\s*\.(type-[\w-]+)\s*\{[^}]*font-weight/gm
+        ),
+      ].map((match) => match[1] ?? "")
+    );
+    const offenders = ROOTS.flatMap(sourceFiles)
+      .filter((path) => /\.tsx?$/.test(path))
+      .flatMap((path) =>
+        overriddenWeights(readFileSync(path, "utf8"), weighted).map((s) => `${path}: ${s}`)
+      );
+
+    expect(offenders).toEqual([]);
   });
 
   it("sets no size the scale doesn't name in a desktop or UI source file", () => {

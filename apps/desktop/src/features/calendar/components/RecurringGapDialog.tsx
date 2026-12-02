@@ -38,7 +38,7 @@ function ChoiceCard({ helper, onClick, title }: ChoiceCardProps) {
       type="button"
     >
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="type-body-sm font-medium text-foreground">{title}</span>
+        <span className="type-body-sm font-medium! text-foreground">{title}</span>
         <span className="type-ui-sm text-muted-foreground">{helper}</span>
       </span>
       <ChevronRight

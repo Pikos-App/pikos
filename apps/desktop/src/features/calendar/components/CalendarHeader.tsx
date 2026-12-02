@@ -60,10 +60,10 @@ export function CalendarHeader({
         className="flex min-w-0 flex-1 items-baseline gap-2 truncate pl-1"
         title={rangeLabel ? `${monthTitle}, ${rangeLabel}` : monthTitle}
       >
-        <span className="type-heading-sm font-semibold text-foreground">{monthTitle}</span>
+        <span className="type-heading-sm font-semibold! text-foreground">{monthTitle}</span>
         {rangeLabel && " "}
         {rangeLabel && (
-          <span className="type-heading-sm font-normal text-text-tertiary tabular-nums">
+          <span className="type-heading-sm font-normal! text-text-tertiary tabular-nums">
             {rangeLabel}
           </span>
         )}

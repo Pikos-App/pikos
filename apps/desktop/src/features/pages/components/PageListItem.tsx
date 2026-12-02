@@ -197,7 +197,7 @@ export function PageListItem({
                 <span
                   className={cn(
                     // eslint-disable-next-line pikos/no-bare-outline-none -- the title is edited in place here, where the caret shows focus
-                    "type-body block leading-none font-medium outline-none [transition:color_var(--transition-fast)]",
+                    "type-body block leading-none font-medium! outline-none [transition:color_var(--transition-fast)]",
                     isRenaming
                       ? "cursor-text overflow-hidden whitespace-nowrap caret-foreground"
                       : "truncate",
@@ -263,7 +263,7 @@ export function PageListItem({
                         aria-haspopup={canPickDate ? "dialog" : undefined}
                         aria-label={`Date: ${label}, ${title}`}
                         className={cn(
-                          "type-ui-sm shrink-0 tabular-nums",
+                          "shrink-0 text-sm leading-none font-medium tabular-nums",
                           canPickDate && "hover:opacity-80",
                           ROW_DATE_TONE_CLASS[tone]
                         )}

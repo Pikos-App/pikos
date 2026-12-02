@@ -45,7 +45,7 @@ export function DayHeaderRow({ days, onCreateDragStart, today }: DayHeaderRowPro
             </span>
             <span
               className={cn(
-                "type-body font-semibold tabular-nums",
+                "type-body font-semibold! tabular-nums",
                 isToday
                   ? "flex size-[calc(24px*var(--ui-text-scale,1))] items-center justify-center rounded-full bg-interactive-fill text-white"
                   : "text-foreground"
