@@ -108,8 +108,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Only what the runner image lacks: brew warns on a tool already there.
       - name: Install the build tools
-        run: brew install xcodegen xcbeautify
+        run: |
+          for tool in xcodegen xcbeautify; do
+            command -v "$tool" >/dev/null || brew install "$tool"
+          done
 
       - name: Build the editor bundle
         run: bash scripts/build-editor-bundle.sh

@@ -1099,14 +1099,24 @@ appTest(
         await expect(switcher).toHaveCount(0);
         await app.setViewportSize({ height: 720, width: 900 });
         await expect(switcher).toBeVisible();
-        const toggleBox = await app.getByRole("button", { name: "Collapse sidebar" }).boundingBox();
-        const switcherBox = await switcher.boundingBox();
-        if (!toggleBox || !switcherBox) throw new Error("no toggle or switcher on screen");
-        expect(toggleBox.x).toBeLessThan(switcherBox.x);
-        expect(toggleBox.y + toggleBox.height / 2).toBeCloseTo(
-          switcherBox.y + switcherBox.height / 2,
-          0
-        );
+        // Polled, since the switcher shows while the toggle is still where the wide layout put
+        // it: measured once, on a slow runner, the toggle read as after the switcher.
+        const toggle = app.getByRole("button", { name: "Collapse sidebar" });
+        await expect
+          .poll(
+            async () => {
+              const t = await toggle.boundingBox();
+              const s = await switcher.boundingBox();
+              if (!t || !s) return "toggle or switcher not on screen";
+              const before = t.x < s.x;
+              const sameRow = Math.abs(t.y + t.height / 2 - (s.y + s.height / 2)) < 0.5;
+              return before && sameRow
+                ? "toggle before the switcher, on its row"
+                : `toggle at ${t.x},${t.y}; switcher at ${s.x},${s.y}`;
+            },
+            { message: "the sidebar toggle sits before the switcher, centred on its row" }
+          )
+          .toBe("toggle before the switcher, on its row");
         await switcher.click();
         await app
           .getByRole("dialog")

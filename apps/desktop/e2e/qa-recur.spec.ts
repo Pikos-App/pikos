@@ -259,7 +259,10 @@ appTest(
     await expect(head).toHaveCount(1);
 
     await appTest.step("RECUR-05 the head dropped an hour earlier is a page there", async () => {
-      await head.scrollIntoViewIfNeeded();
+      // Centred, so the hour above it is on screen: scrolled only until 9 AM showed, as a run
+      // late in the day leaves it, the block sat under the all-day row and the drag dropped it
+      // there, an all-day page.
+      await head.evaluate((el) => el.scrollIntoView({ block: "center" }));
       const box = await head.boundingBox();
       if (!box) throw new Error("no head block to drag");
       const x = box.x + box.width / 2;
