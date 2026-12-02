@@ -93,6 +93,21 @@ jobs:
           key: ios-cargo-${{ hashFiles('Cargo.lock') }}
           restore-keys: ios-cargo-
 
+      # The count test's 20,000-page workspace, started now and collected just before that test, so
+      # the release build of the CLI (about three minutes) and the seeding (about one) overlap the
+      # package suites and the app's build instead of following them. Its own target directory, so
+      # neither it nor the framework build waits on the other's lock on `target/`.
+      - name: Start seeding the 20,000-page workspace
+        run: |
+          (
+            status=0
+            CARGO_TARGET_DIR="$RUNNER_TEMP/seed-target" cargo run --release --quiet -p pikos-cli -- \
+              --db "$RUNNER_TEMP/pikos-large.sqlite" \
+              stress seed --pages 20000 --large-pages 0 --shape mixed --json || status=$?
+            echo "$status" > "$RUNNER_TEMP/seed.status"
+          ) < /dev/null > "$RUNNER_TEMP/seed.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/seed.pid"
+
       # Only what the runner image lacks: brew warns on a tool already there,
       # and the no-new-warnings job fails the run on that warning.
       - name: Install the build tools
@@ -187,10 +202,16 @@ jobs:
           xcrun simctl list devices available | grep "$id"
           echo "SIM_ID=$id" >> "$GITHUB_ENV"
 
+      # A cold simulator takes minutes to come up. Booting it now lets that happen while the app
+      # builds, rather than inside the count test's step.
+      - name: Start booting the simulator
+        run: xcrun simctl boot "$SIM_ID" < /dev/null > "$RUNNER_TEMP/boot.log" 2>&1 &
+
+      # The UI tests are built here too, so the steps that run them only run them.
       - name: Build the app
         run: |
           set -o pipefail
-          xcodebuild build \
+          xcodebuild build-for-testing \
             -project apps/ios/Pikos/Pikos.xcodeproj \
             -scheme Pikos \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
@@ -198,22 +219,31 @@ jobs:
             | xcbeautify
 
       # On every push, unlike the flows below: the phone's half of the desktop's count gate, reads
-      # and rows rather than time. One simulator boot and one test, on the 20,000-page template the
-      # desktop's `@large` tests use.
-      - name: Build the 20,000-page workspace
+      # and rows rather than time. One test, on the 20,000-page template the desktop's `@large`
+      # tests use, seeded in the background since "Start seeding the 20,000-page workspace".
+      - name: Wait for the 20,000-page workspace
+        timeout-minutes: 15
         run: |
-          cargo run --release --quiet -p pikos-cli -- --db "$RUNNER_TEMP/pikos-large.sqlite" \
-            stress seed --pages 20000 --large-pages 0 --shape mixed --json
+          pid=$(cat "$RUNNER_TEMP/seed.pid")
+          while [ ! -f "$RUNNER_TEMP/seed.status" ] && kill -0 "$pid" 2>/dev/null; do sleep 2; done
+          cat "$RUNNER_TEMP/seed.log"
+          status=$(cat "$RUNNER_TEMP/seed.status" 2>/dev/null || echo "none")
+          if [ "$status" != 0 ]; then
+            echo "::error::Seeding the 20,000-page workspace failed (exit status: $status). Its output is above; rerun the seed command from 'Start seeding the 20,000-page workspace' locally to reproduce."
+            exit 1
+          fi
 
       - name: Read counts at 20,000 pages
         env:
           TEST_RUNNER_PIKOS_LARGE_TEMPLATE: ${{ runner.temp }}/pikos-large.sqlite
         run: |
           set -o pipefail
-          xcodebuild test \
+          cat "$RUNNER_TEMP/boot.log"
+          xcrun simctl bootstatus "$SIM_ID" -b
+          xcodebuild test-without-building \
             -project apps/ios/Pikos/Pikos.xcodeproj \
             -scheme Pikos \
-            -destination "platform=iOS Simulator,name=$SIMULATOR" \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
             -only-testing:PikosUITests/CountTests \
             CODE_SIGNING_ALLOWED=NO \
             | xcbeautify
@@ -222,7 +252,7 @@ jobs:
         if: inputs.run-ui-tests
         run: |
           set -o pipefail
-          xcodebuild test \
+          xcodebuild test-without-building \
             -project apps/ios/Pikos/Pikos.xcodeproj \
             -scheme Pikos \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
