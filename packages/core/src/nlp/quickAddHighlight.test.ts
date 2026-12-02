@@ -15,12 +15,21 @@ describe("quickAddHighlightTokens", () => {
     expect(
       read("Call the dentist tomorrow at 3pm !high #health ~Personal", "Call the dentist")
     ).toEqual([
-      ["tomorrow", "when"],
-      ["at", "when"],
-      ["3pm", "when"],
+      ["tomorrow at 3pm", "when"],
       ["!high", "priority"],
       ["#health", "tag"],
       ["~Personal", "folder"],
+    ]);
+  });
+
+  it("reads a run of date and time words as one phrase, and splits it where a title word sits", () => {
+    expect(read("Lunch tomorrow at noon with Sam", "Lunch with Sam")).toEqual([
+      ["tomorrow at noon", "when"],
+    ]);
+    expect(read("Gym tomorrow #fit at 6pm", "Gym")).toEqual([
+      ["tomorrow", "when"],
+      ["#fit", "tag"],
+      ["at 6pm", "when"],
     ]);
   });
 
@@ -55,9 +64,7 @@ describe("quickAddHighlightTokens", () => {
     const title = result.type === "finite" ? (result.inputs[0]?.title ?? "") : result.input.title;
 
     expect(read(line, title).map(([word]) => word)).toEqual([
-      "tomorrow",
-      "at",
-      "3pm",
+      "tomorrow at 3pm",
       "!high",
       "#health",
     ]);

@@ -414,6 +414,7 @@ appTest(
           expect(runOf(word)?.fill, word).toBeDefined();
           expect(runOf(word)?.fill, word).not.toBe(noFill);
         }
+        expect(runOf("tomorrow")?.text, "the date and time are one pill").toBe("tomorrow 3pm");
         for (const word of ["//", "forms"]) {
           expect(runOf(word)?.colour, word).not.toBe(plain);
         }
