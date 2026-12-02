@@ -612,3 +612,66 @@ appTest.describe("with pages read ahead on hover", () => {
     }
   );
 });
+
+// WebKit visits every render layer on the page each frame, on screen or not, so one per list item
+// made each keystroke on a long page pay for thousands of them (editor.css, Lists). A position
+// other than static, a transform, or opacity below 1 is what gives a box a layer of its own.
+appTest(
+  "nothing in a list item or a struck run gets a render layer of its own",
+  async ({ app }) => {
+    await quickAdd(app, "list layers");
+    const body = await openEditorForPage(app, "list layers");
+
+    await app.keyboard.type("- a bullet");
+    await app.keyboard.press("Enter");
+    await app.keyboard.press("Enter");
+    await app.keyboard.type("[ ] an open task");
+    await app.keyboard.press("Enter");
+    await app.keyboard.press("Enter");
+    await app.keyboard.type("[x] a done task");
+    await app.keyboard.press("Enter");
+    await app.keyboard.press("Enter");
+    await app.keyboard.type("some ~~struck~~ words");
+
+    await expect(
+      body.getByRole("checkbox", { name: "Task item checkbox for an open task" })
+    ).toBeVisible();
+    await expect(
+      body.getByRole("checkbox", { name: "Task item checkbox for a done task" })
+    ).toBeChecked();
+    await expect(body.locator("s")).toHaveText("struck");
+
+    const layers = await body.evaluate((editor) => {
+      const found: string[] = [];
+      const ownsLayer = (style: CSSStyleDeclaration) =>
+        style.position !== "static" ||
+        style.transform !== "none" ||
+        style.translate !== "none" ||
+        Number.parseFloat(style.opacity) < 1;
+      const boxes = editor.querySelectorAll("li, li *, s");
+      for (const element of boxes) {
+        const style = getComputedStyle(element);
+        if (style.display === "none") continue;
+        const name = `${element.tagName.toLowerCase()} in "${element.closest("li, p")?.textContent}"`;
+        if (ownsLayer(style)) found.push(name);
+        for (const pseudo of ["::before", "::after"]) {
+          const pseudoStyle = getComputedStyle(element, pseudo);
+          if (
+            pseudoStyle.content !== "none" &&
+            pseudoStyle.content !== "normal" &&
+            ownsLayer(pseudoStyle)
+          ) {
+            found.push(`${name}${pseudo}`);
+          }
+        }
+      }
+      return { checked: boxes.length, found };
+    });
+    expect(layers.checked).toBeGreaterThan(5);
+    expect(layers.found).toEqual([]);
+
+    // The tick is the checked box's own background, no longer a positioned pseudo-element.
+    const doneBox = body.getByRole("checkbox", { name: "Task item checkbox for a done task" });
+    expect(await doneBox.evaluate((box) => getComputedStyle(box).backgroundImage)).toContain("svg");
+  }
+);

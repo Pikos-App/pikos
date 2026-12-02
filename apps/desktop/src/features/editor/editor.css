@@ -67,6 +67,12 @@
 
 /* ─── Lists ────────────────────────────────────────────────────────────────── */
 
+/* Nothing in a list item gets a render layer of its own: no position other than static, no
+   transform or translate, no opacity below 1. WebKit visits every layer on the page each frame,
+   on screen or not, so a page with thousands of items paid for all of them on every keystroke.
+   The bullet dot is a float and the checkbox is offset by its margins for that reason, and a test
+   in e2e/editor.spec.ts holds it. */
+
 .editor-content ul {
   list-style-type: disc;
   padding-left: 24px;
@@ -81,16 +87,15 @@
 
 .editor-content ul:not([data-type="taskList"]) > li {
   list-style: none;
-  position: relative;
 }
 
+/* A float whose margin box is zero wide: it sits 16px left of the text and moves nothing. */
 .editor-content ul:not([data-type="taskList"]) > li::before {
   content: "";
-  position: absolute;
-  left: -16px;
-  top: 0.65em;
+  float: left;
   width: 5px;
   height: 5px;
+  margin: 0.65em 11px 0 -16px;
   border-radius: 50%;
   background: var(--text-tertiary);
 }
@@ -130,17 +135,23 @@
 
 .editor-content ul[data-type="taskList"] li > label {
   flex-shrink: 0;
-  /* Optical alignment: nudge the checkbox down to sit on the text baseline */
-  translate: 0 0.15em;
   line-height: 1;
 }
 
-/* Hide native checkbox — render a custom one via appearance:none */
+/* TipTap puts the checkbox's name in an absolutely positioned, visually hidden span. The input's
+   aria-label already carries the same name, and each span cost a render layer, so it goes. */
+.editor-content ul[data-type="taskList"] li > label > span {
+  display: none;
+}
+
+/* Hide native checkbox — render a custom one via appearance:none. The margins nudge it 0.15em
+   down onto the text baseline without moving the label's own baseline. */
 .editor-content ul[data-type="taskList"] li > label input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
   width: 1em;
   height: 1em;
+  margin: 0.15em 0 -0.15em;
   border: 1.5px solid var(--border-control);
   border-radius: var(--radius-sm);
   background: transparent;
@@ -149,7 +160,6 @@
   transition:
     background var(--transition-fast),
     border-color var(--transition-fast);
-  position: relative;
 }
 
 .editor-content ul[data-type="taskList"] li > label input[type="checkbox"]:hover {
@@ -161,18 +171,13 @@
   outline-offset: 1px;
 }
 
+/* The checkmark is a background image over the fill, so no pseudo-element needs positioning. */
 .editor-content ul[data-type="taskList"] li > label input[type="checkbox"]:checked {
-  background: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
+  background:
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 10 10' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2 5.5 L4.5 8 L8 3' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 0.714em no-repeat,
+    color-mix(in srgb, var(--muted-foreground) 40%, transparent);
   border-color: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
-}
-
-/* Checkmark drawn with a pseudo-element */
-.editor-content ul[data-type="taskList"] li > label input[type="checkbox"]:checked::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 10 10' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2 5.5 L4.5 8 L8 3' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    center / 0.714em no-repeat;
 }
 
 .editor-content ul[data-type="taskList"] li > div {
@@ -407,8 +412,9 @@
   font-weight: 600;
 }
 
+/* Faded by its colour, not opacity, which would give every struck run a render layer. */
 .editor-content s {
-  opacity: 0.6;
+  color: color-mix(in srgb, currentColor 60%, transparent);
 }
 
 /* ─── Placeholder ──────────────────────────────────────────────────────────── */
