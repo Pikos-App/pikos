@@ -563,8 +563,7 @@ async fn open_pool_inner(path: &str, checkpoints: Checkpoints) -> AppResult<Sqli
                 .at_step("rebuilding the bodies of pages seeded from a calendar")?;
         }
 
-        sqlx::query("INSERT INTO pages_fts(pages_fts) VALUES('rebuild')")
-            .execute(&pool)
+        crate::search::rebuild_index(&pool)
             .await
             .at_step("rebuilding the search index")?;
         sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -1110,8 +1109,8 @@ pub async fn wal_test_pool() -> TempWalDb {
     TempWalDb { pool, path }
 }
 
-/// Test fixture for inserting a minimal `pages` row, with no body; `content_text` drives FTS body
-/// matches.
+/// Test fixture for inserting a minimal `pages` row. A `content_text` becomes the body too, one
+/// paragraph a line, since search reads a body from its chunks.
 #[cfg(any(test, feature = "test-support"))]
 #[derive(Clone)]
 pub struct TestPage<'a> {
@@ -1165,6 +1164,9 @@ pub async fn insert_test_page(pool: &SqlitePool, p: TestPage<'_>) -> AppResult<(
     .bind(&now)
     .execute(pool)
     .await?;
+    if !p.content_text.is_empty() {
+        crate::page_chunks::write_body(pool, p.id, &build_tiptap_doc(p.content_text)).await?;
+    }
     Ok(())
 }
 

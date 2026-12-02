@@ -401,16 +401,33 @@ async fn the_index_drives_the_join_to_pages_without_statistics() {
         .execute(&pool)
         .await
         .ok();
-    let sql = format!(
-        "EXPLAIN QUERY PLAN SELECT COUNT(*) FROM {MATCHED_PAGES}
-         WHERE pages_fts MATCH 'word*' AND pages.deleted_at IS NULL AND pages.status = 'done'"
-    );
-    let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-    let first = &plan.first().unwrap().3;
-    assert!(first.starts_with("SCAN pages_fts"), "{plan:?}");
+    for (text, is_capped) in [("word", false), ("word", true), ("two words", true)] {
+        let query = Query::of(text, Terms::All).unwrap();
+        let sql = format!(
+            "EXPLAIN QUERY PLAN {}",
+            ranked_sql(&query, is_capped, false)
+        );
+        let plan: Vec<(i64, i64, i64, String)> = query
+            .bind(
+                sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str())),
+                Bounds::ALL,
+            )
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        let reads_pages: Vec<&str> = plan
+            .iter()
+            .map(|step| step.3.as_str())
+            .filter(|detail| detail.contains(" pages ") || detail.ends_with(" pages"))
+            .collect();
+        assert!(
+            !reads_pages.is_empty()
+                && reads_pages
+                    .iter()
+                    .all(|detail| detail.contains("INTEGER PRIMARY KEY (rowid=?)")),
+            "{text}: pages is read other than by the matches' rowids: {plan:?}"
+        );
+    }
 }
 
 /// The index updates only when an indexed column is written, so the trigger names them. A column
@@ -418,8 +435,9 @@ async fn the_index_drives_the_join_to_pages_without_statistics() {
 #[tokio::test]
 async fn the_index_update_trigger_names_every_indexed_column() {
     let pool = test_pool().await;
+    // `text` is a chunk's, kept by the chunks' own triggers.
     let mut indexed: Vec<String> =
-        sqlx::query_scalar("SELECT name FROM pragma_table_info('pages_fts')")
+        sqlx::query_scalar("SELECT name FROM pragma_table_info('pages_fts') WHERE name != 'text'")
             .fetch_all(&pool)
             .await
             .unwrap();
@@ -536,4 +554,211 @@ fn a_search_cursor_reads_back_what_it_wrote_and_nothing_else() {
     assert_eq!(SearchCursor::parse(&cursor.to_string()), Some(cursor));
     assert_eq!(SearchCursor::parse("41"), None);
     assert_eq!(SearchCursor::parse("x.6"), None);
+}
+
+/// A paragraph a chunk closes on: past the 16 KB a chunk closes at, under the 32 KB it splits at.
+fn chunk_paragraph(words: &str) -> serde_json::Value {
+    let filler = "lorem ".repeat(3_000);
+    serde_json::json!({
+        "type": "paragraph",
+        "content": [{ "type": "text", "text": format!("{words} {filler}") }]
+    })
+}
+
+/// Saves page `id`, titled `title`, with a body of a chunk per entry of `chunks`, each holding that
+/// entry's words. Fails unless the body really is that many chunks.
+async fn long_page(pool: &sqlx::SqlitePool, id: &str, title: &str, chunks: &[&str]) {
+    insert_test_page(pool, TestPage::new(id, title))
+        .await
+        .unwrap();
+    let blocks: Vec<serde_json::Value> =
+        chunks.iter().map(|words| chunk_paragraph(words)).collect();
+    let body = serde_json::json!({ "type": "doc", "content": blocks }).to_string();
+    crate::page_chunks::write_body(pool, id, &body)
+        .await
+        .unwrap();
+
+    let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM page_chunks WHERE page_id = ?")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        stored,
+        chunks.len() as i64,
+        "{id} is not a chunk per paragraph"
+    );
+}
+
+async fn found(pool: &sqlx::SqlitePool, query: &str) -> Vec<String> {
+    let ranked = search_pages_impl(pool, query.into(), None).await.unwrap();
+    let paged = search_page(pool, query, Terms::All, false, 20, None)
+        .await
+        .unwrap();
+    let capped = search_pages_scan(pool, query.into(), None, SearchScan::Newest(1))
+        .await
+        .unwrap();
+    let ids = |results: Vec<SearchResult>| {
+        let mut ids: Vec<String> = results.into_iter().map(|r| r.id).collect();
+        ids.sort();
+        ids
+    };
+    let ranked = ids(ranked.results);
+    assert_eq!(
+        ids(paged.results),
+        ranked,
+        "{query}: a page of results disagrees"
+    );
+    if !capped.completed_count_capped {
+        assert_eq!(
+            ids(capped.results),
+            ranked,
+            "{query}: the capped search disagrees"
+        );
+    }
+    ranked
+}
+
+/// A long page is stored a chunk at a time and indexed the same way, but it is still one page: a
+/// word in its first chunk and one in its last find it together.
+#[tokio::test]
+async fn a_page_matches_when_each_word_is_in_a_different_chunk() {
+    let pool = test_pool().await;
+    long_page(&pool, "long", "Field notes", &["alpha", "middle", "omega"]).await;
+    insert_test_page(
+        &pool,
+        TestPage {
+            content_text: "alpha and omega on one line",
+            ..TestPage::new("short", "Short")
+        },
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(found(&pool, "alpha omega").await, ["long", "short"]);
+    assert_eq!(found(&pool, "omega alpha").await, ["long", "short"]);
+    assert_eq!(found(&pool, "alpha middle omeg").await, ["long"]);
+}
+
+#[tokio::test]
+async fn a_page_missing_one_word_does_not_match() {
+    let pool = test_pool().await;
+    long_page(&pool, "long", "Field notes", &["alpha", "middle", "omega"]).await;
+
+    assert!(found(&pool, "alpha zebra").await.is_empty());
+    assert!(found(&pool, "alpha middle zeb").await.is_empty());
+    assert!(found(&pool, "zebra omega").await.is_empty());
+}
+
+/// The title, subtitle and tags are on the page as much as its body is, whether its body is one
+/// chunk or many.
+#[tokio::test]
+async fn title_and_tag_words_count_toward_the_match() {
+    let pool = test_pool().await;
+    insert_test_page(
+        &pool,
+        TestPage {
+            content_text: "tomatoes along the fence",
+            tags_json: r#"["allotment"]"#,
+            ..TestPage::new("short", "Garden plan")
+        },
+    )
+    .await
+    .unwrap();
+    long_page(
+        &pool,
+        "long",
+        "Kitchen renovation",
+        &["cabinets", "plumbing", "tiles"],
+    )
+    .await;
+    sqlx::query(r#"UPDATE pages SET tags = '["budget"]', subtitle = 'spring' WHERE id = 'long'"#)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(found(&pool, "garden tomatoes").await, ["short"]);
+    assert_eq!(found(&pool, "allotment fence").await, ["short"]);
+    assert_eq!(found(&pool, "kitchen tiles").await, ["long"]);
+    assert_eq!(found(&pool, "budget cabinets tiles").await, ["long"]);
+    assert_eq!(found(&pool, "spring plumb").await, ["long"]);
+    assert!(found(&pool, "garden tiles").await.is_empty());
+}
+
+/// The ranking guard: a long page's many mentions must not outrank a page titled with the query, as
+/// a sum over its chunks would let them.
+#[tokio::test]
+async fn a_page_titled_with_the_query_outranks_a_long_page_mentioning_it_often() {
+    let pool = test_pool().await;
+    insert_test_page(
+        &pool,
+        TestPage {
+            content_text: "agenda to follow",
+            ..TestPage::new("titled", "Quarterly")
+        },
+    )
+    .await
+    .unwrap();
+    let mentions = "quarterly ".repeat(40);
+    long_page(&pool, "long", "Archive", &[mentions.as_str(); 12]).await;
+
+    let ranked = search_pages_impl(&pool, "quarterly".into(), None)
+        .await
+        .unwrap();
+    let ids: Vec<&str> = ranked.results.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, ["titled", "long"]);
+
+    let paged = search_page(&pool, "quarterly", Terms::All, false, 20, None)
+        .await
+        .unwrap();
+    let ids: Vec<&str> = paged.results.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, ["titled", "long"]);
+}
+
+/// The index follows each kind of change to a page: a chunk typed into, the title renamed, the page
+/// deleted.
+#[tokio::test]
+async fn the_index_follows_a_chunk_edit_a_rename_and_a_delete() {
+    let pool = test_pool().await;
+    long_page(&pool, "long", "Field notes", &["alpha", "middle", "omega"]).await;
+    let rows = || async {
+        sqlx::query_as::<_, (String, i64)>(
+            "SELECT chunk_id, row FROM search_rows WHERE page_id = 'long' ORDER BY row",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+    };
+    let before = rows().await;
+    assert_eq!(before.len(), 4, "the page's own row and one per chunk");
+
+    let blocks: Vec<serde_json::Value> = ["alpha", "center", "omega"]
+        .iter()
+        .map(|words| chunk_paragraph(words))
+        .collect();
+    let body = serde_json::json!({ "type": "doc", "content": blocks }).to_string();
+    crate::page_chunks::write_body(&pool, "long", &body)
+        .await
+        .unwrap();
+    assert_eq!(rows().await, before, "an edit keeps every chunk's row");
+    assert!(found(&pool, "middle").await.is_empty());
+    assert_eq!(found(&pool, "center omega").await, ["long"]);
+
+    sqlx::query("UPDATE pages SET title = 'Journal' WHERE id = 'long'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(found(&pool, "field").await.is_empty());
+    assert_eq!(found(&pool, "journal center").await, ["long"]);
+
+    sqlx::query("DELETE FROM pages WHERE id = 'long'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(rows().await.is_empty());
+    assert!(found(&pool, "alpha").await.is_empty());
+    sqlx::query("INSERT INTO pages_fts (pages_fts) VALUES ('integrity-check')")
+        .execute(&pool)
+        .await
+        .unwrap();
 }

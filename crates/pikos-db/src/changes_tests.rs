@@ -17,6 +17,8 @@ const UNCOUNTED: &[&str] = &[
     "replica_ops",
     "replica_pen",
     "search_index_definition",
+    // The search index's own bookkeeping, kept from pages and page_chunks.
+    "search_rows",
     "tag_counts",
     "title_key_version",
 ];

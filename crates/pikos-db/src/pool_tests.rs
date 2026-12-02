@@ -126,6 +126,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "043",
         include_str!("../migrations/043_replica_last_sent_received.sql"),
     ),
+    (
+        "044",
+        include_str!("../migrations/044_search_index_per_chunk.sql"),
+    ),
 ];
 
 /// `include_str!` needs a literal path, so the list above is hand-written while the migrator
@@ -465,6 +469,92 @@ async fn the_search_migration_backfills_mirrors_synced_before_it() {
                 .unwrap();
         assert_eq!(hits, 1, "the rebuilt index missed \"{term}\"");
     }
+}
+
+/// 044 moves the search index to a row per chunk. A workspace written before it has a page-wide
+/// index and chunks the old index never saw, so its backfill has to build every chunk's row itself.
+#[tokio::test]
+async fn the_chunk_index_migration_indexes_every_chunk_written_before_it() {
+    let pool = single_conn_memory_pool().await;
+    let (before_044, from_044) = MIGRATIONS.split_at(43);
+    assert_eq!(from_044[0].0, "044");
+    for (name, sql) in before_044 {
+        sqlx::raw_sql(*sql)
+            .execute(&pool)
+            .await
+            .unwrap_or_else(|e| panic!("migration {name} failed: {e}"));
+    }
+    insert_test_page(
+        &pool,
+        TestPage {
+            content_text: "a short body",
+            tags_json: r#"["errands"]"#,
+            ..TestPage::new("short", "Groceries")
+        },
+    )
+    .await
+    .unwrap();
+    insert_test_page(&pool, TestPage::new("long", "Field notes"))
+        .await
+        .unwrap();
+    let filler = "lorem ".repeat(3_000);
+    let blocks: Vec<serde_json::Value> = ["alpha", "middle", "omega"]
+        .iter()
+        .map(|word| {
+            serde_json::json!({
+                "type": "paragraph",
+                "content": [{ "type": "text", "text": format!("{word} {filler}") }]
+            })
+        })
+        .collect();
+    let body = serde_json::json!({ "type": "doc", "content": blocks }).to_string();
+    crate::page_chunks::write_body(&pool, "long", &body)
+        .await
+        .unwrap();
+
+    sqlx::raw_sql(from_044[0].1).execute(&pool).await.unwrap();
+
+    let rows: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT s.page_id, s.row & 1048575 FROM search_rows AS s
+         LEFT JOIN page_chunks AS c ON c.page_id = s.page_id AND c.chunk_id = s.chunk_id
+         ORDER BY s.page_id, c.ord",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let rows: Vec<(&str, i64)> = rows.iter().map(|(id, slot)| (id.as_str(), *slot)).collect();
+    assert_eq!(
+        rows,
+        [
+            ("long", 0),
+            ("long", 1),
+            ("long", 2),
+            ("long", 3),
+            ("short", 0),
+            ("short", 1)
+        ]
+    );
+    for (query, expected) in [
+        ("alpha omega", vec!["long"]),
+        ("field middle", vec!["long"]),
+        ("errands short", vec!["short"]),
+        ("groceries", vec!["short"]),
+    ] {
+        let found = crate::search::search_pages_impl(&pool, query.into(), None)
+            .await
+            .unwrap();
+        let ids: Vec<&str> = found.results.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, expected, "{query}");
+    }
+    let definition: Option<String> =
+        sqlx::query_scalar("SELECT definition FROM search_index_definition")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        definition, None,
+        "the next open records the new definition rather than building the index twice"
+    );
 }
 
 /// 012 recreates both notification tables to widen their CHECK constraints, a shape that loses

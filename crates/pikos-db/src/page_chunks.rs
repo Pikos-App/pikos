@@ -48,6 +48,13 @@ pub fn joined_body(bodies: &str) -> String {
     join_chunks(bodies.split(ROW))
 }
 
+/// The plain text of one stored chunk, as `content_text` holds it for a page of those blocks alone:
+/// what the search index holds for the chunk. Chunks split between top-level blocks, which the text
+/// separates by a line, so a page's chunk texts hold the same words as its whole text.
+pub fn chunk_text(body: &str) -> String {
+    crate::pool::extract_text_from_tiptap(&join_chunks([body]))
+}
+
 /// Saves `content` as page `page_id`'s body, writing only the chunks that changed, and true when
 /// one did. A change bumps the page's `body_rev`, which is what sync's capture watches: a body
 /// isn't a column of the row, so a trigger on `pages` can't see it change.

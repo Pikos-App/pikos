@@ -50,7 +50,7 @@ pub(crate) async fn register(conn: &mut SqliteConnection, clock: Clock) -> Resul
         Clock::System => std::ptr::null_mut(),
         Clock::Manual(now) => std::ptr::from_ref(now).cast_mut().cast(),
     };
-    let functions: [(&CStr, c_int, c_int, ScalarFn); 7] = [
+    let functions: [(&CStr, c_int, c_int, ScalarFn); 8] = [
         (
             c"pikos_utc",
             2,
@@ -87,6 +87,12 @@ pub(crate) async fn register(conn: &mut SqliteConnection, clock: Clock) -> Resul
             1,
             ffi::SQLITE_UTF8 | ffi::SQLITE_DETERMINISTIC | ffi::SQLITE_INNOCUOUS,
             pikos_join_chunks,
+        ),
+        (
+            c"pikos_chunk_text",
+            1,
+            ffi::SQLITE_UTF8 | ffi::SQLITE_DETERMINISTIC | ffi::SQLITE_INNOCUOUS,
+            pikos_chunk_text,
         ),
     ];
     for (name, args, flags, function) in functions {
@@ -226,6 +232,24 @@ extern "C" fn pikos_join_chunks(ctx: Context, _argc: c_int, argv: Values) {
         Ok(body) => result_text(ctx, &body),
         Err(_) => {
             let message = c"joining a page body's chunks failed";
+            // SAFETY: `ctx` is the live context of the call; -1 reads the static message to its NUL.
+            let () = unsafe { ffi::sqlite3_result_error(ctx, message.as_ptr(), -1) };
+        }
+    }
+}
+
+/// `pikos_chunk_text(body)`: [`crate::page_chunks::chunk_text`], NULL for NULL. A panic fails the
+/// write, so a chunk is never left out of the search index unnoticed. Called only by SQLite, with a
+/// live context and one value.
+extern "C" fn pikos_chunk_text(ctx: Context, _argc: c_int, argv: Values) {
+    let text = arg_text(argv, 0)
+        .map(|body| catch_unwind(AssertUnwindSafe(|| crate::page_chunks::chunk_text(&body))));
+    match text {
+        // SAFETY: `ctx` is the live context of the call SQLite is making.
+        None => unsafe { ffi::sqlite3_result_null(ctx) },
+        Some(Ok(text)) => result_text(ctx, &text),
+        Some(Err(_)) => {
+            let message = c"deriving a chunk's text for search failed";
             // SAFETY: `ctx` is the live context of the call; -1 reads the static message to its NUL.
             let () = unsafe { ffi::sqlite3_result_error(ctx, message.as_ptr(), -1) };
         }
