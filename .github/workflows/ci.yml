@@ -211,10 +211,12 @@ jobs:
       # No signing identity or notary key, so Tauri skips both; the updater archive needs the
       # signing key, so it is turned off here rather than given one. --verbose has Tauri print the
       # output of the tools it runs, since without it a failed actool reads only "failed to run
-      # actool" while the same icon compiles in the Mac icon job.
+      # actool" while the same icon compiles in the Mac icon job. actool can't read an Icon
+      # Composer icon without a standard input ("Bad file descriptor"), and Tauri hands it the step's
+      # own, so the build gets /dev/null; the Mac icon job's script does the same.
       - name: Bundle the app
         working-directory: apps/desktop
-        run: pnpm tauri build --verbose --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        run: pnpm tauri build --verbose --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}' </dev/null
 
       - name: The bundle holds the app and its compiled icon
         run: |
