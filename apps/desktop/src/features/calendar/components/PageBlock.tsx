@@ -61,7 +61,7 @@ interface PageBlockProps {
   onSettled?: () => void;
   /**
    * True when the rendered width is below the legible-time threshold (COMPACT_MODE_WIDTH_PX): single-line
-   * title, no time row, checkbox hidden until hover. Independent of the height-driven `isCompact`.
+   * title, no time row. Independent of the height-driven `isCompact`.
    */
   isCompactWidth?: boolean;
   /** False when the block is too narrow for any of its title (`TITLE_MIN_WIDTH_PX`), which
@@ -257,16 +257,14 @@ export function PageBlock({
   const iconOffset = isRenderingCompact
     ? "mt-[calc(1px*var(--calendar-zoom,1))]"
     : "mt-[calc(3px*var(--calendar-zoom,1))]";
-  // With no title beside it the checkbox is all the block shows, so only then does it stay.
+  // Always drawn: shown only on hover, it pushed the title aside as the pointer arrived, and
+  // nothing said a block could be completed from the calendar (Alex, 2026-12-01).
   const checkbox = showsCheckbox ? (
     <TaskCheckbox
       as="span"
       borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
       checked={done}
-      className={cn(
-        iconOffset,
-        hasRoomForTitle && "hidden group-hover/block:flex group-focus-visible/block:flex"
-      )}
+      className={iconOffset}
       maxPx={checkboxMaxPx}
       onChange={handleCheckboxClick}
       size="sm"

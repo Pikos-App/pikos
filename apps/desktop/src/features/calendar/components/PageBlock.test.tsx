@@ -151,6 +151,16 @@ describe("PageBlock — accessible name", () => {
   });
 });
 
+describe("PageBlock — its checkbox", () => {
+  it("is drawn beside the title before any hover, so completing from the calendar is visible", () => {
+    const { container } = renderBlock(makePage({ syncState: null }));
+
+    const checkbox = container.querySelector(".task-checkbox");
+    expect(checkbox).not.toBeNull();
+    expect(checkbox!.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+  });
+});
+
 describe("PageBlock — too narrow for its title", () => {
   it("shows its checkbox alone and still names the page", () => {
     renderBlock(makePage({ syncState: null }), false);
