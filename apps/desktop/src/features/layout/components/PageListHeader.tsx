@@ -84,7 +84,10 @@ export function PageListHeader({
     <div
       className={cn(
         TITLE_BAR_ROW,
-        "flex shrink-0 items-center justify-between gap-2 border-b border-border px-3",
+        "flex shrink-0 items-center justify-between gap-2 border-b px-3",
+        // The rule shows only once the list's title has scrolled under the header, as in Mail;
+        // with the title in view the header and the list read as one surface, like the page's.
+        isTitleScrolledAway ? "border-border" : "border-transparent",
         clearsWindowButtons && WINDOW_BUTTONS_INSET
       )}
       data-tauri-drag-region={windowButtonsOverlay || undefined}
