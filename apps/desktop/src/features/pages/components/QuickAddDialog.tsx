@@ -186,7 +186,6 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
   const typedFolder = liveParse?.folderQuery
     ? fuzzyMatchFolder(liveParse.folderQuery, creatableFolders)
     : undefined;
-  const landingFolder = typedFolder ?? folders.find((folder) => folder.id === folderValue);
 
   function refocusInput() {
     inputRef.current?.focus();
@@ -650,7 +649,6 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
         <KeyHint keys="↵" label="Add" />
         <KeyHint keys="⇧↵" label="Add and open" />
         <KeyHint keys="esc" label="Close" />
-        <span className="ml-auto truncate">Adds to {landingFolder?.name ?? "Inbox"}</span>
       </div>
     </>
   );

@@ -207,11 +207,11 @@ describe("QuickAddDialog — a refused write", () => {
 });
 
 describe("QuickAddDialog — the key strip", () => {
-  it("names the keys and where the page lands, the Inbox by default", async () => {
+  it("names the keys and leaves where the page lands to the folder chip", async () => {
     await quickAdd("");
 
     const strip = screen.getByTestId("quick-add-keys");
-    expect(strip.textContent).toBe("↵Add⇧↵Add and openescCloseAdds to Inbox");
+    expect(strip.textContent).toBe("↵Add⇧↵Add and openescClose");
   });
 
   it("adds and opens the page on the strip's ⇧↵", async () => {
