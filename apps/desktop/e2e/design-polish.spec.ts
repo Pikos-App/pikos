@@ -1,0 +1,97 @@
+/**
+ * The Mac's design polish (guides/desktop-design-polish.md), measured in the drawn window: what a
+ * stylesheet can get wrong while every class name still reads right, as a weight a type class
+ * overrides or a shadow another class beats.
+ */
+
+import type { Locator, Page } from "@playwright/test";
+
+import { test as appTest, expect, gutterLabel, mod, openCalendarMode, quickAdd } from "./fixtures";
+
+function calendarOf(app: Page) {
+  return app.getByRole("region", { name: "Week calendar" });
+}
+
+async function computed(locator: Locator, property: string): Promise<string> {
+  return locator.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
+}
+
+appTest(
+  "Quick Add and the menus float on the hairline ring and the two-layer shadow",
+  async ({ app }) => {
+    await quickAdd(app, "Shadow check today");
+
+    await app.keyboard.press(mod("Mod+n"));
+    const panel = app.getByRole("dialog", { name: "Quick add" });
+    await expect(panel).toBeVisible();
+    const panelShadow = await computed(panel, "box-shadow");
+    expect(panelShadow, "the hairline ring").toContain("0px 0px 0px 0.5px");
+    expect(panelShadow, "the far layer").toContain("0px 18px 48px");
+    await app.keyboard.press("Escape");
+    await expect(panel).not.toBeVisible();
+
+    await app.getByText("Shadow check", { exact: true }).click({ button: "right" });
+    const menu = app.getByRole("menu").first();
+    await expect(menu).toBeVisible();
+    expect(await computed(menu, "box-shadow")).toContain("0px 18px 48px");
+  }
+);
+
+appTest("a list row's title is 14 medium and its date 12", async ({ app }) => {
+  await quickAdd(app, "Row type check today at 9pm");
+
+  const title = app.getByText("Row type check", { exact: true });
+  await expect(title).toBeVisible();
+  expect(await computed(title, "font-size")).toBe("14px");
+  expect(await computed(title, "font-weight")).toBe("500");
+
+  const date = app.getByRole("button", { name: /^Date: .*Row type check/ });
+  expect(await computed(date, "font-size")).toBe("12px");
+});
+
+appTest("the sidebar opens 220 wide", async ({ app }) => {
+  const box = (await app.locator("nav").first().boundingBox())!;
+  expect(Math.round(box.width)).toBe(220);
+});
+
+appTest("the list's header draws no rule while the list's title is in view", async ({ app }) => {
+  const header = app
+    .getByRole("toolbar", { name: "Page actions" })
+    .locator("xpath=ancestor::div[contains(@class,'border-b')][1]");
+  expect(await computed(header, "border-bottom-width")).toBe("1px");
+  expect(await computed(header, "border-bottom-color")).toBe("rgba(0, 0, 0, 0)");
+});
+
+appTest("a block's time starts under its title, not under its checkbox", async ({ app }) => {
+  await quickAdd(app, "Aligned block today at 10am for 2h");
+  await openCalendarMode(app);
+  await gutterLabel(app, 10).scrollIntoViewIfNeeded();
+  const block = calendarOf(app).getByRole("button", { name: /^Aligned block, / });
+  await expect(block).toBeVisible();
+
+  const title = (await block.locator("[data-block-title]").boundingBox())!;
+  const time = (await block.locator("[data-block-time]").boundingBox())!;
+  expect(Math.abs(time.x - title.x)).toBeLessThan(1);
+});
+
+appTest(
+  "a one-line block keeps its title and lets its time go when the column is narrow",
+  async ({ app }) => {
+    await app.setViewportSize({ height: 900, width: 1440 });
+    await quickAdd(app, "Standup with the platform team today at 9:30am for 15m");
+    await openCalendarMode(app);
+    await gutterLabel(app, 9).scrollIntoViewIfNeeded();
+    const line = calendarOf(app)
+      .getByRole("button", { name: /^Standup with the platform team, / })
+      .locator("[data-block-line]");
+    await expect(line).toBeVisible();
+
+    const lineBox = (await line.boundingBox())!;
+    const titleBox = (await line.locator("span").first().boundingBox())!;
+    const lastBox = (await line.locator("span").last().boundingBox())!;
+    // The title holds most of the line, where the whole time once cut it to a letter.
+    expect(titleBox.width).toBeGreaterThan(lineBox.width * 0.6);
+    // Whatever of the time didn't fit wrapped onto the clipped line below.
+    expect(lastBox.y).toBeGreaterThanOrEqual(lineBox.y + lineBox.height - 1);
+  }
+);
