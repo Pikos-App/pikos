@@ -5,5 +5,9 @@ packages:
 onlyBuiltDependencies:
   - esbuild
 
+# A version must be a week old before pnpm installs it, so a malicious release, usually caught
+# and pulled within days, never reaches an install, a runner's update included. In minutes.
+minimumReleaseAge: 10080
+
 overrides:
   http-cache-semantics: ^4.3.0
