@@ -3492,6 +3492,7 @@ dependencies = [
 name = "pikos"
 version = "0.5.1"
 dependencies = [
+ "base64 0.22.1",
  "block2",
  "chrono",
  "http-body-util",
@@ -3500,8 +3501,10 @@ dependencies = [
  "log",
  "notify",
  "objc2",
+ "objc2-app-kit",
  "objc2-foundation",
  "objc2-user-notifications",
+ "objc2-web-kit",
  "pikos-calendar-sync",
  "pikos-core",
  "pikos-db",

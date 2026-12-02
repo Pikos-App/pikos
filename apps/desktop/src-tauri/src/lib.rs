@@ -13,6 +13,8 @@ mod error;
 mod logging;
 mod menu;
 mod notifications;
+#[cfg(feature = "verify-driver")]
+mod verify_driver;
 mod window_state;
 
 pub use db::commands::dispatch as dispatch_db_command;
@@ -92,6 +94,10 @@ pub fn run() {
             );
             #[cfg(target_os = "linux")]
             log_render_environment();
+
+            // First, so a build under the wrong identifier stops before anything opens.
+            #[cfg(feature = "verify-driver")]
+            verify_driver::start(app.handle()).inspect_err(|e| log::error!("{e}"))?;
 
             // Must run on the main thread; degrades to the plugin path on unbundled dev binaries.
             #[cfg(target_os = "macos")]

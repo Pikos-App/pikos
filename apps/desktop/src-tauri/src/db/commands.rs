@@ -58,8 +58,9 @@ where
     F: Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static,
 {
     #[cfg(feature = "bench")]
-    return builder.invoke_handler(crate::bench::wrap(handler));
-    #[cfg(not(feature = "bench"))]
+    let handler = crate::bench::wrap(handler);
+    #[cfg(feature = "verify-driver")]
+    let handler = crate::verify_driver::guard(handler);
     builder.invoke_handler(handler)
 }
 
