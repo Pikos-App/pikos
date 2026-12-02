@@ -6,9 +6,12 @@ import { cn } from "@/lib/utils";
 import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 import { SEGMENT_TRACK_CLASS, segmentClass } from "@/shared/components/segmented";
 import { useUI } from "@/shared/context/UIContext";
+import {
+  useWindowButtonsOverlay,
+  WINDOW_BUTTONS_INSET,
+} from "@/shared/hooks/useWindowButtonsOverlay";
 
 import { useLeftNavToggle } from "../hooks/useLeftNavToggle";
-import { useWindowButtonsOverlay, WINDOW_BUTTONS_INSET } from "../hooks/useWindowButtonsOverlay";
 import { SidebarToggleButton } from "./SidebarToggleButton";
 
 interface RightPanelHeaderProps {

@@ -25,13 +25,13 @@ import { FolderSwitcher } from "@/features/folders";
 import { cn } from "@/lib/utils";
 import { IconToolbar } from "@/shared/components/IconToolbar";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
-
-import { useLeftNavToggle } from "../hooks/useLeftNavToggle";
 import {
   TITLE_BAR_ROW,
   useWindowButtonsOverlay,
   WINDOW_BUTTONS_INSET,
-} from "../hooks/useWindowButtonsOverlay";
+} from "@/shared/hooks/useWindowButtonsOverlay";
+
+import { useLeftNavToggle } from "../hooks/useLeftNavToggle";
 import { SidebarToggleButton } from "./SidebarToggleButton";
 
 interface PageListHeaderProps {

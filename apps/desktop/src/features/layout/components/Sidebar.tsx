@@ -6,9 +6,9 @@ import { SidebarIconSlot } from "@/shared/components/SidebarListItem";
 import { SIDEBAR_ENTRY_BOX, sidebarRowStyle } from "@/shared/components/sidebarRow";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
+import { TITLE_BAR_ROW, useWindowButtonsOverlay } from "@/shared/hooks/useWindowButtonsOverlay";
 
 import { useLeftNavToggle } from "../hooks/useLeftNavToggle";
-import { TITLE_BAR_ROW, useWindowButtonsOverlay } from "../hooks/useWindowButtonsOverlay";
 import { SidebarToggleButton } from "./SidebarToggleButton";
 
 interface SidebarProps {
