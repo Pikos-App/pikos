@@ -2,15 +2,24 @@
 unset GIT_DIR
 . scripts/lib/turbo-cache.sh
 
-# A markdown-only push has nothing here that can fail: no test, clippy run or
-# e2e spec reads a committed .md. Without this, fixing a typo in a doc costs the
-# full Rust workspace and a tier-1 e2e run.
+# A push of only docs and CI files has nothing here that can fail: no unit test, clippy run or e2e
+# spec reads a committed .md or anything under .github/. verify.sh still runs, and it holds the
+# checks that read workflows. Without this, fixing a typo in a doc or a step in a workflow costs
+# the full Rust workspace and a tier-1 e2e run.
 #
-# @{u}..HEAD is what is about to leave the machine. A branch's first push has no upstream, so it
-# compares from where the branch left origin/main: a stale origin/main only widens that range, so
-# a skip stays safe. With neither, it runs everything rather than guessing.
+# What is about to leave the machine is the commits no remote branch holds yet, so the range starts
+# at the one commit already on GitHub that they sit on. That covers a branch's first push, where a
+# branch made from the beta branch gates its own commits rather than everything the beta branch
+# holds over main, and a push after a rebase, where @{u}..HEAD would also take in everything the
+# rebase brought from the base branch. When the new commits sit on more than one, as after a merge,
+# it falls back to @{u}..HEAD, then to where the branch left origin/main: a stale origin/main only
+# widens that range, so a skip stays safe. With none of these, it runs everything rather than
+# guessing.
 push_range=""
-if git rev-parse --verify -q '@{u}' >/dev/null 2>&1; then
+base=$(git rev-list --boundary HEAD --not --remotes 2>/dev/null | sed -n 's/^-//p')
+if [ -n "$base" ] && [ "$(printf '%s\n' "$base" | wc -l)" -eq 1 ]; then
+  push_range="$base..HEAD"
+elif git rev-parse --verify -q '@{u}' >/dev/null 2>&1; then
   push_range='@{u}..HEAD'
 elif fork_point=$(git merge-base origin/main HEAD 2>/dev/null); then
   push_range="$fork_point..HEAD"
@@ -18,9 +27,9 @@ fi
 
 if [ -n "$push_range" ]; then
   pushing=$(git diff --name-only "$push_range")
-  if [ -n "$pushing" ] && ! printf '%s\n' "$pushing" | grep -qvE '(\.md|\.txt|LICENSE)$'; then
+  if [ -n "$pushing" ] && ! printf '%s\n' "$pushing" | grep -qvE '(\.md|\.txt|LICENSE)$|^\.github/'; then
     DIFF_BASE="$push_range" ./scripts/verify.sh || exit 1
-    printf '\033[0;32m✓\033[0m Docs-only push — code gates skipped\n'
+    printf '\033[0;32m✓\033[0m Docs and CI only — unit, Rust and e2e gates skipped\n'
     exit 0
   fi
 fi
