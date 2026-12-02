@@ -940,9 +940,15 @@ appTest(
   "the current-time line passes under a block rather than through its title",
   { tag: ["@CAL-14:3"] },
   async ({ app }) => {
-    const hour = await app.evaluate(() => new Date().getHours());
-    const clock = `${hour % 12 || 12}${hour < 12 ? "am" : "pm"}`;
-    await quickAdd(app, `Deep work today at ${clock} for 1h`);
+    // The block is centred on the line, so the line crosses its middle at any minute: a block
+    // from the top of the hour left the line under its bottom edge late in the hour.
+    const now = await app.evaluate(() => new Date().getHours() * 60 + new Date().getMinutes());
+    appTest.skip(now >= 23 * 60 + 50, "a block around the line would cross midnight");
+    const start = Math.max(0, now - 30);
+    const length = Math.min(24 * 60 - 1, now + 30) - start;
+    const hour = Math.floor(now / 60);
+    const clock = `${Math.floor(start / 60) % 12 || 12}:${String(start % 60).padStart(2, "0")}${start < 720 ? "am" : "pm"}`;
+    await quickAdd(app, `Deep work today at ${clock} for ${length}m`);
     await openCalendarMode(app);
     for (const band of [/^Expand 12 AM to/, /^Expand .* to 12 AM$/]) {
       await app.getByRole("button", { name: band }).first().click();
