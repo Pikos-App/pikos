@@ -28,7 +28,7 @@ import { MiddlePanel } from "./MiddlePanel";
 import { Sidebar } from "./Sidebar";
 import { TitleBar } from "./TitleBar";
 
-const LEFT_PANEL = { defaultWidth: 180, max: 320, min: 180 };
+const LEFT_PANEL = { defaultWidth: 220, max: 320, min: 180 };
 const MID_PANEL = { defaultWidth: 280, max: 480, min: 240 };
 
 /**
