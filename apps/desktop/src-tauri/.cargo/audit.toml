@@ -29,4 +29,10 @@ ignore = [
     "RUSTSEC-2026-0429",
     "RUSTSEC-2026-0545",
     "RUSTSEC-2026-0548",
+
+    # glib 0.18.5: VariantStrIter's Iterator impls are unsound. Linux only, through Tauri's GTK
+    # 0.18 stack (gtk, webkit2gtk, wry); the Mac build doesn't compile it. Pikos's own code never
+    # touches VariantStrIter, and nothing upgrades glib until Tauri moves off gtk-rs 0.18.
+    # Verified 2026-12-01.
+    "RUSTSEC-2024-0429",
 ]
