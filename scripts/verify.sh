@@ -125,6 +125,9 @@ run_check "perf-summary"      node --test scripts/perf-summary.test.mjs &
 run_check "pr-tests"          node --test scripts/check-pr-tests.test.mjs &
 run_check "ci-warnings"       node --test scripts/ci-warnings.test.mjs &
 run_check "gate-times"        node --test scripts/gate-times.test.mjs &
+# The tap bump rewrites the CLI formula at each stable release, and a formula that installs a
+# bridge the tarball no longer carries fails every `brew install`.
+run_check "cli-formula"       env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/lib -p 'test_*.py' &
 # A job with no timeout holds its runner, and the run's result, for GitHub's six-hour default.
 run_check "workflow-timeouts" node scripts/check-workflow-timeouts.mjs &
 run_check "timeouts-check"    node --test scripts/check-workflow-timeouts.test.mjs &
@@ -180,7 +183,7 @@ fi
 
 wait
 
-for name in typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description perf-summary pr-tests ci-warnings gate-times workflow-timeouts timeouts-check qa-rows tests; do
+for name in typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description perf-summary pr-tests ci-warnings gate-times cli-formula workflow-timeouts timeouts-check qa-rows tests; do
   [ -f "$tmpdir/$name.status" ] || continue
   status=$(cat "$tmpdir/$name.status")
   if [ -f "$tmpdir/$name.ms" ]; then
