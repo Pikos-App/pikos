@@ -153,8 +153,9 @@ jobs:
             exit 1
           fi
 
+      # actool compiles the icon only with a standard input open; see ci.yml's Mac bundle.
       - name: Build Tauri app
-        run: pnpm tauri build --target ${{ matrix.target }}
+        run: pnpm tauri build --target ${{ matrix.target }} </dev/null
         working-directory: apps/desktop
         env:
           # Updater signing key — generates .sig files for auto-updater when set
