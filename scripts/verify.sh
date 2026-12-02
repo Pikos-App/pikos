@@ -131,6 +131,11 @@ run_check "cli-formula"       env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest 
 # A job with no timeout holds its runner, and the run's result, for GitHub's six-hour default.
 run_check "workflow-timeouts" node scripts/check-workflow-timeouts.mjs &
 run_check "timeouts-check"    node --test scripts/check-workflow-timeouts.test.mjs &
+# The verify driver runs script in the window on request, so no shipped build may carry it. The
+# module refuses to compile in release; this stops a config or script asking for it in the first
+# place, which no build in this gate would otherwise notice.
+run_check "driver-release"    node scripts/check-verify-driver.mjs &
+run_check "driver-check"      node --test scripts/check-verify-driver.test.mjs &
 # A behaviour lands with a test claiming its QA row. The master is gitignored, so CI has none to
 # read and this gate is local, which is where rows are added.
 #
@@ -183,7 +188,7 @@ fi
 
 wait
 
-for name in typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description perf-summary pr-tests ci-warnings gate-times cli-formula workflow-timeouts timeouts-check qa-rows tests; do
+for name in typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description perf-summary pr-tests ci-warnings gate-times cli-formula workflow-timeouts timeouts-check driver-release driver-check qa-rows tests; do
   [ -f "$tmpdir/$name.status" ] || continue
   status=$(cat "$tmpdir/$name.status")
   if [ -f "$tmpdir/$name.ms" ]; then
