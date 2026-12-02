@@ -1090,7 +1090,8 @@ appTest(
       "CAL-23 a short block puts its time on its title's line, then cuts its title",
       async () => {
         const syncTitle = (await sync.getByText("Sync", { exact: true }).boundingBox())!;
-        const syncTime = (await sync.getByText(/–/).boundingBox())!;
+        // The start time; the end goes first when the column is narrow, as it is here.
+        const syncTime = (await sync.getByText(/^9:15/).boundingBox())!;
         expect(Math.abs(syncTime.y - syncTitle.y)).toBeLessThan(syncTitle.height / 2);
         expect(syncTime.x).toBeGreaterThan(syncTitle.x);
         const title = (await coffee.getByText("Coffee", { exact: true }).boundingBox())!;
