@@ -79,13 +79,11 @@ export function ScheduleDateButton({
           aria-label={schedule ? `Scheduled: ${schedule.label}` : "Set schedule"}
           className={cn(
             "inline-flex shrink-0 items-center gap-1 rounded whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-            schedule?.isPast
+            schedule?.isOverdue
               ? "text-overdue"
-              : schedule?.isDueSoon
-                ? "text-due-soon"
-                : schedule
-                  ? "text-muted-foreground hover:text-foreground"
-                  : "text-subtle hover:text-muted-foreground"
+              : schedule
+                ? "text-muted-foreground hover:text-foreground"
+                : "text-subtle hover:text-muted-foreground"
           )}
         >
           <Calendar aria-hidden="true" size={13} />

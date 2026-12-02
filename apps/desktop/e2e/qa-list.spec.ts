@@ -1474,6 +1474,25 @@ appTest(
     });
 
     await appTest.step(
+      "LIST-19 an open page's date chip is red only for an earlier day, and never amber",
+      async () => {
+        const chipColour = async (title: string) => {
+          await app.locator("[data-page-list-item]").filter({ hasText: title }).click();
+          await expect(app.getByLabel("Page title")).toHaveText(title);
+          return app
+            .getByRole("button", { name: /^Scheduled: / })
+            .evaluate((el) => getComputedStyle(el).color);
+        };
+        const red = await chipColour("file the report");
+        const earlierToday = await chipColour("morning standup");
+
+        expect(red).toBe((await colours())["file the report"]);
+        expect(earlierToday).not.toBe(red);
+        expect(await chipColour("lunch walk")).toBe(earlierToday);
+      }
+    );
+
+    await appTest.step(
       "LIST-19 once the timed pages are done, the all-day page's Today is amber",
       async () => {
         const amber = (await colours())["lunch walk"];

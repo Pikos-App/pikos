@@ -333,13 +333,9 @@ export function DateTimePicker({
 
   const hasDate = value !== null;
   const asChip = useIsPropertyChip();
-  const {
-    isDueSoon,
-    isPast,
-    label: triggerLabel,
-  } = value
+  const { isOverdue, label: triggerLabel } = value
     ? formatTriggerLabel(value, endValue, isDone)
-    : { isDueSoon: false, isPast: false, label: "No date" };
+    : { isOverdue: false, label: "No date" };
 
   const durationMinutes =
     value && !isAllDayIso(value) && endValue && !isAllDayIso(endValue)
@@ -374,13 +370,11 @@ export function DateTimePicker({
             asChip
               ? propertyChipClass(hasDate)
               : "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-            isPast
+            isOverdue
               ? "text-overdue hover:text-overdue"
-              : isDueSoon
-                ? "text-due-soon hover:text-due-soon"
-                : hasDate
-                  ? "text-muted-foreground hover:text-foreground"
-                  : "text-subtle hover:text-muted-foreground"
+              : hasDate
+                ? "text-muted-foreground hover:text-foreground"
+                : "text-subtle hover:text-muted-foreground"
           )}
         >
           <Calendar aria-hidden="true" size={13} />

@@ -63,35 +63,47 @@ describe("formatTriggerLabel", () => {
     expect(r.label).toBe("May 2");
   });
 
-  it("all-day past date: marked past", () => {
+  it("all-day page from an earlier day: overdue", () => {
     const r = formatTriggerLabel("2026-04-10", null, false);
-    expect(r.isPast).toBe(true);
+    expect(r.isOverdue).toBe(true);
   });
 
-  it("all-day multi-day that ends in the future: not past", () => {
+  it("timed page from an earlier day: overdue", () => {
+    const r = formatTriggerLabel("2026-04-20T09:00:00", "2026-04-20T10:00:00", false);
+    expect(r.isOverdue).toBe(true);
+  });
+
+  it("a done page from an earlier day: not overdue", () => {
+    const r = formatTriggerLabel("2026-04-10", null, true);
+    expect(r.isOverdue).toBe(false);
+  });
+
+  it("all-day multi-day that ends in the future: not overdue", () => {
     const r = formatTriggerLabel("2026-04-22", "2026-04-30", false);
-    expect(r.isPast).toBe(false);
+    expect(r.isOverdue).toBe(false);
   });
 
-  it("all-day span that began yesterday and ends tomorrow: not past", () => {
+  it("all-day span that began yesterday and ends tomorrow: not overdue", () => {
     const r = formatTriggerLabel("2026-04-20", "2026-04-22", false);
-    expect(r.isPast).toBe(false);
+    expect(r.isOverdue).toBe(false);
   });
 
-  it("timed page under way: not past", () => {
+  it("timed page under way: not overdue", () => {
     const r = formatTriggerLabel("2026-04-21T11:30:00", "2026-04-21T12:15:00", false);
-    expect(r.isPast).toBe(false);
+    expect(r.isOverdue).toBe(false);
     expect(r.label).toBe("Today 11:30am · 45m");
   });
 
-  it("timed page whose end has gone by: past", () => {
-    const r = formatTriggerLabel("2026-04-21T11:00:00", "2026-04-21T11:30:00", false);
-    expect(r.isPast).toBe(true);
+  it("timed page whose time has gone by today: not overdue, as in the list", () => {
+    const r = formatTriggerLabel("2026-04-21T07:00:00", null, false);
+    expect(r.isOverdue).toBe(false);
+    expect(r.label).toBe("Today 7:00am");
   });
 
-  it("timed page with no end, once its start has gone by: past", () => {
-    const r = formatTriggerLabel("2026-04-21T11:00:00", null, false);
-    expect(r.isPast).toBe(true);
+  it("timed page tomorrow: 'Tomorrow 3:00pm', not overdue", () => {
+    const r = formatTriggerLabel("2026-04-22T15:00:00", null, false);
+    expect(r.isOverdue).toBe(false);
+    expect(r.label).toBe("Tomorrow 3:00pm");
   });
 });
 
