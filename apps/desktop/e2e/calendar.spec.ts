@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 
-import { test as appTest, createFolder, expect, mod, openCalendarMode, quickAdd } from "./fixtures";
+import {
+  test as appTest,
+  centreInView,
+  createFolder,
+  expect,
+  mod,
+  openCalendarMode,
+  quickAdd,
+} from "./fixtures";
 
 /** The last visible all-day column, always >= today within the current week, so the page's
  * denormalised scheduledStart isn't stripped by the "next upcoming" filter on past schedules. */
@@ -213,7 +221,7 @@ appTest("drag bottom edge of a timed block resizes without moving it", async ({ 
   await expect(block).toBeVisible();
   // The grid opens scrolled to an hour before now, so a fixed 10am block sits above the viewport for most
   // of the day and the press lands at a negative y; toBeVisible() doesn't catch that.
-  await block.scrollIntoViewIfNeeded();
+  await centreInView(block);
   const before = await block.boundingBox();
   if (!before) throw new Error("block missing");
 

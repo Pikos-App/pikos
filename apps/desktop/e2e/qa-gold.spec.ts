@@ -1,4 +1,4 @@
-import { test as appTest, expect, quickAdd } from "./fixtures";
+import { test as appTest, centreInView, expect, quickAdd } from "./fixtures";
 
 // The golden flow is one journey, so it is one test with a step per row:
 // each row starts from the state the one before it left.
@@ -52,7 +52,7 @@ appTest(
         // A page with no end reads as its start alone; one with an end, as a range.
         name: new RegExp(`^${TITLE}, 2(–\\d{1,2}(:\\d{2})?)? PM, `),
       });
-      await block.scrollIntoViewIfNeeded();
+      await centreInView(block);
       await expect(block).toBeVisible();
 
       // Under today's column header, read the way the header labels itself.

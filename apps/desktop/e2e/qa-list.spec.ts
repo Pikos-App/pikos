@@ -7,6 +7,7 @@ import {
   answerMove,
   test as appTest,
   bridgeCall,
+  centreInView,
   createFolder,
   dayFrom,
   expect,
@@ -749,7 +750,7 @@ appTest(
     });
 
     await appTest.step("LIST-11 Show more completed loads the rest", async () => {
-      await showMore.scrollIntoViewIfNeeded();
+      await centreInView(showMore);
       await showMore.click();
       await expect(showMore).toHaveCount(0);
     });

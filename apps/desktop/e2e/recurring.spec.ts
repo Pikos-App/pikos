@@ -1,6 +1,13 @@
 import type { Page } from "@playwright/test";
 
-import { answerMove, test as appTest, expect, mod, openCalendarMode } from "./fixtures";
+import {
+  answerMove,
+  test as appTest,
+  centreInView,
+  expect,
+  mod,
+  openCalendarMode,
+} from "./fixtures";
 
 /** The last visible all-day column, within the current week so denorms hold. */
 function lastAllDayColumn(app: Page) {
@@ -277,7 +284,7 @@ appTest(
       .getByRole("button", { name: /^standup/i })
       .filter({ has: app.getByLabel("Recurring") })
       .first();
-    await firstVirtual.scrollIntoViewIfNeeded();
+    await centreInView(firstVirtual);
     await firstVirtual.click();
     await app.getByRole("button", { name: "Delete this date" }).click();
 
@@ -360,7 +367,7 @@ appTest(
       .first();
     // WeekGrid smart-starts at max(7am, now-1h), so late in the day 9am chips sit above the viewport and
     // boundingBox() returns coords the mouse path never reaches; scroll the chip in first.
-    await firstVirtual.scrollIntoViewIfNeeded();
+    await centreInView(firstVirtual);
     const box = await firstVirtual.boundingBox();
     if (!box) throw new Error("virtual chip has no bounding box");
 
@@ -504,7 +511,7 @@ async function deleteFirstOverdueVirtual(page: import("@playwright/test").Page) 
     .getByRole("button", { name: /^standup/i })
     .filter({ has: page.getByLabel("Recurring") })
     .first();
-  await firstVirtual.scrollIntoViewIfNeeded();
+  await centreInView(firstVirtual);
   await firstVirtual.click();
   await page.getByRole("button", { name: "Delete this date" }).click();
   await expect(page.getByText(/3 days before today are still open/)).toBeVisible();

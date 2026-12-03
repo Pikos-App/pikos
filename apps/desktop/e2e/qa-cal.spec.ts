@@ -4,6 +4,7 @@ import { addDays, addMonths, format, parse } from "date-fns";
 import {
   test as appTest,
   bridgeCall,
+  centreInView,
   clickBlockCheckbox,
   createFolder,
   expect,
@@ -115,8 +116,9 @@ appTest(
     await openCalendarMode(app);
 
     await appTest.step("CAL-02 a drag from 9 to 11 AM creates a 9 to 11 page", async () => {
-      // The grid opens scrolled to now, so after midday 9 AM starts above the view.
-      await gutterLabel(app, 9).scrollIntoViewIfNeeded();
+      // The grid opens scrolled to now, so after midday 9 AM starts above the view. Centred on
+      // 10 AM, both ends of the drag are on screen.
+      await centreInView(gutterLabel(app, 10));
       const x = await centerX(allDayCells(app).last());
       await drag(
         app,
@@ -138,7 +140,7 @@ appTest(
     await openCalendarMode(app);
 
     await appTest.step("CAL-03 a click at 2 PM opens the popover on a new page", async () => {
-      await gutterLabel(app, 14).scrollIntoViewIfNeeded();
+      await centreInView(gutterLabel(app, 14));
       await app.mouse.click(
         await centerX(allDayCells(app).last()),
         (await hourLineY(app, 14)) + INTO_THE_HOUR
@@ -164,7 +166,7 @@ appTest(
     const column = allDayCells(app).last();
 
     await appTest.step("CAL-05 dropping on 9 AM schedules the page at 9 AM that day", async () => {
-      await gutterLabel(app, 9).scrollIntoViewIfNeeded();
+      await centreInView(gutterLabel(app, 9));
       const item = app.locator("[data-page-list-item]").filter({ hasText: "Draft the brief" });
       const itemBox = await item.boundingBox();
       if (!itemBox) throw new Error("no list row");
@@ -198,7 +200,7 @@ appTest(
 
     // Centred on 3 PM so both hours the test uses, 2 PM and 4 PM, are on screen: scrolled only
     // until 4 PM showed, 2 PM could sit under the all-day row, where the click made nothing.
-    await gutterLabel(app, 15).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await centreInView(gutterLabel(app, 15));
     await app.mouse.click(
       await centerX(allDayCells(app).last()),
       (await hourLineY(app, 14)) + INTO_THE_HOUR
@@ -365,7 +367,7 @@ appTest(
     await appTest.step("CAL-11 dragging the top boundary moves the band's hour", async () => {
       await expandTop.click();
       const handle = app.getByRole("separator", { name: "Adjust top collapse boundary" });
-      await handle.scrollIntoViewIfNeeded();
+      await centreInView(handle);
       const box = await handle.boundingBox();
       if (!box) throw new Error("no top boundary");
       await drag(
@@ -381,7 +383,7 @@ appTest(
     await appTest.step("CAL-11 dragging the bottom boundary moves the band's hour", async () => {
       await app.getByRole("button", { name: "Expand 10 PM to 12 AM" }).click();
       const handle = app.getByRole("separator", { name: "Adjust bottom collapse boundary" });
-      await handle.scrollIntoViewIfNeeded();
+      await centreInView(handle);
       const box = await handle.boundingBox();
       if (!box) throw new Error("no bottom boundary");
       await drag(
@@ -708,7 +710,7 @@ appTest(
     await app.setViewportSize({ height: 720, width: 1000 });
     const block = calendarOf(app).getByRole("button", { name: /^Planning, 10/ });
     const time = block.getByText(/^10.*–/);
-    await gutterLabel(app, 10).scrollIntoViewIfNeeded();
+    await centreInView(gutterLabel(app, 10));
     await expect(time).toBeVisible();
 
     const blockBox = await block.boundingBox();
@@ -824,7 +826,7 @@ appTest(
     await createFolder(app, "Team");
     await openCalendarMode(app);
     const wednesday = calendarOf(app).getByLabel(/^All-day events, Wednesday /);
-    await gutterLabel(app, 14).scrollIntoViewIfNeeded();
+    await centreInView(gutterLabel(app, 14));
     await app.mouse.click(await centerX(wednesday), (await hourLineY(app, 14)) + INTO_THE_HOUR);
     await nameTitle(app, "Standup tomorrow #work !high ~Team every weekday");
     const blocks = calendarOf(app).getByRole("button", { name: /^Standup tomorrow, 2/ });
@@ -877,7 +879,7 @@ appTest(
       await app.getByRole("button", { name: band }).first().click();
     }
     const line = calendarOf(app).getByRole("separator", { name: "Current time" });
-    await gutterLabel(app, startsAt.hour).scrollIntoViewIfNeeded();
+    await centreInView(gutterLabel(app, startsAt.hour));
     const lineY = async () => {
       const box = await line.boundingBox();
       if (!box) throw new Error("no current-time line");
@@ -955,7 +957,7 @@ appTest(
     }
     const block = calendarOf(app).getByRole("button", { name: /^Deep work, / });
     const line = calendarOf(app).getByRole("separator", { name: "Current time" });
-    await gutterLabel(app, hour).scrollIntoViewIfNeeded();
+    await centreInView(gutterLabel(app, hour));
     await expect(block).toBeVisible();
     const blockBox = (await block.boundingBox())!;
     const lineBox = (await line.boundingBox())!;
@@ -1068,7 +1070,7 @@ appTest(
     await quickAdd(app, "Coffee today 9am for 15m");
     await quickAdd(app, "Sync today 9:15am for 30m");
     await openCalendarMode(app);
-    await gutterLabel(app, 9).scrollIntoViewIfNeeded();
+    await centreInView(gutterLabel(app, 9));
     const coffee = calendarOf(app).getByRole("button", { name: /^Coffee, / });
     const sync = calendarOf(app).getByRole("button", { name: /^Sync, / });
     const pitch = (await hourLineY(app, 10)) - (await hourLineY(app, 9));
@@ -1232,9 +1234,8 @@ appTest(
     }
     await app.mouse.move(0, 0);
     // The blocks run 8 to 9 PM and the checks read their bottom edge, so 9 PM has to be in
-    // view. Scrolling 8 PM in left it on the window's edge whenever the grid opened earlier
-    // in the day, as it does at the current time, and the edge fell off screen.
-    await gutterLabel(app, 21).scrollIntoViewIfNeeded();
+    // view, centred.
+    await centreInView(gutterLabel(app, 21));
 
     await appTest.step(
       "CAL-26 on the week grid and as an all-day bar it's at full strength",
@@ -1247,7 +1248,7 @@ appTest(
     );
 
     await appTest.step("CAL-26 a synced page keeps its sync icon and no drag handles", async () => {
-      await synced.scrollIntoViewIfNeeded();
+      await centreInView(synced);
       await expect(
         synced.getByRole("img", { name: "Synced from external calendar" })
       ).toBeVisible();

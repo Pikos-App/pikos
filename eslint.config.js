@@ -39,6 +39,14 @@ const utcDaySyntax = {
     "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString']",
 };
 
+// It stops as soon as the target shows, at the edge it came in from, so a calendar block can be
+// left under the all-day row and a drag from it leaves the grid.
+const scrollIfNeededSyntax = {
+  message:
+    "scrollIntoViewIfNeeded can leave the target at the scroller's edge, where a drag leaves the grid. Use centreInView from e2e/fixtures.",
+  selector: "CallExpression[callee.property.name='scrollIntoViewIfNeeded']",
+};
+
 const svgSyntax = {
   message: "Use a lucide-react icon instead of a hand-written <svg>.",
   selector: "JSXOpeningElement[name.name='svg']",
@@ -227,6 +235,7 @@ export default tseslint.config(
   {
     files: ["**/e2e/**/*.ts"],
     rules: {
+      "no-restricted-syntax": ["error", memoSyntax, scrollIfNeededSyntax],
       "react-hooks/rules-of-hooks": "off",
     },
   }

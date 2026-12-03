@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import {
   test as appTest,
+  centreInView,
   expect,
   gutterLabel,
   hourLineY,
@@ -56,7 +57,8 @@ appTest(
     await quickAdd(app, "workshop today 3pm to 5pm");
     await openCalendarMode(app);
     const calendar = app.getByRole("region", { name: "Week calendar" });
-    await gutterLabel(app, 17).scrollIntoViewIfNeeded();
+    // Centred between the first and last lines the checks read, 2 PM and 5 PM.
+    await centreInView(gutterLabel(app, 16));
     const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(4);
 
     await appTest.step("SCHED-02 a start-only page's block starts at its time", async () => {
@@ -127,7 +129,7 @@ appTest(
       if ((await column.count()) === 0) {
         await app.getByRole("button", { exact: true, name: "Next week" }).click();
       }
-      await gutterLabel(app, 15).scrollIntoViewIfNeeded();
+      await centreInView(gutterLabel(app, 15));
       const block = calendar.getByRole("button", { name: /^dentist, 3/ });
       await expect(block).toHaveCount(1);
       const blockBox = await block.boundingBox();

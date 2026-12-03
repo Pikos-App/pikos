@@ -6,7 +6,15 @@
 
 import type { Locator, Page } from "@playwright/test";
 
-import { test as appTest, expect, gutterLabel, mod, openCalendarMode, quickAdd } from "./fixtures";
+import {
+  test as appTest,
+  centreInView,
+  expect,
+  gutterLabel,
+  mod,
+  openCalendarMode,
+  quickAdd,
+} from "./fixtures";
 
 function calendarOf(app: Page) {
   return app.getByRole("region", { name: "Week calendar" });
@@ -65,7 +73,7 @@ appTest("the list's header draws no rule while the list's title is in view", asy
 appTest("a block's time starts under its title, not under its checkbox", async ({ app }) => {
   await quickAdd(app, "Aligned block today at 10am for 2h");
   await openCalendarMode(app);
-  await gutterLabel(app, 10).scrollIntoViewIfNeeded();
+  await centreInView(gutterLabel(app, 10));
   const block = calendarOf(app).getByRole("button", { name: /^Aligned block, / });
   await expect(block).toBeVisible();
 
@@ -80,7 +88,7 @@ appTest(
     await app.setViewportSize({ height: 900, width: 1440 });
     await quickAdd(app, "Standup with the platform team today at 9:30am for 15m");
     await openCalendarMode(app);
-    await gutterLabel(app, 9).scrollIntoViewIfNeeded();
+    await centreInView(gutterLabel(app, 9));
     const line = calendarOf(app)
       .getByRole("button", { name: /^Standup with the platform team, / })
       .locator("[data-block-line]");

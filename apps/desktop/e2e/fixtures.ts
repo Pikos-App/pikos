@@ -156,6 +156,20 @@ export async function hourLineY(page: Page, hour: number) {
   return box.y + box.height / 2;
 }
 
+/** Scroll a target to the middle of whatever scrolls it, before a test aims the mouse at it.
+ *  Playwright's scrollIntoViewIfNeeded stops as soon as the target shows, at whichever edge it
+ *  came in from: a block left at the time grid's top edge sits under the all-day row, and a drag
+ *  from there leaves the grid. Centred, there is room to drag or resize either way. Lint
+ *  refuses scrollIntoViewIfNeeded in e2e for this reason. */
+export async function centreInView(target: Locator) {
+  await target.waitFor();
+  // Typed by hand, as this file is also read without the DOM library, like the calls below.
+  await target.evaluate(
+    (el: { scrollIntoView(options: { block: "center"; inline: "nearest" }): void }) =>
+      el.scrollIntoView({ block: "center", inline: "nearest" })
+  );
+}
+
 /** Click the checkbox left of a calendar block's title. The box has no role inside the block's
  *  button, so the click goes through the block at an offset: a page-coordinate click on a block
  *  still settling landed on the grid and created an untitled page, where this one waits for the

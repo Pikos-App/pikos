@@ -4,6 +4,7 @@ import {
   answerMove,
   test as appTest,
   bridgeCall,
+  centreInView,
   clickBlockCheckbox,
   expect,
   gutterLabel,
@@ -208,7 +209,7 @@ appTest(
     const before = await virtuals.count();
 
     await appTest.step("RECUR-05 a new time in the popover makes a real page there", async () => {
-      await virtuals.first().scrollIntoViewIfNeeded();
+      await centreInView(virtuals.first());
       await virtuals.first().click();
       await app.getByRole("button", { name: /^Scheduled: / }).click();
       await app
@@ -226,7 +227,7 @@ appTest(
       async () => {
         await app.keyboard.press("Escape");
         const target = virtuals.first();
-        await target.scrollIntoViewIfNeeded();
+        await centreInView(target);
         const box = await target.boundingBox();
         if (!box) throw new Error("no virtual to resize");
         await app.mouse.move(box.x + box.width / 2, box.y + box.height - 2);
@@ -262,7 +263,7 @@ appTest(
       // Centred, so the hour above it is on screen: scrolled only until 9 AM showed, as a run
       // late in the day leaves it, the block sat under the all-day row and the drag dropped it
       // there, an all-day page.
-      await head.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await centreInView(head);
       const box = await head.boundingBox();
       if (!box) throw new Error("no head block to drag");
       const x = box.x + box.width / 2;
@@ -327,7 +328,7 @@ appTest(
     await expect(virtuals.first()).toBeVisible();
 
     await appTest.step("RECUR-05 a later date given a new time with All dates", async () => {
-      await virtuals.first().scrollIntoViewIfNeeded();
+      await centreInView(virtuals.first());
       await virtuals.first().click();
       await app.getByRole("button", { name: /^Scheduled: / }).click();
       await app
@@ -366,7 +367,7 @@ appTest(
     const virtuals = virtualsOf(app, "standup");
     await expect(virtuals.first()).toBeVisible();
     const virtualCount = (await virtuals.count()) - 1;
-    await virtuals.first().scrollIntoViewIfNeeded();
+    await centreInView(virtuals.first());
     await virtuals.first().click();
     await app.getByRole("button", { name: /^Scheduled: / }).click();
     await app
@@ -782,7 +783,7 @@ appTest(
     await appTest.step(
       "RECUR-04 the popover's delete removes it, and the toast's Undo restores it",
       async () => {
-        await virtuals.first().scrollIntoViewIfNeeded();
+        await centreInView(virtuals.first());
         await virtuals.first().click();
         await app.getByRole("button", { name: "Delete this date" }).click();
         await expect(virtuals).toHaveCount(before - 1);
@@ -822,7 +823,7 @@ appTest(
         if (box && box.x >= column.x && box.x < column.x + column.width) target = block;
       }
       if (!target) throw new Error("no virtual on the missed day");
-      await target.scrollIntoViewIfNeeded();
+      await centreInView(target);
       await target.click();
       await app.getByRole("button", { name: "Delete this date" }).click();
       await expect(scopeDialog(app)).toBeVisible();
@@ -874,7 +875,7 @@ appTest(
       await month.getByRole("button", { name: goTo }).click();
       const block = calendarOf(app).getByRole("button", { name: /^standup, 9/ });
       await expect(block).toHaveCount(1);
-      await gutterLabel(app, 10).scrollIntoViewIfNeeded();
+      await centreInView(gutterLabel(app, 10));
       const box = await block.boundingBox();
       if (!box) throw new Error("no standup block");
       expect(Math.abs(box.y - (await hourLineY(app, 9)))).toBeLessThan(4);

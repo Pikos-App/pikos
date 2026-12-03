@@ -8,6 +8,7 @@ import {
   answerMove,
   test as appTest,
   bridgeCall,
+  centreInView,
   expect,
   mod,
   openCalendarMode,
@@ -619,7 +620,7 @@ appTest("dragging a detached series' virtual leaves one block and no clone", asy
   await app.getByRole("button", { name: "Next week" }).click();
   const virtual = sprintBlocks(app, /Detached sprint, 7:15/);
   await expect(virtual).toBeVisible();
-  await virtual.scrollIntoViewIfNeeded();
+  await centreInView(virtual);
   const box = await virtual.boundingBox();
   if (!box) throw new Error("virtual block has no bounding box");
 
@@ -807,7 +808,7 @@ appTest("a synced page's context menu offers no move, rename or date edit", asyn
 
 async function dragRowToPoint(app: Page, row: Locator, x: number, y: number): Promise<boolean> {
   // A row pressed at the window's bottom edge never lifts, so the drag starts from the middle.
-  await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await centreInView(row);
   const rowBox = await row.boundingBox();
   if (!rowBox) throw new Error("page row missing a bounding box");
   const startX = rowBox.x + rowBox.width / 2;

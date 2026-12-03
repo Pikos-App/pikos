@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { test as appTest, mod, quickAdd } from "./fixtures";
+import { test as appTest, centreInView, mod, quickAdd } from "./fixtures";
 
 appTest("settings opens and each tab renders @smoke", async ({ app }) => {
   const errors: string[] = [];
@@ -55,7 +55,7 @@ appTest(
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
 
     const trigger = app.getByRole("button", { exact: true, name: "Delete" });
-    await trigger.scrollIntoViewIfNeeded();
+    await centreInView(trigger);
     await trigger.click();
 
     await expect(app.getByRole("alertdialog", { name: "Delete all Pikos data?" })).toBeVisible();
