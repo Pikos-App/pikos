@@ -158,7 +158,7 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
       </span>
       <button
         aria-label="Previous match"
-        className="rounded p-1 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-30"
+        className="rounded p-1 text-muted-foreground transition-colors hover:bg-surface-content-hover hover:text-foreground disabled:opacity-30"
         disabled={totalMatches === 0}
         onClick={handlePrev}
       >
@@ -166,7 +166,7 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
       </button>
       <button
         aria-label="Next match"
-        className="rounded p-1 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-30"
+        className="rounded p-1 text-muted-foreground transition-colors hover:bg-surface-content-hover hover:text-foreground disabled:opacity-30"
         disabled={totalMatches === 0}
         onClick={handleNext}
       >
@@ -174,7 +174,7 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
       </button>
       <button
         aria-label="Close find"
-        className="rounded p-1 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
+        className="rounded p-1 text-muted-foreground transition-colors hover:bg-surface-content-hover hover:text-foreground"
         onClick={handleClose}
       >
         <X size={14} />

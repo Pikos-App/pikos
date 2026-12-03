@@ -207,6 +207,9 @@ describe("the Mac's grounds", () => {
     ["surface-chip", "surface-content"],
     ["surface-hover-fill", "surface-content"],
     ["surface-hover-fill", "surface-sidebar"],
+    ["surface-content-hover", "surface-content"],
+    ["surface-popover-hover", "surface-popover"],
+    ["surface-popover-hover", "surface-content"],
     ["surface-row-selected", "surface-content"],
     ["surface-sidebar-selected", "surface-sidebar"],
   ];

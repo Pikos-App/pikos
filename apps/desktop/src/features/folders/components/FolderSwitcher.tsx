@@ -66,7 +66,7 @@ export function FolderSwitcher() {
       <PopoverTrigger asChild>
         <button
           aria-label="Switch view"
-          className="type-ui flex max-w-full min-w-0 items-center gap-1 rounded px-1 py-0.5 text-foreground transition-[background-color] duration-[var(--transition-fast)] hover:bg-surface-hover"
+          className="type-ui flex max-w-full min-w-0 items-center gap-1 rounded px-1 py-0.5 text-foreground transition-[background-color] duration-[var(--transition-fast)] hover:bg-surface-content-hover"
         >
           <span className="min-w-0 truncate">{activeLabel}</span>
           <ChevronDown className="shrink-0 text-text-tertiary" size={14} />
@@ -156,7 +156,7 @@ function Row({ badge, dot, icon, isActive, label, onSelect }: RowProps) {
         "type-ui-sm flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-[background-color,color] duration-[var(--transition-fast)]",
         isActive
           ? "bg-surface-nav-selected text-foreground"
-          : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+          : "text-muted-foreground hover:bg-surface-content-hover hover:text-foreground"
       )}
       onClick={onSelect}
     >

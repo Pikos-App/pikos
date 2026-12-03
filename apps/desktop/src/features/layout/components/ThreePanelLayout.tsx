@@ -198,7 +198,7 @@ export function ThreePanelLayout() {
             )}
           </div>
         ) : activeFolderData ? (
-          <div className="flex cursor-grabbing items-center gap-2 rounded bg-accent px-2 py-1.5 text-sm text-accent-foreground opacity-50 shadow-lg ring-1 ring-border">
+          <div className="flex cursor-grabbing items-center gap-2 rounded bg-popover px-2 py-1.5 text-sm text-accent-foreground opacity-50 shadow-lg ring-1 ring-border">
             <span
               className="color-dot h-2 w-2 shrink-0 rounded-full"
               style={{

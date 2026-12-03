@@ -301,8 +301,21 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       { dark: rgba(255, 255, 255, 0.07), name: "surface-chip", value: hex("#f3f2ef") },
       {
         dark: rgba(255, 255, 255, 0.06),
+        doc: "A hover in the sidebar. Its ground is a shade off the content's, which leaves no room for a stronger fill before grey text falls below 4.5:1.",
         name: "surface-hover-fill",
         value: rgba(22, 22, 19, 0.05),
+      },
+      {
+        dark: rgba(255, 255, 255, 0.09),
+        doc: "A hover on the list and the page: rows and ghost buttons. The strongest fill that keeps grey text at 4.5:1 on the content ground.",
+        name: "surface-content-hover",
+        value: rgba(22, 22, 19, 0.1),
+      },
+      {
+        dark: rgba(255, 255, 255, 0.045),
+        doc: "A hover in a menu or picker. Dark's popover is its lightest ground, so the fill that keeps grey text at 4.5:1 there is half the content's; it still shows, where the old solid hover matched the popover.",
+        name: "surface-popover-hover",
+        value: rgba(22, 22, 19, 0.1),
       },
       // Each tint is the strongest that keeps text-tertiary, a row's date or a sidebar count,
       // at 4.5:1 on it; the lighter sidebar ground leaves dark the least room.
@@ -465,7 +478,7 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       alias("secondary-foreground", "text-primary"),
       alias("muted", "surface-inset"),
       alias("muted-foreground", "text-secondary"),
-      alias("accent", "surface-hover"),
+      alias("accent", "surface-popover-hover"),
       alias("accent-foreground", "text-primary"),
       alias("destructive", "status-overdue"),
       alias("border", "border-hairline-strong"),
@@ -525,6 +538,8 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       "surface-popover",
       "surface-chip",
       "surface-hover-fill",
+      "surface-content-hover",
+      "surface-popover-hover",
       "surface-row-selected",
       "surface-sidebar-selected",
       "overlay-dim"

@@ -128,7 +128,7 @@ export function PageListHeader({
                 <DropdownMenuTrigger asChild>
                   <button
                     aria-label={`Sort: ${sortMode}`}
-                    className="rounded p-1 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover hover:text-text-secondary"
+                    className="rounded p-1 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-content-hover hover:text-text-secondary"
                     tabIndex={0}
                   >
                     <ArrowUpDown size={13} />

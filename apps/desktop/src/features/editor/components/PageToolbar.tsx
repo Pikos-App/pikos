@@ -64,7 +64,7 @@ export function PageMoreMenu({ page }: { page: PageSummary }) {
           <DropdownMenuTrigger asChild>
             <button
               aria-label="More"
-              className="ui-control flex items-center justify-center rounded-md text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover hover:text-text-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="ui-control flex items-center justify-center rounded-md text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-content-hover hover:text-text-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               type="button"
             >
               <Ellipsis aria-hidden="true" size={16} />

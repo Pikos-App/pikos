@@ -181,7 +181,7 @@ export function FolderList() {
                   <DropdownMenuTrigger asChild>
                     <button
                       aria-label="Sort folders"
-                      className="rounded p-1 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover hover:text-text-secondary"
+                      className="rounded p-1 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover-fill hover:text-text-secondary"
                       tabIndex={-1}
                     >
                       <ArrowUpDown size={13} />
@@ -271,7 +271,7 @@ export function FolderList() {
 
         {folders.length === 0 && (
           <button
-            className="type-body-sm mx-2 mt-1 flex w-[calc(100%-16px)] items-center gap-2 rounded-md px-2 py-2 text-left text-subtle hover:bg-surface-hover hover:text-foreground"
+            className="type-body-sm mx-2 mt-1 flex w-[calc(100%-16px)] items-center gap-2 rounded-md px-2 py-2 text-left text-subtle hover:bg-surface-hover-fill hover:text-foreground"
             onClick={() => void handleCreateFolder()}
           >
             <FolderPlus size={14} strokeWidth={1.5} />

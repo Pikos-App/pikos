@@ -449,7 +449,7 @@ export function SearchPalette() {
             "items-start",
             idx === clampedIdx
               ? "bg-surface-row-selected text-foreground"
-              : mouseActive && "hover:bg-surface-hover"
+              : mouseActive && "hover:bg-surface-content-hover"
           )}
           onClick={() => handleSelect(item.id)}
           onMouseEnter={() => {
@@ -496,7 +496,7 @@ export function SearchPalette() {
           "items-center",
           idx === clampedIdx
             ? "bg-surface-row-selected text-foreground"
-            : mouseActive && "hover:bg-surface-hover"
+            : mouseActive && "hover:bg-surface-content-hover"
         )}
         key={binding.id}
         onClick={() => runCommand(binding)}

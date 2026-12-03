@@ -64,7 +64,7 @@ export function FocusTimer({ pageId }: { pageId: string }) {
         <TooltipTrigger asChild>
           <button
             aria-label="Start focus timer"
-            className="type-ui inline-flex h-[calc(1.75rem*var(--ui-text-scale,1))] shrink-0 items-center gap-1.5 rounded-md px-2 text-text-secondary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="type-ui inline-flex h-[calc(1.75rem*var(--ui-text-scale,1))] shrink-0 items-center gap-1.5 rounded-md px-2 text-text-secondary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-content-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             onClick={startFocus}
             type="button"
           >
