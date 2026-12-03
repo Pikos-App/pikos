@@ -297,13 +297,14 @@ export default function BenchRunner() {
             const field = () =>
               document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Page title"]');
             await whenShown(() => field() != null, "the title field");
-            const renamed = `${row.getAttribute("aria-label") ?? ""} r${i}`;
+            const renamed = `${field()!.value} r${i}`;
             const start = performance.now();
             typeInto(field()!, renamed);
-            await whenShown(
-              () => rowById(id)?.getAttribute("aria-label") === renamed,
-              `the row renamed to ${renamed}`
-            );
+            // A row's name is its title, then its date and state after commas.
+            await whenShown(() => {
+              const name = rowById(id)?.getAttribute("aria-label") ?? "";
+              return name === renamed || name.startsWith(`${renamed}, `);
+            }, `the row renamed to ${renamed}`);
             await nextPaint();
             renames.push(performance.now() - start);
             field()?.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
