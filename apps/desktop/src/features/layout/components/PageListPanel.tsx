@@ -60,7 +60,7 @@ const SECTION_COUNT = "ml-1 font-normal text-text-tertiary tabular-nums";
 
 function placeholderHeight(density: string): number {
   if (density === "compact") return 44;
-  return density === "spacious" ? 76 : 68;
+  return density === "spacious" ? 76 : 72;
 }
 
 /** "Tuesday, September 15". */
@@ -244,8 +244,8 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
           return row.count * placeholderHeight(density);
         case "page": {
           if (density === "compact") return 44;
-          const base = row.page.subtitle ? 68 : 52;
-          return density === "spacious" ? base + 8 : base;
+          const base = row.page.subtitle ? 72 : 56;
+          return density === "spacious" ? base + 4 : base;
         }
       }
     },

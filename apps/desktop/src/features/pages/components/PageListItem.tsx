@@ -146,7 +146,7 @@ export function PageListItem({
               ? "gap-2 py-[calc(5px*var(--ui-text-scale,1))]"
               : density === "spacious"
                 ? "gap-3 py-[calc(12px*var(--ui-text-scale,1))]"
-                : "gap-3 py-[calc(8px*var(--ui-text-scale,1))]",
+                : "gap-3 py-[calc(10px*var(--ui-text-scale,1))]",
             isActive
               ? "bg-surface-row-selected text-accent-foreground"
               : isSelected
