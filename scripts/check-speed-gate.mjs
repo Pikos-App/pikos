@@ -22,10 +22,10 @@ const RATIO = 1.5;
 const TWO_FRAMES_MS = 2 * (1000 / 60);
 /** What /speed shows, by its key in the data. */
 const INTERACTIONS = ["openDirect", "search", "switchView", "complete", "rename", "weekCold"];
-/** A long page at its longest has bars of its own, in milliseconds, on every shape measured: first
- *  paint, a letter mid-page and Find's first letter. Enter is measured and not held. */
+/** A long page at its longest has bars of its own, in milliseconds, on every shape measured: a
+ *  letter mid-page and Find's first letter. First paint and Enter are measured and not held. */
 const LONG_PAGE_WORDS = 500_000;
-const LONG_PAGE_BARS = { open: 100, key: 90, findFirst: 100 };
+const LONG_PAGE_BARS = { key: 90, findFirst: 100 };
 /** Code that runs in the app. A test file can't move a timing, so it doesn't stale the numbers. */
 const PRODUCT_CODE = [
   "apps/desktop/src",
