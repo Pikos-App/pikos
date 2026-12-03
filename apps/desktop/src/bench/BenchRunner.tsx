@@ -6,6 +6,7 @@ import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 
+import { timeLongPages } from "./longPage";
 import {
   benchFinish,
   benchMemory,
@@ -437,6 +438,14 @@ export default function BenchRunner() {
           }
           results["ipcHopMs"] = hop;
           results["ipcWindowMs"] = windowed;
+        }
+
+        // Only when named: a long page costs the same in any workspace, so it runs in launches of
+        // its own rather than in every size's.
+        if (only?.includes("longpage") && storageRef.current) {
+          results["longPage"] = await timeLongPages(storageRef.current, (id) =>
+            uiRef.current.openPage(id)
+          );
         }
 
         results["memory"] = await benchMemory();
