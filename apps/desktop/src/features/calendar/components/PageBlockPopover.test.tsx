@@ -23,6 +23,7 @@ vi.mock("@/shared/context/PagesContext", async (importOriginal) => ({
     deleteRecurrence: vi.fn(),
     folders: [],
     maybeToggleRecurringOccurrence: vi.fn(),
+    maybeUncompleteRecurringClone: () => false,
     recurrenceRules: mocks.recurrenceRules,
     scheduleOnce: vi.fn(),
     uncompleteRecurringOrFlip: vi.fn(),
@@ -244,6 +245,64 @@ describe("PageBlockPopover — the delete names what it removes", () => {
   it("names a real page's delete as the list row's menu does", () => {
     renderWithDelete(makePage({}));
     expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+  });
+
+  // Labelled in words, not an icon with a tooltip, so the phone and the Mac name it alike.
+  it("writes the delete out beside its icon", () => {
+    renderWithDelete(makePage({}));
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveTextContent("Delete");
+  });
+
+  it("writes a date's delete out beside its icon", () => {
+    renderWithDelete({
+      ...makePage({ syncState: "detached" }),
+      originalDate: "2099-01-03T09:00:00",
+    } as PageSummary);
+    expect(screen.getByRole("button", { name: "Delete this date" })).toHaveTextContent(
+      "Delete this date"
+    );
+  });
+});
+
+// A one-off page completes from its Status row, already named Complete; a second Complete would
+// leave two controls with one name. A repeating page's date says it completes that date alone.
+describe("PageBlockPopover — a repeating date completes this one", () => {
+  const completeThisOne = () => screen.queryByRole("button", { name: "Complete this one" });
+
+  it("offers it on a repeating page's own date", () => {
+    mocks.recurrenceRules = [
+      { id: "r1", pageId: "p1", rrule: "FREQ=WEEKLY;BYDAY=MO" } as PageRecurrenceRule,
+    ];
+    renderPopover(makePage({}));
+    expect(completeThisOne()).toHaveTextContent("Complete this one");
+  });
+
+  it("completes a moved date of a series when pressed", () => {
+    renderPopover({
+      ...makePage({ syncState: "detached" }),
+      originalDate: "2099-01-03T09:00:00",
+    } as PageSummary);
+
+    fireEvent.click(completeThisOne()!);
+
+    expect(mocks.updatePage).toHaveBeenCalledWith(
+      "p1",
+      expect.objectContaining({ status: "done" })
+    );
+  });
+
+  it("leaves a one-off page to its Status row", () => {
+    renderPopover(makePage({}));
+    expect(completeThisOne()).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Complete" })).toHaveLength(1);
+  });
+
+  it("is gone once the date is done", () => {
+    renderPopover({
+      ...makePage({ status: "done", syncState: "detached" }),
+      originalDate: "2099-01-03T09:00:00",
+    } as PageSummary);
+    expect(completeThisOne()).toBeNull();
   });
 });
 

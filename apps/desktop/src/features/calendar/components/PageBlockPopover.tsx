@@ -9,7 +9,7 @@ import {
   snapAnchorToRule,
   syncedScheduleLabel,
 } from "@pikos/core";
-import { CalendarOff, CalendarX, ExternalLink, Trash2 } from "lucide-react";
+import { CalendarOff, CalendarX, Check, ExternalLink, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
@@ -172,6 +172,9 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
   const calendarName = folders.find((f) => f.id === page.folderId)?.name ?? "Calendar";
   // A moved occurrence is shaped from its series page, but deleting it dismisses one date.
   const isOccurrence = "originalDate" in page;
+  // A one-off page completes from its Status row, which is named Complete; a repeating page's
+  // date says it completes this date alone, as the phone's menu does.
+  const completesThisOne = !done && (isOccurrence || !!recurrenceRule);
 
   function handleOpenPage(e: React.MouseEvent) {
     e.stopPropagation();
@@ -347,14 +350,25 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
               }}
             />
           )}
+          {completesThisOne && (
+            <button
+              className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              onClick={handleStatusToggle}
+              type="button"
+            >
+              <Check size={11} />
+              Complete this one
+            </button>
+          )}
           {onDelete && (
-            <TooltipIconButton
+            <button
               className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              icon={isOccurrence ? <CalendarX size={11} /> : <Trash2 size={11} />}
-              label={isOccurrence ? occurrenceDeleteLabel(locked) : "Delete"}
               onClick={onDelete}
-              shortcut="mod+backspace"
-            />
+              type="button"
+            >
+              {isOccurrence ? <CalendarX size={11} /> : <Trash2 size={11} />}
+              {isOccurrence ? occurrenceDeleteLabel(locked) : "Delete"}
+            </button>
           )}
         </div>
       </div>

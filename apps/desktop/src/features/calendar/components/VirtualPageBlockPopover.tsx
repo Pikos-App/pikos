@@ -6,10 +6,9 @@ import {
   PRIORITY_LABELS,
   syncedScheduleLabel,
 } from "@pikos/core";
-import { CalendarX, ExternalLink } from "lucide-react";
+import { CalendarX, Check, ExternalLink } from "lucide-react";
 
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
-import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { usePages } from "@/shared/context/PagesContext";
 import { useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useUI } from "@/shared/context/UIContext";
@@ -161,13 +160,24 @@ export function VirtualPageBlockPopover({ onClose, onDelete, page }: VirtualPage
           Open page
         </button>
         <div className="flex items-center gap-2">
-          <TooltipIconButton
+          {completable && (
+            <button
+              className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              onClick={handleStatusToggle}
+              type="button"
+            >
+              <Check size={11} />
+              Complete this one
+            </button>
+          )}
+          <button
             className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            icon={<CalendarX size={11} />}
-            label={occurrenceDeleteLabel(locked)}
             onClick={onDelete}
-            shortcut="mod+backspace"
-          />
+            type="button"
+          >
+            <CalendarX size={11} />
+            {occurrenceDeleteLabel(locked)}
+          </button>
         </div>
       </div>
     </div>
