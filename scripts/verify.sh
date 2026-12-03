@@ -124,6 +124,7 @@ run_check "flaky-tests"       node --test scripts/flaky-tests.test.mjs &
 run_check "screen-review"     node --test scripts/check-screen-review.test.mjs &
 run_check "pr-description"    node --test scripts/check-pr-body.test.mjs &
 run_check "perf-summary"      node --test scripts/perf-summary.test.mjs &
+run_check "speed-gate"        node --test scripts/check-speed-gate.test.mjs &
 run_check "pr-tests"          node --test scripts/check-pr-tests.test.mjs &
 run_check "ci-warnings"       node --test scripts/ci-warnings.test.mjs &
 run_check "gate-times"        node --test scripts/gate-times.test.mjs &
@@ -190,7 +191,7 @@ fi
 
 wait
 
-checks="typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice push-range eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description perf-summary pr-tests ci-warnings gate-times cli-formula workflow-timeouts timeouts-check driver-release driver-check qa-rows tests"
+checks="typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice push-range eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description perf-summary speed-gate pr-tests ci-warnings gate-times cli-formula workflow-timeouts timeouts-check driver-release driver-check qa-rows tests"
 
 # A check missing from the list above ran, but its result would never be read: it passes whatever
 # it found. So one that isn't listed fails, by name.
