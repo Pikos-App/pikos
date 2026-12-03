@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./seed": "./src/seed/seededDocument.ts",
     "./testing": "./src/adapters/MockStorageAdapter.ts",
     "./test/pinViewerZone": "./src/test/pinViewerZone.ts"
   },
