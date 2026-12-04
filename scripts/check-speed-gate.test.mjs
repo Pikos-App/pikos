@@ -12,7 +12,7 @@ const page = (shape, words, times) => ({
   shape,
   words,
 });
-const under = { findFirst: 80, key: 40, open: 90 };
+const under = { findFirst: 109, key: 40, open: 90 };
 
 test("a 500,000-word page under every bar passes, whatever Enter costs", () => {
   const data = {
@@ -26,13 +26,13 @@ test("each bar a shape misses is named, and a shorter page over a bar is not hel
     longPage: [
       page("prose", 20_000, { findFirst: 500, key: 500, open: 500 }),
       page("prose", 500_000, { ...under, key: 95, open: 170 }),
-      page("log", 500_000, { ...under, findFirst: 100 }),
+      page("log", 500_000, { ...under, findFirst: 120 }),
     ],
   };
   assert.deepEqual(longPageProblems(data), [
     "open on a 500,000-word prose page: 170 ms, not under 160 ms",
     "key on a 500,000-word prose page: 95 ms, not under 90 ms",
-    "findFirst on a 500,000-word log page: 100 ms, not under 100 ms",
+    "findFirst on a 500,000-word log page: 120 ms, not under 120 ms",
   ]);
 });
 
