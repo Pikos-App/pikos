@@ -18,28 +18,6 @@ import { usePages } from "@/shared/context/PagesContext";
 import { usePageRowActions } from "@/shared/hooks/usePageRowActions";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
 
-/** The open page's folder at the toolbar's leading end: its swatch and name, or the Inbox. */
-export function PageBreadcrumb({ page }: { page: PageSummary }) {
-  const { folders } = usePages();
-  const folder = folders.find((f) => f.id === page.folderId);
-
-  return (
-    <span
-      className="type-ui flex min-w-0 items-center gap-1.5 px-1 font-normal! text-text-secondary"
-      data-testid="page-breadcrumb"
-    >
-      {folder && (
-        <span
-          aria-hidden="true"
-          className="size-2.5 shrink-0 rounded-sm"
-          style={{ backgroundColor: folder.color ?? "hsl(var(--muted-foreground) / 0.4)" }}
-        />
-      )}
-      <span className="truncate">{folder?.name ?? "Inbox"}</span>
-    </span>
-  );
-}
-
 /**
  * The toolbar's More: the menu bar's Page items, acting on the open page alone. The menu bar acts
  * on the list's selection first, but a button on the page means that page, and it has to work in

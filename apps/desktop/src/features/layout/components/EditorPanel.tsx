@@ -3,7 +3,7 @@ import { addDays, addMonths, startOfMonth, subDays, subMonths } from "date-fns";
 import { Activity, useRef } from "react";
 
 import { CalendarHeader, CalendarView, usePreloadCalendarRange } from "@/features/calendar";
-import { EditorPane, FocusTimer, PageBreadcrumb, PageMoreMenu } from "@/features/editor";
+import { EditorPane, FocusTimer, PageMoreMenu } from "@/features/editor";
 import { CalendarNotSyncingBanner } from "@/features/settings";
 import { PaneErrorFallback } from "@/shared/components/PaneErrorFallback";
 import { useCalendarDate } from "@/shared/context/CalendarDateContext";
@@ -142,7 +142,6 @@ export function EditorPanel() {
         }
         more={isEditorShown && activePage && <PageMoreMenu page={activePage} />}
       >
-        {isEditorShown && activePage && <PageBreadcrumb page={activePage} />}
         {ui.rightPanel === "calendar" && (
           <CalendarHeader
             dayCount={dayCount}

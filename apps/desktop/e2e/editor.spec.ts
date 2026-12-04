@@ -358,17 +358,18 @@ appTest("bubble toolbar inserts a link around the selection", async ({ app }) =>
 });
 
 appTest(
-  "the page toolbar holds the folder, Focus, the view control and More",
+  "the page toolbar holds Focus, the view control and More, and leaves the folder to its chip",
   { tag: ["@EDIT-32"] },
   async ({ app }) => {
     await createFolder(app, "Work");
     await quickAdd(app, "Deep work");
     await openEditorForPage(app, "Deep work");
-    const breadcrumb = app.getByTestId("page-breadcrumb");
     const more = app.getByRole("button", { name: "More" });
 
-    await appTest.step("EDIT-32 the breadcrumb names the page's folder", async () => {
-      await expect(breadcrumb).toHaveText("Work");
+    await appTest.step("EDIT-32 the folder shows on its chip and not in the toolbar", async () => {
+      const toolbar = app.getByRole("group", { name: "Show" }).locator("..");
+      await expect(app.getByRole("button", { name: "Folder: Work" })).toBeVisible();
+      await expect(toolbar).not.toContainText("Work");
     });
 
     await appTest.step("EDIT-32 More moves the open page to tomorrow", async () => {
@@ -381,7 +382,7 @@ appTest(
       await more.click();
       await app.getByRole("menuitem", { name: "Move to folder" }).click();
       await app.getByRole("menuitem", { name: "Inbox" }).click();
-      await expect(breadcrumb).toHaveText("Inbox");
+      await expect(app.getByRole("button", { name: "Folder: Inbox" })).toBeVisible();
     });
 
     await appTest.step("EDIT-32 Focus shows the running time in its place", async () => {
