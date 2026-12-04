@@ -222,11 +222,10 @@ appTest(
       await expect(app.getByRole("link", { name: /^glaze order,/ })).toBeVisible();
     });
 
-    await appTest.step("SRCH-08 Pick a date… moves the page to the day picked", async () => {
+    await appTest.step("SRCH-08 When… moves the page to the day picked", async () => {
       await search(app, "glaze");
       await result(app, "glaze order").click({ button: "right" });
-      await app.getByRole("menuitem", { name: "When" }).click();
-      await app.getByRole("menuitem", { name: "Pick a date…" }).click();
+      await app.getByRole("menuitem", { exact: true, name: "When…" }).click();
       await app
         .getByRole("dialog", { name: "Schedule picker" })
         .getByRole("button", { name: "Today" })

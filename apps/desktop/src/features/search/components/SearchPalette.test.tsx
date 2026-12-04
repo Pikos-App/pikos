@@ -618,8 +618,7 @@ describe("SearchPalette — moving a result", () => {
     type("alpha");
 
     fireEvent.contextMenu(await findRow("alpha report"));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "When" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Pick a date…" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "When…" }));
     const picker = await screen.findByRole("dialog", { name: "Schedule picker" });
     fireEvent.click(within(picker).getByRole("button", { name: "Tomorrow" }));
 

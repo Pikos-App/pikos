@@ -24,7 +24,12 @@ import { useNow } from "@/shared/hooks/useNow";
 
 import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
 import { propertyChipClass, useIsPropertyChip } from "./propertyChip";
-import { computePresets, type Preset, shapesMatch } from "./recurrence/recurrenceConstants";
+import {
+  computePresets,
+  type Preset,
+  presetRrule,
+  shapesMatch,
+} from "./recurrence/recurrenceConstants";
 import { RecurrenceCustomEditor } from "./recurrence/RecurrenceCustomEditor";
 import { RecurrenceEndsEditor, type RecurrenceEndType } from "./recurrence/RecurrenceEndsEditor";
 import { RecurrencePresetList } from "./recurrence/RecurrencePresetList";
@@ -113,19 +118,10 @@ export function RecurrencePopover({
     onChange(next ? buildRrule(next) : null);
   }
 
-  function withEndCondition(shape: RecurrenceOptions): RecurrenceOptions {
-    const merged: RecurrenceOptions = { ...shape };
-    if (options?.count != null) merged.count = options.count;
-    else if (options?.until) merged.until = options.until;
-    return merged;
-  }
-
   function handleSelectPreset(preset: Preset) {
     setCustomManuallyExpanded(false);
-    // Re-clicking the active preset must not re-emit: the head's rule update
-    // triggers a backend recompute for an identical rule.
-    if (options && shapesMatch(options, preset.options)) return;
-    emit(withEndCondition(preset.options));
+    const next = presetRrule(preset, options);
+    if (next) onChange(next);
   }
 
   function handleSelectNone() {

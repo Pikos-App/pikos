@@ -782,26 +782,31 @@ appTest(
     const items = app.locator("[data-page-list-item]");
     const dated = items.filter({ hasText: "dated page" });
     const other = items.filter({ hasText: "other page" });
-    const when = app.getByRole("menuitem", { exact: true, name: "When" });
-    const noDate = app.getByRole("menuitem", { exact: true, name: "No date" });
+    const when = app.getByRole("menuitem", { exact: true, name: "When…" });
+    const picker = app.getByRole("dialog", { name: "Schedule picker" });
+    const noDate = picker.getByRole("button", { exact: true, name: "No date" });
 
     await appTest.step("LIST-12 one scheduled page offers the phone's menu", async () => {
       await dated.click({ button: "right" });
-      const names = ["Complete", "Today", "Tomorrow", "Priority", "When", "Move to folder"];
-      for (const name of [...names, "Rename", "Delete"]) {
+      const names = ["Complete", "Today", "Tomorrow", "Priority", "When…", "Move to folder"];
+      for (const name of [...names, "Repeat", "Rename", "Delete"]) {
         await expect(app.getByRole("menuitem", { exact: true, name })).toBeVisible();
       }
     });
 
-    await appTest.step("LIST-12 No date clears the date", async () => {
-      await when.click();
-      await noDate.click();
-      await dated.click({ button: "right" });
-      await when.click();
-      await expect(noDate).toHaveCount(0);
-      await app.keyboard.press("Escape");
-      await app.keyboard.press("Escape");
-    });
+    await appTest.step(
+      "LIST-12 When… opens the picker, whose No date clears the date",
+      async () => {
+        await when.click();
+        await noDate.click();
+        await expect(picker).not.toBeVisible();
+        await dated.click({ button: "right" });
+        await when.click();
+        await expect(picker).toBeVisible();
+        await expect(noDate).toHaveCount(0);
+        await app.keyboard.press("Escape");
+      }
+    );
 
     await appTest.step("LIST-12 Tomorrow moves an undated page to tomorrow", async () => {
       await other.click({ button: "right" });
@@ -881,8 +886,11 @@ appTest(
       const date = dated.getByRole("button", { name: `Date: ${monthDay}` });
       await expect(date).toBeVisible();
       await dated.click({ button: "right" });
-      await app.getByRole("menuitem", { exact: true, name: "When" }).click();
-      await app.getByRole("menuitem", { exact: true, name: "No date" }).click();
+      await app.getByRole("menuitem", { exact: true, name: "When…" }).click();
+      await app
+        .getByRole("dialog", { name: "Schedule picker" })
+        .getByRole("button", { exact: true, name: "No date" })
+        .click();
       await expect(date).toHaveCount(0);
       await undoOn("Cleared the date").click();
       await expect(date).toBeVisible();
@@ -1009,10 +1017,9 @@ appTest(
     await quickAdd(app, "picked page");
     const row = app.locator("[data-page-list-item]").filter({ hasText: "picked page" });
 
-    await appTest.step("LIST-12 When › Pick a date… sets the day from the picker", async () => {
+    await appTest.step("LIST-12 When… sets the day from the picker", async () => {
       await row.click({ button: "right" });
-      await app.getByRole("menuitem", { exact: true, name: "When" }).click();
-      await app.getByRole("menuitem", { exact: true, name: "Pick a date…" }).click();
+      await app.getByRole("menuitem", { exact: true, name: "When…" }).click();
       const picker = app.getByRole("dialog", { name: "Schedule picker" });
       await picker.getByRole("button", { exact: true, name: "Tomorrow" }).click();
       await app.keyboard.press("Escape");
@@ -1040,22 +1047,34 @@ appTest(
       await expect(app.getByPlaceholder("Add a tag")).not.toBeVisible();
     });
 
-    await appTest.step("LIST-12 Repeat… makes the page repeat", async () => {
+    await appTest.step("LIST-12 Repeat › Every day makes the page repeat", async () => {
       await row.click({ button: "right" });
-      await app.getByRole("menuitem", { exact: true, name: "Repeat…" }).click();
-      await app.getByRole("button", { exact: true, name: "Every day" }).click();
-      await app.keyboard.press("Escape");
-      await row.click({ button: "right" });
-      await expect(
-        app.getByRole("menuitem", { exact: true, name: "Stop repeating" })
-      ).toBeVisible();
-      await app.keyboard.press("Escape");
+      await app.getByRole("menuitem", { exact: true, name: "Repeat" }).click();
+      await app.getByRole("menuitem", { exact: true, name: "Every day" }).click();
+      await expect(app.getByRole("menu")).toHaveCount(0);
     });
 
     await appTest.step("LIST-12 the page's byline shows the tag and the repeat", async () => {
       await row.click();
       await expect(app.getByRole("button", { name: "Tags: errand" })).toBeVisible();
       await expect(app.getByRole("button", { name: "Recurrence: every day" })).toBeVisible();
+    });
+
+    await appTest.step("LIST-12 Repeat › Custom… opens the repeat picker", async () => {
+      await row.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "Repeat" }).click();
+      await app.getByRole("menuitem", { exact: true, name: "Custom…" }).click();
+      const everyDay = app.getByRole("button", { exact: true, name: "Every day" });
+      await expect(everyDay).toBeVisible();
+      await app.keyboard.press("Escape");
+      await expect(everyDay).not.toBeVisible();
+    });
+
+    await appTest.step("LIST-12 Repeat › Does not repeat stops it", async () => {
+      await row.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "Repeat" }).click();
+      await app.getByRole("menuitem", { exact: true, name: "Does not repeat" }).click();
+      await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
     });
   }
 );

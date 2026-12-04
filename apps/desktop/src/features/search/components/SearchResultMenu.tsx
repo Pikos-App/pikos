@@ -9,9 +9,6 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { MoveToFolderSub } from "@/shared/components/MoveToFolderSub";
@@ -28,8 +25,9 @@ const log = createLogger("SearchResultMenu");
  * a folder from where it was found. The page is read when the menu opens, since a result is a
  * snapshot of the search and lacks what a move keeps, like the page's own stored time.
  *
- * Pick a date… opens beside the result once the menu has handed focus back to it, and keeps the
- * palette open until a day is picked, since the result it sits beside goes with the palette.
+ * When… opens the date picker beside the result once the menu has handed focus back to it, and
+ * keeps the palette open until a day is picked, since the result it sits beside goes with the
+ * palette.
  */
 export function SearchResultMenu({
   children,
@@ -40,7 +38,7 @@ export function SearchResultMenu({
   onMoved: () => void;
   pageId: string;
 }) {
-  const { clearSchedule, folders, getPageAfterWrites, updatePage } = usePages();
+  const { folders, getPageAfterWrites, updatePage } = usePages();
   const { sendToDay } = usePageRowActions();
   const [page, setPage] = useState<PageSummary | null>(null);
   const resultRef = useRef<HTMLElement | null>(null);
@@ -67,7 +65,6 @@ export function SearchResultMenu({
   );
   const offers = (id: PageActionId) => offered.has(id);
   const hasDayRow = offers("send-today") || offers("send-tomorrow");
-  const hasWhen = offers("next-week") || offers("pick-date") || offers("clear-date");
 
   function sendTo(day: SendDay) {
     if (!page) return;
@@ -109,37 +106,15 @@ export function SearchResultMenu({
           )}
           {hasDayRow && <ContextMenuSeparator />}
 
-          {hasWhen && (
-            <ContextMenuSub>
-              <ContextMenuSubTrigger className="gap-2">
-                <CalendarDays aria-hidden />
-                When
-              </ContextMenuSubTrigger>
-              <ContextMenuSubContent>
-                {offers("next-week") && (
-                  <ContextMenuItem onSelect={() => sendTo("next-week")}>Next week</ContextMenuItem>
-                )}
-                {offers("pick-date") && (
-                  <ContextMenuItem
-                    onSelect={() => {
-                      datePickRequested.current = true;
-                    }}
-                  >
-                    Pick a date…
-                  </ContextMenuItem>
-                )}
-                {offers("clear-date") && (
-                  <ContextMenuItem
-                    onSelect={() => {
-                      void clearSchedule(page.id);
-                      onMoved();
-                    }}
-                  >
-                    No date
-                  </ContextMenuItem>
-                )}
-              </ContextMenuSubContent>
-            </ContextMenuSub>
+          {offers("pick-date") && (
+            <ContextMenuItem
+              onSelect={() => {
+                datePickRequested.current = true;
+              }}
+            >
+              <CalendarDays aria-hidden />
+              When…
+            </ContextMenuItem>
           )}
 
           {offers("move-to-folder") && (

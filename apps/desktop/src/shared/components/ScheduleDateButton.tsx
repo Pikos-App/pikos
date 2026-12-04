@@ -8,9 +8,9 @@ import { Popover, PopoverContent } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { MiniCalendar } from "@/shared/components/MiniCalendar";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
-import { usePages } from "@/shared/context/PagesContext";
 import { useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useMonthNav } from "@/shared/hooks/useMonthNav";
+import { usePageRowActions } from "@/shared/hooks/usePageRowActions";
 
 import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
 
@@ -23,7 +23,8 @@ const DATE_PRESETS: readonly (readonly [string, (today: Date, day: Date | null) 
 
 /**
  * The byline's date, also opened from a list row's menu. Its name reads the whole schedule, time included, so a screen reader
- * hears the schedule from one control; picking a day keeps the time and the length.
+ * hears the schedule from one control; picking a day keeps the time and the length. No date
+ * offers Undo.
  */
 export function ScheduleDateButton({
   anchored,
@@ -32,7 +33,7 @@ export function ScheduleDateButton({
   anchored?: AnchoredOpen;
   page: PageSummary;
 }) {
-  const { clearSchedule } = usePages();
+  const { clearDates } = usePageRowActions();
   const { moveDates } = useSeriesMove();
   const { weekStart } = useAppSettings();
   const start = page.scheduledStart ?? null;
@@ -61,7 +62,7 @@ export function ScheduleDateButton({
   }
 
   function clear() {
-    void clearSchedule(page.id);
+    clearDates([page]);
     anchored?.onPicked?.();
     handleOpenChange(false);
   }

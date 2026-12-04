@@ -1,4 +1,9 @@
-import type { RecurrenceFreq, RecurrenceOptions, RecurrenceWeekday } from "@pikos/core";
+import {
+  buildRrule,
+  type RecurrenceFreq,
+  type RecurrenceOptions,
+  type RecurrenceWeekday,
+} from "@pikos/core";
 import { getDaysInMonth } from "date-fns";
 
 export const FREQ_UNIT_LABELS: Record<RecurrenceFreq, { singular: string; plural: string }> = {
@@ -96,6 +101,20 @@ function shapeKey(o: RecurrenceOptions): string {
  */
 export function shapesMatch(a: RecurrenceOptions, b: RecurrenceOptions): boolean {
   return shapeKey(a) === shapeKey(b);
+}
+
+/**
+ * The rule picking `preset` writes: its pattern, keeping the end `current` has. Null when
+ * `current` already has the preset's pattern, since rewriting an identical rule makes the backend
+ * recompute the series for nothing.
+ */
+export function presetRrule(preset: Preset, current: RecurrenceOptions | null): string | null {
+  if (current && shapesMatch(current, preset.options)) return null;
+
+  const next: RecurrenceOptions = { ...preset.options };
+  if (current?.count != null) next.count = current.count;
+  else if (current?.until) next.until = current.until;
+  return buildRrule(next);
 }
 
 /** The phone's presets, named and ordered as its repeat menu names them. */

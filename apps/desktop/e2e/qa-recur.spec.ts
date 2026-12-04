@@ -287,20 +287,16 @@ appTest(
       await expect(app.getByRole("button", { name: /^Recurrence: every day/i })).toBeVisible();
     });
 
-    await appTest.step(
-      "RECUR-05 a row's Pick a date… moves the head's date alone too",
-      async () => {
-        await listRows(app, "standup")
-          .filter({ has: app.getByRole("img", { name: "Repeats" }) })
-          .click({ button: "right" });
-        await app.getByRole("menuitem", { name: "When" }).click();
-        await app.getByRole("menuitem", { name: "Pick a date…" }).click();
-        const picker = app.getByRole("dialog", { name: "Schedule picker" });
-        await pickPickerDay(picker, await pickerDay(app, 10), "forward");
-        await answerMove(app, "This date");
-        await expect(listRows(app, "standup")).toHaveCount(3);
-      }
-    );
+    await appTest.step("RECUR-05 a row's When… moves the head's date alone too", async () => {
+      await listRows(app, "standup")
+        .filter({ has: app.getByRole("img", { name: "Repeats" }) })
+        .click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "When…" }).click();
+      const picker = app.getByRole("dialog", { name: "Schedule picker" });
+      await pickPickerDay(picker, await pickerDay(app, 10), "forward");
+      await answerMove(app, "This date");
+      await expect(listRows(app, "standup")).toHaveCount(3);
+    });
 
     await appTest.step(
       "RECUR-05 the byline asks too, and This date moves its date alone",

@@ -11,7 +11,6 @@ import {
   Flag,
   Hash,
   Pencil,
-  Repeat2,
   RotateCcw,
   Sun,
   Sunrise,
@@ -30,6 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 import { MoveToFolderSub } from "@/shared/components/MoveToFolderSub";
 import { ALL_PRIORITIES, PRIORITY_CONFIG } from "@/shared/components/PriorityDropdown";
+import { RepeatSub } from "@/shared/components/RepeatSub";
 import { usePages } from "@/shared/context/PagesContext";
 import { useExportPage } from "@/shared/hooks/useExportPage";
 import type { SendDay } from "@/shared/hooks/usePageRowActions";
@@ -94,10 +94,14 @@ export function PageRowMenu({
   const offers = (id: PageActionId) => offered.has(id) && !withholds?.has(id);
   const canClearDate = offers("clear-date") && onClearDate !== undefined;
   const hasTopRow = offers("complete") || offers("send-today") || offers("send-tomorrow");
-  const hasWhen = offers("next-week") || offers("pick-date") || canClearDate;
+  // The picker offers Next week and No date itself, but shows one page's date, so a selection
+  // keeps them as a submenu.
+  const canPickDate = offers("pick-date");
+  const hasSelectionWhen = !canPickDate && (offers("next-week") || canClearDate);
   // The repeat picker refuses to open on a rule it would degrade, so the menu doesn't offer it.
   const rule = recurrenceRules.find((r) => r.pageId === page.id);
   const canEditRepeat = offers("repeat") && !(rule && rruleEditWouldDegrade(rule.rrule));
+  const hasStopRepeating = offers("stop-repeating") && !canEditRepeat;
 
   return (
     <ContextMenuContent onCloseAutoFocus={onCloseAutoFocus}>
@@ -156,7 +160,13 @@ export function PageRowMenu({
         </ContextMenuSubContent>
       </ContextMenuSub>
 
-      {hasWhen && (
+      {canPickDate && (
+        <ContextMenuItem onSelect={() => onOpenPicker("pick-date")}>
+          <CalendarDays aria-hidden />
+          When…
+        </ContextMenuItem>
+      )}
+      {hasSelectionWhen && (
         <ContextMenuSub>
           <ContextMenuSubTrigger className="gap-2">
             <CalendarDays aria-hidden />
@@ -165,11 +175,6 @@ export function PageRowMenu({
           <ContextMenuSubContent>
             {offers("next-week") && (
               <ContextMenuItem onSelect={() => onSendToDay("next-week")}>Next week</ContextMenuItem>
-            )}
-            {offers("pick-date") && (
-              <ContextMenuItem onSelect={() => onOpenPicker("pick-date")}>
-                Pick a date…
-              </ContextMenuItem>
             )}
             {canClearDate && <ContextMenuItem onSelect={onClearDate}>No date</ContextMenuItem>}
           </ContextMenuSubContent>
@@ -191,13 +196,15 @@ export function PageRowMenu({
         </ContextMenuItem>
       )}
       {canEditRepeat && (
-        <ContextMenuItem onSelect={() => onOpenPicker("repeat")}>
-          <Repeat2 aria-hidden />
-          Repeat…
-        </ContextMenuItem>
+        <RepeatSub
+          onCustom={() => onOpenPicker("repeat")}
+          onStopRepeating={onStopRepeating}
+          page={page}
+          rrule={rule?.rrule ?? null}
+        />
       )}
 
-      {offers("stop-repeating") && (
+      {hasStopRepeating && (
         <ContextMenuItem onSelect={onStopRepeating}>
           <Ban aria-hidden />
           Stop repeating
