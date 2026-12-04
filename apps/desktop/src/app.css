@@ -2,6 +2,10 @@
 @import "tw-animate-css";
 @import "./features/editor/editor.css";
 
+/* Tailwind scans only this app's folder, and core hands the app class names too, like a
+   priority's colour; a class only core spells would otherwise never be generated. */
+@source "../../../packages/core/src";
+
 /* Suppress hover styles during keyboard navigation so the hovered item doesn't stay lit */
 [data-keyboard-nav] * {
   pointer-events: none;

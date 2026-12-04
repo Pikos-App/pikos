@@ -93,13 +93,18 @@ appTest(
     await row.click();
     const plain = await border();
     const borders: Record<string, string> = {};
+    const labels: Record<string, string> = {};
 
     for (const level of ["Urgent", "High", "Medium", "Low"] as const) {
       await appTest.step(`TASK-02 ${level} shows in the header, list and calendar`, async () => {
         await app.getByRole("button", { name: /^Priority: / }).click();
         await app.getByRole("menuitem", { name: new RegExp(level) }).click();
-        await expect(app.getByRole("button", { name: `Priority: ${level}` })).toBeVisible();
+        const chip = app.getByRole("button", { name: `Priority: ${level}` });
+        await expect(chip).toBeVisible();
         borders[level] = await border();
+        labels[level] = await chip
+          .getByText(level, { exact: true })
+          .evaluate((el) => getComputedStyle(el).color);
 
         await openCalendarMode(app);
         await app
@@ -120,6 +125,11 @@ appTest(
       expect(borders["Urgent"]).not.toBe(borders["High"]);
       expect(borders["Medium"]).toBe(plain);
       expect(borders["Low"]).toBe(plain);
+    });
+
+    await appTest.step("TASK-02 the header names Urgent in its own colour", () => {
+      expect(labels["Urgent"]).toBe(borders["Urgent"]);
+      expect(labels["Urgent"]).not.toBe(labels["Medium"]);
     });
   }
 );
