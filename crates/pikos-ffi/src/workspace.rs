@@ -933,6 +933,32 @@ fn quick_add_priority(
 pub struct Workspace {
     pub(crate) pool: sqlx::SqlitePool,
     reads: crate::tally::ReadTally,
+    keychain: pikos_calendar_sync::Keychain,
+}
+
+impl Workspace {
+    async fn open_with(
+        path: &str,
+        keychain: pikos_calendar_sync::Keychain,
+    ) -> Result<Arc<Self>, WorkspaceError> {
+        let pool = pikos_db::open_pool(path)
+            .await
+            .map_err(WorkspaceError::opening)?;
+        Ok(Arc::new(Workspace {
+            pool,
+            reads: Default::default(),
+            keychain,
+        }))
+    }
+
+    /// The app's own open, with a keychain a test can read back and hand to the next launch.
+    #[cfg(test)]
+    pub(crate) async fn open_with_keychain(
+        path: &str,
+        keychain: pikos_calendar_sync::Keychain,
+    ) -> Result<Arc<Self>, WorkspaceError> {
+        Self::open_with(path, keychain).await
+    }
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -945,13 +971,7 @@ impl Workspace {
     /// process that migrates the database.
     #[uniffi::constructor]
     pub async fn open(path: String) -> Result<Arc<Self>, WorkspaceError> {
-        let pool = pikos_db::open_pool(&path)
-            .await
-            .map_err(WorkspaceError::opening)?;
-        Ok(Arc::new(Workspace {
-            pool,
-            reads: Default::default(),
-        }))
+        Self::open_with(&path, pikos_calendar_sync::Keychain::system()).await
     }
 
     /// The editor schema this build writes. A page whose
@@ -2597,7 +2617,7 @@ impl Workspace {
         let display_name = caldav_account_identity(&username, &base_url);
         let account = pikos_calendar_sync::connect_caldav(
             &self.pool,
-            pikos_calendar_sync::Keychain::system(),
+            self.keychain.clone(),
             base_url,
             username,
             password,
@@ -2620,7 +2640,7 @@ impl Workspace {
     ) -> Result<SyncAccountWithCalendars, WorkspaceError> {
         let account = pikos_calendar_sync::reconnect_caldav(
             &self.pool,
-            pikos_calendar_sync::Keychain::system(),
+            self.keychain.clone(),
             &account_id,
             password,
         )
@@ -2634,12 +2654,8 @@ impl Workspace {
     /// reconnect re-links the pages this account mirrored rather than creating
     /// a second copy of every one of them.
     pub async fn disconnect_sync_account(&self, account_id: String) -> Result<(), WorkspaceError> {
-        pikos_calendar_sync::disconnect_account(
-            &self.pool,
-            pikos_calendar_sync::Keychain::system(),
-            &account_id,
-        )
-        .await?;
+        pikos_calendar_sync::disconnect_account(&self.pool, self.keychain.clone(), &account_id)
+            .await?;
         Ok(())
     }
 
@@ -2671,7 +2687,7 @@ impl Workspace {
     ) -> Result<Vec<CalendarSyncResult>, WorkspaceError> {
         let results = pikos_calendar_sync::resync_account_auto(
             &self.pool,
-            pikos_calendar_sync::Keychain::system(),
+            self.keychain.clone(),
             &account_id,
         )
         .await?;
@@ -2691,7 +2707,7 @@ impl Workspace {
     ) -> Result<Vec<CalendarSyncResult>, WorkspaceError> {
         let results = pikos_calendar_sync::refresh_account_auto(
             &self.pool,
-            pikos_calendar_sync::Keychain::system(),
+            self.keychain.clone(),
             &account_id,
         )
         .await?;
@@ -2931,11 +2947,8 @@ impl Workspace {
     /// wiping their own device, so a failure there is logged past rather than
     /// returned. The local rows go either way.
     pub async fn delete_all_data(&self) -> Result<(), WorkspaceError> {
-        if let Err(error) = pikos_calendar_sync::disconnect_all_accounts(
-            &self.pool,
-            pikos_calendar_sync::Keychain::system(),
-        )
-        .await
+        if let Err(error) =
+            pikos_calendar_sync::disconnect_all_accounts(&self.pool, self.keychain.clone()).await
         {
             log::warn!("delete_all_data: could not disconnect the sync accounts: {error}");
         }
@@ -3668,6 +3681,10 @@ fn page_summary_of(page: pikos_db::Page) -> pikos_db::PageSummary {
         series_id: page.series_id,
     }
 }
+
+#[cfg(test)]
+#[path = "workspace_calendar_sync_tests.rs"]
+mod calendar_sync_tests;
 
 #[cfg(test)]
 mod tests {

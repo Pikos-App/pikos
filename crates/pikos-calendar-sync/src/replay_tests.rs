@@ -4,20 +4,9 @@
 use chrono::NaiveDate;
 
 use crate::keychain::Keychain;
-use crate::replay::{Fixture, Replay};
+use crate::replay::{fixture, recording, Fixture, Replay};
 use crate::test_support::MemoryStore;
 use crate::{connect_caldav, resync_account_auto};
-
-fn recording(name: &str) -> String {
-    let path = format!(
-        "{}/tests/fixtures/sync-replay/{name}.json",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"))
-}
-/// Past this a recording fails rather than passes, since a stale exchange would go on proving
-/// behaviour a provider no longer has. Re-record with `scripts/record-sync.sh`.
-const FRESH_FOR_DAYS: i64 = 180;
 
 async fn connect_and_sync(
     pool: &sqlx::SqlitePool,
@@ -70,17 +59,6 @@ async fn sync(pool: &sqlx::SqlitePool, account_id: &str, store: &MemoryStore) {
         results.iter().all(|r| r.status == "synced"),
         "a calendar didn't sync: {results:?}"
     );
-}
-
-fn fixture(json: &str) -> Fixture {
-    let fixture: Fixture = serde_json::from_str(json).expect("parse the fixture");
-    let recorded = NaiveDate::parse_from_str(&fixture.recorded, "%Y-%m-%d").expect("recorded date");
-    let age = (chrono::Local::now().date_naive() - recorded).num_days();
-    assert!(
-        age <= FRESH_FOR_DAYS,
-        "this recording is {age} days old; re-record it with scripts/record-sync.sh"
-    );
-    fixture
 }
 
 async fn scalar<T>(pool: &sqlx::SqlitePool, sql: &str) -> T

@@ -5,6 +5,8 @@
 //! "reconnect needed" signal — an absent/revoked credential means stop polling
 //! and re-auth; a `Backend` error is transient and retried, not a logout.
 
+use std::sync::Arc;
+
 use keyring::Entry;
 
 const SERVICE: &str = "app.pikos.desktop.sync";
@@ -105,20 +107,29 @@ fn map_err(e: keyring::Error) -> KeychainError {
     }
 }
 
+#[derive(Clone)]
 pub struct Keychain {
-    store: Box<dyn CredentialStore>,
+    store: Arc<dyn CredentialStore>,
+}
+
+impl std::fmt::Debug for Keychain {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Keychain").finish_non_exhaustive()
+    }
 }
 
 impl Keychain {
     pub fn system() -> Self {
         Self {
-            store: Box::new(KeyringStore),
+            store: Arc::new(KeyringStore),
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn with_store(store: Box<dyn CredentialStore>) -> Self {
-        Self { store }
+        Self {
+            store: Arc::from(store),
+        }
     }
 
     pub fn store(&self, account_id: &str, secret: &str) -> Result<(), KeychainError> {

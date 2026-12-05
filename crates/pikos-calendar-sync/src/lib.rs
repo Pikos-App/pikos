@@ -18,9 +18,11 @@ pub mod scheduler;
 #[path = "test_support.rs"]
 mod test_support;
 
-#[cfg(test)]
-#[path = "replay.rs"]
-mod replay;
+#[cfg(any(test, feature = "test-support"))]
+pub mod memory_store;
+
+#[cfg(any(test, feature = "test-support"))]
+pub mod replay;
 
 #[cfg(test)]
 #[path = "replay_tests.rs"]

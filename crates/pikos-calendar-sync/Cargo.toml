@@ -67,8 +67,13 @@ keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust"]
 [target.'cfg(not(any(target_os = "macos", target_os = "ios", target_os = "linux")))'.dependencies]
 keyring = "3.6.3"
 
+[features]
+# The replay server and the in-memory keychain, for another crate's tests to drive this one's
+# real client with. Enable only from dev-dependencies.
+test-support = ["tokio/rt"]
+
 [dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync"] }
+tokio ={ version = "1", features = ["macros", "rt", "rt-multi-thread", "sync"] }
 # test-support re-exports test_pool + insert_test_* so the engine's Layer-3 tests
 # share pikos-db's migration tree + fixtures rather than carrying their own.
 pikos-db = { path = "../pikos-db", features = ["test-support"] }

@@ -57,6 +57,8 @@ chrono = "0.4"
 # iOS must honour one it finds, and there is no iOS-side writer to create it
 # with, so the test plays the part of the other app.
 pikos-db = { path = "../pikos-db" }
+# The replay server and in-memory keychain, so the phone's sync calls run against a recording.
+pikos-calendar-sync = { path = "../pikos-calendar-sync", features = ["test-support"] }
 sqlx = { version = "0.9", features = ["sqlite", "runtime-tokio"] }
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }
 
