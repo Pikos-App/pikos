@@ -23,6 +23,7 @@ final class DeviceSync {
     private(set) var zone = "No zone yet"
     private(set) var counts = ""
     private(set) var lastError = "No errors"
+    let syncingNote = SyncingNote()
     /// Set from the staging build's Settings: the next launch forgets what iCloud already sent and
     /// fetches it all.
     static let refetchKey = "stagingRefetchOnLaunch"
@@ -193,6 +194,7 @@ final class DeviceSync {
 
     private func show(_ status: SyncStatus?) {
         self.status = status
+        syncingNote.update(status)
         if case .failed(let message) = status {
             lastError = message
             lastFailure = .init(message: message, at: Date())

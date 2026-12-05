@@ -10,6 +10,7 @@ struct PageListScreen: View {
     @Environment(Route.self) private var route
     @Environment(SettingsStore.self) private var settings
     @Environment(PageDragSession.self) private var drag
+    @Environment(DeviceSync.self) private var deviceSync
 
     @State private var actions = PageActionState()
     @State private var isMovingOverdue = false
@@ -151,13 +152,14 @@ struct PageListScreen: View {
     private var subline: String {
         let open = store.pages.count
         let count = open == 0 ? String(localized: "Nothing open") : String(localized: "\(open) open")
+        let syncing = deviceSync.syncingNote.isShown ? " · " + String(localized: "Syncing…") : ""
         switch store.scope {
         case .today:
-            return Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + count
+            return Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + count + syncing
         case .upcoming:
-            return String(localized: "Next seven days") + " · " + count
+            return String(localized: "Next seven days") + " · " + count + syncing
         case .inbox, .folder:
-            return count
+            return count + syncing
         }
     }
 
