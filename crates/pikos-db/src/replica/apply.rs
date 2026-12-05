@@ -1205,7 +1205,46 @@ async fn prune_purged_children(
             }
         }
     }
-    Ok(())
+
+    reset_purged_body(conn, page, tomb).await
+}
+
+/// `pages.content_schema_version`'s column default, which a page row an apply creates holds until
+/// its body record arrives.
+const BODY_VERSION_UNSENT: i64 = 1;
+
+/// A body written no later than the purge went with the page on the devices that purged it, and
+/// nobody sends it again, so here it becomes what a page row rebuilt from its record holds: no
+/// chunks, the column's version, and clocks of zero so a body written since still wins.
+async fn reset_purged_body(conn: &mut SqliteConnection, page: &str, tomb: Hlc) -> AppResult<()> {
+    let Some(body) = entity_map(Entity::Body) else {
+        return Ok(());
+    };
+    let super::build::Read::Row(row) = super::build::read(conn, body, page, false).await? else {
+        return Ok(());
+    };
+    let outlived_purge = row.newest() > tomb;
+    if outlived_purge {
+        return Ok(());
+    }
+
+    sqlx::query("DELETE FROM page_chunks WHERE page_id = ?")
+        .bind(page)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query(
+        "UPDATE pages SET content_schema_version = ?, content_text = '', body_rev = body_rev + 1
+         WHERE id = ?",
+    )
+    .bind(BODY_VERSION_UNSENT)
+    .bind(page)
+    .execute(&mut *conn)
+    .await?;
+
+    let Some(page_map) = entity_map(Entity::Page) else {
+        return Ok(());
+    };
+    unstamp_parts(conn, page_map, page).await
 }
 
 /// Queues a record to send whole with the clocks it has.
