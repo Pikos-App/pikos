@@ -1200,3 +1200,72 @@ async fn two_versions_held_for_a_missing_page_merge_rather_than_the_later_arriva
     .await;
     assert_eq!(start.as_deref(), Some("2030-01-05T10:00:00"));
 }
+
+/// The Mac restores a backup made before the folder "Home" existed while the phone, not yet synced,
+/// has renamed a page the backup holds and made a new page in "Home".
+#[tokio::test]
+async fn a_restore_wins_over_edits_still_on_their_way_and_keeps_pages_made_meanwhile_in_the_inbox()
+{
+    let (mac, phone) = (device().await, device().await);
+    let kept = create_page_impl(&mac, new_page("Groceries")).await.unwrap();
+    let home = create_folder_impl(
+        &mac,
+        NewFolder {
+            name: "Home".into(),
+            parent_id: None,
+            color: None,
+            icon: None,
+        },
+    )
+    .await
+    .unwrap();
+    converge(&mac, &phone).await;
+    update_page_impl(
+        &phone,
+        kept.id.clone(),
+        PageUpdate {
+            title: Some("Renamed before the restore arrived".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let made = create_page_impl(
+        &phone,
+        NewPage {
+            folder_id: Some(home.id.clone()),
+            ..new_page("Made before the restore arrived")
+        },
+    )
+    .await
+    .unwrap();
+
+    let displaced = crate::replica::before_restore(&mac).await.unwrap().unwrap();
+    let mut backup = crate::replica::Uncaptured::begin(&mac).await.unwrap();
+    sqlx::query("DELETE FROM folders WHERE id = ?")
+        .bind(&home.id)
+        .execute(backup.conn())
+        .await
+        .unwrap();
+    backup.commit().await.unwrap();
+    crate::replica::after_restore(&mac, displaced)
+        .await
+        .unwrap();
+    converge(&mac, &phone).await;
+
+    assert_converged(&mac, &phone).await;
+    for device in [&mac, &phone] {
+        let restored = get_page(device, &kept.id).await.unwrap().unwrap();
+        assert_eq!(restored.title, "Groceries", "the restore's copy wins");
+        let landed = get_page(device, &made.id).await.unwrap().unwrap();
+        assert_eq!(
+            landed.folder_id, None,
+            "a page made meanwhile is kept, in the Inbox"
+        );
+        let pen: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM replica_pen")
+            .fetch_one(device)
+            .await
+            .unwrap();
+        assert_eq!(pen, 0, "nothing waits unseen");
+    }
+}
