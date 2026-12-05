@@ -335,7 +335,7 @@ struct CalendarScreen: View {
         var title: String {
             let name = "“\(entry.title.isEmpty ? "Untitled" : entry.title)”"
             let day = DayLabel.short(gesturedDay)
-            return verb == .complete ? "Mark \(name) done for \(day)?" : "Skip \(name) on \(day)?"
+            return verb == .complete ? "Mark \(name) done for \(day)?" : "Delete \(name) on \(day)?"
         }
 
         /// Every day the second choice acts on, so its count can be checked. Three named at most,

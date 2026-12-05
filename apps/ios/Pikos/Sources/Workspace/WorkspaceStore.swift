@@ -448,7 +448,7 @@ public final class WorkspaceStore {
 
                         Complete. Tick its box in the list, on the page, or on the calendar.
 
-                        Repeats. Type something like "team meeting every monday at 9am", or hold a page and choose Repeat. To skip one, hold it on the calendar and choose Skip this one.
+                        Repeats. Type something like "team meeting every monday at 9am", or hold a page and choose Repeat. To drop one date, hold it on the calendar and choose Delete this date.
 
                         Reminders. Pikos reminds you 10 minutes before a scheduled page starts. Change it for one page from the bell at the top of the page, or for every page in Settings › Reminders.
                         """)
@@ -1752,8 +1752,8 @@ public final class WorkspaceStore {
             guard !skipped.isEmpty else { return skipped }
             notice = Notice(
                 skipped.count == 1
-                    ? String(localized: "Skipped \(title)")
-                    : String(localized: "Skipped \(skipped.count) days of \(title)"),
+                    ? String(localized: "Deleted one day of “\(title)”")
+                    : String(localized: "Deleted \(skipped.count) days of “\(title)”"),
                 action: Notice.Action(title: String(localized: "Undo")) { [weak self] in
                     await self?.unskipOccurrences(pageId: pageId, dates: skipped)
                 })

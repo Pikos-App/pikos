@@ -669,7 +669,7 @@ struct CalendarGrid: View {
                 Button {
                     onSkip(entry)
                 } label: {
-                    Label("Skip this one", systemImage: "calendar.badge.minus")
+                    Label(deleteDateLabel(entry), systemImage: "calendar.badge.minus")
                 }
             }
             if !entry.scheduleLocked {
@@ -696,7 +696,7 @@ struct CalendarGrid: View {
                 if canMove(entry) {
                     Button("Move this one") { onMove(entry) }
                 }
-                Button("Skip this one") { onSkip(entry) }
+                Button(deleteDateLabel(entry)) { onSkip(entry) }
             }
             if !entry.scheduleLocked {
                 Button("Delete") { actions.delete(PageFacts(entry), in: store) }
@@ -704,6 +704,11 @@ struct CalendarGrid: View {
         } else {
             Button(entry.status == "done" ? "Reopen" : "Complete") { onToggleDone(entry) }
         }
+    }
+
+    /// The Mac's words for the same write: a synced calendar keeps the date, so only Pikos drops it.
+    private func deleteDateLabel(_ entry: CalendarEntry) -> LocalizedStringKey {
+        entry.scheduleLocked ? "Remove this date from Pikos" : "Delete this date"
     }
 
     private func color(for entry: CalendarEntry) -> Color {

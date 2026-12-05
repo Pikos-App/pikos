@@ -227,13 +227,29 @@
     "Delete everything on this device?" : {
 
     },
+    "Delete this date" : {
+
+    },
     "Deleted %@" : {
 
     },
     "Deleted %lld pages" : {
 
     },
+    "Deleted %lld days of “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Deleted %1$lld days of “%2$@”"
+          }
+        }
+      }
+    },
     "Deleted 1 page" : {
+
+    },
+    "Deleted one day of “%@”" : {
 
     },
     "Deleted pages appear here for %lld days." : {
@@ -626,6 +642,9 @@
     "Reminders" : {
 
     },
+    "Remove this date from Pikos" : {
+
+    },
     "Removes every page, folder and calendar connection from this device. There is no trash to recover from — export first if you want a copy." : {
 
     },
@@ -709,22 +728,6 @@
     },
     "Show more" : {
 
-    },
-    "Skip this one" : {
-
-    },
-    "Skipped %@" : {
-
-    },
-    "Skipped %lld days of %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Skipped %1$lld days of %2$@"
-          }
-        }
-      }
     },
     "Something went wrong" : {
 
