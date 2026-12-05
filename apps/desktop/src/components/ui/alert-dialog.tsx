@@ -4,6 +4,8 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { useReturnFocus } from "./return-focus";
+
 function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
 }
@@ -36,11 +38,15 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  onCloseAutoFocus,
+  onOpenAutoFocus,
   size = "default",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: "default" | "sm";
 }) {
+  const returnFocus = useReturnFocus({ onCloseAutoFocus, onOpenAutoFocus });
+
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -52,6 +58,7 @@ function AlertDialogContent({
         data-size={size}
         data-slot="alert-dialog-content"
         {...props}
+        {...returnFocus}
       />
     </AlertDialogPortal>
   );

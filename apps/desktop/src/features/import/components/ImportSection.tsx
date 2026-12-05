@@ -5,7 +5,12 @@ import { getPlatform } from "@/shared/platform";
 
 import type { ImportState } from "../hooks/useImport";
 
+/** The two buttons that start an import. */
+export type ImportButton = "markdown" | "csv";
+
 interface ImportSectionProps {
+  /** True once for the button whose import was just backed out of, which then takes focus. */
+  claimReturnFocus: (button: ImportButton) => boolean;
   state: ImportState;
   parseMarkdownDir: (dirPath: string) => Promise<void>;
   parseCSVFile: (content: string) => void;
@@ -13,6 +18,7 @@ interface ImportSectionProps {
 }
 
 export function ImportSection({
+  claimReturnFocus,
   parseCSVFile,
   parseMarkdownDir,
   reset,
@@ -65,6 +71,9 @@ export function ImportSection({
             className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
             disabled={state.step !== "idle" && state.step !== "done" && state.step !== "error"}
             onClick={() => void handleMarkdownImport()}
+            ref={(el) => {
+              if (el && claimReturnFocus("markdown")) el.focus();
+            }}
           >
             <FolderOpen className="h-3.5 w-3.5" />
             Select folder
@@ -82,6 +91,9 @@ export function ImportSection({
             className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
             disabled={state.step !== "idle" && state.step !== "done" && state.step !== "error"}
             onClick={() => void handleCSVImport()}
+            ref={(el) => {
+              if (el && claimReturnFocus("csv")) el.focus();
+            }}
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             Select file

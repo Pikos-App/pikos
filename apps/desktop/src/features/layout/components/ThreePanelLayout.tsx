@@ -41,7 +41,8 @@ const MID_PANEL = { defaultWidth: 280, max: 480, min: 240 };
 const CALENDAR_MIN_WIDTH = 320;
 
 export function ThreePanelLayout() {
-  const { focusZen, pageListDrawerOpen, setPageListDrawerOpen, sidebarCollapsed } = useUI();
+  const { focusZen, pageListDrawerOpen, setPageListDrawerOpen, settingsOpen, sidebarCollapsed } =
+    useUI();
   const leftHidden = sidebarCollapsed || focusZen;
   const { clearSelection, selectedPageIds } = useSelection();
   const { isDraggingOverCalendar } = useCalendarDnD();
@@ -124,7 +125,9 @@ export function ThreePanelLayout() {
         role="main"
       >
         {!isFullscreen && !IS_MACOS && <TitleBar />}
-        <div className="relative flex min-h-0 flex-1">
+        {/* Settings covers the panels without being a dialog, so this keeps Tab inside it. The
+            title bar stays live for its window buttons. */}
+        <div className="relative flex min-h-0 flex-1" inert={settingsOpen}>
           <motion.div
             animate={{ opacity: leftHidden || hideSidebar ? 0 : 1 }}
             className={cn(

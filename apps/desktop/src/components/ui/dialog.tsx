@@ -5,6 +5,8 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { useReturnFocus } from "./return-focus";
+
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
@@ -40,6 +42,8 @@ function DialogOverlay({
 function DialogContent({
   children,
   className,
+  onCloseAutoFocus,
+  onOpenAutoFocus,
   overlayClassName,
   showCloseButton = true,
   ...props
@@ -47,6 +51,8 @@ function DialogContent({
   overlayClassName?: string;
   showCloseButton?: boolean;
 }) {
+  const returnFocus = useReturnFocus({ onCloseAutoFocus, onOpenAutoFocus });
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay className={overlayClassName} />
@@ -58,6 +64,7 @@ function DialogContent({
         )}
         data-slot="dialog-content"
         {...props}
+        {...returnFocus}
       >
         {children}
         {showCloseButton && (

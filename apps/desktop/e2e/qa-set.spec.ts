@@ -184,7 +184,13 @@ appTest(
       await expect(
         settingsOf(app).getByRole("button", { name: "Default folder for new pages: Errands" })
       ).toBeVisible();
+      const picker = app
+        .getByRole("dialog")
+        .filter({ has: app.getByPlaceholder("Search folders…") });
       await app.keyboard.press("Escape");
+      await expect(picker).toHaveCount(0);
+      await app.keyboard.press("Escape");
+      await expect(settingsOf(app)).toHaveCount(0);
     });
 
     const applied = {

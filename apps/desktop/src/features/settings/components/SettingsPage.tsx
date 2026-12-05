@@ -1,7 +1,8 @@
 import { isOpen } from "@pikos/core";
 import { Loader2 } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
+import type { ImportButton } from "@/features/import";
 import { CSVColumnMappingPage, ImportPreviewModal, useImport } from "@/features/import";
 import { cn } from "@/lib/utils";
 import { IS_MACOS } from "@/shared/constants/platform";
@@ -61,6 +62,22 @@ export function SettingsPage() {
     reset,
     state: importState,
   } = useImport();
+  /** The Data panel unmounts while an import is on screen, so backing out of one hands focus to
+   *  the button that started it as the panel comes back, rather than dropping it on the page. */
+  const cancelledImportFrom = useRef<ImportButton | null>(null);
+
+  function cancelImport() {
+    const isMarkdown = importState.step === "preview" && importState.plan.source === "markdown";
+    cancelledImportFrom.current = isMarkdown ? "markdown" : "csv";
+    reset();
+  }
+
+  function claimImportReturnFocus(button: ImportButton) {
+    const isClaimed = cancelledImportFrom.current === button;
+    if (isClaimed) cancelledImportFrom.current = null;
+
+    return isClaimed;
+  }
 
   // Refetch on every open, not once per session: this panel stays mounted while
   // closed, so keying on `storage` alone pinned every figure to app launch.
@@ -79,9 +96,11 @@ export function SettingsPage() {
   useEffect(() => {
     if (!settingsOpen) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
+      // A dialog or menu open over Settings has already closed itself on this Escape.
+      const isClosingLayerAbove = e.defaultPrevented;
+      if (e.key === "Escape" && !isClosingLayerAbove) {
         if (importState.step === "mapping" || importState.step === "preview") {
-          reset();
+          cancelImport();
         } else {
           setSettingsOpen(false);
         }
@@ -89,7 +108,7 @@ export function SettingsPage() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [settingsOpen, setSettingsOpen, importState.step, reset]);
+  }, [settingsOpen, setSettingsOpen, importState, reset]);
 
   if (!settingsOpen) return null;
 
@@ -124,13 +143,13 @@ export function SettingsPage() {
           <CSVColumnMappingPage
             headers={importState.headers}
             initialConfig={importState.initialConfig}
-            onCancel={reset}
+            onCancel={cancelImport}
             onConfirm={applyCSVMapping}
             rows={importState.rows}
           />
         ) : showingPreview ? (
           <ImportPreviewModal
-            onCancel={reset}
+            onCancel={cancelImport}
             onConfirm={(skipCompleted) => {
               const plan = skipCompleted
                 ? {
@@ -166,6 +185,7 @@ export function SettingsPage() {
             {__PIKOS_ICLOUD_SYNC__ && section === "icloud" && <ICloudSyncSettings />}
             {section === "data" && (
               <DataSettings
+                claimImportReturnFocus={claimImportReturnFocus}
                 importState={importState}
                 lastImportResult={lastImportResult}
                 onClearImport={clearLastImport}

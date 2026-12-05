@@ -32,6 +32,7 @@ describe("ImportSection while reading", () => {
     try {
       render(
         <ImportSection
+          claimReturnFocus={() => false}
           parseCSVFile={vi.fn()}
           parseMarkdownDir={vi.fn()}
           reset={vi.fn()}
@@ -70,6 +71,7 @@ describe("ImportSection after a Markdown import", () => {
     });
     render(
       <ImportSection
+        claimReturnFocus={() => false}
         parseCSVFile={vi.fn()}
         parseMarkdownDir={vi.fn()}
         reset={vi.fn()}

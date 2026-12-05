@@ -27,6 +27,7 @@ function renderDataSettings(withSyncPanel = false) {
     <>
       {withSyncPanel && <CalendarSyncSettings />}
       <DataSettings
+        claimImportReturnFocus={() => false}
         importState={{ step: "idle" }}
         lastImportResult={null}
         onClearImport={() => {}}

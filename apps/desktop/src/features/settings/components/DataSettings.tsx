@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { TypedConfirmDialog } from "@/components/ui/typed-confirm-dialog";
 import { ImportSection } from "@/features/import";
-import type { ImportState, LastImportResult } from "@/features/import";
+import type { ImportButton, ImportState, LastImportResult } from "@/features/import";
 import { deleteAllData } from "@/lib/data/deleteAllData";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
@@ -93,6 +93,7 @@ function ExportRow({
 }
 
 interface DataSettingsProps {
+  claimImportReturnFocus: (button: ImportButton) => boolean;
   importState: ImportState;
   lastImportResult: LastImportResult | null;
   onClearImport: () => void;
@@ -104,6 +105,7 @@ interface DataSettingsProps {
 }
 
 export function DataSettings({
+  claimImportReturnFocus,
   importState,
   lastImportResult,
   onClearImport,
@@ -210,6 +212,7 @@ export function DataSettings({
           </div>
         )}
         <ImportSection
+          claimReturnFocus={claimImportReturnFocus}
           parseCSVFile={parseCSVFile}
           parseMarkdownDir={parseMarkdownDir}
           reset={resetImport}

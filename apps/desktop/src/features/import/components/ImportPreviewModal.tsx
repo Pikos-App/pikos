@@ -87,6 +87,7 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
       <div className="flex shrink-0 items-center gap-3 border-b border-border px-8 py-4">
         <button
           aria-label="Cancel import"
+          autoFocus
           className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           onClick={onCancel}
         >
