@@ -40,8 +40,12 @@ public enum SyncFailure {
 
         let (code, retryAfter) = topCause(error)
         switch code {
-        case .notAuthenticated, .accountTemporarilyUnavailable, .managedAccountRestricted:
+        case .notAuthenticated:
             return .noAccount
+        case .accountTemporarilyUnavailable:
+            return .accountSettingUp
+        case .managedAccountRestricted:
+            return .accountRestricted
         case .quotaExceeded:
             return .storageFull
         case .requestRateLimited, .zoneBusy, .serviceUnavailable:

@@ -58,6 +58,10 @@ public struct SyncStatusLine: Equatable, Sendable {
         switch status {
         case .noAccount:
             self.init(text: "Sign in to iCloud in the Settings app to sync.", action: .none)
+        case .accountSettingUp:
+            self.init(text: "Finish setting up iCloud in the Settings app to sync.", action: .none)
+        case .accountRestricted:
+            self.init(text: "iCloud is restricted on this device, so Pikos can't sync.", action: .none)
         case .accountChanged:
             self.init(
                 text: "This device is signed in to a different iCloud account, so sync is paused.",

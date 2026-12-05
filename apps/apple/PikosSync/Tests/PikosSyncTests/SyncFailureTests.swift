@@ -14,12 +14,22 @@ private func partial(_ items: [CKRecord.ID: CKError]) -> CKError {
 }
 
 final class SyncFailureTests: XCTestCase {
-    func testAnAccountProblemAtStartOrFetchSaysToSignInRatherThanThatSyncFailed() {
-        let codes: [CKError.Code] = [.notAuthenticated, .accountTemporarilyUnavailable, .managedAccountRestricted]
+    func testNoICloudAccountAtStartOrFetchSaysToSignInRatherThanThatSyncFailed() {
+        XCTAssertEqual(SyncFailure.status(for: CKError(.notAuthenticated)), .noAccount)
+    }
 
-        for code in codes {
-            XCTAssertEqual(SyncFailure.status(for: CKError(code)), .noAccount, SyncFailure.name(code))
-        }
+    // qa: CLOUD-148
+    func testAnICloudAccountStillBeingSetUpOrRestrictedSaysSoRatherThanToSignIn() {
+        XCTAssertEqual(SyncFailure.status(for: CKError(.accountTemporarilyUnavailable)), .accountSettingUp)
+        XCTAssertEqual(SyncFailure.status(for: CKError(.managedAccountRestricted)), .accountRestricted)
+
+        let empty = SyncStatusLine.Queue(toSend: 0, needsUpdate: false, lastFetch: nil)
+        XCTAssertEqual(
+            SyncStatusLine(status: .accountSettingUp, queue: empty).text,
+            "Finish setting up iCloud in the Settings app to sync.")
+        XCTAssertEqual(
+            SyncStatusLine(status: .accountRestricted, queue: empty).text,
+            "iCloud is restricted on this device, so Pikos can't sync.")
     }
 
     func testAFullICloudAtFetchSaysStorageIsFull() {

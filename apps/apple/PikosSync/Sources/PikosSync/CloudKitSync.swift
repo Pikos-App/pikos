@@ -9,6 +9,11 @@ public enum SyncStatus: Equatable, Sendable {
     case upToDate
     /// No iCloud account, or iCloud Drive turned off.
     case noAccount
+    /// Signed in, but iCloud isn't ready yet, such as new terms to accept or an account still
+    /// being verified.
+    case accountSettingUp
+    /// Screen Time or a device management profile keeps this app from iCloud.
+    case accountRestricted
     /// Signed in to a different Apple ID than before: the person confirms before a fresh join.
     case accountChanged
     /// The person deleted the workspace's data from iCloud settings: they choose whether to upload
@@ -31,7 +36,7 @@ public enum SyncStatus: Equatable, Sendable {
     /// itself and records it refused are counted on the Settings line, so neither warns.
     public var isStopped: Bool {
         switch self {
-        case .noAccount, .accountChanged, .zoneDeleted, .encryptionReset, .storageFull, .failed:
+        case .noAccount, .accountSettingUp, .accountRestricted, .accountChanged, .zoneDeleted, .encryptionReset, .storageFull, .failed:
             true
         case .syncing, .upToDate, .retrying, .unsent:
             false
