@@ -138,6 +138,15 @@ else
   RECORD+=("Egress: the app reached no host through a full session with no account connected.")
 fi
 
+# The QA rows Pikos Verify drives, which the release copy marks automated from each script's qa:
+# line. SKIP_VERIFY_ROWS="<why>" lets a release through and records why.
+if [ -n "${SKIP_VERIFY_ROWS:-}" ]; then
+  RECORD+=("Bypass: SKIP_VERIFY_ROWS, the rows Pikos Verify drives weren't driven: ${SKIP_VERIFY_ROWS}")
+else
+  node "$ROOT/scripts/verify-restart-rows.mjs" || exit 1
+  RECORD+=("Pikos Verify drove the rows that restart the app, and they passed.")
+fi
+
 # One agent reads the release's diff for what no gate checks: sync and data loss, behaviour without
 # a test, the two apps diverging, privacy. Its findings are for reading before the sign-off below.
 # SKIP_DIFF_REVIEW="<why>" skips it and records why.

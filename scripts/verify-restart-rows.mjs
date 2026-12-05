@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// qa: EXP-10, TRASH-09
 // Drives the two QA rows that restart the app, on Pikos Verify, and checks each in the database as
 // well as on screen:
 //
@@ -48,6 +49,16 @@ function pagesTitled(title) {
   const db = new DatabaseSync(DB, { readOnly: true });
   try {
     return db.prepare("SELECT count(*) AS n FROM pages WHERE title = ?").get(title).n;
+  } finally {
+    db.close();
+  }
+}
+
+function foldersNamed(name) {
+  if (!DB.startsWith(DATA)) throw new Error(`refusing to read ${DB}`);
+  const db = new DatabaseSync(DB, { readOnly: true });
+  try {
+    return db.prepare("SELECT count(*) AS n FROM folders WHERE name = ?").get(name).n;
   } finally {
     db.close();
   }
@@ -106,6 +117,14 @@ try {
     "the marker page is saved before the delete",
     pagesTitled("TRASH-09 marker") === 1
   );
+  drive("menu", "new_folder");
+  drive("type", "TRASH-09 folder");
+  drive("key", "Enter");
+  check(
+    "TRASH-09",
+    "the marker folder is saved before the delete",
+    eventually(() => foldersNamed("TRASH-09 folder") === 1)
+  );
   openDataSettings();
   drive("click", "Delete", "button");
   drive("type", "delete");
@@ -113,6 +132,7 @@ try {
   const afterDelete = pidOf(drive("wait", "--restart-from", String(pid)));
   check("TRASH-09", `the app relaunched (pid ${pid} → ${afterDelete})`, afterDelete !== pid);
   check("TRASH-09", "the marker page is gone", pagesTitled("TRASH-09 marker") === 0);
+  check("TRASH-09", "the marker folder is gone", foldersNamed("TRASH-09 folder") === 0);
   check(
     "TRASH-09",
     "the tutorial is back",
