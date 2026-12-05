@@ -38,7 +38,10 @@ export function useReloadOnEvent({
       viewCache?.doorbell();
       if (suppressed?.()) return;
       log.info(logMessage);
-      void reloadRef.current();
+      const started = performance.now();
+      void reloadRef.current().then(() => {
+        log.info(`reloaded in ${Math.round(performance.now() - started)} ms`);
+      });
     })
       .then((un) => {
         if (cancelled) un();

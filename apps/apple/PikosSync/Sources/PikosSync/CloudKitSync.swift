@@ -143,11 +143,13 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
     /// to send and sends it now. Left to Apple's engine, a send waits on the system's schedule, which
     /// can hold a phone's edits for a day. A send that fails stays queued for the engine's own retry.
     public func localChangesHappened() async {
+        let asked = ContinuousClock.now
         guard let engine, let ids = await queuePending(retryingFull: false) else { return }
         guard await coordinator.hasNewChanges(ids) else { return }
 
         do {
             try await engine.sendChanges()
+            Self.log.info("sent \(ids.count) records \(Self.elapsed(since: asked), privacy: .public) after asked")
         } catch {
             await coordinator.sendFailed(ids)
             Self.log.error("\(SyncFailure.logLine("send", error), privacy: .public)")
@@ -176,12 +178,18 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
     /// minutes while focused, since push to an app outside the App Store is unproven. Runs the
     /// daily upkeep first when it's due, and tries a full iCloud again.
     public func fetchNow() async {
+        let asked = ContinuousClock.now
         guard await coordinator.paused == nil else { return }
 
         await upkeep()
+        let upkeepTook = Self.elapsed(since: asked)
         await queuePending(retryingFull: true)
+        let started = ContinuousClock.now
         do {
             try await engine?.fetchChanges()
+            Self.log.info(
+                "fetch started \(Self.elapsed(since: asked), privacy: .public) after asked (upkeep \(upkeepTook, privacy: .public)), done \(Self.elapsed(since: started), privacy: .public) later"
+            )
         } catch {
             Self.log.error("\(SyncFailure.logLine("fetch", error), privacy: .public)")
             onStatus(SyncFailure.status(for: error))
@@ -200,7 +208,9 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
                 let data = try JSONEncoder().encode(update.stateSerialization)
                 try await coordinator.stateUpdated(data)
             case .fetchedRecordZoneChanges(let changes):
+                let writing = ContinuousClock.now
                 try await coordinator.fetched(changes.modifications.map(\.record))
+                Self.log.info("written in \(Self.elapsed(since: writing), privacy: .public)")
             case .sentRecordZoneChanges(let sent):
                 try await handleSent(sent, engine: syncEngine)
             case .sentDatabaseChanges(let sent):
@@ -288,6 +298,14 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
         default:
             return kind
         }
+    }
+
+    /// Milliseconds, as each leg's line in the sync report shows them, so a slow change can be
+    /// traced to the leg that held it.
+    static func elapsed(since start: ContinuousClock.Instant) -> String {
+        let duration = ContinuousClock.now - start
+        let ms = duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000
+        return "\(ms) ms"
     }
 
     private static func names(_ ids: [CKRecord.ID]) -> String {
