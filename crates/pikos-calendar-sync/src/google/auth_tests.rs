@@ -362,6 +362,7 @@ async fn a_redirect_carrying_someone_elses_state_never_reaches_the_token_endpoin
 }
 
 /// A partial grant would poll calendars it can never read, so connect refuses.
+// qa: SYNC-04:3
 #[tokio::test]
 async fn a_grant_missing_a_scope_is_refused_rather_than_half_connected() {
     let pending = begin_with(test_client()).await.unwrap();
@@ -378,9 +379,15 @@ async fn a_grant_missing_a_scope_is_refused_rather_than_half_connected() {
         redirect_with(port, &state),
     );
 
-    assert!(matches!(result, Err(GoogleError::ScopesWithheld)));
+    let err = result.expect_err("a partial grant doesn't connect");
+    assert!(matches!(err, GoogleError::ScopesWithheld));
+    assert_eq!(
+        err.to_string(),
+        "Pikos needs both Google Calendar permissions to sync. Connect again and allow both."
+    );
 }
 
+// qa: SYNC-04:3
 #[tokio::test]
 async fn a_full_grant_yields_credentials_carrying_both_tokens() {
     let pending = begin_with(test_client()).await.unwrap();
