@@ -11,3 +11,8 @@ minimumReleaseAge: 10080
 
 overrides:
   http-cache-semantics: ^4.3.0
+
+# Each patch says at its change why it's there. An upgrade that no longer applies one fails the
+# install: carry the change forward or drop it once upstream has it.
+patchedDependencies:
+  prosemirror-view@1.42.6: patches/prosemirror-view@1.42.6.patch

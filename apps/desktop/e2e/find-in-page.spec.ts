@@ -62,6 +62,40 @@ appTest(
   }
 );
 
+appTest(
+  "on a long page scrolled to its middle, find highlights the matches on screen",
+  async ({ app }) => {
+    await app.goto("/?seedPages=2&bodyWords=20000&bodyShape=log");
+    await app.getByLabel("Seeded page 1", { exact: true }).click();
+    const editor = app.locator('[aria-label="Page content"][data-page-id="seed-1"]');
+    await expect(editor).not.toHaveAttribute("aria-busy", "true", { timeout: 30_000 });
+    await editor.locator(":scope > p").first().click();
+
+    await app.keyboard.press(mod("Mod+f"));
+    await app.getByPlaceholder("Find…").fill("the");
+    await expect(app.getByText(/^1 of [1-9]/)).toBeVisible();
+    await editor.evaluate((el) => {
+      let scroller = el.parentElement;
+      while (scroller && scroller.scrollHeight <= scroller.clientHeight) {
+        scroller = scroller.parentElement;
+      }
+      scroller?.scrollTo({ top: scroller.scrollHeight / 2 });
+    });
+
+    await expect
+      .poll(() =>
+        editor.evaluate((el) => {
+          const screen = { bottom: window.innerHeight, top: 0 };
+          return [...el.querySelectorAll(".find-match")].filter((match) => {
+            const box = match.getBoundingClientRect();
+            return box.top >= screen.top && box.bottom <= screen.bottom;
+          }).length;
+        })
+      )
+      .toBeGreaterThan(10);
+  }
+);
+
 appTest("find in page prefills selected text", { tag: ["@EDIT-10:3"] }, async ({ app }) => {
   await quickAdd(app, "prefill test page");
 

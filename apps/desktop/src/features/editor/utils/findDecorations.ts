@@ -38,17 +38,47 @@ export function docMatches(doc: PmNode, query: string): number[] {
   return cached.starts;
 }
 
+/** Of `parent`'s element children, stacked top to bottom, the first whose bottom is below `y`. */
+function firstEndingBelow(parent: Element, y: number): Element | undefined {
+  const children = parent.children;
+  let lo = 0;
+  let hi = children.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const bottom = children[mid]?.getBoundingClientRect().bottom ?? y;
+    if (bottom <= y) lo = mid + 1;
+    else hi = mid;
+  }
+
+  return children[lo];
+}
+
+/**
+ * The textblock at height `y`, or the first below it, found by halving each level's blocks.
+ * Not `posAtCoords`: it hit-tests, and WebKit's hit test visits every top-level block, which on a
+ * long page of short lines costs Find tens of milliseconds a letter.
+ */
+function textblockAt(view: EditorView, y: number): Element | null {
+  let el: Element = view.dom;
+  for (let child = firstEndingBelow(el, y); child; child = firstEndingBelow(el, y)) {
+    el = child;
+    const isTextblock = view.state.doc.resolve(view.posAtDOM(el, 0)).parent.isTextblock;
+    if (isTextblock) break;
+  }
+
+  return el === view.dom ? null : el;
+}
+
 export function viewportRange(view: EditorView, scroller: HTMLElement | null): PosRange | null {
   if (!scroller) return null;
 
   const box = scroller.getBoundingClientRect();
-  const content = view.dom.getBoundingClientRect();
-  const left = content.left + content.width / 2;
-  const top = view.posAtCoords({ left, top: Math.max(box.top, content.top) + 1 });
-  const bottom = view.posAtCoords({ left, top: Math.min(box.bottom, content.bottom) - 1 });
+  const contentBottom = view.dom.getBoundingClientRect().bottom;
+  const top = textblockAt(view, box.top);
+  const bottom = textblockAt(view, Math.min(box.bottom, contentBottom - 1));
   if (!top || !bottom) return null;
 
-  return { from: top.pos, to: bottom.pos };
+  return { from: view.posAtDOM(top, 0), to: view.posAtDOM(bottom, bottom.childNodes.length) };
 }
 
 /** The viewport plus a margin, or a viewport's span around `target` when it is off screen. */
