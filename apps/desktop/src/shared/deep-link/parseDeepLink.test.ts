@@ -20,6 +20,11 @@ describe("parseDeepLink", () => {
     expect(parseDeepLink(`pikos-staging://page/${UUID}`)).toEqual({ pageId: UUID, type: "page" });
   });
 
+  it("reads the Verify build's scheme the same way", () => {
+    expect(parseDeepLink("pikos-verify://today")).toEqual({ type: "view", viewId: "today" });
+    expect(parseDeepLink(`pikos-verify://page/${UUID}`)).toEqual({ pageId: UUID, type: "page" });
+  });
+
   it("rejects any other scheme", () => {
     expect(parseDeepLink("pikosx://today")).toBeNull();
     expect(parseDeepLink("https://today")).toBeNull();

@@ -10,12 +10,13 @@ const DRIVE = fileURLToPath(new URL("../verify-desktop.mjs", import.meta.url));
 export const DATA = join(homedir(), "Library", "Application Support", "app.pikos.desktop.verify");
 export const DB = join(DATA, "default.sqlite");
 export const LOG = join(homedir(), "Library", "Logs", "app.pikos.desktop.verify", "pikos.log");
-export const BINARY = fileURLToPath(
+export const APP = fileURLToPath(
   new URL(
-    "../../apps/desktop/src-tauri/target/debug/bundle/macos/Pikos Verify.app/Contents/MacOS/pikos",
+    "../../apps/desktop/src-tauri/target/debug/bundle/macos/Pikos Verify.app",
     import.meta.url
   )
 );
+export const BINARY = join(APP, "Contents", "MacOS", "pikos");
 
 let failed = 0;
 

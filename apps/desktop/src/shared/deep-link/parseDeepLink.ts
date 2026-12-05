@@ -7,8 +7,9 @@
 //   pikos://quick-add?text=...     → open quick-add prefilled
 //   pikos://search?q=...           → open search prefilled
 //
-// The staging build registers `pikos-staging://` instead, with the same shapes, so a link
-// meant for the installed app never opens staging. Unknown or malformed URLs return null.
+// The staging and Verify builds register `pikos-staging://` and `pikos-verify://` instead, with
+// the same shapes, so a link meant for the installed app never opens either. Unknown or malformed
+// URLs return null.
 
 import type { SmartViewId } from "@pikos/core";
 
@@ -19,6 +20,7 @@ export type DeepLinkAction =
   | { type: "quick-add"; prefill: string }
   | { type: "search"; prefill: string };
 
+const SCHEMES = new Set(["pikos:", "pikos-staging:", "pikos-verify:"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function parseDeepLink(raw: string): DeepLinkAction | null {
@@ -29,7 +31,7 @@ export function parseDeepLink(raw: string): DeepLinkAction | null {
   } catch {
     return null;
   }
-  if (url.protocol !== "pikos:" && url.protocol !== "pikos-staging:") return null;
+  if (!SCHEMES.has(url.protocol)) return null;
 
   // URL.host is empty for `pikos://today` on some implementations and `today` on others, so join
   // host + pathname and trim separators.

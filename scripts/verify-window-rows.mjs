@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// qa: INST-03, INST-06, WIN-05
+// qa: INST-03, INST-06, WIN-05, WIN-08
 // Drives the QA rows about the app's process, its first launch and its window, on Pikos Verify:
 //
 //   INST-03  a second copy started while one runs exits, the running window comes forward, and the
@@ -8,6 +8,7 @@
 //            its empty state with nothing panicking
 //   WIN-05   Close Page, which Cmd+W and File → Close Page both send, closes the open page and
 //            leaves the window
+//   WIN-08   `open pikos-verify://today` brings the running window forward on Today
 //
 //   node scripts/verify-window-rows.mjs
 //
@@ -19,6 +20,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  APP,
   BINARY,
   check,
   DATA,
@@ -31,6 +33,9 @@ import {
 } from "./lib/verify-rows.mjs";
 
 const NO_PAGE_OPEN = "Select a page to start editing";
+const CURRENT_VIEW = 'button[aria-current="true"]';
+const LSREGISTER =
+  "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 
 /** The name of the app macOS has in front, read without needing any permission. */
 function frontApp() {
@@ -60,6 +65,7 @@ runRows(() => {
     "the empty Inbox shows its empty state",
     eventually(() => drive("read").includes("Nothing here yet"))
   );
+  check("WIN-08", "Inbox is the current view first", drive("read", CURRENT_VIEW).includes("Inbox"));
   check("INST-06", "nothing panicked", !logText().includes("[panic]"));
 
   // WIN-05
@@ -98,4 +104,26 @@ runRows(() => {
     "the log says second_instance_refused",
     eventually(() => logText().includes("second_instance_refused"))
   );
+
+  // WIN-08. The app was started from its binary, so Launch Services learns its scheme here.
+  spawnSync(LSREGISTER, ["-f", APP]);
+  spawnSync("open", ["-a", "Finder"]);
+  check(
+    "WIN-08",
+    "another app is in front first",
+    eventually(() => frontApp() === "Finder")
+  );
+  const opened = spawnSync("open", ["pikos-verify://today"]);
+  check("WIN-08", "macOS opens the link", opened.status === 0);
+  check(
+    "WIN-08",
+    "the running window comes forward",
+    eventually(() => frontApp() === "Pikos Verify")
+  );
+  check(
+    "WIN-08",
+    "it shows Today",
+    eventually(() => drive("read", CURRENT_VIEW).includes("Today"))
+  );
+  check("WIN-08", "the same process took the link", pidOf(drive("wait")) === pid);
 });

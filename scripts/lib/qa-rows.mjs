@@ -32,6 +32,9 @@ const HUBS = [
 /** Rows that check the signed artifact, which is new every release whatever the code did. */
 export const RELEASE_BUILD_ROWS = ["INST-02", "UPD-02", "UPD-03", "CLI-01"];
 
+/** A manual row that runs on a bundled build, so a change to the shipped policy reaches it. */
+const BUILT_APP_REASON = /· 🧑 \((packaged app|release build)\)/;
+
 /** The rows each library underlies, keyed by row or whole section. A library that moved and
  *  matches nothing here is listed on the copy for a person to judge, not swept onto every row. */
 export const LIBRARIES = [
@@ -155,7 +158,7 @@ export function readMaster() {
         id: row[1],
         line: i,
         manualForGood: line.includes("· 🧑"),
-        packagedApp: line.includes("· 🧑 (packaged app)"),
+        builtApp: BUILT_APP_REASON.test(line),
         paths: null,
       });
     }
@@ -398,7 +401,7 @@ export function touches({ automated, graph, range, sections }) {
     changed.includes(TAURI_CONF) &&
     changedLines(TAURI_CONF, range).some((l) => POLICY_LINE.test(l));
   if (policyChanged) {
-    for (const id of [...rows.filter((r) => r.packagedApp).map((r) => r.id), ...rowsOf("PROD")]) {
+    for (const id of [...rows.filter((r) => r.builtApp).map((r) => r.id), ...rowsOf("PROD")]) {
       touch(id, "the shipped policy changed");
     }
   }
