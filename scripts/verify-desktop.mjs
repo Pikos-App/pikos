@@ -25,6 +25,9 @@
 //   node scripts/verify-desktop.mjs window [x y w h]    the window's frame in points, after setting it
 //   node scripts/verify-desktop.mjs quit                quit it as the Quit menu item does
 //   node scripts/verify-desktop.mjs relaunch            open the last build again, keeping its data
+//
+// relaunch, read and screenshot take --no-workspace first, for an app that refused its workspace:
+// relaunch then doesn't wait for one to open, and read and screenshot don't require one.
 //   node scripts/verify-desktop.mjs cleanup             stop it and remove its data, logs and caches
 //
 // How to use it to prove a change is .claude/skills/verify-desktop/SKILL.md.
@@ -160,9 +163,24 @@ function alive(pid) {
  */
 async function confirmedInfo() {
   const info = (await readyInfo(30)) ?? (await send({ cmd: "info" }, { quiet: true }));
+  if (!info?.workspace && info?.ok) {
+    fail(`${NAME} is running but hasn't opened its workspace after 30 s`);
+  }
+
+  return checkedInfo(info);
+}
+
+/**
+ * The driver's account of an app that may have opened no workspace, for a check that the app
+ * refused one. It still never accepts a workspace outside Pikos Verify's data folder.
+ */
+async function answeringInfo() {
+  return checkedInfo(await send({ cmd: "info" }, { quiet: true }));
+}
+
+function checkedInfo(info) {
   if (!info) fail(`${NAME} isn't running. Start it: node scripts/verify-desktop.mjs launch`);
   if (!info.ok) fail(`the driver answered with an error: ${info.error}`);
-  if (!info.workspace) fail(`${NAME} is running but hasn't opened its workspace after 30 s`);
   const problems = identityProblems(info);
   if (problems.length) fail(`refusing to drive this app: ${problems.join("; ")}`);
   return info;
@@ -186,8 +204,8 @@ function identityProblems(info) {
  * control that restarts or quits it does, this says which: it waits up to 60 s for a new process
  * to open its workspace and reports the restart, or reports that the app quit.
  */
-async function evaluate(js) {
-  const before = await confirmedInfo();
+async function evaluate(js, before) {
+  before ??= await confirmedInfo();
   const reply = await send({ cmd: "eval", js: `${PRELUDE}\n${js}` });
   if (reply?.dropped) return afterDrop(before.pid);
   if (!reply) fail(`${NAME} stopped answering before the script ran`);
@@ -380,17 +398,23 @@ async function launch(args) {
   if (built.status !== 0) fail("the build failed; its output is above");
 
   await openApp();
+  await awaitWorkspace();
 }
 
-/** Opens the last build again on the data the last run left, for a check that survives a quit. */
-async function relaunch() {
+/**
+ * Opens the last build again on the data the last run left, for a check that survives a quit.
+ * With --no-workspace it returns once the driver answers, for a check that no workspace opens.
+ */
+async function relaunch(args) {
   checkOverlay();
   if (!existsSync(BINARY)) fail(`no build yet at ${APP}. Launch builds it.`);
   if (await send({ cmd: "info" }, { quiet: true })) {
     fail(`${NAME} is still running. Quit it first: node scripts/verify-desktop.mjs quit`);
   }
 
-  await openApp();
+  const info = await openApp();
+  if (args[0] === "--no-workspace") log(`${NAME} is running, pid ${info.pid}`);
+  else await awaitWorkspace();
 }
 
 async function openApp() {
@@ -405,6 +429,10 @@ async function openApp() {
   );
   const problems = identityProblems(info);
   if (problems.length) fail(`the app that started isn't safe to drive: ${problems.join("; ")}`);
+  return info;
+}
+
+async function awaitWorkspace() {
   const ready = await waitFor(
     "the workspace opening",
     async () => {
@@ -545,13 +573,19 @@ click(c.el); await settle(); return "clicked " + c.role + " " + JSON.stringify(c
 window.__onMenuEvent(${JSON.stringify(args[0])}); await settle();`)
     );
     break;
-  case "read":
+  case "read": {
+    const isNoWorkspace = args[0] === "--no-workspace";
+    const selector = isNoWorkspace ? args[1] : args[0];
     print(
-      await evaluate(`const el = ${args[0] ? `document.querySelector(${JSON.stringify(args[0])})` : "document.body"};
-if (!el) throw new Error("nothing matches " + ${JSON.stringify(args[0] ?? "")});
-return el.innerText;`)
+      await evaluate(
+        `const el = ${selector ? `document.querySelector(${JSON.stringify(selector)})` : "document.body"};
+if (!el) throw new Error("nothing matches " + ${JSON.stringify(selector ?? "")});
+return el.innerText;`,
+        isNoWorkspace ? await answeringInfo() : undefined
+      )
     );
     break;
+  }
   case "controls":
     print(
       await evaluate(
@@ -565,11 +599,14 @@ return el.innerText;`)
     print(await evaluate(args[0]));
     break;
   case "screenshot": {
-    if (!args[0]) fail("screenshot takes the PNG file to write");
-    await confirmedInfo();
+    const isNoWorkspace = args[0] === "--no-workspace";
+    const target = isNoWorkspace ? args[1] : args[0];
+    if (!target) fail("screenshot takes the PNG file to write");
+    if (isNoWorkspace) await answeringInfo();
+    else await confirmedInfo();
     const reply = await send({ cmd: "screenshot" });
     if (!reply.ok) fail(reply.error);
-    const file = resolve(args[0]);
+    const file = resolve(target);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, Buffer.from(reply.png, "base64"));
     log(`wrote ${file}`);
@@ -579,7 +616,7 @@ return el.innerText;`)
     await quit();
     break;
   case "relaunch":
-    await relaunch();
+    await relaunch(args);
     break;
   case "window": {
     const numbers = args.map(Number);

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// qa: WIN-02, WIN-04, EDIT-16
+// qa: WIN-02, WIN-04, EDIT-16, INST-08
 // Drives the QA rows that quit the app and open it again on the same data, on Pikos Verify:
 //
 //   WIN-02   closing the window and opening the app again brings its state back
 //   WIN-04   after Quit and a relaunch, the window's size and position and the last view persist
 //   EDIT-16  after Quit and a relaunch, an image pasted into a page earlier still renders
+//   INST-08  a workspace list naming a file outside the app's data folder, as another build's list
+//            does, opens nothing: the app says why and the file is left untouched
 //
 //   node scripts/verify-relaunch-rows.mjs
 //
@@ -12,10 +14,20 @@
 // to the front while it runs, and cleans up after itself. On a Mac the window's close ends the app,
 // and Quit closes the window, so one quit takes both window rows. Exit 0 when every row passes.
 
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 
-import { check, DATA, drive, eventually, pidOf, runRows } from "./lib/verify-rows.mjs";
+import { check, DATA, DB, drive, eventually, pidOf, runRows } from "./lib/verify-rows.mjs";
 
 /** A frame no fresh window opens at, small enough to fit any Mac's screen. */
 const FRAME = { height: 640, width: 980, x: 90, y: 110 };
@@ -78,6 +90,23 @@ function savedImages() {
   return readdirSync(join(DATA, "assets")).filter((name) => name.endsWith(".png"));
 }
 
+/** Points every workspace the app knows at `file`, as copying another build's list over does. */
+function pointWorkspacesAt(file) {
+  const store = join(DATA, "workspaces.json");
+  const saved = JSON.parse(readFileSync(store, "utf8"));
+  saved.workspaces = saved.workspaces.map((workspace) => ({ ...workspace, dbPath: file }));
+  writeFileSync(store, JSON.stringify(saved));
+}
+
+/** The window's text, or nothing while the page is still loading and can't run a script yet. */
+function readWithoutWorkspace() {
+  try {
+    return drive("read", "--no-workspace");
+  } catch {
+    return "";
+  }
+}
+
 runRows(() => {
   console.log(drive("launch"));
   let pid = pidOf(drive("wait"));
@@ -132,4 +161,37 @@ runRows(() => {
     eventually(() => openPageTitle() === IMAGE_PAGE)
   );
   check("EDIT-16", "the image still renders after the relaunch", eventually(imageRenders));
+
+  // INST-08
+  drive("quit");
+  const outside = mkdtempSync(join(tmpdir(), "pikos-inst-08-"));
+  try {
+    const foreign = join(outside, "default.sqlite");
+    copyFileSync(DB, foreign);
+    pointWorkspacesAt(foreign);
+    const modifiedBefore = statSync(foreign).mtimeMs;
+
+    drive("relaunch", "--no-workspace");
+    check(
+      "INST-08",
+      "the app says it couldn't open the workspace, naming the other file as outside its folder",
+      eventually(() => {
+        const screen = readWithoutWorkspace();
+        return (
+          screen.includes("Couldn't open your workspace") &&
+          screen.includes(basename(outside)) &&
+          screen.includes("outside this app's data folder")
+        );
+      })
+    );
+    check(
+      "INST-08",
+      "the other file's modified time hasn't changed",
+      statSync(foreign).mtimeMs === modifiedBefore
+    );
+    // SQLite's first write lands in the journal, so an open leaves the file's own time alone.
+    check("INST-08", "no journal was opened beside it", !existsSync(`${foreign}-wal`));
+  } finally {
+    rmSync(outside, { force: true, recursive: true });
+  }
 });
