@@ -17,6 +17,10 @@
 //! {"cmd":"info"}               -> {"ok":true,"identifier":…,"dataDir":…,"workspace":…,"pid":…}
 //! {"cmd":"eval","js":"<body>"} -> {"ok":true,"value":…}   the body of an async function
 //! {"cmd":"screenshot"}         -> {"ok":true,"png":"<base64>"}
+//! {"cmd":"window","bounds":{"x":…,"y":…,"width":…,"height":…}?}
+//!                              -> {"ok":true,"x":…,"y":…,"width":…,"height":…}  in points,
+//!                                 after moving and sizing the window when bounds are given
+//! {"cmd":"quit"}               -> {"ok":true}   then quits as the Quit menu item does
 //! ```
 
 #[cfg(not(debug_assertions))]
@@ -54,6 +58,16 @@ enum Request {
     Info,
     Eval { js: String },
     Screenshot,
+    Window { bounds: Option<Bounds> },
+    Quit,
+}
+
+#[derive(Deserialize)]
+struct Bounds {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
 }
 
 /// Called from `setup`. An error stops the launch: a build that carries the driver under any other
@@ -178,7 +192,47 @@ fn answer(app: &AppHandle, request: Request, data_dir: &Path) -> Result<Value, S
             use base64::Engine;
             json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) })
         }),
+        Request::Window { bounds } => window_bounds(app, bounds),
+        Request::Quit => {
+            crate::menu::quit(app);
+            Ok(json!({}))
+        }
     }
+}
+
+/// The window's frame in points, set first when `bounds` is given. Setting it raises the same
+/// resize and move events a person's drag does, so the app saves it the same way.
+fn window_bounds(app: &AppHandle, bounds: Option<Bounds>) -> Result<Value, String> {
+    use tauri::{LogicalPosition, LogicalSize};
+
+    let window = window(app)?;
+    if let Some(b) = bounds {
+        window
+            .set_size(LogicalSize::new(b.width, b.height))
+            .map_err(|e| format!("sizing the window: {e}"))?;
+        window
+            .set_position(LogicalPosition::new(b.x, b.y))
+            .map_err(|e| format!("moving the window: {e}"))?;
+    }
+
+    let scale = window
+        .scale_factor()
+        .map_err(|e| format!("reading the window's scale: {e}"))?;
+    let size = window
+        .inner_size()
+        .map_err(|e| format!("reading the window's size: {e}"))?
+        .to_logical::<f64>(scale);
+    let position = window
+        .outer_position()
+        .map_err(|e| format!("reading the window's position: {e}"))?
+        .to_logical::<f64>(scale);
+
+    Ok(json!({
+        "x": position.x,
+        "y": position.y,
+        "width": size.width,
+        "height": size.height,
+    }))
 }
 
 fn window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {

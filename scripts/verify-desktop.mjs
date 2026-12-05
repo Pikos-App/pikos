@@ -22,8 +22,10 @@
 //   node scripts/verify-desktop.mjs controls            every visible control, by role and name
 //   node scripts/verify-desktop.mjs eval <js>           run an async function body, print its result
 //   node scripts/verify-desktop.mjs screenshot <file>   the window as PNG
-//   node scripts/verify-desktop.mjs quit                quit it
-//   node scripts/verify-desktop.mjs cleanup             quit it and remove its data, logs and caches
+//   node scripts/verify-desktop.mjs window [x y w h]    the window's frame in points, after setting it
+//   node scripts/verify-desktop.mjs quit                quit it as the Quit menu item does
+//   node scripts/verify-desktop.mjs relaunch            open the last build again, keeping its data
+//   node scripts/verify-desktop.mjs cleanup             stop it and remove its data, logs and caches
 //
 // How to use it to prove a change is .claude/skills/verify-desktop/SKILL.md.
 
@@ -377,6 +379,21 @@ async function launch(args) {
   );
   if (built.status !== 0) fail("the build failed; its output is above");
 
+  await openApp();
+}
+
+/** Opens the last build again on the data the last run left, for a check that survives a quit. */
+async function relaunch() {
+  checkOverlay();
+  if (!existsSync(BINARY)) fail(`no build yet at ${APP}. Launch builds it.`);
+  if (await send({ cmd: "info" }, { quiet: true })) {
+    fail(`${NAME} is still running. Quit it first: node scripts/verify-desktop.mjs quit`);
+  }
+
+  await openApp();
+}
+
+async function openApp() {
   log(`opening ${APP}`);
   const app = spawn(BINARY, [], { detached: true, stdio: "ignore" });
   app.unref();
@@ -441,27 +458,26 @@ async function doctor() {
   process.exit(failed ? 1 : 0);
 }
 
-async function quit({ quiet = false } = {}) {
+/** Quits as the Quit menu item does, so the window's state and every pending write are saved. */
+async function quit() {
   const info = await send({ cmd: "info" }, { quiet: true });
   if (!info) {
-    if (!quiet) log(`${NAME} isn't running`);
+    log(`${NAME} isn't running`);
     return;
   }
   if (identityProblems(info).length) fail("refusing to quit an app that isn't Pikos Verify");
-  process.kill(info.pid, "SIGTERM");
-  await waitFor(
-    `${NAME} quitting`,
-    async () => {
-      try {
-        process.kill(info.pid, 0);
-        return false;
-      } catch {
-        return true;
-      }
-    },
-    20
-  );
+  await send({ cmd: "quit" });
+  await waitFor(`${NAME} quitting`, async () => !alive(info.pid), 20);
   log(`quit ${NAME}, pid ${info.pid}`);
+}
+
+/** Kills whatever Pikos Verify is running, without the quit's save, so cleanup can't hang. */
+async function kill() {
+  const info = await send({ cmd: "info" }, { quiet: true });
+  if (!info) return;
+  if (identityProblems(info).length) fail("refusing to stop an app that isn't Pikos Verify");
+  process.kill(info.pid, "SIGTERM");
+  await waitFor(`${NAME} stopping`, async () => !alive(info.pid), 20);
 }
 
 const [command, ...args] = process.argv.slice(2);
@@ -562,8 +578,24 @@ return el.innerText;`)
   case "quit":
     await quit();
     break;
+  case "relaunch":
+    await relaunch();
+    break;
+  case "window": {
+    const numbers = args.map(Number);
+    const isSetting = args.length === 4 && numbers.every((n) => Number.isFinite(n));
+    if (args.length && !isSetting) fail("window takes nothing, or x y width height in points");
+    await confirmedInfo();
+    const bounds = isSetting
+      ? { height: numbers[3], width: numbers[2], x: numbers[0], y: numbers[1] }
+      : null;
+    const reply = await send({ bounds, cmd: "window" });
+    if (!reply.ok) fail(reply.error);
+    print(`${reply.x} ${reply.y} ${reply.width} ${reply.height}`);
+    break;
+  }
   case "cleanup":
-    await quit({ quiet: true });
+    await kill();
     for (const folder of FOLDERS) removeFolder(folder);
     log(`${NAME}'s data, logs and caches are gone; the build stays in ${APP}`);
     break;

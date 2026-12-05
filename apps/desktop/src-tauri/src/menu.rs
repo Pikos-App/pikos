@@ -485,7 +485,7 @@ const QUIT_DEADLINE: Duration = Duration::from_secs(3);
 /// Quit by closing the window, whose close handler saves every pending edit first and
 /// whose closing ends the app. The predefined Quit ended the process at once and lost
 /// up to two debounces of typing.
-fn quit<R: Runtime>(app: &AppHandle<R>) {
+pub(crate) fn quit<R: Runtime>(app: &AppHandle<R>) {
     let Some(window) = app.get_webview_window("main") else {
         app.exit(0);
         return;
