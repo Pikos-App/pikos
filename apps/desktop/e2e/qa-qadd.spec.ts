@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { test as appTest, createFolder, expect, mod, quickAdd } from "./fixtures";
+import { test as appTest, closeSettings, createFolder, expect, mod, quickAdd } from "./fixtures";
 
 function quickAddParts(app: Page) {
   return {
@@ -356,7 +356,7 @@ appTest(
       .filter({ has: app.getByPlaceholder("Search folders…") })
       .getByRole("button", { exact: true, name: "Notes" })
       .click();
-    await app.keyboard.press("Escape");
+    await closeSettings(app);
 
     await appTest.step("QADD-11 the Inbox keeps it, not the default folder", async () => {
       await app.getByRole("button", { name: /^Inbox/ }).click();

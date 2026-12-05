@@ -137,6 +137,17 @@ export async function openCalendarMode(page: Page) {
   await expect(page.getByRole("region", { name: "Week calendar" })).toBeVisible();
 }
 
+/** Close Settings with Escape, once any list or dialog over it has finished leaving: one still
+ *  fading out takes the Escape for itself, and Settings stays open. */
+export async function closeSettings(page: Page) {
+  const layerOverSettings = page.locator(
+    '[data-radix-popper-content-wrapper], [role="dialog"], [role="alertdialog"]'
+  );
+  await expect(layerOverSettings).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "Settings" })).toHaveCount(0);
+}
+
 function hourLabel(hour: number) {
   return `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
 }

@@ -6,6 +6,7 @@ import {
   bridgeCall,
   centreInView,
   clickBlockCheckbox,
+  closeSettings,
   createFolder,
   expect,
   flushWrites,
@@ -64,8 +65,7 @@ async function choose(app: Page, setting: string, option: string) {
     .getByRole("button", { exact: true, name: option });
   await choice.click();
   await expect(choice).toHaveAttribute("aria-pressed", "true");
-  await app.keyboard.press("Escape");
-  await expect(app.getByRole("region", { name: "Settings" })).not.toBeVisible();
+  await closeSettings(app);
 }
 
 async function pickDensity(app: Page, option: string) {
@@ -75,8 +75,7 @@ async function pickDensity(app: Page, option: string) {
   await settings.getByRole("button", { name: /^Calendar density:/ }).click();
   await app.getByRole("button", { exact: true, name: option }).click();
   await expect(settings.getByRole("button", { name: `Calendar density: ${option}` })).toBeVisible();
-  await app.keyboard.press("Escape");
-  await expect(settings).not.toBeVisible();
+  await closeSettings(app);
 }
 
 /** "All-day events, Monday October 5" → "October 5". The year isn't shown, and
@@ -705,7 +704,7 @@ appTest(
     await app.getByRole("button", { name: /^Calendar text size:/ }).click();
     await app.getByRole("button", { exact: true, name: "28" }).click();
     await expect(app.getByRole("button", { name: "Calendar text size: 28" })).toBeVisible();
-    await app.keyboard.press("Escape");
+    await closeSettings(app);
     await openCalendarMode(app);
     await app.setViewportSize({ height: 720, width: 1000 });
     const block = calendarOf(app).getByRole("button", { name: /^Planning, 10/ });
@@ -984,7 +983,7 @@ async function setCalendarTextSize(app: Page, size: number) {
   await app.getByRole("button", { name: /^Calendar text size:/ }).click();
   await app.getByRole("button", { exact: true, name: String(size) }).click();
   await expect(app.getByRole("button", { name: `Calendar text size: ${size}` })).toBeVisible();
-  await app.keyboard.press("Escape");
+  await closeSettings(app);
   await openCalendarMode(app);
 }
 
@@ -1129,7 +1128,7 @@ appTest(
           await expect(
             settings.getByRole("button", { name: `Calendar density: ${step}` })
           ).toBeVisible();
-          await app.keyboard.press("Escape");
+          await closeSettings(app);
         }
       );
     }
@@ -1165,7 +1164,7 @@ appTest(
     await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
     await app.getByRole("switch", { name: "Sync Family" }).click();
     await expect(app.getByRole("switch", { name: "Sync Family" })).toBeChecked();
-    await app.keyboard.press("Escape");
+    await closeSettings(app);
     // Three weeks out, on a Saturday the seed's weekly series miss unless today is one, since they
     // repeat on today's weekday; then a Thursday, which only the morning standup shares. The
     // synced page goes the day before, which shares the week whether it starts Sunday or Monday.
@@ -1222,7 +1221,7 @@ appTest(
       .getByRole("button", { name: "Turn off" })
       .click();
     await expect(app.getByRole("switch", { name: "Sync Family" })).not.toBeChecked();
-    await app.keyboard.press("Escape");
+    await closeSettings(app);
 
     await openCalendarMode(app);
     const block = calendarOf(app).getByRole("button", { name: /^Swim meet, / });
