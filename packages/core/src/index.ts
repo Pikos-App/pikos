@@ -129,11 +129,7 @@ export {
   PRIORITY_LABELS,
 } from "./constants/priorities";
 export * from "./errors";
-export {
-  caldavAccountIdentity,
-  caldavBaseUrl,
-  caldavSendsPasswordInClear,
-} from "./format/caldavIdentity";
+export { caldavSendsPasswordInClear } from "./format/caldavIdentity";
 export {
   computeEndTimeLabel,
   DAYS_PRESETS,

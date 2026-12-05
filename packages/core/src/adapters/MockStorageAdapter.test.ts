@@ -1810,15 +1810,10 @@ describe("markPageSynced (test seam)", () => {
 });
 
 describe("calendar sync — connect / disconnect dormancy", () => {
-  const conn = (displayName: string) => ({
-    baseUrl: "https://x",
-    displayName,
-    password: "pw",
-    username: "me",
-  });
+  const conn = (username: string, baseUrl: string) => ({ baseUrl, password: "pw", username });
 
   it("connect returns canned calendars and lists the account", async () => {
-    const acc = await adapter.connectCaldavAccount(conn("me · https://x"));
+    const acc = await adapter.connectCaldavAccount(conn("me", "https://x"));
     expect(acc.calendars.map((c) => c.displayName)).toEqual(["Personal", "Work"]);
     const status = await adapter.getSyncStatus();
     expect(status).toHaveLength(1);
@@ -1826,16 +1821,16 @@ describe("calendar sync — connect / disconnect dormancy", () => {
   });
 
   it("disconnect goes dormant — hidden from status, not deleted", async () => {
-    const acc = await adapter.connectCaldavAccount(conn("me · https://x"));
+    const acc = await adapter.connectCaldavAccount(conn("me", "https://x"));
     await adapter.disconnectSyncAccount(acc.id);
     expect(await adapter.getSyncStatus()).toHaveLength(0);
   });
 
   it("reconnecting the same account reuses the dormant row — no duplicate", async () => {
-    const first = await adapter.connectCaldavAccount(conn("me · https://x"));
+    const first = await adapter.connectCaldavAccount(conn("me", "https://x"));
     await adapter.disconnectSyncAccount(first.id);
 
-    const again = await adapter.connectCaldavAccount(conn("me · https://x"));
+    const again = await adapter.connectCaldavAccount(conn("me", "https://x"));
     expect(again.id).toBe(first.id);
     expect(again.calendars).toHaveLength(2);
     const status = await adapter.getSyncStatus();
@@ -1844,10 +1839,10 @@ describe("calendar sync — connect / disconnect dormancy", () => {
   });
 
   it("a different account after a disconnect is a new row, not the dormant one", async () => {
-    const first = await adapter.connectCaldavAccount(conn("me · https://x"));
+    const first = await adapter.connectCaldavAccount(conn("me", "https://x"));
     await adapter.disconnectSyncAccount(first.id);
 
-    const other = await adapter.connectCaldavAccount(conn("someone · https://y"));
+    const other = await adapter.connectCaldavAccount(conn("someone", "https://y"));
     expect(other.id).not.toBe(first.id);
     const status = await adapter.getSyncStatus();
     expect(status).toHaveLength(1);
@@ -1855,8 +1850,8 @@ describe("calendar sync — connect / disconnect dormancy", () => {
   });
 
   it("connecting an account that is still active reuses it rather than duplicating", async () => {
-    const first = await adapter.connectCaldavAccount(conn("me · https://x"));
-    const again = await adapter.connectCaldavAccount(conn("me · https://x"));
+    const first = await adapter.connectCaldavAccount(conn("me", "https://x"));
+    const again = await adapter.connectCaldavAccount(conn("me", "https://x"));
 
     expect(again.id).toBe(first.id);
     expect(await adapter.getSyncStatus()).toHaveLength(1);
@@ -1867,7 +1862,6 @@ describe("calendar sync — connect / disconnect dormancy", () => {
 describe("calendar sync — teardown keeps the user's work", () => {
   const conn = {
     baseUrl: "https://x",
-    displayName: "me · https://x",
     password: "pw",
     username: "me",
   };
@@ -1996,7 +1990,6 @@ describe("calendar sync — teardown keeps the user's work", () => {
 describe("calendar sync — a staged CalDAV server", () => {
   const conn = {
     baseUrl: "https://x",
-    displayName: "me · https://x",
     password: "pw",
     username: "me",
   };

@@ -171,7 +171,7 @@ describe("AddAccountDialog", () => {
     expect(screen.queryByText(warning)).not.toBeInTheDocument();
   });
 
-  it("submits trimmed credentials", async () => {
+  it("sends the server and username as typed", async () => {
     const onConnect = vi.fn().mockResolvedValue(undefined);
     render({ onConnect });
     fireEvent.click(screen.getByText("CalDAV"));
@@ -180,53 +180,11 @@ describe("AddAccountDialog", () => {
 
     await waitFor(() =>
       expect(onConnect).toHaveBeenCalledWith({
-        baseUrl: "https://caldav.example.com/",
-        displayName: "me@example.com · https://caldav.example.com/",
+        baseUrl: "https://caldav.example.com",
         password: "app-pw",
-        username: "me@example.com",
+        username: "  me@example.com  ",
       })
     );
-  });
-
-  it("reduces what was typed to one spelling of the server", async () => {
-    const onConnect = vi.fn().mockResolvedValue(undefined);
-    render({ onConnect });
-    fireEvent.click(screen.getByText("CalDAV"));
-    fireEvent.change(screen.getByLabelText("Server URL"), {
-      target: { value: "caldav.icloud.com" },
-    });
-    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "me@example.com" } });
-    fireEvent.change(screen.getByLabelText("App password"), { target: { value: "app-pw" } });
-    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
-
-    await waitFor(() =>
-      expect(onConnect).toHaveBeenCalledWith(
-        expect.objectContaining({ baseUrl: "https://caldav.icloud.com/" })
-      )
-    );
-  });
-
-  // qa: SYNC-03:3
-  it("connects a bare host and the host in capitals as one account", async () => {
-    const onConnect = vi.fn().mockResolvedValue(undefined);
-    for (const [i, typed] of ["caldav.fastmail.com", "CALDAV.FASTMAIL.COM"].entries()) {
-      render({ onConnect });
-      fireEvent.click(screen.getByText("CalDAV"));
-      fireEvent.change(screen.getByLabelText("Server URL"), { target: { value: typed } });
-      fireEvent.change(screen.getByLabelText("Username"), { target: { value: "me@example.com" } });
-      fireEvent.change(screen.getByLabelText("App password"), { target: { value: "app-pw" } });
-      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
-      await waitFor(() => expect(onConnect).toHaveBeenCalledTimes(i + 1));
-      cleanup();
-    }
-
-    const identities = onConnect.mock.calls.map(
-      ([args]) => (args as { displayName: string }).displayName
-    );
-    expect(identities).toEqual([
-      "me@example.com · https://caldav.fastmail.com/",
-      "me@example.com · https://caldav.fastmail.com/",
-    ]);
   });
 
   it("shows the error and stays open when the connection fails", async () => {

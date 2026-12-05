@@ -29,7 +29,6 @@ async fn connect_and_sync_as(
         base_url.to_string(),
         username.to_string(),
         password.to_string(),
-        "Replay".to_string(),
     )
     .await
     .expect("connect");
@@ -627,7 +626,6 @@ async fn connecting_fastmail_lists_its_calendars_with_every_one_off() {
         replay.url.clone(),
         "pikos".to_string(),
         "replay-password".to_string(),
-        "Replay".to_string(),
     )
     .await
     .expect("connect");
@@ -691,7 +689,6 @@ async fn a_wrong_fastmail_password_fails_and_keeps_nothing() {
         replay.url.clone(),
         "pikos".to_string(),
         "wrong-password".to_string(),
-        "Replay".to_string(),
     )
     .await
     .expect_err("a wrong password doesn't connect");

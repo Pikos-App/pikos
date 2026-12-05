@@ -1,5 +1,4 @@
 import type { NewCaldavConnection } from "@pikos/core";
-import { caldavAccountIdentity, caldavBaseUrl } from "@pikos/core";
 import { CalendarDays, Loader2, Server } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -69,16 +68,8 @@ export function AddAccountDialog({
   async function submit() {
     setProgress({ kind: "connecting" });
     setError(null);
-    // One spelling for the server, used for both the connection and the identity
-    // that decides whether this is a new account — see `caldavBaseUrl`.
-    const baseUrl = caldavBaseUrl(serverUrl);
     try {
-      await onConnect({
-        baseUrl,
-        displayName: caldavAccountIdentity(username, baseUrl),
-        password,
-        username: username.trim(),
-      });
+      await onConnect({ baseUrl: serverUrl, password, username });
       reset();
       onOpenChange(false);
     } catch (e) {

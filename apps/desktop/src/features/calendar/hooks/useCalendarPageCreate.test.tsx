@@ -54,7 +54,6 @@ async function enableSyncedCalendar(hook: Hook): Promise<string> {
     const storage = hook.result.current.workspace.storage!;
     const account = await storage.connectCaldavAccount({
       baseUrl: "https://caldav.example.com",
-      displayName: "you@example.com",
       password: "app-password",
       username: "you",
     });

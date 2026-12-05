@@ -2670,15 +2670,12 @@ impl Workspace {
         username: String,
         password: String,
     ) -> Result<SyncAccountWithCalendars, WorkspaceError> {
-        let base_url = pikos_calendar_sync::caldav_base_url(&base_url);
-        let display_name = pikos_calendar_sync::caldav_account_identity(&username, &base_url);
         let account = pikos_calendar_sync::connect_caldav(
             &self.pool,
             self.keychain.clone(),
             base_url,
             username,
             password,
-            display_name,
         )
         .await?;
         Ok(account.into())

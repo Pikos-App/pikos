@@ -416,9 +416,8 @@ db_commands! {
             base_url: String,
             username: String,
             password: String,
-            display_name: String,
         ) -> AccountWithCalendars
-            = connect_caldav(Keychain::system(), base_url, username, password, display_name);
+            = connect_caldav(Keychain::system(), base_url, username, password);
         reconnect_caldav_account(account_id: String, password: String) -> AccountWithCalendars
             = reconnect_caldav(Keychain::system(), &account_id, password);
         disconnect_sync_account(account_id: String) -> ()

@@ -1610,7 +1610,7 @@ export class MockStorageAdapter implements StorageAdapter {
     return Promise.resolve(
       this._connectAccount(
         "caldav",
-        data.displayName,
+        [data.username.trim(), data.baseUrl].filter(Boolean).join(" · "),
         "basic",
         this.stagedCaldavCalendars ?? CANNED_CALDAV_CALENDARS
       )

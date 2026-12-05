@@ -1101,7 +1101,6 @@ async fn connect_caldav_persists_nothing_when_discovery_fails() {
         "not a valid url".into(),
         "user".into(),
         "pw".into(),
-        "My Calendar".into(),
     )
     .await
     .unwrap_err();

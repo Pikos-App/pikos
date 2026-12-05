@@ -68,6 +68,7 @@ mod tests {
         assert_eq!(creds, restored);
     }
 
+    // qa: SYNC-03:3
     #[test]
     fn every_spelling_of_one_server_reduces_to_one() {
         let spellings = [
@@ -103,6 +104,7 @@ mod tests {
         assert_eq!(caldav_base_url("  https://  "), "https://");
     }
 
+    // qa: SYNC-03:3
     #[test]
     fn a_bare_host_and_the_host_in_capitals_name_one_account() {
         let identities = ["caldav.fastmail.com", "CALDAV.FASTMAIL.COM"]

@@ -15,7 +15,7 @@ use pikos_db::sync_commands::{
 };
 use pikos_db::sync_delta::CalendarProvider;
 
-use crate::caldav::{CaldavCredentials, CaldavProvider};
+use crate::caldav::{caldav_account_identity, caldav_base_url, CaldavCredentials, CaldavProvider};
 use crate::engine::{sync_calendar, SyncOutcome};
 use crate::keychain::Keychain;
 use crate::provider::AnyProvider;
@@ -52,24 +52,27 @@ impl CalendarSyncResult {
     }
 }
 
-/// Connect a CalDAV account. Discovery runs first, so a bad URL or password fails before
-/// anything is persisted; then the account and its (disabled) calendars are saved and the
-/// credentials go in the keychain.
+/// Connect a CalDAV account from the server and username as typed. Discovery runs first, so a
+/// bad URL or password fails before anything is persisted; then the account and its (disabled)
+/// calendars are saved and the credentials go in the keychain.
 ///
+/// The server is reduced by [`caldav_base_url`] and the account named by
+/// [`caldav_account_identity`] here, so every app connecting through this agrees on one spelling.
 /// An account already known by (provider, display_name), dormant or active, reuses its row:
 /// dormant re-links detached pages, active avoids syncing every event twice. Each calendar's
 /// enabled/folder/cursor is left untouched.
 pub async fn connect_caldav(
     pool: &SqlitePool,
     keychain: Keychain,
-    base_url: String,
-    username: String,
+    typed_base_url: String,
+    typed_username: String,
     password: String,
-    display_name: String,
 ) -> AppResult<AccountWithCalendars> {
+    let base_url = caldav_base_url(&typed_base_url);
+    let display_name = caldav_account_identity(&typed_username, &base_url);
     let creds = CaldavCredentials {
         base_url,
-        username,
+        username: typed_username.trim().to_string(),
         password,
     };
     let remote = CaldavProvider::discover_with(&creds).await?;

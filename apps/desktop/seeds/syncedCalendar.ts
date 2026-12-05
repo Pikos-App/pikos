@@ -68,9 +68,8 @@ export async function seedSyncedCalendar(adapter: StorageAdapter): Promise<void>
 
   const account = await adapter.connectCaldavAccount({
     baseUrl: "",
-    displayName: "Mock Calendar (dev)",
     password: "",
-    username: "",
+    username: "Mock Calendar (dev)",
   });
 
   const folderByName = new Map<string, string>();

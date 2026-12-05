@@ -32,9 +32,8 @@ async function setupInFolder(kind: "calendar" | "regular") {
     const account = await act(async () =>
       adapter.connectCaldavAccount({
         baseUrl: "",
-        displayName: "Mock",
         password: "",
-        username: "",
+        username: "Mock",
       })
     );
     const calendar = account.calendars[0]!;

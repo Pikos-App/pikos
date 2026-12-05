@@ -128,7 +128,7 @@ describe("importBatch", () => {
     const { hook } = await setup();
     const adapter = hook.result.current.storage!;
     const account = await act(async () =>
-      adapter.connectCaldavAccount({ baseUrl: "", displayName: "Mock", password: "", username: "" })
+      adapter.connectCaldavAccount({ baseUrl: "", password: "", username: "Mock" })
     );
     const calendar = account.calendars.find((c) => c.displayName === "Personal")!;
     const enabled = await act(async () => adapter.toggleSyncCalendar(calendar.id, true, null));

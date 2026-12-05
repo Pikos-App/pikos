@@ -95,11 +95,14 @@ export type FolderUpdate = Partial<
   Omit<Folder, "id" | "createdAt" | "updatedAt" | "isExternalCalendar">
 >;
 
+/**
+ * A CalDAV server and username as the user typed them. The backend reduces the server to one
+ * spelling and names the account from both, so no caller spells the identity itself.
+ */
 export interface NewCaldavConnection {
   baseUrl: string; // autodiscovery starts here
   username: string;
   password: string; // app-specific password
-  displayName: string;
 }
 
 export interface NewPageSchedule {
