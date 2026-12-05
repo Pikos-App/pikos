@@ -3,6 +3,7 @@ import { ContextMenu as ContextMenuPrimitive } from "radix-ui";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import { createLogger } from "@/shared/logger";
 
 function ContextMenu({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
   return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />;
@@ -72,10 +73,55 @@ function ContextMenuSubContent({
   );
 }
 
+const log = createLogger("ContextMenu");
+
+/**
+ * A right-click menu that closes this soon after opening was likely never seen, which is how a
+ * right-click that "opens nothing" shows up in pikos.log.
+ */
+const QUICK_CLOSE_MS = 500;
+
+/** What received the event that closed the menu, by role or tag, never its text. */
+function describeElement(target: EventTarget | null): string {
+  if (!(target instanceof Element)) return "none";
+
+  const role = target.getAttribute("role");
+  const slot = target.getAttribute("data-slot");
+  const name = role ?? target.tagName.toLowerCase();
+
+  return slot ? `${name} (${slot})` : name;
+}
+
+function useQuickCloseLog() {
+  const openedAtRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    openedAtRef.current = performance.now();
+  }, []);
+
+  function noteClosing(how: string, target: EventTarget | null) {
+    const openedAt = openedAtRef.current;
+    if (openedAt === null) return;
+
+    const elapsed = Math.round(performance.now() - openedAt);
+    const isQuickClose = elapsed < QUICK_CLOSE_MS;
+    if (isQuickClose) {
+      log.warn(`menu closed ${elapsed} ms after opening: ${how}, to ${describeElement(target)}`);
+    }
+  }
+
+  return noteClosing;
+}
+
 function ContextMenuContent({
   className,
+  onEscapeKeyDown,
+  onFocusOutside,
+  onPointerDownOutside,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
+  const noteClosing = useQuickCloseLog();
+
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Content
@@ -84,6 +130,18 @@ function ContextMenuContent({
           className
         )}
         data-slot="context-menu-content"
+        onEscapeKeyDown={(event) => {
+          noteClosing("Escape", event.target);
+          onEscapeKeyDown?.(event);
+        }}
+        onFocusOutside={(event) => {
+          noteClosing("focus moved out", event.target);
+          onFocusOutside?.(event);
+        }}
+        onPointerDownOutside={(event) => {
+          noteClosing("pointer down outside", event.target);
+          onPointerDownOutside?.(event);
+        }}
         {...props}
       />
     </ContextMenuPrimitive.Portal>
