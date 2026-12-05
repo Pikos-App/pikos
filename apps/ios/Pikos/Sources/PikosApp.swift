@@ -202,6 +202,11 @@ struct RootView: View {
     @SceneStorage("pikos.openPage") private var openPage = ""
     @SceneStorage("pikos.openPageAt") private var openPageAt: Double = 0
 
+    private var seriesMoveTitle: String {
+        let title = store.seriesMove.map { $0.page.title.isEmpty ? String(localized: "Untitled") : $0.page.title }
+        return String(localized: "Move “\(title ?? "")”?")
+    }
+
     var body: some View {
         @Bindable var route = route
 
@@ -256,6 +261,26 @@ struct RootView: View {
             ),
             actions: { Button("OK", role: .cancel) {} },
             message: { Text(store.failure?.message ?? "") }
+        )
+        // An alert rather than an action sheet: on an iPad a sheet asked from the root has no
+        // control to point at.
+        .alert(
+            seriesMoveTitle,
+            isPresented: Binding(
+                get: { store.seriesMove != nil },
+                set: { if !$0 { store.seriesMove = nil } }
+            ),
+            presenting: store.seriesMove,
+            actions: { move in
+                Button("This Date") {
+                    Task { await store.moveDate(of: move.page, to: move.start, end: move.end, saying: move.day) }
+                }
+                Button("All Dates") {
+                    Task { await store.moveSeries(move) }
+                }
+                Button("Cancel", role: .cancel) {}
+            },
+            message: { _ in Text("It repeats. Move just this date, or every date it has.") }
         )
         .alert(
             "Started a new workspace",

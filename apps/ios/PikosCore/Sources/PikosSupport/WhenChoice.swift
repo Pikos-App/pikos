@@ -52,6 +52,19 @@ public enum ScheduleShift {
         return (day + time, shifted + endTime)
     }
 
+    /// Where a series' first date goes when one of its dates is moved with All dates: it moves by
+    /// as many days as that date did and takes the new time and length, so dragging Wednesday's
+    /// 9:00 standup to Thursday at 10:00 starts the series a day later at 10:00. The desktop's
+    /// `seriesMoveFromOccurrence` is the same rule.
+    public static func seriesMove(
+        headStart: String, originalDate: String, start: String, end: String?
+    ) -> (start: String, end: String?) {
+        let headDay = String(headStart.prefix(10))
+        let shift = days(from: originalDate, to: String(start.prefix(10))) ?? 0
+        let day = adding(shift, to: headDay) ?? headDay
+        return move(start: start, end: end, toDay: day)
+    }
+
     private static let utc: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC") ?? .current

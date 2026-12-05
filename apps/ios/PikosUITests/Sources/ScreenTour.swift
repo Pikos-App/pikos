@@ -211,7 +211,7 @@ final class ScreenTour: PikosUITestCase {
             }
         }
         relaunch(["PIKOS_DEMO_PANE": "week"])
-        if longPressBlock("Water the plants"), tapMenuItem(app.buttons["Move this one…"].firstMatch, "move one") {
+        if longPressBlock("Water the plants"), tapMenuItem(app.buttons["Move…"].firstMatch, "move one") {
             shot(section, 10, "Move one occurrence")
         }
     }

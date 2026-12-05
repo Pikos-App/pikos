@@ -2,7 +2,8 @@ import PikosCore
 import PikosSupport
 import SwiftUI
 
-/// Move one date of a series, the head's own included, leaving the rest where it is.
+/// Pick a new date and time for one date of a series, the head's own included. Closing asks
+/// whether that date moves alone or the whole series does.
 ///
 /// Narrower than `SchedulePageSheet`: there is no "no date", since an occurrence is a date
 /// (Delete this date is for dropping one), and no all-day or timed choice, since the occurrence inherits
@@ -16,8 +17,6 @@ struct MoveOccurrenceSheet: View {
     @State private var start: Date
     @State private var hasEnd: Bool
     @State private var end: Date
-    /// Set once the move has been written, so closing does not write it again.
-    @State private var isMoved = false
 
     private let isAllDay: Bool
 
@@ -73,7 +72,7 @@ struct MoveOccurrenceSheet: View {
                 .padding(.vertical, 12)
             }
             .background(.surfaceElevated)
-            .navigationTitle("Move this one")
+            .navigationTitle("Move")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -81,13 +80,13 @@ struct MoveOccurrenceSheet: View {
                 }
             }
         }
-        // A new time or length is kept however the sheet closes; a day tapped has already moved it.
+        // Written once the sheet has gone, however it closed: the move asks This Date or All Dates
+        // from the root, which can't present while this sheet is still up.
         .onDisappear {
             let target = moveTarget
             let isChanged = target.start != entry.scheduledStart || target.end != entry.scheduledEnd
-            guard !isMoved, isChanged else { return }
-            isMoved = true
-            Task { await store.moveDate(of: PageFacts(entry), to: target.start, end: target.end) }
+            guard isChanged else { return }
+            Task { await store.move(PageFacts(entry), to: target.start, end: target.end) }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -104,19 +103,16 @@ struct MoveOccurrenceSheet: View {
         let calendar = Calendar.current
         let time = calendar.dateComponents([.hour, .minute], from: start)
         moveStart(to: calendar.date(bySettingHour: time.hour ?? 9, minute: time.minute ?? 0, second: 0, of: day) ?? day)
-        isMoved = true
-        let target = moveTarget
         dismiss()
-        Task { await store.moveDate(of: PageFacts(entry), to: target.start, end: target.end) }
     }
 
-    /// Said before the move: a native occurrence leaves the series and becomes its own page, an
-    /// imported one stays a member pinned to its new time, and expecting the wrong one reads as
+    /// Said before the move: a native date moved alone leaves the series and becomes its own page,
+    /// an imported one stays a member pinned to its new time, and expecting the wrong one reads as
     /// a fault.
     private var footnote: String {
         entry.isSyncedOrigin
             ? "The rest of the series stays where it is."
-            : "This one leaves the repeat and becomes a page of its own. The rest of the series stays where it is."
+            : "This Date makes this one a page of its own and leaves the rest where it is. All Dates moves the whole series."
     }
 
     /// The end follows the start by the gap already chosen, so a one-hour meeting moved to Thursday

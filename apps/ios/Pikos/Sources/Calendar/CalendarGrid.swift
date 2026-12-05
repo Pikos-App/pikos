@@ -663,7 +663,7 @@ struct CalendarGrid: View {
                     Button {
                         onMove(entry)
                     } label: {
-                        Label("Move this one…", systemImage: "calendar.badge.clock")
+                        Label("Move…", systemImage: "calendar.badge.clock")
                     }
                 }
                 Button {
@@ -694,7 +694,7 @@ struct CalendarGrid: View {
                     Button("Complete this one") { onComplete(entry) }
                 }
                 if canMove(entry) {
-                    Button("Move this one") { onMove(entry) }
+                    Button("Move") { onMove(entry) }
                 }
                 Button(deleteDateLabel(entry)) { onSkip(entry) }
             }

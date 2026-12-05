@@ -1406,7 +1406,7 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(app.collectionViews.staticTexts["Standup"].firstMatch.exists, "and the series is still there")
     }
 
-    // qa: IOS-86
+    // qa: IOS-86:3
     func testARepeatingPageSentToTomorrowMovesJustThatDate() {
         showView("Upcoming")
         quickAdd("Standup every day at 9am")
@@ -1417,6 +1417,10 @@ final class TierOneTests: PikosUITestCase {
         let tomorrow = app.buttons["Tomorrow"].firstMatch
         XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout), "a repeating page can be sent to a day")
         tapInMenu(tomorrow)
+        let thisDate = app.buttons["This Date"].firstMatch
+        XCTAssertTrue(thisDate.waitForExistence(timeout: 5), "a series asks before it moves")
+        XCTAssertTrue(app.buttons["All Dates"].exists)
+        thisDate.tap()
 
         let moved = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "moved to Tomorrow")).firstMatch
         XCTAssertTrue(moved.waitForExistence(timeout: 5), "the notice says one date moved")
@@ -1425,6 +1429,58 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertEqual(
             XCTWaiter.wait(for: [twoRows], timeout: 5), .completed,
             "the moved date is a page of its own beside the series, which goes on")
+    }
+
+    // qa: IOS-86:3
+    func testARepeatingPageSentToTomorrowWithAllDatesMovesTheSeries() {
+        showView("Upcoming")
+        quickAdd("Standup every day at 9am")
+        allowNotificationsIfAsked()
+        let title = app.collectionViews.staticTexts["Standup"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        holdForMenu(title)
+        let tomorrow = app.buttons["Tomorrow"].firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout))
+        tapInMenu(tomorrow)
+        let allDates = app.buttons["All Dates"].firstMatch
+        XCTAssertTrue(allDates.waitForExistence(timeout: 5), "a series asks before it moves")
+        allDates.tap()
+
+        XCTAssertTrue(
+            app.staticTexts["Every date of “Standup” moved"].waitForExistence(timeout: 5),
+            "the notice says the whole series moved")
+        XCTAssertEqual(
+            app.collectionViews.staticTexts.matching(identifier: "Standup").count, 1,
+            "no date was split off: the series moved as one")
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let tomorrowDay = Calendar.current.date(byAdding: .day, value: 1, to: Date()).map { formatter.string(from: $0) }
+        XCTAssertEqual(
+            scheduledStart(titled: "Standup"), tomorrowDay.map { $0 + "T09:00:00" },
+            "and the series now starts tomorrow, still at 9")
+    }
+
+    // qa: IOS-86:3
+    func testARepeatingPageGivenADayInTheWhenSheetAsksOnceTheSheetCloses() {
+        showView("Upcoming")
+        quickAdd("Standup every day at 9am")
+        allowNotificationsIfAsked()
+        let title = app.collectionViews.staticTexts["Standup"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        holdForMenu(title)
+        let when = app.buttons["When"].firstMatch
+        XCTAssertTrue(when.waitForExistence(timeout: Self.timeout))
+        tapInMenu(when)
+        app.buttons["Pick a date…"].firstMatch.tap()
+        let nextWeek = app.buttons["Next week"].firstMatch
+        XCTAssertTrue(nextWeek.waitForExistence(timeout: 5))
+        nextWeek.tap()
+
+        let thisDate = app.buttons["This Date"].firstMatch
+        XCTAssertTrue(thisDate.waitForExistence(timeout: 5), "the question follows the sheet rather than being lost with it")
+        thisDate.tap()
+        let moved = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "This date of “Standup” moved")).firstMatch
+        XCTAssertTrue(moved.waitForExistence(timeout: 5), "and the one date moves")
     }
 
     func testTheDaySitsUnderEveryListButTheTwoThatAreTheSchedule() {

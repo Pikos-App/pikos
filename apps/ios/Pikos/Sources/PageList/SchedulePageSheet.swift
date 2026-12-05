@@ -254,8 +254,15 @@ struct SchedulePageSheet: View {
         start = new
     }
 
-    /// Read before dismissing: the sheet's state is not there to read once it has gone.
+    /// Read before dismissing: the sheet's state is not there to read once it has gone. One page
+    /// is saved as the sheet disappears instead, since a repeating page's move asks This Date or
+    /// All Dates from the root, which can't present while this sheet is still up.
     private func saveAndClose() {
+        if case .page = target {
+            dismiss()
+            return
+        }
+
         isSaved = true
         let choice = chosen
         dismiss()

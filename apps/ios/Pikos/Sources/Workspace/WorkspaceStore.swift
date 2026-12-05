@@ -195,6 +195,17 @@ public final class WorkspaceStore {
 
     public var notice: Notice?
 
+    /// A repeating page put on a new date, waiting on This Date or All Dates.
+    struct SeriesMove {
+        let page: PageFacts
+        let start: String
+        let end: String?
+        let day: String?
+    }
+
+    /// Asked once, at the root, so every gesture that moves a repeating page asks in the same words.
+    var seriesMove: SeriesMove?
+
     /// Something about opening the workspace that the reader has to be told once, and that a
     /// notice would let slip by.
     public var startupNote: String?
@@ -1232,10 +1243,16 @@ public final class WorkspaceStore {
     }
 
     /// Put a page on a new date from any gesture that carries one: a drop, When, the swipe's day.
-    /// A repeating page moves just the date it was carried from.
+    /// A repeating page asks whether that one date moves or the whole series (PKOS-0229). A
+    /// calendar's series only ever moves the one date, since the series is upstream's.
     func move(_ page: PageFacts, to start: String, end: String?, saying day: String? = nil) async {
-        if page.isRecurring {
+        if page.isRecurring && page.scheduleLocked {
             await moveDate(of: page, to: start, end: end, saying: day)
+            return
+        }
+
+        if page.isRecurring {
+            seriesMove = SeriesMove(page: page, start: start, end: end, day: day)
             return
         }
 
@@ -1830,6 +1847,34 @@ public final class WorkspaceStore {
         } catch {
             fail("move one date of the page", error, id: page.id)
         }
+    }
+
+    /// Move every date of a repeating page by moving its first: by as many days as the carried
+    /// date moved, at the new time. The first date is read fresh, since a calendar block carries
+    /// its own date rather than the series'.
+    func moveSeries(_ move: SeriesMove) async {
+        guard let workspace, let date = move.page.occurrenceDate else { return }
+        do {
+            let head = try await workspace.getPage(id: move.page.id)
+            guard let headStart = head.scheduledStart else {
+                fail("move every date of the page", SeriesWithoutStart(), id: move.page.id)
+                return
+            }
+
+            let next = ScheduleShift.seriesMove(
+                headStart: headStart, originalDate: date, start: move.start, end: move.end)
+            _ = try await workspace.setPageSchedule(
+                pageId: move.page.id, scheduledStart: next.start, scheduledEnd: next.end)
+            await refresh()
+            let name = move.page.title.isEmpty ? String(localized: "Untitled") : move.page.title
+            notice = Notice(String(localized: "Every date of “\(name)” moved"))
+        } catch {
+            fail("move every date of the page", error, id: move.page.id)
+        }
+    }
+
+    private struct SeriesWithoutStart: LocalizedError {
+        var errorDescription: String? { String(localized: "The series has no first date to move from.") }
     }
 
     /// Which occurrence a drawn block is, in the terms the sets are keyed by. A projected block
