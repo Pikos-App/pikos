@@ -4,7 +4,7 @@ import { Activity, useRef } from "react";
 
 import { CalendarHeader, CalendarView, usePreloadCalendarRange } from "@/features/calendar";
 import { EditorPane, FocusTimer, PageMoreMenu } from "@/features/editor";
-import { CalendarNotSyncingBanner } from "@/features/settings";
+import { CalendarNotSyncingBanner, ICloudNotSyncingBanner } from "@/features/settings";
 import { PaneErrorFallback } from "@/shared/components/PaneErrorFallback";
 import { useCalendarDate } from "@/shared/context/CalendarDateContext";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
@@ -155,6 +155,7 @@ export function EditorPanel() {
         )}
       </RightPanelHeader>
       <CalendarNotSyncingBanner />
+      {__PIKOS_ICLOUD_SYNC__ && <ICloudNotSyncingBanner />}
 
       {/* Both mounted and toggled via `hidden` to avoid the unmount/remount flash; the first mount pays
           for both. Each pane has its own ErrorBoundary so a render error stays contained; the editor's is

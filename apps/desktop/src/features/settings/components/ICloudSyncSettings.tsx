@@ -4,22 +4,17 @@ import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { getPlatform } from "@/shared/platform";
 
-import { type ICloudSyncAction, useICloudSync } from "../hooks/useICloudSync";
+import { ICLOUD_ACTION_LABELS, useICloudSync } from "../hooks/useICloudSync";
 import { SettingsSection } from "./SettingsSection";
 
 const PRIVACY_NOTE =
   "Sync stays off until you turn it on. Apple can read what syncs unless Advanced Data Protection is on for your Apple ID.";
 const ADVANCED_DATA_PROTECTION_URL = "https://support.apple.com/en-us/108756";
 
-const ACTION_LABELS: Record<Exclude<ICloudSyncAction, "none">, string> = {
-  uploadAgain: "Upload this Mac's pages again",
-  useThisAccount: "Sync with this account",
-};
-
 export function ICloudSyncSettings() {
   const { act, copyReport, error, setOn, state } = useICloudSync();
   const [copied, setCopied] = useState(false);
-  const action = state && state.action !== "none" ? ACTION_LABELS[state.action] : null;
+  const action = state && state.action !== "none" ? ICLOUD_ACTION_LABELS[state.action] : null;
 
   async function handleCopyReport() {
     const isCopied = await copyReport();

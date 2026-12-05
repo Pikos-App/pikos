@@ -27,6 +27,7 @@ struct PageListScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            NotSyncingBannerView()
             VStack(spacing: 0) {
                 content
                     .frame(maxHeight: .infinity)

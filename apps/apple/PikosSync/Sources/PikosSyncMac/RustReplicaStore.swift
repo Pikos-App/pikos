@@ -91,16 +91,18 @@
             )
         }
 
-        /// Hands the line Settings shows to the app, and whether a fetch or send is under way, which
-        /// the sidebar shows.
-        func report(_ line: SyncStatusLine, syncing: Bool) async throws {
+        /// Hands the line Settings shows to the app, with whether a fetch or send is under way, which
+        /// the sidebar shows, and whether sync has stopped, which the banner over the editor shows.
+        func report(_ line: SyncStatusLine, status: SyncStatus) async throws {
             let action =
                 switch line.action {
                 case .none: "none"
                 case .useThisAccount: "useThisAccount"
                 case .uploadAgain: "uploadAgain"
                 }
-            let _: Empty? = try call("status", WireStatus(text: line.text, action: action, syncing: syncing))
+            let wire = WireStatus(
+                text: line.text, action: action, syncing: status == .syncing, stopped: status.isStopped)
+            let _: Empty? = try call("status", wire)
         }
 
         private func call<Input: Encodable, Output: Decodable>(_ op: String, _ input: Input) throws
@@ -249,6 +251,7 @@
         let text: String
         let action: String
         let syncing: Bool
+        let stopped: Bool
     }
 
     private struct WireSummary: Decodable {

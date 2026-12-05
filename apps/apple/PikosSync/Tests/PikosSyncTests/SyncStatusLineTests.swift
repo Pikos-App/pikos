@@ -98,4 +98,21 @@ final class SyncStatusLineTests: XCTestCase {
             SyncStatusLine(status: .noAccount, queue: empty).text,
             "Sign in to iCloud in the Settings app to sync.")
     }
+
+    // qa: CLOUD-144:3
+    func testOnlyASyncThatCantGoOnByItselfCountsAsStopped() {
+        let stopped: [SyncStatus] = [
+            .noAccount, .accountChanged, .zoneDeleted, .encryptionReset, .storageFull, .failed("Offline"),
+        ]
+        let going: [SyncStatus] = [
+            .syncing, .upToDate, .retrying(after: 30), .unsent(2, cause: .unbuildable),
+        ]
+
+        for status in stopped {
+            XCTAssertTrue(status.isStopped, "\(status)")
+        }
+        for status in going {
+            XCTAssertFalse(status.isStopped, "\(status)")
+        }
+    }
 }

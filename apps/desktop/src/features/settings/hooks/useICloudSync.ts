@@ -9,11 +9,17 @@ const log = createLogger("iCloudSync");
 
 export type ICloudSyncAction = "none" | "useThisAccount" | "uploadAgain";
 
+export const ICLOUD_ACTION_LABELS: Record<Exclude<ICloudSyncAction, "none">, string> = {
+  uploadAgain: "Upload this Mac's pages again",
+  useThisAccount: "Sync with this account",
+};
+
 export interface ICloudSyncState {
   on: boolean;
   text: string;
   action: ICloudSyncAction;
   syncing: boolean;
+  stopped: boolean;
 }
 
 const STATUS_EVENT = "icloud-sync:status";

@@ -24,6 +24,7 @@ final class DeviceSync {
     private(set) var counts = ""
     private(set) var lastError = "No errors"
     let syncingNote = SyncingNote()
+    let notSyncingBanner = NotSyncingBanner()
     /// Set from the staging build's Settings: the next launch forgets what iCloud already sent and
     /// fetches it all.
     static let refetchKey = "stagingRefetchOnLaunch"
@@ -222,6 +223,7 @@ final class DeviceSync {
                 lastFailure: lastFailure)
         }
         line = SyncStatusLine(status: status, queue: queue ?? Self.nothingQueued)
+        notSyncingBanner.update(status, line: line)
         if let summary {
             counts =
                 "\(summary.pending) to send · \(summary.held) held · \(batchesApplied) batches in · fetched \(summary.lastFetchAt ?? "never")"

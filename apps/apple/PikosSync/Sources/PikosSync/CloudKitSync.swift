@@ -24,6 +24,17 @@ public enum SyncStatus: Equatable, Sendable {
     /// the reason most of them share.
     case unsent(Int, cause: UnsentCause?)
     case failed(String)
+
+    /// Whether to warn where the person is working, not only in Settings. A busy iCloud retries by
+    /// itself and records it refused are counted on the Settings line, so neither warns.
+    public var isStopped: Bool {
+        switch self {
+        case .noAccount, .accountChanged, .zoneDeleted, .encryptionReset, .storageFull, .failed:
+            true
+        case .syncing, .upToDate, .retrying, .unsent:
+            false
+        }
+    }
 }
 
 /// Why records weren't sent.

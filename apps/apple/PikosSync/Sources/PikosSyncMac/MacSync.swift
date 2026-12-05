@@ -45,7 +45,7 @@
                 if let held = try await CloudKitSync.held(store: store) {
                     let line = SyncStatusLine(
                         status: held, queue: .init(toSend: 0, needsUpdate: false, lastFetch: nil))
-                    try await store.report(line, syncing: false)
+                    try await store.report(line, status: held)
                     return nil
                 }
 
@@ -123,7 +123,7 @@
                     lastReceived: summary?.lastReceived,
                     lastFailure: lastFailure))
             do {
-                try await store.report(line, syncing: status == .syncing)
+                try await store.report(line, status: status)
             } catch {
                 // The line is how a failure reaches Settings, so the log is all that's left.
                 Self.log.error(

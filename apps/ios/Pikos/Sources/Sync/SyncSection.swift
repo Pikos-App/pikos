@@ -13,7 +13,7 @@ struct SyncSection: View {
             Text(deviceSync.line.text)
                 .font(.footnote)
                 .foregroundStyle(.textSecondary)
-            if let label = actionLabel {
+            if let label = deviceSync.line.action.label {
                 Button(label) {
                     Task { await deviceSync.perform(deviceSync.line.action) }
                 }
@@ -46,12 +46,48 @@ struct SyncSection: View {
                 Task { on ? await deviceSync.turnOn() : await deviceSync.turnOff() }
             })
     }
+}
 
-    private var actionLabel: String? {
-        switch deviceSync.line.action {
+extension SyncAction {
+    var label: String? {
+        switch self {
         case .none: nil
         case .useThisAccount: "Sync with this account"
         case .uploadAgain: "Upload this device's pages again"
+        }
+    }
+}
+
+/// Over the page list, since otherwise only Settings says sync has stopped.
+struct NotSyncingBannerView: View {
+    @Environment(DeviceSync.self) private var deviceSync
+
+    var body: some View {
+        if let line = deviceSync.notSyncingBanner.shown {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Pikos isn't syncing with iCloud. \(line.text)", systemImage: "exclamationmark.triangle")
+                        .font(.pkBodySm)
+                        .foregroundStyle(.textPrimary)
+                    if let label = line.action.label {
+                        Button(label) {
+                            Task { await deviceSync.perform(line.action) }
+                        }
+                        .font(.pkBodySm)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    deviceSync.notSyncingBanner.hide()
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .accessibilityLabel("Hide until Pikos opens again")
+                .foregroundStyle(.textSecondary)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .background(Color.statusDueSoon.opacity(0.14))
         }
     }
 }
