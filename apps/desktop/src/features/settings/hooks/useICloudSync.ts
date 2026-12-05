@@ -13,6 +13,7 @@ export interface ICloudSyncState {
   on: boolean;
   text: string;
   action: ICloudSyncAction;
+  syncing: boolean;
 }
 
 const STATUS_EVENT = "icloud-sync:status";

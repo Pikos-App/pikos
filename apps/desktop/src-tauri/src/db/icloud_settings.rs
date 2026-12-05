@@ -15,6 +15,8 @@ pub struct ICloudSyncState {
     pub on: bool,
     pub text: String,
     pub action: String,
+    /// A fetch or send is under way.
+    pub syncing: bool,
 }
 
 #[cfg(not(all(target_os = "macos", feature = "icloud-sync")))]

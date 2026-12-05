@@ -1,6 +1,7 @@
 import { Settings } from "lucide-react";
 
 import { FolderList } from "@/features/folders";
+import { SidebarSyncingNote } from "@/features/settings";
 import { cn } from "@/lib/utils";
 import { SidebarIconSlot } from "@/shared/components/SidebarListItem";
 import { SIDEBAR_ENTRY_BOX, sidebarRowStyle } from "@/shared/components/sidebarRow";
@@ -40,6 +41,7 @@ export function Sidebar({ onResizeStart, width }: SidebarProps) {
       </div>
 
       <div className="shrink-0 px-1 pb-2">
+        {__PIKOS_ICLOUD_SYNC__ && <SidebarSyncingNote />}
         <button
           aria-label="Open settings"
           className={cn(

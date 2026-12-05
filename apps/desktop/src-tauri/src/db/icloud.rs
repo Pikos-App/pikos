@@ -25,8 +25,15 @@ const STATUS_EVENT: &str = "icloud-sync:status";
 
 static WORKSPACE: OnceLock<(SqlitePool, AppHandle)> = OnceLock::new();
 
-/// The line the Swift transport last worked out, with the action it offers, while sync is on.
-static LINE: Mutex<Option<(String, String)>> = Mutex::new(None);
+/// What the Swift transport last reported, while sync is on.
+static LINE: Mutex<Option<Line>> = Mutex::new(None);
+
+#[derive(Clone)]
+struct Line {
+    text: String,
+    action: String,
+    syncing: bool,
+}
 
 extern "C" {
     fn pikos_sync_start(container: *const c_char, zone: *const c_char);
@@ -96,12 +103,25 @@ pub async fn state(pool: &SqlitePool) -> AppResult<ICloudSyncState> {
     let meta = pikos_db::replica::meta(pool).await?;
     let on = meta.started && !meta.paused;
     let line = LINE.lock().unwrap().clone();
-    let (text, action) = match (on, line) {
-        (false, _) => ("Off".to_owned(), "none".to_owned()),
+    let line = match (on, line) {
+        (false, _) => Line {
+            text: "Off".to_owned(),
+            action: "none".to_owned(),
+            syncing: false,
+        },
         (true, Some(line)) => line,
-        (true, None) => ("Starting…".to_owned(), "none".to_owned()),
+        (true, None) => Line {
+            text: "Starting…".to_owned(),
+            action: "none".to_owned(),
+            syncing: false,
+        },
     };
-    Ok(ICloudSyncState { on, text, action })
+    Ok(ICloudSyncState {
+        on,
+        text: line.text,
+        action: line.action,
+        syncing: line.syncing,
+    })
 }
 
 /// The sync report a tester pastes into a message; the transport adds its log and strips what pages hold.
@@ -249,20 +269,40 @@ struct NamedData {
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Request {
-    Pending { limit: i64 },
-    Build { names: Vec<String> },
-    Sent { sent: Vec<Sent> },
-    Apply { records: Vec<WireRecord> },
+    Pending {
+        limit: i64,
+    },
+    Build {
+        names: Vec<String>,
+    },
+    Sent {
+        sent: Vec<Sent>,
+    },
+    Apply {
+        records: Vec<WireRecord>,
+    },
     EngineState {},
-    SetEngineState { state: Vec<u8> },
+    SetEngineState {
+        state: Vec<u8>,
+    },
     FetchFinished {},
     HeldFor {},
-    Hold { reason: String },
+    Hold {
+        reason: String,
+    },
     Expire {},
     RetryHeld {},
-    SaveSystemFields { records: Vec<NamedData> },
-    Join { zones: Vec<String> },
-    Status { text: String, action: String },
+    SaveSystemFields {
+        records: Vec<NamedData>,
+    },
+    Join {
+        zones: Vec<String>,
+    },
+    Status {
+        text: String,
+        action: String,
+        syncing: bool,
+    },
     Summary {},
 }
 
@@ -382,8 +422,16 @@ async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, String> {
                 .map_err(failed)?;
             json(&zone)
         }
-        Request::Status { text, action } => {
-            *LINE.lock().unwrap() = Some((text, action));
+        Request::Status {
+            text,
+            action,
+            syncing,
+        } => {
+            *LINE.lock().unwrap() = Some(Line {
+                text,
+                action,
+                syncing,
+            });
             let _ = app.emit(STATUS_EVENT, ());
             Ok(serde_json::Value::Null)
         }
