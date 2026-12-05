@@ -43,6 +43,45 @@ final class SettingsTests: PikosUITestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: database.path), "holding the workspace")
     }
 
+    // qa: IOS-104:2
+    func testRestoringABackupPutsItsPagesBackAndKeepsWhatWasThereAsABackup() throws {
+        let backups = try appDocuments().appendingPathComponent("Backups", isDirectory: true)
+        try? FileManager.default.removeItem(at: backups)
+        openYourData()
+        let backUp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back up to Files'")).firstMatch
+        XCTAssertTrue(backUp.waitForExistence(timeout: Self.timeout), "Your data is open")
+        backUp.tap()
+        let saysWhen = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS 'Last backup Today at'"), object: backUp)
+        XCTAssertEqual(XCTWaiter().wait(for: [saysWhen], timeout: Self.timeout), .completed, "the backup is made")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
+        quickAdd("Made after the backup")
+        XCTAssertNotNil(pageId(titled: "Made after the backup"), "the page is in the workspace")
+
+        openYourData()
+        let backup = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pikos '")).firstMatch
+        XCTAssertTrue(backup.waitForExistence(timeout: Self.timeout), "the backup is offered")
+        for _ in 0..<6 where !backup.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        backup.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout), "the restore asks first")
+        let confirm = alert.buttons["Restore"]
+        XCTAssertFalse(confirm.isEnabled, "nothing typed, nothing replaced")
+        alert.textFields.firstMatch.tap()
+        alert.textFields.firstMatch.typeText("restore")
+        confirm.tap()
+
+        XCTAssertTrue(
+            app.buttons["Switch view"].firstMatch.waitForExistence(timeout: Self.timeout),
+            "Settings closes once the backup is back")
+        let gone = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in self.pageId(titled: "Made after the backup") == nil }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: Self.timeout), .completed, "the backup replaced the workspace")
+        let folders = try FileManager.default.contentsOfDirectory(atPath: backups.path)
+        XCTAssertEqual(folders.count, 2, "what was there before the restore is a backup of its own: \(folders)")
+    }
+
     // qa: IOS-99
     func testDeleteAllDataWaitsForTheTypedWord() {
         openSettings()
@@ -73,6 +112,13 @@ final class SettingsTests: PikosUITestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "the list is up")
         menu.tap()
         app.buttons["Settings"].firstMatch.tap()
+    }
+
+    private func openYourData() {
+        openSettings()
+        let yourData = app.collectionViews.buttons["Your data"].firstMatch
+        XCTAssertTrue(yourData.waitForExistence(timeout: Self.timeout), "Settings lists Your data")
+        yourData.tap()
     }
 
     /// The app's own Documents, where backups go rather than the workspace directory a test hands

@@ -4940,6 +4940,41 @@ async fn the_backup_is_a_database_that_opens_and_carries_the_pages() {
     let _ = std::fs::remove_file(&destination);
 }
 
+// qa: IOS-104:2
+#[tokio::test]
+async fn restoring_a_backup_puts_its_pages_back_and_leaves_the_handle_to_be_reopened() {
+    let dir = std::env::temp_dir().join(format!("pikos-ffi-restore-{}", unique_suffix()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("pikos.sqlite").to_string_lossy().into_owned();
+    let backup = dir
+        .join("Backups")
+        .join("pikos.sqlite")
+        .to_string_lossy()
+        .into_owned();
+    std::fs::create_dir_all(dir.join("Backups")).unwrap();
+    let ws = Workspace::open(path.clone()).await.unwrap();
+    tagged_page(&ws, "Kept", None, &[], 0, None).await;
+    ws.backup_database(backup.clone()).await.unwrap();
+    tagged_page(&ws, "Made after the backup", None, &[], 0, None).await;
+
+    ws.restore_backup(backup).await.unwrap();
+
+    assert!(
+        ws.list_pages(PageQuery::default()).await.is_err(),
+        "the old handle still reads a file the restore replaced"
+    );
+    let reopened = Workspace::open(path).await.unwrap();
+    let titles: Vec<String> = reopened
+        .list_pages(PageQuery::default())
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|p| p.title)
+        .collect();
+    assert_eq!(titles, ["Kept"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[tokio::test]
 async fn deleting_all_data_leaves_nothing_behind_and_the_workspace_usable() {
     let tmp = TempWorkspace::new();

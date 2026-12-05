@@ -1570,6 +1570,16 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func reorderPages(folderId: String?, orderedIds: [String]) async throws 
     
     /**
+     * Put the database at `backup` back as this workspace, through the Mac's restore: what is
+     * there is snapshotted first, and with device sync started every restored row goes out as a
+     * new write and what the backup lacks is deleted on every device.
+     *
+     * This handle is closed when it returns, whether the restore worked or not, since the file
+     * under it may have changed: open the workspace again before anything else.
+     */
+    func restoreBackup(backup: String) async throws 
+    
+    /**
      * Bring a trashed folder and its pages back.
      */
     func restoreFolder(id: String) async throws 
@@ -3583,6 +3593,30 @@ open func reorderPages(folderId: String?, orderedIds: [String])async throws   {
             rustFutureFunc: {
                 uniffi_pikos_ffi_fn_method_workspace_reorder_pages(
                         self.uniffiCloneHandle(),FfiConverterOptionString.lower(folderId),FfiConverterSequenceString.lower(orderedIds)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Put the database at `backup` back as this workspace, through the Mac's restore: what is
+     * there is snapshotted first, and with device sync started every restored row goes out as a
+     * new write and what the backup lacks is deleted on every device.
+     *
+     * This handle is closed when it returns, whether the restore worked or not, since the file
+     * under it may have changed: open the workspace again before anything else.
+     */
+open func restoreBackup(backup: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_restore_backup(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(backup)
                 )
             },
             pollFunc: ffi_pikos_ffi_rust_future_poll_void,
@@ -12032,6 +12066,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_reorder_pages() != 54361) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_restore_backup() != 41114) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_restore_folder() != 50398) {

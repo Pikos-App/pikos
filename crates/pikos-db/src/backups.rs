@@ -288,12 +288,24 @@ pub async fn restore_backup_reporting(
     workspace_path: &str,
     file_name: &str,
 ) -> Result<String, RestoreFailed> {
-    let checking = "checking the backup";
-    let source =
-        resolve(workspace_path, file_name).map_err(RestoreFailed::at(checking, UNTOUCHED))?;
-    verify(&source)
+    let source = resolve(workspace_path, file_name)
+        .map_err(RestoreFailed::at(CHECKING_THE_BACKUP, UNTOUCHED))?;
+
+    restore_file_reporting(workspace_path, &source).await
+}
+
+const CHECKING_THE_BACKUP: &str = "checking the backup";
+
+/// [`restore_backup_reporting`] for a backup the app wrote somewhere of its own, as the phone keeps
+/// its backups as folders in Files rather than beside the workspace. The path comes from the app,
+/// never from the person, so it isn't confined to the backups directory.
+pub async fn restore_file_reporting(
+    workspace_path: &str,
+    source: &Path,
+) -> Result<String, RestoreFailed> {
+    verify(source)
         .await
-        .map_err(RestoreFailed::at(checking, UNTOUCHED))?;
+        .map_err(RestoreFailed::at(CHECKING_THE_BACKUP, UNTOUCHED))?;
 
     let dir = backups_dir(workspace_path);
     std::fs::create_dir_all(&dir).map_err(RestoreFailed::io_at(
@@ -320,7 +332,7 @@ pub async fn restore_backup_reporting(
     // A copy that fails can leave the file half written, so from here on it is not the one the
     // caller closed.
     let workspace = Path::new(workspace_path);
-    std::fs::copy(&source, workspace).map_err(RestoreFailed::io_at(
+    std::fs::copy(source, workspace).map_err(RestoreFailed::io_at(
         "copying the backup over the workspace",
         REPLACED,
         workspace,

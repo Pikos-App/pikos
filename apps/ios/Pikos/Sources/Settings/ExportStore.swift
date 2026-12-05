@@ -72,6 +72,9 @@ public final class ExportStore {
 
     public private(set) var isBackingUp = false
 
+    /// The backups in Files that Restore offers, newest first.
+    public private(set) var backups: [WorkspaceFiles.Backup] = []
+
     /// Cheap, so the settings screen calls it on every appearance.
     public func refreshDataFacts() {
         do {
@@ -87,7 +90,9 @@ public final class ExportStore {
             Self.log.error("measuring the workspace failed: \(FailureText.kind(error), privacy: .public)")
         }
         do {
-            lastBackup = WorkspaceFiles.latestBackup(in: try Self.backupsDirectory())
+            let directory = try Self.backupsDirectory()
+            lastBackup = WorkspaceFiles.latestBackup(in: directory)
+            backups = WorkspaceFiles.backups(in: directory)
         } catch {
             Self.log.error("finding the last backup failed: \(FailureText.kind(error), privacy: .public)")
         }
@@ -97,14 +102,15 @@ public final class ExportStore {
     /// `VACUUM INTO` snapshot and the images beside it. `Documents` is the one directory Files can
     /// show, and the live database stays out of it because a SQLite file a person can copy or
     /// delete while the app has it open risks corruption. Unlike `.backup`, the copy stays.
-    public func backUpToFiles() async {
-        guard let workspace = workspace(), !isBackingUp else { return }
+    /// Returns whether the backup was made, so a restore can refuse to go on without one.
+    @discardableResult
+    public func backUpToFiles() async -> Bool {
+        guard let workspace = workspace(), !isBackingUp else { return false }
         isBackingUp = true
         defer { isBackingUp = false }
 
         do {
-            let folder = try Self.backupsDirectory()
-                .appendingPathComponent(WorkspaceFiles.backupName(), isDirectory: true)
+            let folder = WorkspaceFiles.newBackupFolder(in: try Self.backupsDirectory())
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try await workspace.backupDatabase(
                 destination: folder.appendingPathComponent(WorkspaceFiles.backupDatabaseName).path)
@@ -114,9 +120,11 @@ public final class ExportStore {
                     at: assets, to: folder.appendingPathComponent(WorkspaceFiles.backupAssetsName))
             }
             refreshDataFacts()
+            return true
         } catch {
             Self.log.error("backing up to Files failed: \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)")
             errorMessage = FailureText.message(error)
+            return false
         }
     }
 

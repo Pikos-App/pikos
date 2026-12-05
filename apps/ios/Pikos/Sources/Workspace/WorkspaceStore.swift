@@ -1099,6 +1099,34 @@ public final class WorkspaceStore {
         }
     }
 
+    /// Put a backup back as this phone's workspace, then open it again. The restore closes the
+    /// handle, so it runs as the store's open: anything that asks for the workspace meanwhile
+    /// waits for the reopen rather than opening the file mid-copy.
+    public func restore(_ backup: WorkspaceFiles.Backup) async {
+        guard let closing = workspace, opening == nil else { return }
+
+        workspace = nil
+        let task = Task {
+            await putBack(backup, closing: closing)
+            scope = .today
+            await open()
+        }
+        opening = task
+        await task.value
+        opening = nil
+    }
+
+    private func putBack(_ backup: WorkspaceFiles.Backup, closing: Workspace) async {
+        do {
+            try await closing.restoreBackup(backup: backup.database.path)
+            if let assets = backup.assets {
+                try WorkspaceFiles.restoreAssets(from: assets, into: WorkspaceLocation.assetsURL())
+            }
+        } catch {
+            fail("restore the backup", error)
+        }
+    }
+
     // MARK: - Focus timer
 
     /// Record a finished focus session, and return the sentence to show. `nil` only when the write

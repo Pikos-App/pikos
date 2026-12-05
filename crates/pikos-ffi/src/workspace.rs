@@ -2983,6 +2983,27 @@ impl Workspace {
         Ok(pikos_db::export::backup_to(&self.pool, &destination).await?)
     }
 
+    /// Put the database at `backup` back as this workspace, through the Mac's restore: what is
+    /// there is snapshotted first, and with device sync started every restored row goes out as a
+    /// new write and what the backup lacks is deleted on every device.
+    ///
+    /// This handle is closed when it returns, whether the restore worked or not, since the file
+    /// under it may have changed: open the workspace again before anything else.
+    pub async fn restore_backup(&self, backup: String) -> Result<(), WorkspaceError> {
+        let workspace_path = self
+            .pool
+            .connect_options()
+            .get_filename()
+            .to_string_lossy()
+            .to_string();
+        pikos_db::close_pool(&self.pool).await;
+
+        pikos_db::backups::restore_file_reporting(&workspace_path, std::path::Path::new(&backup))
+            .await
+            .map_err(|failed| failed.error)?;
+        Ok(())
+    }
+
     /// Note what a new workspace's first-run pages are, right after seeding them, so turning on
     /// device sync can tell a workspace nobody has used from one with work in it.
     pub async fn record_first_run_seed(&self) -> Result<(), WorkspaceError> {

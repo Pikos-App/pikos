@@ -89,6 +89,14 @@ final class DeviceSync {
         show(nil)
     }
 
+    /// Lets go of the workspace while a restore replaces it. Unlike `turnOff()` nothing is saved,
+    /// since the restore carries sync's state into the restored file and `resume()` reads it there.
+    func stopForRestore() async {
+        await starter?.stop()
+        starter = nil
+        isOn = false
+    }
+
     /// What the status line offers: joining another account, or uploading again, both start this
     /// device over as a new one, which merges its pages into whatever iCloud holds.
     func perform(_ action: SyncAction) async {

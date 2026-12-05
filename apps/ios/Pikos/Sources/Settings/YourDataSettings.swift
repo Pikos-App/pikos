@@ -26,10 +26,14 @@ struct YourDataSettings: View {
     @State private var typedDeleteWord = ""
     @State private var isDeleting = false
     @State private var includeSyncedInExport = false
+    @State private var backupToRestore: WorkspaceFiles.Backup?
+    @State private var typedRestoreWord = ""
+    @State private var isRestoring = false
 
     var body: some View {
         SettingsPage(title: "Your data") {
             backupSection
+            restoreSection
             exportSection
             deleteSection
         }
@@ -74,6 +78,81 @@ struct YourDataSettings: View {
                 "Your pages, folders and images are stored on this device. A backup copies all of them into Pikos › Backups in the Files app, where you can keep it, move it or send it anywhere. Nothing leaves the phone unless you move it."
             )
         }
+    }
+
+    /// The backups in Files, newest first, as the Mac lists its snapshots. Listed here rather than
+    /// picked in Files, so a backup is one the phone made and has its images beside it.
+    @ViewBuilder
+    private var restoreSection: some View {
+        if !exports.backups.isEmpty {
+            Section {
+                if isRestoring {
+                    HStack {
+                        ProgressView()
+                        Text("Restoring…").foregroundStyle(.textSecondary)
+                    }
+                } else {
+                    ForEach(exports.backups) { backup in
+                        Button {
+                            typedRestoreWord = ""
+                            backupToRestore = backup
+                        } label: {
+                            Text(backup.name).foregroundStyle(.textPrimary)
+                        }
+                    }
+                }
+            } header: {
+                Text("Restore a backup").sectionLabelStyle()
+            } footer: {
+                Text("Replaces everything on this phone with the backup. What's here now is backed up first, so you can come straight back.")
+            }
+            .alert(
+                "Restore \(backupToRestore?.name ?? "")?", isPresented: isRestoreAsked,
+                presenting: backupToRestore
+            ) { backup in
+                TextField(Self.restoreWord, text: $typedRestoreWord)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Restore", role: .destructive) {
+                    Task { await restore(backup) }
+                }
+                .disabled(!isRestoreWordTyped)
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                if deviceSync.isOn {
+                    Text(
+                        "Type \(Self.restoreWord) to confirm. The backup replaces your pages on every device that syncs with iCloud, not just this phone."
+                    )
+                } else {
+                    Text("Type \(Self.restoreWord) to confirm.")
+                }
+            }
+        }
+    }
+
+    private static let restoreWord = "restore"
+
+    private var isRestoreWordTyped: Bool {
+        typedRestoreWord.trimmingCharacters(in: .whitespaces).lowercased() == Self.restoreWord
+    }
+
+    private var isRestoreAsked: Binding<Bool> {
+        Binding(get: { backupToRestore != nil }, set: { if !$0 { backupToRestore = nil } })
+    }
+
+    /// Sync stays on through a restore: stopped only while the file is swapped, then
+    /// resumed from the restored workspace, which sends the backup to the other devices.
+    private func restore(_ backup: WorkspaceFiles.Backup) async {
+        isRestoring = true
+        defer { isRestoring = false }
+
+        guard await exports.backUpToFiles() else { return }
+
+        await deviceSync.stopForRestore()
+        await store.restore(backup)
+        await deviceSync.resume()
+        exports.refreshDataFacts()
+        closeSettings()
     }
 
     /// "Last backup Today at 9:41" or "Never backed up".
