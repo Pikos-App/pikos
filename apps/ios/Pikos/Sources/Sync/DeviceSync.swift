@@ -189,13 +189,12 @@ final class DeviceSync {
         try await engine.start()
         UIApplication.shared.registerForRemoteNotifications()
         Self.log.info("started in \(zone, privacy: .public)")
-        show(.syncing)
+        show(.syncing())
         return engine
     }
 
     private func show(_ status: SyncStatus?) {
         self.status = status
-        syncingNote.update(status)
         if case .failed(let message) = status {
             lastError = message
             lastFailure = .init(message: message, at: Date())
@@ -223,6 +222,7 @@ final class DeviceSync {
                 lastFailure: lastFailure)
         }
         line = SyncStatusLine(status: status, queue: queue ?? Self.nothingQueued)
+        syncingNote.update(status, toSend: queue?.toSend ?? 0)
         notSyncingBanner.update(status, line: line)
         if let summary {
             counts =

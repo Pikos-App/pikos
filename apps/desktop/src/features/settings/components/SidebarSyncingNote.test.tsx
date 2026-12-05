@@ -14,9 +14,11 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 
 let syncing = false;
+let progress = "Syncing…";
 
-async function transportSays(next: boolean) {
+async function transportSays(next: boolean, said = "Syncing…") {
   syncing = next;
+  progress = said;
   await act(async () => {
     statusChanged.current();
     await vi.advanceTimersByTimeAsync(0);
@@ -34,7 +36,14 @@ describe("SidebarSyncingNote", () => {
     vi.useFakeTimers();
     syncing = false;
     invoke.mockImplementation(() =>
-      Promise.resolve({ action: "none", on: true, syncing, text: "Up to date" })
+      Promise.resolve({
+        action: "none",
+        on: true,
+        progress,
+        stopped: false,
+        syncing,
+        text: "Up to date",
+      })
     );
   });
 
@@ -69,6 +78,22 @@ describe("SidebarSyncingNote", () => {
     await transportSays(false);
     await wait(2000);
 
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  // qa: CLOUD-146:4
+  it("counts a long send as each batch goes, and says nothing once it's done", async () => {
+    render(<SidebarSyncingNote />);
+    await wait(0);
+
+    await transportSays(true, "Sending 0 of 4,000 changes…");
+    await wait(1100);
+    expect(screen.getByRole("status")).toHaveTextContent("Sending 0 of 4,000 changes…");
+
+    await transportSays(true, "Sending 400 of 4,000 changes…");
+    expect(screen.getByRole("status")).toHaveTextContent("Sending 400 of 4,000 changes…");
+
+    await transportSays(false, "Syncing…");
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 });

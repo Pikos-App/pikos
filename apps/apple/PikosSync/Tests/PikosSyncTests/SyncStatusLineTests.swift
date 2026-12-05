@@ -73,13 +73,13 @@ final class SyncStatusLineTests: XCTestCase {
 
     func testABigUploadSaysHowMuchIsLeftAndThatLeavingIsSafe() {
         let line = SyncStatusLine(
-            status: .syncing, queue: .init(toSend: 1819, needsUpdate: false, lastFetch: nil))
+            status: .syncing(), queue: .init(toSend: 1819, needsUpdate: false, lastFetch: nil))
 
         XCTAssertEqual(line.text, "Sending \(1819.formatted()) changes. \(SyncStatusLine.reassurance)")
     }
 
     func testSyncingWithNothingToSendStaysShort() {
-        XCTAssertEqual(SyncStatusLine(status: .syncing, queue: empty).text, "Syncing…")
+        XCTAssertEqual(SyncStatusLine(status: .syncing(), queue: empty).text, "Syncing…")
     }
 
     func testAnotherAccountOffersToSyncWithIt() {
@@ -105,7 +105,7 @@ final class SyncStatusLineTests: XCTestCase {
             .noAccount, .accountChanged, .zoneDeleted, .encryptionReset, .storageFull, .failed("Offline"),
         ]
         let going: [SyncStatus] = [
-            .syncing, .upToDate, .retrying(after: 30), .unsent(2, cause: .unbuildable),
+            .syncing(), .upToDate, .retrying(after: 30), .unsent(2, cause: .unbuildable),
         ]
 
         for status in stopped {

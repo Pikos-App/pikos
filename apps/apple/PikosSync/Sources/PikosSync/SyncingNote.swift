@@ -1,10 +1,11 @@
 import Observation
 
-/// Whether "Syncing…" shows where the user is working: only once a fetch or send has run past
+/// Whether the syncing note shows where the user is working: only once a fetch or send has run past
 /// `shownAfter`, so the routine ones every few seconds don't flicker, and gone as soon as it ends.
 @MainActor @Observable
 public final class SyncingNote {
     public private(set) var isShown = false
+    public private(set) var progress = SyncProgress()
 
     private let shownAfter: Duration
     private var waiting: Task<Void, Never>?
@@ -13,9 +14,9 @@ public final class SyncingNote {
         self.shownAfter = shownAfter
     }
 
-    public func update(_ status: SyncStatus?) {
-        let isSyncing = status == .syncing
-        guard isSyncing else {
+    public func update(_ status: SyncStatus?, toSend: Int) {
+        progress.update(status, toSend: toSend)
+        guard case .syncing = status else {
             waiting?.cancel()
             waiting = nil
             isShown = false

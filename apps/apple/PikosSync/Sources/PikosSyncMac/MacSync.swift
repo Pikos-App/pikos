@@ -20,6 +20,7 @@
         private var timers: [Task<Void, Never>] = []
         private var focusObserver: NSObjectProtocol?
         private var lastFailure: SyncStatusLine.Failure?
+        private var progress = SyncProgress()
 
         /// Starts and stops run in the order Rust called them, so turning sync off and straight back
         /// on can't end with it off.
@@ -45,7 +46,7 @@
                 if let held = try await CloudKitSync.held(store: store) {
                     let line = SyncStatusLine(
                         status: held, queue: .init(toSend: 0, needsUpdate: false, lastFetch: nil))
-                    try await store.report(line, status: held)
+                    try await store.report(line, status: held, progress: SyncProgress())
                     return nil
                 }
 
@@ -122,8 +123,9 @@
                     lastSent: summary?.lastSent,
                     lastReceived: summary?.lastReceived,
                     lastFailure: lastFailure))
+            progress.update(status, toSend: summary?.pending ?? 0)
             do {
-                try await store.report(line, status: status)
+                try await store.report(line, status: status, progress: progress)
             } catch {
                 // The line is how a failure reaches Settings, so the log is all that's left.
                 Self.log.error(

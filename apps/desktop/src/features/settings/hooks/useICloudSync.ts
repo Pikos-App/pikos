@@ -19,6 +19,7 @@ export interface ICloudSyncState {
   text: string;
   action: ICloudSyncAction;
   syncing: boolean;
+  progress: string;
   stopped: boolean;
 }
 

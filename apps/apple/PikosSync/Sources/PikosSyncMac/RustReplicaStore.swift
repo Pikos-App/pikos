@@ -91,17 +91,18 @@
             )
         }
 
-        /// Hands the line Settings shows to the app, with whether a fetch or send is under way, which
-        /// the sidebar shows, and whether sync has stopped, which the banner over the editor shows.
-        func report(_ line: SyncStatusLine, status: SyncStatus) async throws {
+        /// Hands the line Settings shows to the app, with whether a fetch or send is under way and how far it
+        /// has got, which the sidebar shows, and whether sync has stopped, which the banner over the editor shows.
+        func report(_ line: SyncStatusLine, status: SyncStatus, progress: SyncProgress) async throws {
             let action =
                 switch line.action {
                 case .none: "none"
                 case .useThisAccount: "useThisAccount"
                 case .uploadAgain: "uploadAgain"
                 }
+            let isSyncing = if case .syncing = status { true } else { false }
             let wire = WireStatus(
-                text: line.text, action: action, syncing: status == .syncing, stopped: status.isStopped)
+                text: line.text, action: action, syncing: isSyncing, progress: progress.text, stopped: status.isStopped)
             let _: Empty? = try call("status", wire)
         }
 
@@ -251,6 +252,7 @@
         let text: String
         let action: String
         let syncing: Bool
+        let progress: String
         let stopped: Bool
     }
 

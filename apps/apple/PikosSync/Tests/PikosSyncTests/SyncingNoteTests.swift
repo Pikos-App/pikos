@@ -10,13 +10,13 @@ final class SyncingNoteTests: XCTestCase {
     func testASyncRunningPastTheDelayShowsAndHidesWhenItEnds() async throws {
         let note = SyncingNote(shownAfter: shownAfter)
 
-        note.update(.syncing)
+        note.update(.syncing(), toSend: 0)
         XCTAssertFalse(note.isShown)
 
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertTrue(note.isShown)
 
-        note.update(.upToDate)
+        note.update(.upToDate, toSend: 0)
         XCTAssertFalse(note.isShown)
     }
 
@@ -24,8 +24,8 @@ final class SyncingNoteTests: XCTestCase {
     func testASyncEndingBeforeTheDelayNeverShows() async throws {
         let note = SyncingNote(shownAfter: shownAfter)
 
-        note.update(.syncing)
-        note.update(.upToDate)
+        note.update(.syncing(), toSend: 0)
+        note.update(.upToDate, toSend: 0)
         try await Task.sleep(for: .milliseconds(200))
 
         XCTAssertFalse(note.isShown)
@@ -35,10 +35,22 @@ final class SyncingNoteTests: XCTestCase {
     func testAFailureEndsTheNoteAsAFinishedSyncDoes() async throws {
         let note = SyncingNote(shownAfter: shownAfter)
 
-        note.update(.syncing)
+        note.update(.syncing(), toSend: 0)
         try await Task.sleep(for: .milliseconds(200))
-        note.update(.failed("The network went away"))
+        note.update(.failed("The network went away"), toSend: 0)
 
         XCTAssertFalse(note.isShown)
+    }
+
+    // qa: CLOUD-146:4
+    func testABatchArrivingMidSyncKeepsTheNoteUpAndRecountsIt() async throws {
+        let note = SyncingNote(shownAfter: shownAfter)
+
+        note.update(.syncing(), toSend: 4000)
+        try await Task.sleep(for: .milliseconds(200))
+        note.update(.syncing(), toSend: 3600)
+
+        XCTAssertTrue(note.isShown)
+        XCTAssertEqual(note.progress.text, "Sending 400 of 4,000 changes…")
     }
 }

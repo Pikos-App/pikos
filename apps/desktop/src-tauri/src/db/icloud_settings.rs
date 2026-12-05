@@ -17,6 +17,8 @@ pub struct ICloudSyncState {
     pub action: String,
     /// A fetch or send is under way.
     pub syncing: bool,
+    /// What the sidebar says while syncing: how far a big send or fetch has got, or just that one is under way.
+    pub progress: String,
     /// Sync can't go on until something changes, such as signing in, room in iCloud, or the
     /// person choosing what to do.
     pub stopped: bool,

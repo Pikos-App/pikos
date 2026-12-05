@@ -289,7 +289,7 @@ public actor SyncCoordinator {
     {
         switch change {
         case .signIn:
-            return .syncing
+            return .syncing()
         case .signOut:
             return .noAccount
         case .switchAccounts:

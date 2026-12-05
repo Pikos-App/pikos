@@ -33,6 +33,7 @@ struct Line {
     text: String,
     action: String,
     syncing: bool,
+    progress: String,
     stopped: bool,
 }
 
@@ -109,6 +110,7 @@ pub async fn state(pool: &SqlitePool) -> AppResult<ICloudSyncState> {
             text: "Off".to_owned(),
             action: "none".to_owned(),
             syncing: false,
+            progress: String::new(),
             stopped: false,
         },
         (true, Some(line)) => line,
@@ -116,6 +118,7 @@ pub async fn state(pool: &SqlitePool) -> AppResult<ICloudSyncState> {
             text: "Starting…".to_owned(),
             action: "none".to_owned(),
             syncing: false,
+            progress: String::new(),
             stopped: false,
         },
     };
@@ -124,6 +127,7 @@ pub async fn state(pool: &SqlitePool) -> AppResult<ICloudSyncState> {
         text: line.text,
         action: line.action,
         syncing: line.syncing,
+        progress: line.progress,
         stopped: line.stopped,
     })
 }
@@ -306,6 +310,7 @@ enum Request {
         text: String,
         action: String,
         syncing: bool,
+        progress: String,
         stopped: bool,
     },
     Summary {},
@@ -431,12 +436,14 @@ async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, String> {
             text,
             action,
             syncing,
+            progress,
             stopped,
         } => {
             *LINE.lock().unwrap() = Some(Line {
                 text,
                 action,
                 syncing,
+                progress,
                 stopped,
             });
             let _ = app.emit(STATUS_EVENT, ());

@@ -153,7 +153,8 @@ struct PageListScreen: View {
     private var subline: String {
         let open = store.pages.count
         let count = open == 0 ? String(localized: "Nothing open") : String(localized: "\(open) open")
-        let syncing = deviceSync.syncingNote.isShown ? " · " + String(localized: "Syncing…") : ""
+        let note = deviceSync.syncingNote
+        let syncing = note.isShown ? " · " + note.progress.text : ""
         switch store.scope {
         case .today:
             return Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + count + syncing

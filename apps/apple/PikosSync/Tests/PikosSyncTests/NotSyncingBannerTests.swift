@@ -31,7 +31,7 @@ final class NotSyncingBannerTests: XCTestCase {
 
         show(banner, .storageFull)
         banner.hide()
-        show(banner, .syncing)
+        show(banner, .syncing())
         show(banner, .storageFull)
         XCTAssertNil(banner.shown)
 

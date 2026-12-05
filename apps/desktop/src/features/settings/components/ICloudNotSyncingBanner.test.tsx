@@ -17,6 +17,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 const upToDate: ICloudSyncState = {
   action: "none",
   on: true,
+  progress: "",
   stopped: false,
   syncing: false,
   text: "Up to date",
@@ -24,6 +25,7 @@ const upToDate: ICloudSyncState = {
 const otherAccount: ICloudSyncState = {
   action: "useThisAccount",
   on: true,
+  progress: "",
   stopped: true,
   syncing: false,
   text: "This device is signed in to a different iCloud account, so sync is paused.",

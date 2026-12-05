@@ -3,7 +3,9 @@ import os
 
 /// What the person sees on the one status line.
 public enum SyncStatus: Equatable, Sendable {
-    case syncing
+    /// A fetch or send under way, with how many changes this fetch has brought in so far. iCloud
+    /// doesn't say how many more are coming, so a fetch counts up rather than toward a total.
+    case syncing(received: Int = 0)
     case upToDate
     /// No iCloud account, or iCloud Drive turned off.
     case noAccount
@@ -54,6 +56,8 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
     private let database: CKDatabase
     private let onStatus: @Sendable (SyncStatus) -> Void
     private var engine: CKSyncEngine?
+    /// Changes the fetch under way has written, reported after each batch so a long one shows progress.
+    private var received = 0
     private static let log = Logger(subsystem: "app.pikos", category: "sync")
 
     public init(
@@ -222,8 +226,14 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
                 let writing = ContinuousClock.now
                 try await coordinator.fetched(changes.modifications.map(\.record))
                 Self.log.info("written in \(Self.elapsed(since: writing), privacy: .public)")
+                received += changes.modifications.count + changes.deletions.count
+                onStatus(.syncing(received: received))
             case .sentRecordZoneChanges(let sent):
                 try await handleSent(sent, engine: syncEngine)
+                // A batch that paused sync has already said why, which this would cover up.
+                if await coordinator.paused == nil {
+                    onStatus(.syncing(received: received))
+                }
             case .sentDatabaseChanges(let sent):
                 // A zone that couldn't be saved means nothing in it can be sent either.
                 for failure in sent.failedZoneSaves {
@@ -244,9 +254,13 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
                 if let status = try await coordinator.accountChanged(change.changeType) {
                     onStatus(status)
                 }
-            case .willFetchChanges, .willSendChanges:
-                onStatus(.syncing)
+            case .willFetchChanges:
+                received = 0
+                onStatus(.syncing())
+            case .willSendChanges:
+                onStatus(.syncing(received: received))
             case .didFetchChanges:
+                received = 0
                 try await coordinator.fetchFinished()
                 onStatus(await coordinator.settled)
             case .didSendChanges:
