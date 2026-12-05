@@ -138,7 +138,7 @@ export function RestoreSection({ storage }: { storage: StorageAdapter | null }) 
         confirmLabel="Restore and restart"
         description={
           chosen
-            ? `Pikos will close, put this backup in place, and open again. Everything you have now is kept as a backup of its own, so you can come straight back.`
+            ? `Pikos will close, put this backup in place, and open again. If this workspace syncs with iCloud, the backup replaces it on every device that syncs it, not just this Mac. Everything you have now is kept as a backup of its own, so you can come straight back.`
             : ""
         }
         onConfirm={() => void confirmRestore()}
