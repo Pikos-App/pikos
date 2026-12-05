@@ -433,6 +433,11 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_backup_database(uint64_t ptr, Rust
 uint64_t uniffi_pikos_ffi_fn_method_workspace_calendar_range(uint64_t ptr, RustBuffer start, RustBuffer end
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CAN_SPLIT_PAGE_SERIES
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CAN_SPLIT_PAGE_SERIES
+uint64_t uniffi_pikos_ffi_fn_method_workspace_can_split_page_series(uint64_t ptr, RustBuffer page_id, RustBuffer original_date, RustBuffer scheduled_start
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CLEAR_PAGE_REMINDERS
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CLEAR_PAGE_REMINDERS
 uint64_t uniffi_pikos_ffi_fn_method_workspace_clear_page_reminders(uint64_t ptr, RustBuffer page_id
@@ -736,6 +741,11 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_skip_occurrence(uint64_t ptr, Rust
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SKIP_OCCURRENCES
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SKIP_OCCURRENCES
 uint64_t uniffi_pikos_ffi_fn_method_workspace_skip_occurrences(uint64_t ptr, RustBuffer page_id, RustBuffer dates
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SPLIT_PAGE_SERIES
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SPLIT_PAGE_SERIES
+uint64_t uniffi_pikos_ffi_fn_method_workspace_split_page_series(uint64_t ptr, RustBuffer page_id, RustBuffer original_date, RustBuffer scheduled_start, RustBuffer scheduled_end, RustBuffer timezone
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SYNC_ACCOUNT_NOW
@@ -1465,6 +1475,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_calendar_range(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_CAN_SPLIT_PAGE_SERIES
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_CAN_SPLIT_PAGE_SERIES
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_can_split_page_series(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_CLEAR_PAGE_REMINDERS
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_CLEAR_PAGE_REMINDERS
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_clear_page_reminders(void
@@ -1828,6 +1844,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_skip_occurrence(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SKIP_OCCURRENCES
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SKIP_OCCURRENCES
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_skip_occurrences(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SPLIT_PAGE_SERIES
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SPLIT_PAGE_SERIES
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_split_page_series(void
     
 );
 #endif

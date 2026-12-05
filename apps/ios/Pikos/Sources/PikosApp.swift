@@ -275,12 +275,22 @@ struct RootView: View {
                 Button("This Date") {
                     Task { await store.moveDate(of: move.page, to: move.start, end: move.end, saying: move.day) }
                 }
+                if move.canSplit {
+                    Button("This and Following") {
+                        Task { await store.splitSeries(move) }
+                    }
+                }
                 Button("All Dates") {
                     Task { await store.moveSeries(move) }
                 }
                 Button("Cancel", role: .cancel) {}
             },
-            message: { _ in Text("It repeats. Move just this date, or every date it has.") }
+            message: { move in
+                Text(
+                    move.canSplit
+                        ? "It repeats. Move just this date, this and the dates after it, or every date it has."
+                        : "It repeats. Move just this date, or every date it has.")
+            }
         )
         .alert(
             "Started a new workspace",

@@ -1064,6 +1064,13 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func calendarRange(start: String, end: String) async throws  -> [CalendarEntry]
     
     /**
+     * Whether moving `original_date` to `scheduled_start` can be answered This and following:
+     * a series made in Pikos, moved from and to a day after its first. The Mac's move prompt
+     * asks the same, so both apps offer the split in the same places.
+     */
+    func canSplitPageSeries(pageId: String, originalDate: String, scheduledStart: String) async throws  -> Bool
+    
+    /**
      * Remove every reminder row from a page, returning it to the default.
      */
     func clearPageReminders(pageId: String) async throws 
@@ -1730,6 +1737,12 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * exactly those back.
      */
     func skipOccurrences(pageId: String, dates: [String]) async throws  -> [String]
+    
+    /**
+     * This and following, keyed by the page as `move_page_date` is: the series ends before
+     * the moved date and a copy of its page repeats on from where that date went.
+     */
+    func splitPageSeries(pageId: String, originalDate: String, scheduledStart: String, scheduledEnd: String?, timezone: String) async throws 
     
     /**
      * Sync one account now, from where each calendar left off.
@@ -2418,6 +2431,27 @@ open func calendarRange(start: String, end: String)async throws  -> [CalendarEnt
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceTypeCalendarEntry.lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Whether moving `original_date` to `scheduled_start` can be answered This and following:
+     * a series made in Pikos, moved from and to a day after its first. The Mac's move prompt
+     * asks the same, so both apps offer the split in the same places.
+     */
+open func canSplitPageSeries(pageId: String, originalDate: String, scheduledStart: String)async throws  -> Bool  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_can_split_page_series(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterString.lower(originalDate),FfiConverterString.lower(scheduledStart)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_i8,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_i8,
+            freeFunc: ffi_pikos_ffi_rust_future_free_i8,
+            liftFunc: FfiConverterBool.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -3906,6 +3940,26 @@ open func skipOccurrences(pageId: String, dates: [String])async throws  -> [Stri
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceString.lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * This and following, keyed by the page as `move_page_date` is: the series ends before
+     * the moved date and a copy of its page repeats on from where that date went.
+     */
+open func splitPageSeries(pageId: String, originalDate: String, scheduledStart: String, scheduledEnd: String?, timezone: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_split_page_series(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterString.lower(originalDate),FfiConverterString.lower(scheduledStart),FfiConverterOptionString.lower(scheduledEnd),FfiConverterString.lower(timezone)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -11833,6 +11887,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_calendar_range() != 23142) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_pikos_ffi_checksum_method_workspace_can_split_page_series() != 53864) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_pikos_ffi_checksum_method_workspace_clear_page_reminders() != 9077) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -12014,6 +12071,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_skip_occurrences() != 32713) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_split_page_series() != 17360) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_sync_account_now() != 48127) {

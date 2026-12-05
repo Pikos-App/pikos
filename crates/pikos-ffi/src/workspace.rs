@@ -1684,6 +1684,62 @@ impl Workspace {
         .await
     }
 
+    /// Whether moving `original_date` to `scheduled_start` can be answered This and following:
+    /// a series made in Pikos, moved from and to a day after its first. The Mac's move prompt
+    /// asks the same, so both apps offer the split in the same places.
+    pub async fn can_split_page_series(
+        &self,
+        page_id: String,
+        original_date: String,
+        scheduled_start: String,
+    ) -> Result<bool, WorkspaceError> {
+        let Some(page) = pikos_db::get_page(&self.pool, &page_id).await? else {
+            return Ok(false);
+        };
+        let Some(rule) = pikos_db::get_recurrence_rule_impl(&self.pool, &page_id).await? else {
+            return Ok(false);
+        };
+
+        let day_key = |iso: &str| iso.get(..10).unwrap_or(iso).to_string();
+        let first_day = day_key(&rule.scheduled_start);
+        let is_native = page.sync_state.is_none();
+        let is_after_first =
+            day_key(&original_date) > first_day && day_key(&scheduled_start) > first_day;
+
+        Ok(is_native && is_after_first)
+    }
+
+    /// This and following, keyed by the page as `move_page_date` is: the series ends before
+    /// the moved date and a copy of its page repeats on from where that date went.
+    pub async fn split_page_series(
+        &self,
+        page_id: String,
+        original_date: String,
+        scheduled_start: String,
+        scheduled_end: Option<String>,
+        timezone: String,
+    ) -> Result<(), WorkspaceError> {
+        let rule = pikos_db::get_recurrence_rule_impl(&self.pool, &page_id)
+            .await?
+            .ok_or_else(|| WorkspaceError::NotFound {
+                entity: "repeat rule of page".to_string(),
+                id: page_id.clone(),
+            })?;
+
+        pikos_db::split_series_impl(
+            &self.pool,
+            pikos_db::SplitSeriesInput {
+                rule_id: rule.id,
+                original_date,
+                scheduled_start,
+                scheduled_end,
+                timezone,
+            },
+        )
+        .await?;
+        Ok(())
+    }
+
     /// The earlier occurrences of a series that are still open, oldest first.
     ///
     /// The question behind the scope prompt: acting on one occurrence of a

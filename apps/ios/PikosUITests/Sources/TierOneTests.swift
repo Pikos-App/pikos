@@ -1420,6 +1420,8 @@ final class TierOneTests: PikosUITestCase {
         let thisDate = app.buttons["This Date"].firstMatch
         XCTAssertTrue(thisDate.waitForExistence(timeout: 5), "a series asks before it moves")
         XCTAssertTrue(app.buttons["All Dates"].exists)
+        XCTAssertFalse(
+            app.buttons["This and Following"].exists, "the series' first date has nothing before it to keep")
         thisDate.tap()
 
         let moved = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "moved to Tomorrow")).firstMatch
@@ -1429,6 +1431,41 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertEqual(
             XCTWaiter.wait(for: [twoRows], timeout: 5), .completed,
             "the moved date is a page of its own beside the series, which goes on")
+    }
+
+    // qa: IOS-103
+    func testALaterDateSentBackToTomorrowWithThisAndFollowingSplitsTheSeries() {
+        showView("Upcoming")
+        quickAdd("Standup every day at 9am")
+        allowNotificationsIfAsked()
+        let title = app.collectionViews.staticTexts["Standup"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        for _ in 0..<2 {
+            holdForMenu(title)
+            let complete = app.buttons["Complete"].firstMatch
+            XCTAssertTrue(complete.waitForExistence(timeout: Self.timeout))
+            tapInMenu(complete)
+            XCTAssertTrue(waitForDisappearance(of: complete))
+        }
+
+        holdForMenu(title)
+        let tomorrow = app.buttons["Tomorrow"].firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout))
+        tapInMenu(tomorrow)
+        let following = app.buttons["This and Following"].firstMatch
+        XCTAssertTrue(following.waitForExistence(timeout: 5), "a date after the first can split the series there")
+        XCTAssertTrue(app.buttons["This Date"].exists)
+        XCTAssertTrue(app.buttons["All Dates"].exists)
+        following.tap()
+
+        XCTAssertTrue(
+            app.staticTexts["“Standup” moved from this date on"].waitForExistence(timeout: 5),
+            "the notice says the rest of the series moved")
+        XCTAssertEqual(
+            pageColumn(
+                "(SELECT COUNT(*) FROM page_recurrence_rules r JOIN pages p ON p.id = r.page_id WHERE p.title = pages.title)",
+                titled: "Standup"),
+            "2", "the series is two now: the dates kept, and a copy repeating from tomorrow")
     }
 
     // qa: IOS-86:3

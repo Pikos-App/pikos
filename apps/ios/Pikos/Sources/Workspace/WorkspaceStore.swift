@@ -195,12 +195,14 @@ public final class WorkspaceStore {
 
     public var notice: Notice?
 
-    /// A repeating page put on a new date, waiting on This Date or All Dates.
+    /// A repeating page put on a new date, waiting on This Date, This and Following or All Dates.
     struct SeriesMove {
         let page: PageFacts
         let start: String
         let end: String?
         let day: String?
+        /// This and following is offered: the shared rule `Workspace.canSplitPageSeries` holds.
+        let canSplit: Bool
     }
 
     /// Asked once, at the root, so every gesture that moves a repeating page asks in the same words.
@@ -1252,7 +1254,14 @@ public final class WorkspaceStore {
         }
 
         if page.isRecurring {
-            seriesMove = SeriesMove(page: page, start: start, end: end, day: day)
+            guard let workspace, let date = page.occurrenceDate else { return }
+            do {
+                let canSplit = try await workspace.canSplitPageSeries(
+                    pageId: page.id, originalDate: date, scheduledStart: start)
+                seriesMove = SeriesMove(page: page, start: start, end: end, day: day, canSplit: canSplit)
+            } catch {
+                fail("move the repeating page", error, id: page.id)
+            }
             return
         }
 
@@ -1870,6 +1879,22 @@ public final class WorkspaceStore {
             notice = Notice(String(localized: "Every date of “\(name)” moved"))
         } catch {
             fail("move every date of the page", error, id: move.page.id)
+        }
+    }
+
+    /// This and following: the series keeps the dates before the moved one, and a copy of the
+    /// page repeats on from where it went.
+    func splitSeries(_ move: SeriesMove) async {
+        guard let workspace, let date = move.page.occurrenceDate else { return }
+        do {
+            try await workspace.splitPageSeries(
+                pageId: move.page.id, originalDate: date, scheduledStart: move.start,
+                scheduledEnd: move.end, timezone: TimeZone.current.identifier)
+            await refresh()
+            let name = move.page.title.isEmpty ? String(localized: "Untitled") : move.page.title
+            notice = Notice(String(localized: "“\(name)” moved from this date on"))
+        } catch {
+            fail("move this and the following dates", error, id: move.page.id)
         }
     }
 

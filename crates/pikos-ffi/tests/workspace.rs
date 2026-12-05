@@ -3854,6 +3854,87 @@ async fn moving_the_heads_own_date_moves_that_date_alone() {
     assert!(!moved.is_recurring);
 }
 
+#[tokio::test]
+async fn this_and_following_ends_the_series_and_a_copy_repeats_from_the_moved_date() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let series = ws.create_page(new_page("Standup")).await.unwrap();
+    ws.set_recurrence(
+        series.id.clone(),
+        "FREQ=WEEKLY;BYDAY=MO".to_string(),
+        "2026-03-02T09:00:00".to_string(),
+        None,
+        "UTC".to_string(),
+    )
+    .await
+    .unwrap();
+
+    assert!(
+        !ws.can_split_page_series(
+            series.id.clone(),
+            "2026-03-02".to_string(),
+            "2026-03-03T09:00:00".to_string()
+        )
+        .await
+        .unwrap(),
+        "the first date has nothing before it to keep, so All dates is the answer there"
+    );
+    assert!(
+        ws.can_split_page_series(
+            series.id.clone(),
+            "2026-03-16".to_string(),
+            "2026-03-17T10:00:00".to_string()
+        )
+        .await
+        .unwrap(),
+        "a later date moved to a later day splits"
+    );
+
+    ws.split_page_series(
+        series.id.clone(),
+        "2026-03-16".to_string(),
+        "2026-03-17T10:00:00".to_string(),
+        None,
+        "UTC".to_string(),
+    )
+    .await
+    .unwrap();
+
+    let month = ws
+        .calendar_range("2026-03-01".to_string(), "2026-03-31".to_string())
+        .await
+        .unwrap();
+    let starts = |id: &str| -> Vec<String> {
+        let mut s: Vec<String> = month
+            .iter()
+            .filter(|e| e.page_id == id)
+            .map(|e| e.scheduled_start.clone())
+            .collect();
+        s.sort();
+        s
+    };
+    assert_eq!(
+        starts(&series.id),
+        vec!["2026-03-02T09:00:00", "2026-03-09T09:00:00"],
+        "the series keeps the Mondays before the split and stops there"
+    );
+    let rest = month
+        .iter()
+        .find(|e| e.page_id != series.id)
+        .expect("a second series carries on");
+    assert_eq!(
+        starts(&rest.page_id),
+        vec![
+            "2026-03-17T10:00:00",
+            "2026-03-24T10:00:00",
+            "2026-03-31T10:00:00"
+        ],
+        "from the moved date, on its weekday and time"
+    );
+    assert!(rest.is_recurring);
+    assert_eq!(rest.title, "Standup");
+}
+
 /// A calendar's times are the calendar's.
 #[tokio::test]
 async fn an_occurrence_of_a_live_mirror_cannot_be_moved() {
