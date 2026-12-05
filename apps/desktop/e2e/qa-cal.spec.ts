@@ -1168,13 +1168,19 @@ appTest(
     // Three weeks out, on a Saturday the seed's weekly series miss unless today is one, since they
     // repeat on today's weekday; then a Thursday, which only the morning standup shares. The
     // synced page goes the day before, which shares the week whether it starts Sunday or Monday.
+    // A month's last day is a week later, since the seed's month-end close sits there too.
     const out = await app.evaluate(() => {
       const isSaturday = new Date().getDay() === 6;
       const weekday = isSaturday ? 4 : 6;
       const d = new Date();
       d.setDate(d.getDate() + 21);
+      const nearest = 21 + ((weekday - d.getDay() + 7) % 7);
 
-      return 21 + ((weekday - d.getDay() + 7) % 7);
+      const chosen = new Date();
+      chosen.setDate(chosen.getDate() + nearest + 1);
+      const isMonthEnd = chosen.getDate() === 1;
+
+      return isMonthEnd ? nearest + 7 : nearest;
     });
     const day = (await stamp(app, out, "00:00")).slice(0, 10);
     const dayAfter = (await stamp(app, out + 1, "00:00")).slice(0, 10);
@@ -1227,7 +1233,7 @@ appTest(
     const block = calendarOf(app).getByRole("button", { name: /^Swim meet, / });
     const bar = calendarOf(app).getByRole("button", { name: /^Field day, all day, / });
     const synced = calendarOf(app).getByRole("button", { name: /^Garden club, / });
-    for (let i = 0; i < 4 && (await block.count()) === 0; i++) {
+    for (let i = 0; i < 6 && (await block.count()) === 0; i++) {
       await app.getByRole("button", { exact: true, name: "Next week" }).click();
       await expect(calendarOf(app)).toHaveAttribute("aria-busy", "false");
     }
