@@ -38,6 +38,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { isBenchApp, stampBenchApp } from "./lib/bench-app.mjs";
 import {
   appCorpus,
   arg,
@@ -112,20 +113,16 @@ function newestSource() {
   return newest;
 }
 
-/** Every tauri build of the desktop app writes the same binary, so a QA or release build can be
- *  sitting where the bench app was. Launched, that app ignores the bench and opens its own
- *  workspace until the launch times out. The stamp holds the binary's time as the bench built it. */
-const BENCH_STAMP = `${APP}.bench`;
 const built = existsSync(APP) ? statSync(APP).mtimeMs : 0;
-const isBenchApp = existsSync(BENCH_STAMP) && readFileSync(BENCH_STAMP, "utf8") === String(built);
+const benchApp = isBenchApp(APP);
 const skipBuild = process.argv.includes("--skip-build");
-if (skipBuild && !isBenchApp) {
+if (skipBuild && !benchApp) {
   console.error(`${APP} isn't the bench app: another build replaced it. Run without --skip-build.`);
   process.exit(1);
 }
 
 const build =
-  process.argv.includes("--build") || (!skipBuild && (!isBenchApp || newestSource() > built));
+  process.argv.includes("--build") || (!skipBuild && (!benchApp || newestSource() > built));
 run("cargo", ["build", "--release", "-p", "pikos-cli"], { cwd: ROOT, stdio: "ignore" });
 if (build) {
   console.log("building the bench app");
@@ -146,7 +143,7 @@ if (build) {
       stdio: "inherit",
     }
   );
-  writeFileSync(BENCH_STAMP, String(statSync(APP).mtimeMs));
+  stampBenchApp(APP);
 }
 
 function quantile(samples, p) {
