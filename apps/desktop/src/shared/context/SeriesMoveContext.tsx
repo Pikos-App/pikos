@@ -1,9 +1,10 @@
 // Every place on the Mac that changes a page's date or time goes through here, so a repeating
 // page asks the same question in the same words wherever it is moved: This date moves
-// that one date and the series goes on from its next one, All dates moves the series' start and
+// that one date and the series goes on from its next one, This and following ends the series
+// there and starts a copy of it from the moved date, All dates moves the series' start and
 // time. A plain page moves at once.
 
-import type { PageSummary } from "@pikos/core";
+import { dateKey, type PageRecurrenceRule, type PageSummary } from "@pikos/core";
 import { createContext, type ReactNode, useContext, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -33,7 +34,23 @@ interface PendingMove {
   title: string;
   description: string;
   thisDate: () => void;
+  /** Absent where splitting has nothing to keep or isn't Pikos's to do. */
+  thisAndFollowing?: (() => void) | undefined;
   allDates: () => void;
+}
+
+/** A split keeps the dates before it, so it needs some: a series made in Pikos, moved from and to
+ *  a day after its first. A calendar's series splits in the calendar. */
+function canSplit(
+  page: PageSummary | undefined,
+  rule: PageRecurrenceRule,
+  originalDate: string,
+  start: string
+): boolean {
+  const firstDay = dateKey(rule.scheduledStart);
+  const isNative = page !== undefined && !page.syncState;
+
+  return isNative && originalDate > firstDay && dateKey(start) > firstDay;
 }
 
 export interface SeriesMoveContextValue {
@@ -55,8 +72,14 @@ export function useSeriesMove(): SeriesMoveContextValue {
 }
 
 export function SeriesMoveProvider({ children }: { children: ReactNode }) {
-  const { clearSchedule, moveToDate, recurrenceRules, rescheduleVirtualOccurrence, scheduleOnce } =
-    usePages();
+  const {
+    clearSchedule,
+    moveToDate,
+    recurrenceRules,
+    rescheduleVirtualOccurrence,
+    scheduleOnce,
+    splitSeries,
+  } = usePages();
   const { requestUndoableAction } = useUndoDelete();
   const lookup = usePageLookup();
   const [pending, setPending] = useState<PendingMove | null>(null);
@@ -100,13 +123,32 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
     if (repeating.length === 0) return;
 
     const single = repeating.length === 1 ? repeating[0] : undefined;
+    const splits = repeating.flatMap((m) => {
+      const page = lookup(m.pageId);
+      const rule = recurrenceRules.find((r) => r.pageId === m.pageId);
+      const originalDate = page?.scheduledStart ? dateKey(page.scheduledStart) : "";
+      const splittable = rule !== undefined && canSplit(page, rule, originalDate, m.start);
+
+      return splittable ? [{ ...m, originalDate, ruleId: rule.id }] : [];
+    });
+    const everyOneSplits = splits.length === repeating.length;
+
     setPending({
       allDates: () => {
         for (const m of repeating) void scheduleOnce(m.pageId, m.start, m.end);
       },
       description: single
-        ? "It repeats. Move just this date, or every date it has."
-        : "They repeat. Move just these dates, or every date each one has.",
+        ? everyOneSplits
+          ? "It repeats. Move just this date, this and the dates after it, or every date it has."
+          : "It repeats. Move just this date, or every date it has."
+        : everyOneSplits
+          ? "They repeat. Move just these dates, these and the dates after them, or every date each one has."
+          : "They repeat. Move just these dates, or every date each one has.",
+      thisAndFollowing: everyOneSplits
+        ? () => {
+            for (const s of splits) void splitSeries(s.ruleId, s.originalDate, s.start, s.end);
+          }
+        : undefined,
       thisDate: () => {
         for (const m of repeating) void moveToDate(m.pageId, m.start, m.end);
       },
@@ -119,6 +161,8 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
   function moveOccurrence(move: OccurrenceMove): void {
     const head = lookup(move.pageId);
     const headStart = head?.scheduledStart;
+    const rule = recurrenceRules.find((r) => r.id === move.ruleId);
+    const splittable = rule !== undefined && canSplit(head, rule, move.originalDate, move.start);
 
     setPending({
       allDates: () => {
@@ -131,7 +175,12 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
         const next = seriesMoveFromOccurrence(headStart, move.originalDate, move.start, move.end);
         void scheduleOnce(move.pageId, next.start, next.end);
       },
-      description: "It repeats. Move just this date, or every date it has.",
+      description: splittable
+        ? "It repeats. Move just this date, this and the dates after it, or every date it has."
+        : "It repeats. Move just this date, or every date it has.",
+      thisAndFollowing: splittable
+        ? () => void splitSeries(move.ruleId, move.originalDate, move.start, move.end)
+        : undefined,
       thisDate: () => {
         void rescheduleVirtualOccurrence(move.ruleId, move.originalDate, move.start, move.end);
       },
@@ -139,17 +188,22 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function answer(choice: "thisDate" | "allDates"): void {
+  function answer(choice: "thisDate" | "thisAndFollowing" | "allDates"): void {
     const target = pending;
     setPending(null);
-    target?.[choice]();
+    target?.[choice]?.();
+  }
+
+  const alternatives = [{ label: "All dates", onSelect: () => answer("allDates") }];
+  if (pending?.thisAndFollowing) {
+    alternatives.push({ label: "This and following", onSelect: () => answer("thisAndFollowing") });
   }
 
   return (
     <SeriesMoveContext.Provider value={{ dropDates, moveDates, moveOccurrence }}>
       {children}
       <ConfirmDialog
-        alternative={{ label: "All dates", onSelect: () => answer("allDates") }}
+        alternatives={alternatives}
         confirmLabel="This date"
         description={pending?.description ?? ""}
         onConfirm={() => answer("thisDate")}

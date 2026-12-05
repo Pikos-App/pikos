@@ -121,6 +121,9 @@ export interface PagesContextValue {
     opts?: GapRunOptions
   ) => Promise<PageSummary | undefined>;
   skipOccurrences: (pageId: string, dates: string[]) => Promise<() => void>;
+  /** This and following: the series ends before `originalDate`, and a copy of its page repeats
+   *  from the moved date. A failure is posted as a notice. */
+  splitSeries: (ruleId: string, originalDate: string, start: string, end?: string) => Promise<void>;
   /**
    * Uncomplete a recurring done clone (native or synced) rather than flip its status, which a
    * recompute would revert. Returns true when handled; the caller must not fall through.
@@ -291,6 +294,29 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function splitSeries(
+    ruleId: string,
+    originalDate: string,
+    start: string,
+    end?: string
+  ): Promise<void> {
+    const pageId = recurrenceRulesRef.current.find((r) => r.id === ruleId)?.pageId;
+
+    if (!pageId) {
+      log.error(`splitting the series of rule ${ruleId} failed: the rule isn't loaded`);
+      postNotice("Couldn't move this and the following dates, since the series isn't loaded.");
+      return;
+    }
+
+    try {
+      await enqueue(pageId, () => recurring.splitSeries(ruleId, originalDate, start, end));
+    } catch (err) {
+      const error = toStorageError(err);
+      log.error(`splitting the series of rule ${ruleId} at ${originalDate} failed`, error);
+      postNotice(storageErrorUserMessage(error, "moving this and the following dates"));
+    }
+  }
+
   // Named one by one rather than spread: `recurring` also carries
   // patchRecomputedHead, which is internal to the write paths and must not
   // become part of the usePages() surface.
@@ -352,6 +378,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     skipOccurrences,
     softDeleteFolder,
     softDeletePage,
+    splitSeries,
     tags,
     uncompleteRecurringHead,
     uncompleteRecurringOrFlip,

@@ -10,13 +10,15 @@ export function SeriesDeleteDialog() {
 
   return (
     <ConfirmDialog
-      alternative={{
-        label: "Delete this date",
-        onSelect: () => {
-          dismissSeriesDelete();
-          if (deletingSeries) skipDate(deletingSeries);
+      alternatives={[
+        {
+          label: "Delete this date",
+          onSelect: () => {
+            dismissSeriesDelete();
+            if (deletingSeries) skipDate(deletingSeries);
+          },
         },
-      }}
+      ]}
       confirmLabel="Delete all dates"
       description="It repeats. Delete just this date, or every date it has left."
       onConfirm={() => {

@@ -2473,6 +2473,10 @@ pub(crate) async fn get_page_in(
     Ok(row.map(Page::from))
 }
 
+#[path = "series_split.rs"]
+mod series_split;
+pub use series_split::*;
+
 #[cfg(test)]
 #[path = "pages_tests.rs"]
 pub(crate) mod pages_tests;

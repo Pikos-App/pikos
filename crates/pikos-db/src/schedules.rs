@@ -260,7 +260,7 @@ async fn fetch_schedule(pool: &sqlx::SqlitePool, id: &str) -> AppResult<PageSche
         .map(PageSchedule::from)
 }
 
-async fn fetch_rule(pool: &sqlx::SqlitePool, id: &str) -> AppResult<PageRecurrenceRule> {
+pub(crate) async fn fetch_rule(pool: &sqlx::SqlitePool, id: &str) -> AppResult<PageRecurrenceRule> {
     sqlx::query_as::<_, RecurrenceRuleRow>("SELECT * FROM page_recurrence_rules WHERE id = ?")
         .bind(id)
         .fetch_optional(pool)

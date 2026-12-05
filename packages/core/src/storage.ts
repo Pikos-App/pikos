@@ -27,6 +27,8 @@ import type {
   RescheduleVirtualResult,
   SearchResponse,
   SkipOccurrenceInput,
+  SplitSeriesInput,
+  SplitSeriesResult,
   SyncCalendar,
   TagCount,
   TrashedPage,
@@ -346,6 +348,9 @@ export interface StorageAdapter {
   /** Materialize a virtual occurrence at a new time: clone the head, schedule the clone and
    * exdate the original date, in one transaction. */
   rescheduleVirtualOccurrence(data: RescheduleVirtualInput): Promise<RescheduleVirtualResult>;
+  /** This and following: end the series the day before a later date and start a copy of it
+   * repeating from where that date moved. */
+  splitSeries(data: SplitSeriesInput): Promise<SplitSeriesResult>;
 
   /** Record a finished focus session. Write-only: the Data panel reads totals through
    *  `getUsageStats`. Refuses a non-positive duration or a page that does not exist, since a

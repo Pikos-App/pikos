@@ -25,12 +25,13 @@ export interface ConfirmDialogProps {
   /** When true, dialog stays open and buttons are disabled while async work runs. */
   busy?: boolean;
   onConfirm: () => void;
-  /** A second answer beside the confirm, for a question that has two. */
-  alternative?: { label: string; onSelect: () => void };
+  /** Further answers, for a question with more than one, laid out left to right before the
+   *  confirm. */
+  alternatives?: { label: string; onSelect: () => void }[];
 }
 
 export function ConfirmDialog({
-  alternative,
+  alternatives = [],
   busy = false,
   cancelLabel = "Cancel",
   confirmLabel,
@@ -56,9 +57,10 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{cancelLabel}</AlertDialogCancel>
-          {alternative && (
+          {alternatives.map((alternative) => (
             <AlertDialogAction
               disabled={busy}
+              key={alternative.label}
               onClick={(e) => {
                 e.preventDefault();
                 if (busy) return;
@@ -68,7 +70,7 @@ export function ConfirmDialog({
             >
               {alternative.label}
             </AlertDialogAction>
-          )}
+          ))}
           <AlertDialogAction
             disabled={busy}
             onClick={(e) => {

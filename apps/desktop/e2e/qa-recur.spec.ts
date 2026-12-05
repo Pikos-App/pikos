@@ -350,6 +350,42 @@ appTest(
 );
 
 appTest(
+  "This and following on a later date ends the series there and repeats a copy from the new time",
+  { tag: ["@RECUR-18"] },
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "the split runs on the real writer only");
+    await quickAdd(app, "standup every day at 9am");
+    await openCalendarMode(app);
+    await weekPastTheHead(app);
+    const virtuals = virtualsOf(app, "standup");
+    await expect(virtuals.first()).toBeVisible();
+
+    await appTest.step(
+      "RECUR-18 a later date given a new time with This and following",
+      async () => {
+        await centreInView(virtuals.first());
+        await virtuals.first().click();
+        await app.getByRole("button", { name: /^Scheduled: / }).click();
+        await app
+          .getByRole("dialog", { name: "Schedule picker" })
+          .getByRole("option", { exact: true, name: "11:00am" })
+          .click();
+        await answerMove(app, "This and following");
+        await expect(calendarOf(app).getByRole("button", { name: /^standup, 9/ })).toHaveCount(0);
+        await expect(virtuals.first()).toHaveAccessibleName(/^standup, 11/);
+      }
+    );
+
+    await appTest.step("RECUR-18 the original and its copy are both repeating pages", async () => {
+      await app.getByRole("button", { name: "Editor view" }).click();
+      await expect(
+        listRows(app, "standup").filter({ has: app.getByRole("img", { name: "Repeats" }) })
+      ).toHaveCount(2);
+    });
+  }
+);
+
+appTest(
   "moving, completing and deleting a moved occurrence or a done clone leaves the head alone",
   { tag: ["@RECUR-06"] },
   async ({ app }) => {

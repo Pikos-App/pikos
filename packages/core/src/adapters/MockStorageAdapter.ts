@@ -49,6 +49,8 @@ import type {
   SearchResponse,
   SearchResult,
   SkipOccurrenceInput,
+  SplitSeriesInput,
+  SplitSeriesResult,
   SyncAccount,
   SyncCalendar,
   TagCount,
@@ -1400,6 +1402,10 @@ export class MockStorageAdapter implements StorageAdapter {
       }
     }
     return Promise.resolve(changed);
+  }
+
+  splitSeries(_data: SplitSeriesInput): Promise<SplitSeriesResult> {
+    return Promise.reject(new Error("Splitting a series runs on the real writer only."));
   }
 
   rescheduleVirtualOccurrence(data: RescheduleVirtualInput): Promise<RescheduleVirtualResult> {

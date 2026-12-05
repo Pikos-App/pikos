@@ -200,6 +200,32 @@ describe("SeriesMoveProvider", () => {
     expect(screen.getByText("Standup 2099-01-05T09:00:00")).toBeInTheDocument();
   });
 
+  it("splits the series at a later date on This and following", async () => {
+    const spy = vi.spyOn(MockStorageAdapter.prototype, "splitSeries");
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move a later date" }));
+    fireEvent.click(await screen.findByRole("button", { name: "This and following" }));
+
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          originalDate: "2099-01-09",
+          scheduledStart: "2099-01-10T11:00:00",
+        })
+      )
+    );
+  });
+
+  it("offers no This and following on the series' first date, which All dates already moves", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move the series" }));
+    await screen.findByRole("alertdialog", { name: "Move “Standup”?" });
+
+    expect(screen.queryByRole("button", { name: "This and following" })).not.toBeInTheDocument();
+  });
+
   // qa: LIST-23:3
   it("offers Undo for a plain page dropped on a date, which puts it back undated", async () => {
     await setup();

@@ -67,6 +67,7 @@ export interface RecurringWrites {
     end?: string
   ) => Promise<void>;
   skipOccurrences: (pageId: string, dates: string[]) => Promise<() => void>;
+  splitSeries: (ruleId: string, originalDate: string, start: string, end?: string) => Promise<void>;
   uncompleteRecurringHead: (pageId: string) => Promise<boolean>;
   uncompleteRecurringOrFlip: (pageId: string) => Promise<void>;
   updateRecurrence: (ruleId: string, updates: RecurrenceRuleUpdate) => Promise<PageRecurrenceRule>;
@@ -222,6 +223,30 @@ export function useRecurringWrites({
     } finally {
       reschedulingVirtualRef.current.delete(guardKey);
     }
+  }
+
+  /** This and following: the series ends before `originalDate` and a copy repeats from the moved
+   *  date. Both rules and the new page come back from the one backend transaction. */
+  async function splitSeries(
+    ruleId: string,
+    originalDate: string,
+    start: string,
+    end?: string
+  ): Promise<void> {
+    const result = await adapter.splitSeries({
+      originalDate,
+      ruleId,
+      scheduledStart: start,
+      timezone: getLocalTimezone(),
+      ...(end !== undefined && { scheduledEnd: end }),
+    });
+
+    setPages((prev) => upsertPage(prev, result.page));
+    setRecurrenceRules((prev) => [
+      ...prev.map((r) => (r.id === ruleId ? result.endedRule : r)),
+      result.restRule,
+    ]);
+    await patchRecomputedHead(result.endedRule.pageId);
   }
 
   function listOverridesForRules(ruleIds: string[]) {
@@ -428,6 +453,7 @@ export function useRecurringWrites({
     patchRecomputedHead,
     rescheduleVirtualOccurrence,
     skipOccurrences,
+    splitSeries,
     uncompleteRecurringHead,
     uncompleteRecurringOrFlip,
     updateRecurrence,

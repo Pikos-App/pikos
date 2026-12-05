@@ -27,6 +27,8 @@ import type {
   RescheduleVirtualResult,
   SearchResponse,
   SkipOccurrenceInput,
+  SplitSeriesInput,
+  SplitSeriesResult,
   SyncCalendar,
   TagCount,
   TrashedPage,
@@ -526,6 +528,10 @@ export class TauriSQLiteAdapter implements StorageAdapter {
 
   rescheduleVirtualOccurrence(data: RescheduleVirtualInput): Promise<RescheduleVirtualResult> {
     return invoke<RescheduleVirtualResult>("reschedule_virtual_occurrence", { data });
+  }
+
+  splitSeries(data: SplitSeriesInput): Promise<SplitSeriesResult> {
+    return invoke<SplitSeriesResult>("split_series", { data });
   }
 
   /** Flattened, not wrapped in `{ data }`: the command takes four scalars, which

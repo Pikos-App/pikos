@@ -298,6 +298,7 @@ db_commands! {
             = complete_recurring_page_impl(data);
         reschedule_virtual_occurrence(data: RescheduleVirtualInput) -> RescheduleVirtualResult
             = reschedule_virtual_occurrence_impl(data);
+        split_series(data: SplitSeriesInput) -> SplitSeriesResult = split_series_impl(data);
         uncomplete_recurring_occurrence(data: UncompleteRecurringInput) -> ()
             = uncomplete_recurring_occurrence_impl(data);
         skip_occurrence(data: SkipOccurrenceInput) -> () = skip_occurrence_impl(data);
