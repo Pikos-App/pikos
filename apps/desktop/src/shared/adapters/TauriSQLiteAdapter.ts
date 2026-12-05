@@ -128,6 +128,7 @@ export const WRITE_COMMANDS = new Set([
   "skip_occurrence",
   "undo_skip_occurrence",
   "reschedule_virtual_occurrence",
+  "split_series",
   "recompute_recurring_schedules",
   "create_folder",
   "update_folder",
