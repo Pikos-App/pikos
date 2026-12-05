@@ -144,7 +144,8 @@ if [ -n "${SKIP_VERIFY_ROWS:-}" ]; then
   RECORD+=("Bypass: SKIP_VERIFY_ROWS, the rows Pikos Verify drives weren't driven: ${SKIP_VERIFY_ROWS}")
 else
   node "$ROOT/scripts/verify-restart-rows.mjs" || exit 1
-  RECORD+=("Pikos Verify drove the rows that restart the app, and they passed.")
+  node "$ROOT/scripts/verify-window-rows.mjs" || exit 1
+  RECORD+=("Pikos Verify drove the rows that restart the app, and those about its process and window, and they passed.")
 fi
 
 # One agent reads the release's diff for what no gate checks: sync and data loss, behaviour without

@@ -15,33 +15,13 @@
 // app makes one only before a migration or an import, whose file picker is native, so this copies
 // the workspace into its backups folder under a name the app lists. Exit 0 when both rows pass.
 
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { fileURLToPath } from "node:url";
 
-const DRIVE = fileURLToPath(new URL("./verify-desktop.mjs", import.meta.url));
-const DATA = join(homedir(), "Library", "Application Support", "app.pikos.desktop.verify");
-const DB = join(DATA, "default.sqlite");
+import { check, DATA, DB, drive, eventually, pidOf, runRows } from "./lib/verify-rows.mjs";
+
 const TUTORIAL_TITLE = "Welcome to Pikos 👋";
-
-let failed = 0;
-
-function drive(...args) {
-  const run = spawnSync(process.execPath, [DRIVE, ...args], { encoding: "utf8" });
-  if (run.status !== 0) {
-    throw new Error(`verify-desktop ${args.join(" ")} failed:\n${run.stderr || run.stdout}`);
-  }
-  return run.stdout.trim();
-}
-
-function pidOf(waitOutput) {
-  const match = /^pid (\d+),/.exec(waitOutput);
-  if (!match) throw new Error(`no pid in: ${waitOutput}`);
-  return Number(match[1]);
-}
 
 /** How many pages carry this exact title, read from Pikos Verify's own workspace and nothing else. */
 function pagesTitled(title) {
@@ -62,22 +42,6 @@ function foldersNamed(name) {
   } finally {
     db.close();
   }
-}
-
-/** True once `test` passes within `seconds`. A relaunched app opens its workspace a moment before
- *  a first launch's tutorial is planted, and a check made in that moment failed on a good run. */
-function eventually(test, seconds = 15) {
-  const until = Date.now() + seconds * 1000;
-  for (;;) {
-    if (test()) return true;
-    if (Date.now() > until) return false;
-    spawnSync("sleep", ["0.25"]);
-  }
-}
-
-function check(row, what, ok) {
-  console.log(`${ok ? "✓" : "✗"} ${row} ${what}`);
-  if (!ok) failed++;
 }
 
 function addPage(title) {
@@ -106,7 +70,7 @@ function backUpForRestore() {
   if (!existsSync(file)) throw new Error(`the backup ${file} wasn't written`);
 }
 
-try {
+runRows(() => {
   console.log(drive("launch"));
   let pid = pidOf(drive("wait"));
 
@@ -168,12 +132,4 @@ try {
     pagesTitled(TUTORIAL_TITLE) === 1
   );
   check("EXP-10", "the screen doesn't show the marker", !drive("read").includes("EXP-10 marker"));
-} catch (error) {
-  console.error(`✗ ${error.message}`);
-  failed++;
-} finally {
-  spawnSync(process.execPath, [DRIVE, "cleanup"], { stdio: "inherit" });
-}
-
-console.log(failed ? `${failed} check(s) failed` : "Both rows pass.");
-process.exit(failed ? 1 : 0);
+});
