@@ -288,7 +288,11 @@ public actor SyncCoordinator {
         -> SyncStatus?
     {
         switch change {
-        case .signIn:
+        case .signIn(let user):
+            if let held = try await Self.holdUnlessJoinedAs(user, store: store) {
+                paused = held
+                return held
+            }
             return .syncing()
         case .signOut:
             return .noAccount
@@ -312,9 +316,30 @@ public actor SyncCoordinator {
         return status
     }
 
+    /// Keeps the first iCloud user the workspace joins as, and holds sync as an account change for
+    /// any other, returning why. A sign-out then a sign-in as someone else reaches the engine as a
+    /// plain sign-in, and a join lists and adopts whatever zones the account holds, so only this
+    /// check stops one person's pages merging into another's. The person's choice forgets sync,
+    /// which forgets the user too.
+    static func holdUnlessJoinedAs(_ user: CKRecord.ID, store: ReplicaStore) async throws -> SyncStatus? {
+        guard let joined = try await store.accountUser() else {
+            try await store.setAccountUser(user.recordName)
+            return nil
+        }
+        guard joined != user.recordName else { return nil }
+
+        log.notice("iCloud is signed in as another user than the workspace joined as, so sync is held")
+        try await hold(.accountChanged, store: store)
+        return .accountChanged
+    }
+
     private func pause(_ status: SyncStatus) async throws {
         paused = status
-        if let name = Self.holds.first(where: { $0.value == status })?.key {
+        try await Self.hold(status, store: store)
+    }
+
+    private static func hold(_ status: SyncStatus, store: ReplicaStore) async throws {
+        if let name = holds.first(where: { $0.value == status })?.key {
             try await store.hold(name)
         }
     }

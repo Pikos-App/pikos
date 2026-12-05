@@ -57,6 +57,14 @@
             let _: Empty? = try call("hold", ["reason": reason])
         }
 
+        func accountUser() async throws -> String? {
+            try call("account_user", [String: Int]())
+        }
+
+        func setAccountUser(_ user: String) async throws {
+            let _: Empty? = try call("set_account_user", ["user": user])
+        }
+
         func expire() async throws -> [RecordAddress] {
             let addresses: [WireAddress] = try call("expire", [String: Int]())
             return addresses.map(\.address)

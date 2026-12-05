@@ -624,6 +624,9 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
+        crate::replica::set_account_user(&pool, "_alex")
+            .await
+            .unwrap();
         crate::replica::hold(&pool, "accountChanged").await.unwrap();
         let before = crate::replica::meta(&pool).await.unwrap();
         crate::pool::close_pool(&pool).await;
@@ -635,6 +638,7 @@ mod tests {
         let pool = crate::pool::open_pool(&path).await.unwrap();
         let after = crate::replica::meta(&pool).await.unwrap();
         let held_for = crate::replica::held_for(&pool).await.unwrap();
+        let account_user = crate::replica::account_user(&pool).await.unwrap();
         let title: String = sqlx::query_scalar("SELECT title FROM pages WHERE id = 'kept'")
             .fetch_one(&pool)
             .await
@@ -656,6 +660,11 @@ mod tests {
             held_for.as_deref(),
             Some("accountChanged"),
             "a restore doesn't settle what iCloud waits on the person for"
+        );
+        assert_eq!(
+            account_user.as_deref(),
+            Some("_alex"),
+            "nor which account it joined as"
         );
         assert!(after.hlc > before.hlc);
         assert_eq!(

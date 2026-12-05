@@ -130,6 +130,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "044",
         include_str!("../migrations/044_search_index_per_chunk.sql"),
     ),
+    (
+        "045",
+        include_str!("../migrations/045_replica_account_user.sql"),
+    ),
 ];
 
 /// `include_str!` needs a literal path, so the list above is hand-written while the migrator

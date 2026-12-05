@@ -388,6 +388,11 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_save_system_fields(uint64_t ptr, R
 uint64_t uniffi_pikos_ffi_fn_method_workspace_set_engine_state(uint64_t ptr, RustBuffer state
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SET_SYNC_ACCOUNT_USER
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SET_SYNC_ACCOUNT_USER
+uint64_t uniffi_pikos_ffi_fn_method_workspace_set_sync_account_user(uint64_t ptr, RustBuffer user
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SET_SYNC_ASSETS_DIR
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SET_SYNC_ASSETS_DIR
 uint64_t uniffi_pikos_ffi_fn_method_workspace_set_sync_assets_dir(uint64_t ptr, RustBuffer path
@@ -401,6 +406,11 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_set_sync_paused(uint64_t ptr, int8
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_START_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_START_SYNC
 uint64_t uniffi_pikos_ffi_fn_method_workspace_start_sync(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SYNC_ACCOUNT_USER
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SYNC_ACCOUNT_USER
+uint64_t uniffi_pikos_ffi_fn_method_workspace_sync_account_user(uint64_t ptr
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SYNC_HELD_FOR
@@ -1426,6 +1436,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_set_engine_state(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SET_SYNC_ACCOUNT_USER
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SET_SYNC_ACCOUNT_USER
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_set_sync_account_user(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SET_SYNC_ASSETS_DIR
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SET_SYNC_ASSETS_DIR
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_set_sync_assets_dir(void
@@ -1441,6 +1457,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_set_sync_paused(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_START_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_START_SYNC
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_start_sync(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SYNC_ACCOUNT_USER
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SYNC_ACCOUNT_USER
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_sync_account_user(void
     
 );
 #endif

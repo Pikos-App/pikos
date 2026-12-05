@@ -181,12 +181,12 @@ final class DeviceSync {
         let store = WorkspaceReplicaStore(workspace: workspace) { [weak self] in
             await self?.applied()
         }
-        if let held = try await CloudKitSync.held(store: store) {
+        let cloud = CKContainer(identifier: container)
+        if let held = try await CloudKitSync.held(store: store, container: cloud) {
             show(held)
             return nil
         }
 
-        let cloud = CKContainer(identifier: container)
         let zone = try await CloudKitSync.join(store: store, container: cloud, ownZone: state.zone)
         let engine = CloudKitSync(store: store, container: cloud, zoneName: zone) {
             [weak self] status in

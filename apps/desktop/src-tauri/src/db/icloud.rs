@@ -298,6 +298,10 @@ enum Request {
     Hold {
         reason: String,
     },
+    AccountUser {},
+    SetAccountUser {
+        user: String,
+    },
     Expire {},
     RetryHeld {},
     SaveSystemFields {
@@ -399,6 +403,18 @@ async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, String> {
         }
         Request::Hold { reason } => {
             pikos_db::replica::hold(pool, &reason)
+                .await
+                .map_err(failed)?;
+            Ok(serde_json::Value::Null)
+        }
+        Request::AccountUser {} => {
+            let user = pikos_db::replica::account_user(pool)
+                .await
+                .map_err(failed)?;
+            json(&user)
+        }
+        Request::SetAccountUser { user } => {
+            pikos_db::replica::set_account_user(pool, &user)
                 .await
                 .map_err(failed)?;
             Ok(serde_json::Value::Null)

@@ -43,7 +43,7 @@
             let store = store
             let report: @Sendable (SyncStatus) async -> Void = { [weak self] in await self?.report($0) }
             let starter = SyncStarter<CloudKitSync> {
-                if let held = try await CloudKitSync.held(store: store) {
+                if let held = try await CloudKitSync.held(store: store, container: container) {
                     let line = SyncStatusLine(
                         status: held, queue: .init(toSend: 0, needsUpdate: false, lastFetch: nil))
                     try await store.report(line, status: held, progress: SyncProgress())

@@ -2,7 +2,8 @@ use pikos_replica::Entity;
 
 use super::manifest::entity;
 use super::{
-    forget, held_for, hold, holds_only_seed, meta, record_seed, set_paused, start, Uncaptured,
+    account_user, forget, held_for, hold, holds_only_seed, meta, record_seed, set_account_user,
+    set_paused, start, Uncaptured,
 };
 use crate::{insert_test_folder, insert_test_page, insert_test_page_sync, test_pool, TestPage};
 
@@ -162,6 +163,7 @@ async fn forgetting_drops_the_clocks_and_stops_capture_but_keeps_the_clock_movin
     insert_test_page(&pool, TestPage::new("p1", "Groceries"))
         .await
         .unwrap();
+    set_account_user(&pool, "_alex").await.unwrap();
     let before = meta(&pool).await.unwrap();
 
     forget(&pool).await.unwrap();
@@ -178,6 +180,11 @@ async fn forgetting_drops_the_clocks_and_stops_capture_but_keeps_the_clock_movin
     assert_eq!(clocks, 0);
     assert!(!after.started);
     assert_eq!(after.device_id, None);
+    assert_eq!(
+        account_user(&pool).await.unwrap(),
+        None,
+        "the next join may be any account"
+    );
     assert_eq!(after.workspace_id, before.workspace_id);
     assert_eq!(after.hlc, before.hlc);
 

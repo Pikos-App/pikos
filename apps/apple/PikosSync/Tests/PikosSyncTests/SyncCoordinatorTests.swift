@@ -97,7 +97,16 @@ private actor FakeStore: ReplicaStore {
 
     func hold(_ reason: String) async throws { held = reason }
 
-    func forget() { held = nil }
+    private(set) var user: String?
+
+    func accountUser() async throws -> String? { user }
+
+    func setAccountUser(_ user: String) async throws { self.user = user }
+
+    func forget() {
+        held = nil
+        user = nil
+    }
 }
 
 private let workspaceZone = CKRecordZone.ID(zoneName: "ws-test", ownerName: CKCurrentUserDefaultName)
@@ -379,6 +388,56 @@ final class SyncCoordinatorTests: XCTestCase {
         let afterChoosing = SyncCoordinator(store: store, zone: workspaceZone)
         let sentAfterChoosing = try await afterChoosing.pending()
         XCTAssertEqual(sentAfterChoosing, queued)
+    }
+
+    // qa: CLOUD-147:2
+    func testJoiningAsAnotherUserThanTheFirstJoinHoldsSyncUntilThePersonChooses() async throws {
+        let store = FakeStore()
+
+        let first = try await SyncCoordinator.holdUnlessJoinedAs(CKRecord.ID(recordName: "_alex"), store: store)
+        let again = try await SyncCoordinator.holdUnlessJoinedAs(CKRecord.ID(recordName: "_alex"), store: store)
+        let heldBeforeSomeoneElse = try await CloudKitSync.held(store: store)
+        let someoneElse = try await SyncCoordinator.holdUnlessJoinedAs(
+            CKRecord.ID(recordName: "_someone"), store: store)
+        let heldAtRelaunch = try await CloudKitSync.held(store: store)
+
+        XCTAssertNil(first, "the first join is taken as the workspace's account")
+        XCTAssertNil(again)
+        XCTAssertNil(heldBeforeSomeoneElse)
+        XCTAssertEqual(someoneElse, .accountChanged)
+        XCTAssertEqual(heldAtRelaunch, .accountChanged, "nothing joins their zones before the person chooses")
+        let kept = await store.user
+        XCTAssertEqual(kept, "_alex")
+
+        await store.forget()
+        let afterChoosing = try await SyncCoordinator.holdUnlessJoinedAs(
+            CKRecord.ID(recordName: "_someone"), store: store)
+        XCTAssertNil(afterChoosing, "choosing the new account starts the workspace over in it")
+    }
+
+    // qa: CLOUD-147:2
+    func testASignInAsAnotherUserAfterASignOutPausesSyncAsAnAccountChange() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let queued = try await coordinator.pending()
+
+        let signedIn = try await coordinator.accountChanged(.signIn(currentUser: CKRecord.ID(recordName: "_alex")))
+        let signedOut = try await coordinator.accountChanged(.signOut(previousUser: CKRecord.ID(recordName: "_alex")))
+        let backAsSelf = try await coordinator.accountChanged(.signIn(currentUser: CKRecord.ID(recordName: "_alex")))
+        let pendingAsSelf = try await coordinator.pending()
+        let someoneElse = try await coordinator.accountChanged(
+            .signIn(currentUser: CKRecord.ID(recordName: "_someone")))
+        let pendingWhilePaused = try await coordinator.pending()
+        let heldAtRelaunch = try await CloudKitSync.held(store: store)
+
+        XCTAssertEqual(signedIn, .syncing())
+        XCTAssertEqual(signedOut, .noAccount)
+        XCTAssertEqual(backAsSelf, .syncing())
+        XCTAssertEqual(pendingAsSelf, queued)
+        XCTAssertEqual(someoneElse, .accountChanged)
+        XCTAssertEqual(pendingWhilePaused, [], "nothing is sent into the other account")
+        XCTAssertEqual(heldAtRelaunch, .accountChanged)
     }
 
     // qa: CLOUD-123

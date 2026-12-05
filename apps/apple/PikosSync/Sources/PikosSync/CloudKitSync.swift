@@ -104,6 +104,22 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
         try await store.heldFor().flatMap { SyncCoordinator.holds[$0] }
     }
 
+    /// As `held(store:)`, and also holds sync when iCloud is signed in as another user than the
+    /// workspace joined as. Unreachable, the user can't be read, so the check waits for Apple's
+    /// engine, which reports a switch against the user its saved state names.
+    public static func held(store: ReplicaStore, container: CKContainer) async throws -> SyncStatus? {
+        if let kept = try await held(store: store) { return kept }
+
+        let user: CKRecord.ID
+        do {
+            user = try await container.userRecordID()
+        } catch let error as CKError where unreachable.contains(error.code) {
+            log.info("iCloud unreachable, so the account isn't checked before joining")
+            return nil
+        }
+        return try await SyncCoordinator.holdUnlessJoinedAs(user, store: store)
+    }
+
     private static let unreachable: Set<CKError.Code> = [
         .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited,
     ]

@@ -187,6 +187,14 @@ impl Workspace {
         Ok(pikos_db::replica::hold(&self.pool, &reason).await?)
     }
 
+    pub async fn sync_account_user(&self) -> Result<Option<String>, WorkspaceError> {
+        Ok(pikos_db::replica::account_user(&self.pool).await?)
+    }
+
+    pub async fn set_sync_account_user(&self, user: String) -> Result<(), WorkspaceError> {
+        Ok(pikos_db::replica::set_account_user(&self.pool, &user).await?)
+    }
+
     /// Forget sync on this device: it joins again as a new one.
     pub async fn forget_sync(&self) -> Result<(), WorkspaceError> {
         Ok(pikos_db::replica::forget(&self.pool).await?)

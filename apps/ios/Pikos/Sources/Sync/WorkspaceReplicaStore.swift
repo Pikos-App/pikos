@@ -88,6 +88,14 @@ final class WorkspaceReplicaStore: ReplicaStore, @unchecked Sendable {
         try await call("hold") { try await workspace.holdSync(reason: reason) }
     }
 
+    func accountUser() async throws -> String? {
+        try await call("accountUser") { try await workspace.syncAccountUser() }
+    }
+
+    func setAccountUser(_ user: String) async throws {
+        try await call("setAccountUser") { try await workspace.setSyncAccountUser(user: user) }
+    }
+
     func fetchFinished() async throws {
         try await call("fetchFinished") { try await workspace.fetchFinished() }
     }

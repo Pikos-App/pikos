@@ -168,7 +168,7 @@ pub async fn forget(pool: &SqlitePool) -> AppResult<()> {
             "UPDATE replica_meta
              SET started = 0, paused = 0, device_id = NULL, base_clock = NULL,
                  engine_state = NULL, last_fetch_at = NULL, epoch_seen = NULL, held_for = NULL,
-                 last_sent_at = NULL, last_received_at = NULL
+                 account_user = NULL, last_sent_at = NULL, last_received_at = NULL
              WHERE id = 1",
         )
         .execute(&mut *tx)
@@ -266,6 +266,25 @@ pub async fn held_for(pool: &SqlitePool) -> AppResult<Option<String>> {
 pub async fn hold(pool: &SqlitePool, reason: &str) -> AppResult<()> {
     sqlx::query("UPDATE replica_meta SET held_for = ? WHERE id = 1")
         .bind(reason)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// The iCloud user this workspace first joined as, or None before its first join.
+pub async fn account_user(pool: &SqlitePool) -> AppResult<Option<String>> {
+    Ok(
+        sqlx::query_scalar("SELECT account_user FROM replica_meta WHERE id = 1")
+            .fetch_one(pool)
+            .await?,
+    )
+}
+
+/// Keeps the user the workspace joined as. Only [`forget`] clears it, so a later join as anyone
+/// else waits on the person rather than merging into their account.
+pub async fn set_account_user(pool: &SqlitePool, user: &str) -> AppResult<()> {
+    sqlx::query("UPDATE replica_meta SET account_user = ? WHERE id = 1")
+        .bind(user)
         .execute(pool)
         .await?;
     Ok(())
@@ -510,6 +529,7 @@ pub struct Displaced {
     base_clock: Option<Hlc>,
     paused: bool,
     held_for: Option<String>,
+    account_user: Option<String>,
     engine_state: Option<Vec<u8>>,
     workspace_id: String,
     names: Vec<pikos_replica::RecordName>,
@@ -536,6 +556,7 @@ pub async fn before_restore(pool: &SqlitePool) -> AppResult<Option<Displaced>> {
         base_clock: current.base_clock,
         paused: current.paused,
         held_for: held_for(pool).await?,
+        account_user: account_user(pool).await?,
         engine_state: engine_state(pool).await?,
         workspace_id: current.workspace_id,
         names: state::synced_rows(pool)
@@ -555,12 +576,13 @@ pub async fn after_restore(pool: &SqlitePool, displaced: Displaced) -> AppResult
     let mut tx = Uncaptured::begin(pool).await?;
     sqlx::query(
         "UPDATE replica_meta
-         SET started = 1, paused = ?, held_for = ?, device_id = ?, base_clock = ?,
-             engine_state = ?, workspace_id = ?, hlc = max(hlc, ?)
+         SET started = 1, paused = ?, held_for = ?, account_user = ?, device_id = ?,
+             base_clock = ?, engine_state = ?, workspace_id = ?, hlc = max(hlc, ?)
          WHERE id = 1",
     )
     .bind(displaced.paused)
     .bind(&displaced.held_for)
+    .bind(&displaced.account_user)
     .bind(&displaced.device_id)
     .bind(displaced.base_clock.map(|c| c.to_string()))
     .bind(&displaced.engine_state)

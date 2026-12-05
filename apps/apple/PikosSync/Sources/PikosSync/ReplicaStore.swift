@@ -72,6 +72,10 @@ public protocol ReplicaStore: Sendable {
     /// while it runs. Forgetting sync on the device clears it.
     func heldFor() async throws -> String?
     func hold(_ reason: String) async throws
+    /// The iCloud user the workspace first joined as, by record name, or nil before its first join.
+    /// Forgetting sync on the device clears it.
+    func accountUser() async throws -> String?
+    func setAccountUser(_ user: String) async throws
     /// Forgets tombstones past retention and returns them, to delete from CloudKit too.
     func expire() async throws -> [RecordAddress]
     /// Applies every held record this build can now read. Returns the held images whose download
