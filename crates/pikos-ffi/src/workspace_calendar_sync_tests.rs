@@ -74,12 +74,16 @@ async fn a_connected_calendar_survives_a_relaunch_and_the_next_foreground_brings
         .expect("open");
     let connected = first_launch
         .connect_caldav(
-            replay.url.clone(),
+            replay.url.replace("http://", "HTTP://"),
             "pikos".to_string(),
             "replay-password".to_string(),
         )
         .await
         .expect("connect");
+    assert_eq!(
+        connected.account.display_name,
+        format!("pikos · {}/", replay.url)
+    );
     assert!(titles(&first_launch).await.is_empty());
 
     for calendar in &connected.calendars {

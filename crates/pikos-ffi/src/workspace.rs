@@ -2670,7 +2670,8 @@ impl Workspace {
         username: String,
         password: String,
     ) -> Result<SyncAccountWithCalendars, WorkspaceError> {
-        let display_name = caldav_account_identity(&username, &base_url);
+        let base_url = pikos_calendar_sync::caldav_base_url(&base_url);
+        let display_name = pikos_calendar_sync::caldav_account_identity(&username, &base_url);
         let account = pikos_calendar_sync::connect_caldav(
             &self.pool,
             self.keychain.clone(),
@@ -3572,12 +3573,6 @@ async fn filtered_search(
     Ok(rows)
 }
 
-/// The name a new CalDAV account is shown and matched by on reconnect: `username · server`,
-/// spelled as the Mac's `caldavAccountIdentity` spells it, so the phone asks for no name.
-fn caldav_account_identity(username: &str, base_url: &str) -> String {
-    format!("{} · {}", username.trim(), base_url.trim())
-}
-
 /// The data layer's folder as the one that crosses the boundary.
 fn folder_of(folder: pikos_db::Folder) -> Folder {
     Folder {
@@ -3762,16 +3757,3 @@ fn page_summary_of(page: pikos_db::Page) -> pikos_db::PageSummary {
 #[cfg(test)]
 #[path = "workspace_calendar_sync_tests.rs"]
 mod calendar_sync_tests;
-
-#[cfg(test)]
-mod tests {
-    use super::caldav_account_identity;
-
-    #[test]
-    fn a_caldav_account_is_named_by_its_username_and_server() {
-        assert_eq!(
-            caldav_account_identity("  me@example.com ", " https://caldav.fastmail.com/ "),
-            "me@example.com · https://caldav.fastmail.com/"
-        );
-    }
-}

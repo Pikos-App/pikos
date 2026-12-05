@@ -28,7 +28,9 @@ pub mod replay;
 #[path = "replay_tests.rs"]
 mod replay_tests;
 
-pub use caldav::{CaldavCredentials, CaldavError, CaldavProvider};
+pub use caldav::{
+    caldav_account_identity, caldav_base_url, CaldavCredentials, CaldavError, CaldavProvider,
+};
 pub use commands::{
     connect_caldav, connect_google, disconnect_account, disconnect_all_accounts, reconnect_caldav,
     refresh_account, refresh_account_auto, release_all_credentials, resync_account,

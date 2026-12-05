@@ -7,6 +7,8 @@
  * The path's case is kept, because a CalDAV path is case-sensitive even when the host is
  * not. A string `URL` cannot parse comes back trimmed rather than rejected; discovery
  * reports a bad server better than this can.
+ *
+ * The phone reduces with `caldav_base_url` in `pikos-calendar-sync`, which must agree with this.
  */
 export function caldavBaseUrl(typed: string): string {
   const trimmed = typed.trim();

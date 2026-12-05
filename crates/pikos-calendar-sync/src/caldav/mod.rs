@@ -12,7 +12,7 @@ mod sync;
 mod transport;
 mod xml;
 
-pub use credentials::CaldavCredentials;
+pub use credentials::{caldav_account_identity, caldav_base_url, CaldavCredentials};
 pub use error::CaldavError;
 
 use pikos_db::error::{AppError, AppResult};
