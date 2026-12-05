@@ -38,7 +38,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { isBenchApp, stampBenchApp } from "./lib/bench-app.mjs";
+import { isBenchApp, stampBenchApp, unreportedSizes } from "./lib/bench-app.mjs";
 import {
   appCorpus,
   arg,
@@ -368,6 +368,12 @@ const previous =
 if (quick) {
   writeFileSync(LAST_QUICK, `${JSON.stringify(record, null, 2)}\n`);
 } else {
+  const unreported = timesSizes ? unreportedSizes(reports) : [];
+  if (unreported.length > 0) {
+    const named = unreported.map((p) => p.toLocaleString("en-US")).join(", ");
+    console.error(`No launch reported at ${named} pages, so ${out} is left as it was.`);
+    process.exit(1);
+  }
   writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
   console.log(`wrote ${out}`);
 }

@@ -15,3 +15,11 @@ export function isBenchApp(app) {
 export function stampBenchApp(app) {
   writeFileSync(stampPath(app), String(statSync(app).mtimeMs));
 }
+
+/** The sizes none of whose launches reported. Written out, they would replace the published
+ *  figures with empty ones. */
+export function unreportedSizes(reports) {
+  return [...reports]
+    .filter(([, launches]) => !launches.some((r) => r.launch != null))
+    .map(([pages]) => pages);
+}
