@@ -138,6 +138,15 @@ else
   RECORD+=("Egress: the app reached no host through a full session with no account connected.")
 fi
 
+# Each calendar provider's recording, which the sync replay tests answer from, is newer than the
+# last release. SKIP_SYNC_RECORDINGS="<why>" lets a release through and records why.
+if [ -n "${SKIP_SYNC_RECORDINGS:-}" ]; then
+  RECORD+=("Bypass: SKIP_SYNC_RECORDINGS, the provider recordings weren't checked: ${SKIP_SYNC_RECORDINGS}")
+else
+  SYNC_LINE=$(node "$ROOT/scripts/check-sync-recordings.mjs") || exit 1
+  RECORD+=("$SYNC_LINE")
+fi
+
 # The QA rows Pikos Verify drives, which the release copy marks automated from each script's qa:
 # line. SKIP_VERIFY_ROWS="<why>" lets a release through and records why.
 if [ -n "${SKIP_VERIFY_ROWS:-}" ]; then
