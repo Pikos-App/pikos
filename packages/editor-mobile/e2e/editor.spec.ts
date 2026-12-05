@@ -737,6 +737,64 @@ test.describe("host commands", () => {
   });
 });
 
+test.describe("lists", () => {
+  const listItem = (text: string) => ({
+    content: [{ attrs: { indent: 0 }, content: [{ text, type: "text" }], type: "paragraph" }],
+    type: "listItem",
+  });
+  const taskItem = (text: string, checked: boolean) => ({
+    ...listItem(text),
+    attrs: { checked },
+    type: "taskItem",
+  });
+  const lists = JSON.stringify({
+    content: [
+      { content: [listItem("a bullet")], type: "bulletList" },
+      {
+        content: [taskItem("an open task", false), taskItem("a done task", true)],
+        type: "taskList",
+      },
+    ],
+    type: "doc",
+  });
+
+  // Why a layer per item costs a long page: editor.css, above the list rules.
+  test("nothing in a list item gets a render layer of its own", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: lists, pageId: "p1" });
+    const editor = page.locator(".ProseMirror");
+    await expect(editor.getByRole("checkbox")).toHaveCount(2);
+    await expect(editor.getByRole("checkbox").last()).toBeChecked();
+
+    const layers = await editor.evaluate((root) => {
+      const found: string[] = [];
+      const ownsLayer = (style: CSSStyleDeclaration) =>
+        style.position !== "static" ||
+        style.transform !== "none" ||
+        style.translate !== "none" ||
+        Number.parseFloat(style.opacity) < 1;
+      const boxes = root.querySelectorAll("li, li *");
+      for (const element of boxes) {
+        const style = getComputedStyle(element);
+        if (style.display === "none") continue;
+        const name = `${element.tagName.toLowerCase()} in "${element.closest("li")?.textContent}"`;
+        if (ownsLayer(style)) found.push(name);
+        for (const pseudo of ["::before", "::after"]) {
+          const pseudoStyle = getComputedStyle(element, pseudo);
+          const isDrawn = pseudoStyle.content !== "none" && pseudoStyle.content !== "normal";
+          if (isDrawn && ownsLayer(pseudoStyle)) found.push(`${name}${pseudo}`);
+        }
+      }
+      return { checked: boxes.length, found };
+    });
+    expect(layers.checked).toBeGreaterThan(5);
+    expect(layers.found).toEqual([]);
+
+    // The tick is the checked box's own background, not a positioned pseudo-element.
+    const doneBox = editor.getByRole("checkbox").last();
+    expect(await doneBox.evaluate((box) => getComputedStyle(box).backgroundImage)).toContain("svg");
+  });
+});
+
 test.describe("refusing bad messages", () => {
   test("ignores a message from another protocol version", async ({ page }) => {
     await sendToEditor(page, "load", { doc: docWithText("Original"), pageId: "p1" });
