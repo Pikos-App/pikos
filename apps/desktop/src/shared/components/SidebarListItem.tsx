@@ -61,6 +61,7 @@ export const SidebarListItem = forwardRef<HTMLDivElement, SidebarListItemProps>(
       <div
         aria-current={isActive ? "true" : undefined}
         aria-label={label}
+        data-drag-over={isDragOver ? "true" : undefined}
         ref={(node) => {
           if (typeof ref === "function") ref(node);
           else if (ref) ref.current = node;
