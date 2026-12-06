@@ -11,6 +11,11 @@ name: TestFlight
 # creates and renews the distribution certificate and profiles itself, so no certificate is kept
 # in the repo's secrets. The key needs the Admin role for that. The Developer role that
 # notarizing the Mac app needs is not enough.
+#
+# Before the upload, Sync Bench checks that iCloud's Production has every type, field and index the
+# app's schema file names, that the archive is signed for Production, and that the project's iCloud
+# setup is complete. It needs a CloudKit management token for the team, kept as
+# CLOUDKIT_MANAGEMENT_TOKEN. Apple's tokens expire, by default a year after they're made.
 
 on:
   workflow_dispatch:
@@ -33,12 +38,14 @@ jobs:
           KEY: ${{ secrets.APPLE_API_KEY }}
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          CLOUDKIT_TOKEN: ${{ secrets.CLOUDKIT_MANAGEMENT_TOKEN }}
         run: |
           missing=""
           [ -n "$TEAM_ID" ] || missing="$missing APPLE_TEAM_ID (variable)"
           [ -n "$KEY" ] || missing="$missing APPLE_API_KEY"
           [ -n "$KEY_ID" ] || missing="$missing APPLE_API_KEY_ID"
           [ -n "$ISSUER_ID" ] || missing="$missing APPLE_API_ISSUER_ID"
+          [ -n "$CLOUDKIT_TOKEN" ] || missing="$missing CLOUDKIT_MANAGEMENT_TOKEN"
           if [ -n "$missing" ]; then
             echo "::error::Missing:$missing"
             exit 1
@@ -110,6 +117,16 @@ jobs:
             CODE_SIGN_STYLE=Automatic \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             | xcbeautify
+
+      - name: Check iCloud sync
+        uses: sync-bench/schema-check@v1
+        with:
+          path: apps/ios/Pikos
+          container: iCloud.app.pikos
+          team: ${{ vars.APPLE_TEAM_ID }}
+          token: ${{ secrets.CLOUDKIT_MANAGEMENT_TOKEN }}
+          app: apps/apple/PikosSync/cloudkit-schema.ckdb
+          build: ${{ runner.temp }}/Pikos.xcarchive
 
       - name: Upload to TestFlight
         env:
