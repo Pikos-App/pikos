@@ -1028,14 +1028,26 @@ appTest(
     await expect(app.getByRole("switch", { name: "Sync Family" })).toBeChecked();
     await app.keyboard.press("Escape");
     // Three weeks out, on a Saturday the seed's weekly series miss unless today is one, since they
-    // repeat on today's weekday; then a Thursday, which only the morning standup shares.
+    // repeat on today's weekday; then a Thursday, which only the morning standup shares. A week
+    // later when that lands on a month's first or last day, where the seed's monthly pages would
+    // push the synced chips behind "+1 more" in the month view.
     const out = await app.evaluate(() => {
       const isSaturday = new Date().getDay() === 6;
       const weekday = isSaturday ? 4 : 6;
       const d = new Date();
       d.setDate(d.getDate() + 21);
+      let days = 21 + ((weekday - d.getDay() + 7) % 7);
+      const edgeOfMonth = (offset: number) => {
+        const at = new Date();
+        at.setDate(at.getDate() + offset);
+        const next = new Date(at);
+        next.setDate(at.getDate() + 1);
 
-      return 21 + ((weekday - d.getDay() + 7) % 7);
+        return at.getDate() === 1 || next.getDate() === 1;
+      };
+      while (edgeOfMonth(days) || edgeOfMonth(days + 1)) days += 7;
+
+      return days;
     });
     const day = (await stamp(app, out, "00:00")).slice(0, 10);
     const dayAfter = (await stamp(app, out + 1, "00:00")).slice(0, 10);
@@ -1088,7 +1100,7 @@ appTest(
     const block = calendarOf(app).getByRole("button", { name: /^Swim meet, / });
     const bar = calendarOf(app).getByRole("button", { exact: true, name: "Field day" });
     const synced = calendarOf(app).getByRole("button", { name: /^Garden club, / });
-    for (let i = 0; i < 4 && (await block.count()) === 0; i++) {
+    for (let i = 0; i < 6 && (await block.count()) === 0; i++) {
       await app.getByRole("button", { exact: true, name: "Next week" }).click();
       await expect(calendarOf(app)).toHaveAttribute("aria-busy", "false");
     }
