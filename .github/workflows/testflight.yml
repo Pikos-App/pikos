@@ -18,6 +18,11 @@ name: TestFlight
 # The archive still has Xcode make an Apple Development certificate on each runner, so the run
 # revokes it at the end (scripts/ci-development-certificates.py) and runs go one at a time, so one
 # run never revokes a certificate another is still signing with.
+#
+# Before the upload, Sync Bench checks that iCloud's Production has every type, field and index the
+# app's schema file names, that the archive is signed for Production, and that the project's iCloud
+# setup is complete. It needs a CloudKit management token for the team, kept as
+# CLOUDKIT_MANAGEMENT_TOKEN. Apple's tokens expire, by default a year after they're made.
 
 on:
   workflow_dispatch:
@@ -75,12 +80,14 @@ jobs:
           KEY: ${{ secrets.APPLE_API_KEY }}
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          CLOUDKIT_TOKEN: ${{ secrets.CLOUDKIT_MANAGEMENT_TOKEN }}
         run: |
           missing=""
           [ -n "$TEAM_ID" ] || missing="$missing APPLE_TEAM_ID (variable)"
           [ -n "$KEY" ] || missing="$missing APPLE_API_KEY"
           [ -n "$KEY_ID" ] || missing="$missing APPLE_API_KEY_ID"
           [ -n "$ISSUER_ID" ] || missing="$missing APPLE_API_ISSUER_ID"
+          [ -n "$CLOUDKIT_TOKEN" ] || missing="$missing CLOUDKIT_MANAGEMENT_TOKEN"
           if [ -n "$missing" ]; then
             echo "::error::Missing:$missing"
             exit 1
@@ -167,6 +174,16 @@ jobs:
             CODE_SIGN_STYLE=Automatic \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             | xcbeautify
+
+      - name: Check iCloud sync
+        uses: sync-bench/schema-check@v1
+        with:
+          path: apps/ios/Pikos
+          container: iCloud.app.pikos
+          team: ${{ vars.APPLE_TEAM_ID }}
+          token: ${{ secrets.CLOUDKIT_MANAGEMENT_TOKEN }}
+          app: apps/apple/PikosSync/cloudkit-schema.ckdb
+          build: ${{ runner.temp }}/Pikos.xcarchive
 
       - name: Upload to TestFlight
         env:
