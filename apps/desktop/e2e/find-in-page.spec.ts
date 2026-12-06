@@ -63,7 +63,7 @@ appTest(
 );
 
 appTest(
-  "on a long page scrolled to its middle, find highlights the matches on screen",
+  "on a long page scrolled to its middle, find highlights the matches on screen @mock-only",
   async ({ app }) => {
     await app.goto("/?seedPages=2&bodyWords=20000&bodyShape=log");
     await app.getByLabel("Seeded page 1", { exact: true }).click();
