@@ -655,7 +655,9 @@ appTest(
       "a later date of a repeating page offers only the series' edits",
       async () => {
         await app.locator('button[aria-label="Next week"]').click();
-        await calendar.getByRole("button", { name: "Standup" }).first().click({ button: "right" });
+        // The week's last day: added after 10am on a week's last day, the series starts on next
+        // week's first, and that first block is the page itself, with its full menu.
+        await calendar.getByRole("button", { name: "Standup" }).last().click({ button: "right" });
         await expect(item("Stop repeating")).toBeVisible();
         await expect(item("Complete")).toHaveCount(0);
         await expect(item("Rename")).toHaveCount(0);

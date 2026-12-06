@@ -153,7 +153,12 @@ jobs:
             exit 1
           fi
 
-      # actool compiles the icon only with a standard input open; see ci.yml's Mac bundle.
+      # Tauri's run of actool fails on the Icon Composer icon unless actool's own standard input
+      # is /dev/null, which the shim gives it; see scripts/actool-shim/actool.
+      - name: Run actool through its shim
+        if: runner.os == 'macOS'
+        run: echo "$GITHUB_WORKSPACE/scripts/actool-shim" >> "$GITHUB_PATH"
+
       - name: Build Tauri app
         run: pnpm tauri build --target ${{ matrix.target }} </dev/null
         working-directory: apps/desktop
