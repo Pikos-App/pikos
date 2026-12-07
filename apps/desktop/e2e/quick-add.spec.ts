@@ -149,6 +149,33 @@ appTest("create folder inline via QuickAdd FolderChip", async ({ app }) => {
   ).not.toBeVisible();
 });
 
+appTest("QuickAdd's folder list scrolls by wheel past what it shows", async ({ app }) => {
+  for (let i = 1; i <= 12; i++) await createFolder(app, `Folder ${String(i).padStart(2, "0")}`);
+
+  await app.keyboard.press(mod("Mod+n"));
+  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  await dialog.getByRole("button", { name: /^Folder:/ }).click();
+
+  const list = app.getByRole("dialog", { name: "Folder" }).locator(".overflow-y-auto");
+  await list.hover();
+  await app.mouse.wheel(0, 400);
+
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
+appTest("QuickAdd's time list scrolls by wheel", async ({ app }) => {
+  await app.keyboard.press(mod("Mod+n"));
+  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  await dialog.getByRole("button", { name: "Set schedule" }).click();
+
+  const list = app.getByRole("listbox", { name: "Select start time" });
+  await list.hover();
+  const before = await list.evaluate((el) => el.scrollTop);
+  await app.mouse.wheel(0, 400);
+
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
+});
+
 // NLP bounded-recurrence inputs ("every X + window") must produce ONE page with an rrule, not N copies.
 
 appTest("QuickAdd bounded recurrence creates 1 page with rrule", async ({ app }) => {

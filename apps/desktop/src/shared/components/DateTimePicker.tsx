@@ -38,6 +38,7 @@ import { propertyChipClass, useIsPropertyChip } from "@/shared/components/proper
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { useMonthNav } from "@/shared/hooks/useMonthNav";
 import { useNow } from "@/shared/hooks/useNow";
+import { scrollByWheel } from "@/shared/utils/scrollByWheel";
 
 import { CAL_HEIGHT, MiniCalendar } from "./MiniCalendar";
 
@@ -157,26 +158,14 @@ export function DateTimePicker({
     return () => clearTimeout(id);
   }, [open, scrollTargetHour, scrollTargetMinute]);
 
-  // A native non-passive listener is required: React's onWheel is passive, and when this popover
-  // opens from a modal Dialog (Quick Add) react-remove-scroll's wheel lock blocks native scrolling
-  // of content portaled outside the dialog. Attached via a callback ref, not an effect, because
-  // Radix mounts the popover content a tick after `open` flips and an effect would read null.
-  // Scrolling the list ourselves gives one consistent scroll in every context.
-
-  const detachWheel = useRef<(() => void) | null>(null);
-
   function setTimeListNode(node: HTMLDivElement | null) {
     timeListRef.current = node;
-    detachWheel.current?.();
-    detachWheel.current = null;
-    if (!node) return;
-    const onWheel = (event: WheelEvent) => {
-      if (node.scrollHeight <= node.clientHeight) return;
-      event.preventDefault();
-      node.scrollTop += event.deltaY;
+    const detachWheel = scrollByWheel(node);
+
+    return () => {
+      detachWheel?.();
+      timeListRef.current = null;
     };
-    node.addEventListener("wheel", onWheel, { passive: false });
-    detachWheel.current = () => node.removeEventListener("wheel", onWheel);
   }
 
   function selectDate(date: Date) {
