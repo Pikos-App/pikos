@@ -902,7 +902,7 @@ appTest(
     });
 
     await appTest.step(
-      "CAL-14 today's line is 2pt with an 8pt dot, and a faint line crosses the other days",
+      "CAL-14 today's line is 2pt with an 8pt dot, and only today's column draws one",
       async () => {
         const todayLine = (await line.locator('[data-now-line="today"]').boundingBox())!;
         const dot = (await line.locator("[data-now-dot]").boundingBox())!;
@@ -912,12 +912,16 @@ appTest(
         expect(Math.abs(dot.x + dot.width / 2 - todayLine.x)).toBeLessThan(1);
 
         const timeGrid = calendarOf(app).locator('[aria-label="Time grid"]');
-        const days = await timeGrid.locator('[role="group"]').count();
-        const spanLines = timeGrid.locator('[data-now-line="span"]');
-        await expect(spanLines).toHaveCount(days - 1);
-        for (const spanLine of await spanLines.all()) {
-          expect(Math.abs((await spanLine.boundingBox())!.y - first)).toBeLessThan(1);
-        }
+        expect(await timeGrid.getByRole("group").count()).toBeGreaterThan(1);
+        await expect(timeGrid.locator("[data-now-line]")).toHaveCount(1);
+        const today = await app.evaluate(() =>
+          new Date().toLocaleDateString("en-US", { day: "numeric", month: "long", weekday: "long" })
+        );
+        const todayColumn = timeGrid.getByRole("group", {
+          exact: true,
+          name: today.replace(",", ""),
+        });
+        await expect(todayColumn.locator('[data-now-line="today"]')).toHaveCount(1);
       }
     );
 

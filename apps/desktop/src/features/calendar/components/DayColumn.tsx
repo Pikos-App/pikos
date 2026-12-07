@@ -27,7 +27,7 @@ import {
   chipFolderStyle,
   WEEKEND_TINT_CLASS,
 } from "../utils/calendarColors";
-import { NowIndicator, NowSpanLine } from "./NowIndicator";
+import { NowIndicator } from "./NowIndicator";
 import { OverflowPill } from "./OverflowPill";
 import { PageBlock } from "./PageBlock";
 
@@ -344,7 +344,7 @@ export function DayColumn({
           />
         )}
 
-        {isCurrentWeek && (isToday ? <NowIndicator now={now} /> : <NowSpanLine now={now} />)}
+        {isCurrentWeek && isToday && <NowIndicator now={now} />}
 
         {draft && (
           <div
