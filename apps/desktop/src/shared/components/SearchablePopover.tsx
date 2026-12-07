@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 
 import { Popover, PopoverContent } from "@/components/ui/popover";
+import { scrollByWheel } from "@/shared/utils/scrollByWheel";
 
 import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
 
@@ -92,7 +93,10 @@ export function SearchablePopover({
           />
         </div>
 
-        <div className="max-h-48 overflow-y-auto border-t border-border/40 py-1">
+        <div
+          className="max-h-48 overflow-y-auto border-t border-border/40 py-1"
+          ref={scrollByWheel}
+        >
           {children({ clearQuery: () => setQuery(""), close, query })}
         </div>
       </PopoverContent>
