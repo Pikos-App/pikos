@@ -3,7 +3,7 @@ import { mapDateToY } from "@pikos/core";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 
 /**
- * Today's column. The line paints under the page blocks that follow it, so it never strikes
+ * Today's column only; the week's other days draw no line. The line paints under the page blocks that follow it, so it never strikes
  * through a block's title or time; only the dot rises above them, which keeps the current time
  * findable when a block covers the whole line.
  */
@@ -24,20 +24,5 @@ export function NowIndicator({ now }: { now: Date }) {
       />
       <div className="h-[2px] bg-primary" data-now-line="today" />
     </div>
-  );
-}
-
-/** The current time across the span's other days, faint so today's line reads as the one. */
-export function NowSpanLine({ now }: { now: Date }) {
-  const { geometry } = useCalendarSettings();
-  const top = mapDateToY(now, geometry);
-
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-x-0 h-px bg-primary/25"
-      data-now-line="span"
-      style={{ top }}
-    />
   );
 }

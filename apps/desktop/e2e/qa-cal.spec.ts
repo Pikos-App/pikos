@@ -902,7 +902,7 @@ appTest(
     });
 
     await appTest.step(
-      "CAL-14 today's line is 2pt with an 8pt dot, and a faint line crosses the other days",
+      "CAL-14 today's line is 2pt with an 8pt dot, and only today's column draws one",
       async () => {
         const todayLine = (await line.locator('[data-now-line="today"]').boundingBox())!;
         const dot = (await line.locator("[data-now-dot]").boundingBox())!;
@@ -912,12 +912,16 @@ appTest(
         expect(Math.abs(dot.x + dot.width / 2 - todayLine.x)).toBeLessThan(1);
 
         const timeGrid = calendarOf(app).locator('[aria-label="Time grid"]');
-        const days = await timeGrid.locator('[role="group"]').count();
-        const spanLines = timeGrid.locator('[data-now-line="span"]');
-        await expect(spanLines).toHaveCount(days - 1);
-        for (const spanLine of await spanLines.all()) {
-          expect(Math.abs((await spanLine.boundingBox())!.y - first)).toBeLessThan(1);
-        }
+        expect(await timeGrid.getByRole("group").count()).toBeGreaterThan(1);
+        await expect(timeGrid.locator("[data-now-line]")).toHaveCount(1);
+        const today = await app.evaluate(() =>
+          new Date().toLocaleDateString("en-US", { day: "numeric", month: "long", weekday: "long" })
+        );
+        const todayColumn = timeGrid.getByRole("group", {
+          exact: true,
+          name: today.replace(",", ""),
+        });
+        await expect(todayColumn.locator('[data-now-line="today"]')).toHaveCount(1);
       }
     );
 
@@ -1168,19 +1172,24 @@ appTest(
     // Three weeks out, on a Saturday the seed's weekly series miss unless today is one, since they
     // repeat on today's weekday; then a Thursday, which only the morning standup shares. The
     // synced page goes the day before, which shares the week whether it starts Sunday or Monday.
-    // A month's last day is a week later, since the seed's month-end close sits there too.
+    // A week later when any of those days lands on a month's first or last day, where the seed's
+    // monthly pages would push the synced chips behind "+1 more" in the month view.
     const out = await app.evaluate(() => {
       const isSaturday = new Date().getDay() === 6;
       const weekday = isSaturday ? 4 : 6;
       const d = new Date();
       d.setDate(d.getDate() + 21);
-      const nearest = 21 + ((weekday - d.getDay() + 7) % 7);
+      let days = 21 + ((weekday - d.getDay() + 7) % 7);
+      const edgeOfMonth = (offset: number) => {
+        const at = new Date();
+        at.setDate(at.getDate() + offset);
+        const next = new Date(at);
+        next.setDate(at.getDate() + 1);
+        return at.getDate() === 1 || next.getDate() === 1;
+      };
+      while (edgeOfMonth(days - 1) || edgeOfMonth(days) || edgeOfMonth(days + 1)) days += 7;
 
-      const chosen = new Date();
-      chosen.setDate(chosen.getDate() + nearest + 1);
-      const isMonthEnd = chosen.getDate() === 1;
-
-      return isMonthEnd ? nearest + 7 : nearest;
+      return days;
     });
     const day = (await stamp(app, out, "00:00")).slice(0, 10);
     const dayAfter = (await stamp(app, out + 1, "00:00")).slice(0, 10);
@@ -1270,6 +1279,68 @@ appTest(
       ]) {
         await expect(chip).toBeVisible();
         expect(await opacity(chip)).toBe("1");
+      }
+    });
+  }
+);
+
+const decoration = (locator: Locator) =>
+  locator.evaluate((el) => getComputedStyle(el).textDecorationLine);
+
+appTest(
+  "a done page fades without a strike through, and a past page not yet done stays at full strength",
+  { tag: ["@CAL-33"] },
+  async ({ app }) => {
+    await openCalendarMode(app);
+    // Every day of last week has passed, so each page made there has ended. One a day, so the
+    // month view has room for each chip.
+    await app.getByLabel("Previous week", { exact: true }).click();
+    await centreInView(gutterLabel(app, 10));
+    for (const [day, hour, title] of [
+      [0, 9, "Retro"],
+      [1, 11, "Planning"],
+    ] as const) {
+      await app.mouse.click(
+        await centerX(allDayCells(app).nth(day)),
+        (await hourLineY(app, hour)) + INTO_THE_HOUR
+      );
+      await nameTitle(app, title);
+    }
+    await allDayCells(app).nth(2).click();
+    await nameTitle(app, "Offsite");
+    const retro = calendarOf(app).getByRole("button", { name: /^Retro, / });
+    const planning = calendarOf(app).getByRole("button", { name: /^Planning, / });
+    const offsite = calendarOf(app).getByRole("button", { name: /^Offsite, all day/ });
+    await clickBlockCheckbox(planning, "Planning");
+    await expect(planning).toHaveAccessibleName(/, done$/);
+    await clickBlockCheckbox(offsite, "Offsite");
+    await expect(offsite).toHaveAccessibleName(/, done$/);
+    await app.mouse.move(0, 0);
+
+    await appTest.step("CAL-33 a past page that isn't done is at full strength", async () => {
+      await expect.poll(() => opacity(retro)).toBe("1");
+      expect(await decoration(retro.getByText("Retro", { exact: true }))).toBe("none");
+    });
+
+    await appTest.step(
+      "CAL-33 a done block and a done all-day bar are faded, not struck through",
+      async () => {
+        await expect.poll(() => opacity(planning)).toBe("0.5");
+        expect(await decoration(planning.getByText("Planning", { exact: true }))).toBe("none");
+        await expect.poll(() => opacity(offsite)).toBe("0.5");
+        expect(await decoration(offsite)).toBe("none");
+      }
+    );
+
+    await appTest.step("CAL-33 the month view's chips read the same", async () => {
+      await app.keyboard.press("m");
+      const month = app.getByRole("region", { name: "Month calendar" });
+      await expect(month).toBeVisible();
+      const chip = (title: string) => month.getByRole("button", { name: new RegExp(`^${title}`) });
+      await expect.poll(() => opacity(chip("Retro"))).toBe("1");
+      for (const title of ["Planning", "Offsite"]) {
+        await expect.poll(() => opacity(chip(title))).toBe("0.5");
+        expect(await decoration(chip(title))).toBe("none");
       }
     });
   }

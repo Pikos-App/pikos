@@ -13,7 +13,7 @@ import {
   BLOCK_TIME_TEXT_CLASS,
   CHIP_BASE_CLASSES,
   chipFolderStyle,
-  FADED_BLOCK_CLASS,
+  DONE_BLOCK_CLASS,
 } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
@@ -80,7 +80,7 @@ export function MonthEventChip({
           className={cn(
             "relative flex w-full cursor-default! items-center gap-1",
             CHIP_BASE_CLASSES,
-            done && cn(FADED_BLOCK_CLASS, "line-through"),
+            done && DONE_BLOCK_CLASS,
             // Square ends say the event carries on into the previous or next week row.
             continuesBefore && "rounded-tl-none rounded-bl-none",
             continuesAfter && "rounded-tr-none rounded-br-none"

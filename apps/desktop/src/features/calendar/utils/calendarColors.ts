@@ -24,8 +24,11 @@ export const BLOCK_TIME_TEXT_CLASS = "text-(--event-ink)/72 tabular-nums";
 export const CHIP_BASE_CLASSES =
   `type-body-sm ${CHIP_HEIGHT_CLASS} overflow-hidden truncate rounded-sm px-1.5 leading-none ${BLOCK_TITLE_WEIGHT_CLASS} ${BLOCK_INK_CLASS} transition-[opacity,box-shadow] hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none` as const;
 
-/** A block that has ended, or is done, draws at 55%. */
-export const FADED_BLOCK_CLASS = "opacity-[0.55]";
+/**
+ * A done block, bar or chip draws at half strength, with its title unstruck. One whose time has
+ * passed but isn't done stays at full strength, since it is still to do.
+ */
+export const DONE_BLOCK_CLASS = "opacity-50";
 
 /** Ink at 2% in light and white at 2% in dark, over the grid's ground. */
 export const WEEKEND_TINT_CLASS = "bg-foreground/[0.02]";
