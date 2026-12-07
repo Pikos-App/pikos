@@ -24,18 +24,9 @@ cd "$ROOT"
 
 log() { printf '[qa-build] %s\n' "$*"; }
 
-# Resolve the Developer ID identity from the keychain; APPLE_SIGNING_IDENTITY overrides.
-IDENTITY="${APPLE_SIGNING_IDENTITY:-}"
-if [ -z "$IDENTITY" ]; then
-  IDENTITY=$(security find-identity -v -p codesigning \
-    | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')
-fi
-if [ -z "$IDENTITY" ]; then
-  echo "[qa-build] No 'Developer ID Application' identity found in the keychain." >&2
-  echo "[qa-build] Install the cert, or export APPLE_SIGNING_IDENTITY=\"Developer ID Application: ...\"." >&2
-  exit 1
-fi
-log "signing identity: $IDENTITY"
+# Every Developer ID identity in the keychain, by certificate hash: codesign refuses a name once a
+# second certificate is issued under it, so the build always signs by hash.
+KEYCHAIN_IDS=$(security find-identity -v -p codesigning | awk '/"Developer ID Application: /{print $2}')
 
 # The build succeeds without these and simply hides Google sync, so a QA pass would
 # work through every Google row against a build that never had the feature in it.
@@ -77,6 +68,23 @@ if [ "$with_icloud" = true ]; then
     exit 1
   fi
   log "with iCloud sync through $CONTAINER, profile: $PROFILE"
+  # CloudKit also refuses a signature by a certificate the profile doesn't list.
+  ALLOWED_IDS=$(security cms -D -i "$PROFILE" | python3 -I -c 'import hashlib, plistlib, sys
+for cert in plistlib.loads(sys.stdin.buffer.read())["DeveloperCertificates"]:
+    print(hashlib.sha1(cert).hexdigest().upper())')
+  KEYCHAIN_IDS=$(grep -Fx -f <(printf '%s\n' "$ALLOWED_IDS") <(printf '%s\n' "$KEYCHAIN_IDS") || true)
+fi
+
+# APPLE_SIGNING_IDENTITY overrides.
+IDENTITY="${APPLE_SIGNING_IDENTITY:-$(printf '%s\n' "$KEYCHAIN_IDS" | head -1)}"
+if [ -z "$IDENTITY" ]; then
+  echo "[qa-build] No Developer ID Application identity in the keychain that this build can sign with." >&2
+  [ "$with_icloud" = true ] && echo "[qa-build] An iCloud build needs one the profile lists: $PROFILE" >&2
+  echo "[qa-build] Install the certificate, or export APPLE_SIGNING_IDENTITY=<its SHA-1 hash>." >&2
+  exit 1
+fi
+log "signing identity: $IDENTITY"
+if [ "$with_icloud" = true ]; then
   icloud=(--features icloud-sync --config "{\"bundle\":{\"macOS\":{\"entitlements\":\"$ENTITLEMENTS\",\"files\":{\"embedded.provisionprofile\":\"$PROFILE\"}}}}")
 fi
 
@@ -86,8 +94,9 @@ log "removing stale target bundles"
 find apps/desktop/src-tauri/target -path "*/bundle/macos/*.app" -type d -prune \
   -exec rm -rf {} + 2>/dev/null || true
 
-# The app bundle only: QA never opens the disk image, and building it is most of the wait.
-VITE_NO_UPDATER=true VITE_ICLOUD_SYNC="$with_icloud" PIKOS_ICLOUD_CONTAINER="$CONTAINER" \
+# The app bundle only: QA never opens the disk image, and building it is most of the wait. actool
+# runs through its shim, since run without a terminal it fails on the Icon Composer icon.
+PATH="$ROOT/scripts/actool-shim:$PATH" VITE_NO_UPDATER=true VITE_ICLOUD_SYNC="$with_icloud" PIKOS_ICLOUD_CONTAINER="$CONTAINER" \
   APPLE_SIGNING_IDENTITY="$IDENTITY" pnpm --filter @pikos/desktop \
   tauri build --config "src-tauri/$OVERLAY" --bundles app ${icloud[@]+"${icloud[@]}"}
 
