@@ -17,7 +17,6 @@ import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
-import { useNow } from "@/shared/hooks/useNow";
 
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
@@ -29,7 +28,7 @@ import {
   BLOCK_TITLE_WEIGHT_CLASS,
   CHIP_BASE_CLASSES,
   chipFolderStyle,
-  FADED_BLOCK_CLASS,
+  DONE_BLOCK_CLASS,
 } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
@@ -106,14 +105,12 @@ export function PageBlock({
   const { metrics } = useCalendarSettings();
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
   const isHighlighted = highlightedPageId === page.id;
-  const now = useNow();
 
   const isResizing = resizeHeight !== undefined;
   const displayHeight = isResizing ? Math.max(resizeHeight, 0) : height;
   const isShortBlock = endDate.getTime() - startDate.getTime() <= ONE_LINE_MAX_MINUTES * 60_000;
   // While being resized, a one-line block grows into a tall one.
   const isRenderingCompact = (isCompact || isShortBlock) && !isResizing;
-  const hasEnded = endDate.getTime() <= now.getTime();
   // During resize, show the live end time, snapped to 15 min like the commit.
   const liveEndDate =
     resizeHeight !== undefined
@@ -146,7 +143,6 @@ export function PageBlock({
   const showLabel = !isContinuationBefore;
   const showTitle = showLabel && hasRoomForTitle;
   const showOneLineTime = showTitle && !isCompactWidth;
-  const isFaded = done || hasEnded;
 
   const {
     handleClick,
@@ -288,12 +284,7 @@ export function PageBlock({
   const dashAt = timeLabel.indexOf("–");
   const timeStart = dashAt === -1 ? timeLabel : timeLabel.slice(0, dashAt);
   const timeRest = dashAt === -1 ? "" : timeLabel.slice(dashAt);
-  const titleClass = cn(
-    "type-body-sm min-w-0",
-    BLOCK_TITLE_WEIGHT_CLASS,
-    BLOCK_INK_CLASS,
-    done && "line-through"
-  );
+  const titleClass = cn("type-body-sm min-w-0", BLOCK_TITLE_WEIGHT_CLASS, BLOCK_INK_CLASS);
 
   const resizeHandle = resizeEnabled ? (
     // touch-none: the strip's only gesture is the resize; the block body doesn't set it, so a touch
@@ -318,7 +309,7 @@ export function PageBlock({
                 "group/block absolute select-none",
                 CHIP_BASE_CLASSES,
                 "flex items-center gap-1 border-l-[3px]",
-                isFaded && FADED_BLOCK_CLASS,
+                done && DONE_BLOCK_CLASS,
                 isHighlighted && "animate-highlight-flash",
                 isSettling && "animate-block-settle",
                 (isContinuationBefore || straddlesTopBand) && "rounded-tl-none rounded-tr-none",
@@ -373,7 +364,7 @@ export function PageBlock({
               aria-label={label}
               className={cn(
                 "group/block absolute flex flex-col items-start overflow-hidden rounded-sm border-l-[3px] px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] transition-[opacity,box-shadow] select-none hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                isFaded && FADED_BLOCK_CLASS,
+                done && DONE_BLOCK_CLASS,
                 isHighlighted && "animate-highlight-flash",
                 isSettling && "animate-block-settle",
                 isResizing

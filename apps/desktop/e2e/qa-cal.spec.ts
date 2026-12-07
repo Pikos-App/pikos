@@ -1279,3 +1279,65 @@ appTest(
     });
   }
 );
+
+const decoration = (locator: Locator) =>
+  locator.evaluate((el) => getComputedStyle(el).textDecorationLine);
+
+appTest(
+  "a done page fades without a strike through, and a past page not yet done stays at full strength",
+  { tag: ["@CAL-33"] },
+  async ({ app }) => {
+    await openCalendarMode(app);
+    // Every day of last week has passed, so each page made there has ended. One a day, so the
+    // month view has room for each chip.
+    await app.getByLabel("Previous week", { exact: true }).click();
+    await centreInView(gutterLabel(app, 10));
+    for (const [day, hour, title] of [
+      [0, 9, "Retro"],
+      [1, 11, "Planning"],
+    ] as const) {
+      await app.mouse.click(
+        await centerX(allDayCells(app).nth(day)),
+        (await hourLineY(app, hour)) + INTO_THE_HOUR
+      );
+      await nameTitle(app, title);
+    }
+    await allDayCells(app).nth(2).click();
+    await nameTitle(app, "Offsite");
+    const retro = calendarOf(app).getByRole("button", { name: /^Retro, / });
+    const planning = calendarOf(app).getByRole("button", { name: /^Planning, / });
+    const offsite = calendarOf(app).getByRole("button", { name: /^Offsite, all day/ });
+    await clickBlockCheckbox(planning, "Planning");
+    await expect(planning).toHaveAccessibleName(/, done$/);
+    await clickBlockCheckbox(offsite, "Offsite");
+    await expect(offsite).toHaveAccessibleName(/, done$/);
+    await app.mouse.move(0, 0);
+
+    await appTest.step("CAL-33 a past page that isn't done is at full strength", async () => {
+      await expect.poll(() => opacity(retro)).toBe("1");
+      expect(await decoration(retro.getByText("Retro", { exact: true }))).toBe("none");
+    });
+
+    await appTest.step(
+      "CAL-33 a done block and a done all-day bar are faded, not struck through",
+      async () => {
+        await expect.poll(() => opacity(planning)).toBe("0.5");
+        expect(await decoration(planning.getByText("Planning", { exact: true }))).toBe("none");
+        await expect.poll(() => opacity(offsite)).toBe("0.5");
+        expect(await decoration(offsite)).toBe("none");
+      }
+    );
+
+    await appTest.step("CAL-33 the month view's chips read the same", async () => {
+      await app.keyboard.press("m");
+      const month = app.getByRole("region", { name: "Month calendar" });
+      await expect(month).toBeVisible();
+      const chip = (title: string) => month.getByRole("button", { name: new RegExp(`^${title}`) });
+      await expect.poll(() => opacity(chip("Retro"))).toBe("1");
+      for (const title of ["Planning", "Offsite"]) {
+        await expect.poll(() => opacity(chip(title))).toBe("0.5");
+        expect(await decoration(chip(title))).toBe("none");
+      }
+    });
+  }
+);

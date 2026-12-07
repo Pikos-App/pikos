@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
-import { FADED_BLOCK_CLASS } from "../utils/calendarColors";
+import { DONE_BLOCK_CLASS } from "../utils/calendarColors";
 import { AllDayBar } from "./AllDayBar";
 
 // globals: false in vitest config → @testing-library's auto-cleanup never runs.
@@ -72,7 +72,7 @@ describe("AllDayBar — detached synced rendering", () => {
     expect(screen.getByLabelText("Not synced with a calendar")).toBeInTheDocument();
     expect(screen.getByText("Conference")).toBeInTheDocument();
     const bar = screen.getByRole("button", { name: /^Conference, all day/ });
-    expect(bar.className).not.toContain(FADED_BLOCK_CLASS);
+    expect(bar.className).not.toContain(DONE_BLOCK_CLASS);
   });
 
   it("is drawn at full strength, the same as a native page", () => {
@@ -89,7 +89,8 @@ describe("AllDayBar — detached synced rendering", () => {
   it("applies the done treatment when the page is done", () => {
     renderBar(makePage({ status: "done", syncState: "detached" }));
     const bar = screen.getByRole("button", { name: /^Conference, all day/ });
-    expect(bar.className).toContain(FADED_BLOCK_CLASS);
+    expect(bar.className).toContain(DONE_BLOCK_CLASS);
+    expect(bar.className).not.toContain("line-through");
   });
 });
 
