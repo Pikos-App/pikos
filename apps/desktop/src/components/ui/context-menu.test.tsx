@@ -33,6 +33,8 @@ afterEach(() => {
 
 describe("ContextMenuContent", () => {
   it("logs how a menu closed when it closes right after opening", async () => {
+    // A held clock, so a slow run (coverage) can't stretch the open past the quick-close window.
+    vi.spyOn(performance, "now").mockReturnValue(1000);
     openMenu();
     await screen.findByRole("menu");
 
