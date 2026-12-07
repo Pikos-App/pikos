@@ -1168,19 +1168,24 @@ appTest(
     // Three weeks out, on a Saturday the seed's weekly series miss unless today is one, since they
     // repeat on today's weekday; then a Thursday, which only the morning standup shares. The
     // synced page goes the day before, which shares the week whether it starts Sunday or Monday.
-    // A month's last day is a week later, since the seed's month-end close sits there too.
+    // A week later when any of those days lands on a month's first or last day, where the seed's
+    // monthly pages would push the synced chips behind "+1 more" in the month view.
     const out = await app.evaluate(() => {
       const isSaturday = new Date().getDay() === 6;
       const weekday = isSaturday ? 4 : 6;
       const d = new Date();
       d.setDate(d.getDate() + 21);
-      const nearest = 21 + ((weekday - d.getDay() + 7) % 7);
+      let days = 21 + ((weekday - d.getDay() + 7) % 7);
+      const edgeOfMonth = (offset: number) => {
+        const at = new Date();
+        at.setDate(at.getDate() + offset);
+        const next = new Date(at);
+        next.setDate(at.getDate() + 1);
+        return at.getDate() === 1 || next.getDate() === 1;
+      };
+      while (edgeOfMonth(days - 1) || edgeOfMonth(days) || edgeOfMonth(days + 1)) days += 7;
 
-      const chosen = new Date();
-      chosen.setDate(chosen.getDate() + nearest + 1);
-      const isMonthEnd = chosen.getDate() === 1;
-
-      return isMonthEnd ? nearest + 7 : nearest;
+      return days;
     });
     const day = (await stamp(app, out, "00:00")).slice(0, 10);
     const dayAfter = (await stamp(app, out + 1, "00:00")).slice(0, 10);

@@ -316,6 +316,9 @@ appTest(
     await app.mouse.down();
     await app.mouse.move(startX + 16, startY, { steps: 4 });
     await app.mouse.move(folderX, folderY, { steps: 10 });
+    // Drop only once the folder shows the page over it. A slow runner could release before the
+    // drag had registered the folder as the target, and the page stayed where it was.
+    await expect(folder).toHaveAttribute("data-drag-over", "true");
 
     const ghostBox = await app.getByTestId("page-drag-ghost").boundingBox();
     const nameBox = await folder.getByText("Archive", { exact: true }).boundingBox();
