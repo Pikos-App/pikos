@@ -66,6 +66,7 @@ function renderGrid(pages: PageSummary[]) {
         <MonthGrid
           onOpenDay={onOpenDay}
           onPageDoubleClick={onPageDoubleClick}
+          onReschedule={vi.fn()}
           pages={pages}
           weeks={WEEKS}
         />

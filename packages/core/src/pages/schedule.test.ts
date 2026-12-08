@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { computeScheduleTransition, normalizeEndInput, scheduleOnDay } from "./schedule";
+import {
+  computeScheduleTransition,
+  moveScheduleToDay,
+  normalizeEndInput,
+  scheduleOnDay,
+} from "./schedule";
 
 const ALL_DAY = "2026-05-23";
 const TIMED = "2026-05-23T10:00:00";
@@ -209,6 +214,52 @@ describe("scheduleOnDay", () => {
     expect(scheduleOnDay({ end: undefined, start: null }, day)).toEqual({
       end: undefined,
       start: "2026-10-24",
+    });
+  });
+});
+
+describe("moveScheduleToDay", () => {
+  it("a timed page keeps its time and length", () => {
+    expect(moveScheduleToDay({ end: "2026-05-23T11:30:00", start: TIMED }, "2026-05-27")).toEqual({
+      end: "2026-05-27T11:30:00",
+      start: "2026-05-27T10:00:00",
+    });
+  });
+
+  it("a timed page with no end stays a point in time", () => {
+    expect(moveScheduleToDay({ end: null, start: TIMED }, "2026-05-20")).toEqual({
+      end: undefined,
+      start: "2026-05-20T10:00:00",
+    });
+  });
+
+  it("a page that runs past midnight keeps both its clock times", () => {
+    expect(
+      moveScheduleToDay({ end: "2026-05-24T01:00:00", start: "2026-05-23T22:00:00" }, "2026-06-02")
+    ).toEqual({ end: "2026-06-03T01:00:00", start: "2026-06-02T22:00:00" });
+  });
+
+  it("a several-day all-day page keeps how many days it spans, moved later or earlier", () => {
+    expect(moveScheduleToDay({ end: "2026-05-25", start: ALL_DAY }, "2026-05-30")).toEqual({
+      end: "2026-06-01",
+      start: "2026-05-30",
+    });
+    expect(moveScheduleToDay({ end: "2026-05-25", start: ALL_DAY }, "2026-05-21")).toEqual({
+      end: "2026-05-23",
+      start: "2026-05-21",
+    });
+  });
+
+  it("keeps the clock time across a daylight-saving change", () => {
+    expect(
+      moveScheduleToDay({ end: "2026-03-07T10:00:00", start: "2026-03-07T09:00:00" }, "2026-03-09")
+    ).toEqual({ end: "2026-03-09T10:00:00", start: "2026-03-09T09:00:00" });
+  });
+
+  it("an undated page lands all-day on the day", () => {
+    expect(moveScheduleToDay({ end: null, start: null }, "2026-05-23")).toEqual({
+      end: undefined,
+      start: "2026-05-23",
     });
   });
 });

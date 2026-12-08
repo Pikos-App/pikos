@@ -398,6 +398,84 @@ describe("useThreePanelDnD — handleDragEnd: page → all-day strip", () => {
   });
 });
 
+describe("useThreePanelDnD — handleDragEnd: page → a month day", () => {
+  async function dropOnMonthDay(hook: ReturnType<typeof setup>, pageId: string, day: string) {
+    act(() => hook.result.current.dnd.handleDragStart(startEvent(pageId, "page")));
+    act(() => hook.result.current.calendarDnD.registerExternalDragUpdater(() => ({ day })));
+    act(() => {
+      window.dispatchEvent(new MouseEvent("mousemove", { clientX: 500, clientY: 300 }));
+    });
+    act(() => hook.result.current.dnd.handleDragEnd(endEventOnCalendar(pageId)));
+    await flushWrites();
+  }
+
+  it("a timed page keeps its time and length on the day it lands", async () => {
+    const hook = setup();
+    await init(hook);
+    const page = await makePage(hook, { folderId: null, title: "Dentist" });
+    await act(async () => {
+      await hook.result.current.pages.scheduleOnce(
+        page.id,
+        "2026-08-03T09:00:00",
+        "2026-08-03T10:30:00"
+      );
+    });
+    act(() => hook.result.current.ui.setActiveViewId("inbox"));
+
+    await dropOnMonthDay(hook, page.id, "2026-08-12");
+
+    await waitFor(() => {
+      expect(hook.result.current.pages.pages.find((p) => p.id === page.id)).toMatchObject({
+        scheduledEnd: "2026-08-12T10:30:00",
+        scheduledStart: "2026-08-12T09:00:00",
+      });
+    });
+  });
+
+  it("several pages each keep their own time on the day, with no stagger", async () => {
+    const hook = setup();
+    await init(hook);
+    const a = await makePage(hook, { folderId: null, title: "A" });
+    const b = await makePage(hook, { folderId: null, title: "B" });
+    await act(async () => {
+      await hook.result.current.pages.scheduleOnce(a.id, "2026-08-03T09:00:00");
+      await hook.result.current.pages.scheduleOnce(b.id, "2026-08-04", "2026-08-06");
+    });
+    act(() => {
+      hook.result.current.ui.setActiveViewId("inbox");
+      hook.result.current.selection.togglePageSelection(a.id);
+      hook.result.current.selection.togglePageSelection(b.id);
+    });
+
+    await dropOnMonthDay(hook, a.id, "2026-08-20");
+
+    await waitFor(() => {
+      expect(hook.result.current.pages.pages.find((p) => p.id === a.id)).toMatchObject({
+        scheduledStart: "2026-08-20T09:00:00",
+      });
+      expect(hook.result.current.pages.pages.find((p) => p.id === b.id)).toMatchObject({
+        scheduledEnd: "2026-08-22",
+        scheduledStart: "2026-08-20",
+      });
+    });
+  });
+
+  it("an undated page lands all-day on the day", async () => {
+    const hook = setup();
+    await init(hook);
+    const page = await makePage(hook, { folderId: null, title: "Call mum" });
+    act(() => hook.result.current.ui.setActiveViewId("inbox"));
+
+    await dropOnMonthDay(hook, page.id, "2026-08-12");
+
+    await waitFor(() => {
+      const moved = hook.result.current.pages.pages.find((p) => p.id === page.id);
+      expect(moved?.scheduledStart).toBe("2026-08-12");
+      expect(moved?.scheduledEnd ?? null).toBeNull();
+    });
+  });
+});
+
 describe("useThreePanelDnD — schedule-locked (synced) pages", () => {
   // Positive control for the locked case below: without it, a broken mousemove
   // harness would make "never writes a schedule" pass for the wrong reason.

@@ -235,7 +235,12 @@ export {
   upcomingWindowEnd,
 } from "./pages/pageFilters";
 export type { SmartViewId, SortMode } from "./pages/pageFilters";
-export { computeScheduleTransition, normalizeEndInput, scheduleOnDay } from "./pages/schedule";
+export {
+  computeScheduleTransition,
+  moveScheduleToDay,
+  normalizeEndInput,
+  scheduleOnDay,
+} from "./pages/schedule";
 export { withTodayOccurrences } from "./pages/todayOccurrences";
 export { partitionToggleSelection } from "./pages/toggleSelection";
 export type { ToggleSelectionGroups } from "./pages/toggleSelection";

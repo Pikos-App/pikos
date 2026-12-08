@@ -1,4 +1,4 @@
-import type { MonthCellEvent, VirtualOccurrence } from "@pikos/core";
+import type { MonthCellEvent, PageSummary, VirtualOccurrence } from "@pikos/core";
 import { DEFAULT_EVENT_COLOR, formatClockTime, isDone } from "@pikos/core";
 import { Repeat2 } from "lucide-react";
 
@@ -9,6 +9,7 @@ import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
 
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
+import { beginDragThreshold } from "../utils/beginDragThreshold";
 import {
   BLOCK_TIME_TEXT_CLASS,
   CHIP_BASE_CLASSES,
@@ -23,21 +24,32 @@ import { VirtualPageBlockPopover } from "./VirtualPageBlockPopover";
 interface MonthEventChipProps {
   event: MonthCellEvent;
   folderColor: string | undefined;
+  /** Dimmed while it is carried to another day. */
+  isBeingDragged: boolean;
   onDoubleClick: (pageId: string) => void;
+  /** Past the drag threshold, with where the press began, so the grid knows the day grabbed. */
+  onDragStart: (args: {
+    eventKey: string;
+    grabX: number;
+    grabY: number;
+    page: PageSummary;
+  }) => void;
   /** Its first day is drawn in an earlier row, whose bar carries the checkbox. */
   startShownAbove: boolean;
   width?: string | undefined;
 }
 
 /**
- * One event inside a month cell. Gesture-light next to `PageBlock`/`AllDayBar`: a month cell is too
- * coarse for drag or resize, so the chip only carries click to popover and double-click to open.
- * The popover pair and recurring/synced routing are the week grid's code path.
+ * One event inside a month cell: click for its popover, double-click to open it, and a drag to
+ * move it to another day. No resize, since a month cell has no hours to stretch over. The popover
+ * pair and recurring/synced routing are the week grid's code path.
  */
 export function MonthEventChip({
   event,
   folderColor,
+  isBeingDragged,
   onDoubleClick,
+  onDragStart,
   startShownAbove,
   width,
 }: MonthEventChipProps) {
@@ -47,10 +59,29 @@ export function MonthEventChip({
   const {
     handleClick,
     handlePopoverOpenChange,
+    markDragging,
     popoverOpen,
     setPopoverOpen,
     suppressPendingClick,
   } = useCalendarBlockPopover({ onDoubleClick: () => onDoubleClick(page.id) });
+
+  // The hook already no-ops; this stops the cursor advertising a move that can't happen.
+  const locked = page.scheduleLocked;
+
+  function handlePointerDown(e: React.PointerEvent) {
+    if (!e.isPrimary || e.button !== 0 || locked) return;
+    e.preventDefault();
+    const grabX = e.clientX;
+    const grabY = e.clientY;
+    beginDragThreshold(grabX, grabY, {
+      onCrossed: () => {
+        suppressPendingClick();
+        setPopoverOpen(false);
+        markDragging();
+        onDragStart({ eventKey: event.key, grabX, grabY, page });
+      },
+    });
+  }
 
   function handleCheckboxClick(e: React.MouseEvent) {
     e.stopPropagation();
@@ -81,12 +112,14 @@ export function MonthEventChip({
             "relative flex w-full cursor-default! items-center gap-1",
             CHIP_BASE_CLASSES,
             done && DONE_BLOCK_CLASS,
+            isBeingDragged && "opacity-40",
             // Square ends say the event carries on into the previous or next week row.
             continuesBefore && "rounded-tl-none rounded-bl-none",
             continuesAfter && "rounded-tr-none rounded-br-none"
           )}
           onClick={handleClick}
           onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={handlePointerDown}
           style={{ ...chipFolderStyle(folderColor), width }}
         >
           {!showsCheckbox ? (

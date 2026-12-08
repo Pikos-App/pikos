@@ -144,6 +144,7 @@ export function CalendarView() {
         <MonthGrid
           onOpenDay={handleOpenDay}
           onPageDoubleClick={handlePageDoubleClick}
+          onReschedule={handleReschedule}
           pages={expandedPages}
           weeks={monthWeeks}
         />

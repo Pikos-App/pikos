@@ -1345,3 +1345,119 @@ appTest(
     });
   }
 );
+
+/** Month view on next month, whose second to fifth rows are wholly its own days and all ahead of
+ *  today, so a quick-added date can't be read as next year's. */
+async function openNextMonth(app: Page) {
+  await openCalendarMode(app);
+  await app.keyboard.press("m");
+  const month = app.getByRole("region", { name: "Month calendar" });
+  const cells = month.getByLabel(/^Events on /);
+  const before = await cells.nth(10).getAttribute("aria-label");
+  await app.getByRole("button", { name: "Next month" }).click();
+  await expect(cells.nth(10)).not.toHaveAttribute("aria-label", before ?? "");
+
+  /** "Mar 10" for the cell at `index`, as Quick Add reads a date. */
+  async function dateOf(index: number) {
+    const label = (await cells.nth(index).getAttribute("aria-label")) ?? "";
+    const day = parse(label.replace("Events on ", ""), "EEEE MMMM d, yyyy", new Date());
+    return format(day, "MMM d");
+  }
+
+  return { cells, dateOf, month };
+}
+
+async function centre(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("nothing to aim at");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+appTest(
+  "a month chip drags to another day, keeping its time, its length, and asking for a repeat",
+  { tag: ["@CAL-34"] },
+  async ({ app }) => {
+    const { cells, dateOf } = await openNextMonth(app);
+    const chipIn = (index: number, name: string) =>
+      cells.nth(index).getByRole("button", { exact: true, name });
+
+    await appTest.step("CAL-34 a 9 AM page lands on the day it's let go, still at 9", async () => {
+      await quickAdd(app, `Dentist ${await dateOf(15)} 9am`);
+      await expect(chipIn(15, "Dentist 9:00am")).toBeVisible();
+      await drag(app, await centre(chipIn(15, "Dentist 9:00am")), await centre(cells.nth(18)));
+      await expect(chipIn(18, "Dentist 9:00am")).toBeVisible();
+      await expect(chipIn(15, "Dentist 9:00am")).toHaveCount(0);
+    });
+
+    await appTest.step("CAL-34 a three-day bar held by its last day moves one day on", async () => {
+      await quickAdd(app, `Offsite ${await dateOf(8)} through ${await dateOf(10)}`);
+      const bar = chipIn(8, "Offsite");
+      await expect(bar).toBeVisible();
+      const barY = (await centre(bar)).y;
+      await drag(
+        app,
+        { x: (await centre(cells.nth(10))).x, y: barY },
+        { x: (await centre(cells.nth(11))).x, y: barY }
+      );
+      await expect(chipIn(9, "Offsite")).toBeVisible();
+      await expect(chipIn(8, "Offsite")).toHaveCount(0);
+      const cellWidth = (await cells.nth(9).boundingBox())?.width ?? 0;
+      const barWidth = (await chipIn(9, "Offsite").boundingBox())?.width ?? 0;
+      expect(barWidth).toBeGreaterThan(2.5 * cellWidth);
+      expect(barWidth).toBeLessThan(3.5 * cellWidth);
+    });
+
+    await appTest.step(
+      "CAL-34 a later date of a repeating page asks which dates move",
+      async () => {
+        await quickAdd(app, "Standup every day 8am");
+        await expect(chipIn(22, "Standup 8:00am")).toBeVisible();
+        await drag(app, await centre(chipIn(22, "Standup 8:00am")), await centre(cells.nth(23)));
+        const ask = app.getByRole("alertdialog", { name: "Move “Standup”?" });
+        await expect(ask).toBeVisible();
+        await expect(ask.getByRole("button", { name: "All dates" })).toBeVisible();
+        await expect(ask.getByRole("button", { name: "This and following" })).toBeVisible();
+        await ask.getByRole("button", { name: "This date" }).click();
+        await expect(chipIn(22, "Standup 8:00am")).toHaveCount(0);
+        await expect(chipIn(23, "Standup 8:00am")).toHaveCount(2);
+      }
+    );
+  }
+);
+
+appTest(
+  "a page dragged from the list onto a month day lands there, keeping its time",
+  { tag: ["@CAL-35"] },
+  async ({ app }) => {
+    await quickAdd(app, "Call the bank today 2pm");
+    await quickAdd(app, "Draft the brief");
+    const { cells } = await openNextMonth(app);
+    const row = (title: string) => app.locator("[data-page-list-item]").filter({ hasText: title });
+
+    await appTest.step("CAL-35 the day under the pointer lights up", async () => {
+      const from = await centre(row("Call the bank"));
+      const to = await centre(cells.nth(16));
+      await app.mouse.move(from.x, from.y);
+      await app.mouse.down();
+      await app.mouse.move(from.x, from.y + 16, { steps: 4 });
+      await app.mouse.move(to.x, to.y, { steps: 10 });
+      await expect(cells.nth(16)).toHaveAttribute("data-drop-target", "true");
+      await expect(cells.nth(17)).not.toHaveAttribute("data-drop-target");
+      await app.mouse.up();
+    });
+
+    await appTest.step("CAL-35 a timed page lands on the day at its own time", async () => {
+      await expect(
+        cells.nth(16).getByRole("button", { exact: true, name: "Call the bank 2:00pm" })
+      ).toBeVisible();
+      await expect(cells.nth(16)).not.toHaveAttribute("data-drop-target");
+    });
+
+    await appTest.step("CAL-35 a page with no date lands all day", async () => {
+      await drag(app, await centre(row("Draft the brief")), await centre(cells.nth(17)));
+      await expect(
+        cells.nth(17).getByRole("button", { exact: true, name: "Draft the brief" })
+      ).toBeVisible();
+    });
+  }
+);

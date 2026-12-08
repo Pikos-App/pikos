@@ -216,14 +216,17 @@ surface-appropriate message. **Duration is the one thing inferred:** a bare time
 shifts the end with the start, and a move within all-day keeps the span, because a drag in the
 app keeps its length. `--unschedule` removes every one-off schedule row, as the app's Clear
 Date does, and `--no-end` drops only the end; both take the same refusals.
-¹¹ `useTimedDrag` / `useTimedResize` / `useAllDayDrag` short-circuit on `scheduleLocked`, and
-`PageBlock` also suppresses the grab/resize _affordances_ so the cursor never advertises a move
-that can't happen (`PageBlock.tsx`).
+¹¹ `useTimedDrag` / `useTimedResize` / `useAllDayDrag` / `useMonthDrag` short-circuit on
+`scheduleLocked`, and `PageBlock` also suppresses the grab/resize _affordances_ so the cursor never
+advertises a move that can't happen (`PageBlock.tsx`). A month chip moves by whole days, as far as
+the pointer moved from the day it was grabbed, keeping its clock times and its length
+(`moveScheduleToDay`); a repeating page asks which dates move, as on the week grid.
 ¹² Synced pages _are_ in a page list: their calendar folder's, plus search and Today. The
 list-to-calendar drag and the Today-nav drop both filter locked pages through
 `useThreePanelDnD`'s `unlockedIds` before calling `scheduleOnce`, and the ghost preview is
 suppressed for a locked drag so no drop is advertised. A mixed multi-select still schedules its
-unlocked members. A detached page schedules normally.
+unlocked members. A detached page schedules normally. Dropped on a month day, which has no hours,
+each page keeps its own time and length on that day, and an undated page lands all-day.
 ¹³ Reminders are user-owned and stay editable on every **timed** synced event, one-off and
 recurring alike (`MetadataHeader.tsx` and `PageBlockPopover`, both gated on `isTimedIso`
 alone). An all-day event takes the day-before lead instead, on every origin. See §3. The CLI

@@ -1,9 +1,15 @@
 // Pure date-string transforms shared by calendar blocks and the editor's date-picker chip.
 
-import { getHours, getMinutes } from "date-fns";
+import { addDays, differenceInCalendarDays, getHours, getMinutes } from "date-fns";
 
 import { toISODateOnly, toISODateTime } from "../format/dateTimePicker";
-import { formatLocalISO, isAllDayIso, isTimedIso, parseLocalISO } from "../utils/dates";
+import {
+  formatDateOnly,
+  formatLocalISO,
+  isAllDayIso,
+  isTimedIso,
+  parseLocalISO,
+} from "../utils/dates";
 
 /**
  * The end for an event whose start the user picks as `iso`, which must be non-null (a null
@@ -60,6 +66,33 @@ export function scheduleOnDay(
       : toISODateOnly(day);
 
   return computeScheduleTransition(current, iso);
+}
+
+/** A wall-clock string moved `days` calendar days, its time of day, if any, untouched. Counted on
+ *  the date alone, so a daylight-saving change in between can't move the clock time. */
+function shiftDate(iso: string, days: number): string {
+  return formatDateOnly(addDays(parseLocalISO(iso.slice(0, 10)), days)) + iso.slice(10);
+}
+
+/**
+ * Moves a page so it starts on `day` (`YYYY-MM-DD`), as a drop on a day with no hours does: a
+ * timed page keeps its clock times, an all-day page keeps how many days it spans, and an
+ * undated page lands all-day. Unlike `scheduleOnDay`, the end moves with the start by whole days.
+ */
+export function moveScheduleToDay(
+  current: { start: string | null | undefined; end: string | null | undefined },
+  day: string
+): { start: string; end: string | undefined } {
+  if (!current.start) return { end: undefined, start: day };
+
+  const days = differenceInCalendarDays(
+    parseLocalISO(day),
+    parseLocalISO(current.start.slice(0, 10))
+  );
+  return {
+    end: current.end ? shiftDate(current.end, days) : undefined,
+    start: shiftDate(current.start, days),
+  };
 }
 
 /**

@@ -1,10 +1,12 @@
 import type { MonthCell, PageSummary } from "@pikos/core";
 import { placeMonthWeek } from "@pikos/core";
 import { format } from "date-fns";
+import { useRef } from "react";
 
 import { cn } from "@/lib/utils";
 import { usePages } from "@/shared/context/PagesContext";
 
+import { useMonthDrag } from "../hooks/useMonthDrag";
 import { CHIP_HEIGHT_CLASS, WEEKEND_TINT_CLASS } from "../utils/calendarColors";
 import { MonthEventChip } from "./MonthEventChip";
 
@@ -13,6 +15,8 @@ interface MonthGridProps {
   pages: PageSummary[];
   onPageDoubleClick: (pageId: string) => void;
   onOpenDay: (day: Date) => void;
+  /** With `originalDate` the moved chip is a later date of a repeating page, as on the week grid. */
+  onReschedule: (pageId: string, start: string, end?: string, originalDate?: string) => void;
 }
 
 function weekdayLabels(week: MonthCell[]): string[] {
@@ -34,11 +38,20 @@ function barWidth(spanCols: number): string | undefined {
 
 /**
  * Month view: the visible month padded to whole weeks, each cell listing chips with a "+K more"
- * pill at the cap. No drag-to-move, resize or drag-to-create: a month cell has no time axis, so
- * the time grid stays the place for scheduling, and every path out of month view lands there.
+ * pill at the cap. A page moves between days here, from a chip or from the list beside it, and
+ * keeps its time. No resize or drag-to-create: a month cell has no time axis, so the time grid
+ * stays the place for setting a time, and every path out of month view lands there.
  */
-export function MonthGrid({ onOpenDay, onPageDoubleClick, pages, weeks }: MonthGridProps) {
+export function MonthGrid({
+  onOpenDay,
+  onPageDoubleClick,
+  onReschedule,
+  pages,
+  weeks,
+}: MonthGridProps) {
   const { folders } = usePages();
+  const gridRef = useRef<HTMLDivElement>(null);
+  const { draggingKey, dropRange, handleChipDragStart } = useMonthDrag({ gridRef, onReschedule });
   // Same folder-to-colour source as the week grid's all-day section, so a page keeps one colour.
   const folderColorMap = new Map(
     folders.flatMap((f) => (f.color ? [[f.id, f.color] as [string, string]] : []))
@@ -55,7 +68,7 @@ export function MonthGrid({ onOpenDay, onPageDoubleClick, pages, weeks }: MonthG
         ))}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" ref={gridRef}>
         {weeks.map((week, row) => (
           <div className="flex min-h-24 flex-1" key={week[0]?.key}>
             {placeMonthWeek(
@@ -64,6 +77,9 @@ export function MonthGrid({ onOpenDay, onPageDoubleClick, pages, weeks }: MonthG
             ).map(({ lanes, overflowCount }, col) => {
               const cell = week[col]!;
               const weekend = cell.date.getDay() === 0 || cell.date.getDay() === 6;
+              const day = format(cell.date, "yyyy-MM-dd");
+              const isDropTarget =
+                dropRange !== null && day >= dropRange.from && day <= dropRange.to;
               return (
                 // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- the cell is a pointer convenience surface, not a control: it must not take a button role because it contains real buttons (the day number, the chips, the overflow pill), and the day-number button is the keyboard-reachable equivalent of clicking it
                 <div
@@ -71,8 +87,11 @@ export function MonthGrid({ onOpenDay, onPageDoubleClick, pages, weeks }: MonthG
                   className={cn(
                     "flex min-w-0 flex-1 flex-col gap-px overflow-x-visible overflow-y-clip border-t border-l border-border-grid px-1 pb-1",
                     weekend && WEEKEND_TINT_CLASS,
-                    !cell.inMonth && "bg-muted/40"
+                    !cell.inMonth && "bg-muted/40",
+                    isDropTarget && "bg-accent/30"
                   )}
+                  data-drop-target={isDropTarget || undefined}
+                  data-month-day={day}
                   key={cell.key}
                   onClick={() => onOpenDay(cell.date)}
                   onKeyDown={(e) => {
@@ -105,8 +124,10 @@ export function MonthGrid({ onOpenDay, onPageDoubleClick, pages, weeks }: MonthG
                             ? folderColorMap.get(bar.event.page.folderId)
                             : undefined
                         }
+                        isBeingDragged={draggingKey === bar.event.key}
                         key={bar.event.key}
                         onDoubleClick={onPageDoubleClick}
+                        onDragStart={handleChipDragStart}
                         startShownAbove={bar.event.continuesBefore && row > 0}
                         width={barWidth(bar.spanCols)}
                       />
