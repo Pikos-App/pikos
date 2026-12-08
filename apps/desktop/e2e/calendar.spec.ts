@@ -815,6 +815,7 @@ function runs(frames: BlockFrame[], look: (f: BlockFrame) => string): string[] {
 for (const repeating of [true, false]) {
   appTest(
     `ticking a ${repeating ? "repeating" : "plain"} page beside another redraws it in place and moves nothing`,
+    { tag: ["@CAL-36:2"] },
     async ({ app }) => {
       // Wide enough that a half column keeps its title rather than folding into "+1".
       await app.setViewportSize({ height: 900, width: 2000 });
