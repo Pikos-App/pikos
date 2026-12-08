@@ -48,6 +48,11 @@ verify-driver = [
   "objc2-app-kit/NSImage",
   "objc2-app-kit/NSImageRep",
   "objc2-app-kit/NSBitmapImageRep",
+  "objc2-app-kit/NSApplication",
+  "objc2-app-kit/NSGraphicsContext",
+  "objc2-app-kit/objc2-core-graphics",
+  "dep:objc2-core-graphics",
+  "objc2-foundation/NSGeometry",
   "dep:objc2-web-kit",
   "objc2-foundation/NSData",
   "objc2-foundation/NSDictionary",
@@ -99,6 +104,8 @@ block2 = "0.6"
 # The mouse's side buttons (src/side_buttons.rs), and the verify driver's window snapshot. Already
 # in the tree through tao.
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSEvent", "NSResponder", "NSWindow"] }
+# The verify driver's mouse buttons past the right one, already in the tree.
+objc2-core-graphics = { version = "0.3", optional = true, default-features = false, features = ["std", "CGEvent", "CGEventTypes"] }
 objc2-web-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "block2", "objc2-app-kit", "WKWebView", "WKSnapshotConfiguration"] }
 
 [dev-dependencies]

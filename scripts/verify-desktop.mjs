@@ -23,6 +23,8 @@
 //   node scripts/verify-desktop.mjs eval <js>           run an async function body, print its result
 //   node scripts/verify-desktop.mjs screenshot <file>   the window as PNG
 //   node scripts/verify-desktop.mjs window [x y w h]    the window's frame in points, after setting it
+//   node scripts/verify-desktop.mjs mouse <button>      a native click of AppKit's button 2 to 31 in
+//                                                       the window: 3 is back, 4 is forward
 //   node scripts/verify-desktop.mjs quit                quit it as the Quit menu item does
 //   node scripts/verify-desktop.mjs relaunch            open the last build again, keeping its data
 //
@@ -629,6 +631,16 @@ return el.innerText;`,
     const reply = await send({ bounds, cmd: "window" });
     if (!reply.ok) fail(reply.error);
     print(`${reply.x} ${reply.y} ${reply.width} ${reply.height}`);
+    break;
+  }
+  case "mouse": {
+    const button = Number(args[0]);
+    if (!Number.isInteger(button)) fail("mouse takes AppKit's button number: 3 is back, 4 forward");
+    const before = await confirmedInfo();
+    const reply = await send({ button, cmd: "otherMouse" });
+    if (!reply) fail(`${NAME} stopped answering before the click`);
+    if (!reply.ok) fail(reply.error);
+    printIfAny(await evaluate("await settle();", before));
     break;
   }
   case "cleanup":

@@ -59,6 +59,7 @@ enum Request {
     Eval { js: String },
     Screenshot,
     Window { bounds: Option<Bounds> },
+    OtherMouse { button: i64 },
     Quit,
 }
 
@@ -193,6 +194,7 @@ fn answer(app: &AppHandle, request: Request, data_dir: &Path) -> Result<Value, S
             json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) })
         }),
         Request::Window { bounds } => window_bounds(app, bounds),
+        Request::OtherMouse { button } => other_mouse_click(app, button).map(|()| json!({})),
         Request::Quit => {
             crate::menu::quit(app);
             Ok(json!({}))
@@ -233,6 +235,59 @@ fn window_bounds(app: &AppHandle, bounds: Option<Bounds>) -> Result<Value, Strin
         "width": size.width,
         "height": size.height,
     }))
+}
+
+/// Presses and releases a mouse button past the right one, by AppKit's number for it (2 is the
+/// middle button, 3 and 4 the side buttons), at the middle of the window. The pair goes into the
+/// app's own event queue, so it meets the app's event monitors and then the web view, as a real
+/// mouse's does once the window server has delivered it. Posting from outside the app would need
+/// an accessibility grant the agent doesn't have.
+fn other_mouse_click(app: &AppHandle, button: i64) -> Result<(), String> {
+    use objc2_app_kit::{NSApplication, NSEvent, NSEventModifierFlags, NSEventType, NSWindow};
+    use objc2_core_graphics::{CGEvent, CGEventField};
+    use objc2_foundation::NSPoint;
+
+    if !(2..=31).contains(&button) {
+        return Err(format!(
+            "there's no other mouse button {button}: AppKit numbers them 2 to 31"
+        ));
+    }
+    let ns_window = window(app)?
+        .ns_window()
+        .map_err(|e| format!("reaching the window failed: {e}"))? as usize;
+    let (tx, rx) = mpsc::channel::<Result<(), String>>();
+    app.run_on_main_thread(move || {
+        let Some(mtm) = objc2::MainThreadMarker::new() else {
+            deliver(&tx, Err("the window was reached off the main thread".into()));
+            return;
+        };
+        // SAFETY: Tauri's ns_window is the live NSWindow behind the main window, and this runs on
+        // the main thread.
+        let ns_window = unsafe { &*(ns_window as *const NSWindow) };
+        let size = ns_window.frame().size;
+        let at = NSPoint::new(size.width / 2.0, size.height / 2.0);
+        let post = |kind: NSEventType| -> Result<(), String> {
+            let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+                kind, at, NSEventModifierFlags::empty(), 0.0, ns_window.windowNumber(), None, 0, 1, 0.0,
+            )
+            .ok_or("AppKit refused to make the mouse event")?;
+            // The constructor has no button number, so it goes in through the event's CGEvent.
+            let cg = event.CGEvent().ok_or("the mouse event has no CGEvent")?;
+            CGEvent::set_integer_value_field(
+                Some(&cg),
+                CGEventField::MouseEventButtonNumber,
+                button,
+            );
+            let event = NSEvent::eventWithCGEvent(&cg).ok_or("AppKit refused the CGEvent")?;
+            NSApplication::sharedApplication(mtm).postEvent_atStart(&event, false);
+            Ok(())
+        };
+        let posted = post(NSEventType::OtherMouseDown).and_then(|()| post(NSEventType::OtherMouseUp));
+        deliver(&tx, posted);
+    })
+    .map_err(|e| format!("reaching the main thread failed: {e}"))?;
+    rx.recv_timeout(SNAPSHOT_TIMEOUT)
+        .map_err(|e| format!("the main thread didn't post the click: {e}"))?
 }
 
 fn window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
