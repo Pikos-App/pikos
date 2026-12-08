@@ -19,6 +19,7 @@ import { useHeightResize } from "../hooks/useHeightResize";
 import { useScrollPersist } from "../hooks/useScrollPersist";
 import { useTimedDrag } from "../hooks/useTimedDrag";
 import { useTimedResize } from "../hooks/useTimedResize";
+import { disableSelect, enableSelect } from "../utils/dragSelect";
 import { eatNextClick } from "../utils/eatNextClick";
 import { AllDaySection } from "./AllDaySection";
 import type { DragGhost } from "./DayColumn";
@@ -39,15 +40,6 @@ interface WeekGridProps {
   onReschedule: (pageId: string, start: string, end?: string, originalDate?: string) => void;
   pages: PageSummary[];
   loading: boolean;
-}
-
-function disableSelect(cursorClass: "dragging-grab" | "dragging-resize") {
-  document.body.style.userSelect = "none";
-  document.documentElement.classList.add(cursorClass);
-}
-function enableSelect() {
-  document.body.style.userSelect = "";
-  document.documentElement.classList.remove("dragging-grab", "dragging-resize");
 }
 
 export function WeekGrid({
