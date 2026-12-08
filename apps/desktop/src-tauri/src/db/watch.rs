@@ -62,30 +62,59 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-/// Another process's changes as the change counter last showed them.
-#[derive(PartialEq)]
-struct OutsideChanges {
+/// The change counter as last read: every writer's changes, and another process's alone.
+struct Changes {
     epoch: String,
-    count: i64,
+    all: i64,
+    outside: i64,
 }
 
-impl OutsideChanges {
-    /// None when the counter can't be read, which [`moved_since`] counts as a change: a
+impl Changes {
+    /// None when the counter can't be read, which [`Moved::since`] counts as a change: a
     /// spurious reload beats a missed one.
     fn read(pool: &SqlitePool) -> Option<Self> {
         let state = tauri::async_runtime::block_on(pikos_db::changes::change_state(pool)).ok()?;
         Some(Self {
             epoch: state.epoch,
-            count: state.seq - state.own_changes,
+            all: state.seq,
+            outside: state.seq - state.own_changes,
         })
     }
 }
 
-fn moved_since(seen: &mut Option<OutsideChanges>, pool: &SqlitePool) -> bool {
-    let now = OutsideChanges::read(pool);
-    let moved = now.is_none() || *seen != now;
-    *seen = now;
-    moved
+/// What a burst of writes to the file changed, by the counter.
+struct Moved {
+    /// Anything a view reads, by any writer. A write only to tables the counter leaves out, like
+    /// the reminder log or sync's bookkeeping, changes nothing on screen.
+    any: bool,
+    /// Another process's changes, which the bracket around the app's own background work lets
+    /// through.
+    outside: bool,
+}
+
+impl Moved {
+    fn since(seen: &mut Option<Changes>, pool: &SqlitePool) -> Self {
+        let now = Changes::read(pool);
+        let moved = match (seen.as_ref(), now.as_ref()) {
+            (Some(a), Some(b)) => Self {
+                any: a.epoch != b.epoch || a.all != b.all,
+                outside: a.epoch != b.epoch || a.outside != b.outside,
+            },
+            _ => Self {
+                any: true,
+                outside: true,
+            },
+        };
+        *seen = now;
+        moved
+    }
+}
+
+/// Whether the writes to the file since `seen` are news for the app: a change a view shows, and
+/// another process's when the app's own background work has the bracket open.
+fn reaches_app(seen: &mut Option<Changes>, pool: &SqlitePool) -> bool {
+    let moved = Moved::since(seen, pool);
+    moved.any && (moved.outside || !suppressed())
 }
 
 /// Spawn a background watcher on the workspace file's directory. Best-effort:
@@ -119,14 +148,11 @@ fn watch(db_path: &str, pool: &SqlitePool, mut emit: impl FnMut()) -> notify::Re
     let mut watcher = RecommendedWatcher::new(tx, Config::default())?;
     watcher.watch(&dir, RecursiveMode::NonRecursive)?;
 
-    let mut seen = OutsideChanges::read(pool);
+    let mut seen = Changes::read(pool);
     pump(&rx, &prefix, DEBOUNCE, || {
-        let outside_wrote = moved_since(&mut seen, pool);
-        if suppressed() && !outside_wrote {
-            return;
+        if reaches_app(&mut seen, pool) {
+            emit();
         }
-
-        emit();
     });
     Ok(())
 }
@@ -258,6 +284,38 @@ mod tests {
 
         assert_eq!(*outside.lock().unwrap(), 0);
         let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn a_write_no_view_reads_reaches_nothing() {
+        let _bracket = BRACKET.lock().unwrap_or_else(|e| e.into_inner());
+        SUPPRESS_DEPTH.store(0, Ordering::Relaxed);
+        SUPPRESS_UNTIL_MS.store(0, Ordering::Relaxed);
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let pool = rt.block_on(pikos_db::test_pool());
+        let page = rt
+            .block_on(pikos_db::create_page_impl(&pool, new_page("Standup")))
+            .unwrap();
+        let mut seen = Changes::read(&pool);
+
+        rt.block_on(pikos_db::log_reminder_fired(
+            &pool,
+            &page.id,
+            "s1#10",
+            "2026-05-25 08:50:00",
+        ))
+        .unwrap();
+        let from_the_log = reaches_app(&mut seen, &pool);
+        rt.block_on(
+            sqlx::query("UPDATE pages SET title = 'Standup, moved' WHERE id = ?")
+                .bind(&page.id)
+                .execute(&pool),
+        )
+        .unwrap();
+        let from_a_title = reaches_app(&mut seen, &pool);
+
+        assert!(!from_the_log, "a reminder logged reloads nothing");
+        assert!(from_a_title, "a change a view shows still does");
     }
 
     const OUTSIDE_WRITER_DB: &str = "PIKOS_WATCH_OUTSIDE_WRITER_DB";
