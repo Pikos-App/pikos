@@ -173,6 +173,8 @@ export function useMenuEvents() {
   }, [setRightPanel]);
 }
 
+/** The mouse's back and forward buttons, by the number the web view gives them. On the Mac the
+ *  native layer catches them first (src-tauri/src/side_buttons.rs), so this serves the others. */
 const HISTORY_BUTTONS: Partial<Record<number, -1 | 1>> = { 3: -1, 4: 1 };
 
 function useMouseHistoryButtons() {

@@ -13,6 +13,8 @@ mod error;
 mod logging;
 mod menu;
 mod notifications;
+#[cfg(target_os = "macos")]
+mod side_buttons;
 #[cfg(feature = "verify-driver")]
 mod verify_driver;
 mod window_state;
@@ -102,6 +104,9 @@ pub fn run() {
             // Must run on the main thread; degrades to the plugin path on unbundled dev binaries.
             #[cfg(target_os = "macos")]
             notifications::macos::setup(app.handle());
+
+            #[cfg(target_os = "macos")]
+            side_buttons::install(app.handle());
 
             // A benchmark launch would deliver the seeded workspace's reminders to whoever is
             // running it, and the delivery work would land in the timings.

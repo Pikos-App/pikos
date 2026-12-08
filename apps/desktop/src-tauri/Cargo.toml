@@ -45,7 +45,9 @@ e2e-bridge = [
 # every release path clear of it.
 verify-driver = [
   "dep:base64",
-  "dep:objc2-app-kit",
+  "objc2-app-kit/NSImage",
+  "objc2-app-kit/NSImageRep",
+  "objc2-app-kit/NSBitmapImageRep",
   "dep:objc2-web-kit",
   "objc2-foundation/NSData",
   "objc2-foundation/NSDictionary",
@@ -94,8 +96,9 @@ objc2 = { version = "0.6", features = ["exception"] }
 objc2-foundation = { version = "0.3", features = ["NSArray", "NSString", "NSError", "NSBundle"] }
 objc2-user-notifications = "0.3"
 block2 = "0.6"
-# The verify driver's window snapshot, already in the tree through wry.
-objc2-app-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "NSImage", "NSImageRep", "NSBitmapImageRep"] }
+# The mouse's side buttons (src/side_buttons.rs), and the verify driver's window snapshot. Already
+# in the tree through tao.
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSEvent", "NSResponder", "NSWindow"] }
 objc2-web-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "block2", "objc2-app-kit", "WKWebView", "WKSnapshotConfiguration"] }
 
 [dev-dependencies]

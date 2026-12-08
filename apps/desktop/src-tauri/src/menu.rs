@@ -579,7 +579,7 @@ fn is_format_item(id: &str) -> bool {
         || FORMAT_BLOCKS.iter().any(|(block, _)| *block == id)
 }
 
-fn forward_to_webview<R: Runtime>(app: &AppHandle<R>, id: &str) {
+pub(crate) fn forward_to_webview<R: Runtime>(app: &AppHandle<R>, id: &str) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.eval(format!(
             "window.__onMenuEvent && window.__onMenuEvent('{}')",
