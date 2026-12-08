@@ -184,6 +184,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
 
   const recurring = useRecurringWrites({
     adapter,
+    adoptCreated: (page) => viewCache.adoptCreated(page),
     enqueue,
     pagesRef,
     recurrenceRulesRef,

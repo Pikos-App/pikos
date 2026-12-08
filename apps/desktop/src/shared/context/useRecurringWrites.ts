@@ -84,6 +84,7 @@ function upsertPage(pages: PageSummary[], page: PageSummary): PageSummary[] {
 
 export function useRecurringWrites({
   adapter,
+  adoptCreated,
   enqueue,
   pagesRef,
   recurrenceRulesRef,
@@ -92,6 +93,9 @@ export function useRecurringWrites({
   updatePage,
 }: {
   adapter: StorageAdapter;
+  /** Holds a page the write made and puts it on the calendar range on screen, which a page held
+   *  only through `setPages` joins at the next refetch. */
+  adoptCreated: (page: PageSummary) => void;
   enqueue: <T>(pageId: string, fn: () => Promise<T>) => Promise<T>;
   pagesRef: RefObject<PageSummary[]>;
   recurrenceRulesRef: RefObject<PageRecurrenceRule[]>;
@@ -317,13 +321,16 @@ export function useRecurringWrites({
       throw err;
     }
 
-    setPages((prev) =>
-      upsertPage(
-        prev.map((p) => (p.id === pageId ? result.head : p)),
-        result.clone
-      )
-    );
+    adoptCompletion(pageId, result);
     return result;
+  }
+
+  /** The advanced head and its done copy land in the same task, so the calendar draws the swap as
+   *  one frame. Held through `setPages` alone, the copy would join the range only at the refetch,
+   *  and until then the day would be a page short and the pages beside it re-split the column. */
+  function adoptCompletion(pageId: string, result: CompleteRecurringResult): void {
+    setPages((prev) => prev.map((p) => (p.id === pageId ? result.head : p)));
+    adoptCreated(result.clone);
   }
 
   /** Each step is the ordinary single completion, so the client never computes a date. Stops when
@@ -411,12 +418,7 @@ export function useRecurringWrites({
     } finally {
       completingSyncedRef.current.delete(key);
     }
-    setPages((prev) =>
-      upsertPage(
-        prev.map((p) => (p.id === input.pageId ? result.head : p)),
-        result.clone
-      )
-    );
+    adoptCompletion(input.pageId, result);
     return result;
   }
 

@@ -1,8 +1,9 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
   test as appTest,
   centreInView,
+  clickBlockCheckbox,
   createFolder,
   expect,
   mod,
@@ -716,6 +717,158 @@ appTest("Escape in the editor unfocuses it first", { tag: ["@CAL-21:2"] }, async
     await expect(calendar).toBeVisible();
   });
 });
+
+/** What one painted frame showed of a block: whether the element marked before the tick is the one
+ *  in its slot, where it sits, and how it draws. */
+interface BlockFrame {
+  box: string;
+  element: "kept" | "replaced" | "gone";
+  label: string;
+  opacity: string;
+}
+
+/**
+ * Marks the two blocks' elements, ticks the first, and records both on every animation frame
+ * until `settleMs` after the tick. An assertion on where things end up passes over a block that
+ * vanished, moved or was replaced for a frame or two; the frames show it.
+ */
+async function tickAndWatchFrames(
+  app: Page,
+  ticked: Locator,
+  neighbour: Locator,
+  title: string,
+  settleMs = 1500
+): Promise<{ ticked: BlockFrame[]; neighbour: BlockFrame[] }> {
+  await ticked.evaluate(
+    (el) => ((window as unknown as { __tickedBlock: Element }).__tickedBlock = el)
+  );
+  await neighbour.evaluate(
+    (el) => ((window as unknown as { __neighbourBlock: Element }).__neighbourBlock = el)
+  );
+  await app.evaluate((ms) => {
+    type Probe = { done: Promise<unknown>; start: () => void };
+    const w = window as unknown as {
+      __tickedBlock: HTMLElement;
+      __neighbourBlock: HTMLElement;
+      __framesProbe: Probe;
+    };
+    const column = w.__tickedBlock.closest('[role="group"]')!;
+    // The slot is what's at the marked element's place in the column: the element itself, or
+    // whatever took over its title there.
+    const watch = (marked: HTMLElement) => {
+      const name = (marked.getAttribute("aria-label") ?? "").split(",")[0]!;
+      return () => {
+        const inSlot =
+          [...column.querySelectorAll<HTMLElement>("[data-cal-page-id]")].find(
+            (el) => (el.getAttribute("aria-label") ?? "").split(",")[0] === name
+          ) ?? null;
+        const el = marked.isConnected ? marked : inSlot;
+        const r = el?.getBoundingClientRect();
+        return {
+          box: r ? `${r.x},${r.y},${r.width},${r.height}` : "none",
+          element: marked.isConnected ? "kept" : inSlot ? "replaced" : "gone",
+          label: el?.getAttribute("aria-label") ?? "",
+          opacity: el ? getComputedStyle(el).opacity : "",
+        };
+      };
+    };
+    const readTicked = watch(w.__tickedBlock);
+    const readNeighbour = watch(w.__neighbourBlock);
+    const frames = { neighbour: [] as unknown[], ticked: [] as unknown[] };
+    let resolve: (v: unknown) => void = () => {};
+    const done = new Promise((r) => (resolve = r));
+    w.__framesProbe = {
+      done,
+      start: () => {
+        const until = performance.now() + ms;
+        // The first entry is the block as it stood before the tick.
+        frames.ticked.push(readTicked());
+        frames.neighbour.push(readNeighbour());
+        const frame = () => {
+          frames.ticked.push(readTicked());
+          frames.neighbour.push(readNeighbour());
+          if (performance.now() < until) requestAnimationFrame(frame);
+          else resolve(frames);
+        };
+        requestAnimationFrame(frame);
+      },
+    };
+  }, settleMs);
+
+  await ticked.hover();
+  await app.evaluate(() =>
+    (window as unknown as { __framesProbe: { start: () => void } }).__framesProbe.start()
+  );
+  await clickBlockCheckbox(ticked, title);
+  return app.evaluate(
+    () =>
+      (window as unknown as { __framesProbe: { done: Promise<unknown> } }).__framesProbe
+        .done as Promise<{ ticked: BlockFrame[]; neighbour: BlockFrame[] }>
+  );
+}
+
+/** Each run of frames that looked the same, once: a steady block is one entry, a flash is three. */
+function runs(frames: BlockFrame[], look: (f: BlockFrame) => string): string[] {
+  return frames.map(look).filter((seen, i, all) => i === 0 || seen !== all[i - 1]);
+}
+
+for (const repeating of [true, false]) {
+  appTest(
+    `ticking a ${repeating ? "repeating" : "plain"} page beside another redraws it in place and moves nothing`,
+    async ({ app }) => {
+      // Wide enough that a half column keeps its title rather than folding into "+1".
+      await app.setViewportSize({ height: 900, width: 2000 });
+      await quickAdd(app, "Standup today 10am");
+      await quickAdd(app, "Review today 10am");
+      await openCalendarMode(app);
+      const calendar = calendarRegion(app);
+      const standup = calendar
+        .getByRole("button", { name: /^Standup, / })
+        .filter({ hasNot: app.getByLabel("Recurring") });
+      const review = calendar.getByRole("button", { name: /^Review, / });
+      await centreInView(review);
+
+      if (repeating) {
+        await standup.click();
+        await app.getByRole("button", { name: "Set recurrence" }).click();
+        await app.getByRole("button", { name: /^Every day/ }).click();
+        await expect(
+          app.getByRole("button", { name: /Recurrence: every day/i }).first()
+        ).toBeVisible();
+        await expect(async () => {
+          await app.keyboard.press("Escape");
+          await expect(app.getByRole("dialog")).toHaveCount(0, { timeout: 500 });
+        }).toPass();
+      }
+      // Side by side: each takes half the column.
+      const before = { review: await review.boundingBox(), standup: await standup.boundingBox() };
+      expect(before.standup?.y).toBe(before.review?.y);
+      expect(before.standup?.width).toBeCloseTo(before.review?.width ?? 0, 0);
+      await app.mouse.move(0, 0);
+
+      const frames = await tickAndWatchFrames(app, standup.first(), review, "Standup");
+
+      await appTest.step("the ticked block keeps its element and its box", () => {
+        expect
+          .soft(runs(frames.ticked, (f) => `${f.element} at ${f.box}`))
+          .toEqual([`kept at ${frames.ticked[0]!.box}`]);
+      });
+
+      await appTest.step("it ends ticked and at half strength", () => {
+        const last = frames.ticked[frames.ticked.length - 1]!;
+        expect.soft(last.label).toMatch(/, done$/);
+        expect.soft(last.opacity).toBe("0.5");
+      });
+
+      await appTest.step("the page beside it keeps its element, its box and its look", () => {
+        const first = frames.neighbour[0]!;
+        expect(runs(frames.neighbour, (f) => `${f.element} at ${f.box}, ${f.opacity}`)).toEqual([
+          `kept at ${first.box}, ${first.opacity}`,
+        ]);
+      });
+    }
+  );
+}
 
 appTest(
   "after Escape unfocuses the editor, Space completes the open page and the arrows move",

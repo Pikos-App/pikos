@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 
+import { blockKeys } from "../utils/blockKeys";
 import { SPOKEN_DAY_FORMAT } from "../utils/blockLabel";
 import {
   BLOCK_TIME_TEXT_CLASS,
@@ -92,6 +93,8 @@ interface DayColumnProps {
   isCurrentWeek: boolean;
   isDropTarget: boolean;
   now: Date;
+  /** The key each done copy takes over from its open occurrence, from `occurrenceKeys`. */
+  occurrences: Map<string, string>;
   onBlockDragStart: (info: BlockDragStartInfo) => void;
   onBlockResizeStart: (info: BlockResizeStartInfo) => void;
   onBlockSettled: () => void;
@@ -112,6 +115,7 @@ export function DayColumn({
   isCurrentWeek,
   isDropTarget,
   now,
+  occurrences,
   onAutoOpenConsumed,
   onBlockDragStart,
   onBlockResizeStart,
@@ -176,6 +180,7 @@ export function DayColumn({
     metrics.compactBlockHeight,
     metrics.zoom
   );
+  const blockKeyList = blockKeys(visibleBlocks, occurrences);
   const pagesById = new Map(pages.map((p) => [p.id, p]));
 
   const [draft, setDraft] = useState<{ startY: number; endY: number } | null>(null);
@@ -422,7 +427,7 @@ export function DayColumn({
           </div>
         )}
 
-        {visibleBlocks.map((block) => {
+        {visibleBlocks.map((block, i) => {
           const folderColor = block.page.folderId
             ? folderColorMap.get(block.page.folderId)
             : undefined;
@@ -438,11 +443,6 @@ export function DayColumn({
               ? Math.max(resizeGhost.bottom - block.top, 0)
               : undefined;
 
-          // Virtual and override occurrences share the series page id, so a moved override and a same-day
-          // occurrence would collide on a bare id key: disambiguate by occurrence date.
-          const occDate = (block.page as { originalDate?: string }).originalDate;
-          const blockKey = occDate ? `${block.page.id}:${occDate}` : block.page.id;
-
           return (
             <PageBlock
               autoOpenPopover={autoOpen}
@@ -452,7 +452,7 @@ export function DayColumn({
               isCompactWidth={isCompactWidth}
               isDragging={isBeingDragged}
               isSettling={settlingPageId === block.page.id}
-              key={blockKey}
+              key={blockKeyList[i]}
               onAutoOpenConsumed={onAutoOpenConsumed}
               onDoubleClick={onPageDoubleClick}
               onDragStart={(_clientX, clientY) => {

@@ -19,6 +19,7 @@ import { useHeightResize } from "../hooks/useHeightResize";
 import { useScrollPersist } from "../hooks/useScrollPersist";
 import { useTimedDrag } from "../hooks/useTimedDrag";
 import { useTimedResize } from "../hooks/useTimedResize";
+import { occurrenceKeys } from "../utils/blockKeys";
 import { disableSelect, enableSelect } from "../utils/dragSelect";
 import { eatNextClick } from "../utils/eatNextClick";
 import { AllDaySection } from "./AllDaySection";
@@ -106,6 +107,8 @@ export function WeekGrid({
     showGhost,
   } = useDragGhost({ dayColumnsRef, days, geometry });
   const pagesByDay = timedPagesByDay(pages, days);
+  // From every page, not a day's: a done copy's series head is usually dated another day.
+  const occurrences = occurrenceKeys(pages);
 
   const { handleBlockResizeStart, resizeRenderState } = useTimedResize({
     days,
@@ -278,6 +281,7 @@ export function WeekGrid({
                     // busy day before collapsing them into a pill.
                     key={i}
                     now={today}
+                    occurrences={occurrences}
                     onAutoOpenConsumed={onAutoOpenConsumed}
                     onBlockDragStart={handleBlockDragStart}
                     onBlockResizeStart={handleBlockResizeStart}
