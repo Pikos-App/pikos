@@ -315,7 +315,7 @@ export function PageBlock({
               className={cn(
                 "group/block absolute select-none",
                 CHIP_BASE_CLASSES,
-                "flex gap-1 border-l-[3px]",
+                "flex gap-1 border-l-2",
                 isTopAlignedLine
                   ? "items-start py-[calc(0.125rem*var(--calendar-zoom,1))]"
                   : "items-center",
@@ -376,7 +376,7 @@ export function PageBlock({
             <button
               aria-label={label}
               className={cn(
-                "group/block absolute flex flex-col items-start overflow-hidden rounded-sm border-l-[3px] px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] transition-[opacity,box-shadow] select-none hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                "group/block absolute flex flex-col items-start overflow-hidden rounded-sm border-l-2 px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] transition-[opacity,box-shadow] select-none hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 done && DONE_BLOCK_CLASS,
                 isHighlighted && "animate-highlight-flash",
                 isSettling && "animate-block-settle",

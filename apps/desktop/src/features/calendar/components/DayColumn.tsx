@@ -354,7 +354,7 @@ export function DayColumn({
         {draft && (
           <div
             aria-hidden
-            className="pointer-events-none absolute rounded-sm border-l-[3px] opacity-75"
+            className="pointer-events-none absolute rounded-sm border-l-2 opacity-75"
             style={{
               ...chipFolderStyle(),
               height: Math.max(draft.endY - draft.startY, metrics.compactBlockHeight),
@@ -369,7 +369,7 @@ export function DayColumn({
           <div
             aria-hidden
             className={cn(
-              "pointer-events-none absolute overflow-hidden rounded-sm border-l-[3px] opacity-80",
+              "pointer-events-none absolute overflow-hidden rounded-sm border-l-2 opacity-80",
               dragGhost.isCompact
                 ? "flex items-center gap-1 px-1.5"
                 : "flex flex-col items-start px-1.5 py-0.5"

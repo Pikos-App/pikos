@@ -24,7 +24,7 @@ export function DragGhostOverlay({
     <div
       aria-hidden
       className={cn(
-        "pointer-events-none absolute z-30 overflow-hidden rounded-sm border-l-[3px] opacity-80",
+        "pointer-events-none absolute z-30 overflow-hidden rounded-sm border-l-2 opacity-80",
         content.isCompact
           ? "flex items-center gap-1 px-1.5"
           : "flex flex-col items-start px-1.5 py-0.5"
