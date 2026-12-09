@@ -1,6 +1,6 @@
 import type { MonthCell, PageSummary } from "@pikos/core";
 import { buildMonthGrid } from "@pikos/core";
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -161,6 +161,20 @@ describe("MonthGrid — event chips", () => {
     const bar = screen.getByRole("button", { name: "Retreat" });
 
     expect(bar.querySelector(".task-checkbox")).not.toBeNull();
+  });
+
+  it("draws a future occurrence's repeat icon after its title", () => {
+    renderGrid([
+      {
+        ...makePage({ id: "Review", scheduledStart: "2026-03-10T09:00:00" }),
+        isVirtual: true,
+      } as PageSummary,
+    ]);
+
+    const title = within(cell("Tuesday March 10, 2026")).getByText("Review");
+    const icon = within(cell("Tuesday March 10, 2026")).getByLabelText("Recurring");
+
+    expect(title.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("shows events on padding cells too — they are real days of the grid", () => {

@@ -172,7 +172,7 @@ export function AllDayBar({
             onPointerDown={handlePointerDown}
             style={{ ...chipStyle, ...position }}
           >
-            {showsCheckbox ? (
+            {showsCheckbox && (
               <TaskCheckbox
                 as="span"
                 borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
@@ -181,13 +181,14 @@ export function AllDayBar({
                 onChange={handleCheckboxClick}
                 size="sm"
               />
-            ) : (
-              <Repeat2
-                aria-label="Recurring"
-                className={cn("h-3.5 w-3.5 shrink-0", BLOCK_TIME_TEXT_CLASS)}
-              />
             )}
             <span className="min-w-0 truncate text-left">{page.title || "Untitled"}</span>
+            {!showsCheckbox && (
+              <Repeat2
+                aria-label="Recurring"
+                className={cn("h-3 w-3 shrink-0", BLOCK_TIME_TEXT_CLASS)}
+              />
+            )}
             <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />
             {showLeftEdgeHandle && (
               <span

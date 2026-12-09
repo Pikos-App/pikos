@@ -122,12 +122,7 @@ export function MonthEventChip({
           onPointerDown={handlePointerDown}
           style={{ ...chipFolderStyle(folderColor), width }}
         >
-          {!showsCheckbox ? (
-            <Repeat2
-              aria-label="Recurring"
-              className={cn("h-3 w-3 shrink-0", BLOCK_TIME_TEXT_CLASS)}
-            />
-          ) : startShownAbove ? null : (
+          {showsCheckbox && !startShownAbove && (
             <TaskCheckbox
               as="span"
               borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
@@ -137,6 +132,12 @@ export function MonthEventChip({
             />
           )}
           <span className="min-w-0 truncate text-left">{page.title || "Untitled"}</span>
+          {!showsCheckbox && (
+            <Repeat2
+              aria-label="Recurring"
+              className={cn("h-3 w-3 shrink-0", BLOCK_TIME_TEXT_CLASS)}
+            />
+          )}
           <SyncSourceIcon className="ml-auto h-3 w-3 shrink-0" syncState={page.syncState} />
         </button>
       </PopoverTrigger>

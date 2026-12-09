@@ -157,6 +157,20 @@ describe("AllDayBar — occurrence identity on drag", () => {
 
 // The chip paints itself in the folder's color, so a checkbox on the default neutral stroke
 // sinks into its own fill.
+describe("AllDayBar — a future occurrence of a repeating page", () => {
+  it("draws the repeat icon after the title, where the title's cut can't hide it", () => {
+    renderBar({ ...makePage({ syncState: null }), isVirtual: true } as PageSummary);
+
+    const title = screen.getByText("Conference");
+    const icon = screen.getByLabelText("Recurring");
+
+    expect(document.querySelector(".task-checkbox")).toBeNull();
+    expect(title.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.className).toMatch(/\btruncate\b/);
+    expect(icon.getAttribute("class")).toMatch(/\bshrink-0\b/);
+  });
+});
+
 describe("AllDayBar — the checkbox stays visible on a colored chip", () => {
   it("strokes the checkbox in the folder color", () => {
     renderBar(makePage({ status: "not_started", syncState: null }), vi.fn(), "rgb(255, 0, 0)");
