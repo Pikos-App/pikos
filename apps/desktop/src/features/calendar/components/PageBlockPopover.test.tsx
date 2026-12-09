@@ -246,22 +246,6 @@ describe("PageBlockPopover — the delete names what it removes", () => {
     renderWithDelete(makePage({}));
     expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
-
-  // Labelled in words, not an icon with a tooltip, so the phone and the Mac name it alike.
-  it("writes the delete out beside its icon", () => {
-    renderWithDelete(makePage({}));
-    expect(screen.getByRole("button", { name: "Delete" })).toHaveTextContent("Delete");
-  });
-
-  it("writes a date's delete out beside its icon", () => {
-    renderWithDelete({
-      ...makePage({ syncState: "detached" }),
-      originalDate: "2099-01-03T09:00:00",
-    } as PageSummary);
-    expect(screen.getByRole("button", { name: "Delete this date" })).toHaveTextContent(
-      "Delete this date"
-    );
-  });
 });
 
 // A one-off page completes from its Status row, already named Complete; a second Complete would
@@ -274,7 +258,7 @@ describe("PageBlockPopover — a repeating date completes this one", () => {
       { id: "r1", pageId: "p1", rrule: "FREQ=WEEKLY;BYDAY=MO" } as PageRecurrenceRule,
     ];
     renderPopover(makePage({}));
-    expect(completeThisOne()).toHaveTextContent("Complete this one");
+    expect(completeThisOne()).toBeInTheDocument();
   });
 
   it("completes a moved date of a series when pressed", () => {

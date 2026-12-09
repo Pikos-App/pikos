@@ -9,6 +9,7 @@ import {
 import { CalendarX, Check, ExternalLink } from "lucide-react";
 
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
+import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { usePages } from "@/shared/context/PagesContext";
 import { useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useUI } from "@/shared/context/UIContext";
@@ -161,23 +162,20 @@ export function VirtualPageBlockPopover({ onClose, onDelete, page }: VirtualPage
         </button>
         <div className="flex items-center gap-2">
           {completable && (
-            <button
+            <TooltipIconButton
               className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              icon={<Check size={11} />}
+              label="Complete this one"
               onClick={handleStatusToggle}
-              type="button"
-            >
-              <Check size={11} />
-              Complete this one
-            </button>
+            />
           )}
-          <button
+          <TooltipIconButton
             className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            icon={<CalendarX size={11} />}
+            label={occurrenceDeleteLabel(locked)}
             onClick={onDelete}
-            type="button"
-          >
-            <CalendarX size={11} />
-            {occurrenceDeleteLabel(locked)}
-          </button>
+            shortcut="mod+backspace"
+          />
         </div>
       </div>
     </div>

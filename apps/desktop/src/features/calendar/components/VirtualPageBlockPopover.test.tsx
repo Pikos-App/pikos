@@ -128,13 +128,10 @@ describe("VirtualPageBlockPopover — completion", () => {
     expect(screen.getByRole("button", { name: "Remove this date from Pikos" })).toBeInTheDocument();
   });
 
-  // Labelled in words, not an icon with a tooltip, so the phone and the Mac name it alike.
-  it("offers a synced-origin date Complete this one in words", () => {
+  it("offers a synced-origin date Complete this one", () => {
     renderPopover(makeOccurrence({ scheduleLocked: true, syncState: "active" }));
 
-    expect(screen.getByRole("button", { name: "Complete this one" })).toHaveTextContent(
-      "Complete this one"
-    );
+    expect(screen.getByRole("button", { name: "Complete this one" })).toBeInTheDocument();
   });
 
   it("offers a native date no Complete this one, since its tick funnels to the head", () => {
@@ -143,11 +140,9 @@ describe("VirtualPageBlockPopover — completion", () => {
     expect(screen.queryByRole("button", { name: "Complete this one" })).not.toBeInTheDocument();
   });
 
-  it("writes a native date's delete out beside its icon", () => {
+  it("names a native date's delete for the date alone", () => {
     renderPopover(makeOccurrence({}));
 
-    expect(screen.getByRole("button", { name: "Delete this date" })).toHaveTextContent(
-      "Delete this date"
-    );
+    expect(screen.getByRole("button", { name: "Delete this date" })).toBeInTheDocument();
   });
 });

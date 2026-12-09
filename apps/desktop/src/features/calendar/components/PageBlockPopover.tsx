@@ -351,24 +351,21 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
             />
           )}
           {completesThisOne && (
-            <button
+            <TooltipIconButton
               className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              icon={<Check size={11} />}
+              label="Complete this one"
               onClick={handleStatusToggle}
-              type="button"
-            >
-              <Check size={11} />
-              Complete this one
-            </button>
+            />
           )}
           {onDelete && (
-            <button
+            <TooltipIconButton
               className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              icon={isOccurrence ? <CalendarX size={11} /> : <Trash2 size={11} />}
+              label={isOccurrence ? occurrenceDeleteLabel(locked) : "Delete"}
               onClick={onDelete}
-              type="button"
-            >
-              {isOccurrence ? <CalendarX size={11} /> : <Trash2 size={11} />}
-              {isOccurrence ? occurrenceDeleteLabel(locked) : "Delete"}
-            </button>
+              shortcut="mod+backspace"
+            />
           )}
         </div>
       </div>
