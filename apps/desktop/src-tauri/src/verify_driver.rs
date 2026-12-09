@@ -23,6 +23,10 @@
 //! {"cmd":"windowState","mode":"minimized"|"fullscreen"|"normal"?}
 //!                              -> {"ok":true,"minimized":…,"fullscreen":…,"minWidth":…,"minHeight":…}
 //!                                 after asking for the mode when one is given
+//! {"cmd":"menuBar"}            -> {"ok":true,"menus":[{"title":…,"key":…,"modifiers":[…],"enabled":…,"items":[…]?}]}
+//! {"cmd":"menuItem","path":["View","Show Calendar"]}
+//!                              -> {"ok":true,"windows":[{"title":…,"text":[…]}]}   chooses the
+//!                                 item, then reads each visible window's title and labels
 //! {"cmd":"quit"}               -> {"ok":true}   then quits as the Quit menu item does
 //! ```
 
@@ -64,6 +68,8 @@ enum Request {
     Window { bounds: Option<Bounds> },
     WindowState { mode: Option<WindowMode> },
     OtherMouse { button: i64 },
+    MenuBar,
+    MenuItem { path: Vec<String> },
     Quit,
 }
 
@@ -208,6 +214,8 @@ fn answer(app: &AppHandle, request: Request, data_dir: &Path) -> Result<Value, S
         Request::Window { bounds } => window_bounds(app, bounds),
         Request::WindowState { mode } => window_state(app, mode),
         Request::OtherMouse { button } => other_mouse_click(app, button).map(|()| json!({})),
+        Request::MenuBar => menu_bar(app),
+        Request::MenuItem { path } => choose_menu_item(app, path),
         Request::Quit => {
             crate::menu::quit(app);
             Ok(json!({}))
@@ -290,6 +298,172 @@ fn window_state(app: &AppHandle, mode: Option<WindowMode>) -> Result<Value, Stri
         "minWidth": min_width,
         "minHeight": min_height,
     }))
+}
+
+/// The menu bar as AppKit holds it: each item's title, key equivalent, modifiers and whether it is
+/// enabled, after the same validation that runs when a person opens the menu. Separators are left
+/// out.
+fn menu_bar(app: &AppHandle) -> Result<Value, String> {
+    use objc2_app_kit::NSApplication;
+
+    on_main_thread(app, "read the menu bar", |mtm| {
+        let bar = NSApplication::sharedApplication(mtm)
+            .mainMenu()
+            .ok_or("the app has no menu bar")?;
+        Ok(json!({ "menus": menu_entries(&bar) }))
+    })
+}
+
+fn menu_entries(menu: &objc2_app_kit::NSMenu) -> Vec<Value> {
+    use objc2_app_kit::NSEventModifierFlags;
+
+    menu.update();
+    menu.itemArray()
+        .iter()
+        .filter(|item| !item.isSeparatorItem())
+        .map(|item| {
+            let mask = item.keyEquivalentModifierMask();
+            let modifiers: Vec<&str> = [
+                (NSEventModifierFlags::Control, "ctrl"),
+                (NSEventModifierFlags::Option, "alt"),
+                (NSEventModifierFlags::Shift, "shift"),
+                (NSEventModifierFlags::Command, "cmd"),
+            ]
+            .into_iter()
+            .filter(|(flag, _)| mask.contains(*flag))
+            .map(|(_, name)| name)
+            .collect();
+            let mut entry = json!({
+                "title": item.title().to_string(),
+                "key": item.keyEquivalent().to_string(),
+                "modifiers": modifiers,
+                "enabled": item.isEnabled(),
+            });
+            if let Some(submenu) = item.submenu() {
+                entry["items"] = json!(menu_entries(&submenu));
+            }
+            entry
+        })
+        .collect()
+}
+
+/// Chooses the menu item at `path`, by the titles a person reads, through AppKit's own action for
+/// it: a predefined item reaches the responder chain and a Pikos item reaches the app's menu
+/// handler, as a click on it does. A dimmed item is refused, since a click on it does nothing.
+///
+/// A person can only reach the menu bar of the app in front, and a predefined item like Undo acts
+/// on the key window, so the window is brought forward and made key first.
+fn choose_menu_item(app: &AppHandle, path: Vec<String>) -> Result<Value, String> {
+    use objc2_app_kit::NSApplication;
+
+    let window = window(app)?;
+    if window.is_minimized().unwrap_or(false) {
+        return Err(
+            "the window is minimised, so it can't be made key: bring it back first with \
+             window-state normal"
+                .into(),
+        );
+    }
+    window
+        .set_focus()
+        .map_err(|e| format!("bringing the window forward: {e}"))?;
+    let started = Instant::now();
+    while !window.is_focused().unwrap_or(false) {
+        if started.elapsed() > SNAPSHOT_TIMEOUT {
+            return Err(format!(
+                "the window wasn't key {} s after being brought forward",
+                SNAPSHOT_TIMEOUT.as_secs()
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+
+    on_main_thread(app, "choose the menu item", move |mtm| {
+        let application = NSApplication::sharedApplication(mtm);
+        let mut menu = application.mainMenu().ok_or("the app has no menu bar")?;
+        let (leaf, parents) = path
+            .split_last()
+            .ok_or("a menu item's path names at least one title")?;
+        for title in parents {
+            let item = menu_item_titled(&menu, title)?.1;
+            menu = item
+                .submenu()
+                .ok_or_else(|| format!("{title} has no submenu"))?;
+        }
+
+        menu.update();
+        let (index, item) = menu_item_titled(&menu, leaf)?;
+        if !item.isEnabled() {
+            return Err(format!("{} is dimmed", path.join(" › ")));
+        }
+        menu.performActionForItemAtIndex(index);
+
+        let windows: Vec<Value> = application
+            .windows()
+            .iter()
+            .filter(|window| window.isVisible())
+            .map(|window| {
+                let mut text = Vec::new();
+                if let Some(view) = window.contentView() {
+                    collect_labels(&view, &mut text);
+                }
+                json!({ "title": window.title().to_string(), "text": text })
+            })
+            .collect();
+        Ok(json!({ "windows": windows }))
+    })
+}
+
+/// The text of every label in `view` and below it, like the About panel's name and version.
+fn collect_labels(view: &objc2_app_kit::NSView, text: &mut Vec<String>) {
+    if let Some(label) = view.downcast_ref::<objc2_app_kit::NSTextField>() {
+        text.push(label.stringValue().to_string());
+    }
+    for subview in view.subviews().iter() {
+        collect_labels(&subview, text);
+    }
+}
+
+fn menu_item_titled(
+    menu: &objc2_app_kit::NSMenu,
+    title: &str,
+) -> Result<(isize, objc2::rc::Retained<objc2_app_kit::NSMenuItem>), String> {
+    let items = menu.itemArray();
+    items
+        .iter()
+        .position(|item| item.title().to_string() == title)
+        .and_then(|index| Some((isize::try_from(index).ok()?, items.objectAtIndex(index))))
+        .ok_or_else(|| {
+            let titles: Vec<String> = items
+                .iter()
+                .filter(|item| !item.isSeparatorItem())
+                .map(|item| item.title().to_string())
+                .collect();
+            format!(
+                "{} has no {title}; it has {}",
+                menu.title(),
+                titles.join(", ")
+            )
+        })
+}
+
+/// Runs `job` on the main thread, where AppKit has to be reached, and waits for its answer.
+fn on_main_thread<T: Send + 'static>(
+    app: &AppHandle,
+    what: &'static str,
+    job: impl FnOnce(objc2::MainThreadMarker) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let (tx, rx) = mpsc::channel::<Result<T, String>>();
+    app.run_on_main_thread(move || {
+        let answer = match objc2::MainThreadMarker::new() {
+            Some(mtm) => job(mtm),
+            None => Err("AppKit was reached off the main thread".into()),
+        };
+        deliver(&tx, answer);
+    })
+    .map_err(|e| format!("reaching the main thread failed: {e}"))?;
+    rx.recv_timeout(SNAPSHOT_TIMEOUT)
+        .map_err(|e| format!("the main thread didn't {what}: {e}"))?
 }
 
 /// Presses and releases a mouse button past the right one, by AppKit's number for it (2 is the

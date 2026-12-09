@@ -27,6 +27,12 @@
 //                                                       minimised, full screen and the minimum size
 //                                                       a drag can reach, as JSON, after asking for
 //                                                       the mode when given
+//   node scripts/verify-desktop.mjs menu-bar            the menu bar as AppKit holds it, as JSON: each
+//                                                       item's title, key, modifiers and enabled
+//   node scripts/verify-desktop.mjs choose <menu> <item> [<item>…]
+//                                                       click a menu item by the titles a person
+//                                                       reads, like choose View "Show Calendar";
+//                                                       prints each visible window's title and labels
 //   node scripts/verify-desktop.mjs mouse <button>      a native click of AppKit's button 2 to 31 in
 //                                                       the window: 3 is back, 4 is forward
 //   node scripts/verify-desktop.mjs quit                quit it as the Quit menu item does
@@ -647,6 +653,24 @@ return el.innerText;`,
     if (!reply.ok) fail(reply.error);
     const { fullscreen, minHeight, minimized, minWidth } = reply;
     print(JSON.stringify({ fullscreen, minHeight, minimized, minWidth }));
+    break;
+  }
+  case "menu-bar": {
+    await confirmedInfo();
+    const reply = await send({ cmd: "menuBar" });
+    if (!reply.ok) fail(reply.error);
+    print(JSON.stringify(reply.menus));
+    break;
+  }
+  case "choose": {
+    if (args.length < 2)
+      fail('choose takes a menu and an item by title, like choose View "Show Calendar"');
+    const before = await confirmedInfo();
+    const reply = await send({ cmd: "menuItem", path: args });
+    if (!reply) fail(`${NAME} stopped answering after ${args.join(" › ")}`);
+    if (!reply.ok) fail(reply.error);
+    await evaluate("await settle();", before);
+    print(JSON.stringify({ windows: reply.windows }));
     break;
   }
   case "mouse": {

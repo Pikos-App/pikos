@@ -23,7 +23,9 @@ let failed = 0;
 export function drive(...args) {
   const run = spawnSync(process.execPath, [DRIVE, ...args], { encoding: "utf8" });
   if (run.status !== 0) {
-    throw new Error(`verify-desktop ${args.join(" ")} failed:\n${run.stderr || run.stdout}`);
+    const how = run.signal ? `on ${run.signal}` : `with status ${run.status}`;
+    const said = (run.stderr || run.stdout).trim() || "nothing";
+    throw new Error(`verify-desktop ${args.join(" ")} exited ${how}, and said: ${said}`);
   }
   return run.stdout.trim();
 }
