@@ -9,7 +9,8 @@
 //   #[tokio::test]
 // or the same annotation above a unit test's `it(` or `test(`, which every commit and CI run,
 // or above an iPhone test's `func test…`, which the iOS workflow runs, or anywhere in a
-// `scripts/*.mjs` check that `release.sh` runs before every tag.
+// `scripts/*.mjs` check that `release.sh` runs before every tag, or, as `# qa: ROW`, in a
+// `scripts/*.sh` check a workflow runs when a release is published.
 // A row that takes N tests together says so on each of them, `@GOLD-01:2` or `qa: GOLD-01:2`,
 // counted across both kinds. The release copy's automated marks are built from this output,
 // never typed.
@@ -211,6 +212,36 @@ function gateClaims() {
   return claims;
 }
 
+/** Publish checks that claim a row, from a `# qa:` line in a shell script under `scripts/`. They
+ *  install what a release published, so the claim holds only while a workflow that runs on
+ *  publish names the script. */
+function publishClaims() {
+  const dir = join(ROOT, ".github/workflows");
+  const runOnPublish = new Set(
+    readdirSync(dir)
+      .filter((f) => /\.ya?ml$/.test(f))
+      .map((f) => readFileSync(join(dir, f), "utf8"))
+      .filter((workflow) => /^ {2}release:\n {4}types: \[published\]/m.test(workflow))
+      .flatMap((workflow) =>
+        [...workflow.matchAll(/^\s+run: (?:bash )?(scripts\/[\w.-]+\.sh)\b/gm)].map((m) => m[1])
+      )
+  );
+  const claims = [];
+  for (const name of readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".sh"))) {
+    const file = `scripts/${name}`;
+    const lines = readFileSync(join(ROOT, file), "utf8").split("\n");
+    lines.forEach((line, i) => {
+      const claim = /^# qa: (.+)$/.exec(line);
+      if (!claim) return;
+      const where = `${file}:${i + 1} publish check`;
+      const tags = claim[1].split(/,\s*/);
+      if (runOnPublish.has(file)) claims.push({ id: where, tags });
+      else claims.push({ bad: "is in a script no workflow runs on publish", id: where, tags });
+    });
+  }
+  return claims;
+}
+
 const rows = readMaster(MASTER);
 const realWriterTests = listTests("playwright.bridge.config.ts");
 const onRealWriter = new Set(realWriterTests.map((t) => t.id));
@@ -246,7 +277,13 @@ for (const test of everyTest) {
     }
   }
 }
-for (const test of [...rustClaims(), ...unitClaims(), ...swiftClaims(), ...gateClaims()]) {
+for (const test of [
+  ...rustClaims(),
+  ...unitClaims(),
+  ...swiftClaims(),
+  ...gateClaims(),
+  ...publishClaims(),
+]) {
   for (const match of test.tags.map((tag) => ROW_TAG.exec(tag))) {
     if (!match) {
       failures.push(`a qa: line names something that isn't a row: ${test.id}`);
