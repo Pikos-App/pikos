@@ -2,12 +2,13 @@
 # sees: a release ships and the cask keeps naming the version before it, or Homebrew deprecates a
 # stanza the tap still uses. Both surface as a failed `brew install` for somebody else.
 #
-# Weekly, and on demand. Installs and downloads nothing: it audits, and checks the URLs and
-# checksums against the digests GitHub publishes.
+# Weekly, and on demand. The weekly run installs and downloads nothing: it audits, and checks the
+# URLs and checksums against the digests GitHub publishes.
 name: Homebrew tap
 
 # On publish it moves the tap to the release first, then checks it: bumping the tap is part of
-# shipping, not a chore found a week later by the Monday run. The weekly run only checks.
+# shipping, not a chore found a week later by the Monday run. A stable release, and a run on
+# demand, then installs it from the tap and from the .dmg.
 on:
   release:
     types: [published]
@@ -44,6 +45,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/brew-check.sh
 
+      # The tap check reads the tap; this installs from it, and opens the .dmg as a download, on a
+      # runner that has never had Pikos. Betas are left out: the stable cask doesn't name them.
+      - name: Install the published release
+        if: ${{ (github.event_name == 'release' && !github.event.release.prerelease) || github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/published-install-check.sh ${{ github.event.release.tag_name }}
+
       # A red Monday run, or a release whose tap didn't move, has nobody watching it, so it opens
       # an issue, or comments on the one already open, as scheduled CI does.
       - name: File the failure
@@ -56,7 +65,7 @@ jobs:
         run: |
           # The backticks are markdown for the issue, not command substitution.
           # shellcheck disable=SC2016
-          body=$(printf 'The Homebrew tap check failed on a %s run: %s\n\nUntil it is fixed, `brew install` may fail or install the version before the last release. The run says which step failed; `scripts/brew-check.sh` runs the same check locally.\n' "$EVENT" "$RUN_URL")
+          body=$(printf 'The Homebrew tap check failed on a %s run: %s\n\nUntil it is fixed, `brew install` may fail or install the version before the last release, or the published .dmg may not open. The run says which step failed; `scripts/brew-check.sh` runs the tap check locally, and `scripts/published-install-check.sh` the install on a runner.\n' "$EVENT" "$RUN_URL")
           gh label create brew-tap --color B60205 --description "The Homebrew tap check failed" --force
           open=$(gh issue list --label brew-tap --state open --json number --jq '.[0].number // empty')
           if [ -n "$open" ]; then
