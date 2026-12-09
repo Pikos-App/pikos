@@ -105,6 +105,23 @@ appTest(
 );
 
 appTest(
+  "a quarter-hour block's checkbox sits on its centre, as an all-day chip's does",
+  async ({ app }) => {
+    await app.setViewportSize({ height: 900, width: 1440 });
+    await quickAdd(app, "Quarter block today at 2pm for 15m");
+    await openCalendarMode(app);
+    await centreInView(gutterLabel(app, 14));
+    const block = calendarOf(app).getByRole("button", { name: /^Quarter block, / });
+    await expect(block).toBeVisible();
+
+    const blockBox = (await block.boundingBox())!;
+    const checkbox = (await block.locator(".task-checkbox").boundingBox())!;
+    const offCentre = checkbox.y + checkbox.height / 2 - (blockBox.y + blockBox.height / 2);
+    expect(Math.abs(offCentre)).toBeLessThan(0.25);
+  }
+);
+
+appTest(
   "a one-line block keeps its title and lets its time go when the column is narrow",
   async ({ app }) => {
     await app.setViewportSize({ height: 900, width: 1440 });

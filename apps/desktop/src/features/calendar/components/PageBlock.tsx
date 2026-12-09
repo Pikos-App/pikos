@@ -251,12 +251,11 @@ export function PageBlock({
     width: `calc(${widthPct}% - 2px)`,
   };
 
-  // One 14px icon size across chip and stacked layouts. Vertical offsets align the checkbox with the
-  // text's cap-height, not the line-box edge, and ride `--calendar-zoom` with the block's insets: a
-  // fixed px offset left the checkbox above the title once the text grew.
-  const iconOffset = isCenteredLine
-    ? "mt-[calc(1px*var(--calendar-zoom,1))]"
-    : "mt-[calc(3px*var(--calendar-zoom,1))]";
+  // One 14px icon size across chip and stacked layouts. A centred line sits its checkbox on the
+  // block's centre, as an all-day chip does. Otherwise the offset aligns the checkbox with the
+  // text's cap-height and rides `--calendar-zoom` with the block's insets: a fixed px offset left
+  // the checkbox above the title once the text grew.
+  const iconOffset = isCenteredLine ? undefined : "mt-[calc(3px*var(--calendar-zoom,1))]";
   // Always drawn: shown only on hover, it pushed the title aside as the pointer arrived, and
   // nothing said a block could be completed from the calendar (Alex, 2026-12-01).
   const checkbox = showsCheckbox ? (
