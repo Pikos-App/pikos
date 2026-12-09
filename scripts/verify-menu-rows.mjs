@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// qa: SET-08, PROD-06
-// Drives the QA rows about the menu bar and the log, on Pikos Verify, through AppKit's own menu:
+// qa: SET-08, PROD-06, INST-01
+// Drives the QA rows about the menu bar, the log and the build's Google sign-in, on Pikos Verify,
+// through AppKit's own menu:
 //
 //   SET-08   every item the row names is in its menu under its key, and choosing it does what it
 //            says. Cut, Copy and Paste are checked enabled over a selection but not pressed, so a
@@ -8,6 +9,8 @@
 //            present and enabled: pressing a Help item opens the browser, and Pikos Verify has no
 //            update feed to check.
 //   PROD-06  Settings → General → Open log file opens pikos.log in the app macOS gives .log files
+//   INST-01  built with the Google client in the shell, as qa:build and the release build are, Add
+//            account offers Google Calendar enabled. Nothing here signs in.
 //
 //   node scripts/verify-menu-rows.mjs
 //
@@ -344,6 +347,33 @@ runRows(() => {
   if (isAnotherApp && !visibleBefore.includes(opener.pid)) {
     spawnSync("kill", [String(opener.pid)]);
   }
+  drive("key", "Escape");
+
+  // INST-01. The client is compiled in, so a shell without it builds an app that hides Google.
+  const hasGoogleClient = Boolean(
+    process.env["PIKOS_GOOGLE_CLIENT_ID"] && process.env["PIKOS_GOOGLE_CLIENT_SECRET"]
+  );
+  check(
+    "INST-01",
+    "the shell has PIKOS_GOOGLE_CLIENT_ID and PIKOS_GOOGLE_CLIENT_SECRET to build with",
+    hasGoogleClient
+  );
+  choose("Pikos", "Settings…");
+  drive("click", "Calendar accounts", "button");
+  drive("click", "Add account", "button");
+  check(
+    "INST-01",
+    "Add account offers Google Calendar, enabled",
+    eventually(() =>
+      evaluate(
+        `const google = [...document.querySelectorAll('[role="dialog"] button')]
+           .find((button) => button.textContent.includes("Google Calendar"));
+         return google !== undefined && !google.disabled
+           && google.textContent.includes("Sign in with your Google account");`
+      )
+    )
+  );
+  drive("key", "Escape");
   drive("key", "Escape");
 
   // About goes last: its panel stays open over the window until the app quits.
