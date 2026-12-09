@@ -83,6 +83,28 @@ appTest("a block's time starts under its title, not under its checkbox", async (
 });
 
 appTest(
+  "a half-hour block's checkbox and title sit level with the taller block beside it",
+  async ({ app }) => {
+    await app.setViewportSize({ height: 900, width: 1440 });
+    await quickAdd(app, "Tall block today at 2pm for 1h");
+    await quickAdd(app, "Short block today at 2pm for 30m");
+    await openCalendarMode(app);
+    await centreInView(gutterLabel(app, 14));
+    const tall = calendarOf(app).getByRole("button", { name: /^Tall block, / });
+    const short = calendarOf(app).getByRole("button", { name: /^Short block, / });
+    await expect(short).toBeVisible();
+
+    const tallBox = (await tall.locator(".task-checkbox").boundingBox())!;
+    const shortBox = (await short.locator(".task-checkbox").boundingBox())!;
+    expect(Math.abs(shortBox.y - tallBox.y)).toBeLessThan(1);
+
+    const tallTitle = (await tall.locator("[data-block-title]").boundingBox())!;
+    const shortTitle = (await short.locator("[data-block-line] span").first().boundingBox())!;
+    expect(Math.abs(shortTitle.y - tallTitle.y)).toBeLessThan(1);
+  }
+);
+
+appTest(
   "a one-line block keeps its title and lets its time go when the column is narrow",
   async ({ app }) => {
     await app.setViewportSize({ height: 900, width: 1440 });

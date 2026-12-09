@@ -111,6 +111,10 @@ export function PageBlock({
   const isShortBlock = endDate.getTime() - startDate.getTime() <= ONE_LINE_MAX_MINUTES * 60_000;
   // While being resized, a one-line block grows into a tall one.
   const isRenderingCompact = (isCompact || isShortBlock) && !isResizing;
+  // A one-line block taller than a chip starts its line where a stacked block's title starts, so
+  // two blocks side by side read on one line. One no taller than a chip has no room for that inset.
+  const isCenteredLine = isRenderingCompact && displayHeight <= metrics.allDayBarHeight;
+  const isTopAlignedLine = isRenderingCompact && !isCenteredLine;
   // During resize, show the live end time, snapped to 15 min like the commit.
   const liveEndDate =
     resizeHeight !== undefined
@@ -250,7 +254,7 @@ export function PageBlock({
   // One 14px icon size across chip and stacked layouts. Vertical offsets align the checkbox with the
   // text's cap-height, not the line-box edge, and ride `--calendar-zoom` with the block's insets: a
   // fixed px offset left the checkbox above the title once the text grew.
-  const iconOffset = isRenderingCompact
+  const iconOffset = isCenteredLine
     ? "mt-[calc(1px*var(--calendar-zoom,1))]"
     : "mt-[calc(3px*var(--calendar-zoom,1))]";
   // Always drawn: shown only on hover, it pushed the title aside as the pointer arrived, and
@@ -267,7 +271,10 @@ export function PageBlock({
     />
   ) : null;
   const repeatGlyph = showsCheckbox ? null : (
-    <Repeat2 aria-label="Recurring" className={cn("h-3 w-3 shrink-0", BLOCK_TIME_TEXT_CLASS)} />
+    <Repeat2
+      aria-label="Recurring"
+      className={cn("h-3 w-3 shrink-0", isTopAlignedLine && "mt-1", BLOCK_TIME_TEXT_CLASS)}
+    />
   );
   const timeRow = (
     <div className="mt-[calc(0.125rem*var(--calendar-zoom,1))] flex w-full min-w-0 items-center gap-1">
@@ -308,7 +315,10 @@ export function PageBlock({
               className={cn(
                 "group/block absolute select-none",
                 CHIP_BASE_CLASSES,
-                "flex items-center gap-1 border-l-[3px]",
+                "flex gap-1 border-l-[3px]",
+                isTopAlignedLine
+                  ? "items-start py-[calc(0.125rem*var(--calendar-zoom,1))]"
+                  : "items-center",
                 done && DONE_BLOCK_CLASS,
                 isHighlighted && "animate-highlight-flash",
                 isSettling && "animate-block-settle",
@@ -355,7 +365,10 @@ export function PageBlock({
               )}
               {showTitle && repeatGlyph}
               {showTitle && (
-                <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />
+                <SyncSourceIcon
+                  className={cn("ml-auto h-3 w-3", isTopAlignedLine && "mt-1")}
+                  syncState={page.syncState}
+                />
               )}
               {resizeHandle}
             </button>
