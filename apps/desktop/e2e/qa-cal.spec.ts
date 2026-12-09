@@ -1461,3 +1461,43 @@ appTest(
     });
   }
 );
+
+appTest(
+  "a calendar opened after a relaunch draws its completed pages with its first frame",
+  { tag: ["@CAL-08"] },
+  async ({ app, storage }) => {
+    appTest.skip(
+      storage !== "bridge",
+      "CAL-08 reloads, and the mock keeps nothing across a reload"
+    );
+    const titles = ["Ship report", "Water plants", "Pay rent"];
+    await quickAdd(app, "Ship report today 9am");
+    await quickAdd(app, "Water plants today 11am");
+    await quickAdd(app, "Pay rent today");
+    for (const title of titles) {
+      await app.getByRole("checkbox", { name: `Complete ${title}` }).click();
+    }
+    await flushWrites(app);
+    await app.reload();
+    await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
+
+    const frames = await app.evaluate(
+      () =>
+        new Promise<number[]>((resolve) => {
+          const seen: number[] = [];
+          const until = performance.now() + 1500;
+          const frame = () => {
+            const grid = document.querySelector('[role="region"][aria-label="Week calendar"]');
+            if (grid) seen.push(grid.querySelectorAll('button[aria-label$=", done"]').length);
+            if (performance.now() < until) requestAnimationFrame(frame);
+            else resolve(seen);
+          };
+          requestAnimationFrame(frame);
+          document.querySelector<HTMLButtonElement>('button[aria-label="Calendar view"]')!.click();
+        })
+    );
+
+    expect(frames.length).toBeGreaterThan(0);
+    expect(frames.filter((count) => count !== titles.length)).toEqual([]);
+  }
+);
