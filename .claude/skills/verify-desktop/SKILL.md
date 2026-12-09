@@ -57,6 +57,8 @@ Each command confirms it is talking to Pikos Verify before doing anything.
 | `menu <id>` | A menu item, through the hook the native menu calls: `new_page`, `toggle_calendar` |
 | `read [selector]` | The visible text of the window, or of one element |
 | `eval '<js>'` | The body of an async function, run in the window; prints what it returns |
+| `window [x y w h]` | The window's frame in points, after setting it. A frame set here can go below the minimum a drag is held to |
+| `window-state [minimized\|fullscreen\|normal]` | Minimised, full screen and that drag minimum, as JSON. The change animates, so poll until it reads back |
 
 Find controls by role and name, the way the e2e specs do, never by CSS class. After an action,
 `read` or `controls` to see what changed rather than assuming. Edits reach the writer after an

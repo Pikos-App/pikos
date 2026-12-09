@@ -23,6 +23,10 @@
 //   node scripts/verify-desktop.mjs eval <js>           run an async function body, print its result
 //   node scripts/verify-desktop.mjs screenshot <file>   the window as PNG
 //   node scripts/verify-desktop.mjs window [x y w h]    the window's frame in points, after setting it
+//   node scripts/verify-desktop.mjs window-state [minimized|fullscreen|normal]
+//                                                       minimised, full screen and the minimum size
+//                                                       a drag can reach, as JSON, after asking for
+//                                                       the mode when given
 //   node scripts/verify-desktop.mjs mouse <button>      a native click of AppKit's button 2 to 31 in
 //                                                       the window: 3 is back, 4 is forward
 //   node scripts/verify-desktop.mjs quit                quit it as the Quit menu item does
@@ -631,6 +635,18 @@ return el.innerText;`,
     const reply = await send({ bounds, cmd: "window" });
     if (!reply.ok) fail(reply.error);
     print(`${reply.x} ${reply.y} ${reply.width} ${reply.height}`);
+    break;
+  }
+  case "window-state": {
+    const modes = ["minimized", "fullscreen", "normal"];
+    if (args.length > 1 || (args[0] && !modes.includes(args[0]))) {
+      fail(`window-state takes nothing, or one of ${modes.join(", ")}`);
+    }
+    await confirmedInfo();
+    const reply = await send({ cmd: "windowState", mode: args[0] ?? null });
+    if (!reply.ok) fail(reply.error);
+    const { fullscreen, minHeight, minimized, minWidth } = reply;
+    print(JSON.stringify({ fullscreen, minHeight, minimized, minWidth }));
     break;
   }
   case "mouse": {

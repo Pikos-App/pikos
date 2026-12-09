@@ -1,7 +1,10 @@
 #!/usr/bin/env node
-// qa: INST-03, INST-06, WIN-05, WIN-08
+// qa: INST-03, INST-06, WIN-01, WIN-05, WIN-08
 // Drives the QA rows about the app's process, its first launch and its window, on Pikos Verify:
 //
+//   WIN-01   sized down and up, the window's layout fits it and the week shows as many days as the
+//            width holds; full screen and minimised come and go; a drag can't take it below
+//            560 by 480
 //   INST-03  a second copy started while one runs exits, the running window comes forward, and the
 //            log says second_instance_refused
 //   INST-06  the first launch writes the database and the assets folder, and an empty view shows
@@ -42,6 +45,26 @@ function frontApp() {
   const front = spawnSync("lsappinfo", ["front"], { encoding: "utf8" }).stdout.trim();
   const info = spawnSync("lsappinfo", ["info", "-only", "name", front], { encoding: "utf8" });
   return /"LSDisplayName"="(.*)"/.exec(info.stdout)?.[1] ?? "";
+}
+
+function windowState(mode) {
+  return JSON.parse(mode ? drive("window-state", mode) : drive("window-state"));
+}
+
+/** The week's day columns and whether anything runs past the window's right edge. */
+function layout() {
+  return JSON.parse(
+    drive(
+      "eval",
+      `await settle();
+       return {
+         columns: document.querySelectorAll('[aria-label="Week calendar"] [data-day-index]').length,
+         overflows: document.documentElement.scrollWidth > innerWidth,
+         visible: document.visibilityState === "visible",
+         width: innerWidth,
+       };`
+    )
+  );
 }
 
 function logText() {
@@ -126,4 +149,83 @@ runRows(() => {
     eventually(() => drive("read", CURRENT_VIEW).includes("Today"))
   );
   check("WIN-08", "the same process took the link", pidOf(drive("wait")) === pid);
+
+  // WIN-01. Each width is a layout breakpoint's, and the week's days follow it down and back up.
+  const [x, y] = drive("window").split(" ").map(Number);
+  drive("menu", "toggle_calendar");
+  for (const [width, columns] of [
+    [1480, 7],
+    [1100, 5],
+    [900, 5],
+    [600, 3],
+    [1480, 7],
+  ]) {
+    drive("window", String(x), String(y), String(width), "820");
+    check(
+      "WIN-01",
+      `at ${width} wide the week shows ${columns} days`,
+      eventually(() => layout().columns === columns)
+    );
+    check("WIN-01", `at ${width} wide nothing runs past the window's edge`, !layout().overflows);
+  }
+
+  const limits = windowState();
+  check(
+    "WIN-01",
+    "a drag can't take the window below 560 by 480",
+    limits.minWidth === 560 && limits.minHeight === 480
+  );
+
+  windowState("fullscreen");
+  check(
+    "WIN-01",
+    "it goes full screen",
+    eventually(() => windowState().fullscreen)
+  );
+  check(
+    "WIN-01",
+    "full screen fills the screen and shows the whole week",
+    eventually(() => {
+      const now = layout();
+      return now.width > 1480 && now.columns === 7 && !now.overflows;
+    })
+  );
+  windowState("normal");
+  check(
+    "WIN-01",
+    "it leaves full screen",
+    eventually(() => !windowState().fullscreen)
+  );
+  check(
+    "WIN-01",
+    "it comes back at the size it had",
+    eventually(() => layout().width === 1480)
+  );
+
+  windowState("minimized");
+  check(
+    "WIN-01",
+    "it minimises",
+    eventually(() => windowState().minimized)
+  );
+  check(
+    "WIN-01",
+    "the page knows it's hidden",
+    eventually(() => !layout().visible)
+  );
+  windowState("normal");
+  check(
+    "WIN-01",
+    "it comes back from the Dock",
+    eventually(() => !windowState().minimized)
+  );
+  check(
+    "WIN-01",
+    "it comes back showing the week as it was",
+    eventually(() => {
+      const now = layout();
+      return now.visible && now.columns === 7;
+    })
+  );
+  check("WIN-01", "the same process kept going", pidOf(drive("wait")) === pid);
 });

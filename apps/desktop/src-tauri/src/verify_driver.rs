@@ -20,6 +20,9 @@
 //! {"cmd":"window","bounds":{"x":…,"y":…,"width":…,"height":…}?}
 //!                              -> {"ok":true,"x":…,"y":…,"width":…,"height":…}  in points,
 //!                                 after moving and sizing the window when bounds are given
+//! {"cmd":"windowState","mode":"minimized"|"fullscreen"|"normal"?}
+//!                              -> {"ok":true,"minimized":…,"fullscreen":…,"minWidth":…,"minHeight":…}
+//!                                 after asking for the mode when one is given
 //! {"cmd":"quit"}               -> {"ok":true}   then quits as the Quit menu item does
 //! ```
 
@@ -59,8 +62,17 @@ enum Request {
     Eval { js: String },
     Screenshot,
     Window { bounds: Option<Bounds> },
+    WindowState { mode: Option<WindowMode> },
     OtherMouse { button: i64 },
     Quit,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum WindowMode {
+    Minimized,
+    Fullscreen,
+    Normal,
 }
 
 #[derive(Deserialize)]
@@ -194,6 +206,7 @@ fn answer(app: &AppHandle, request: Request, data_dir: &Path) -> Result<Value, S
             json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) })
         }),
         Request::Window { bounds } => window_bounds(app, bounds),
+        Request::WindowState { mode } => window_state(app, mode),
         Request::OtherMouse { button } => other_mouse_click(app, button).map(|()| json!({})),
         Request::Quit => {
             crate::menu::quit(app);
@@ -234,6 +247,48 @@ fn window_bounds(app: &AppHandle, bounds: Option<Bounds>) -> Result<Value, Strin
         "y": position.y,
         "width": size.width,
         "height": size.height,
+    }))
+}
+
+/// The window's minimised and full-screen state and the smallest content size a person's drag can
+/// reach, after asking for `mode` when it is given. Full screen animates, so its state reads true a
+/// moment after the request. The minimum is AppKit's own: a frame set in code can go below it, and
+/// only a drag is held to it, so reading it is what shows the limit is in place.
+fn window_state(app: &AppHandle, mode: Option<WindowMode>) -> Result<Value, String> {
+    use objc2_app_kit::NSWindow;
+
+    let window = window(app)?;
+    match mode {
+        Some(WindowMode::Minimized) => window.minimize(),
+        Some(WindowMode::Fullscreen) => window.set_fullscreen(true),
+        Some(WindowMode::Normal) => window
+            .set_fullscreen(false)
+            .and_then(|()| window.unminimize()),
+        None => Ok(()),
+    }
+    .map_err(|e| format!("changing the window's state: {e}"))?;
+
+    let ns_window = window
+        .ns_window()
+        .map_err(|e| format!("reaching the window failed: {e}"))? as usize;
+    let (tx, rx) = mpsc::channel::<(f64, f64)>();
+    app.run_on_main_thread(move || {
+        // SAFETY: Tauri's ns_window is the live NSWindow behind the main window, and this runs on
+        // the main thread.
+        let ns_window = unsafe { &*(ns_window as *const NSWindow) };
+        let min = ns_window.contentMinSize();
+        deliver(&tx, (min.width, min.height));
+    })
+    .map_err(|e| format!("reaching the main thread failed: {e}"))?;
+    let (min_width, min_height) = rx
+        .recv_timeout(SNAPSHOT_TIMEOUT)
+        .map_err(|e| format!("the main thread didn't read the window's minimum: {e}"))?;
+
+    Ok(json!({
+        "minimized": window.is_minimized().map_err(|e| format!("reading minimised: {e}"))?,
+        "fullscreen": window.is_fullscreen().map_err(|e| format!("reading full screen: {e}"))?,
+        "minWidth": min_width,
+        "minHeight": min_height,
     }))
 }
 
