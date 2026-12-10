@@ -788,6 +788,14 @@ html.dragging-resize * {
    (not font shorthand) so they compose with Tailwind overrides.
    ═══════════════════════════════════════════════════════════════════════════════ */
 
+/* An 11pt label boxed in a control. WebKit rounds the system font's ascent up and its descent
+   down at that size, so the line box puts the letters about half a point below its centre (Alex,
+   2026-12-09). Wrap the label's text, never the control, which would move its border too. */
+@utility label-lift {
+  position: relative;
+  top: -0.5px;
+}
+
 @layer utilities {
   /* Display & headings — used in editor, always include line-height */
   .type-page-title {

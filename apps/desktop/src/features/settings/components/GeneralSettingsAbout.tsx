@@ -49,7 +49,7 @@ export function GeneralSettingsAbout() {
               disabled={updater.status.state === "checking"}
               onClick={() => updater.checkForUpdates()}
             >
-              Check now
+              <span className="label-lift">Check now</span>
             </button>
             <Switch
               checked={autoUpdateEnabled}

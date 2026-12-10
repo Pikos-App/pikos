@@ -27,7 +27,7 @@ export function PickerTrigger({
       {...(ariaLabel !== undefined && { "aria-label": ariaLabel })}
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent ${className}`}
     >
-      {children}
+      <span className="label-lift">{children}</span>
       <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" />
     </button>
   );

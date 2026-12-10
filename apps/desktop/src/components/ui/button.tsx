@@ -48,6 +48,7 @@ const buttonVariants = cva(
 
 function Button({
   asChild = false,
+  children,
   className,
   size = "default",
   variant = "default",
@@ -57,6 +58,7 @@ function Button({
     asChild?: boolean;
   }) {
   const Comp = asChild ? Slot.Root : "button";
+  const liftsLabel = size === "xs" && !asChild;
 
   return (
     <Comp
@@ -65,7 +67,13 @@ function Button({
       data-slot="button"
       data-variant={variant}
       {...props}
-    />
+    >
+      {liftsLabel
+        ? React.Children.map(children, (child) =>
+            typeof child === "string" ? <span className="label-lift">{child}</span> : child
+          )
+        : children}
+    </Comp>
   );
 }
 
