@@ -3,7 +3,7 @@ export function ViewTitle({ subtitle, title }: { title: string; subtitle?: strin
   return (
     <div className="min-w-0 px-[18px] pt-1 pb-2">
       <h1 className="type-title truncate text-foreground">{title}</h1>
-      {subtitle && <p className="truncate text-sm text-text-tertiary">{subtitle}</p>}
+      {subtitle && <p className="text-sm text-text-tertiary">{subtitle}</p>}
     </div>
   );
 }

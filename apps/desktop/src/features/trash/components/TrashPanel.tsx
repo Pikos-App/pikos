@@ -12,9 +12,11 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { cn } from "@/lib/utils";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { ViewTitle } from "@/shared/components/ViewTitle";
 import { useNow } from "@/shared/hooks/useNow";
+import { TITLE_BAR_ROW, useWindowButtonsOverlay } from "@/shared/hooks/useWindowButtonsOverlay";
 
 import { TRASH_RETENTION_DAYS } from "../constants";
 import { useTrash } from "../hooks/useTrash";
@@ -38,7 +40,7 @@ function TrashRow({
 }) {
   const title = entry.title || "Untitled";
   return (
-    <li className="border-b border-border-subtle px-3 py-2 last:border-b-0">
+    <li className="border-b border-border-subtle px-[18px] py-2 last:border-b-0">
       <p className="type-body-sm truncate text-foreground">{title}</p>
       <p className="type-ui-sm flex flex-wrap items-center gap-x-1.5 text-subtle">
         <span>{entry.folderName ?? "Inbox"}</span>
@@ -80,6 +82,7 @@ export function TrashPanel({
 }) {
   const { deleteForever, emptyTrash, entries, error, loading, restore } = useTrash(true);
   const now = useNow();
+  const windowButtonsOverlay = useWindowButtonsOverlay();
 
   // Each pending confirmation holds the row it was raised for, so the panel can name it and dismissing one can't act on another.
   const [pendingDelete, setPendingDelete] = useState<TrashedPage | null>(null);
@@ -106,13 +109,11 @@ export function TrashPanel({
       className="relative flex h-full shrink-0 flex-col border-r border-border-hairline bg-surface-content"
       style={{ width }}
     >
-      <div className="flex shrink-0 items-start justify-between gap-2 pt-2 pr-3">
-        <ViewTitle
-          subtitle={`Pages are removed permanently after ${TRASH_RETENTION_DAYS} days.`}
-          title="Trash"
-        />
+      <div
+        className={cn(TITLE_BAR_ROW, "flex shrink-0 items-center justify-end px-3")}
+        data-tauri-drag-region={windowButtonsOverlay || undefined}
+      >
         <Button
-          className="mt-1.5"
           disabled={entries.length === 0 || busy}
           onClick={() => setEmptyOpen(true)}
           size="xs"
@@ -121,6 +122,10 @@ export function TrashPanel({
           Empty trash
         </Button>
       </div>
+      <ViewTitle
+        subtitle={`Pages are removed permanently after ${TRASH_RETENTION_DAYS} days.`}
+        title="Trash"
+      />
 
       {error !== null && (
         <p className="type-body-sm px-3 pb-2 text-destructive" role="alert">
