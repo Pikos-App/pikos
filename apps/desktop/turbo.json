@@ -6,11 +6,13 @@
     // suite. Only this one: as a global input, every note edited for a release reran every
     // package's checks. A package's inputs replace the root's, so the root's list is repeated,
     // except that the README is named rather than every .md excluded, which drops the notes too.
+    // Three tests check the webview menu against menu.rs, so the Rust exclusion spells out every
+    // name but that one: a later include can't bring back a file an exclusion matched.
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
         "!README.md",
-        "!src-tauri/**/*.rs",
+        "!src-tauri/**/{[!m]*,m,m[!e]*,me,me[!n]*,men,men[!u]*,menu?*}.rs",
         "!src-tauri/Cargo.*",
         "!src-tauri/.cargo/**",
         "$TURBO_ROOT$/apps/marketing/src/content/release-notes/**"
@@ -20,7 +22,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "!README.md",
-        "!src-tauri/**/*.rs",
+        "!src-tauri/**/{[!m]*,m,m[!e]*,me,me[!n]*,men,men[!u]*,menu?*}.rs",
         "!src-tauri/Cargo.*",
         "!src-tauri/.cargo/**",
         "$TURBO_ROOT$/apps/marketing/src/content/release-notes/**"
