@@ -24,6 +24,7 @@ import { usePages } from "@/shared/context/PagesContext";
 import { blockKeys } from "../utils/blockKeys";
 import { SPOKEN_DAY_FORMAT } from "../utils/blockLabel";
 import {
+  BAR_EDGE_CLASSES,
   BLOCK_TIME_TEXT_CLASS,
   chipFolderStyle,
   WEEKEND_TINT_CLASS,
@@ -354,7 +355,7 @@ export function DayColumn({
         {draft && (
           <div
             aria-hidden
-            className="pointer-events-none absolute rounded-sm border-l-2 opacity-75"
+            className={cn("pointer-events-none absolute opacity-75", BAR_EDGE_CLASSES)}
             style={{
               ...chipFolderStyle(),
               height: Math.max(draft.endY - draft.startY, metrics.compactBlockHeight),
@@ -369,7 +370,8 @@ export function DayColumn({
           <div
             aria-hidden
             className={cn(
-              "pointer-events-none absolute overflow-hidden rounded-sm border-l-2 opacity-80",
+              "pointer-events-none absolute overflow-hidden opacity-80",
+              BAR_EDGE_CLASSES,
               dragGhost.isCompact
                 ? "flex items-center gap-1 px-1.5"
                 : "flex flex-col items-start px-1.5 py-0.5"

@@ -17,6 +17,7 @@ import {
   BLOCK_TIME_TEXT_CLASS,
   CHIP_BASE_CLASSES,
   chipFolderStyle,
+  CONTINUES_BEFORE_CLASS,
   DONE_BLOCK_CLASS,
 } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
@@ -165,7 +166,7 @@ export function AllDayBar({
               CHIP_BASE_CLASSES,
               done && DONE_BLOCK_CLASS,
               isBeingDragged && "opacity-40",
-              continuesLeft && "rounded-tl-none rounded-bl-none",
+              continuesLeft && CONTINUES_BEFORE_CLASS,
               continuesRight && "rounded-tr-none rounded-br-none"
             )}
             onClick={handleClick}

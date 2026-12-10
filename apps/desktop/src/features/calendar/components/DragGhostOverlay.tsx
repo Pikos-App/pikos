@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import type { GhostContent } from "../hooks/useDragGhost";
-import { BLOCK_TIME_TEXT_CLASS, chipFolderStyle } from "../utils/calendarColors";
+import { BAR_EDGE_CLASSES, BLOCK_TIME_TEXT_CLASS, chipFolderStyle } from "../utils/calendarColors";
 
 export interface DragGhostOverlayProps {
   content: GhostContent;
@@ -24,7 +24,8 @@ export function DragGhostOverlay({
     <div
       aria-hidden
       className={cn(
-        "pointer-events-none absolute z-30 overflow-hidden rounded-sm border-l-2 opacity-80",
+        "pointer-events-none absolute z-30 overflow-hidden opacity-80",
+        BAR_EDGE_CLASSES,
         content.isCompact
           ? "flex items-center gap-1 px-1.5"
           : "flex flex-col items-start px-1.5 py-0.5"

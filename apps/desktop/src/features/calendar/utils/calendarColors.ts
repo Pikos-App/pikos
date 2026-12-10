@@ -21,8 +21,17 @@ export const BLOCK_TITLE_WEIGHT_CLASS = "font-semibold!";
 /** A block's time line: tabular, at 72% of the folder's ink. */
 export const BLOCK_TIME_TEXT_CLASS = "text-(--event-ink)/72 tabular-nums";
 
+/** The leading corners a folder's bar sits in: tighter than the trailing ones, so the bar reads as
+ *  an edge rather than a pill. */
+export const BAR_EDGE_CLASSES = "rounded-sm rounded-l-[3px] border-l-2";
+
+/** Every chip carries its folder's bar on its leading edge, as a timed block does. */
 export const CHIP_BASE_CLASSES =
-  `type-body-sm ${CHIP_HEIGHT_CLASS} overflow-hidden truncate rounded-sm px-1.5 leading-none ${BLOCK_TITLE_WEIGHT_CLASS} ${BLOCK_INK_CLASS} transition-[opacity,box-shadow] hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none` as const;
+  `type-body-sm ${CHIP_HEIGHT_CLASS} overflow-hidden truncate ${BAR_EDGE_CLASSES} px-1.5 leading-none ${BLOCK_TITLE_WEIGHT_CLASS} ${BLOCK_INK_CLASS} transition-[opacity,box-shadow] hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none` as const;
+
+/** A chip that carries on from an earlier day or week starts square and without the bar, since
+ *  its start is drawn elsewhere. */
+export const CONTINUES_BEFORE_CLASS = "rounded-tl-none rounded-bl-none border-l-0";
 
 /**
  * A done block, bar or chip draws at half strength, with its title unstruck. One whose time has

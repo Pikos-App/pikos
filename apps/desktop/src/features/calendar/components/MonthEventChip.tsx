@@ -14,6 +14,7 @@ import {
   BLOCK_TIME_TEXT_CLASS,
   CHIP_BASE_CLASSES,
   chipFolderStyle,
+  CONTINUES_BEFORE_CLASS,
   DONE_BLOCK_CLASS,
 } from "../utils/calendarColors";
 import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
@@ -114,7 +115,7 @@ export function MonthEventChip({
             done && DONE_BLOCK_CLASS,
             isBeingDragged && "opacity-40",
             // Square ends say the event carries on into the previous or next week row.
-            continuesBefore && "rounded-tl-none rounded-bl-none",
+            continuesBefore && CONTINUES_BEFORE_CLASS,
             continuesAfter && "rounded-tr-none rounded-br-none"
           )}
           onClick={handleClick}

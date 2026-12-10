@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 
-import { chipFolderStyle, WEEKEND_TINT_CLASS } from "../utils/calendarColors";
+import { BAR_EDGE_CLASSES, chipFolderStyle, WEEKEND_TINT_CLASS } from "../utils/calendarColors";
 import { CALENDAR_GUTTER_WIDTH } from "../utils/gutterWidth";
 import { AllDayBar } from "./AllDayBar";
 
@@ -185,7 +185,7 @@ export function AllDaySection({
             {previewBounds && (
               <div
                 aria-hidden
-                className="pointer-events-none absolute rounded-sm border-l-[2px]"
+                className={cn("pointer-events-none absolute", BAR_EDGE_CLASSES)}
                 style={{
                   ...chipFolderStyle(),
                   height: metrics.allDayBarHeight,
