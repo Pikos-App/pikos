@@ -12,6 +12,7 @@
 //   crates   all | space-separated workspace packages | empty
 //   desktop  1 when the desktop crate (apps/desktop/src-tauri) needs its gates
 //   swift    1 when the committed Swift bindings need regenerating and comparing
+//   wasm     1 when the committed recurrence wasm package needs rebuilding and comparing
 //   summary  one line for the hook to print
 
 import { execFileSync } from "node:child_process";
@@ -58,6 +59,10 @@ const SWIFT_INPUTS = [
   /^scripts\/gen-swift-bindings\.sh$/,
 ];
 
+// The same for the committed wasm package, which CI rebuilds in a pinned container and compares.
+const WASM_INPUTS = [/^packages\/recurrence-wasm\/pkg\//, /^scripts\/build-recurrence-wasm\.sh$/];
+const WASM_CRATE = "pikos-recurrence-wasm";
+
 function metadata(manifest) {
   const out = execFileSync(
     "cargo",
@@ -89,6 +94,7 @@ export function select(paths, graph) {
     crates: "all",
     desktop: true,
     swift: true,
+    wasm: true,
     summary: `Rust gates: every crate, because ${path} changed`,
   });
   const workspace = [...graph.keys()].filter((name) => name !== DESKTOP);
@@ -96,9 +102,11 @@ export function select(paths, graph) {
 
   const changed = new Set();
   let swift = false;
+  let wasm = false;
   for (const path of paths) {
     if (EVERYTHING.some((re) => re.test(path))) return everything(path);
     if (SWIFT_INPUTS.some((re) => re.test(path))) swift = true;
+    if (WASM_INPUTS.some((re) => re.test(path))) wasm = true;
     for (const [re, names] of READ_ACROSS) if (re.test(path)) names.forEach((n) => changed.add(n));
 
     if (path.startsWith(`${DESKTOP_DIR}/`)) changed.add(DESKTOP);
@@ -126,6 +134,7 @@ export function select(paths, graph) {
   const crates = workspace.filter((n) => selected.has(n));
   const desktop = selected.has(DESKTOP);
   swift ||= selected.has("pikos-ffi");
+  wasm ||= selected.has(WASM_CRATE);
   const chosen = desktop ? [...crates, DESKTOP] : crates;
   const skipped = graph.size - chosen.length;
   const summary =
@@ -140,6 +149,7 @@ export function select(paths, graph) {
     crates: crates.length === workspace.length ? "all" : crates.join(" "),
     desktop,
     swift,
+    wasm,
     summary,
   };
 }
@@ -151,5 +161,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   line("crates", s.crates);
   line("desktop", s.desktop ? 1 : 0);
   line("swift", s.swift ? 1 : 0);
+  line("wasm", s.wasm ? 1 : 0);
   line("summary", s.summary);
 }

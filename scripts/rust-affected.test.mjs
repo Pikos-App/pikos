@@ -51,6 +51,20 @@ test("a change to the recurrence engine reaches every crate that uses it", () =>
   }
   assert.ok(!names(s).includes("pikos-replica"));
   assert.equal(s.desktop, true);
+  assert.equal(s.wasm, true, "the committed wasm package is built from it");
+});
+
+test("the committed wasm package is checked when it or its build changes, and not otherwise", () => {
+  for (const path of [
+    "packages/recurrence-wasm/pkg/wasm_data.js",
+    "scripts/build-recurrence-wasm.sh",
+    "Cargo.lock",
+  ]) {
+    assert.equal(pick(path).wasm, true, path);
+  }
+  for (const path of ["crates/pikos-db/src/reconciler.rs", "crates/pikos-cli/src/main.rs"]) {
+    assert.equal(pick(path).wasm, false, path);
+  }
 });
 
 test("a change to the FFI crate checks the Swift bindings and nothing else", () => {

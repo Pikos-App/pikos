@@ -29,6 +29,7 @@ fi
 rust_crates=all
 rust_desktop=1
 rust_swift=1
+rust_wasm=1
 rust_summary="Rust gates: every crate, because the branch has neither an upstream nor origin/main to compare with"
 smoke_needed=1
 if [ -n "$pushing" ]; then
@@ -41,6 +42,7 @@ if [ -n "$pushing" ]; then
       crates) rust_crates=$value ;;
       desktop) rust_desktop=$value ;;
       swift) rust_swift=$value ;;
+      wasm) rust_wasm=$value ;;
       summary) rust_summary=$value ;;
     esac
   done <<EOF_SLICE
@@ -80,6 +82,16 @@ elif command -v cargo &>/dev/null; then
       || { echo "Swift bindings are stale; commit the regenerated files"; exit 1; }
     printf '\033[0;32m✓\033[0m Swift bindings\n'
   fi
+fi
+
+# CI's Wasm Freshness rebuilds the committed package and fails on any difference, and a dependency
+# bump the engine reaches changes it with no recurrence file touched. Docker, not cargo, builds it.
+if [ "$rust_wasm" = 1 ]; then
+  echo "Checking the recurrence wasm package..."
+  gate_step "wasm package" sh -c 'bash scripts/build-recurrence-wasm.sh >/dev/null' || { gate_end 1; exit 1; }
+  git diff --exit-code --quiet -- packages/recurrence-wasm/pkg \
+    || { echo "The recurrence wasm package is stale; commit the rebuilt packages/recurrence-wasm/pkg"; gate_end 1; exit 1; }
+  printf '\033[0;32m✓\033[0m Recurrence wasm package\n'
 fi
 
 # The @smoke e2e tests, on the mock so no Rust build stands in the way — skip when
