@@ -213,27 +213,20 @@ export function NotificationSettings() {
               disabled && "pointer-events-none opacity-40"
             )}
           >
-            <div className="mb-3">
-              <p className="text-sm font-medium">Default reminder time</p>
-              <p className="text-xs text-muted-foreground">
-                Applied to all scheduled pages unless overridden per-page.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {LEAD_TIME_OPTIONS.map((opt) => (
-                <button
-                  className={cn(
-                    "rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
-                    defaultReminderMinutes === opt.id
-                      ? "border-foreground/20 bg-accent text-accent-foreground"
-                      : "border-border text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-                  )}
-                  key={opt.id}
-                  onClick={() => setDefaultReminderMinutes(opt.id)}
-                >
-                  {opt.label}
-                </button>
-              ))}
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium">Default reminder time</p>
+                <p className="text-xs text-muted-foreground">
+                  Applied to all scheduled pages unless overridden per-page.
+                </p>
+              </div>
+              <SettingPicker
+                label="Default reminder time"
+                listClassName="w-40"
+                onChange={setDefaultReminderMinutes}
+                options={LEAD_TIME_OPTIONS}
+                value={defaultReminderMinutes}
+              />
             </div>
           </div>
 
