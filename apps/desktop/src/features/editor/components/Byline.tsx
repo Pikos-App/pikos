@@ -1,6 +1,6 @@
 import type { Folder, Page, PagePriority, PageStatus } from "@pikos/core";
 import { isDone, isTimedIso, rruleToLabel, syncedScheduleLabel } from "@pikos/core";
-import { CalendarDays, CalendarSync } from "lucide-react";
+import { Calendar, CalendarDays, CalendarSync, Repeat2 } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -74,6 +74,7 @@ export function Byline({
               aria-label={`Scheduled: ${lockedSchedule}`}
               className={cn(propertyChipClass(true), "cursor-default")}
             >
+              <Calendar aria-hidden="true" className="shrink-0" size={13} />
               {lockedSchedule}
             </span>
           ),
@@ -88,6 +89,7 @@ export function Byline({
           kind: "node",
           node: (
             <span className={cn(propertyChipClass(true), "cursor-default")}>
+              <Repeat2 aria-hidden="true" className="shrink-0" size={13} />
               <span className="truncate">{lockedRecurrenceLabel}</span>
             </span>
           ),
