@@ -92,9 +92,7 @@ export function ShortcutsSettings() {
       <div className="space-y-6">
         {groups.map((group) => (
           <div key={group.label}>
-            <p className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              {group.label}
-            </p>
+            <h3 className="mb-2 text-sm font-semibold">{group.label}</h3>
             <ul
               aria-label={group.label}
               className="divide-y divide-border rounded-lg border border-border bg-card"
