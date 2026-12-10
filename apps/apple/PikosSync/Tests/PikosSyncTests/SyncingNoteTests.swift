@@ -7,10 +7,10 @@ final class SyncingNoteTests: XCTestCase {
     private let shownAfter = Duration.milliseconds(50)
 
     // qa: CLOUD-143:3
-    func testASyncRunningPastTheDelayShowsAndHidesWhenItEnds() async throws {
+    func testABigSyncRunningPastTheDelayShowsAndHidesWhenItEnds() async throws {
         let note = SyncingNote(shownAfter: shownAfter)
 
-        note.update(.syncing(), toSend: 0)
+        note.update(.syncing(), toSend: 400)
         XCTAssertFalse(note.isShown)
 
         try await Task.sleep(for: .milliseconds(200))
@@ -24,7 +24,7 @@ final class SyncingNoteTests: XCTestCase {
     func testASyncEndingBeforeTheDelayNeverShows() async throws {
         let note = SyncingNote(shownAfter: shownAfter)
 
-        note.update(.syncing(), toSend: 0)
+        note.update(.syncing(), toSend: 400)
         note.update(.upToDate, toSend: 0)
         try await Task.sleep(for: .milliseconds(200))
 
@@ -35,7 +35,7 @@ final class SyncingNoteTests: XCTestCase {
     func testAFailureEndsTheNoteAsAFinishedSyncDoes() async throws {
         let note = SyncingNote(shownAfter: shownAfter)
 
-        note.update(.syncing(), toSend: 0)
+        note.update(.syncing(), toSend: 400)
         try await Task.sleep(for: .milliseconds(200))
         note.update(.failed("The network went away"), toSend: 0)
 
@@ -51,6 +51,15 @@ final class SyncingNoteTests: XCTestCase {
         note.update(.syncing(), toSend: 3600)
 
         XCTAssertTrue(note.isShown)
-        XCTAssertEqual(note.progress.text, "Sending 400 of 4,000 changes…")
+        XCTAssertEqual(note.progress.text, "Syncing 10%")
+    }
+
+    func testAnEverydaySyncRunningLongShowsNothing() async throws {
+        let note = SyncingNote(shownAfter: shownAfter)
+
+        note.update(.syncing(received: 12), toSend: 3)
+        try await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertFalse(note.isShown)
     }
 }

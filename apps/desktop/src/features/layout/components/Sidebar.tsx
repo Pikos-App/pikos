@@ -41,21 +41,23 @@ export function Sidebar({ onResizeStart, width }: SidebarProps) {
       </div>
 
       <div className="shrink-0 px-1 pb-2">
-        {__PIKOS_ICLOUD_SYNC__ && <SidebarSyncingNote />}
-        <button
-          aria-label="Open settings"
-          className={cn(
-            SIDEBAR_ENTRY_BOX,
-            "w-full font-normal text-muted-foreground transition-[background-color,color] duration-[120ms] ease-out hover:bg-surface-hover-fill hover:text-foreground"
-          )}
-          onClick={() => setSettingsOpen(true)}
-          style={sidebarRowStyle(density)}
-        >
-          <SidebarIconSlot>
-            <Settings size={16} />
-          </SidebarIconSlot>
-          <span>Settings</span>
-        </button>
+        <div className="relative">
+          <button
+            aria-label="Open settings"
+            className={cn(
+              SIDEBAR_ENTRY_BOX,
+              "w-full font-normal text-muted-foreground transition-[background-color,color] duration-[120ms] ease-out hover:bg-surface-hover-fill hover:text-foreground"
+            )}
+            onClick={() => setSettingsOpen(true)}
+            style={sidebarRowStyle(density)}
+          >
+            <SidebarIconSlot>
+              <Settings size={16} />
+            </SidebarIconSlot>
+            <span>Settings</span>
+          </button>
+          {__PIKOS_ICLOUD_SYNC__ && <SidebarSyncingNote />}
+        </div>
       </div>
 
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- pointer-only resize, kbd control deferred to the post-launch a11y backlog */}

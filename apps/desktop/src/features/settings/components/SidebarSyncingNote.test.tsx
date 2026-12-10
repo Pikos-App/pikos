@@ -14,9 +14,10 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 
 let syncing = false;
-let progress = "Syncing…";
+const COUNTED = "Syncing 0%";
+let progress = COUNTED;
 
-async function transportSays(next: boolean, said = "Syncing…") {
+async function transportSays(next: boolean, said = COUNTED) {
   syncing = next;
   progress = said;
   await act(async () => {
@@ -52,8 +53,8 @@ describe("SidebarSyncingNote", () => {
     vi.useRealTimers();
   });
 
-  // qa: CLOUD-142:2
-  it("says Syncing… once a sync has run past a second, and nothing once it ends", async () => {
+  // qa: CLOUD-142:3
+  it("counts a big sync once it has run past a second, and says nothing once it ends", async () => {
     render(<SidebarSyncingNote />);
     await wait(0);
 
@@ -62,13 +63,13 @@ describe("SidebarSyncingNote", () => {
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
 
     await wait(200);
-    expect(screen.getByRole("status")).toHaveTextContent("Syncing…");
+    expect(screen.getByRole("status")).toHaveTextContent(COUNTED);
 
     await transportSays(false);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
-  // qa: CLOUD-142:2
+  // qa: CLOUD-142:3
   it("shows nothing for a sync that ends within the second", async () => {
     render(<SidebarSyncingNote />);
     await wait(0);
@@ -81,19 +82,30 @@ describe("SidebarSyncingNote", () => {
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
+  // qa: CLOUD-142:3
+  it("shows nothing for an everyday sync, however long it runs", async () => {
+    render(<SidebarSyncingNote />);
+    await wait(0);
+
+    await transportSays(true, "");
+    await wait(5000);
+
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
   // qa: CLOUD-146:4
   it("counts a long send as each batch goes, and says nothing once it's done", async () => {
     render(<SidebarSyncingNote />);
     await wait(0);
 
-    await transportSays(true, "Sending 0 of 4,000 changes…");
+    await transportSays(true, "Syncing 0%");
     await wait(1100);
-    expect(screen.getByRole("status")).toHaveTextContent("Sending 0 of 4,000 changes…");
+    expect(screen.getByRole("status")).toHaveTextContent("Syncing 0%");
 
-    await transportSays(true, "Sending 400 of 4,000 changes…");
-    expect(screen.getByRole("status")).toHaveTextContent("Sending 400 of 4,000 changes…");
+    await transportSays(true, "Syncing 10%");
+    expect(screen.getByRole("status")).toHaveTextContent("Syncing 10%");
 
-    await transportSays(false, "Syncing…");
+    await transportSays(false, "");
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 });

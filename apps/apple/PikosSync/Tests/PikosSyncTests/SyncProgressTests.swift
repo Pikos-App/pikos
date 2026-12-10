@@ -8,36 +8,37 @@ final class SyncProgressTests: XCTestCase {
         var progress = SyncProgress()
 
         progress.update(.syncing(), toSend: 4000)
-        XCTAssertEqual(progress.text, "Sending 0 of 4,000 changes…")
+        XCTAssertEqual(progress.text, "Syncing 0%")
 
         progress.update(.syncing(), toSend: 3600)
-        XCTAssertEqual(progress.text, "Sending 400 of 4,000 changes…")
+        XCTAssertEqual(progress.text, "Syncing 10%")
 
         progress.update(.upToDate, toSend: 3000)
         progress.update(.syncing(), toSend: 1000)
-        XCTAssertEqual(progress.text, "Sending 3,000 of 4,000 changes…")
+        XCTAssertEqual(progress.text, "Syncing 75%")
 
         progress.update(.upToDate, toSend: 0)
         progress.update(.syncing(), toSend: 3)
-        XCTAssertEqual(progress.text, "Syncing…")
+        XCTAssertFalse(progress.isCounted)
     }
 
     // qa: CLOUD-146:4
-    func testABigFetchCountsWhatHasArrived() {
+    func testABigFetchHasNoTotalSoItSaysSyncingUntilThereIsASendToMeasure() {
         var progress = SyncProgress()
 
         progress.update(.syncing(received: 1200), toSend: 0)
-        XCTAssertEqual(progress.text, "Received 1,200 changes…")
+        XCTAssertEqual(progress.text, "Syncing…")
 
         progress.update(.syncing(received: 1200), toSend: 500)
-        XCTAssertEqual(progress.text, "Sending 0 of 500 changes, 1,200 received…")
+        XCTAssertEqual(progress.text, "Syncing 0%")
     }
 
-    func testAnEverydaySyncStaysQuiet() {
+    func testAnEverydaySyncSaysNothing() {
         var progress = SyncProgress()
 
         progress.update(.syncing(received: 12), toSend: 40)
 
-        XCTAssertEqual(progress.text, "Syncing…")
+        XCTAssertEqual(progress.text, "")
+        XCTAssertFalse(progress.isCounted)
     }
 }

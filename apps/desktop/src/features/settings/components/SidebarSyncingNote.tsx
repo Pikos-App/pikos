@@ -5,7 +5,12 @@ import { useICloudSync } from "../hooks/useICloudSync";
 /** A fetch or send quicker than this shows nothing, so the routine ones every few seconds don't flicker. */
 const SHOWN_AFTER_MS = 1000;
 
-/** The transport's progress at the sidebar's foot while an iCloud fetch or send runs long; gone when it ends. */
+/**
+ * The transport's count while a big iCloud fetch or send runs long; gone when it ends. An everyday
+ * sync has no count, so it shows nothing. It sits
+ * over the right end of the sidebar's Settings row, which holds the row's height, so the folder
+ * list above never moves when it comes and goes. The caller positions it.
+ */
 export function SidebarSyncingNote() {
   const { state } = useICloudSync();
   const isSyncing = state?.on === true && state.syncing;
@@ -22,7 +27,10 @@ export function SidebarSyncingNote() {
   }, [isSyncing]);
 
   return (
-    <p className="px-3 pb-1 text-xs text-muted-foreground empty:hidden" role="status">
+    <p
+      className="pointer-events-none absolute top-1/2 right-2 max-w-[55%] -translate-y-1/2 truncate text-xs text-muted-foreground empty:hidden"
+      role="status"
+    >
       {shown ? state?.progress : ""}
     </p>
   );
