@@ -73,13 +73,15 @@ jobs:
       # The framework is a release build of the Rust core, so a run that changed no Rust takes it
       # from here. Skipping the build also skips its regeneration of the Swift bindings, so the
       # committed ones stand in, and the workspace job proves those are current. This file is in
-      # the key because the slices and the Xcode it builds with are set here.
+      # the key because the slices and the Xcode it builds with are set here. The crates are the ones
+      # pikos-ffi is built from, less their tests and docs; scripts/rust-affected.test.mjs fails
+      # when that list drifts from the crate graph.
       - name: Restore PikosFFI.xcframework
         id: ffi
         uses: actions/cache/restore@v5
         with:
           path: apps/ios/PikosCore/Frameworks/PikosFFI.xcframework
-          key: ios-ffi-v1-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'crates/**', 'scripts/build-ios-framework.sh', 'scripts/gen-swift-bindings.sh', '.github/workflows/_ios.yml') }}
+          key: ios-ffi-v2-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'crates/pikos-ffi/**', 'crates/pikos-calendar-sync/**', 'crates/pikos-core/**', 'crates/pikos-db/**', 'crates/pikos-recurrence/**', 'crates/pikos-replica/**', '!crates/*/tests/**', '!crates/**/*.md', 'scripts/build-ios-framework.sh', 'scripts/gen-swift-bindings.sh', '.github/workflows/_ios.yml') }}
 
       - name: Restore cargo
         id: cargo

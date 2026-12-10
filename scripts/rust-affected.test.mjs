@@ -2,6 +2,7 @@
 // changed selection rather than as a push that quietly skips a crate it reaches.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { DESKTOP, loadGraph, select } from "./rust-affected.mjs";
@@ -128,6 +129,27 @@ test("a docs or app-only change runs no Rust gate", () => {
     assert.equal(s.swift, false, path);
     assert.match(s.summary, /skipped/, path);
   }
+});
+
+test("the iOS framework's cache key hashes every crate pikos-ffi is built from, and no other", () => {
+  const closure = new Set(["pikos-ffi"]);
+  for (const queue = ["pikos-ffi"]; queue.length; ) {
+    for (const used of graph.get(queue.pop()).uses) {
+      if (closure.has(used)) continue;
+
+      closure.add(used);
+      queue.push(used);
+    }
+  }
+  const workflow = readFileSync(new URL("../.github/workflows/_ios.yml", import.meta.url), "utf8");
+  const key = workflow.match(/key: ios-ffi-.*$/m)?.[0] ?? "";
+  const hashed = [...key.matchAll(/'crates\/([\w-]+)\/\*\*'/g)].map((m) => m[1]);
+
+  assert.deepEqual(
+    hashed.sort(),
+    [...closure].map((name) => graph.get(name).dir.slice("crates/".length)).sort(),
+    "The ios-ffi cache key in .github/workflows/_ios.yml must list every crate pikos-ffi depends on, or a cached framework outlives a change to one of them. Make its crates/<name>/** entries match."
+  );
 });
 
 test("the desktop crate is in the graph with the crates it uses", () => {
