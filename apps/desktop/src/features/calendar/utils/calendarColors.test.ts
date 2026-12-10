@@ -49,8 +49,8 @@ describe("eventColors", () => {
     });
   }
 
-  it("tints the light fill with about 17% of the colour, so a block reads as a pale card", () => {
-    expect(eventColors("#539BF5", "light").fill).toBe("#e2eefd");
+  it("tints the light fill with about 24% of the colour, so a block holds its own on the ground", () => {
+    expect(eventColors("#539BF5", "light").fill).toBe("#d3e4f8");
   });
 });
 

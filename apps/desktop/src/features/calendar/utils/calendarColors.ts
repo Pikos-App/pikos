@@ -47,7 +47,7 @@ interface EventColors {
  */
 const EVENT_MIX = {
   dark: { fill: 0.24, ink: 0.4, inkToward: [255, 255, 255] },
-  light: { fill: 0.17, ink: 0.25, inkToward: [0, 0, 0] },
+  light: { fill: 0.24, ink: 0.25, inkToward: [0, 0, 0] },
 } as const satisfies Record<string, { fill: number; ink: number; inkToward: Rgb }>;
 
 export type EventScheme = keyof typeof EVENT_MIX;
