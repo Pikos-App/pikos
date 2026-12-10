@@ -8,6 +8,10 @@ const ROOTS = [join(__dirname), join(__dirname, "../../../packages/ui/src")];
 /** The corners the Mac's design polish allows, in CSS px. A full pill or circle is not a radius. */
 const RADII = new Set([0, 4, 6, 8, 12]);
 
+/** A calendar chip's leading corners, where its folder's bar sits: a shade tighter than the 4 of
+ *  its trailing ones, so the bar reads as an edge. Allowed on a leading side only. */
+const BAR_EDGE_RADIUS = 3;
+
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { encoding: "utf8", recursive: true })
     .filter((path) => /\.(tsx?|css)$/.test(path) && !path.includes(".test."))
@@ -43,7 +47,11 @@ function radiiOffTheSet(source: string): string[] {
     ...source.matchAll(/\brounded(?:-[a-z]{1,2})?-\[([\d.]+)px\]/g),
     ...source.matchAll(/border-radius:\s*([\d.]+)px/g),
   ]
-    .filter(([, size]) => !RADII.has(Number(size)))
+    .filter(([match, size]) => {
+      const isBarEdge = /^rounded-[ls]-/.test(match) && Number(size) === BAR_EDGE_RADIUS;
+
+      return !RADII.has(Number(size)) && !isBarEdge;
+    })
     .map(([match]) => match);
 
   return [...named, ...pxValues];
@@ -75,9 +83,9 @@ describe("the Mac app drops the web's habits", () => {
     ]);
   });
 
-  it("finds a radius outside 4, 6, 8 and 12", () => {
+  it("finds a radius outside 4, 6, 8 and 12, but a 3 on a leading side", () => {
     const source = [
-      `rounded-[5px] rounded-[6px] rounded-xs rounded-tl-2xl`,
+      `rounded-[5px] rounded-[6px] rounded-xs rounded-tl-2xl rounded-l-[3px] rounded-r-[3px]`,
       `border-radius: 2px; border-radius: 8px; border-radius: 50%;`,
       `rounded rounded-sm rounded-md rounded-lg rounded-xl rounded-full`,
     ].join("\n");
@@ -86,6 +94,7 @@ describe("the Mac app drops the web's habits", () => {
       "rounded-xs",
       "rounded-tl-2xl",
       "rounded-[5px]",
+      "rounded-r-[3px]",
       "border-radius: 2px",
     ]);
   });
@@ -98,7 +107,7 @@ describe("the Mac app drops the web's habits", () => {
     expect(offenders((_path, source) => transitionsOfAll(source))).toEqual([]);
   });
 
-  it("rounds corners only by 4, 6, 8 or 12", () => {
+  it("rounds corners only by 4, 6, 8 or 12, or 3 where a folder's bar sits", () => {
     expect(offenders((_path, source) => radiiOffTheSet(source))).toEqual([]);
   });
 });
