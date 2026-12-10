@@ -121,6 +121,8 @@ run_check "merged-cleanup"    node --test scripts/clean-merged-work.test.mjs &
 # The build sweep deletes build output after every pull, so what it picks to remove is tested.
 run_check "build-sweep"       node --test scripts/cap-build-size.test.mjs &
 run_check "flaky-tests"       node --test scripts/flaky-tests.test.mjs &
+# CI's real-writer shards each run the tests this split hands them, so a test it drops runs nowhere.
+run_check "e2e-shards"        node --test scripts/e2e-shard.test.mjs &
 run_check "screen-review"     node --test scripts/check-screen-review.test.mjs &
 run_check "pr-description"    node --test scripts/check-pr-body.test.mjs &
 run_check "perf-summary"      node --test scripts/perf-summary.test.mjs &
@@ -191,7 +193,7 @@ fi
 
 wait
 
-checks="typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice push-range eslint-rules merged-cleanup build-sweep flaky-tests screen-review pr-description perf-summary speed-gate pr-tests ci-warnings gate-times cli-formula workflow-timeouts timeouts-check driver-release driver-check qa-rows tests"
+checks="typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice push-range eslint-rules merged-cleanup build-sweep flaky-tests e2e-shards screen-review pr-description perf-summary speed-gate pr-tests ci-warnings gate-times cli-formula workflow-timeouts timeouts-check driver-release driver-check qa-rows tests"
 
 # A check missing from the list above ran, but its result would never be read: it passes whatever
 # it found. So one that isn't listed fails, by name.

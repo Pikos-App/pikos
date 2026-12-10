@@ -413,6 +413,15 @@ jobs:
           path: apps/desktop/playwright-report/
           retention-days: 7
 
+      # Each test's time, which `node scripts/e2e-shard.mjs record` turns into the shard timings.
+      - name: Upload test times
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: apps/desktop/results.json
+          retention-days: 30
+
   # The root Cargo workspace (crates/*) — pikos-db, pikos-cli, pikos-core.
   #
   # Separate from the `rust` job below because that one runs inside
@@ -512,15 +521,16 @@ jobs:
             }
 
   # The two binaries the real-writer lane runs: the e2e bridge, which is the desktop crate, and
-  # the CLI that seeds the @large workspace, from the root one. Built once per run, in the lane's
-  # own container so they link against its libraries, rather than once per shard. A run that
-  # changed no Rust restores them from the cache in seconds.
-  e2e-binaries:
-    name: E2E binaries
+  # the CLI that seeds the @large workspace, from the root one. A run that changed no Rust takes
+  # them from the cache here, on a bare runner, since the lane's container takes half a minute
+  # to start and only a build needs it.
+  e2e-binaries-cached:
+    name: E2E binaries, cached
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    container:
-      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    timeout-minutes: 10
+    outputs:
+      hit: ${{ steps.cached.outputs.cache-hit }}
+      key: ${{ steps.cached.outputs.cache-primary-key }}
     steps:
       - uses: actions/checkout@v5
 
@@ -533,8 +543,27 @@ jobs:
           path: e2e-bin
           key: e2e-bin-v1-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'crates/**', 'apps/desktop/src-tauri/**', 'apps/apple/PikosSync/**') }}
 
+      - uses: actions/upload-artifact@v7
+        if: steps.cached.outputs.cache-hit == 'true'
+        with:
+          name: e2e-bin
+          path: e2e-bin/
+          retention-days: 1
+
+  # A cache miss builds them once per run, in the lane's own container so they link against its
+  # libraries, rather than once per shard.
+  e2e-binaries:
+    name: E2E binaries
+    needs: e2e-binaries-cached
+    if: needs.e2e-binaries-cached.outputs.hit != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    steps:
+      - uses: actions/checkout@v5
+
       - name: Install system dependencies
-        if: steps.cached.outputs.cache-hit != 'true'
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
@@ -545,7 +574,6 @@ jobs:
       # The Playwright image ships no Rust, unlike the hosted runner, so rustup comes first. It
       # installs no toolchain of its own: `rustup toolchain install` reads rust-toolchain.toml.
       - name: Install the pinned Rust toolchain
-        if: steps.cached.outputs.cache-hit != 'true'
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
@@ -556,7 +584,6 @@ jobs:
       # the save, about three minutes, but rust-cache skips it when its key already matched, so
       # that is paid once per lockfile or toolchain change on a branch.
       - uses: Swatinem/rust-cache@v2
-        if: steps.cached.outputs.cache-hit != 'true'
         with:
           workspaces: |
             . -> target
@@ -564,7 +591,6 @@ jobs:
           save-if: ${{ env.SAVE_CACHE == 'true' }}
 
       - name: Build the binaries
-        if: steps.cached.outputs.cache-hit != 'true'
         run: |
           (cd apps/desktop/src-tauri && cargo build --features e2e-bridge --bin pikos-e2e-bridge)
           cargo build --release -p pikos-cli
@@ -572,11 +598,11 @@ jobs:
           cp apps/desktop/src-tauri/target/debug/pikos-e2e-bridge target/release/pikos e2e-bin/
 
       - name: Save the binaries
-        if: steps.cached.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
+        if: env.SAVE_CACHE == 'true'
         uses: actions/cache/save@v5
         with:
           path: e2e-bin
-          key: ${{ steps.cached.outputs.cache-primary-key }}
+          key: ${{ needs.e2e-binaries-cached.outputs.key }}
 
       - uses: actions/upload-artifact@v7
         with:
@@ -589,27 +615,30 @@ jobs:
   # suite is here, so the shards are.
   e2e-bridge:
     name: E2E Tests, real writer (${{ matrix.lane }})
-    needs: e2e-binaries
+    needs: [e2e-binaries-cached, e2e-binaries]
+    # The binaries come from one of the two jobs, so the other one is skipped.
+    if: >-
+      !cancelled() && needs.e2e-binaries-cached.result == 'success'
+      && contains(fromJSON('["success", "skipped"]'), needs.e2e-binaries.result)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
-    # Eight shards, because Playwright splits by test count rather than time, so the shard that
-    # draws the slow tests sets the job's length. At six, the shards ran from 2.8 to 5.7 minutes.
-    # The four 20,000-page tests take over a minute each, so they get a runner of their own: in
-    # with the rest they all drew one shard, which then ran twice as long as the others.
+    # Eight shards, split by each test's recorded time (scripts/e2e-shard.mjs), since the slowest
+    # shard sets the lane's length. The four 20,000-page tests take over a minute each, so they get
+    # a runner of their own.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { lane: shard 1/8, args: --project bridge --shard=1/8 }
-          - { lane: shard 2/8, args: --project bridge --shard=2/8 }
-          - { lane: shard 3/8, args: --project bridge --shard=3/8 }
-          - { lane: shard 4/8, args: --project bridge --shard=4/8 }
-          - { lane: shard 5/8, args: --project bridge --shard=5/8 }
-          - { lane: shard 6/8, args: --project bridge --shard=6/8 }
-          - { lane: shard 7/8, args: --project bridge --shard=7/8 }
-          - { lane: shard 8/8, args: --project bridge --shard=8/8 }
+          - { lane: shard 1/8, shard: 1/8 }
+          - { lane: shard 2/8, shard: 2/8 }
+          - { lane: shard 3/8, shard: 3/8 }
+          - { lane: shard 4/8, shard: 4/8 }
+          - { lane: shard 5/8, shard: 5/8 }
+          - { lane: shard 6/8, shard: 6/8 }
+          - { lane: shard 7/8, shard: 7/8 }
+          - { lane: shard 8/8, shard: 8/8 }
           - { lane: large workspace, args: --project bridge-large }
     steps:
       - uses: actions/checkout@v5
@@ -655,8 +684,12 @@ jobs:
       - name: Pin the container's zone to the lane's
         run: ln -sf /usr/share/zoneinfo/America/New_York /etc/localtime
 
+      - name: Pick this shard's tests
+        if: matrix.shard
+        run: node scripts/e2e-shard.mjs list "${{ matrix.shard }}" > apps/desktop/e2e-shard.txt
+
       - name: E2E tests against the real writer (Playwright)
-        run: pnpm --filter @pikos/desktop test:e2e:bridge ${{ matrix.args }} --max-failures=1
+        run: pnpm --filter @pikos/desktop test:e2e:bridge ${{ matrix.args || '--project bridge --test-list e2e-shard.txt' }} --max-failures=1
 
       # Merged with the mock lane's shards by `e2e-report`.
       - name: Upload blob report
