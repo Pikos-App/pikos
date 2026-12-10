@@ -17,6 +17,7 @@ import { useSelection } from "@/shared/context/SelectionContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useIsFullscreen } from "@/shared/hooks/useIsFullscreen";
 import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
+import { SIDEBAR_PANEL } from "@/shared/hooks/useSidebarWidth";
 import { useWindowWidth } from "@/shared/hooks/useWindowWidth";
 
 import { besideCursor } from "../besideCursor";
@@ -28,7 +29,6 @@ import { MiddlePanel } from "./MiddlePanel";
 import { Sidebar } from "./Sidebar";
 import { TitleBar } from "./TitleBar";
 
-const LEFT_PANEL = { defaultWidth: 220, max: 320, min: 180 };
 const MID_PANEL = { defaultWidth: 280, max: 480, min: 240 };
 
 /**
@@ -76,7 +76,7 @@ export function ThreePanelLayout() {
   // The sidebar is measured first, so it leaves the page list a minimum rather
   // than the page list's actual width; the page list then takes what is left.
   const left = usePanelResize({
-    ...LEFT_PANEL,
+    ...SIDEBAR_PANEL,
     ceiling: windowWidth - CALENDAR_MIN_WIDTH - MID_PANEL.min * textScale,
     storageKey: STORAGE_KEYS.leftPanelWidth,
   });

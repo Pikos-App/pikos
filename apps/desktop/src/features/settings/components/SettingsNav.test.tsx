@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { InterfaceSettingsProvider } from "@/shared/context/InterfaceSettingsContext";
 
 import { SettingsNav } from "./SettingsNav";
 
@@ -19,11 +19,15 @@ afterEach(() => {
 function renderNav(isLocked: boolean) {
   const onNavigate = vi.fn();
   render(
-    <TooltipProvider>
-      <SettingsNav active="data" isLocked={isLocked} onClose={vi.fn()} onNavigate={onNavigate} />
-    </TooltipProvider>
+    <InterfaceSettingsProvider>
+      <SettingsNav active="data" isLocked={isLocked} onNavigate={onNavigate} />
+    </InterfaceSettingsProvider>
   );
   return onNavigate;
+}
+
+function titleRow() {
+  return screen.getByRole("navigation", { name: "Settings sections" }).previousElementSibling;
 }
 
 describe("SettingsNav", () => {
@@ -40,24 +44,19 @@ describe("SettingsNav", () => {
 
     expect(screen.getByRole("button", { name: "General" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Your data" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Close settings" })).toBeEnabled();
   });
 
-  it("on the Mac, its header is the title bar: it drags the window and clears the window buttons", () => {
+  it("on the Mac, its top row sits under the window buttons and drags the window", () => {
     overlay.on = true;
     renderNav(false);
 
-    const header = screen.getByText("Settings").parentElement!;
-    expect(header).toHaveAttribute("data-tauri-drag-region");
-    expect(header.className).toContain("pl-[80px]");
+    expect(titleRow()).toHaveAttribute("data-tauri-drag-region");
   });
 
-  it("elsewhere, its header neither drags the window nor leaves room for window buttons", () => {
+  it("elsewhere, its top row doesn't drag the window", () => {
     renderNav(false);
 
-    const header = screen.getByText("Settings").parentElement!;
-    expect(header).not.toHaveAttribute("data-tauri-drag-region");
-    expect(header.className).not.toContain("pl-[80px]");
+    expect(titleRow()).not.toHaveAttribute("data-tauri-drag-region");
   });
 
   // qa: CLOUD-124:2

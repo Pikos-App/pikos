@@ -1,10 +1,11 @@
 import { isOpen } from "@pikos/core";
-import { Loader2 } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import type { ImportButton } from "@/features/import";
 import { CSVColumnMappingPage, ImportPreviewModal, useImport } from "@/features/import";
 import { cn } from "@/lib/utils";
+import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { IS_MACOS } from "@/shared/constants/platform";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { useImportBatch } from "@/shared/context/ImportContext";
@@ -126,19 +127,22 @@ export function SettingsPage() {
       // Below Windows' and Linux's 30px title bar; the Mac has none, its panes' headers are it.
       style={{ top: isFullscreen || IS_MACOS ? 0 : 30 }}
     >
-      <SettingsNav
-        active={section}
-        isLocked={isImportOnScreen}
-        onClose={() => setSettingsOpen(false)}
-        onNavigate={setSettingsSection}
-      />
+      <SettingsNav active={section} isLocked={isImportOnScreen} onNavigate={setSettingsSection} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* On the Mac this row is the title bar over the content: it drags the window, and the
-            content starts below it as the nav's list starts below its header. */}
-        {windowButtonsOverlay && (
-          <div aria-hidden className={cn(TITLE_BAR_ROW, "shrink-0")} data-tauri-drag-region />
-        )}
+        {/* The title bar over the content, level with the nav's top row: on the Mac it drags the
+            window. Close sits at its end, where a pane's own actions sit. */}
+        <div
+          className={cn(TITLE_BAR_ROW, "flex shrink-0 items-center justify-end px-3")}
+          data-tauri-drag-region={windowButtonsOverlay || undefined}
+        >
+          <TooltipIconButton
+            icon={<X size={15} />}
+            label="Close settings"
+            onClick={() => setSettingsOpen(false)}
+            shortcut="Escape"
+          />
+        </div>
         {showingMapping ? (
           <CSVColumnMappingPage
             headers={importState.headers}
@@ -177,7 +181,7 @@ export function SettingsPage() {
             <p className="text-sm text-muted-foreground">Importing…</p>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto p-8">
+          <div className="flex-1 overflow-y-auto px-8 pt-3 pb-8">
             {section === "general" && <GeneralSettings />}
             {section === "calendar" && <CalendarViewSettings />}
             {section === "notifications" && <NotificationSettings />}

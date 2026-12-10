@@ -7,18 +7,15 @@ import {
   Database,
   Keyboard,
   Settings,
-  X,
 } from "lucide-react";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
+import { SidebarIconSlot } from "@/shared/components/SidebarListItem";
+import { SIDEBAR_ENTRY_BOX, sidebarRowStyle } from "@/shared/components/sidebarRow";
+import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
 import type { SettingsSection } from "@/shared/context/UIContext";
-import {
-  TITLE_BAR_ROW,
-  useWindowButtonsOverlay,
-  WINDOW_BUTTONS_INSET,
-} from "@/shared/hooks/useWindowButtonsOverlay";
+import { useSidebarWidth } from "@/shared/hooks/useSidebarWidth";
+import { TITLE_BAR_ROW, useWindowButtonsOverlay } from "@/shared/hooks/useWindowButtonsOverlay";
 
 const NAV_ITEMS: { id: SettingsSection; label: string; icon: React.ElementType }[] = [
   { icon: Settings, id: "general", label: "General" },
@@ -36,63 +33,49 @@ interface SettingsNavProps {
   /** While a flow holds the content pane, as an import does, another section couldn't show. */
   isLocked: boolean;
   onNavigate: (section: SettingsSection) => void;
-  onClose: () => void;
 }
 
-export function SettingsNav({ active, isLocked, onClose, onNavigate }: SettingsNavProps) {
-  // Settings covers the whole window, so on the Mac its header row is the title bar: it drags
-  // the window and clears the window buttons, as the leftmost pane's header does.
+/** Settings' sections, dressed as the main window's sidebar: its width, ground, rows and icons. */
+export function SettingsNav({ active, isLocked, onNavigate }: SettingsNavProps) {
+  // Settings covers the whole window, so on the Mac the nav's top row sits under the window
+  // buttons and drags the window, as the sidebar's does.
   const windowButtonsOverlay = useWindowButtonsOverlay();
+  const width = useSidebarWidth();
+  const { density } = useInterfaceSettings();
 
   return (
-    <div className="flex h-full w-settings-nav shrink-0 flex-col border-r border-border bg-background">
+    <div
+      className="flex h-full shrink-0 flex-col border-r border-border-hairline bg-sidebar"
+      style={{ width }}
+    >
       <div
-        className={cn(
-          TITLE_BAR_ROW,
-          "flex shrink-0 items-center justify-between border-b border-border px-ui-lg",
-          windowButtonsOverlay && WINDOW_BUTTONS_INSET
-        )}
+        className={cn(TITLE_BAR_ROW, "shrink-0")}
         data-tauri-drag-region={windowButtonsOverlay || undefined}
-      >
-        <span
-          className="type-ui-sm tracking-wide text-subtle uppercase"
-          data-tauri-drag-region={windowButtonsOverlay || undefined}
-        >
-          Settings
-        </span>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              aria-label="Close settings"
-              className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              onClick={onClose}
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">
-            <span className="inline-flex items-center gap-1.5">
-              Close <KeyboardShortcut shortcut="Escape" />
-            </span>
-          </TooltipContent>
-        </Tooltip>
-      </div>
+      />
 
-      <nav className="flex-1 overflow-y-auto p-2">
+      <nav
+        aria-label="Settings sections"
+        className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-1 pt-2"
+      >
         {NAV_ITEMS.map(({ icon: Icon, id, label }) => (
           <button
+            aria-current={active === id ? "page" : undefined}
             className={cn(
-              "type-ui flex w-full items-center gap-ui-md rounded-md px-ui-md py-ui-sm transition-colors",
+              SIDEBAR_ENTRY_BOX,
+              "w-full transition-[background-color,color] duration-[120ms] ease-out",
               active === id
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                ? "bg-surface-sidebar-selected font-medium text-foreground"
+                : "font-normal text-muted-foreground hover:bg-surface-hover-fill hover:text-foreground",
               "disabled:pointer-events-none disabled:opacity-50"
             )}
             disabled={isLocked && active !== id}
             key={id}
             onClick={() => onNavigate(id)}
+            style={sidebarRowStyle(density)}
           >
-            <Icon className="h-3.5 w-3.5 shrink-0" />
+            <SidebarIconSlot>
+              <Icon size={16} />
+            </SidebarIconSlot>
             <span className="truncate">{label}</span>
           </button>
         ))}
