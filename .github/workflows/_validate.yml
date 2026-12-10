@@ -538,6 +538,7 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
+          sed -i 's|http://archive.ubuntu.com/|http://azure.archive.ubuntu.com/|' /etc/apt/sources.list.d/ubuntu.sources
           apt-get update
           apt-get install -y curl build-essential pkg-config tzdata libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libdbus-1-dev
 
@@ -623,11 +624,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # What the prebuilt bridge links against at runtime, without the compilers and headers a
-      # build needs.
+      # build needs. The image points apt at archive.ubuntu.com, which has served it at 154 kB/s
+      # and held a shard up four minutes; the hosted runners' own Azure mirror answers in seconds.
+      # E2E binaries swaps the mirror the same way.
       - name: Install system dependencies
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
+          sed -i 's|http://archive.ubuntu.com/|http://azure.archive.ubuntu.com/|' /etc/apt/sources.list.d/ubuntu.sources
           apt-get update
           apt-get install -y --no-install-recommends tzdata sqlite3 libwebkit2gtk-4.1-0 libsoup-3.0-0 librsvg2-2 libdbus-1-3
 
