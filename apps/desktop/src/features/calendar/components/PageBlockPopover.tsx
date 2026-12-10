@@ -1,10 +1,8 @@
 import type { PagePriority, PageSummary } from "@pikos/core";
 import {
-  computeScheduleTransition,
   getLocalTimezone,
   isDone,
   isTimedIso,
-  normalizeEndInput,
   rruleToLabel,
   snapAnchorToRule,
   syncedScheduleLabel,
@@ -17,8 +15,8 @@ import { SyncedEventDetails } from "@/shared/components/SyncedEventDetails";
 import { SyncedLockHint } from "@/shared/components/SyncedLockHint";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { usePages } from "@/shared/context/PagesContext";
-import { useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useUI } from "@/shared/context/UIContext";
+import { usePageDateChange } from "@/shared/hooks/usePageDateChange";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
 import { useKeyboardScope } from "@/shared/keyboard/useKeyboard";
 
@@ -34,7 +32,6 @@ interface PageBlockPopoverProps {
 /** Opens on single click without setting activePageId, so calendar context is preserved. */
 export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: PageBlockPopoverProps) {
   const {
-    clearSchedule,
     createRecurrence,
     deleteRecurrence,
     folders,
@@ -43,7 +40,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
     updatePage,
     updateRecurrence,
   } = usePages();
-  const { moveDates } = useSeriesMove();
+  const { onChange: handleDateChange, onEndChange: handleEndChange } = usePageDateChange(page);
   const togglePageStatus = useRecurringStatusToggle();
   const { openPage } = useUI();
 
@@ -109,24 +106,6 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
 
   function handleFolderChange(folderId: string | null) {
     updatePage(page.id, { folderId });
-  }
-
-  function handleDateChange(iso: string | null) {
-    if (!iso) {
-      void clearSchedule(page.id);
-      return;
-    }
-    const { end, start } = computeScheduleTransition(
-      { end: page.scheduledEnd, start: page.scheduledStart },
-      iso
-    );
-    moveDates([{ end, pageId: page.id, start }]);
-  }
-
-  function handleEndChange(endIso: string | null) {
-    if (!page.scheduledStart) return;
-    const next = normalizeEndInput(page.scheduledStart, endIso);
-    moveDates([{ end: next, pageId: page.id, start: page.scheduledStart }]);
   }
 
   async function handleRecurrenceChange(rrule: string | null) {
@@ -345,7 +324,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
               icon={<CalendarX size={11} />}
               label="No date"
               onClick={() => {
-                void clearSchedule(page.id);
+                handleDateChange(null);
                 onRemoveDate();
               }}
             />

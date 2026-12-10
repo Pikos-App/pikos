@@ -587,3 +587,38 @@ appTest("Does not repeat removes the recurrence rule", { tag: ["@RECUR-11"] }, a
 
   await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
 });
+
+appTest(
+  "No date on a repeating page ends the repeat, and Undo brings both back",
+  { tag: ["@RECUR-19"] },
+  async ({ app }) => {
+    await app.keyboard.press(mod("Mod+n"));
+    const dialog = app.getByRole("dialog", { name: "Quick add" });
+    await app.getByRole("textbox", { name: "Quick add input" }).fill("yoga every monday at 7am");
+    await expect(
+      dialog.getByRole("button", { name: /Recurrence: every week on Monday/i })
+    ).toBeVisible({ timeout: 2000 });
+    await app.keyboard.press("Enter");
+    await expect(dialog).not.toBeVisible();
+
+    await app.locator("[data-page-list-item]").filter({ hasText: "yoga" }).click();
+    await app.getByRole("button", { name: /^Scheduled: / }).click();
+    await app
+      .getByRole("dialog", { name: "Schedule picker" })
+      .getByRole("button", { name: "No date" })
+      .click();
+
+    await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Set schedule" })).toBeVisible();
+
+    await app
+      .getByRole("alert", { name: /Cleared the date/ })
+      .getByRole("button", { name: "Undo" })
+      .click();
+
+    await expect(
+      app.getByRole("button", { name: /Recurrence: every week on Monday/i })
+    ).toBeVisible();
+    await expect(app.getByRole("button", { name: /^Scheduled: / })).toBeVisible();
+  }
+);

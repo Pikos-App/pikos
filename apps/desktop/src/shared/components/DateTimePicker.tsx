@@ -41,6 +41,7 @@ import { useNow } from "@/shared/hooks/useNow";
 import { scrollByWheel } from "@/shared/utils/scrollByWheel";
 
 import { CAL_HEIGHT, MiniCalendar } from "./MiniCalendar";
+import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
 
 /** The phone's When choices. This weekend is the coming Saturday, or today once the weekend has
  * begun; next week is the coming Monday, so a Monday gives the Monday after. */
@@ -56,6 +57,8 @@ function startOf(result: ParseResult): string | undefined {
 }
 
 export interface DateTimePickerProps {
+  /** Opened from a row's menu rather than from its own chip. */
+  anchored?: AnchoredOpen;
   value: string | null;
   onChange: (iso: string | null) => void;
   /** End ISO 8601 datetime — duration is calculated as endValue − value. Optional — hides duration section if absent. */
@@ -68,19 +71,27 @@ export interface DateTimePickerProps {
 }
 
 export function DateTimePicker({
+  anchored,
   endValue,
   isDone = false,
-  onChange,
+  onChange: onChangeProp,
   onClose,
   onEndChange,
   side = "bottom",
   value,
 }: DateTimePickerProps) {
   const { weekStart } = useAppSettings();
-  const [open, setOpen] = useState(false);
+  function onChange(iso: string | null) {
+    onChangeProp(iso);
+    anchored?.onPicked?.();
+  }
+
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = anchored !== undefined || ownOpen;
   const now = useNow();
 
-  const monthNav = useMonthNav();
+  const parsedValue = value ? parseLocalISO(value) : null;
+  const monthNav = useMonthNav(anchored ? (parsedValue ?? undefined) : undefined);
 
   const [customTimeEntry, setCustomTimeEntry] = useState<{
     hour24: number;
@@ -98,7 +109,6 @@ export function DateTimePicker({
 
   const timeListRef = useRef<HTMLDivElement>(null);
 
-  const parsedValue = value ? parseLocalISO(value) : null;
   const selectedDate = parsedValue ? startOfDay(parsedValue) : null;
   const selectedTime =
     value && !isAllDayIso(value) && parsedValue
@@ -106,6 +116,11 @@ export function DateTimePicker({
       : null;
 
   function handleOpenChange(next: boolean) {
+    if (anchored) {
+      if (!next) anchored.onClose();
+      return;
+    }
+
     if (next) {
       monthNav.reset(parsedValue ?? new Date());
       setCustomTimeEntry(null);
@@ -117,7 +132,7 @@ export function DateTimePicker({
       setFocusedSlotIdx(null);
       setCustomDurationActive(false);
     }
-    setOpen(next);
+    setOwnOpen(next);
   }
 
   type DisplaySlot = TimeSlot & { isCustom?: true };
@@ -317,7 +332,7 @@ export function DateTimePicker({
 
   function handleClearAll() {
     onChange(null);
-    setOpen(false);
+    handleOpenChange(false);
   }
 
   const hasDate = value !== null;
@@ -352,7 +367,7 @@ export function DateTimePicker({
 
   return (
     <Popover onOpenChange={handleOpenChange} open={open}>
-      <PopoverTrigger asChild>
+      <PickerTrigger anchored={anchored}>
         <button
           aria-label={hasDate ? `Scheduled: ${triggerLabel}` : "Set schedule"}
           className={cn(
@@ -369,7 +384,7 @@ export function DateTimePicker({
           <Calendar aria-hidden="true" size={13} />
           {(hasDate || !asChip) && <span>{triggerLabel}</span>}
         </button>
-      </PopoverTrigger>
+      </PickerTrigger>
 
       <PopoverContent
         align="start"

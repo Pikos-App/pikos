@@ -12,7 +12,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { MoveToFolderSub } from "@/shared/components/MoveToFolderSub";
-import { ScheduleDateButton } from "@/shared/components/ScheduleDateButton";
+import { RowDatePicker } from "@/shared/components/RowDatePicker";
 import { usePages } from "@/shared/context/PagesContext";
 import { postNotice } from "@/shared/events/noticeBus";
 import { type SendDay, usePageRowActions } from "@/shared/hooks/usePageRowActions";
@@ -130,7 +130,7 @@ export function SearchResultMenu({
         </ContextMenuContent>
       )}
       {page && datePickerAnchor && (
-        <ScheduleDateButton
+        <RowDatePicker
           anchored={{
             anchor: datePickerAnchor,
             onClose: () => setDatePickerAnchor(null),

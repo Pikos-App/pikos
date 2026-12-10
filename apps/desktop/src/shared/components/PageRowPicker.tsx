@@ -2,7 +2,7 @@ import type { PageSummary } from "@pikos/core";
 
 import type { AnchoredOpen } from "@/shared/components/PickerTrigger";
 import { RecurrencePopover } from "@/shared/components/RecurrencePopover";
-import { ScheduleDateButton } from "@/shared/components/ScheduleDateButton";
+import { RowDatePicker } from "@/shared/components/RowDatePicker";
 import { TagsPopover } from "@/shared/components/TagsPopover";
 import { usePages } from "@/shared/context/PagesContext";
 import { usePageMetadataWrites } from "@/shared/hooks/usePageMetadataWrites";
@@ -24,7 +24,7 @@ export function PageRowPicker({
 
   switch (picker.kind) {
     case "pick-date":
-      return <ScheduleDateButton anchored={anchored} page={page} />;
+      return <RowDatePicker anchored={anchored} page={page} />;
     case "tags":
       return (
         <TagsPopover
