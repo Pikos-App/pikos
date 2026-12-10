@@ -32,7 +32,8 @@ jobs:
   # and most changes never reach the phone: a desktop screen, the site, a script.
   #
   # `code` is false when the whole change is docs, and for a push that changed only docs on top
-  # of a head whose CI passed, since that head's result still holds. `audits` is true only when a
+  # of a head whose CI passed, since that head's result still holds, and for a pull request whose
+  # tree a push run checks, since push-run takes that run's result. `audits` is true only when a
   # lockfile changed, and on the schedule.
   changes:
     name: What changed
@@ -44,7 +45,8 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      code: ${{ github.event_name == 'schedule' || (steps.code.outputs.code == 'true' && steps.docs.outputs.code != 'false') }}
+      code: ${{ github.event_name == 'schedule' || (steps.code.outputs.code == 'true' && steps.docs.outputs.code != 'false' && steps.push.outputs.run == '') }}
+      push_run: ${{ steps.push.outputs.run }}
       ios: ${{ github.event_name == 'schedule' || steps.filter.outputs.ios == 'true' }}
       audits: ${{ github.event_name == 'schedule' || steps.filter.outputs.locks == 'true' }}
     steps:
@@ -73,6 +75,38 @@ jobs:
             echo "Only docs changed since $BEFORE, whose CI passed. Skipping the code gates."
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # A pull request from a branch CI also runs on push, when the branch already holds its base,
+      # merges to the very tree that branch's push run checks. Building it again here starts from
+      # cold caches, since a pull request can't read the ones its branch saves, so this run takes
+      # the push run's result instead. The branch list is on.push.branches; a branch missing from
+      # it only means the gates run here as before.
+      - name: Push run on the same tree
+        id: push
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          case "$HEAD_REF" in main|feat/*|hotfix/*) ;; *) exit 0 ;; esac
+          git fetch --no-tags --depth=1 origin "$HEAD_SHA" || exit 0
+          if [ "$(git rev-parse 'HEAD^{tree}')" != "$(git rev-parse "$HEAD_SHA^{tree}")" ]; then
+            echo "$HEAD_REF doesn't hold its base, so the merge is a tree no push run checks."
+            exit 0
+          fi
+          # The push run is usually created a second or two before this one.
+          for _ in $(seq 12); do
+            run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$HEAD_SHA" \
+              --event push --limit 1 --json databaseId --jq '.[0].databaseId // ""') || exit 0
+            if [ -n "$run" ]; then
+              echo "Push run $run checks this tree. Skipping the gates here and taking its result."
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "No push run for $HEAD_SHA appeared in two minutes, so this run checks the merge itself."
 
       # A push to any branch but main is compared with main by default, so every release-branch
       # push ran the phone job. Compare it with the head of the branch's last green push run
@@ -273,6 +307,45 @@ jobs:
           THIS_JOB: No new warnings
         run: node scripts/ci-warnings.mjs
 
+  # ── Push run ───────────────────────────────────────────────────────────────
+  push-run:
+    name: Push run on the same tree
+    needs: changes
+    if: needs.changes.outputs.push_run != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for its result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ needs.changes.outputs.push_run }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN"
+          echo "Waiting on $url, which checks this pull request's tree."
+          errors=0
+          while :; do
+            if ! state=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json status,conclusion \
+              --jq '.status + " " + .conclusion'); then
+              errors=$((errors + 1))
+              if [ "$errors" -ge 5 ]; then
+                echo "::error::Couldn't read $url five times running. Re-run this check."
+                exit 1
+              fi
+            else
+              errors=0
+              read -r status conclusion <<<"$state"
+              [ "$status" = completed ] && break
+            fi
+            sleep 30
+          done
+          if [ "$conclusion" != success ]; then
+            echo "::error::$url ended ${conclusion:-without a result}. Fix or re-run it, then re-run this check."
+            exit 1
+          fi
+          echo "$url passed."
+
   # ── Result ─────────────────────────────────────────────────────────────────
   # The one check main requires. A skipped reusable workflow reports under its caller's name
   # alone, so requiring "validate / Verify" would wait forever on a docs-only PR; this job always
@@ -280,7 +353,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, validate, ios, build, mac-icon, mac-bundle, warnings]
+    needs: [changes, validate, ios, build, mac-icon, mac-bundle, warnings, push-run]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
