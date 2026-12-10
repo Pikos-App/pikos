@@ -114,13 +114,13 @@ export function FolderItem({
         {onMoveUp && (
           <ContextMenuItem onSelect={onMoveUp}>
             <ArrowUp aria-hidden />
-            Move Up
+            Move up
           </ContextMenuItem>
         )}
         {onMoveDown && (
           <ContextMenuItem onSelect={onMoveDown}>
             <ArrowDown aria-hidden />
-            Move Down
+            Move down
           </ContextMenuItem>
         )}
         {(onMoveUp || onMoveDown) && <ContextMenuSeparator />}

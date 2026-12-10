@@ -214,14 +214,14 @@ export function PageRowMenu({
       {onMoveUp && (
         <ContextMenuItem onSelect={onMoveUp}>
           <ArrowUp aria-hidden />
-          Move Up
+          Move up
           <ContextMenuShortcut>⌥⌘↑</ContextMenuShortcut>
         </ContextMenuItem>
       )}
       {onMoveDown && (
         <ContextMenuItem onSelect={onMoveDown}>
           <ArrowDown aria-hidden />
-          Move Down
+          Move down
           <ContextMenuShortcut>⌥⌘↓</ContextMenuShortcut>
         </ContextMenuItem>
       )}
