@@ -236,7 +236,7 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         contrast: { dark: hex("#bcbbb6"), light: hex("#53524f") },
         dark: hex("#999893"),
         name: "text-tertiary",
-        value: hex("#686763"),
+        value: hex("#666561"),
       },
       // 3.3:1 on white: disabled controls and display-size type only, never body-size text.
       {
@@ -295,7 +295,7 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         dark: hex("#1b1b19"),
         doc: "The list and page panes' one ground.",
         name: "surface-content",
-        value: hex("#ffffff"),
+        value: hex("#fbfbf9"),
       },
       { dark: hex("#262624"), name: "surface-popover", value: hex("#ffffff") },
       { dark: rgba(255, 255, 255, 0.07), name: "surface-chip", value: hex("#f3f2ef") },

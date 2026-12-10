@@ -133,7 +133,7 @@ describe("ThemeContext", () => {
     expect(meta?.getAttribute("content")).toBe("#1b1b19");
 
     act(() => result.current.setTheme("light"));
-    expect(meta?.getAttribute("content")).toBe("#ffffff");
+    expect(meta?.getAttribute("content")).toBe("#fbfbf9");
   });
 
   it("resolves system mode using matchMedia", () => {

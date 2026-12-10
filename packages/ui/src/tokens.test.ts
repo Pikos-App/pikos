@@ -87,7 +87,7 @@ describe("light / dark completeness", () => {
   });
 
   it("resolves the surface color the theme-color meta tag uses", () => {
-    expect(tokenHex("surface-content", "light")).toBe("#ffffff");
+    expect(tokenHex("surface-content", "light")).toBe("#fbfbf9");
     expect(tokenHex("surface-content", "dark")).toBe("#1b1b19");
     expect(tokenHex("brand-identity", "light")).toBe("#a65544");
     expect(tokenHex("brand-identity", "dark")).toBe("#c06a58");

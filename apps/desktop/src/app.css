@@ -230,7 +230,7 @@ html.dragging-resize * {
   /* ─── Text ─── */
   --text-primary: #161613;
   --text-secondary: #5a5955;
-  --text-tertiary: #686763;
+  --text-tertiary: #666561;
   --text-disabled: #8e8d88;
   --text-inverse: #ffffff;
   --text-brand: #14896c;
@@ -249,7 +249,7 @@ html.dragging-resize * {
   /* ─── Desktop — the Mac's grounds, lines and fills. Not a native group, so the phone keeps the
          shared surfaces and borders above until it takes its own polish. ─── */
   /* The list and page panes' one ground. */
-  --surface-content: #ffffff;
+  --surface-content: #fbfbf9;
   --surface-popover: #ffffff;
   --surface-chip: #f3f2ef;
   /* A hover in the sidebar. Its ground is a shade off the content's, which leaves no room for a stronger fill before grey text falls below 4.5:1. */
