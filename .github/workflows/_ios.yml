@@ -93,17 +93,35 @@ jobs:
           key: ios-cargo-${{ hashFiles('Cargo.lock') }}
           restore-keys: ios-cargo-
 
+      # The CLI that seeds the count test's workspace. Its release build takes the runner's cores
+      # from xcodebuild for about three minutes, so a run that changed none of the crates it is
+      # built from takes it from here. The workspace itself is seeded fresh every run.
+      - name: Restore the seeding CLI
+        id: cli
+        uses: actions/cache/restore@v5
+        with:
+          path: ios-cli
+          key: ios-cli-v1-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'crates/**') }}
+
       # The count test's 20,000-page workspace, started now and collected just before that test, so
-      # the release build of the CLI (about three minutes) and the seeding (about one) overlap the
-      # package suites and the app's build instead of following them. Its own target directory, so
-      # neither it nor the framework build waits on the other's lock on `target/`.
+      # the CLI's build and the seeding (about one minute) overlap the package suites and the app's
+      # build instead of following them. Its own target directory, so neither it nor the framework
+      # build waits on the other's lock on `target/`.
       - name: Start seeding the 20,000-page workspace
         run: |
           (
             status=0
-            CARGO_TARGET_DIR="$RUNNER_TEMP/seed-target" cargo run --release --quiet -p pikos-cli -- \
-              --db "$RUNNER_TEMP/pikos-large.sqlite" \
-              stress seed --pages 20000 --large-pages 0 --shape mixed --json || status=$?
+            if [ ! -x ios-cli/pikos ]; then
+              CARGO_TARGET_DIR="$RUNNER_TEMP/seed-target" cargo build --release --quiet -p pikos-cli || status=$?
+            fi
+            if [ "$status" = 0 ] && [ ! -x ios-cli/pikos ]; then
+              mkdir -p ios-cli
+              cp "$RUNNER_TEMP/seed-target/release/pikos" ios-cli/ || status=$?
+            fi
+            if [ "$status" = 0 ]; then
+              ios-cli/pikos --db "$RUNNER_TEMP/pikos-large.sqlite" \
+                stress seed --pages 20000 --large-pages 0 --shape mixed --json || status=$?
+            fi
             echo "$status" > "$RUNNER_TEMP/seed.status"
           ) < /dev/null > "$RUNNER_TEMP/seed.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/seed.pid"
@@ -232,6 +250,13 @@ jobs:
             echo "::error::Seeding the 20,000-page workspace failed (exit status: $status). Its output is above; rerun the seed command from 'Start seeding the 20,000-page workspace' locally to reproduce."
             exit 1
           fi
+
+      - name: Save the seeding CLI
+        if: steps.cli.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ios-cli
+          key: ${{ steps.cli.outputs.cache-primary-key }}
 
       - name: Read counts at 20,000 pages
         env:
