@@ -711,6 +711,24 @@ html.dragging-resize * {
     zoom: var(--ui-text-scale, 1);
   }
 
+  /* WebKit zooms an SVG's stroke-width attribute as a length on top of
+     zooming the drawing, so at 200% every icon drew with twice its stroke
+     and closed into a blob. Restated as a CSS property the width is in
+     the icon's own units and grows once, with the icon. Each strokeWidth an
+     icon is given needs its line here; strokeWidths.test.ts holds that. */
+  .lucide {
+    stroke-width: 2;
+  }
+  .lucide[stroke-width="1"] {
+    stroke-width: 1;
+  }
+  .lucide[stroke-width="1.5"] {
+    stroke-width: 1.5;
+  }
+  .lucide[stroke-width="2.5"] {
+    stroke-width: 2.5;
+  }
+
   /* Chrome is never selectable, as in a native Mac app; only the page and fields opt back in. */
   body {
     -webkit-user-select: none;
