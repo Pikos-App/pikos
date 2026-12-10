@@ -964,7 +964,7 @@ appTest(
 );
 
 appTest(
-  "the menu bar's Page › Move to Folder… files the open page or the selection, and can create the folder",
+  "the menu bar's Move to Folder… under Page files the open page or the selection, and can create the folder",
   { tag: ["@WIN-13:4"] },
   async ({ app }) => {
     await createFolder(app, "Work");
