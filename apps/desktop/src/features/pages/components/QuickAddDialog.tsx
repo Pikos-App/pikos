@@ -305,7 +305,6 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     if (!trimmed) {
       setShake(true);
       setValidationError("Enter a title before adding.");
-      setTimeout(() => setShake(false), 300);
       inputRef.current?.focus();
       return null;
     }
@@ -488,6 +487,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
             autoCorrect="off"
             className={cn("placeholder:text-subtle", shake && "animate-shake")}
             folderColor={typedFolder?.color ?? null}
+            onAnimationEnd={() => setShake(false)}
             onChange={(event) => {
               setInputValue(event.target.value);
               if (validationError !== null) setValidationError(null);

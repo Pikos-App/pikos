@@ -206,6 +206,18 @@ describe("QuickAddDialog — a refused write", () => {
   });
 });
 
+describe("QuickAddDialog — an empty line", () => {
+  it("shakes the input until the shake animation ends", async () => {
+    const input = await quickAdd("");
+    expect(input.className).toContain("animate-shake");
+
+    // jsdom has no AnimationEvent, so React listens for WebKit's prefixed name there.
+    fireEvent(input, new Event("webkitAnimationEnd", { bubbles: true }));
+
+    expect(input.className).not.toContain("animate-shake");
+  });
+});
+
 describe("QuickAddDialog — the key strip", () => {
   it("names the keys and leaves where the page lands to the folder chip", async () => {
     await quickAdd("");
