@@ -551,15 +551,17 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           "$HOME/.cargo/bin/rustup" toolchain install
 
-      # Saved from main only: the shards wait for this job to finish, saving included, and that
-      # took about three minutes. A pull request restores main's.
+      # Saved by branch pushes, as every Rust cache here is. A release branch's lockfile drifts from
+      # main's, so with main's cache alone it built cold, about five minutes. The shards wait for
+      # the save, about three minutes, but rust-cache skips it when its key already matched, so
+      # that is paid once per lockfile or toolchain change on a branch.
       - uses: Swatinem/rust-cache@v2
         if: steps.cached.outputs.cache-hit != 'true'
         with:
           workspaces: |
             . -> target
             apps/desktop/src-tauri -> target
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ env.SAVE_CACHE == 'true' }}
 
       - name: Build the binaries
         if: steps.cached.outputs.cache-hit != 'true'
