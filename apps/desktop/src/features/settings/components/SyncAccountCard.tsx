@@ -12,6 +12,7 @@ import {
   MoreHorizontal,
   RefreshCw,
   Server,
+  Unplug,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -20,6 +21,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useStillGoing } from "@/shared/hooks/useStillGoing";
@@ -115,10 +117,12 @@ export function SyncAccountCard({
               <KeyRound className="size-3.5" />
               Reconnect…
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
               onSelect={() => setConfirmOpen(true)}
             >
+              <Unplug className="size-3.5" />
               Disconnect
             </DropdownMenuItem>
           </DropdownMenuContent>
