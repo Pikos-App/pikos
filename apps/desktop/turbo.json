@@ -8,6 +8,7 @@
     // except that the README is named rather than every .md excluded, which drops the notes too.
     // Three tests check the webview menu against menu.rs, so the Rust exclusion spells out every
     // name but that one: a later include can't bring back a file an exclusion matched.
+    // The Playwright specs, their configs and the scripts are no unit test's input.
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -15,6 +16,9 @@
         "!src-tauri/**/{[!m]*,m,m[!e]*,me,me[!n]*,men,men[!u]*,menu?*}.rs",
         "!src-tauri/Cargo.*",
         "!src-tauri/.cargo/**",
+        "!e2e/**",
+        "!playwright*.config.ts",
+        "!scripts/**",
         "$TURBO_ROOT$/apps/marketing/src/content/release-notes/**"
       ]
     },
@@ -25,6 +29,9 @@
         "!src-tauri/**/{[!m]*,m,m[!e]*,me,me[!n]*,men,men[!u]*,menu?*}.rs",
         "!src-tauri/Cargo.*",
         "!src-tauri/.cargo/**",
+        "!e2e/**",
+        "!playwright*.config.ts",
+        "!scripts/**",
         "$TURBO_ROOT$/apps/marketing/src/content/release-notes/**"
       ]
     }
