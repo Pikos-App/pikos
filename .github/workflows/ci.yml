@@ -74,12 +74,30 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # A push to any branch but main is compared with main by default, so every release-branch
+      # push ran the phone job. Compare it with the head of the branch's last green push run
+      # instead: whatever differs from a tree that passed is what needs checking, force-pushes
+      # included. Not the push's `before`, whose run may have been cancelled before it checked.
+      - name: Last green head on this branch
+        id: base
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch "$GITHUB_REF_NAME" \
+            --event push --status success --limit 1 --json headSha --jq '.[0].headSha // ""') || exit 0
+          if [ -z "$sha" ]; then exit 0; fi
+          git fetch --no-tags --depth=1 origin "$sha" || exit 0
+          echo "Comparing with $sha, the last head on $GITHUB_REF_NAME whose CI passed."
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       # Everything the phone app is built from. A path missing here is a phone break CI never
       # sees, so in doubt, add it.
       - uses: dorny/paths-filter@v4
         id: filter
         if: github.event_name != 'schedule'
         with:
+          base: ${{ steps.base.outputs.sha }}
           filters: |
             ios:
               - 'apps/ios/**'
