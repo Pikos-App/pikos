@@ -551,7 +551,8 @@ jobs:
           retention-days: 1
 
   # A cache miss builds them once per run, in the lane's own container so they link against its
-  # libraries, rather than once per shard.
+  # libraries, rather than once per shard. The container gets zstd because the cache's version
+  # includes the compression it used: saved without zstd, the bare runner, which has it, misses.
   e2e-binaries:
     name: E2E binaries
     needs: e2e-binaries-cached
@@ -569,7 +570,7 @@ jobs:
         run: |
           sed -i 's|http://archive.ubuntu.com/|http://azure.archive.ubuntu.com/|' /etc/apt/sources.list.d/ubuntu.sources
           apt-get update
-          apt-get install -y curl build-essential pkg-config tzdata libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libdbus-1-dev
+          apt-get install -y curl build-essential pkg-config tzdata zstd libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libdbus-1-dev
 
       # The Playwright image ships no Rust, unlike the hosted runner, so rustup comes first. It
       # installs no toolchain of its own: `rustup toolchain install` reads rust-toolchain.toml.
@@ -688,7 +689,11 @@ jobs:
         if: matrix.shard
         run: node scripts/e2e-shard.mjs list "${{ matrix.shard }}" > apps/desktop/e2e-shard.txt
 
+      # Every shard runs the same command now, so Playwright would give each blob the same name
+      # and the report job's download would write them over one another.
       - name: E2E tests against the real writer (Playwright)
+        env:
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-bridge-${{ strategy.job-index }}.zip
         run: pnpm --filter @pikos/desktop test:e2e:bridge ${{ matrix.args || '--project bridge --test-list e2e-shard.txt' }} --max-failures=1
 
       # Merged with the mock lane's shards by `e2e-report`.
