@@ -22,13 +22,13 @@
     }
   },
   {
-    "name": "a repeating page's date belongs to its rule",
+    "name": "a repeating page's No date ends its repeat, so it is offered",
     "page": { "isRecurring": true, "scheduleLocked": false, "hasDate": true },
     "actsOn": 1,
     "expect": {
       "rename": "offered",
       "move-to-folder": "offered",
-      "clear-date": "repeats",
+      "clear-date": "offered",
       "delete": "offered"
     }
   },

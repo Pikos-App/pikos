@@ -1429,7 +1429,7 @@ public final class WorkspaceStore {
         }
     }
 
-    /// Take a page's date away, leaving any recurrence intact.
+    /// Take a page's date away. Used where the page can't be repeating, as the Undo of a first date.
     public func clearDate(pageId: String) async {
         guard let workspace else { return }
         do {
@@ -1438,6 +1438,45 @@ public final class WorkspaceStore {
         } catch {
             fail("clear the date", error, id: pageId)
         }
+    }
+
+    /// No date: take a page's date away, and stop a repeating page repeating first.
+    /// The notice offers a repeating page its date and its repeat back.
+    func clearDate(_ page: PageFacts) async {
+        guard let workspace else { return }
+        guard page.isRecurring, let start = page.scheduledStart else {
+            await clearDate(pageId: page.id)
+            return
+        }
+
+        // Read only to offer the way back, so a failure costs the Undo and nothing else.
+        var previous: PageRepeat?
+        do {
+            previous = try await workspace.pageRepeat(pageId: page.id)
+        } catch {
+            logQuietly("read the rule to offer an undo", error, id: page.id)
+        }
+        do {
+            try await workspace.removePageRepeat(pageId: page.id)
+            _ = try await workspace.clearPageSchedule(pageId: page.id)
+            await refresh()
+        } catch {
+            await refresh()
+            fail("clear the date", error, id: page.id)
+            return
+        }
+
+        var undo: Notice.Action?
+        if case .editable(let rule, _) = previous {
+            let end = page.scheduledEnd
+            undo = Notice.Action(title: String(localized: "Undo")) { [weak self] in
+                guard let self else { return }
+                await self.setSchedule(pageId: page.id, start: start, end: end)
+                await self.setRepeat(pageId: page.id, to: rule)
+            }
+        }
+        let name = page.title.isEmpty ? String(localized: "Page") : "“\(page.title)”"
+        notice = Notice(String(localized: "\(name) no longer repeats or has a date"), action: undo)
     }
 
     /// Set a page's priority, or take it away with `nil`. Stored low value first: 1 urgent through
@@ -1626,19 +1665,23 @@ public final class WorkspaceStore {
                 : String(localized: "Completed \(finished) pages"))
     }
 
-    /// Put every selected page on a day, or take its date away. Pages a calendar owns or that
-    /// repeat are left alone and counted: the workspace would refuse both, and "3 moved, 1 left"
-    /// beats an error about the one.
+    /// Put every selected page on a day, or take its date away. Pages a calendar owns, and
+    /// repeating pages sent to a day, are left alone and counted: the workspace would refuse
+    /// both, and "3 moved, 1 left" beats an error about the one. No date ends a repeating page's
+    /// repeat and clears it too.
     public func schedulePages(_ pages: [PageSummary], to day: String?) async {
         guard let workspace, !pages.isEmpty else { return }
         var moved = 0
         var kept = 0
         for page in pages {
-            guard !page.scheduleLocked, !page.isRecurring else {
+            guard !page.scheduleLocked, day == nil || !page.isRecurring else {
                 kept += 1
                 continue
             }
             do {
+                if day == nil, page.isRecurring {
+                    try await workspace.removePageRepeat(pageId: page.id)
+                }
                 if let day {
                     let moved = ScheduleShift.move(start: page.scheduledStart, end: page.scheduledEnd, toDay: day)
                     _ = try await workspace.setPageSchedule(

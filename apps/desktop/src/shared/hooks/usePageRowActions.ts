@@ -1,9 +1,16 @@
-import type { PagePriority, PageSummary } from "@pikos/core";
-import { pageActions, PRIORITY_LABELS, scheduleOnDay } from "@pikos/core";
+import type { PagePriority, PageRecurrenceRule, PageSummary } from "@pikos/core";
+import {
+  pageActions,
+  PRIORITY_LABELS,
+  scheduleOnDay,
+  storageErrorUserMessage,
+  toStorageError,
+} from "@pikos/core";
 import { addDays, nextMonday, startOfDay } from "date-fns";
 
 import { usePages } from "@/shared/context/PagesContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
+import { postNotice } from "@/shared/events/noticeBus";
 import { createLogger } from "@/shared/logger";
 import { quoteTitle } from "@/shared/utils/quoteTitle";
 
@@ -81,24 +88,58 @@ export function usePageRowActions() {
     );
   }
 
-  /** Clears each page's date. Undo gives a plain page its date back; a repeating page's date
-   *  belongs to its rule, which clearing leaves alone, so it has nothing to give back. */
+  /** Clears each page's date, ending a repeating page's repeat first. Undo gives a
+   *  plain page its date back and a repeating page its rule, skipped dates included, which brings
+   *  its date back with it. */
   function clearDates(pages: PageSummary[]): void {
     const dated = pages.filter((p) => p.scheduledStart);
     if (dated.length === 0) return;
 
-    for (const page of dated) void clearSchedule(page.id);
+    const rules = dated.flatMap((p) => recurrenceRules.filter((r) => r.pageId === p.id));
+    const plain = dated.filter((p) => !rules.some((r) => r.pageId === p.id));
+    void clearAll(dated, rules);
 
-    const restorable = dated.filter((p) => !recurrenceRules.some((r) => r.pageId === p.id));
-    if (restorable.length === 0) return;
-
-    const previous = restorable.map((p) => ({
+    const previous = plain.map((p) => ({
       end: p.scheduledEnd ?? undefined,
       pageId: p.id,
       start: p.scheduledStart ?? null,
     }));
     const label = dated.length === 1 ? "Cleared the date" : `Cleared ${dated.length} dates`;
-    requestUndoableAction(`clear-date:${crypto.randomUUID()}`, label, () => void apply(previous));
+    requestUndoableAction(`clear-date:${crypto.randomUUID()}`, label, () => {
+      void apply(previous);
+      for (const rule of rules) void recreateRule(rule);
+    });
+  }
+
+  async function clearAll(pages: PageSummary[], rules: PageRecurrenceRule[]): Promise<void> {
+    for (const page of pages) {
+      const rule = rules.find((r) => r.pageId === page.id);
+      if (rule) {
+        try {
+          await deleteRecurrence(rule.id);
+        } catch (err) {
+          log.error(`ending ${page.id}'s repeat to clear its date failed`, err);
+          postNotice(storageErrorUserMessage(toStorageError(err), "clearing this page's date"));
+          continue;
+        }
+      }
+
+      // clearSchedule reports its own failure.
+      await clearSchedule(page.id).catch((err: unknown) =>
+        log.error(`clearing ${page.id}'s date failed`, err)
+      );
+    }
+  }
+
+  function recreateRule(rule: PageRecurrenceRule): Promise<PageRecurrenceRule> {
+    return createRecurrence({
+      pageId: rule.pageId,
+      rrule: rule.rrule,
+      rruleExdates: rule.rruleExdates,
+      scheduledStart: rule.scheduledStart,
+      ...(rule.scheduledEnd ? { scheduledEnd: rule.scheduledEnd } : {}),
+      timezone: rule.timezone,
+    });
   }
 
   /** Files the pages in a folder, or the Inbox for null; Undo puts each back where it was. */
@@ -145,15 +186,7 @@ export function usePageRowActions() {
     requestUndoableAction(
       `stop-repeating:${crypto.randomUUID()}`,
       `${name} no longer repeats`,
-      () =>
-        void createRecurrence({
-          pageId: rule.pageId,
-          rrule: rule.rrule,
-          rruleExdates: rule.rruleExdates,
-          scheduledStart: rule.scheduledStart,
-          ...(rule.scheduledEnd ? { scheduledEnd: rule.scheduledEnd } : {}),
-          timezone: rule.timezone,
-        })
+      () => void recreateRule(rule)
     );
   }
 

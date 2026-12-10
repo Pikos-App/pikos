@@ -9,8 +9,9 @@ import SwiftUI
 /// closes, and the time, end and typed date save when the sheet closes, however it closes. A
 /// date is easy to change back, and the notice carries Undo.
 ///
-/// A repeating page is offered no "No date", and a calendar's page never reaches here; the
-/// workspace refuses both anyway, because a list row can be a second old when a sheet opens.
+/// No date on a repeating page ends its repeat too. A calendar's page never reaches
+/// here, and the workspace refuses it anyway, because a list row can be a second old when a sheet
+/// opens.
 struct SchedulePageSheet: View {
     enum Target {
         case page(PageFacts)
@@ -58,11 +59,6 @@ struct SchedulePageSheet: View {
     private var isBatch: Bool {
         if case .pages = target { return true }
         return false
-    }
-
-    private var allowsNoDate: Bool {
-        if case .page(let page) = target { return !page.isRecurring }
-        return true
     }
 
     var body: some View {
@@ -191,16 +187,14 @@ struct SchedulePageSheet: View {
                 }
                 .buttonStyle(.plain)
             }
-            if allowsNoDate {
-                Button {
-                    hasDate = false
-                    understood = nil
-                    saveAndClose()
-                } label: {
-                    Pill(title: String(localized: "No date"), systemImage: "calendar.badge.minus", isOn: !hasDate)
-                }
-                .buttonStyle(.plain)
+            Button {
+                hasDate = false
+                understood = nil
+                saveAndClose()
+            } label: {
+                Pill(title: String(localized: "No date"), systemImage: "calendar.badge.minus", isOn: !hasDate)
             }
+            .buttonStyle(.plain)
         }
     }
 
@@ -291,7 +285,7 @@ struct SchedulePageSheet: View {
             if let chosen {
                 await store.move(page, to: chosen.start, end: chosen.end, saying: spoken(chosen.start))
             } else if page.scheduledStart != nil {
-                await store.clearDate(pageId: page.id)
+                await store.clearDate(page)
             }
         }
         onDone()

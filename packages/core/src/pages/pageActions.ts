@@ -19,9 +19,9 @@ export type PageActionId =
 /**
  * Why an action is withheld. `calendar-owned`: a calendar owns the title, date and
  * placement of its mirror, and the writer refuses all three. `no-date`: there is
- * nothing to clear. `repeats`: a series' date is its rule's, and clearing a page's
- * dates leaves the rule's, so No date would undate the row until the next read;
- * sending it to a day would move the rule's anchor the same way. `not-repeating`:
+ * nothing to clear. `repeats`: a series' date is its rule's, and sending it to a day
+ * would move the rule's anchor. No date stays offered on a series, since clearing it
+ * ends the repeat too. `not-repeating`:
  * there is no rule to stop. `several-pages`: the menu acts on a selection, and the
  * action names one page.
  *
@@ -67,10 +67,7 @@ export function pageActions(page: PageActionFacts, actsOn = 1): PageAction[] {
     answer("priority", null),
     answer("next-week", sendToDay),
     answer("pick-date", owned ?? several),
-    answer(
-      "clear-date",
-      owned ?? (page.isRecurring ? "repeats" : page.scheduledStart ? null : "no-date")
-    ),
+    answer("clear-date", owned ?? (page.scheduledStart ? null : "no-date")),
     answer("move-to-folder", owned),
     answer("tags", several),
     answer("repeat", owned ?? several),

@@ -1341,6 +1341,27 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertFalse(app.navigationBars["Water the plants"].exists, "without opening the page")
     }
 
+    // qa: IOS-105
+    func testNoDateOnARepeatingPageEndsTheRepeatAndUndoBringsItBack() {
+        showView("Inbox")
+        quickAdd("Stretch every day")
+        assertRowExists("Stretch")
+        let date = app.buttons["When: Today"].firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: Self.timeout), "the repeating page is on today")
+        date.tap()
+
+        let noDate = app.buttons["No date"].firstMatch
+        XCTAssertTrue(noDate.waitForExistence(timeout: 5), "a repeating page offers No date")
+        noDate.tap()
+
+        XCTAssertTrue(waitForDisappearance(of: date), "the page has no date")
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "and the notice offers the repeat back")
+        undo.tap()
+
+        XCTAssertTrue(app.buttons["When: Today"].firstMatch.waitForExistence(timeout: Self.timeout), "Undo gives the date back")
+    }
+
     func testAnUndatedPagesHeaderOffersADate() {
         showView("Inbox")
         quickAdd("Sort the receipts")

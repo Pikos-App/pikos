@@ -294,17 +294,20 @@ struct PageWhenItems: View {
     @Environment(WorkspaceStore.self) private var store
 
     var body: some View {
+        let offersClear = PageActionRules.offers(
+            .clearDate, isRecurring: page.isRecurring, scheduleLocked: page.scheduleLocked,
+            hasDate: !(page.scheduledStart ?? "").isEmpty)
+        let clear: (() -> Void)? = offersClear ? { Task { await store.clearDate(page) } } : nil
         if page.canSendToDay {
-            let offersClear = PageActionRules.offers(
-                .clearDate, isRecurring: page.isRecurring, scheduleLocked: page.scheduleLocked,
-                hasDate: !(page.scheduledStart ?? "").isEmpty)
             WhenMenuItems(
                 choices: choices,
                 onChoose: { choice in Task { await store.send(page, to: choice) } },
                 onPickDate: { state.sheet = .schedule(page) },
-                onClear: offersClear ? { Task { await store.clearDate(pageId: page.id) } } : nil)
+                onClear: clear)
         } else {
-            WhenMenuItems(choices: [], onChoose: { _ in }, onPickDate: { state.sheet = .schedule(page) })
+            WhenMenuItems(
+                choices: [], onChoose: { _ in }, onPickDate: { state.sheet = .schedule(page) },
+                onClear: clear)
         }
     }
 }
