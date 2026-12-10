@@ -27,13 +27,22 @@ function PresetRow({ isActive, label, onSelect }: PresetRowProps) {
       aria-pressed={isActive}
       className={cn(
         "flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors",
-        isActive ? "text-action" : "text-foreground/80 hover:bg-accent hover:text-foreground"
+        isActive
+          ? "font-medium text-foreground"
+          : "text-muted-foreground hover:bg-accent hover:text-foreground"
       )}
       onClick={onSelect}
       type="button"
     >
       <span>{label}</span>
-      {isActive && <Check aria-hidden="true" size={12} strokeWidth={2.5} />}
+      {isActive && (
+        <Check
+          aria-hidden="true"
+          className="shrink-0 text-foreground"
+          size={12}
+          strokeWidth={2.5}
+        />
+      )}
     </button>
   );
 }
@@ -67,14 +76,21 @@ export function RecurrencePresetList({
         aria-expanded={customVisible}
         className={cn(
           "flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors",
-          isCustomShape ? "text-action" : "text-foreground/70 hover:bg-accent hover:text-foreground"
+          isCustomShape
+            ? "font-medium text-foreground"
+            : "text-muted-foreground hover:bg-accent hover:text-foreground"
         )}
         onClick={onToggleCustom}
         type="button"
       >
         <span>Custom…</span>
         {isCustomShape ? (
-          <Check aria-hidden="true" size={12} strokeWidth={2.5} />
+          <Check
+            aria-hidden="true"
+            className="shrink-0 text-foreground"
+            size={12}
+            strokeWidth={2.5}
+          />
         ) : (
           <ChevronDown
             aria-hidden="true"

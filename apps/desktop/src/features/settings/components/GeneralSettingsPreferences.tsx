@@ -1,6 +1,7 @@
 import { writableFolders } from "@pikos/core";
 
-import { SearchablePopover, SearchablePopoverItem } from "@/shared/components/SearchablePopover";
+import { FolderMenuItem } from "@/shared/components/FolderChip";
+import { SearchablePopover } from "@/shared/components/SearchablePopover";
 import { IS_LINUX } from "@/shared/constants/platform";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { EDITOR_FONT_SIZES, useEditorSettings } from "@/shared/context/EditorSettingsContext";
@@ -126,26 +127,24 @@ export function GeneralSettingsPreferences() {
           >
             {({ close }) => (
               <>
-                <SearchablePopoverItem
+                <FolderMenuItem
+                  folder={null}
                   onClick={() => {
                     setDefaultFolderId(null);
                     close();
                   }}
                   selected={defaultFolderId === null}
-                >
-                  Inbox
-                </SearchablePopoverItem>
+                />
                 {defaultFolderChoices.map((f) => (
-                  <SearchablePopoverItem
+                  <FolderMenuItem
+                    folder={f}
                     key={f.id}
                     onClick={() => {
                       setDefaultFolderId(f.id);
                       close();
                     }}
                     selected={defaultFolderId === f.id}
-                  >
-                    {f.name}
-                  </SearchablePopoverItem>
+                  />
                 ))}
               </>
             )}

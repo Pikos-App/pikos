@@ -5,6 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowUpDown,
   CalendarRange,
+  Check,
   ChevronRight,
   FolderPlus,
   Hash,
@@ -200,7 +201,14 @@ export function FolderList() {
                   >
                     {opt.icon}
                     {opt.label}
-                    {sortOrder === opt.value && <span className="ml-auto text-action">✓</span>}
+                    {sortOrder === opt.value && (
+                      <Check
+                        aria-hidden
+                        className="ml-auto shrink-0 text-foreground"
+                        size={12}
+                        strokeWidth={2.5}
+                      />
+                    )}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>

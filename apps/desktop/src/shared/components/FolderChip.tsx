@@ -1,13 +1,43 @@
 import type { Folder } from "@pikos/core";
 import { writableFolders } from "@pikos/core";
-import { Check, FolderOpen, Plus } from "lucide-react";
+import { FolderOpen, Inbox, Plus } from "lucide-react";
 import { useState } from "react";
 
-import { cn } from "@/lib/utils";
 import type { AnchoredOpen } from "@/shared/components/PickerTrigger";
 import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
 import { SearchablePopover, SearchablePopoverItem } from "@/shared/components/SearchablePopover";
 import { usePages } from "@/shared/context/PagesContext";
+
+/** A folder menu's row: the Inbox's icon or a folder's dot in one slot, so every name starts at
+ *  one edge. `folder` is null for the Inbox. */
+export function FolderMenuItem({
+  folder,
+  onClick,
+  selected,
+}: {
+  folder: Folder | null;
+  onClick: () => void;
+  selected: boolean;
+}) {
+  return (
+    <SearchablePopoverItem onClick={onClick} selected={selected}>
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="flex w-3 shrink-0 justify-center">
+          {folder ? (
+            <span
+              className="color-dot h-2 w-2 rounded-full"
+              data-testid="folder-color"
+              style={{ backgroundColor: folder.color ?? "hsl(var(--muted-foreground) / 0.4)" }}
+            />
+          ) : (
+            <Inbox aria-hidden size={12} />
+          )}
+        </span>
+        <span className="truncate">{folder?.name ?? "Inbox"}</span>
+      </span>
+    </SearchablePopoverItem>
+  );
+}
 
 export interface FolderChipProps {
   folders: Folder[];
@@ -101,53 +131,27 @@ export function FolderChip({ anchored, folders, onChange, onClose, value }: Fold
         return (
           <>
             {!normalizedQuery && (
-              <SearchablePopoverItem
-                className={cn(
-                  "justify-between",
-                  value === null ? "font-medium text-foreground" : "text-muted-foreground"
-                )}
+              <FolderMenuItem
+                folder={null}
                 onClick={() => {
                   onChange(null);
                   close();
                 }}
-              >
-                <span>Inbox</span>
-                {value === null && (
-                  <Check className="shrink-0 text-foreground" size={12} strokeWidth={2.5} />
-                )}
-              </SearchablePopoverItem>
+                selected={value === null}
+              />
             )}
 
-            {filteredFolders.map((folder) => {
-              const isSelected = value === folder.id;
-              return (
-                <SearchablePopoverItem
-                  className={cn(
-                    "justify-between",
-                    isSelected ? "font-medium text-foreground" : "text-muted-foreground"
-                  )}
-                  key={folder.id}
-                  onClick={() => {
-                    onChange(folder.id);
-                    close();
-                  }}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="color-dot h-2 w-2 shrink-0 rounded-full"
-                      data-testid="folder-color"
-                      style={{
-                        backgroundColor: folder.color ?? "hsl(var(--muted-foreground) / 0.4)",
-                      }}
-                    />
-                    <span className="truncate">{folder.name}</span>
-                  </span>
-                  {isSelected && (
-                    <Check className="shrink-0 text-foreground" size={12} strokeWidth={2.5} />
-                  )}
-                </SearchablePopoverItem>
-              );
-            })}
+            {filteredFolders.map((folder) => (
+              <FolderMenuItem
+                folder={folder}
+                key={folder.id}
+                onClick={() => {
+                  onChange(folder.id);
+                  close();
+                }}
+                selected={value === folder.id}
+              />
+            ))}
 
             {canCreate && (
               <SearchablePopoverItem

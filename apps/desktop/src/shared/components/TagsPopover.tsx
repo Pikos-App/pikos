@@ -1,6 +1,6 @@
 // Stays open across toggles for multi-select.
 
-import { Check, Hash } from "lucide-react";
+import { Hash } from "lucide-react";
 import { useState } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -99,17 +99,11 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
               const isSelected = selected.includes(name);
               return (
                 <SearchablePopoverItem
-                  className={cn(
-                    "justify-between",
-                    isSelected ? "font-medium text-foreground" : "text-muted-foreground"
-                  )}
                   key={name}
                   onClick={() => onToggle(name)}
+                  selected={isSelected}
                 >
                   <span className="truncate">#{name}</span>
-                  {isSelected && (
-                    <Check className="shrink-0 text-foreground" size={12} strokeWidth={2.5} />
-                  )}
                 </SearchablePopoverItem>
               );
             })}

@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { Popover, PopoverContent } from "@/components/ui/popover";
@@ -113,8 +114,8 @@ export function SearchablePopoverItem({
   children: ReactNode;
   className?: string;
   onClick: () => void;
-  /** Marks the current value. `data-selected` is also what a list scrolls to
-   *  when it opens, so pass it even where the styling is not wanted. */
+  /** Marks the current value with a check, the one selected style every Pikos menu shares.
+   *  `data-selected` is also what a list scrolls to when it opens. */
   selected?: boolean;
 }) {
   return (
@@ -130,6 +131,14 @@ export function SearchablePopoverItem({
       onClick={onClick}
     >
       {children}
+      {selected && (
+        <Check
+          aria-hidden
+          className="ml-auto shrink-0 text-foreground"
+          size={12}
+          strokeWidth={2.5}
+        />
+      )}
     </button>
   );
 }

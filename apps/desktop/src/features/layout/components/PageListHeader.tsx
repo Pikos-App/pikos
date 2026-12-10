@@ -7,6 +7,7 @@ import {
   ArrowUpDown,
   CalendarDays,
   CaseSensitive,
+  Check,
   Flag,
   GripVertical,
   Plus,
@@ -146,7 +147,14 @@ export function PageListHeader({
                 >
                   {icon}
                   {label}
-                  {sortMode === value && <span className="ml-auto text-action">✓</span>}
+                  {sortMode === value && (
+                    <Check
+                      aria-hidden
+                      className="ml-auto shrink-0 text-foreground"
+                      size={12}
+                      strokeWidth={2.5}
+                    />
+                  )}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
