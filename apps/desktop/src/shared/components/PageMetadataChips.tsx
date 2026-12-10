@@ -76,13 +76,14 @@ function StatusChip({
         className={!checked ? "group-hover/status:border-foreground/60" : undefined}
         onChange={onToggle}
       />
-      {layout === "byline" ? (
-        // Scales with the interface like every size token: a `rem` is relative to the root, which the
-        // text scale does not touch, so at 200% the label would outgrow its box.
-        <span className="inline-block w-[calc(2.5rem*var(--ui-text-scale,1))]">{label}</span>
-      ) : (
-        <span>{label}</span>
-      )}
+      {/* The other word sits unseen in the same grid cell, so the chip is as wide as the wider
+          one and toggling moves nothing beside it. */}
+      <span
+        className="inline-grid text-left after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-other)]"
+        data-other={checked ? "Open" : "Done"}
+      >
+        <span className="col-start-1 row-start-1">{label}</span>
+      </span>
     </button>
   );
 }
