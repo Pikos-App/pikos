@@ -12,8 +12,12 @@ public actor SyncCoordinator {
     private var names: [String: String] = [:]
     /// Records built and not yet confirmed, by store name.
     private var inFlight: [String: OutgoingRecord] = [:]
-    /// The server's last copy of each record this device saved or was refused over. Building on it
-    /// keeps the server's change tag, so the next save isn't refused as stale.
+    /// The server's last copy of each record in `zone`, by store name. Building on it keeps the
+    /// server's change tag, so the next save isn't refused as stale. Apple's engine fetches every
+    /// zone in the account, so records also arrive from a zone another device made before the two
+    /// saw each other. Those are merged like any other, but neither their copy nor their metadata
+    /// is kept: a save built on one lands in that zone, and the engine's pending save in this one
+    /// never clears.
     private var serverCopies: [String: CKRecord] = [:]
     /// Fetched records failed to apply. Apple's engine has moved past them anyway, so no state is
     /// saved for the rest of this launch: the next one starts from the last state saved before
@@ -81,11 +85,18 @@ public actor SyncCoordinator {
         ids.contains { !failing.contains($0.recordName) }
     }
 
+    /// Whether a record is in the zone this device syncs in. The private database's zones all
+    /// belong to the one user, so the zone's name alone tells them apart.
+    private func isInZone(_ id: CKRecord.ID) -> Bool {
+        id.zoneID.zoneName == zone.zoneName
+    }
+
     /// The record to send for a pending id, built now from the live row, or nil when it no longer
-    /// needs sending.
+    /// needs sending. It carries the id asked for, or the engine's pending save never clears, so
+    /// an id in another zone gets nil.
     public func record(for id: CKRecord.ID) async throws -> CKRecord? {
-        guard paused == nil, !refusedForGood.contains(id.recordName), let name = names[id.recordName]
-        else { return nil }
+        let canSend = paused == nil && isInZone(id) && !refusedForGood.contains(id.recordName)
+        guard canSend, let name = names[id.recordName] else { return nil }
 
         let built: OutgoingRecord?
         do {
@@ -99,10 +110,11 @@ public actor SyncCoordinator {
 
         inFlight[outgoing.storeName] = outgoing
         let saved = outgoing.systemFields.flatMap(RecordCodec.record(fromSystemFields:))
-        if let copy = serverCopies[outgoing.storeName] ?? saved {
+        if let copy = serverCopies[outgoing.storeName] ?? saved, isInZone(copy.recordID) {
             RecordCodec.fill(copy, with: outgoing.record)
             return copy
         }
+
         return RecordCodec.encode(outgoing, zone: zone)
     }
 
@@ -210,11 +222,17 @@ public actor SyncCoordinator {
         var metadata: [(name: String, data: Data)] = []
         var unreadable: [String] = []
         for record in records {
-            serverCopies[record.recordID.recordName] = record
+            let isInThisZone = isInZone(record.recordID)
+            if isInThisZone {
+                serverCopies[record.recordID.recordName] = record
+            }
+
             if let sync = RecordCodec.decode(record) {
                 names[record.recordID.recordName] = sync.name
                 decoded.append(sync)
-                metadata.append((sync.name, RecordCodec.systemFields(of: record)))
+                if isInThisZone {
+                    metadata.append((sync.name, RecordCodec.systemFields(of: record)))
+                }
             } else {
                 unreadable.append("\(record.recordID.recordName) (\(record.recordType))")
             }

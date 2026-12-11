@@ -110,6 +110,9 @@ private actor FakeStore: ReplicaStore {
 }
 
 private let workspaceZone = CKRecordZone.ID(zoneName: "ws-test", ownerName: CKCurrentUserDefaultName)
+/// The zone of a device that turned sync on before it saw this one. Apple's engine fetches every
+/// zone in the account, so its records arrive here too.
+private let otherDevicesZone = CKRecordZone.ID(zoneName: "ws-other", ownerName: CKCurrentUserDefaultName)
 
 private func page(_ id: String, title: String) -> SyncRecord {
     SyncRecord(
@@ -232,6 +235,65 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertTrue(next === server, "the next send carries the server's change tag")
         XCTAssertEqual(next.encryptedValues["title_0"] as? String, "Groceries")
         XCTAssertNil(next.encryptedValues["stale_0"], "a field the record no longer has is cleared")
+    }
+
+    func testAnEditToAPageFetchedFromAnotherDevicesZoneIsSavedInThisDevicesZone() async throws {
+        let store = FakeStore()
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let theirs = RecordCodec.encode(
+            OutgoingRecord(record: page("p1", title: "From the Mac"), storeName: "page:p1", builtAt: ""),
+            zone: otherDevicesZone
+        )
+        try await coordinator.fetched([theirs])
+        await store.queue(page("p1", title: "Edited here"), storeName: "page:p1")
+
+        let ids = try await coordinator.pending()
+        let built = try await coordinator.record(for: ids[0])
+        let afterRelaunch = SyncCoordinator(store: store, zone: workspaceZone)
+        let idsAfterRelaunch = try await afterRelaunch.pending()
+        let rebuilt = try await afterRelaunch.record(for: idsAfterRelaunch[0])
+
+        let applied = await store.applied
+        XCTAssertEqual(applied, [page("p1", title: "From the Mac")], "the other zone's page is still merged in")
+        XCTAssertEqual(ids, [CKRecord.ID(recordName: "page:p1", zoneID: workspaceZone)])
+        XCTAssertEqual(built?.recordID, ids[0], "the engine gets the save it asked for, so its pending save clears")
+        XCTAssertEqual(built?.encryptedValues["title_0"] as? String, "Edited here")
+        XCTAssertEqual(rebuilt?.recordID, ids[0], "the other zone's metadata isn't built on after a relaunch either")
+    }
+
+    func testAPendingSaveTheEngineStillHoldsForAnotherZoneIsNotBuilt() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        _ = try await coordinator.pending()
+
+        let stray = try await coordinator.record(
+            for: CKRecord.ID(recordName: "page:p1", zoneID: otherDevicesZone))
+
+        XCTAssertNil(stray, "a record with another id than the one asked for leaves the pending save queued for good")
+    }
+
+    func testAFetchFromAnotherDevicesZoneLeavesThisZonesCopyOfTheSameRecordToBuildOn() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+        let sentBuilt = try await coordinator.record(for: ids[0])
+        let sent = try XCTUnwrap(sentBuilt)
+        _ = try await coordinator.saved([sent])
+        let keptBefore = await store.systemFields["page:p1"]
+        let theirs = RecordCodec.encode(
+            OutgoingRecord(record: page("p1", title: "From the Mac"), storeName: "page:p1", builtAt: ""),
+            zone: otherDevicesZone
+        )
+
+        try await coordinator.fetched([theirs])
+        let next = try await coordinator.record(for: ids[0])
+
+        let keptAfter = await store.systemFields["page:p1"]
+        XCTAssertNotNil(keptBefore)
+        XCTAssertEqual(keptAfter, keptBefore, "the next launch builds on this zone's change tag, not the other's")
+        XCTAssertTrue(next === sent, "the next send carries this zone's change tag")
     }
 
     func testFetchedRecordsAreAppliedAndOthersInTheZoneIgnored() async throws {
@@ -446,9 +508,8 @@ final class SyncCoordinatorTests: XCTestCase {
         await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
         let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
         let queued = try await coordinator.pending()
-        let otherZone = CKRecordZone.ID(zoneName: "ws-other", ownerName: CKCurrentUserDefaultName)
 
-        let otherStatus = try await coordinator.zoneDeleted(otherZone, reason: .purged)
+        let otherStatus = try await coordinator.zoneDeleted(otherDevicesZone, reason: .purged)
         let stillSending = try await coordinator.pending()
         let heldForAnotherZone = try await CloudKitSync.held(store: store)
         let status = try await coordinator.zoneDeleted(workspaceZone, reason: .purged)
