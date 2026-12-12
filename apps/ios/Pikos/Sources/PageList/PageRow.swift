@@ -65,6 +65,7 @@ struct PageRow: View {
 
     @Environment(SettingsStore.self) private var settings
     @Environment(WorkspaceStore.self) private var store
+    @Environment(Route.self) private var route
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var isDone: Bool { page.status == "done" }
@@ -86,7 +87,7 @@ struct PageRow: View {
                     Spacer(minLength: 4)
                 }
                 if let scheduled = page.scheduledStart {
-                    let label = ScheduleLabel(iso: scheduled, end: page.scheduledEnd, isDone: isDone)
+                    let label = ScheduleLabel(iso: scheduled, end: page.scheduledEnd, isDone: isDone, today: route.today)
                     if let dateActions, !page.scheduleLocked {
                         Menu {
                             PageWhenItems(page: PageFacts(page), choices: WhenChoice.allCases, state: dateActions)
@@ -161,6 +162,8 @@ struct PageRow: View {
 struct ScheduleLabel: View {
     let iso: String
     var isDone = false
+    /// Any time in the day "Today" names.
+    private let today: Date
 
     /// Parsed once per row: a `DateFormatter` costs about a hundred microseconds, per frame of a scroll.
     private let parsed: Date?
@@ -168,9 +171,10 @@ struct ScheduleLabel: View {
     private let rangeEnd: Date?
 
     @MainActor
-    init(iso: String, end: String? = nil, isDone: Bool = false) {
+    init(iso: String, end: String? = nil, isDone: Bool = false, today: Date) {
         self.iso = iso
         self.isDone = isDone
+        self.today = today
         let allDay = !iso.contains("T")
         isAllDay = allDay
         parsed = (allDay ? Self.dayFormatter : Self.instantFormatter).date(from: iso)
@@ -220,16 +224,18 @@ struct ScheduleLabel: View {
         }
         let calendar = Calendar.current
         let time = ClockTime.string(parsed)
-        if calendar.isDateInToday(parsed) {
-            return isAllDay ? String(localized: "Today") : time
+        let daysAway = calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: today), to: calendar.startOfDay(for: parsed)
+        ).day
+
+        switch daysAway {
+        case 0: return isAllDay ? String(localized: "Today") : time
+        case 1: return isAllDay ? String(localized: "Tomorrow") : String(localized: "Tomorrow \(time)")
+        case -1: return isAllDay ? String(localized: "Yesterday") : String(localized: "Yesterday \(time)")
+        default: break
         }
-        if calendar.isDateInTomorrow(parsed) {
-            return isAllDay ? String(localized: "Tomorrow") : String(localized: "Tomorrow \(time)")
-        }
-        if calendar.isDateInYesterday(parsed) {
-            return isAllDay ? String(localized: "Yesterday") : String(localized: "Yesterday \(time)")
-        }
-        let sameYear = calendar.isDate(parsed, equalTo: .now, toGranularity: .year)
+
+        let sameYear = calendar.isDate(parsed, equalTo: today, toGranularity: .year)
         let day =
             sameYear
             ? parsed.formatted(.dateTime.month(.abbreviated).day())
@@ -241,7 +247,7 @@ struct ScheduleLabel: View {
     private var isOverdue: Bool {
         guard let parsed, !isDone else { return false }
         if isAllDay {
-            return (rangeEnd ?? parsed) < Calendar.current.startOfDay(for: .now)
+            return (rangeEnd ?? parsed) < Calendar.current.startOfDay(for: today)
         }
         return parsed < .now
     }
@@ -252,7 +258,7 @@ struct ScheduleLabel: View {
         let calendar = Calendar.current
         guard
             let limit = calendar.date(
-                byAdding: DateComponents(day: 4, second: -1), to: calendar.startOfDay(for: .now))
+                byAdding: DateComponents(day: 4, second: -1), to: calendar.startOfDay(for: today))
         else { return false }
         return parsed <= limit
     }

@@ -157,7 +157,7 @@ struct PageListScreen: View {
         let syncing = note.isShown ? " · " + note.progress.text : ""
         switch store.scope {
         case .today:
-            return Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + count + syncing
+            return route.today.formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + count + syncing
         case .upcoming:
             return String(localized: "Next seven days") + " · " + count + syncing
         case .inbox, .folder:

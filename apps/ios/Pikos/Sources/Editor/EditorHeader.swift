@@ -20,6 +20,7 @@ struct EditorHeader: View {
     }
 
     @Environment(WorkspaceStore.self) private var store
+    @Environment(Route.self) private var route
     @Environment(\.scenePhase) private var scenePhase
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -208,7 +209,7 @@ struct EditorHeader: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: page.isRecurring ? "repeat" : "calendar")
-                ScheduleLabel(iso: start, end: page.scheduledEnd, isDone: isDone)
+                ScheduleLabel(iso: start, end: page.scheduledEnd, isDone: isDone, today: route.today)
             }
             .touchTarget()
         }

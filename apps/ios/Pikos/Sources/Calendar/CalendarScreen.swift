@@ -44,12 +44,8 @@ struct CalendarScreen: View {
         nonmutating set { route.calendarSpan = newValue }
     }
 
-    private var effectiveSpan: CalendarSpan {
-        guard let span, CalendarSpan.offered(in: layout).contains(span) else {
-            return .default(in: layout)
-        }
-        return span
-    }
+    private var effectiveSpan: CalendarSpan { .shown(span, in: layout) }
+
     /// The reader's calendar with their week-start preference applied. All date arithmetic here
     /// goes through it: `Calendar.current` ignores the setting, so the grid and the setting
     /// disagreed on the first weekday.

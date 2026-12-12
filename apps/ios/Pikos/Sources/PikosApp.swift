@@ -312,6 +312,7 @@ struct RootView: View {
 
             switch phase {
             case .active:
+                route.followDay(in: layout, calendar: settings.calendar)
                 guard !store.isLoading else { return }
                 // The list first so what is here shows at once, then the calendars if it has been a
                 // while, then the list again if they brought anything: that second refresh bumps the
@@ -333,6 +334,14 @@ struct RootView: View {
             default:
                 break
             }
+        }
+        // Midnight with the app open, or a new time zone.
+        .onReceive(
+            NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+        ) { _ in
+            route.followDay(in: layout, calendar: settings.calendar)
+            guard !store.isLoading else { return }
+            Task { await store.refresh() }
         }
         // Every write can move, add or remove a reminder and change what a widget shows, so both
         // follow the version rather than guessing which writes matter. Debounced by cancellation:

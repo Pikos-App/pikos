@@ -30,6 +30,15 @@ enum CalendarSpan: String, CaseIterable, Identifiable, Hashable {
         layout == .split ? .week : .day
     }
 
+    /// The reader's choice where this layout offers it, and the layout's default otherwise.
+    static func shown(_ chosen: CalendarSpan?, in layout: ShellLayout) -> CalendarSpan {
+        guard let chosen, offered(in: layout).contains(chosen) else {
+            return .default(in: layout)
+        }
+
+        return chosen
+    }
+
     static func offered(in layout: ShellLayout) -> [CalendarSpan] {
         layout == .split ? allCases : [.day, .threeDays, .month]
     }
@@ -57,6 +66,14 @@ enum CalendarSpan: String, CaseIterable, Identifiable, Hashable {
         return (0..<count).compactMap {
             calendar.date(byAdding: .day, value: $0, to: start)
         }
+    }
+
+    /// The days the span is about: a month without the neighbouring months' days that pad its grid.
+    func ownDays(anchoredOn anchor: Date, calendar: Calendar) -> [Date] {
+        let shown = days(anchoredOn: anchor, calendar: calendar)
+        guard self == .month else { return shown }
+
+        return shown.filter { calendar.isDate($0, equalTo: anchor, toGranularity: .month) }
     }
 
     /// The day a page added from the bar lands on: in 3 Days, today while it's one of the columns,

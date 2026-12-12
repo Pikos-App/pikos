@@ -171,9 +171,27 @@ final class Route {
     var calendarAnchor = Date()
     var calendarSpan: CalendarSpan?
     /// The hour at the top of the calendar's grid when it was last scrolled, so paging to another
-    /// day keeps the hours being read. Nil until then, and after Today or the bar's Calendar, all
-    /// of which open on the hour before now.
+    /// day keeps the hours being read. Nil until then, and after Today, the bar's Calendar or the day
+    /// turning, all of which open on the hour before now.
     var calendarTopHour: Int?
+
+    /// The last moment the app looked at the clock, for the screens that name days against it. Held
+    /// here so they redraw when the day turns: a row whose page hasn't changed isn't drawn again.
+    private(set) var today = Date()
+
+    /// Catch up with the clock, taking the calendar along if it was left on the day that ended.
+    func followDay(in layout: ShellLayout, calendar: Calendar) {
+        let now = Date()
+        let turn = DayTurn(from: today, to: now, calendar: calendar)
+        today = now
+
+        let days = CalendarSpan.shown(calendarSpan, in: layout).ownDays(anchoredOn: calendarAnchor, calendar: calendar)
+        let movesCalendar = turn?.movesCalendar(showing: days) ?? false
+        guard movesCalendar else { return }
+
+        calendarAnchor = now
+        calendarTopHour = nil
+    }
 
     /// The `YYYY-MM-DD` a page added from the calendar pane lands on.
     var calendarDay: String {
