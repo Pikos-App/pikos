@@ -1,3 +1,4 @@
+import { formatClockTime } from "../format/formatTime";
 import { isTimedIso } from "../utils/dates";
 
 const MARKDOWN_LINK = /\[([^\]]+)\]\([^)]+\)/g;
@@ -21,7 +22,7 @@ export function bodyWithTitleLinks(title: string, body: string): string {
   return [...links, body].filter(Boolean).join("\n\n");
 }
 
-/** Format a scheduled date for compact display: "Apr 8" or "Apr 8, 2pm" */
+/** Format a scheduled date for compact display: "Apr 8" or "Apr 8, 2:00pm" */
 export function formatSchedule(scheduledStart: string): string {
   const hasTime = isTimedIso(scheduledStart);
   const d = new Date(hasTime ? scheduledStart : `${scheduledStart}T00:00:00`);
@@ -32,10 +33,7 @@ export function formatSchedule(scheduledStart: string): string {
 
   if (!hasTime) return `${month} ${day}`;
 
-  const time = d
-    .toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-    .toLowerCase();
-  return `${month} ${day}, ${time}`;
+  return `${month} ${day}, ${formatClockTime(d.getHours(), d.getMinutes())}`;
 }
 
 /** Format an ISO timestamp as a relative time string (e.g. "just now", "5m ago", "2h ago"). */

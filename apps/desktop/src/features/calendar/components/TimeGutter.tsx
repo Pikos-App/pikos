@@ -1,7 +1,7 @@
 import {
   clampBottomHour,
   clampTopHour,
-  formatTime12hParts,
+  formatGridTimeParts,
   GRID_END_HOUR,
   GRID_START_HOUR,
   mapDateToY,
@@ -15,7 +15,7 @@ import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { CALENDAR_GUTTER_WIDTH } from "../utils/gutterWidth";
 
 function hourLabel(hour: number): string {
-  return formatTime12hParts(hour % 24, 0);
+  return formatGridTimeParts(hour % 24, 0);
 }
 
 /** Half an hour label's height at the default zoom, plus a pixel so the line never grazes it.

@@ -548,10 +548,10 @@ fn format_lead_time(minutes: i64) -> String {
     }
 }
 
-fn format_time_from_iso(scheduled_start: &str) -> String {
+fn format_time_from_iso(scheduled_start: &str, is_24_hour: bool) -> String {
     if let Ok(dt) = chrono::NaiveDateTime::parse_from_str(scheduled_start, "%Y-%m-%dT%H:%M:%S") {
-        let hour = dt.time().format("%l:%M%P").to_string();
-        hour.trim().to_string()
+        let pattern = if is_24_hour { "%H:%M" } else { "%-I:%M%P" };
+        dt.time().format(pattern).to_string()
     } else {
         String::new()
     }
@@ -605,7 +605,7 @@ async fn fire_reminder(
     show: &mut impl FnMut(&str, &str, &str) -> bool,
 ) -> Result<(), sqlx::Error> {
     let lead = format_lead_time(row.minutes_before);
-    let time_str = format_time_from_iso(&row.scheduled_start);
+    let time_str = format_time_from_iso(&row.scheduled_start, crate::clock::uses_24_hour());
     let mut body = if time_str.is_empty() {
         format!("Starts {lead}")
     } else {

@@ -141,6 +141,6 @@ describe("formatPageDate", () => {
 
   it("tooltips an all-day date without a time and a timed one with it", () => {
     expect(formatPageDate("2026-06-15").tooltip).toBe("Monday, June 15, 2026");
-    expect(formatPageDate("2026-06-15T14:00:00").tooltip).toBe("Monday, June 15, 2026 at 2:00 PM");
+    expect(formatPageDate("2026-06-15T14:00:00").tooltip).toBe("Monday, June 15, 2026 at 2:00pm");
   });
 });

@@ -79,7 +79,14 @@ export interface TimeSlot {
 export const TIME_SLOTS: TimeSlot[] = Array.from({ length: 96 }, (_, idx) => {
   const hour24 = Math.floor(idx / 4);
   const minute = (idx % 4) * 15;
-  return { hour24, idx, label: formatClockTime(hour24, minute), minute };
+  return {
+    hour24,
+    idx,
+    get label() {
+      return formatClockTime(hour24, minute);
+    },
+    minute,
+  };
 });
 
 export const DURATION_PRESETS = [

@@ -103,7 +103,7 @@ base64 = { version = "0.22", optional = true }
 # (see notifications/macos.rs) so reminders show even while editing.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.6", features = ["exception"] }
-objc2-foundation = { version = "0.3", features = ["NSArray", "NSString", "NSError", "NSBundle"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSString", "NSError", "NSBundle", "NSDateFormatter", "NSFormatter", "NSLocale"] }
 objc2-user-notifications = "0.3"
 block2 = "0.6"
 # The mouse's side buttons (src/side_buttons.rs), and the verify driver's window snapshot. Already

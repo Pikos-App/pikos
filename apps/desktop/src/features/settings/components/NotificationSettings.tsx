@@ -22,7 +22,9 @@ const HISTORY_LIMIT = 50;
 
 const HOUR_PICKER_OPTIONS = Array.from({ length: 24 }, (_, hour) => ({
   id: `${String(hour).padStart(2, "0")}:00`,
-  label: formatClockTime(hour, 0),
+  get label() {
+    return formatClockTime(hour, 0);
+  },
 }));
 
 export function NotificationSettings() {

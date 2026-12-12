@@ -5,10 +5,10 @@ import XCTest
 final class ReminderNotificationTests: XCTestCase {
     private let london = TimeZone(identifier: "Europe/London")!
 
-    private func calendar() -> Calendar {
+    private func calendar(locale: String = "en_GB") -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = london
-        calendar.locale = Locale(identifier: "en_GB")
+        calendar.locale = Locale(identifier: locale)
         return calendar
     }
 
@@ -48,22 +48,30 @@ final class ReminderNotificationTests: XCTestCase {
             ReminderNotification.body(
                 scheduledStart: "2026-05-27T15:00:00", fireAt: "2026-05-27T14:30:00",
                 calendar: calendar),
-            "Today at 3:00pm")
+            "Today at 15:00")
         XCTAssertEqual(
             ReminderNotification.body(
                 scheduledStart: "2026-05-28T09:00:00", fireAt: "2026-05-27T09:00:00",
                 calendar: calendar),
-            "Tomorrow at 9:00am")
+            "Tomorrow at 09:00")
         XCTAssertEqual(
             ReminderNotification.body(
                 scheduledStart: "2026-05-30T09:00:00", fireAt: "2026-05-27T09:00:00",
                 calendar: calendar),
-            "Saturday at 9:00am")
+            "Saturday at 09:00")
         XCTAssertEqual(
             ReminderNotification.body(
                 scheduledStart: "2026-06-10T09:00:00", fireAt: "2026-05-27T09:00:00",
                 calendar: calendar),
-            "Wed 10 Jun at 9:00am")
+            "Wed 10 Jun at 09:00")
+    }
+
+    func testTheTimeFollowsA12HourDevice() {
+        XCTAssertEqual(
+            ReminderNotification.body(
+                scheduledStart: "2026-05-27T15:00:00", fireAt: "2026-05-27T14:30:00",
+                calendar: calendar(locale: "en_US")),
+            "Today at 3:00pm")
     }
 
     func testAnAllDayPageSaysSoInsteadOfATime() {

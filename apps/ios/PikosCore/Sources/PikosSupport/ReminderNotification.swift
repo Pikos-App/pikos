@@ -43,7 +43,7 @@ public enum ReminderNotification {
     /// The notification's body: when the page is.
     ///
     /// Relative to the day the reminder fires, not when it was planned: planned
-    /// Monday for Thursday, it says "Today at 3:00 PM" when it lands. `fireAt` is
+    /// Monday for Thursday, it says "Today at 3:00pm" when it lands. `fireAt` is
     /// the wall clock the trigger was built from. `scheduledStart` is worded as
     /// written, not converted to the phone's zone, since the words are the event's.
     public static func body(
@@ -55,11 +55,12 @@ public enum ReminderNotification {
         else { return scheduledStart }
 
         let isAllDay = !scheduledStart.contains("T")
+        let locale = calendar.locale ?? .autoupdatingCurrent
         let style = Date.FormatStyle(
-            locale: calendar.locale ?? .autoupdatingCurrent,
+            locale: locale,
             calendar: gregorian,
             timeZone: calendar.timeZone)
-        let time = ClockTime.string(start, calendar: gregorian)
+        let time = ClockTime.string(start, calendar: gregorian, locale: locale)
 
         let daysAway = gregorian.dateComponents(
             [.day], from: gregorian.startOfDay(for: fire), to: gregorian.startOfDay(for: start)

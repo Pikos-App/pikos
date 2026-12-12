@@ -1775,6 +1775,28 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: Self.timeout), "one tap opens the page")
     }
 
+    // qa: IOS-143
+    func testAListRowAndACalendarBlockFollowA24HourClock() {
+        app.terminate()
+        app.launchArguments += ["-AppleICUForce24HourTime", "<true/>"]
+        app.launch()
+        quickAdd("Late swim today at 9pm")
+        allowNotificationsIfAsked()
+
+        let time = NSPredicate(format: "label CONTAINS '21:00'")
+        XCTAssertTrue(
+            app.collectionViews.descendants(matching: .any).matching(time).firstMatch.waitForExistence(timeout: Self.timeout),
+            "the row says 21:00")
+
+        app.buttons["Calendar"].firstMatch.tap()
+        let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late swim'")).firstMatch
+        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(time.evaluate(with: block), "and so does its block: \(block.label)")
+        XCTAssertEqual(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES '.*[0-9] ?([ap]m|[AP]M).*'")).count, 0,
+            "with no 12-hour time left on the screen")
+    }
+
     // qa: IOS-28
     func testTheCalendarButtonOpensOnTodayAtTheHourBeforeNow() throws {
         try XCTSkipIf(Calendar.current.component(.hour, from: Date()) >= 15, "late in the day the grid opens near the evening anyway")
