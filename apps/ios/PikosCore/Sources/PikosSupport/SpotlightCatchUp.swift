@@ -47,12 +47,14 @@ public struct SpotlightCatchUp: Sendable {
     static let seqKey = "pikos.spotlight.seq"
     static let epochKey = "pikos.spotlight.epoch"
     static let foldersKey = "pikos.spotlight.folders"
+    static let formatKey = "pikos.spotlight.format"
     static let batchSize = 1_000
 
     /// Where the next pass reads from, or nil to start over. A change to the folders starts over,
-    /// since every item names its folder.
+    /// since every item names its folder, and so does a change to what an item says.
     public func since(folderShape: String) -> IndexMark? {
-        guard defaults.string(forKey: Self.foldersKey) == folderShape,
+        guard defaults.integer(forKey: Self.formatKey) == SpotlightItem.format,
+            defaults.string(forKey: Self.foldersKey) == folderShape,
             let epoch = defaults.string(forKey: Self.epochKey)
         else { return nil }
 
@@ -76,13 +78,14 @@ public struct SpotlightCatchUp: Sendable {
         defaults.set(Int(changes.mark.seq), forKey: Self.seqKey)
         defaults.set(changes.mark.epoch, forKey: Self.epochKey)
         defaults.set(folderShape, forKey: Self.foldersKey)
+        defaults.set(SpotlightItem.format, forKey: Self.formatKey)
     }
 
     /// Forgets the mark and empties the index, for "Delete all data": a stale index would keep
     /// offering the titles of a wiped phone's notes. The mark goes first, so a failed delete still
     /// leaves the next pass to rebuild everything.
     public func clear() async throws {
-        for key in [Self.seqKey, Self.epochKey, Self.foldersKey] { defaults.removeObject(forKey: key) }
+        for key in [Self.seqKey, Self.epochKey, Self.foldersKey, Self.formatKey] { defaults.removeObject(forKey: key) }
         try await index.deleteAll()
     }
 }

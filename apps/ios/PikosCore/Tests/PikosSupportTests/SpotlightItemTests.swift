@@ -38,9 +38,30 @@ final class SpotlightItemTests: XCTestCase {
         let attributes = SpotlightItem.make(for: summary, folderName: folder.name).attributeSet
 
         XCTAssertEqual(attributes.title, "Dentist")
-        XCTAssertEqual(attributes.contentDescription, "Health · Today", "the folder and the day sit under the title")
+        let day = Date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        XCTAssertEqual(attributes.contentDescription, "Health · \(day)", "the folder and the day sit under the title")
         let indexed = [attributes.title, attributes.contentDescription, attributes.textContent]
             .compactMap { $0 } + (attributes.keywords ?? [])
         XCTAssertFalse(indexed.contains { $0.contains("molar") }, "nothing from the body is indexed")
+    }
+
+    // qa: IOS-178
+    func testNoEntryNamesItsDayRelativeToNow() async throws {
+        let workspace = try await Workspace.open(path: path)
+        for offset in -1...1 {
+            let date = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: offset, to: Date()))
+            _ = try await workspace.createPage(
+                page: NewPage(title: "Dentist", scheduledStart: DayLabel.today(now: date)))
+        }
+
+        let pages = try await workspace.indexChanges(since: nil).pages
+        let descriptions = pages.compactMap {
+            SpotlightItem.make(for: $0, folderName: nil).attributeSet.contentDescription
+        }
+
+        XCTAssertEqual(descriptions.count, 3)
+        for word in ["Yesterday", "Today", "Tomorrow"] {
+            XCTAssertFalse(descriptions.contains { $0.contains(word) }, "\(word) is wrong a day later")
+        }
     }
 }

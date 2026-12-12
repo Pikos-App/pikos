@@ -8,6 +8,10 @@ import UniformTypeIdentifiers
 public enum SpotlightItem {
     public static let domain = "app.pikos.pages"
 
+    /// Raised when what an entry says changes, since pages nobody edits keep their old entries until
+    /// the index starts over.
+    static let format = 2
+
     /// Under the title, where it is: Spotlight already shows the app's name, and "Work · Fri 17
     /// Oct" is what tells two "Standup" pages apart. The subtitle follows when there is one.
     public static func make(for page: PageSummary, folderName: String?) -> CSSearchableItem {
@@ -25,10 +29,9 @@ public enum SpotlightItem {
             uniqueIdentifier: page.id, domainIdentifier: domain, attributeSet: attributes)
     }
 
+    /// Never "Today" or "Tomorrow": an entry is rewritten only when its page is, so either would
+    /// outlive its day.
     private static func dayLabel(_ date: Date) -> String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return String(localized: "Today") }
-        if calendar.isDateInTomorrow(date) { return String(localized: "Tomorrow") }
-        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
 }

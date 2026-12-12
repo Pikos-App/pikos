@@ -59,6 +59,17 @@ final class SpotlightCatchUpTests: XCTestCase {
         XCTAssertEqual(catchUp.since(folderShape: ""), retried.mark)
     }
 
+    func testAnIndexWrittenBeforeEntriesChangedStartsOver() async throws {
+        let workspace = try await Workspace.open(path: path)
+        let catchUp = SpotlightCatchUp(index: FakeIndex(), suiteName: suite)
+        let changes = try await workspace.indexChanges(since: nil)
+        try await catchUp.apply(changes, folderNames: [:], folderShape: "")
+
+        defaults.removeObject(forKey: SpotlightCatchUp.formatKey)
+
+        XCTAssertNil(catchUp.since(folderShape: ""))
+    }
+
     func testRenamingAFolderStartsTheIndexOver() async throws {
         let workspace = try await Workspace.open(path: path)
         _ = try await workspace.createPage(page: NewPage(title: "Dentist"))
