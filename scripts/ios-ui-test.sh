@@ -11,6 +11,11 @@ set -euo pipefail
 #   scripts/ios-ui-test.sh --retry …                           a failed test runs once more, and one
 #                                                              that then passes is listed as flaky
 #
+# A run takes about 35 seconds to start before its first test, so name everything in one go: all of a
+# task's new tests once on the old code to see them fail, then once to see them pass. After that,
+# rerun only a test that failed or whose code changed. --all is for scripts/full-gate.sh, before a
+# release, never for the end of a task.
+#
 # One class runs on one simulator, left open for the next run. More run on two copies of it that
 # Xcode starts and closes, since it shares work out by class. A simulator left open for days can stop
 # turning apps sideways while saying it did: when every landscape test fails, shut it down. Any other
