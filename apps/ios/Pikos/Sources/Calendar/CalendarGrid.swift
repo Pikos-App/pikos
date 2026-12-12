@@ -502,6 +502,7 @@ struct CalendarGrid: View {
                     .modifier(LiftableBlock(page: canLift(entry) ? PageFacts(entry) : nil))
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel(accessibleLabel(entry, block: block))
+                    .accessibilityInputLabels([entry.title.isEmpty ? String(localized: "Untitled") : entry.title])
                     .accessibilityAddTraits(.isButton)
                     .accessibilityActions { occurrenceActions(entry) }
                     .offset(x: slot.x + 1.5, y: placed.top)

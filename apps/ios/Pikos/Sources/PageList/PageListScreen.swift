@@ -147,6 +147,7 @@ struct PageListScreen: View {
         .buttonStyle(.plain)
         .springLoadingBehavior(.enabled)
         .accessibilityLabel("Switch view")
+        .accessibilityInputLabels([String(localized: "Switch view"), String(localized: "Menu"), store.scope.title])
         .accessibilityValue(store.scope.title)
         .popoverTip(SwitchViewTip(), arrowEdge: .top)
     }
@@ -284,7 +285,7 @@ struct PageListScreen: View {
             if isSelecting {
                 SelectionMark(isSelected: isSelected)
             } else {
-                CompletionToggle(isDone: done, priority: PagePriority(stored: page.priority)) { done in
+                CompletionToggle(pageTitle: page.title, isDone: done, priority: PagePriority(stored: page.priority)) { done in
                     Task { await store.setStatus(pageId: page.id, done: done) }
                 }
             }

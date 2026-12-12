@@ -7,6 +7,7 @@ import SwiftUI
 /// Its own view beside the row's link rather than inside it: a Button in a link's label does not
 /// reliably receive the tap.
 struct CompletionToggle: View {
+    let pageTitle: String
     let isDone: Bool
     var priority: PagePriority? = nil
     var textStyle: Font.TextStyle = .callout
@@ -25,9 +26,20 @@ struct CompletionToggle: View {
         // Ahead of the row's hold menu and drag, which made a plain button's tap wait about half a
         // second on a phone. The button stays for VoiceOver, which activates it directly.
         .highPriorityGesture(TapGesture().onEnded { onToggle(!isDone) })
-        .accessibilityLabel(isDone ? "Mark as not done" : "Mark as done")
+        .accessibilityLabel(markLabel)
+        .accessibilityInputLabels([spokenCommand, markLabel])
         .accessibilityValue(priority.map { "\($0.name) priority" } ?? "")
         .accessibilityAddTraits(isDone ? .isSelected : [])
+    }
+
+    private var markLabel: String {
+        isDone ? String(localized: "Mark as not done") : String(localized: "Mark as done")
+    }
+
+    private var spokenCommand: String {
+        let title = pageTitle.isEmpty ? String(localized: "Untitled") : pageTitle
+
+        return isDone ? String(localized: "Reopen \(title)") : String(localized: "Complete \(title)")
     }
 
     private var stroke: Color {
@@ -109,6 +121,7 @@ struct PageRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var isDone: Bool { page.status == "done" }
+    private var displayTitle: String { page.title.isEmpty ? String(localized: "Untitled") : page.title }
 
     var body: some View {
         let stacksDate = typeSize.isAccessibilitySize
@@ -117,7 +130,7 @@ struct PageRow: View {
             titleLine {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     PriorityWithoutColor(page.priority, isDone: isDone)
-                    Text(page.title.isEmpty ? String(localized: "Untitled") : page.title)
+                    Text(displayTitle)
                         .foregroundStyle(isDone ? Color.textTertiary : Color.textPrimary)
                         .lineLimit(2)
                 }
@@ -138,6 +151,7 @@ struct PageRow: View {
                         .menuStyle(.button)
                         .buttonStyle(.plain)
                         .accessibilityLabel(String(localized: "When: \(label.spokenLabel)"))
+                        .accessibilityInputLabels([String(localized: "When \(displayTitle)"), label.spokenLabel])
                     } else {
                         label
                     }

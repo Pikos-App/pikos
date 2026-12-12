@@ -316,7 +316,7 @@ private struct ResultRow: View {
     var body: some View {
         let titleLine = AnyLayout.titleAndDate(at: typeSize)
         HStack(alignment: .top, spacing: 0) {
-            CompletionToggle(isDone: page.isDone, priority: PagePriority(stored: page.priority)) { done in
+            CompletionToggle(pageTitle: page.title, isDone: page.isDone, priority: PagePriority(stored: page.priority)) { done in
                 Task { await store.setStatus(pageId: page.id, done: done) }
             }
             Button {

@@ -58,7 +58,9 @@ struct EditorHeader: View {
             // Top-aligned with the box centred on the first line, not on a shared baseline: an empty
             // field has no baseline of its own, so "Untitled" fell below the box.
             HStack(alignment: .top, spacing: 10) {
-                CompletionToggle(isDone: isDone, priority: PagePriority(stored: page.priority), textStyle: .title) { done in
+                CompletionToggle(
+                    pageTitle: title, isDone: isDone, priority: PagePriority(stored: page.priority), textStyle: .title
+                ) { done in
                     // A repeating page advances instead of finishing, so it waits for the write.
                     if !facts.isRecurring { tickedTo = done }
                     Task {
