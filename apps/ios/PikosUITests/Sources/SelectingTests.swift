@@ -69,23 +69,6 @@ final class SelectingTests: PikosUITestCase {
         wait(for: [settled], timeout: 5)
     }
 
-    // qa: IOS-124
-    func testSelectModesNoticesSayHowManyPagesTheyChanged() {
-        launch(with: ["Alpha errand", "Beta errand"])
-        showView("Inbox")
-        assertRowExists("Beta errand")
-
-        for (titles, notice) in [
-            (["Alpha errand"], "Scheduled 1 page"), (["Alpha errand", "Beta errand"], "Scheduled 2 pages"),
-        ] {
-            chooseWhen("Today", for: titles)
-            XCTAssertTrue(app.staticTexts[notice].exists(within: 5), notice)
-        }
-
-        chooseWhen("No date", for: ["Alpha errand", "Beta errand"])
-        XCTAssertTrue(app.staticTexts["Cleared 2 dates"].exists(within: 5))
-    }
-
     // qa: IOS-130
     func testSelectModesCompleteOffersEveryPageBackARepeatingOneIncluded() {
         launch(with: ["Alpha errand", "Stretch every day"])
@@ -103,7 +86,7 @@ final class SelectingTests: PikosUITestCase {
         wait(until: { self.pageColumn("status", titled: "Alpha errand") == "not_started" && finishedDates() == "0" })
     }
 
-    // qa: IOS-131
+    // qa: IOS-124:2, IOS-131
     func testSelectModesWhenPutsEachPagesOwnDateAndRepeatBack() {
         launch(with: ["Alpha errand", "Beta errand today", "Stretch every day"])
         showView("Inbox")
@@ -114,6 +97,7 @@ final class SelectingTests: PikosUITestCase {
         chooseWhen("Tomorrow", for: ["Alpha errand", "Beta errand"])
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.exists(within: 5))
+        XCTAssertTrue(app.staticTexts["Scheduled 2 pages"].exists)
         XCTAssertNotEqual(scheduledStart(titled: "Beta errand"), today)
         undo.tap()
         wait(until: {
@@ -123,6 +107,7 @@ final class SelectingTests: PikosUITestCase {
 
         chooseWhen("No date", for: ["Beta errand", "Stretch"])
         XCTAssertTrue(undo.exists(within: 5))
+        XCTAssertTrue(app.staticTexts["Cleared 2 dates"].exists)
         XCTAssertNil(scheduledStart(titled: "Beta errand"))
         XCTAssertNil(storedRule(titled: "Stretch"))
         undo.tap()

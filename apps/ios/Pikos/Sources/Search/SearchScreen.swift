@@ -215,7 +215,7 @@ struct SearchScreen: View {
     private var suggestions: some View {
         let words = query.split(separator: " ").map(String.init)
         if let last = words.last, !last.isEmpty {
-            let matching = completions(for: last)
+            let matching = SearchToken.completions(for: last, from: narrowingTokens, without: tokens)
             if !matching.isEmpty {
                 sectionLabel("Narrow to")
                 FlowLayout {
@@ -237,63 +237,15 @@ struct SearchScreen: View {
             }
         }
     }
-
-    private func completions(for word: String) -> [SearchToken] {
-        let lower = word.lowercased()
-        let value = lower.split(separator: ":", maxSplits: 1).last.map(String.init) ?? lower
-        let operatorName = lower.contains(":") ? String(lower.split(separator: ":").first ?? "") : nil
-        return narrowingTokens.filter { token in
-            guard !tokens.contains(token) else { return false }
-            if let operatorName {
-                return token.operatorName == operatorName
-                    && (value.isEmpty || token.label.lowercased().contains(value))
-            }
-            return token.label.lowercased().contains(lower) || token.operatorName.hasPrefix(lower)
-        }
-        .prefix(12)
-        .map { $0 }
-    }
 }
 
 // MARK: - Tokens
 
-/// One operator as a chip: what the field shows, and what the workspace is sent.
-struct SearchToken: Identifiable, Hashable {
-    let operatorName: String
-    let value: String
-    let label: String
-    let systemImage: String
-    var dot: Color?
-
-    var id: String { query }
-
-    /// Quoted, so the grammar reads a name past its first space. It has no way to escape a quote, so
-    /// a name holding one is sent by its first word.
-    var query: String {
-        let canBeQuoted = !value.contains("\"")
-        let firstWord = value.split(separator: " ").first.map(String.init) ?? value
-
-        return canBeQuoted ? "\(operatorName):\"\(value)\"" : "\(operatorName):\(firstWord)"
-    }
-
-    static let fixed: [SearchToken] = [
-        SearchToken(operatorName: "is", value: "open", label: String(localized: "Open"), systemImage: "circle"),
-        SearchToken(operatorName: "is", value: "done", label: String(localized: "Completed"), systemImage: TaskSymbol.done),
-        SearchToken(operatorName: "is", value: "scheduled", label: String(localized: "Scheduled"), systemImage: "calendar"),
-        SearchToken(operatorName: "due", value: "today", label: String(localized: "Due today"), systemImage: "sun.max"),
-        SearchToken(operatorName: "due", value: "week", label: String(localized: "Next 7 days"), systemImage: "calendar.badge.clock"),
-        SearchToken(operatorName: "priority", value: "urgent", label: String(localized: "Urgent"), systemImage: "flag"),
-        SearchToken(operatorName: "priority", value: "high", label: String(localized: "High priority"), systemImage: "flag"),
-    ]
-
+private extension SearchToken {
     static func folder(_ folder: Folder) -> SearchToken {
         SearchToken(
             operatorName: "folder", value: folder.name, label: folder.name, systemImage: "folder",
             dot: Color(hex: folder.color) ?? .textDisabled)
-    }
-
-    static func tag(_ tag: String) -> SearchToken {
-        SearchToken(operatorName: "tag", value: tag, label: tag, systemImage: "number")
     }
 }
 

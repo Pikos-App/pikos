@@ -1907,17 +1907,8 @@ public final class WorkspaceStore {
         await refresh()
         let moved = previous.count
         guard moved > 0 || kept > 0 else { return }
-        let verb: String
-        switch (day, moved) {
-        case (nil, 1): verb = String(localized: "Cleared the date")
-        case (nil, _): verb = String(localized: "Cleared \(moved) dates")
-        case (_, 1): verb = String(localized: "Scheduled 1 page")
-        default: verb = String(localized: "Scheduled \(moved) pages")
-        }
-        let tail =
-            kept > 0
-            ? " " + String(localized: "(\(kept) repeating or from a calendar, left alone)") : ""
-        notice = Notice(verb + tail, action: undoDates(previous))
+        notice = Notice(
+            SelectedDates.notice(changed: moved, leftAlone: kept, toADay: day != nil), action: undoDates(previous))
     }
 
     /// Give every selected page one priority, by its stored value, 0 for none.

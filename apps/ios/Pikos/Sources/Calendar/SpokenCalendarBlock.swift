@@ -20,7 +20,7 @@ struct SpokenCalendarBlock: ViewModifier {
         content
             .accessibilityElement(children: .combine)
             .accessibilityLabel(label)
-            .accessibilityInputLabels([title])
+            .accessibilityInputLabels([BlockSpeech.title(of: entry)])
             .accessibilityAddTraits(.isButton)
             .accessibilityActions {
                 // Last first, as in `SpokenPageRow`.
@@ -30,27 +30,11 @@ struct SpokenCalendarBlock: ViewModifier {
             }
     }
 
-    private var title: String {
-        entry.title.isEmpty ? String(localized: "Untitled") : entry.title
-    }
-
     private var label: String {
-        var parts = [title]
-
-        if let day { parts.append(day) }
-
-        if CalendarGeometry.isAllDay(entry.scheduledStart) {
-            parts.append(String(localized: "all day"))
-        } else if let time = CalendarPalette.timeLabel(start: entry.scheduledStart, end: entry.scheduledEnd) {
-            parts.append(time)
-        }
-
-        if continuesBefore { parts.append(String(localized: "continued from the previous day")) }
-        if continuesAfter { parts.append(String(localized: "continues into the next day")) }
-        if entry.isRecurring { parts.append(String(localized: "repeating")) }
-        if entry.status == "done" { parts.append(String(localized: "done")) }
-
-        return parts.joined(separator: ", ")
+        BlockSpeech.label(
+            for: entry, day: day,
+            time: CalendarPalette.timeLabel(start: entry.scheduledStart, end: entry.scheduledEnd),
+            continuesBefore: continuesBefore, continuesAfter: continuesAfter)
     }
 
     // MARK: - Verbs

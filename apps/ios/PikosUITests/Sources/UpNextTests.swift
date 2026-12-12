@@ -53,9 +53,9 @@ final class UpNextTests: PikosUITestCase {
             app.descendants(matching: .any)["All day today"].firstMatch.isGone(within: Self.timeout), "and the day settles back")
     }
 
-    // qa: IOS-141:2
-    func testHoldingABlockInUpNextOpensTheMenuItHasOnTheCalendar() {
-        launch(with: ["Call the bank today at \(soon)"])
+    // qa: IOS-141:2, IOS-166
+    func testHoldingABlockInUpNextOpensTheMenuItHasOnTheCalendarAndItSaysOnceItIsDone() {
+        launch(with: ["Call the bank today at \(soon)", "Water the fern today at \(soon)"])
         showView("Inbox")
         allowNotificationsIfAsked()
 
@@ -65,6 +65,8 @@ final class UpNextTests: PikosUITestCase {
         XCTAssertEqual(playedFeedback(), playedBefore, "and the hold moved nothing")
         XCTAssertTrue(tapInMenu(app.buttons["Complete"].firstMatch))
         wait(until: { self.pageColumn("status", titled: "Call the bank") == "done" })
+        let done = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Call the bank, ' AND label ENDSWITH ', done'"))
+        XCTAssertTrue(done.firstMatch.exists(within: Self.timeout))
     }
 
     // qa: IOS-141:2

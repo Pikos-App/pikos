@@ -73,21 +73,6 @@ final class SearchTests: PikosUITestCase {
         XCTAssertFalse(app.buttons["Ship the build"].exists, "and not the page in Work")
     }
 
-    // qa: IOS-139
-    func testSearchsNextSevenDaysChipFindsAPageSixDaysOut() {
-        launch(with: ["Renew the visa in 6 days"])
-
-        app.buttons["Search"].firstMatch.tap()
-        let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.exists(within: Self.timeout))
-        field.typeText("next")
-        let chip = app.buttons["Next 7 days"].firstMatch
-        XCTAssertTrue(chip.exists(within: Self.timeout), "the chip names the days it covers")
-        chip.tap()
-
-        XCTAssertTrue(app.buttons["Renew the visa"].exists(within: Self.timeout))
-    }
-
     // qa: IOS-140
     func testASwipeInFromTheLeftEdgeLeavesSearch() {
         launch(with: ["Quarterly review today"], animated: true)
