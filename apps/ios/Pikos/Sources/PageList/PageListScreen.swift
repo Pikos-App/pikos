@@ -506,8 +506,17 @@ struct PageListScreen: View {
 
     /// The one place the app teaches capture: a sentence the parser reads, opening quick add with it.
     private var emptyState: some View {
+        GeometryReader { pane in
+            ScrollView {
+                emptyMessage
+                    .frame(maxWidth: .infinity, minHeight: pane.size.height)
+            }
+            .refreshable { await fetchEverything() }
+        }
+    }
+
+    private var emptyMessage: some View {
         VStack(spacing: 12) {
-            Spacer(minLength: 0)
             Image(systemName: emptyIcon)
                 .font(.system(size: 30, weight: .light))
                 .foregroundStyle(.textDisabled)
@@ -531,10 +540,8 @@ struct PageListScreen: View {
                 .padding(.top, 8)
                 .accessibilityLabel("Try “\(example)”")
             }
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 32)
-        .frame(maxWidth: .infinity)
     }
 
     /// Chosen so that adding it lands in the view the reader is looking at.

@@ -176,6 +176,45 @@ final class TierOneTests: PikosUITestCase {
         wait(until: { body.frame.height > defaultHeight * 2 })
     }
 
+    // qa: IOS-157
+    func testAtTheLargestTextAnEmptyListScrollsToItsExample() {
+        relaunchAtTheLargestText()
+        showView("Inbox")
+        let example = app.buttons["Try “Ideas for the garden #home”"].firstMatch
+        XCTAssertTrue(example.waitForExistence(timeout: Self.timeout))
+        let bar = app.buttons["New page"].firstMatch
+        XCTAssertGreaterThan(example.frame.maxY, bar.frame.minY, "the example starts out past the bar")
+
+        app.staticTexts["Nothing here yet"].firstMatch.swipeUp()
+        wait(until: { example.frame.maxY <= bar.frame.minY })
+        example.tap()
+
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(input.value as? String, "Ideas for the garden #home")
+    }
+
+    // qa: IOS-158
+    func testPullingAnEmptyListDownShowsWhatArrivedFromElsewhere() {
+        showView("Inbox")
+        quickAdd("Trip notes")
+        assertRowExists("Trip notes")
+        alterWorkspace(
+            "UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'")
+        pullDown(on: row(titled: "Trip notes"))
+        let empty = app.staticTexts["Nothing here yet"].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
+
+        alterWorkspace("UPDATE pages SET deleted_at = NULL WHERE title = 'Trip notes'")
+        pullDown(on: empty)
+        assertRowExists("Trip notes", "the pull reads the list again")
+    }
+
+    private func pullDown(on element: XCUIElement) {
+        let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 400)))
+    }
+
     private func relaunchAtTheLargestText() {
         app.terminate()
         app.launchArguments += [
@@ -1122,8 +1161,7 @@ final class TierOneTests: PikosUITestCase {
         let trashed = row(titled: "Trip notes")
         XCTAssertTrue(trashed.exists, "the list shows it until it's read again")
 
-        let from = trashed.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 400)))
+        pullDown(on: trashed)
 
         XCTAssertTrue(waitForDisappearance(of: trashed), "the pull reads the list again")
         let spinner = app.collectionViews.activityIndicators.firstMatch
