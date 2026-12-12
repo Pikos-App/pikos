@@ -172,6 +172,11 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: app.pikos.deeplink
             CFBundleURLSchemes: [pikos]
+        # What a page dragged inside Pikos is carried as. PikosSupport's PageDragItem names it.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: app.pikos.page
+            UTTypeDescription: Pikos page
+            UTTypeConformsTo: [public.data]
         # No analytics, no phone-home: the privacy claims the marketing site
         # makes are claims about this binary too.
         ITSAppUsesNonExemptEncryption: false

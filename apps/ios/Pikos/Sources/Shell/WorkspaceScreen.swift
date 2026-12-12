@@ -1,3 +1,4 @@
+import PikosSupport
 import SwiftUI
 
 /// The root of the app on a phone: the list pane or the week pane and the bar that moves between
@@ -63,7 +64,7 @@ struct WorkspaceScreen: View {
         .background(.surfacePrimary)
         .overlay { ScopeDrawer(opensFromEdge: layout == .sideBySide || route.pane == .list) }
         .toolbar(.hidden, for: .navigationBar)
-        .onDrop(of: [.text], delegate: PageDragWatch(drag: drag))
+        .onDrop(of: [PageDragItem.type], delegate: PageDragWatch(drag: drag))
         .environment(drag)
         .onChange(of: route.pane) { _, _ in
             route.isSwitcherPresented = false

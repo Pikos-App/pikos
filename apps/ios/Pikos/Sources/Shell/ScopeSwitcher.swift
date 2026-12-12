@@ -291,7 +291,7 @@ private struct TakesDroppedPage: ViewModifier {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(isTargeted ? Color.surfaceHover : Color.clear))
             .onDrop(
-                of: [.text],
+                of: [PageDragItem.type],
                 delegate: PageDropDelegate(drag: drag, target: target, isTargeted: $isTargeted) { page in
                     drops += 1
                     route.isSwitcherPresented = false
@@ -322,7 +322,7 @@ private struct PageDropDelegate: DropDelegate {
     }
 
     func validateDrop(info: DropInfo) -> Bool {
-        drag.candidate != nil && info.hasItemsConforming(to: [.text])
+        drag.candidate != nil && info.hasItemsConforming(to: [PageDragItem.type])
     }
 
     func dropEntered(info: DropInfo) {

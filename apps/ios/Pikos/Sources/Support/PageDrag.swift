@@ -1,6 +1,6 @@
 import Observation
+import PikosSupport
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// A page being carried from the list to the day, from lift to drop.
 ///
@@ -26,7 +26,6 @@ final class PageDragSession {
     @ObservationIgnored private var lastBeat = Date.distantPast
     @ObservationIgnored private var watch: Task<Void, Never>?
 
-    static let prefix = "pikos-page:"
     /// Longer than the gap between two updates, shorter than anyone would notice the day waiting.
     private static let silence: TimeInterval = 0.4
     /// How long a press may hold the menu open before the day gives up waiting for a drag.
@@ -35,7 +34,7 @@ final class PageDragSession {
     func itemProvider(for page: PageFacts) -> NSItemProvider {
         candidate = page
         carry(page, moved: false)
-        return NSItemProvider(object: "\(Self.prefix)\(page.id)" as NSString)
+        return PageDragItem.provider(pageId: page.id, title: page.title)
     }
 
     /// Called from every drop target's update while a drag is over it.
@@ -56,15 +55,14 @@ final class PageDragSession {
         }
     #endif
 
-    /// Ends the drag and hands over its page, but only a page this app lifted: the carried text has
+    /// Ends the drag and hands over its page, but only a page this app lifted: the carried id has
     /// to name the page the session holds.
     func land(_ info: DropInfo, then deliver: @escaping @MainActor (PageFacts) -> Void) -> Bool {
-        guard let page, let provider = info.itemProviders(for: [.text]).first else { return false }
+        guard let page, let provider = info.itemProviders(for: [PageDragItem.type]).first else { return false }
         end()
-        _ = provider.loadObject(ofClass: NSString.self) { object, _ in
-            let text = (object as? NSString).map(String.init) ?? ""
+        PageDragItem.loadPageId(from: provider) { carriedId in
             Task { @MainActor in
-                guard text == Self.prefix + page.id else { return }
+                guard carriedId == page.id else { return }
                 deliver(page)
             }
         }

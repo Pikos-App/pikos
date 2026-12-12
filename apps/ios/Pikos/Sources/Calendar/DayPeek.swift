@@ -1,7 +1,6 @@
 import PikosCore
 import PikosSupport
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// The rest of today under the list: the desktop's calendar panel at a third of its size.
 ///
@@ -42,7 +41,7 @@ struct DayPeek: View {
         // On the outermost view: a target inside the timeline, or one that only exists once a page
         // is lifted, is never found by the drag session.
         .onDrop(
-            of: [.text],
+            of: [PageDragItem.type],
             delegate: PeekDropDelegate(
                 drag: drag, hourHeight: Self.hourHeight, allDayHeight: Self.allDayRowHeight,
                 allDayTop: { headerHeight },
@@ -462,7 +461,7 @@ private struct PeekDropDelegate: DropDelegate {
     let onDropAllDay: (PageFacts) -> Void
 
     func validateDrop(info: DropInfo) -> Bool {
-        return drag.candidate != nil && info.hasItemsConforming(to: [.text])
+        return drag.candidate != nil && info.hasItemsConforming(to: [PageDragItem.type])
     }
 
     func dropEntered(info: DropInfo) {

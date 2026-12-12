@@ -191,7 +191,7 @@ struct CalendarGrid: View {
                     .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
                     .contentShape(Rectangle())
                     .onDrop(
-                        of: [.text],
+                        of: [PageDragItem.type],
                         delegate: AllDayDropDelegate(
                             drag: drag, days: days, columnWidth: columnWidth, hover: $allDayHover,
                             onDrop: { page, day in
@@ -529,7 +529,7 @@ struct CalendarGrid: View {
         }
         .frame(width: columnWidth, height: metrics.dayHeight, alignment: .topLeading)
         .onDrop(
-            of: [.text],
+            of: [PageDragItem.type],
             delegate: GridDropDelegate(
                 drag: drag, day: day, metrics: metrics, hover: $hover,
                 onDrop: { page, minute in
@@ -925,7 +925,7 @@ private struct GridDropDelegate: DropDelegate {
     let onDrop: (PageFacts, Int) -> Void
 
     func validateDrop(info: DropInfo) -> Bool {
-        drag.candidate != nil && info.hasItemsConforming(to: [.text])
+        drag.candidate != nil && info.hasItemsConforming(to: [PageDragItem.type])
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
@@ -956,7 +956,7 @@ private struct AllDayDropDelegate: DropDelegate {
     let onDrop: (PageFacts, String) -> Void
 
     func validateDrop(info: DropInfo) -> Bool {
-        drag.candidate != nil && info.hasItemsConforming(to: [.text])
+        drag.candidate != nil && info.hasItemsConforming(to: [PageDragItem.type])
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {

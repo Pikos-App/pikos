@@ -1010,9 +1010,12 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertFalse(app.buttons["Day peek"].exists, "Today is already the schedule, so the day rests out of sight")
 
         // Where the day has risen to by the time the finger arrives: it opens to six hours on lift.
-        let target = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.8))
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 1.2, thenDragTo: target, withVelocity: .default, thenHoldForDuration: 0.8)
+        let window = app.windows.firstMatch.frame
+        TouchPath(stops: [
+            .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
+            besideTheMenu(of: title),
+            .init(point: CGPoint(x: window.width * 0.6, y: window.height * 0.8), hold: 0.8),
+        ]).perform()
 
         XCTAssertTrue(
             app.buttons["Undo"].waitForExistence(timeout: 5), "the drop schedules the page and offers it back")
@@ -1033,11 +1036,9 @@ final class TierOneTests: PikosUITestCase {
         let addedHours: CGFloat = 3 * 40
         let allDayRow: CGFloat = 36
         let rowY = peek.frame.maxY - addedHours - allDayRow / 2
-        // Straight up to the row would slide into the menu the hold opens; the hours are below it.
-        let hours = CGPoint(x: peek.frame.midX, y: peek.frame.maxY + 60)
         TouchPath(stops: [
             .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
-            .init(point: hours, hold: 0.6),
+            besideTheMenu(of: title),
             .init(point: CGPoint(x: peek.frame.midX, y: rowY), hold: 0.8),
         ]).perform()
 
@@ -1045,6 +1046,12 @@ final class TierOneTests: PikosUITestCase {
             app.staticTexts["“Call the bank” moved to Today"].waitForExistence(timeout: 5),
             "the drop makes the page all-day today, where an hour would have named its time")
         XCTAssertFalse(app.descendants(matching: .any)["All day today"].exists, "and the day settles back")
+    }
+
+    /// The menu a hold opens fills the space under the row's left side, and a finger that slides into
+    /// it picks a menu item instead of carrying the page. Stepping to the row's right end clears it.
+    private func besideTheMenu(of title: XCUIElement) -> TouchPath.Stop {
+        .init(point: CGPoint(x: app.windows.firstMatch.frame.width * 0.85, y: title.frame.midY), hold: 0.3)
     }
 
     // qa: IOS-14
@@ -1576,11 +1583,10 @@ final class TierOneTests: PikosUITestCase {
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
 
-        // Straight down to the list slides into the menu the hold opens and never lifts the page, so
-        // the drag goes out over the risen day first and comes back up to the list to let go.
         let window = app.windows.firstMatch.frame
         TouchPath(stops: [
             .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
+            besideTheMenu(of: title),
             .init(point: CGPoint(x: window.width * 0.6, y: window.height * 0.8), hold: 0.6),
             .init(point: CGPoint(x: window.width * 0.5, y: window.height * 0.35), hold: 0.5),
         ]).perform()
