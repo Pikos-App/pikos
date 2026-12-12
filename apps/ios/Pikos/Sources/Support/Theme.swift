@@ -95,6 +95,13 @@ extension View {
     }
 }
 
+/// `TaskCheckboxMark` as a symbol, for menus and chips, which draw only symbols. A circled check is
+/// Select mode's.
+enum TaskSymbol {
+    static let done = "checkmark.square"
+    static let open = "square"
+}
+
 /// The square checkbox the desktop draws, with its stroke carrying priority while open.
 struct TaskCheckboxMark: View {
     let isDone: Bool

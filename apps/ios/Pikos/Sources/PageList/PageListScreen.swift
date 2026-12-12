@@ -564,7 +564,7 @@ struct PageListScreen: View {
 
     private var selectionBar: some View {
         HStack(spacing: 0) {
-            verb("Complete", systemImage: "checkmark.circle") {
+            verb("Complete", systemImage: TaskSymbol.done) {
                 let pages = orderedSelection
                 Task {
                     await store.completePages(pages)

@@ -641,13 +641,13 @@ struct CalendarGrid: View {
                     Button {
                         onComplete(entry)
                     } label: {
-                        Label("Complete this one", systemImage: "checkmark.circle")
+                        Label("Complete this one", systemImage: TaskSymbol.done)
                     }
                 } else {
                     // Shown and disabled rather than missing: a native series is finished from its
                     // earliest open day, and a verb that silently vanishes reads as a bug.
                     Button {} label: {
-                        Label("Complete this one", systemImage: "checkmark.circle")
+                        Label("Complete this one", systemImage: TaskSymbol.done)
                         Text("Finish its earlier open day first")
                     }
                     .disabled(true)

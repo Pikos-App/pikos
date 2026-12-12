@@ -190,7 +190,7 @@ struct PageActionsMenu: View {
             Button {
                 Task { await store.setStatus(pageId: page.id, done: !page.isDone) }
             } label: {
-                Label(page.isDone ? "Reopen" : "Complete", systemImage: page.isDone ? "arrow.uturn.backward" : "checkmark.circle")
+                Label(page.isDone ? "Reopen" : "Complete", systemImage: page.isDone ? TaskSymbol.open : TaskSymbol.done)
             }
             if page.canSendToDay {
                 ForEach([WhenChoice.today, .tomorrow]) { choice in
