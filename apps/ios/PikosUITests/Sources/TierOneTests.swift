@@ -745,6 +745,23 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertFalse(app.staticTexts["Trip notes"].exists, "which the list no longer shows")
     }
 
+    // qa: IOS-121
+    func testPullingTheListDownShowsWhatChangedElsewhere() {
+        quickAdd("Trip notes today")
+        assertRowExists("Trip notes")
+        alterWorkspace(
+            "UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'")
+        let trashed = row(titled: "Trip notes")
+        XCTAssertTrue(trashed.exists, "the list shows it until it's read again")
+
+        let from = trashed.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 400)))
+
+        XCTAssertTrue(waitForDisappearance(of: trashed), "the pull reads the list again")
+        let spinner = app.collectionViews.activityIndicators.firstMatch
+        XCTAssertTrue(waitForDisappearance(of: spinner), "and the pull ends")
+    }
+
     private func openPageAlteredElsewhere(_ title: String, typed line: String, _ sql: String) {
         quickAdd(line)
         allowNotificationsIfAsked()

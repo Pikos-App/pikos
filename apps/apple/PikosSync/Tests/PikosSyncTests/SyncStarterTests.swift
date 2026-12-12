@@ -89,7 +89,7 @@ final class SyncStarterTests: XCTestCase {
         XCTAssertEqual(fetches, 0)
     }
 
-    func testAFetchWhileAStartIsUnderwayDoesNotStartASecond() async {
+    func testAFetchWhileAStartIsUnderwayWaitsForItAndDoesNotStartASecond() async {
         let cloud = FakeCloud()
         let engine = FakeEngine()
         await cloud.comeOnline()
@@ -98,10 +98,16 @@ final class SyncStarterTests: XCTestCase {
 
         let starting = Task { await sync.fetchNow() }
         while !(await cloud.isHolding) { await Task.yield() }
-        await sync.fetchNow()
+        let second = Task {
+            await sync.fetchNow()
+            return await engine.fetches
+        }
+        for _ in 0..<1_000 { await Task.yield() }
         await cloud.release()
         await starting.value
 
+        let fetchesWhenSecondEnded = await second.value
+        XCTAssertEqual(fetchesWhenSecondEnded, 1)
         let attempts = await cloud.attempts
         XCTAssertEqual(attempts, 1)
     }

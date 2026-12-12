@@ -165,18 +165,32 @@ public final class CalendarSyncStore {
     }
 
     /// When the last automatic pass ran, so an app switch doesn't sync every time.
-    public private(set) var lastAutomaticSyncAt: Date?
+    private var lastAutomaticSyncAt: Date?
 
-    /// How long before a foreground return syncs. Longer than the desktop's poll because each
-    /// costs a network round trip on battery.
+    private var staleSync: Task<Void, Never>?
+
+    /// How long before a foreground return or a pull on the list syncs. Longer than the
+    /// desktop's poll because each costs a network round trip on battery.
     public static let staleAfter: TimeInterval = 15 * 60
 
-    /// Sync on return to the foreground, if it has been a while.
-    public func syncIfStale() async {
-        if let last = lastAutomaticSyncAt, Date().timeIntervalSince(last) < Self.staleAfter {
-            return
+    /// Sync if it has been a while, waiting for a pass already under way rather than starting
+    /// another. Returns whether one ran, so the caller knows to re-read its pages.
+    public func syncIfStale() async -> Bool {
+        if let staleSync {
+            await staleSync.value
+            return true
         }
-        await syncAll(quiet: true)
+
+        if let last = lastAutomaticSyncAt, Date().timeIntervalSince(last) < Self.staleAfter {
+            return false
+        }
+
+        let pass = Task { await syncAll(quiet: true) }
+        staleSync = pass
+        await pass.value
+        staleSync = nil
+
+        return true
     }
 
     /// `connect` has no account id yet, so it borrows a sentinel to drive the

@@ -158,9 +158,7 @@ struct PikosApp: App {
                 await reminders.sync()
                 // The launch's own `.active` arrives while the workspace is still opening, so
                 // the foreground sync skips it; this is that sync for a cold launch.
-                let before = sync.lastAutomaticSyncAt
-                await sync.syncIfStale()
-                if sync.lastAutomaticSyncAt != before {
+                if await sync.syncIfStale() {
                     await store.refresh()
                 }
             }
@@ -320,9 +318,7 @@ struct RootView: View {
                 Task {
                     await store.refresh()
                     await store.fileSharedItems()
-                    let before = calendars.lastAutomaticSyncAt
-                    await calendars.syncIfStale()
-                    if calendars.lastAutomaticSyncAt != before {
+                    if await calendars.syncIfStale() {
                         await store.refresh()
                     }
                 }

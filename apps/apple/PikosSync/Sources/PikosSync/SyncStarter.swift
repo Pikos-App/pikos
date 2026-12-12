@@ -20,7 +20,7 @@ public actor SyncStarter<Engine: StartedSync> {
     private let attempt: Attempt
     private let failed: @Sendable (Error) async -> Void
     private var engine: Engine?
-    private var isAttempting = false
+    private var starting: Task<Void, Never>?
     private var isStopped = false
 
     public init(attempt: @escaping Attempt, failed: @escaping @Sendable (Error) async -> Void) {
@@ -29,17 +29,27 @@ public actor SyncStarter<Engine: StartedSync> {
     }
 
     /// Fetches, first starting sync if it isn't running yet. An app calls it when sync is turned
-    /// on and wherever it would fetch.
+    /// on and wherever it would fetch. A call made during a start returns once that start has fetched.
     public func fetchNow() async {
         if let engine {
             await engine.fetchNow()
             return
         }
 
-        guard !isAttempting, !isStopped else { return }
+        if let starting {
+            await starting.value
+            return
+        }
 
-        isAttempting = true
-        defer { isAttempting = false }
+        guard !isStopped else { return }
+
+        let start = Task { await startAndFetch() }
+        starting = start
+        await start.value
+        starting = nil
+    }
+
+    private func startAndFetch() async {
         do {
             guard let started = try await attempt() else { return }
 

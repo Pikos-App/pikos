@@ -11,6 +11,7 @@ struct PageListScreen: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(PageDragSession.self) private var drag
     @Environment(DeviceSync.self) private var deviceSync
+    @Environment(CalendarSyncStore.self) private var calendars
 
     @State private var actions = PageActionState()
     @State private var isMovingOverdue = false
@@ -253,10 +254,21 @@ struct PageListScreen: View {
         // On a re-read after a write, not on more rows arriving: comparing every row and animating
         // a window's insert is what made a long list hitch as it grew.
         .animation(reduceMotion ? nil : .pkQuick, value: store.dataVersion)
-        .refreshable { await store.refresh() }
+        .refreshable { await fetchEverything() }
         .onChange(of: sortMode, initial: true) { _, mode in store.listSort = mode }
     }
 
+    /// In a task of its own: SwiftUI cancels a pull's task when the list redraws, which a fetch
+    /// bringing pages in makes it do, and a cancelled fetch reports that sync failed.
+    private func fetchEverything() async {
+        let fetch = Task {
+            async let devices: Void = deviceSync.fetchNow()
+            async let calendarEvents = calendars.syncIfStale()
+            _ = await (devices, calendarEvents)
+            await store.refresh()
+        }
+        await fetch.value
+    }
 
     private func row(_ page: PageSummary) -> some View {
         let done = page.status == "done"
