@@ -46,6 +46,7 @@ struct QuickAddSheet: View {
     @State private var assetsURL: URL?
     @State private var selection = EditorSelection()
     @State private var isKeyboardVisible = false
+    @State private var contentHeight: CGFloat = 0
     @State private var isLineFocused = false
     @FocusState private var isSubtitleFocused: Bool
     @State private var isPickingPhoto = false
@@ -200,6 +201,7 @@ struct QuickAddSheet: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         .background(.surfaceElevated)
         .animation(reduceMotion ? nil : .pkQuick, value: parsed?.hasAnything)
         .animation(reduceMotion ? nil : .pkQuick, value: isPickingDate)
@@ -327,8 +329,9 @@ struct QuickAddSheet: View {
 
     private var chipFooter: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Only before the first word: once there is a sentence, its lines need the room more.
-            if line.isEmpty {
+            // Only before the first word: once there is a sentence, its lines need the room more. At
+            // accessibility sizes the sheet has no room for more than its first few words.
+            if line.isEmpty && !typeSize.isAccessibilitySize {
                 Text("Type a date, !priority, #tag or ~folder, or set them with the buttons below.")
                     .font(.pkUISm)
                     .foregroundStyle(.textTertiary)
@@ -403,12 +406,26 @@ struct QuickAddSheet: View {
 
     @State private var isPickingDate = false
 
+    /// Past this the chips scroll: five of them at the largest text would push the title under the
+    /// sheet's buttons and the last chip under the keyboard.
+    private static let chipsShareAtLargeText = 0.45
+
+    /// A sideways scroll nobody can see the end of hides the folder chip, so large text wraps.
+    private var wrappedChips: some View {
+        FlowLayout(spacing: 8, lineSpacing: 8) { chips }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     @ViewBuilder
     private var chipRow: some View {
         if typeSize.isAccessibilitySize {
-            // A sideways scroll nobody can see the end of hides the folder chip; wrapped, all three show.
-            FlowLayout(spacing: 8, lineSpacing: 8) { chips }
-                .padding(.horizontal, 20)
+            ViewThatFits(in: .vertical) {
+                wrappedChips
+                ScrollView { wrappedChips }
+            }
+            .frame(maxHeight: contentHeight * Self.chipsShareAtLargeText)
+            .fixedSize(horizontal: false, vertical: true)
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) { chips }
@@ -1038,9 +1055,8 @@ private struct ControlChip: View {
         .font(.pkUI)
         .foregroundStyle(tint ?? .textSecondary)
         .padding(.horizontal, 12)
-        .frame(height: 34)
+        .frame(minHeight: 34)
         .background(Capsule().fill(tint == nil && dot == nil ? Color.clear : Color.surfaceHover))
         .overlay(Capsule().strokeBorder(.borderSecondary, lineWidth: 1))
-        .fixedSize()
     }
 }

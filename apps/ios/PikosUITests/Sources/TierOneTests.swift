@@ -210,6 +210,38 @@ final class TierOneTests: PikosUITestCase {
         assertRowExists("Trip notes", "the pull reads the list again")
     }
 
+    // qa: IOS-159
+    func testAtTheLargestTextQuickAddsChipsStayOnScreenAroundTheirText() {
+        let folder = "Home garden and greenhouse"
+        addFolder(folder)
+        wait(until: { self.app.buttons["Switch view"].firstMatch.value as? String == folder })
+        relaunchAtTheLargestText()
+        showView(folder)
+
+        app.buttons["New page"].firstMatch.tap()
+        let chips = ["Folder: \(folder)", "When: No date", "Priority: No priority", "Tags: No tags"]
+            .map { app.buttons[$0].firstMatch }
+        XCTAssertTrue(chips[0].waitForExistence(timeout: Self.timeout))
+        let screen = app.windows.firstMatch.frame
+        let lineHeight = UIFont.preferredFont(
+            forTextStyle: .subheadline,
+            compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        ).lineHeight
+        for chip in chips {
+            XCTAssertGreaterThanOrEqual(chip.frame.minX, screen.minX, chip.label)
+            XCTAssertLessThanOrEqual(chip.frame.maxX, screen.maxX, chip.label)
+            XCTAssertGreaterThanOrEqual(chip.frame.height, lineHeight.rounded(.down), chip.label)
+        }
+        XCTAssertGreaterThanOrEqual(
+            textInput("What needs doing?").frame.maxY, app.buttons["Cancel"].firstMatch.frame.maxY + lineHeight * 0.8,
+            "the title's line is clear of the sheet's buttons")
+
+        chips[0].swipeUp()
+        let tags = chips[3]
+        wait(until: { tags.frame.maxY <= self.app.keyboards.firstMatch.frame.minY })
+        XCTAssertTrue(tags.isHittable, "the last chip scrolls clear of the keyboard")
+    }
+
     private func pullDown(on element: XCUIElement) {
         let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 400)))
