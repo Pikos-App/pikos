@@ -112,6 +112,8 @@ struct TaskCheckboxMark: View {
     var stroke: Color = .borderPrimary
     var size: CGFloat = 20
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
             .strokeBorder(isDone ? Color.clear : stroke, lineWidth: 1.5)
@@ -124,7 +126,8 @@ struct TaskCheckboxMark: View {
                     Image(systemName: "checkmark")
                         .font(.system(size: size * 0.55, weight: .bold))
                         .foregroundStyle(.white)
-                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        .transition(
+                            reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
                 }
             }
             .frame(width: size, height: size)

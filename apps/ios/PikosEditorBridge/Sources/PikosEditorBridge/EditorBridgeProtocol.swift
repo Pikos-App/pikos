@@ -76,6 +76,18 @@ public enum EditorBridge {
         }
     }
 
+    /// Whether the cursor the editor draws itself, beside a block with no text to
+    /// sit in, blinks. The host sends false for the system's non-blinking cursor
+    /// setting, which no media query carries. WebKit applies the setting to the
+    /// ordinary caret.
+    public struct OutgoingSetCursorBlinksPayload: Codable, Equatable {
+        public let blinks: Bool
+
+        public init(blinks: Bool) {
+            self.blinks = blinks
+        }
+    }
+
     /// Make the document read-only or editable. The host sends false for a page
     /// written by a newer schema than it can save, so the surface refuses input
     /// instead of accepting keystrokes it will never persist.
@@ -144,6 +156,7 @@ public enum EditorBridge {
         case insertImage(OutgoingInsertImagePayload)
         case load(OutgoingLoadPayload)
         case reload(OutgoingReloadPayload)
+        case setCursorBlinks(OutgoingSetCursorBlinksPayload)
         case setEditable(OutgoingSetEditablePayload)
         case setLink(OutgoingSetLinkPayload)
         case setTheme(OutgoingSetThemePayload)
@@ -158,6 +171,7 @@ public enum EditorBridge {
             case .insertImage: return "insertImage"
             case .load: return "load"
             case .reload: return "reload"
+            case .setCursorBlinks: return "setCursorBlinks"
             case .setEditable: return "setEditable"
             case .setLink: return "setLink"
             case .setTheme: return "setTheme"
@@ -181,6 +195,7 @@ public enum EditorBridge {
             case .insertImage(let p): payloadData = try encoder.encode(p)
             case .load(let p): payloadData = try encoder.encode(p)
             case .reload(let p): payloadData = try encoder.encode(p)
+            case .setCursorBlinks(let p): payloadData = try encoder.encode(p)
             case .setEditable(let p): payloadData = try encoder.encode(p)
             case .setLink(let p): payloadData = try encoder.encode(p)
             case .setTheme(let p): payloadData = try encoder.encode(p)

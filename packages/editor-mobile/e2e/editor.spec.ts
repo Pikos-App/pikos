@@ -595,6 +595,30 @@ test.describe("host commands", () => {
     expect(accent).toBe("#00ff00");
   });
 
+  test("the cursor beside a block with no text stops blinking when the host asks", async ({
+    page,
+  }) => {
+    await sendToEditor(page, "load", {
+      doc: JSON.stringify({ content: [{ type: "horizontalRule" }], type: "doc" }),
+      pageId: "p1",
+    });
+    await page.locator(".ProseMirror").focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator(".ProseMirror-gapcursor")).toHaveCSS("display", "block");
+
+    const blink = () =>
+      page
+        .locator(".ProseMirror-gapcursor")
+        .evaluate((cursor) => getComputedStyle(cursor, "::after").animationName);
+    expect(await blink()).toBe("ProseMirror-cursor-blink");
+
+    await sendToEditor(page, "setCursorBlinks", { blinks: false });
+    expect(await blink()).toBe("none");
+
+    await sendToEditor(page, "setCursorBlinks", { blinks: true });
+    expect(await blink()).toBe("ProseMirror-cursor-blink");
+  });
+
   test("inserts an image by its asset path", async ({ page }) => {
     await sendToEditor(page, "load", { doc: docWithText("Before"), pageId: "p1" });
     await page.locator(".ProseMirror").click();

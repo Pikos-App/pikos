@@ -256,6 +256,11 @@ function handleHostMessage({ editor, flushChange, hasUnsentChange }: Mounted, ra
       applyTheme(scheme, accent);
       return;
     }
+    case "setCursorBlinks": {
+      const { blinks } = parsed.payload as { blinks: boolean };
+      document.documentElement.dataset["cursorBlinks"] = String(blinks);
+      return;
+    }
     case "setEditable": {
       const { editable } = parsed.payload as { editable: boolean };
       // Blur too: a read-only surface that kept the keyboard would show one for a page that

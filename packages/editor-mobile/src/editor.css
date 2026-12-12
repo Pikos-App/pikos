@@ -72,6 +72,10 @@ body {
   caret-color: var(--pikos-accent);
 }
 
+:root[data-cursor-blinks="false"] .ProseMirror-gapcursor::after {
+  animation: none;
+}
+
 .ProseMirror p {
   margin: 0 0 0.35em;
   white-space: pre-wrap;

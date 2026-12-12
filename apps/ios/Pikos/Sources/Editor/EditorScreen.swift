@@ -19,6 +19,7 @@ struct EditorScreen: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var page: Page?
     @State private var loadFailed = false
@@ -109,7 +110,7 @@ struct EditorScreen: View {
                     // Otherwise the webview squeezes it, and at large text its lines overlap.
                     .fixedSize(horizontal: false, vertical: true)
                     .disabled(isTrashed)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(chromeTransition(from: .top))
             }
 
             EditorWebView(
@@ -171,15 +172,15 @@ struct EditorScreen: View {
                 .overlay(alignment: .top) {
                     Rectangle().fill(.borderSecondary).frame(height: 1)
                 }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(chromeTransition(from: .bottom))
             }
         }
         .background(.surfacePrimary)
         .linkPrompt(isPresented: $isEditingLink, selection: selection, controller: controller)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
-        .animation(.snappy, value: isDocumentFocused)
-        .animation(.snappy, value: isHeaderHidden)
-        .animation(.snappy, value: isTrashed)
+        .animation(reduceMotion ? nil : .snappy, value: isDocumentFocused)
+        .animation(reduceMotion ? nil : .snappy, value: isHeaderHidden)
+        .animation(reduceMotion ? nil : .snappy, value: isTrashed)
         // The system picker runs out of process, so no photo-library permission is asked for.
         .photosPicker(isPresented: $isPickingPhoto, selection: $pickedPhoto, matching: .images)
         .onChange(of: pickedPhoto) { _, item in
@@ -248,6 +249,18 @@ struct EditorScreen: View {
             }
         }
         .modifier(FocusTimer(pageId: page.id, title: page.title, startedAt: $focusStartedAt))
+    }
+
+    /// How the header and the formatting bar come and go. With Reduce Motion on, the fade carries its
+    /// own animation because the layout around it jumps, and nothing fades out, since the document
+    /// has already taken the space and the two would overlap.
+    private func chromeTransition(from edge: Edge) -> AnyTransition {
+        if reduceMotion {
+            return .asymmetric(
+                insertion: .opacity.animation(.easeInOut(duration: 0.15)), removal: .identity)
+        }
+
+        return .move(edge: edge).combined(with: .opacity)
     }
 
     private var isDocumentFocused: Bool {

@@ -2,6 +2,7 @@
 // where UIKit does, and without the guard `swift test` could not build this package for the host.
 #if canImport(UIKit)
 
+import Accessibility
 import SwiftUI
 import WebKit
 import os
@@ -201,6 +202,27 @@ public struct EditorWebView: UIViewRepresentable {
         init(_ parent: EditorWebView) {
             self.parent = parent
             self.controller = parent.controller
+            super.init()
+
+            if #available(iOS 18.0, *) {
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(cursorBlinkSettingChanged),
+                    name: AccessibilitySettings.prefersNonBlinkingTextInsertionIndicatorDidChangeNotification,
+                    object: nil)
+            }
+        }
+
+        @objc private func cursorBlinkSettingChanged() {
+            Task { @MainActor in
+                guard isReady, let webView else { return }
+                sendCursorBlinks(on: webView)
+            }
+        }
+
+        private func sendCursorBlinks(on webView: WKWebView) {
+            guard #available(iOS 18.0, *) else { return }
+            let blinks = !AccessibilitySettings.prefersNonBlinkingTextInsertionIndicator
+            send(.setCursorBlinks(.init(blinks: blinks)), on: webView)
         }
 
         /// `EditorMessageSink`. The controller has no webview of its own, so
@@ -288,6 +310,7 @@ public struct EditorWebView: UIViewRepresentable {
                     send(
                         .setTheme(.init(accent: parent.accentColor, scheme: appliedTheme ?? "light")),
                         on: webView)
+                    sendCursorBlinks(on: webView)
                     // Sent before the document can take a keystroke, so a locked page is never editable
                     // between ready and the first update pass.
                     if !parent.isEditable {
