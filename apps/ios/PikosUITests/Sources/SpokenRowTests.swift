@@ -47,4 +47,25 @@ final class SpokenRowTests: PikosUITestCase {
         XCTAssertTrue(app.staticTexts["1 selected"].waitForExistence(timeout: 5))
         XCTAssertTrue(row.isSelected)
     }
+
+    // qa: IOS-162
+    func testASectionsTitleAndCountAreOneElementBesideAPlainMoveToToday() {
+        for title in ["Pay rent", "Book the car in"] {
+            quickAdd("\(title) today")
+            XCTAssertTrue(app.buttons["\(title), Today"].waitForExistence(timeout: Self.timeout))
+        }
+        alterWorkspace(
+            """
+            UPDATE page_schedules SET scheduled_start = '2020-01-01'
+                WHERE page_id IN (SELECT id FROM pages WHERE title IN ('Pay rent', 'Book the car in'));
+            UPDATE pages SET scheduled_start = '2020-01-01' WHERE title IN ('Pay rent', 'Book the car in')
+            """)
+        endInBackgroundAndRelaunch()
+
+        let heading = app.descendants(matching: .any).matching(identifier: "Overdue, 2").firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: Self.timeout), "the title and its count read together")
+        let button = app.buttons["Move to today"].firstMatch
+        XCTAssertTrue(button.exists)
+        XCTAssertFalse(heading.frame.intersects(button.frame), "with the button apart from it")
+    }
 }

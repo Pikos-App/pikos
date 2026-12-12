@@ -355,12 +355,17 @@ struct PageListScreen: View {
     private func sectionHeader(_ title: String, section: WorkspaceStore.Section) -> some View {
         let isOverdue = section.id == "overdue"
         return HStack(spacing: 6) {
-            Text(title)
-                .sectionLabelStyle(isOverdue ? .statusOverdue : .textTertiary)
-            Text("\(section.pages.count)")
-                .font(.pkUISm)
-                .monospacedDigit()
-                .foregroundStyle(.textTertiary)
+            HStack(spacing: 6) {
+                Text(title)
+                    .sectionLabelStyle(isOverdue ? .statusOverdue : .textTertiary)
+                Text("\(section.pages.count)")
+                    .font(.pkUISm)
+                    .monospacedDigit()
+                    .foregroundStyle(.textTertiary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "\(title), \(section.pages.count)"))
+            .accessibilityAddTraits(.isHeader)
             Spacer()
             if isOverdue && !isSelecting {
                 if isMovingOverdue {
@@ -389,7 +394,6 @@ struct PageListScreen: View {
         .listRowBackground(Color.surfacePrimary)
         .listRowSeparator(.hidden)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityAddTraits(.isHeader)
     }
 
     private static func swipeDay(for scheduledStart: String?) -> WhenChoice {
