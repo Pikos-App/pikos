@@ -63,6 +63,22 @@ final class SpokenCalendarTests: PikosUITestCase {
         XCTAssertTrue(done.firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
+    // qa: IOS-168
+    func testPagingTheCalendarSaysWhichDaysNowShow() {
+        openCalendar(span: "Three days")
+        let day = { (offset: Int) in Calendar.current.date(byAdding: .day, value: offset, to: Date())! }
+        let range = { (first: Date, last: Date) in
+            let start = first.formatted(.dateTime.month(.abbreviated).day())
+            let sameMonth = Calendar.current.isDate(first, equalTo: last, toGranularity: .month)
+            return "\(start) to " + last.formatted(sameMonth ? .dateTime.day() : .dateTime.month(.abbreviated).day())
+        }
+
+        app.buttons["Next"].firstMatch.tap()
+        wait(until: { self.spokenFeedback() == [range(day(3), day(5))] })
+        app.buttons["Today"].firstMatch.tap()
+        wait(until: { self.spokenFeedback().last == range(day(0), day(2)) })
+    }
+
     private func openCalendar(span: String) {
         app.buttons["Calendar"].firstMatch.tap()
         XCTAssertTrue(app.otherElements["Week"].waitForExistence(timeout: Self.timeout))

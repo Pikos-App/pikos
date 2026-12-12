@@ -81,6 +81,15 @@ struct CalendarScreen: View {
         // moves on the rotor.
         .accessibilityAction(named: "Next \(effectiveSpan.label.lowercased())") { step(by: 1) }
         .accessibilityAction(named: "Previous \(effectiveSpan.label.lowercased())") { step(by: -1) }
+        // Contained, or a swipe that starts on a block stops at the grid's own scroll view.
+        .accessibilityElement(children: .contain)
+        .accessibilityScrollAction { edge in
+            switch edge {
+            case .leading: step(by: 1)
+            case .trailing: step(by: -1)
+            default: break
+            }
+        }
         // A horizontal swipe pages the range; a vertical one still scrolls the hours, because
         // the grid's scroll view fails a mostly sideways pan and this one ignores a mostly
         // vertical one.
@@ -233,12 +242,22 @@ struct CalendarScreen: View {
     private func step(by spans: Int) {
         steppedForward = spans > 0
         anchor = effectiveSpan.step(anchor, by: spans, calendar: calendar)
+        announceRange()
     }
 
     private func goToToday() {
         steppedForward = Date() > anchor
         anchor = Date()
         route.calendarTopHour = nil
+        announceRange()
+    }
+
+    /// High priority, or VoiceOver drops it to say the button just pressed.
+    private func announceRange() {
+        var spoken = AttributedString(spokenRange)
+        FeedbackRecord.note(spokenRange, in: .spoken)
+        spoken.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(spoken).post()
     }
 
     private var weekBars: [String: [Color]] {
@@ -338,6 +357,17 @@ struct CalendarScreen: View {
         }
     }
 
+    /// The title in words: no abbreviated weekday, and no dash to be read as one.
+    private var spokenRange: String {
+        guard let first = days.first, let last = days.last else { return title }
+
+        switch effectiveSpan {
+        case .day: return first.formatted(.dateTime.weekday(.wide).month(.wide).day())
+        case .month: return anchor.formatted(.dateTime.month(.wide).year())
+        case .threeDays, .week: return String(localized: "\(Self.monthDay(first)) to \(endLabel(from: first, to: last))")
+        }
+    }
+
     private var title: String {
         guard let first = days.first, let last = days.last else { return String(localized: "Calendar") }
         if effectiveSpan == .day {
@@ -346,13 +376,17 @@ struct CalendarScreen: View {
         if effectiveSpan == .month {
             return anchor.formatted(.dateTime.month(.wide))
         }
+        return "\(Self.monthDay(first)) – \(endLabel(from: first, to: last))"
+    }
+
+    private static func monthDay(_ date: Date) -> String {
+        date.formatted(.dateTime.month(.abbreviated).day())
+    }
+
+    /// The range's last day, without its month where the first day has said it.
+    private func endLabel(from first: Date, to last: Date) -> String {
         let sameMonth = calendar.isDate(first, equalTo: last, toGranularity: .month)
-        let start = first.formatted(.dateTime.month(.abbreviated).day())
-        let end =
-            sameMonth
-            ? last.formatted(.dateTime.day())
-            : last.formatted(.dateTime.month(.abbreviated).day())
-        return "\(start) – \(end)"
+        return sameMonth ? last.formatted(.dateTime.day()) : Self.monthDay(last)
     }
 
     private var subline: String {
