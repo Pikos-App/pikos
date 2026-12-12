@@ -157,7 +157,9 @@ struct CalendarScreen: View {
                 .shadow(color: .black.opacity(0.14), radius: 24, y: 10)
                 .padding(.horizontal, 10)
                 .padding(.top, 6)
+                .accessibilityElement(children: .contain)
                 .accessibilityAddTraits(.isModal)
+                .accessibilityAction(.escape) { isJumping = false }
             }
         }
         .transition(.opacity)
