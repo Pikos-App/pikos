@@ -15,6 +15,13 @@ describe("parseDeepLink", () => {
     expect(parseDeepLink("pikos://page/not-a-uuid")).toBeNull();
   });
 
+  it("parses a folder with a valid UUID, and nothing else", () => {
+    expect(parseDeepLink(`pikos://folder/${UUID}`)).toEqual({ folderId: UUID, type: "folder" });
+    expect(parseDeepLink(`pikos://folder/${UUID}/extra`)).toBeNull();
+    expect(parseDeepLink("pikos://folder/not-a-uuid")).toBeNull();
+    expect(parseDeepLink("pikos://folder")).toBeNull();
+  });
+
   it("reads the staging build's scheme the same way", () => {
     expect(parseDeepLink("pikos-staging://today")).toEqual({ type: "view", viewId: "today" });
     expect(parseDeepLink(`pikos-staging://page/${UUID}`)).toEqual({ pageId: UUID, type: "page" });
