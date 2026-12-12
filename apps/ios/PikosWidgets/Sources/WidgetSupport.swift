@@ -169,21 +169,28 @@ struct WidgetPageRow: View {
 
     private func titleText(isList: Bool) -> some View {
         let isDone = page.status == "done"
-        return Text(displayTitle(page))
-            .font(isList ? .subheadline : .caption)
-            .strikethrough(isDone, color: WidgetInk.secondary)
-            .foregroundStyle(isDone ? WidgetInk.secondary : WidgetInk.primary)
-            .lineLimit(lineLimit)
-            // A link centres a wrapped label; a row's second line starts under its first.
-            .multilineTextAlignment(.leading)
+        return HStack(alignment: .firstTextBaseline, spacing: 3) {
+            PriorityWithoutColor(
+                stored: page.priority, isDone: isDone, color: ringColor(priority: page.priority))
+            Text(displayTitle(page))
+                .strikethrough(isDone, color: WidgetInk.secondary)
+                .foregroundStyle(isDone ? WidgetInk.secondary : WidgetInk.primary)
+                .lineLimit(lineLimit)
+                // A link centres a wrapped label; a row's second line starts under its first.
+                .multilineTextAlignment(.leading)
+        }
+        .font(isList ? .subheadline : .caption)
     }
 
     private func detailText(_ detail: String, isList: Bool) -> some View {
-        Text(detail)
-            .font((isList ? Font.footnote : .caption2).monospacedDigit())
-            .foregroundStyle(WidgetInk.date(detailTone))
-            .lineLimit(1)
-            .fixedSize()
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            LateWithoutColor(tone: detailTone)
+            Text(detail)
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .font((isList ? Font.footnote : .caption2).monospacedDigit())
+        .foregroundStyle(WidgetInk.date(detailTone))
     }
 }
 

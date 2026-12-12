@@ -322,11 +322,14 @@ private struct ResultRow: View {
             } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(highlighted(displayTitle, terms: titleTerms, font: .pkBodyMedium))
-                            .font(.pkBody)
-                            .foregroundStyle(page.isDone ? Color.textTertiary : Color.textPrimary)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            PriorityWithoutColor(page.priority, isDone: page.isDone)
+                            Text(highlighted(displayTitle, terms: titleTerms, font: .pkBodyMedium))
+                                .foregroundStyle(page.isDone ? Color.textTertiary : Color.textPrimary)
+                                .lineLimit(1)
+                        }
+                        .font(.pkBody)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         if let scheduledStart = page.scheduledStart {
                             ScheduleLabel(
                                 iso: scheduledStart, end: page.scheduledEnd,

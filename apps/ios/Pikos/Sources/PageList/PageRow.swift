@@ -38,6 +38,12 @@ struct CompletionToggle: View {
     }
 }
 
+extension PriorityWithoutColor {
+    init(_ stored: Int64, isDone: Bool) {
+        self.init(stored: stored, isDone: isDone, color: PagePriority(stored: stored)?.textColor ?? .textPrimary)
+    }
+}
+
 /// Select mode's circle, drawn in the checkbox's slot at a fixed size. The system's edit-mode circle
 /// grew with the text size in a gutter of its own, so it drifted off the checkbox and pushed the
 /// title along. Hidden from VoiceOver: the row carries the selected state, and a reorder handle is
@@ -80,10 +86,13 @@ struct PageRow: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         VStack(alignment: .leading, spacing: 3) {
             titleLine {
-                Text(page.title.isEmpty ? String(localized: "Untitled") : page.title)
-                    .font(.pkBodyMedium)
-                    .foregroundStyle(isDone ? Color.textTertiary : Color.textPrimary)
-                    .lineLimit(2)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    PriorityWithoutColor(page.priority, isDone: isDone)
+                    Text(page.title.isEmpty ? String(localized: "Untitled") : page.title)
+                        .foregroundStyle(isDone ? Color.textTertiary : Color.textPrimary)
+                        .lineLimit(2)
+                }
+                .font(.pkBodyMedium)
                 if !stacksDate {
                     Spacer(minLength: 4)
                 }
@@ -189,13 +198,16 @@ struct ScheduleLabel: View {
     }
 
     var body: some View {
-        Text(formatted)
-            .font(.pkUISm)
-            .monospacedDigit()
-            .foregroundStyle(color)
-            .lineLimit(1)
-            .fixedSize()
-            .accessibilityLabel(spokenLabel)
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            LateWithoutColor(tone: tone)
+            Text(formatted)
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityLabel(spokenLabel)
+        }
+        .font(.pkUISm)
+        .foregroundStyle(color)
     }
 
     var spokenLabel: String {

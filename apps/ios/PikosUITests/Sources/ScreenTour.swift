@@ -15,7 +15,7 @@ final class ScreenTour: PikosUITestCase {
     private static let demoKeys = [
         "PIKOS_DEMO_SCOPE", "PIKOS_DEMO_PANE", "PIKOS_DEMO_SPAN", "PIKOS_DEMO_SWITCHER",
         "PIKOS_DEMO_QUICKADD", "PIKOS_DEMO_SEARCH", "PIKOS_DEMO_SETTINGS", "PIKOS_DEMO_OPEN",
-        "PIKOS_DEMO_DRAG", "PIKOS_DEMO_TIPS", "PIKOS_DEMO_ERROR",
+        "PIKOS_DEMO_DRAG", "PIKOS_DEMO_TIPS", "PIKOS_DEMO_ERROR", "PIKOS_WITHOUT_COLOR",
     ]
 
     private var missed: [String] = []
@@ -150,6 +150,9 @@ final class ScreenTour: PikosUITestCase {
             settle(1)
             shot(section, 26, "Notice with Undo")
         }
+
+        relaunch(["PIKOS_WITHOUT_COLOR": "1"])
+        shot(section, 27, "Today, with Differentiate Without Colour on")
     }
 
     // MARK: - Capture
@@ -449,6 +452,8 @@ final class ScreenTour: PikosUITestCase {
         }
         relaunch(arguments: ["-PikosWidgetGallery", "lock"])
         shot(section, 21, "Gallery: lock screen")
+        relaunch(["PIKOS_WITHOUT_COLOR": "1"], arguments: ["-PikosWidgetGallery", "list"])
+        shot(section, 22, "Gallery: list, with Differentiate Without Colour on")
     }
 
     // MARK: - Empty and error states
