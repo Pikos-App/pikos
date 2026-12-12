@@ -22,15 +22,8 @@ final class SwipeColorTests: PikosUITestCase {
     /// Judged on the button's average colour, which its white glyph lightens but doesn't turn.
     private func assertIsRed(_ button: XCUIElement, file: StaticString = #filePath, line: UInt = #line) throws {
         XCTAssertTrue(button.waitForExistence(timeout: 5), "the swipe offers it", file: file, line: line)
-        let image = try XCTUnwrap(button.screenshot().image.cgImage)
-        var pixel = [UInt8](repeating: 0, count: 4)
-        let context = try XCTUnwrap(
-            CGContext(
-                data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.interpolationQuality = .high
-        context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let color = try averageColor(of: button)
 
-        XCTAssertGreaterThan(Int(pixel[0]), Int(pixel[1]) + 60, "\(button.label) is \(pixel)", file: file, line: line)
+        XCTAssertGreaterThan(color.red, color.green + 60, "\(button.label) is \(color)", file: file, line: line)
     }
 }

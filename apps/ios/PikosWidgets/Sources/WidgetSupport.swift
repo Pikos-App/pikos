@@ -80,12 +80,12 @@ enum WidgetInk {
     }
 }
 
-/// The stroke the app's `CompletionToggle` gives the checkbox: red for urgent, amber for high, and
-/// neutral otherwise. Spelled here rather than shared: the app's `PagePriority` lives in the app
+/// The stroke the app's `CompletionToggle` gives the checkbox: violet for urgent, amber for high,
+/// and neutral otherwise. Spelled here rather than shared: the app's `PagePriority` lives in the app
 /// target, and two colours are cheaper than a third package target.
 func ringColor(priority: Int64) -> Color {
     switch priority {
-    case 1: return Color(PikosToken.statusOverdue)
+    case 1: return Color(PikosToken.priorityUrgent)
     case 2: return Color(PikosToken.statusDueSoon)
     default: return WidgetInk.secondary
     }

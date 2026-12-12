@@ -265,4 +265,18 @@ class PikosUITestCase: XCTestCase {
         let view = app.textViews[label].firstMatch
         return view.waitForExistence(timeout: 2) ? view : app.textFields[label].firstMatch
     }
+
+    /// An element's pixels averaged into one colour, each channel 0 to 255.
+    func averageColor(of element: XCUIElement) throws -> (red: Int, green: Int, blue: Int) {
+        let image = try XCTUnwrap(element.screenshot().image.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(
+            CGContext(
+                data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+
+        return (Int(pixel[0]), Int(pixel[1]), Int(pixel[2]))
+    }
 }
