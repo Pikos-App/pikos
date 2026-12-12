@@ -21,6 +21,8 @@ DESTINATION_IN_CONTAINER="Library/Caches/pikos.sqlite"
 step() { printf '\033[1m▶ %s\033[0m\n' "$1"; }
 fail() { printf '\033[31merror:\033[0m %s\n' "$1" >&2; exit 1; }
 
+. "$ROOT/scripts/lib/ios-build-inputs.sh"
+
 SIM=""
 if [ "${1:-}" = "--sim" ]; then
   SIM="${2:-}"
@@ -72,6 +74,8 @@ TEAM="${PIKOS_TEAM_ID:-$(security find-certificate -c "Apple Development" -p 2>/
   openssl x509 -noout -subject -nameopt multiline 2>/dev/null |
   awk -F' = ' '/organizationalUnitName/ { print $2; exit }')}"
 [ -n "$TEAM" ] || fail "no Apple Development certificate in the keychain; set PIKOS_TEAM_ID"
+
+build_phone_framework
 
 step "building for the phone (team $TEAM)"
 xcodebuild build-for-testing -project "$PROJECT" -scheme Pikos -derivedDataPath "$DERIVED" \

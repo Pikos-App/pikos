@@ -24,6 +24,16 @@ brew install xcodegen                 # once
 cd apps/ios/Pikos && xcodegen generate
 ```
 
+With nothing set, the framework covers the simulator and this Mac, on Apple silicon. To run on a phone
+from Xcode, name the phone's version too, and on an Intel Mac build them all:
+
+```bash
+PIKOS_IOS_TARGETS="aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin" bash scripts/build-ios-framework.sh
+PIKOS_IOS_TARGETS=all bash scripts/build-ios-framework.sh
+```
+
+`pnpm ios:device` asks for the phone's version itself.
+
 Then set `DEVELOPMENT_TEAM` in Xcode (blank in `project.yml` because it is a local setting) and
 enable the **App Groups** capability on every target, with the group `project.yml` names for the
 configuration being built. Each configuration is its own app with its own group.

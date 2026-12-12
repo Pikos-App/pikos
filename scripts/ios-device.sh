@@ -70,10 +70,7 @@ TEAM="$(team_id)"
 DEVICE="$(device_id "${1:-}")"
 [ -n "$DEVICE" ] || fail "no paired iPhone. Connect it by USB once, trust this Mac, and turn on Developer Mode (Settings › Privacy & Security)."
 
-if framework_stale ios-arm64; then
-  step "the Rust changed, or the last build left the phone out: rebuilding the framework"
-  bash "$ROOT/scripts/build-ios-framework.sh"
-fi
+build_phone_framework
 
 if editor_stale; then
   step "the editor changed: rebuilding its bundle"

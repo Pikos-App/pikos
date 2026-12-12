@@ -5,6 +5,11 @@ set -euo pipefail
 # and `xcodebuild -create-xcframework`. The Swift bindings do not, see gen-swift-bindings.sh.
 #
 # Output is gitignored. Run after cloning and whenever the Rust FFI surface changes.
+#
+# Each version is a full release build of the Rust core, so with nothing set it makes only the two
+# an Apple silicon Mac tests with: the simulator's and the Mac's own. PIKOS_IOS_TARGETS names others,
+# separated by spaces, or `all` for every one, which an Intel Mac needs. The framework is replaced
+# whole, so a version left out of this build is gone even if the last one made it.
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PKG="$ROOT/apps/ios/PikosCore"
@@ -40,18 +45,17 @@ ALL_TARGETS=(
   x86_64-apple-darwin        # host tests, Intel
 )
 
-# PIKOS_IOS_TARGETS (space-separated) builds a subset. Each slice is a full release build of the
-# Rust core, so CI builds only the slices it needs. Unset builds every slice.
-if [ -n "${PIKOS_IOS_TARGETS:-}" ]; then
-  read -r -a TARGETS <<<"$PIKOS_IOS_TARGETS"
+REQUESTED="${PIKOS_IOS_TARGETS:-aarch64-apple-ios-sim aarch64-apple-darwin}"
+if [ "$REQUESTED" = all ]; then
+  TARGETS=("${ALL_TARGETS[@]}")
+else
+  read -r -a TARGETS <<<"$REQUESTED"
   for t in "${TARGETS[@]}"; do
     case " ${ALL_TARGETS[*]} " in
       *" $t "*) ;;
-      *) echo "error: PIKOS_IOS_TARGETS names $t, which is not one of: ${ALL_TARGETS[*]}" >&2; exit 1 ;;
+      *) echo "error: PIKOS_IOS_TARGETS names $t, which is not \`all\` or one of: ${ALL_TARGETS[*]}" >&2; exit 1 ;;
     esac
   done
-else
-  TARGETS=("${ALL_TARGETS[@]}")
 fi
 
 built() {

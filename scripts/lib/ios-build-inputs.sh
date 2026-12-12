@@ -1,5 +1,5 @@
 # The build artifacts the iPhone app's Xcode project needs and git doesn't carry. Sourced by
-# ios-device.sh and ios-ui-test.sh, each of which sets ROOT first.
+# ios-device.sh, ios-speed.sh and ios-ui-test.sh, each of which sets ROOT and `step` first.
 
 XCFRAMEWORK="$ROOT/apps/ios/PikosCore/Frameworks/PikosFFI.xcframework"
 EDITOR_HTML="$ROOT/apps/ios/PikosEditorBridge/Sources/PikosEditorBridge/Resources/editor.html"
@@ -15,6 +15,14 @@ stale() {  # <artifact> <sources...>
 framework_stale() {  # <version folder, a glob>
   [ -n "$(find "$XCFRAMEWORK" -maxdepth 1 -name "$1" -print -quit 2>/dev/null)" ] || return 0
   stale "$XCFRAMEWORK/Info.plist" "$ROOT/crates" "$ROOT/Cargo.lock"
+}
+
+# The simulator's and the Mac's versions too, or the next `swift test` here has nothing to link.
+build_phone_framework() {
+  framework_stale ios-arm64 || return 0
+  step "the Rust changed, or the last build left the phone out: rebuilding the framework"
+  PIKOS_IOS_TARGETS="aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin" \
+    bash "$ROOT/scripts/build-ios-framework.sh"
 }
 
 editor_stale() {

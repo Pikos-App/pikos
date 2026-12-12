@@ -25,7 +25,8 @@ commit the result. It runs anywhere Rust does, and CI fails on a stale diff. The
 Swift isn't run through `swift-format`, so the output stays byte-identical across platforms.
 
 The XCFramework the bindings call into is a gitignored build artifact, produced on a Mac by
-`scripts/build-ios-framework.sh`.
+`scripts/build-ios-framework.sh`. With nothing set it covers the simulator and an Apple silicon Mac,
+which is what the tests here link; `PIKOS_IOS_TARGETS` names other versions, or `all`.
 
 `CONTENT_SCHEMA_VERSION` is mirrored here so iOS can check it without linking a database
 engine. A test holds the copy equal to the one in `pikos-db`.
