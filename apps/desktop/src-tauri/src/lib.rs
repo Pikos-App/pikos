@@ -3,6 +3,7 @@ use tauri_plugin_deep_link::DeepLinkExt;
 
 #[cfg(feature = "bench")]
 mod bench;
+mod clock;
 mod db;
 mod deep_link;
 #[cfg(feature = "e2e-bridge")]

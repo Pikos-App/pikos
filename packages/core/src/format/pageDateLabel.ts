@@ -12,7 +12,6 @@ export interface PageDateLabel {
   tooltip: string;
 }
 
-/** Always-minutes format: 2:00p, 2:30p, 10:00a, 12:15p. */
 export function formatCompactTime(date: Date): string {
   return formatClockTime(date.getHours(), date.getMinutes());
 }
@@ -31,14 +30,7 @@ function tooltipFor(iso: string): string {
   const date = parseLocalISO(iso);
   return isAllDayIso(iso)
     ? formatLongDate(date)
-    : date.toLocaleString(undefined, {
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-        month: "long",
-        weekday: "long",
-        year: "numeric",
-      });
+    : `${formatLongDate(date)} at ${formatCompactTime(date)}`;
 }
 
 /** An all-day date is due for the whole of its day, so it counts from that day's start, not from now. */

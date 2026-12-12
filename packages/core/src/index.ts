@@ -145,7 +145,12 @@ export {
 export type { TimeSlot } from "./format/dateTimePicker";
 export { formatElapsed, formatSessionLength, MIN_SESSION_S } from "./format/focusDuration";
 export { formatDateRange } from "./format/formatDateRange";
-export { formatClockTime, formatTime12h, formatTime12hParts } from "./format/formatTime";
+export {
+  formatClockTime,
+  formatGridTime,
+  formatGridTimeParts,
+  setClockIs24Hour,
+} from "./format/formatTime";
 export {
   formatCompactTime,
   formatLongDate,

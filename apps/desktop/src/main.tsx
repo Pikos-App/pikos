@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { loadMockStorage } from "./shared/adapters/mockStorageChunk";
 import { STORAGE_BACKEND } from "./shared/constants/testMode";
+import { followDeviceClock } from "./shared/deviceClock";
 import { followLastUse, openOnTodayAfterAWhile } from "./shared/lastUse";
 import { createLogger, installGlobalErrorHandlers } from "./shared/logger";
 import { keepNativeContextMenuToText } from "./shared/nativeContextMenu";
@@ -35,6 +36,8 @@ async function mount() {
   if (STORAGE_BACKEND === "mock") await loadMockStorage();
   // Stryker disable next-line ConditionalExpression: the e2e lane always runs the bridge backend; only another build takes this branch
   if (STORAGE_BACKEND === "bridge") (await import("@bridge/transport")).installBridgeTransport();
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: the e2e lane always runs the bridge backend; only another build takes this branch
+  if (STORAGE_BACKEND === "tauri") await followDeviceClock();
 
   const root = document.getElementById("root");
   if (!root) throw new Error("#root element not found");

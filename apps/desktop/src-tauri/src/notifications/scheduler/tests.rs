@@ -1041,14 +1041,20 @@ fn lead_time_boundaries() {
 
 #[test]
 fn time_from_iso_valid() {
-    assert_eq!(format_time_from_iso("2026-04-18T09:30:00"), "9:30am");
-    assert_eq!(format_time_from_iso("2026-04-18T14:05:00"), "2:05pm");
+    assert_eq!(format_time_from_iso("2026-04-18T09:30:00", false), "9:30am");
+    assert_eq!(format_time_from_iso("2026-04-18T14:05:00", false), "2:05pm");
+}
+
+#[test]
+fn time_from_iso_on_a_24_hour_device() {
+    assert_eq!(format_time_from_iso("2026-04-18T09:30:00", true), "09:30");
+    assert_eq!(format_time_from_iso("2026-04-18T14:05:00", true), "14:05");
 }
 
 #[test]
 fn time_from_iso_invalid() {
-    assert_eq!(format_time_from_iso("2026-04-18"), ""); // all-day string
-    assert_eq!(format_time_from_iso("garbage"), "");
+    assert_eq!(format_time_from_iso("2026-04-18", false), ""); // all-day string
+    assert_eq!(format_time_from_iso("garbage", false), "");
 }
 
 #[test]
