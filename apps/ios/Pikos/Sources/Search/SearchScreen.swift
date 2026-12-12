@@ -328,7 +328,12 @@ private struct ResultRow: View {
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if let scheduledStart = page.scheduledStart {
-                            ScheduleLabel(iso: scheduledStart, end: page.scheduledEnd, isDone: page.isDone, today: route.today)
+                            ScheduleLabel(
+                                iso: scheduledStart, end: page.scheduledEnd,
+                                tone: .row(
+                                    start: scheduledStart, isDone: page.isDone, isNextDue: false,
+                                    today: DayLabel.today(now: route.today)),
+                                today: route.today)
                         }
                     }
                     if let detail {

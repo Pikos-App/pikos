@@ -59,6 +59,8 @@ struct PageRow: View {
     let page: PageSummary
     /// On in the date views, where rows from every folder sit together; off inside a folder.
     var showsFolder = false
+    /// The list's one amber date, from `RowDateTone.nextDueTodayId`.
+    var isNextDue = false
     /// Makes the date a menu of days to send the page to. Nil in select mode, where a tap selects.
     var dateActions: Binding<PageActionState>? = nil
 
@@ -86,7 +88,9 @@ struct PageRow: View {
                     Spacer(minLength: 4)
                 }
                 if let scheduled = page.scheduledStart {
-                    let label = ScheduleLabel(iso: scheduled, end: page.scheduledEnd, isDone: isDone, today: route.today)
+                    let tone = RowDateTone.row(
+                        start: scheduled, isDone: isDone, isNextDue: isNextDue, today: DayLabel.today(now: route.today))
+                    let label = ScheduleLabel(iso: scheduled, end: page.scheduledEnd, tone: tone, today: route.today)
                     if let dateActions, !page.scheduleLocked {
                         Menu {
                             PageWhenItems(page: PageFacts(page), choices: WhenChoice.allCases, state: dateActions)
@@ -154,13 +158,13 @@ struct PageRow: View {
     }
 }
 
-/// A page's date the way the desktop's row prints it: red once late, amber within three days.
+/// A page's date the way the desktop's row prints it, coloured by its `RowDateTone`.
 ///
 /// The stored value is a local wall clock with no zone, parsed with a fixed format and rendered in
 /// the reader's own. "Today" and "Tomorrow" are words, and a time today is only its time.
 struct ScheduleLabel: View {
     let iso: String
-    var isDone = false
+    let tone: RowDateTone
     /// Any time in the day "Today" names.
     private let today: Date
 
@@ -170,9 +174,9 @@ struct ScheduleLabel: View {
     private let rangeEnd: Date?
 
     @MainActor
-    init(iso: String, end: String? = nil, isDone: Bool = false, today: Date) {
+    init(iso: String, end: String?, tone: RowDateTone, today: Date) {
         self.iso = iso
-        self.isDone = isDone
+        self.tone = tone
         self.today = today
         let allDay = !iso.contains("T")
         isAllDay = allDay
@@ -195,7 +199,7 @@ struct ScheduleLabel: View {
     }
 
     var spokenLabel: String {
-        isOverdue ? String(localized: "Overdue, \(formatted)") : formatted
+        tone == .overdue ? String(localized: "Overdue, \(formatted)") : formatted
     }
 
     // Main-actor isolated, which is what makes a shared `DateFormatter` safe in a `static let`.
@@ -210,9 +214,11 @@ struct ScheduleLabel: View {
     }
 
     private var color: Color {
-        if isOverdue { return .statusOverdue }
-        if isDueSoon { return .textDueSoon }
-        return .textTertiary
+        switch tone {
+        case .overdue: return .statusOverdue
+        case .next: return .textDueSoon
+        case .quiet: return .textTertiary
+        }
     }
 
     private var formatted: String {
@@ -240,25 +246,5 @@ struct ScheduleLabel: View {
             ? parsed.formatted(.dateTime.month(.abbreviated).day())
             : parsed.formatted(.dateTime.day().month(.abbreviated).year())
         return isAllDay ? day : "\(day), \(time)"
-    }
-
-    /// All-day is late from the next day; timed, the moment it passes — the Today view's own rules.
-    private var isOverdue: Bool {
-        guard let parsed, !isDone else { return false }
-        if isAllDay {
-            return (rangeEnd ?? parsed) < Calendar.current.startOfDay(for: today)
-        }
-        return parsed < .now
-    }
-
-    /// The desktop's `isDueSoon`: ahead of now and no later than the end of the third day out.
-    private var isDueSoon: Bool {
-        guard let parsed, !isDone, parsed > .now else { return false }
-        let calendar = Calendar.current
-        guard
-            let limit = calendar.date(
-                byAdding: DateComponents(day: 4, second: -1), to: calendar.startOfDay(for: today))
-        else { return false }
-        return parsed <= limit
     }
 }

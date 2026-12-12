@@ -209,7 +209,11 @@ struct EditorHeader: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: page.isRecurring ? "repeat" : "calendar")
-                ScheduleLabel(iso: start, end: page.scheduledEnd, isDone: isDone, today: route.today)
+                ScheduleLabel(
+                    iso: start, end: page.scheduledEnd,
+                    tone: .chip(
+                        start: start, end: page.scheduledEnd, isDone: isDone, today: DayLabel.today(now: route.today)),
+                    today: route.today)
             }
             .touchTarget()
         }

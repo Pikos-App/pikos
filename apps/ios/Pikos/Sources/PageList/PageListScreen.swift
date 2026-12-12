@@ -204,13 +204,18 @@ struct PageListScreen: View {
             // Nothing open *and* nothing finished; a view of finished work still has a section to reach.
             emptyState
         } else {
-            list
+            // The next page due today moves on as its time passes.
+            TimelineView(.everyMinute) { context in
+                list(now: context.date)
+            }
         }
     }
 
-    private var list: some View {
+    private func list(now: Date) -> some View {
+        let nextDueId = RowDateTone.nextDueTodayId(in: store.pages, now: WallClockDay.instant(from: now))
+
         // No selection binding: select mode's circle is the row's own, so edit mode only adds handles.
-        List {
+        return List {
             // Only while the tip is live: an invalidated TipView still leaves an empty row behind.
             if !isSelecting && isSwipeTipAvailable {
                 TipView(swipeTip)
@@ -235,7 +240,7 @@ struct PageListScreen: View {
                     sectionHeader(title, section: section)
                 }
                 ForEach(section.pages, id: \.id) { page in
-                    row(page)
+                    row(page, isNextDue: page.id == nextDueId)
                         .onAppear {
                             if page.id == readsMoreAt { Task { await store.loadMoreRows() } }
                         }
@@ -270,7 +275,7 @@ struct PageListScreen: View {
         await fetch.value
     }
 
-    private func row(_ page: PageSummary) -> some View {
+    private func row(_ page: PageSummary, isNextDue: Bool = false) -> some View {
         let done = page.status == "done"
         let facts = PageFacts(page)
         let isSelected = selection.contains(page.id)
@@ -283,7 +288,10 @@ struct PageListScreen: View {
                     Task { await store.setStatus(pageId: page.id, done: done) }
                 }
             }
-            PageRow(page: page, showsFolder: store.scope.isDateGrouped, dateActions: isSelecting ? nil : $actions)
+            PageRow(
+                page: page, showsFolder: store.scope.isDateGrouped, isNextDue: isNextDue,
+                dateActions: isSelecting ? nil : $actions
+            )
                 .accessibilityAddTraits(isSelecting && isSelected ? .isSelected : [])
         }
         .contentShape(Rectangle())

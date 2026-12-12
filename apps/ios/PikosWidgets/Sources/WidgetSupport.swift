@@ -69,6 +69,15 @@ enum WidgetInk {
     static var secondary: Color { Color(PikosToken.textTertiary) }
     static var action: Color { Color(PikosToken.textAction) }
     static var rule: Color { Color(PikosToken.borderSecondary) }
+
+    /// The colours the app's `ScheduleLabel` gives a date.
+    static func date(_ tone: RowDateTone) -> Color {
+        switch tone {
+        case .overdue: return Color(PikosToken.statusOverdue)
+        case .next: return Color(PikosToken.textDueSoon)
+        case .quiet: return secondary
+        }
+    }
 }
 
 /// The stroke the app's `CompletionToggle` gives the checkbox: red for urgent, amber for high, and
@@ -116,6 +125,7 @@ struct WidgetPageRow: View {
     var linksToPage = true
     /// What to say beside the title, if anything: a time, a day.
     var detail: String? = nil
+    var detailTone = RowDateTone.quiet
     var lineLimit = 1
     var size = Size.compact
 
@@ -171,7 +181,7 @@ struct WidgetPageRow: View {
     private func detailText(_ detail: String, isList: Bool) -> some View {
         Text(detail)
             .font((isList ? Font.footnote : .caption2).monospacedDigit())
-            .foregroundStyle(WidgetInk.secondary)
+            .foregroundStyle(WidgetInk.date(detailTone))
             .lineLimit(1)
             .fixedSize()
     }
