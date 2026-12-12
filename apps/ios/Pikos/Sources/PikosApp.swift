@@ -428,9 +428,12 @@ struct RootView: View {
         guard hasRestored else { return }
 
         do {
-            try LeftOff.file.save(LeftOff(pageId: route.openPageId))
+            try LeftOff.file.save(
+                LeftOff(
+                    pageId: route.openPageId, view: store.scope.leftOffView, pane: route.pane.rawValue,
+                    span: route.calendarSpan?.rawValue))
         } catch {
-            Self.log.error("couldn't keep the open page for next time: \(FailureText.kind(error), privacy: .public)")
+            Self.log.error("couldn't keep the place for next time:\(FailureText.kind(error), privacy: .public)")
         }
     }
 
@@ -438,30 +441,43 @@ struct RootView: View {
         do {
             try LeftOff.file.clear()
         } catch {
-            Self.log.error("couldn't forget the page left open: \(FailureText.kind(error), privacy: .public)")
+            Self.log.error("couldn't forget the place left off:\(FailureText.kind(error), privacy: .public)")
         }
     }
 
-    /// Land back on the page that was open, if the app was only just put away.
+    /// Land back on the view and the page that were open, if the app was only just put away.
     ///
-    /// A link or intent that arrived during launch has already pushed a page and wins, so a
-    /// non-empty path is left alone. A page trashed since, here or on another device, is not brought
-    /// back.
+    /// Somewhere the reader, a link or an intent went during launch wins. A page or folder trashed
+    /// since, here or on another device, is not brought back.
     private func restorePlace() async {
         guard let workspace = store.handle else { return }
 
         do {
-            guard let place = try LeftOff.file.read(), place.isRecent(), let pageId = place.pageId,
+            guard let place = try LeftOff.file.read(), place.isRecent(), isAtLaunchPlace else { return }
+
+            withTransaction(\.disablesAnimations, true) { restoreView(of: place) }
+
+            guard let pageId = place.pageId,
                 try await workspace.getPage(id: pageId) != nil,
                 try await !workspace.listTrashedPages().contains(where: { $0.id == pageId })
             else { return }
 
-            let isElsewhere = !route.path.isEmpty
+            let isElsewhere = route.wasSentSomewhere || !route.path.isEmpty
             if isElsewhere { return }
 
             withTransaction(\.disablesAnimations, true) { route.path = [.page(pageId)] }
         } catch {
-            Self.log.error("couldn't reopen the page left open: \(FailureText.kind(error), privacy: .public)")
+            Self.log.error("couldn't go back to the place left off: \(FailureText.kind(error), privacy: .public)")
         }
+    }
+
+    private var isAtLaunchPlace: Bool {
+        !route.wasSentSomewhere && route.path.isEmpty && route.pane == .list && store.scope == .today
+    }
+
+    private func restoreView(of place: LeftOff) {
+        if let scope = store.scope(for: place.view) { store.scope = scope }
+        if let pane = Route.Pane(rawValue: place.pane) { route.pane = pane }
+        route.calendarSpan = place.span.flatMap(CalendarSpan.init(rawValue:))
     }
 }

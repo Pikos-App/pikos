@@ -17,7 +17,8 @@ final class LeftOffTests: XCTestCase {
 
     func testThePlaceIsKeptUntilCleared() throws {
         XCTAssertNil(try LeftOff.file.read(in: container))
-        let place = LeftOff(pageId: "page-1", leftAt: leftAt)
+        let place = LeftOff(
+            pageId: "page-1", view: .folder(id: "folder-1"), pane: "week", span: "threeDays", leftAt: leftAt)
 
         try LeftOff.file.save(place, in: container)
         XCTAssertEqual(try LeftOff.file.read(in: container), place)
@@ -27,7 +28,7 @@ final class LeftOffTests: XCTestCase {
     }
 
     func testThePlaceIsRecentForFourHoursAfterLeaving() {
-        let place = LeftOff(pageId: "page-1", leftAt: leftAt)
+        let place = LeftOff(pageId: "page-1", view: .today, pane: "list", span: nil, leftAt: leftAt)
         let fourHours: TimeInterval = 4 * 60 * 60
 
         XCTAssertTrue(place.isRecent(now: leftAt.addingTimeInterval(fourHours - 1)))

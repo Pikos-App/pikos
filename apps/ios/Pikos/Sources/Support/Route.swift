@@ -257,11 +257,16 @@ final class Route {
     /// Show today's pages. Also the landing point for the "Open today" intent,
     /// which has no view to route through and moves this state directly.
     func showToday(store: WorkspaceStore? = nil) {
+        wasSentSomewhere = true
         pane = .list
         path = []
         store?.scope = .today
         pendingScope = .today
     }
+
+    /// A link or intent has chosen where the app is, so a launch doesn't put the reader back where
+    /// they left off. Its own flag because Today, which one can ask for, is also where a launch starts.
+    private(set) var wasSentSomewhere = false
 
     /// A scope an entry point asked for before the store was ready, as an intent or link can
     /// during launch. Recorded and applied once the store exists, rather than dropped.
@@ -283,6 +288,7 @@ final class Route {
         // A link that navigates empties the stack; one that presents leaves the open page alone.
         switch link {
         case .view(let viewId):
+            wasSentSomewhere = true
             pane = .list
             path = []
             // Exhaustive, so a new view id can't be silently ignored.
@@ -296,11 +302,13 @@ final class Route {
             pendingScope = scope
 
         case .page(let pageId, let focus):
+            wasSentSomewhere = true
             // A jump, not a step: appending would build a back stack nobody walked.
             path = [.page(pageId)]
             focusPageId = focus ? pageId : nil
 
         case .calendar:
+            wasSentSomewhere = true
             path = []
             showWeek(on: Date())
 
@@ -308,6 +316,7 @@ final class Route {
             presentQuickAdd(linked: prefill)
 
         case .search(let prefill):
+            wasSentSomewhere = true
             searchPrefill = prefill
             path = [.search]
         }

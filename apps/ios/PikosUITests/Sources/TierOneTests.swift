@@ -312,6 +312,56 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertEqual(title.value as? String, "Trip notes")
     }
 
+    // qa: IOS-115
+    func testTheViewAndTheCalendarsSpanComeBackAfterTheSystemEndsTheApp() {
+        app.buttons["Switch view"].firstMatch.tap()
+        let newFolder = app.buttons["New folder"].firstMatch
+        XCTAssertTrue(newFolder.waitForExistence(timeout: Self.timeout))
+        newFolder.tap()
+        app.typeText("Errands\n")
+        quickAdd("Buy stamps")
+        assertRowExists("Buy stamps")
+        app.staticTexts["Buy stamps"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+
+        endInBackgroundAndRelaunch()
+
+        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout), "the page is open again")
+        app.navigationBars.buttons["Back"].firstMatch.tap()
+        let switcher = app.buttons["Switch view"].firstMatch
+        XCTAssertTrue(switcher.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(switcher.value as? String, "Errands", "Back goes to the folder it was opened from")
+
+        app.buttons["Calendar"].firstMatch.tap()
+        let span = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
+        XCTAssertTrue(span.waitForExistence(timeout: Self.timeout))
+        span.tap()
+        app.buttons["Three days"].firstMatch.tap()
+        let todayHeader = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
+        ).firstMatch
+        XCTAssertTrue(todayHeader.waitForExistence(timeout: Self.timeout))
+
+        endInBackgroundAndRelaunch()
+
+        XCTAssertTrue(todayHeader.waitForExistence(timeout: Self.timeout), "the calendar is back, on three days")
+    }
+
+    // qa: IOS-116
+    func testALinkThatOpensTheAppWinsOverTheViewLeftOff() throws {
+        showView("Inbox")
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout))
+        app.terminate()
+        app.open(try XCTUnwrap(URL(string: "pikos://today")))
+
+        let switcher = app.buttons["Switch view"].firstMatch
+        XCTAssertTrue(switcher.waitForExistence(timeout: Self.timeout))
+        let onToday = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Today'"), object: switcher)
+        XCTAssertEqual(XCTWaiter().wait(for: [onToday], timeout: Self.timeout), .completed)
+    }
+
     // qa: IOS-42
     /// The link New Page's control opens when its words are set to `#home`.
     func testTheNewPageControlsLinkOpensQuickAddHoldingItsWordsAndALineTypedAfterLands() throws {

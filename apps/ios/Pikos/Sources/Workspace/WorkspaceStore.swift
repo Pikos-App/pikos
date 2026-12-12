@@ -74,6 +74,26 @@ public final class WorkspaceStore {
             case .folder(_, let name): return name
             }
         }
+
+        var leftOffView: LeftOff.View {
+            switch self {
+            case .today: return .today
+            case .upcoming: return .upcoming
+            case .inbox: return .inbox
+            case .folder(let id, _): return .folder(id: id)
+            }
+        }
+    }
+
+    /// Nil for a folder that is gone.
+    func scope(for view: LeftOff.View) -> Scope? {
+        switch view {
+        case .today: return .today
+        case .upcoming: return .upcoming
+        case .inbox: return .inbox
+        case .folder(let id):
+            return folders.first { $0.id == id }.map { .folder(id: $0.id, name: $0.name) }
+        }
     }
 
     /// One run of rows under one heading. Every view produces these, even a folder (one untitled
