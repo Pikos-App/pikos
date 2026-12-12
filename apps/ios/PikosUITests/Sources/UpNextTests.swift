@@ -4,7 +4,7 @@ import XCTest
 final class UpNextTests: PikosUITestCase {
     // qa: IOS-12:2
     func testDraggingAPageOntoTheDayGivesItATime() {
-        launch(with: ["Plan the offsite today"])
+        launch(with: ["Plan the offsite today"], animated: true)
         tickTheWelcomePageOffToday()
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
@@ -28,7 +28,7 @@ final class UpNextTests: PikosUITestCase {
 
     // qa: IOS-85
     func testDroppingATimedPageOnTheDaysAllDayRowMakesItAllDayToday() {
-        launch(with: ["Call the bank today at 11:59pm"])
+        launch(with: ["Call the bank today at 11:59pm"], animated: true)
         showView("Inbox")
         let title = app.collectionViews.staticTexts["Call the bank"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
@@ -92,7 +92,7 @@ final class UpNextTests: PikosUITestCase {
     // qa: IOS-13
     /// A drag that ends anywhere but the day must not leave the day waiting for a drop.
     func testALiftedPageLetGoOverTheListLeavesTheDayAsItWas() {
-        launch(with: ["Plan the offsite today"])
+        launch(with: ["Plan the offsite today"], animated: true)
         tickTheWelcomePageOffToday()
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))

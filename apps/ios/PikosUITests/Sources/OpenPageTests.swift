@@ -80,7 +80,7 @@ final class OpenPageTests: PikosUITestCase {
             "the system share sheet opens")
         let named = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'Packing list'"))
-        XCTAssertTrue(named.firstMatch.exists, "holding the page under its title")
+        XCTAssertTrue(named.firstMatch.exists(within: 5), "holding the page under its title")
     }
 
     // qa: IOS-11

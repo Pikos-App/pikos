@@ -98,7 +98,7 @@ final class ScreenShapeTests: PikosUITestCase {
 
     func testNarrowingTheWindowKeepsTheOpenPageTheCalendarDayAndAHalfTypedLine() throws {
         try requirePad()
-        launch(with: ["Trip notes"])
+        launch(with: ["Trip notes"], animated: true)
         let switcher = app.buttons["Switch view"].firstMatch
         XCTAssertTrue(switcher.waitForHittable())
         XCTAssertFalse(app.buttons["Calendar"].exists, "it starts in the split view")

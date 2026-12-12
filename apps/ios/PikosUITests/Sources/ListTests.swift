@@ -54,7 +54,7 @@ final class ListTests: PikosUITestCase {
 
     // qa: IOS-158
     func testPullingAnEmptyListDownShowsWhatArrivedFromElsewhere() {
-        launch(with: ["Trip notes"])
+        launch(with: ["Trip notes"], animated: true)
         showView("Inbox")
         assertRowExists("Trip notes")
         alterWorkspace(
@@ -145,7 +145,7 @@ final class ListTests: PikosUITestCase {
 
     // qa: IOS-121
     func testPullingTheListDownShowsWhatChangedElsewhere() {
-        launch(with: ["Trip notes today"])
+        launch(with: ["Trip notes today"], animated: true)
         assertRowExists("Trip notes")
         alterWorkspace(
             "UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'")
@@ -161,7 +161,7 @@ final class ListTests: PikosUITestCase {
 
     // qa: IOS-09:2
     func testAnInboxRearrangedByHandKeepsItsOrderAfterARelaunch() {
-        launch(with: ["Alpha errand", "Beta errand", "Gamma errand"])
+        launch(with: ["Alpha errand", "Beta errand", "Gamma errand"], animated: true)
         showView("Inbox")
         assertRowExists("Gamma errand")
         app.buttons["Select"].firstMatch.tap()
@@ -230,7 +230,7 @@ final class ListTests: PikosUITestCase {
     // qa: IOS-127
     func testTheNoticeLeavesByItselfUnlessAScreenReaderOrSwitchNeedsItToWait() {
         let pastTheCountdown: TimeInterval = 12
-        launch(with: ["Alpha errand", "Beta errand"])
+        launch(with: ["Alpha errand", "Beta errand"], animated: true)
         let undo = app.buttons["Undo"].firstMatch
 
         deleteFromTheInbox("Alpha errand")
@@ -254,7 +254,7 @@ final class ListTests: PikosUITestCase {
     // qa: IOS-67
     /// Delete ends the left swipe and goes to the trash with Undo.
     func testARowSwipesLeftToDeleteWithUndo() {
-        launch(with: ["Return the library book"])
+        launch(with: ["Return the library book"], animated: true)
         showView("Inbox")
         assertRowExists("Return the library book")
         row(titled: "Return the library book").swipeLeft()

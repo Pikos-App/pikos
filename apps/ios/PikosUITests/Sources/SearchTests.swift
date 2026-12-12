@@ -90,7 +90,7 @@ final class SearchTests: PikosUITestCase {
 
     // qa: IOS-140
     func testASwipeInFromTheLeftEdgeLeavesSearch() {
-        launch(with: ["Quarterly review today"])
+        launch(with: ["Quarterly review today"], animated: true)
         assertRowExists("Quarterly review")
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch

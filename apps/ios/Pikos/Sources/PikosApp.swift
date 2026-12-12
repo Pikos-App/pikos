@@ -60,6 +60,7 @@ struct PikosApp: App {
             if ProcessInfo.processInfo.environment[WorkspaceLocation.workspaceOverrideKey] != nil {
                 UIApplication.shared.isIdleTimerDisabled = true
             }
+            if Self.animationsAreOff { UIView.setAnimationsEnabled(false) }
         #endif
 
         // The delegate routes a tap through the same link a widget uses, and "Complete" through the
@@ -101,6 +102,11 @@ struct PikosApp: App {
         }
     }
 
+    #if DEBUG
+        /// Set by UI tests, which otherwise wait out every animation.
+        private static let animationsAreOff = ProcessInfo.processInfo.environment["PIKOS_ANIMATIONS"] == "off"
+    #endif
+
     /// See the comment at the registration above.
     private struct BackgroundTaskHandle: @unchecked Sendable {
         let task: BGTask
@@ -112,7 +118,12 @@ struct PikosApp: App {
                 if let board = WidgetGallery.requestedBoard {
                     WidgetGallery(board: board)
                 } else {
-                    shell
+                    // SwiftUI's own animations don't read UIKit's switch.
+                    shell.transaction { transaction in
+                        guard Self.animationsAreOff else { return }
+                        transaction.disablesAnimations = true
+                        transaction.animation = nil
+                    }
                 }
             #else
                 shell

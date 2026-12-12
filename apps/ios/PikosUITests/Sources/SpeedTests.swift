@@ -17,6 +17,8 @@ final class SpeedTests: PikosUITestCase {
             : ["PIKOS_WORKSPACE_DIRECTORY": "~/tmp/pikos-speed", "PIKOS_PERF_PAGES": "2000"]
     }
 
+    override class var alwaysAnimated: Bool { true }
+
     /// The 10,000-word page each workspace holds: the app's seed writes it last, the CLI's names it.
     private var longPage: String { Self.atScale ? "large document 0" : "Long page" }
 

@@ -29,6 +29,9 @@ class PikosUITestCase: XCTestCase {
     /// Added to every launch, before the workspace is first opened.
     class var launchEnvironment: [String: String] { [:] }
 
+    /// Whether every launch keeps its animations, for a class that looks at the app as a person sees it.
+    class var alwaysAnimated: Bool { false }
+
     /// A workspace file to start from instead of an empty one, copied in before the first launch.
     class var startingWorkspace: URL? { nil }
 
@@ -63,8 +66,15 @@ class PikosUITestCase: XCTestCase {
     /// test only starts from: one about adding a page, or about how it arrives, types it with
     /// `quickAdd`.
     ///
-    /// A test with no pages to ask for needs no call, unless it acts on the phone before the app.
-    func launch(with pages: [String] = [], inFolders folders: [String: [String]] = [:], arguments: [String] = []) {
+    /// Animations are off unless `animated`, since after every touch XCTest waits for them to finish.
+    /// A test about motion, a drag or how long a notice stays asks for them.
+    ///
+    /// A test with no pages to ask for needs no call, unless it acts on the phone before the app or
+    /// needs animations.
+    func launch(
+        with pages: [String] = [], inFolders folders: [String: [String]] = [:], arguments: [String] = [],
+        animated: Bool = false
+    ) {
         XCTAssertFalse(hasLaunched, "pages are made at the first launch, which has already happened")
         hasLaunched = true
         if !pages.isEmpty || !folders.isEmpty {
@@ -75,6 +85,7 @@ class PikosUITestCase: XCTestCase {
                 XCTFail("couldn't write the test's starting pages: \(error)")
             }
         }
+        if !animated && !Self.alwaysAnimated { preparedApp.launchEnvironment["PIKOS_ANIMATIONS"] = "off" }
         preparedApp.launchArguments += arguments
         preparedApp.launch()
     }

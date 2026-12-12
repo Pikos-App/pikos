@@ -12,6 +12,8 @@ import XCTest
 final class ScreenTour: PikosUITestCase {
     override class var launchEnvironment: [String: String] { ["PIKOS_DEMO": "1"] }
 
+    override class var alwaysAnimated: Bool { true }
+
     private static let demoKeys = [
         "PIKOS_DEMO_SCOPE", "PIKOS_DEMO_PANE", "PIKOS_DEMO_SPAN", "PIKOS_DEMO_SWITCHER",
         "PIKOS_DEMO_QUICKADD", "PIKOS_DEMO_SEARCH", "PIKOS_DEMO_SETTINGS", "PIKOS_DEMO_OPEN",

@@ -66,7 +66,7 @@ final class DateTests: PikosUITestCase {
 
     // qa: IOS-148
     func testAPageIsCarriedTappedAndDrawnOutOnItsDayInTheTimeDrawer() {
-        openPageAtThree()
+        openPageAtThree(animated: true)
         app.buttons["Time: 3:00pm"].firstMatch.tap()
         let onItsDay = app.descendants(matching: .any)["Page on its day"].firstMatch
         XCTAssertTrue(onItsDay.exists(within: 5), "the drawer opens scrolled to the page")
@@ -169,8 +169,8 @@ final class DateTests: PikosUITestCase {
         XCTAssertTrue(reminders.exists(within: Self.timeout), "and the header shows what a dated page does")
     }
 
-    private func openPageAtThree() {
-        launch(with: ["Pay the rent today at 3pm"])
+    private func openPageAtThree(animated: Bool = false) {
+        launch(with: ["Pay the rent today at 3pm"], animated: animated)
         allowNotificationsIfAsked()
         openPage("Pay the rent")
     }

@@ -131,7 +131,7 @@ final class FolderTests: PikosUITestCase {
     // qa: IOS-10
     /// The menu is spring-loaded: a page held over the title opens it, and a folder in it takes the drop.
     func testAPageCarriedOntoAFolderInTheSwitcherMovesThere() {
-        launch(with: ["Buy stamps"], inFolders: ["Errands": []])
+        launch(with: ["Buy stamps"], inFolders: ["Errands": []], animated: true)
         showView("Inbox")
         let page = app.staticTexts["Buy stamps"].firstMatch
         XCTAssertTrue(page.exists(within: Self.timeout))
@@ -159,7 +159,7 @@ final class FolderTests: PikosUITestCase {
 
     // qa: IOS-83
     func testAPageCarriedOntoTodayInTheSwitcherMovesToToday() throws {
-        launch(with: ["Post the parcel"])
+        launch(with: ["Post the parcel"], animated: true)
         showView("Inbox")
         let page = app.staticTexts["Post the parcel"].firstMatch
         XCTAssertTrue(page.exists(within: Self.timeout))
@@ -210,6 +210,7 @@ final class FolderTests: PikosUITestCase {
 
     // qa: IOS-71
     func testASwipeInFromTheLeftEdgeOpensTheMenuAndASwipeBackClosesIt() {
+        launch(animated: true)
         XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
 
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
@@ -224,6 +225,7 @@ final class FolderTests: PikosUITestCase {
 
     // qa: IOS-09:2
     func testFoldersRearrangedOnThePhoneKeepTheirOrderAfterARelaunch() {
+        launch(animated: true)
         app.buttons["Switch view"].firstMatch.tap()
         let edit = app.buttons["Edit"].firstMatch
         XCTAssertTrue(edit.exists(within: Self.timeout))

@@ -4,6 +4,7 @@ import XCTest
 final class CalendarTests: PikosUITestCase {
     // qa: IOS-21
     func testScrollingTheCalendarDownShrinksTheBarAndTappingBringsItBack() {
+        launch(animated: true)
         app.buttons["Calendar"].firstMatch.tap()
         let grid = app.scrollViews.firstMatch
         XCTAssertTrue(grid.exists(within: Self.timeout))
@@ -26,6 +27,7 @@ final class CalendarTests: PikosUITestCase {
     // qa: IOS-46
     /// The grid opens on the hour before now, so near either end of the day only one direction scrolls.
     func testAQuickSwipeFromEmptyGridScrollsAndDrawsNoBlock() {
+        launch(animated: true)
         app.buttons["Calendar"].firstMatch.tap()
         let grid = app.scrollViews.firstMatch
         XCTAssertTrue(grid.exists(within: Self.timeout))
@@ -55,6 +57,7 @@ final class CalendarTests: PikosUITestCase {
     // qa: IOS-14
     /// Hold empty grid until a block appears, then draw it out: quick add opens holding the range.
     func testDraggingOutABlockOnTheCalendarOpensQuickAddWithThatRange() {
+        launch(animated: true)
         app.buttons["Calendar"].firstMatch.tap()
         let grid = app.scrollViews.firstMatch
         XCTAssertTrue(grid.exists(within: Self.timeout))
@@ -255,7 +258,7 @@ final class CalendarTests: PikosUITestCase {
         // neighbour that shares today's week: tomorrow, or yesterday when today ends the week.
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
         let forward = Calendar.current.isDate(tomorrow, equalTo: Date(), toGranularity: .weekOfYear)
-        launch(with: ["Late swim today at 9pm", "Late run \(forward ? "tomorrow" : "yesterday") at 9pm"])
+        launch(with: ["Late swim today at 9pm", "Late run \(forward ? "tomorrow" : "yesterday") at 9pm"], animated: true)
         let step = app.buttons[forward ? "Next" : "Previous"].firstMatch
         app.buttons["Calendar"].firstMatch.tap()
 
