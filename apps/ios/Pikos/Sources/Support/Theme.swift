@@ -31,6 +31,10 @@ extension ShapeStyle where Self == Color {
     static var interactiveFill: Color { Color(PikosToken.interactiveFill) }
     static var interactiveFillNeutral: Color { Color(PikosToken.interactiveFillNeutral) }
 
+    /// The system's red, for a swipe that deletes. Set as a tint on each one, since the app's own tint
+    /// overrides what a destructive role would draw.
+    static var swipeDestructive: Color { .red }
+
     static var statusOverdue: Color { Color(PikosToken.statusOverdue) }
     static var statusDueSoon: Color { Color(PikosToken.statusDueSoon) }
     static var statusOpen: Color { Color(PikosToken.statusOpen) }

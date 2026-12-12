@@ -128,7 +128,7 @@ struct TrashSheet: View {
                 } label: {
                     Label("Delete forever", systemImage: "trash")
                 }
-                .tint(.statusOverdue)
+                .tint(.swipeDestructive)
             }
         }
         .contextMenu {

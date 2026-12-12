@@ -333,6 +333,7 @@ struct PageListScreen: View {
             } label: {
                 Label("Delete", systemImage: "trash")
             }
+            .tint(.swipeDestructive)
         }
         .contextMenu { PageActionsMenu(page: facts, state: $actions) }
         .modifier(SchedulableRow(page: facts, isEnabled: !isSelecting && facts.canSendToDay))
