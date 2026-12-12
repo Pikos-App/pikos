@@ -13,6 +13,19 @@ final class WidgetGalleryTests: PikosUITestCase {
         XCTAssertGreaterThan(color.blue, color.red, "the checkbox is \(color)")
     }
 
+    // qa: IOS-173
+    func testAWidgetsFirstDrawHasRows() {
+        openGallery("placeholder")
+
+        let widgets = app.otherElements.matching(NSPredicate(format: "identifier ENDSWITH ' widget'"))
+        XCTAssertTrue(widgets.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(widgets.count, 4)
+
+        for widget in widgets.allElementsBoundByIndex {
+            XCTAssertTrue(widget.buttons["Mark as done"].firstMatch.exists, "\(widget.identifier) has a row")
+        }
+    }
+
     private func openGallery(_ board: String) {
         app.terminate()
         app.launchArguments = ["-PikosWidgetGallery", board]

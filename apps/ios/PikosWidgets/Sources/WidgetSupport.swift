@@ -54,6 +54,38 @@ func scheduledInstant(_ page: PageSummary) -> Date? {
     page.scheduledStart.flatMap { StorageTimestamp.wallClock($0) }
 }
 
+// MARK: - Sample pages
+
+/// Generic pages for a widget that has none of its own to draw yet: its first draw, and the
+/// system's widget picker.
+enum WidgetSample {
+    /// The earliest start of the last three hours, the shortest window the Calendar widget shows, so
+    /// the timed pages stay inside it late in the evening.
+    private static let latestHour = 21
+
+    static func pages(now: Date = .now) -> [PageSummary] {
+        let today = DayLabel.today(now: now)
+        let hour = min(Calendar.current.component(.hour, from: now), latestHour)
+        func at(_ offset: Int, minute: Int = 0) -> String {
+            today + String(format: "T%02d:%02d:00", hour + offset, minute)
+        }
+
+        return [
+            page("sample-1", String(localized: "Plan the week"), start: today),
+            page("sample-2", String(localized: "Reply to messages"), start: at(0), end: at(0, minute: 45)),
+            page("sample-3", String(localized: "Go for a walk"), start: at(1), end: at(1, minute: 45)),
+            page("sample-4", String(localized: "Make dinner"), start: at(2), end: at(2, minute: 45)),
+        ]
+    }
+
+    private static func page(_ id: String, _ title: String, start: String, end: String? = nil) -> PageSummary {
+        PageSummary(
+            id: id, folderId: nil, title: title, subtitle: nil, status: "todo", priority: 0, tags: [],
+            sortOrder: 0, scheduledStart: start, scheduledEnd: end, completedAt: nil, parentId: nil,
+            createdAt: "", updatedAt: "", isRecurring: false, scheduleLocked: false)
+    }
+}
+
 // MARK: - Drawing a page
 
 /// What every home-screen widget is drawn on, and the app's debug widget gallery with it: the app's

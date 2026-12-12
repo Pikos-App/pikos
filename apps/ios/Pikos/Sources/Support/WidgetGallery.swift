@@ -6,8 +6,8 @@
 
     /// Every widget's own view at its family's size over sample entries, for the screen tour: no test
     /// can photograph a home screen. Launched with `-PikosWidgetGallery <board>`, one of `list`, `now`,
-    /// `lock`, `list-edge`, `list-long` and `now-edge`, and with `-PikosWidgetGalleryDark YES` for the
-    /// dark theme.
+    /// `lock`, `list-edge`, `list-long`, `now-edge` and `placeholder`, and with
+    /// `-PikosWidgetGalleryDark YES` for the dark theme.
     ///
     /// Sizes are the HIG's for a 6.1-inch iPhone. The lock screen is approximate: its vibrant
     /// rendering belongs to the system, so the accessories are drawn monochrome on a dark ground.
@@ -27,6 +27,7 @@
                 case "list-edge": listEdgeBoard
                 case "list-long": listLongBoard
                 case "now-edge": nowEdgeBoard
+                case "placeholder": placeholderBoard
                 default: listBoard
                 }
                 Spacer(minLength: 0)
@@ -122,6 +123,19 @@
                     HomeTile(.systemSmall) { NowWidgetView(entry: sample.nowFailure, family: .systemSmall) }
                     HomeTile(.systemSmall) { NowWidgetView(entry: sample.nowBusy, family: .systemSmall) }
                 }
+            }
+        }
+
+        /// What WidgetKit draws before a widget's first read, without its redaction, which hides the
+        /// rows from a test.
+        private var placeholderBoard: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 22) {
+                    HomeTile(.systemSmall) { ListWidgetView(entry: .placeholder, family: .systemSmall) }
+                    HomeTile(.systemSmall) { NowWidgetView(entry: .placeholder, family: .systemSmall) }
+                }
+                HomeTile(.systemMedium) { ListWidgetView(entry: .placeholder, family: .systemMedium) }
+                HomeTile(.systemLarge) { NowWidgetView(entry: .placeholder, family: .systemLarge) }
             }
         }
     }

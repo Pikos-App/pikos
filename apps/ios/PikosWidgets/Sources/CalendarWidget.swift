@@ -52,7 +52,12 @@ struct NowEntry: TimelineEntry {
     var showsAllDay = true
     let failure: String?
 
-    static let placeholder = NowEntry(date: .now, plan: NowPlan(items: [], now: .now), pages: [], failure: nil)
+    static var placeholder: NowEntry {
+        let now = Date.now
+        let pages = WidgetSample.pages(now: now)
+
+        return NowEntry(date: now, plan: NowSource.plan(pages, at: now), pages: pages, failure: nil)
+    }
 
     func page(_ id: String?) -> PageSummary? {
         id.flatMap { id in pages.first { $0.id == id } }
@@ -94,7 +99,12 @@ struct NowProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: CalendarWidgetIntent, in context: Context) async -> NowEntry {
-        await timeline(showsAllDay: configuration.showsAllDay).entries.first ?? .placeholder
+        guard let entry = await timeline(showsAllDay: configuration.showsAllDay).entries.first else {
+            return .placeholder
+        }
+        let hasNothingToPreview = context.isPreview && entry.pages.isEmpty && entry.failure == nil
+
+        return hasNothingToPreview ? .placeholder : entry
     }
 
     func timeline(for configuration: CalendarWidgetIntent, in context: Context) async -> Timeline<NowEntry> {

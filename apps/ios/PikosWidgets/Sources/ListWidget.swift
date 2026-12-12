@@ -142,8 +142,9 @@ struct ListEntry: TimelineEntry {
     /// a broken one look identical otherwise, and the usual cause is an App Group not configured.
     let failure: String?
 
-    static let placeholder = ListEntry(
-        date: .now, list: .today, pages: [], today: DayLabel.today(), failure: nil)
+    static var placeholder: ListEntry {
+        ListEntry(date: .now, list: .today, pages: WidgetSample.pages(), today: DayLabel.today(), failure: nil)
+    }
 }
 
 struct ListProvider: AppIntentTimelineProvider {
@@ -152,7 +153,10 @@ struct ListProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: ListWidgetIntent, in context: Context) async -> ListEntry {
-        await entry(configuration.list ?? .today)
+        let entry = await entry(configuration.list ?? .today)
+        let hasNothingToPreview = context.isPreview && entry.pages.isEmpty && entry.failure == nil
+
+        return hasNothingToPreview ? .placeholder : entry
     }
 
     /// Refreshed at the next hour, which catches a new day; a write anywhere reloads it sooner.
