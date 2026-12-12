@@ -49,12 +49,11 @@ async function github(path) {
   return res;
 }
 
-/** The jobs whose logs are read: finished, not this one, and run. A skipped job, like the Mac
- *  bundle on a pull request, has no log, and asking for it got a 404 that failed the check. */
+/** The jobs whose logs are read: finished, not this one, and given a runner. A job no runner
+ *  took has no log, and asking for it gets a 404: a skipped one, like the Mac bundle on a pull
+ *  request, and one cancelled while still queued. */
 export function jobsToRead(jobs, self) {
-  return jobs.filter(
-    (j) => j.status === "completed" && j.conclusion !== "skipped" && j.name !== self
-  );
+  return jobs.filter((j) => j.status === "completed" && j.runner_name && j.name !== self);
 }
 
 /** Each finished job of this run, other than this one, with its log. */

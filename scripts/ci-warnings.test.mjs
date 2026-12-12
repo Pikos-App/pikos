@@ -36,14 +36,40 @@ test("passes the warnings the allowed list names", () => {
   assert.deepEqual(newWarnings(log, allowed), []);
 });
 
-test("reads finished jobs that ran, never a skipped one or itself", () => {
+test("reads finished jobs a runner took, never a skipped or never-started one or itself", () => {
   const jobs = [
-    { conclusion: "success", name: "Verify", status: "completed" },
-    { conclusion: "failure", name: "Coverage", status: "completed" },
-    { conclusion: "cancelled", name: "E2E shard 3", status: "completed" },
-    { conclusion: "skipped", name: "Mac bundle (unsigned)", status: "completed" },
-    { conclusion: null, name: "ios / Build + test", status: "in_progress" },
-    { conclusion: null, name: "No new warnings", status: "in_progress" },
+    { conclusion: "success", name: "Verify", status: "completed", runner_name: "GitHub Actions 1" },
+    {
+      conclusion: "failure",
+      name: "Coverage",
+      status: "completed",
+      runner_name: "GitHub Actions 2",
+    },
+    {
+      conclusion: "cancelled",
+      name: "E2E shard 3",
+      status: "completed",
+      runner_name: "GitHub Actions 3",
+    },
+    { conclusion: "skipped", name: "build / Build", status: "completed", runner_name: null },
+    {
+      conclusion: "cancelled",
+      name: "Mac bundle (unsigned)",
+      status: "completed",
+      runner_name: "",
+    },
+    {
+      conclusion: null,
+      name: "ios / Build + test",
+      status: "in_progress",
+      runner_name: "GitHub Actions 4",
+    },
+    {
+      conclusion: null,
+      name: "No new warnings",
+      status: "in_progress",
+      runner_name: "GitHub Actions 5",
+    },
   ];
 
   assert.deepEqual(
