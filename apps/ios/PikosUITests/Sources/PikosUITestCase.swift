@@ -1,7 +1,8 @@
 import SQLite3
 import XCTest
 
-/// Shared setup for every UI test: a freshly launched app over an empty workspace.
+/// Shared setup for every UI test: a freshly launched app over a workspace of its own, empty but for
+/// the pages the test starts with.
 ///
 /// Each test gets its own directory, handed to the app through `WorkspaceLocation.workspaceOverrideKey`,
 /// the one seam `XCUIApplication` has. A test that inherits the last one's state fails in an
@@ -11,7 +12,14 @@ import XCTest
 /// `@MainActor` because every `XCUIApplication` member is; subclasses inherit it.
 @MainActor
 class PikosUITestCase: XCTestCase {
-    private(set) var app: XCUIApplication!
+    /// The app, launched with no pages if the test hasn't called `launch` yet.
+    var app: XCUIApplication {
+        if !hasLaunched { launch() }
+        return preparedApp
+    }
+
+    private var preparedApp: XCUIApplication!
+    private var hasLaunched = false
     private var workspaceDirectory: URL!
 
     /// Long enough for a first launch that runs migrations on a cold simulator,
@@ -42,18 +50,43 @@ class PikosUITestCase: XCTestCase {
                 at: template, to: workspaceDirectory.appendingPathComponent("pikos.sqlite"))
         }
 
-        app = XCUIApplication()
-        app.launchEnvironment["PIKOS_WORKSPACE_DIRECTORY"] = workspaceDirectory.path
+        preparedApp = XCUIApplication()
+        preparedApp.launchEnvironment["PIKOS_WORKSPACE_DIRECTORY"] = workspaceDirectory.path
         // Tests that read the clock are tried at another hour by moving both processes to a time
         // zone where it is that hour: `TEST_RUNNER_TZ=Asia/Tokyo xcodebuild test …` sets the
         // runner's, and the app is handed the same one.
-        if let zone = ProcessInfo.processInfo.environment["TZ"] { app.launchEnvironment["TZ"] = zone }
-        for (key, value) in Self.launchEnvironment { app.launchEnvironment[key] = value }
-        app.launch()
+        if let zone = ProcessInfo.processInfo.environment["TZ"] { preparedApp.launchEnvironment["TZ"] = zone }
+        for (key, value) in Self.launchEnvironment { preparedApp.launchEnvironment[key] = value }
+    }
+
+    /// Launch the app with these pages already there, each a line as Quick Add takes it. For pages a
+    /// test only starts from: one about adding a page, or about how it arrives, types it with
+    /// `quickAdd`.
+    ///
+    /// A test with no pages to ask for needs no call, unless it acts on the phone before the app.
+    func launch(with pages: [String] = [], inFolders folders: [String: [String]] = [:], arguments: [String] = []) {
+        XCTAssertFalse(hasLaunched, "pages are made at the first launch, which has already happened")
+        hasLaunched = true
+        if !pages.isEmpty || !folders.isEmpty {
+            do {
+                let request = try JSONEncoder().encode(StartingPages(pages: pages, folders: folders))
+                preparedApp.launchEnvironment["PIKOS_START_PAGES"] = String(decoding: request, as: UTF8.self)
+            } catch {
+                XCTFail("couldn't write the test's starting pages: \(error)")
+            }
+        }
+        preparedApp.launchArguments += arguments
+        preparedApp.launch()
+    }
+
+    private struct StartingPages: Encodable {
+        let pages: [String]
+        let folders: [String: [String]]
     }
 
     override func tearDown() async throws {
-        app = nil
+        preparedApp = nil
+        hasLaunched = false
         if let workspaceDirectory {
             // Best-effort: a simulator that will not give the directory up must
             // not fail a test that already passed.
@@ -317,7 +350,6 @@ class PikosUITestCase: XCTestCase {
 
     func deleteFromTheInbox(_ title: String) {
         showView("Inbox")
-        quickAdd(title)
         assertRowExists(title)
         row(titled: title).swipeLeft()
         let delete = app.buttons["Delete"].firstMatch

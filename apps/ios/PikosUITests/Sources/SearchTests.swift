@@ -4,7 +4,7 @@ import XCTest
 final class SearchTests: PikosUITestCase {
     // qa: IOS-05:3
     func testSearchFindsAPageByItsTitle() {
-        quickAdd("Quarterly review today")
+        launch(with: ["Quarterly review today"])
         assertRowExists("Quarterly review")
 
         app.buttons["Search"].firstMatch.tap()
@@ -32,12 +32,10 @@ final class SearchTests: PikosUITestCase {
 
     // qa: IOS-05:3
     func testSearchCountsCompletedMatchesAndOffersTheToggleOnlyWhenOneMatches() {
-        quickAdd("Quarterly review today")
+        launch(with: ["Quarterly review today", "Quarterly budget today"])
         assertRowExists("Quarterly review")
         row(titled: "Quarterly review").buttons["Mark as done"].firstMatch.tap()
         XCTAssertTrue(waitForDisappearance(of: app.staticTexts["Quarterly review"]))
-        quickAdd("Quarterly budget today")
-        assertRowExists("Quarterly budget")
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
@@ -60,12 +58,7 @@ final class SearchTests: PikosUITestCase {
 
     // qa: IOS-138
     func testAFolderChipInSearchFindsThatFolderWhenAnotherHasItsFirstWord() {
-        addFolder("Work")
-        quickAdd("Ship the build")
-        assertRowExists("Ship the build")
-        addFolder("Work Admin")
-        quickAdd("File the expenses")
-        assertRowExists("File the expenses")
+        launch(inFolders: ["Work": ["Ship the build"], "Work Admin": ["File the expenses"]])
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
@@ -82,7 +75,7 @@ final class SearchTests: PikosUITestCase {
 
     // qa: IOS-139
     func testSearchsNextSevenDaysChipFindsAPageSixDaysOut() {
-        quickAdd("Renew the visa in 6 days")
+        launch(with: ["Renew the visa in 6 days"])
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
@@ -97,7 +90,7 @@ final class SearchTests: PikosUITestCase {
 
     // qa: IOS-140
     func testASwipeInFromTheLeftEdgeLeavesSearch() {
-        quickAdd("Quarterly review today")
+        launch(with: ["Quarterly review today"])
         assertRowExists("Quarterly review")
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
@@ -119,8 +112,8 @@ final class SearchTests: PikosUITestCase {
 
     // qa: IOS-84
     func testASearchResultHeldMovesToTodayFromItsMenu() {
+        launch(with: ["Renew the passport"])
         showView("Inbox")
-        quickAdd("Renew the passport")
         assertRowExists("Renew the passport")
 
         app.buttons["Search"].firstMatch.tap()
@@ -145,7 +138,7 @@ final class SearchTests: PikosUITestCase {
 
     // qa: IOS-05:3
     func testSearchSuggestsThePageLastOpenedBeforeAnythingIsTyped() {
-        quickAdd("Trip notes today")
+        launch(with: ["Trip notes today"])
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))

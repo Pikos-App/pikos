@@ -4,8 +4,8 @@ import XCTest
 final class LargeTextTests: PikosUITestCase {
     // qa: IOS-152
     func testAtTheLargestTextTheCheckboxGrowsAndStaysOnTheTitlesFirstLine() {
+        launch(with: ["Errand"])
         showView("Inbox")
-        quickAdd("Errand")
         assertRowExists("Errand")
         let defaultWidth = app.buttons["Mark as done"].firstMatch.frame.width
 
@@ -44,8 +44,7 @@ final class LargeTextTests: PikosUITestCase {
     // qa: IOS-154
     func testAtTheLargestTextASearchResultsDateSitsUnderATwoLineTitle() {
         let title = "Return the library book"
-        quickAdd("\(title) tomorrow")
-        relaunchAtTheLargestText()
+        launch(with: ["\(title) tomorrow"], arguments: Self.largestText)
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
@@ -79,7 +78,7 @@ final class LargeTextTests: PikosUITestCase {
 
     // qa: IOS-156
     func testAtTheLargestTextAPagesWritingGrows() {
-        quickAdd("Trip notes today // Pack")
+        launch(with: ["Trip notes today // Pack"])
         func openedBody() -> XCUIElement {
             assertRowExists("Trip notes")
             app.staticTexts["Trip notes"].firstMatch.tap()
@@ -147,8 +146,8 @@ final class LargeTextTests: PikosUITestCase {
 
     // qa: IOS-126
     func testAtTheLargestTextUndoSitsUnderTheWholeNotice() {
-        relaunchAtTheLargestText()
         let title = "Return the library book and the two films"
+        launch(with: [title], arguments: Self.largestText)
         deleteFromTheInbox(title)
 
         let undo = app.buttons["Undo"].firstMatch
@@ -160,11 +159,13 @@ final class LargeTextTests: PikosUITestCase {
         XCTAssertTrue(undo.isHittable)
     }
 
+    private static let largestText = [
+        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+    ]
+
     private func relaunchAtTheLargestText() {
         app.terminate()
-        app.launchArguments += [
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
-        ]
+        app.launchArguments += Self.largestText
         app.launch()
     }
 }

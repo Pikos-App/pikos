@@ -5,7 +5,7 @@ final class OpenPageTests: PikosUITestCase {
     // qa: IOS-119
     func testAReminderChangedElsewhereShowsOnTheOpenPage() {
         openPageAlteredElsewhere(
-            "Call the dentist", typed: "Call the dentist today at 11pm",
+            "Call the dentist", from: "Call the dentist today at 11pm",
             """
             INSERT INTO page_reminders (id, page_id, minutes_before, created_at)
             SELECT 'from-the-mac', id, 120, created_at FROM pages WHERE title = 'Call the dentist'
@@ -21,7 +21,7 @@ final class OpenPageTests: PikosUITestCase {
         let trash = """
             UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'
             """
-        openPageAlteredElsewhere("Trip notes", typed: "Trip notes today", trash)
+        openPageAlteredElsewhere("Trip notes", from: "Trip notes today", trash)
         let message = app.staticTexts["This page is in the Trash."]
         XCTAssertTrue(message.exists(within: Self.timeout), "the open page says it was trashed")
         XCTAssertFalse(textInput("Title").isEnabled, "and its title takes no typing")
@@ -40,7 +40,7 @@ final class OpenPageTests: PikosUITestCase {
 
     // qa: IOS-92
     func testThePageMenuOffersARemindersAndThePagesInfo() {
-        quickAdd("Renew the passport today at 11pm")
+        launch(with: ["Renew the passport today at 11pm"])
         allowNotificationsIfAsked()
         assertRowExists("Renew the passport")
         app.collectionViews.staticTexts["Renew the passport"].firstMatch.tap()
@@ -65,7 +65,7 @@ final class OpenPageTests: PikosUITestCase {
 
     // qa: IOS-106
     func testAPageIsSharedFromItsMenuAsAFileNamedAfterIt() {
-        quickAdd("Packing list today")
+        launch(with: ["Packing list today"])
         assertRowExists("Packing list")
         app.collectionViews.staticTexts["Packing list"].firstMatch.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
@@ -86,7 +86,7 @@ final class OpenPageTests: PikosUITestCase {
     // qa: IOS-11
     /// The one flow that crosses into the webview, so it proves the editor bundle shipped.
     func testOpeningAPageShowsTheEditor() {
-        quickAdd("Trip notes today")
+        launch(with: ["Trip notes today"])
         assertRowExists("Trip notes")
 
         app.staticTexts["Trip notes"].firstMatch.tap()
@@ -102,7 +102,7 @@ final class OpenPageTests: PikosUITestCase {
     // qa: IOS-18
     /// Leaving the app mid-title keeps the title, though focus never left the field.
     func testATitleTypedJustBeforeLeavingTheAppIsKept() {
-        quickAdd("Trip notes today")
+        launch(with: ["Trip notes today"])
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
         let title = textInput("Title")
@@ -124,7 +124,7 @@ final class OpenPageTests: PikosUITestCase {
 
     // qa: IOS-65
     func testTheHeaderHidesInTheContentAndTheBarTitleBringsItBack() {
-        quickAdd("Trip notes today")
+        launch(with: ["Trip notes today"])
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
         let title = textInput("Title")
@@ -154,7 +154,7 @@ final class OpenPageTests: PikosUITestCase {
 
     func testALongTitleInTheBarStaysOnScreenWhileTheContentIsEdited() {
         let longTitle = "Plan the kitchen renovation budget with quotes from three builders and the bank"
-        quickAdd("\(longTitle) today")
+        launch(with: ["\(longTitle) today"])
         assertRowExists(longTitle)
         app.staticTexts[longTitle].firstMatch.tap()
         let title = textInput("Title")
@@ -187,7 +187,7 @@ final class OpenPageTests: PikosUITestCase {
 
     // qa: IOS-69
     func testAFocusSessionHidesTheHeaderUntilItStops() {
-        quickAdd("Essay draft today")
+        launch(with: ["Essay draft today"])
         assertRowExists("Essay draft")
         app.staticTexts["Essay draft"].firstMatch.tap()
         let title = textInput("Title")
@@ -210,8 +210,8 @@ final class OpenPageTests: PikosUITestCase {
 
     // qa: IOS-26
     func testThePageMenuCompletesAnOpenPageAndReopensAFinishedOne() {
+        launch(with: ["Water the fern"])
         showView("Inbox")
-        quickAdd("Water the fern")
         let title = app.collectionViews.staticTexts["Water the fern"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
 
@@ -231,8 +231,8 @@ final class OpenPageTests: PikosUITestCase {
 
     // qa: IOS-125
     func testAChangeFromAnOpenPagesMenuIsUndoneOnThePage() {
+        launch(with: ["Water the plants today"])
         showView("Inbox")
-        quickAdd("Water the plants today")
         assertRowExists("Water the plants")
         app.collectionViews.staticTexts["Water the plants"].firstMatch.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
@@ -257,8 +257,8 @@ final class OpenPageTests: PikosUITestCase {
 
     // qa: IOS-87
     func testAPageWithNoTagsShowsOnlyTheTagIcon() {
+        launch(with: ["Pack the lunch"])
         showView("Inbox")
-        quickAdd("Pack the lunch")
         assertRowExists("Pack the lunch")
         app.collectionViews.staticTexts["Pack the lunch"].firstMatch.tap()
 
@@ -267,8 +267,8 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertLessThan(tags.frame.width, tags.frame.height,"and it is the icon alone, with no words beside it")
     }
 
-    private func openPageAlteredElsewhere(_ title: String, typed line: String, _ sql: String) {
-        quickAdd(line)
+    private func openPageAlteredElsewhere(_ title: String, from line: String, _ sql: String) {
+        launch(with: [line])
         allowNotificationsIfAsked()
         assertRowExists(title)
         app.collectionViews.staticTexts[title].firstMatch.tap()

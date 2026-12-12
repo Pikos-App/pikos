@@ -4,7 +4,7 @@ import XCTest
 final class DateTests: PikosUITestCase {
     // qa: IOS-06
     func testAReminderSetInThePageHeaderIsKept() {
-        quickAdd("Call the dentist today at 11pm")
+        launch(with: ["Call the dentist today at 11pm"])
         allowNotificationsIfAsked()
         assertRowExists("Call the dentist")
         app.collectionViews.staticTexts["Call the dentist"].firstMatch.tap()
@@ -97,9 +97,7 @@ final class DateTests: PikosUITestCase {
 
     // qa: IOS-149
     func testAnAllDayPageIsGivenATimeAndMadeAllDayAgain() {
-        showView("Inbox")
-        quickAdd("Pay the rent today")
-        showView("Today")
+        launch(with: ["Pay the rent today"])
         openPage("Pay the rent")
         app.buttons["Add time"].firstMatch.tap()
         let line = app.textFields["Type a time"].firstMatch
@@ -119,8 +117,8 @@ final class DateTests: PikosUITestCase {
 
     // qa: IOS-80
     func testTappingARowsDateOffersDaysToMoveThePageTo() {
+        launch(with: ["Water the plants today"])
         showView("Inbox")
-        quickAdd("Water the plants today")
         assertRowExists("Water the plants")
         let date = app.buttons["When: Today"].firstMatch
         XCTAssertTrue(date.exists(within: Self.timeout), "the row's date is a control")
@@ -136,8 +134,8 @@ final class DateTests: PikosUITestCase {
 
     // qa: IOS-129
     func testNoDateOffersAPagesDateBack() {
+        launch(with: ["Water the plants today at 11:30pm"])
         showView("Inbox")
-        quickAdd("Water the plants today at 11:30pm")
         assertRowExists("Water the plants")
         allowNotificationsIfAsked()
         let before = scheduledStart(titled: "Water the plants")
@@ -155,8 +153,8 @@ final class DateTests: PikosUITestCase {
     }
 
     func testAnUndatedPagesHeaderOffersADate() {
+        launch(with: ["Sort the receipts"])
         showView("Inbox")
-        quickAdd("Sort the receipts")
         assertRowExists("Sort the receipts")
         app.collectionViews.staticTexts["Sort the receipts"].firstMatch.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
@@ -172,7 +170,7 @@ final class DateTests: PikosUITestCase {
     }
 
     private func openPageAtThree() {
-        quickAdd("Pay the rent today at 3pm")
+        launch(with: ["Pay the rent today at 3pm"])
         allowNotificationsIfAsked()
         openPage("Pay the rent")
     }

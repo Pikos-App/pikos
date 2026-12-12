@@ -4,23 +4,19 @@ import XCTest
 final class WriteFeedbackTests: PikosUITestCase {
     // qa: IOS-134
     func testFinishingAPagePlaysOneSuccessFromARepeatingRowAMenuAndABlock() {
-        quickAdd("Stretch every day")
+        // Inside the hours the grid always draws.
+        let hour = min(max(Calendar.current.component(.hour, from: Date()) + 1, 7), 21)
+        let clock = "\(hour % 12 == 0 ? 12 : hour % 12)\(hour < 12 ? "am" : "pm")"
+        launch(with: ["Stretch every day", "Water the fern today", "Dentist today at \(clock) for 1h"])
+        allowNotificationsIfAsked()
         assertRowExists("Stretch")
         row(titled: "Stretch").buttons["Mark as done"].firstMatch.tap()
         wait(until: { self.playedFeedback() == ["success"] })
 
-        quickAdd("Water the fern today")
-        assertRowExists("Water the fern")
         holdForMenu(app.collectionViews.staticTexts["Water the fern"].firstMatch)
         tapInMenu(app.buttons["Complete"].firstMatch)
         wait(until: { self.playedFeedback() == ["success", "success"] })
 
-        // Inside the hours the grid always draws.
-        let hour = min(max(Calendar.current.component(.hour, from: Date()) + 1, 7), 21)
-        let clock = "\(hour % 12 == 0 ? 12 : hour % 12)\(hour < 12 ? "am" : "pm")"
-        quickAdd("Dentist today at \(clock) for 1h")
-        allowNotificationsIfAsked()
-        assertRowExists("Dentist")
         app.buttons["Calendar"].firstMatch.tap()
         let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dentist'")).firstMatch
         XCTAssertTrue(block.exists(within: Self.timeout), "the page is on the calendar")
@@ -31,7 +27,7 @@ final class WriteFeedbackTests: PikosUITestCase {
 
     // qa: IOS-135
     func testAFailedTickPlaysTheErrorWithItsAlertAndNoSuccess() {
-        quickAdd("Buy milk today")
+        launch(with: ["Buy milk today"])
         assertRowExists("Buy milk")
         alterWorkspace("CREATE TRIGGER refuse BEFORE UPDATE ON pages BEGIN SELECT RAISE(ABORT, 'refused'); END")
 
@@ -43,7 +39,7 @@ final class WriteFeedbackTests: PikosUITestCase {
 
     // qa: IOS-136
     func testSendingAPageToADayBySwipeAndMoveToTodayEachPlayOneSuccess() {
-        quickAdd("Book the car in today")
+        launch(with: ["Book the car in today"])
         assertRowExists("Book the car in")
         row(titled: "Book the car in").swipeLeft()
         app.collectionViews.buttons["Tomorrow"].firstMatch.tap()
@@ -65,9 +61,7 @@ final class WriteFeedbackTests: PikosUITestCase {
 
     // qa: IOS-137
     func testTickingARepeatingPageSaysWhenItComesBackAndAPlainOneSaysNothing() throws {
-        quickAdd("Stretch every day")
-        assertRowExists("Stretch")
-        quickAdd("Buy milk today")
+        launch(with: ["Stretch every day", "Buy milk today"])
         assertRowExists("Buy milk")
         row(titled: "Buy milk").buttons["Mark as done"].firstMatch.tap()
         wait(until: { self.playedFeedback() == ["success"] })

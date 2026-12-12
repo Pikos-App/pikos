@@ -5,8 +5,7 @@ import XCTest
 final class WithoutColorTests: PikosUITestCase {
     // qa: IOS-145:2
     func testAPriorityAndALateDateGetMarksOnlyWithDifferentiateWithoutColourOn() {
-        quickAdd("Pay rent today !urgent")
-        quickAdd("Buy milk today")
+        launch(with: ["Pay rent today !urgent", "Buy milk today"])
         assertRowExists("Buy milk")
         alterWorkspace(
             """

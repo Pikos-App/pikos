@@ -9,6 +9,7 @@ final class ScreenShapeTests: PikosUITestCase {
     // qa: IOS-23
     func testTheSidewaysPhoneShowsTheListBesideTheCalendarAndOffersNoWeek() throws {
         try requirePhone()
+        launch(with: ["Trip notes"])
         rotate(to: .landscapeLeft)
 
         let switcher = app.buttons["Switch view"].firstMatch
@@ -27,7 +28,6 @@ final class ScreenShapeTests: PikosUITestCase {
         showView("Inbox")
         XCTAssertFalse(app.buttons["Day peek"].exists, "the day under the list gives way to the calendar beside it")
 
-        quickAdd("Trip notes")
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout), "a page opens from the list beside the calendar")
@@ -36,6 +36,7 @@ final class ScreenShapeTests: PikosUITestCase {
     // qa: IOS-81
     func testAPageAddedToTodayBesideTheCalendarLandsOnTheDayTheCalendarShows() throws {
         try requirePhone()
+        launch()
         rotate(to: .landscapeLeft)
         XCTAssertTrue(visibleDays.waitForHittable())
 
@@ -69,6 +70,7 @@ final class ScreenShapeTests: PikosUITestCase {
 
     func testTheIPadShowsTheSidebarTheListAndTheCalendarAsThreePanels() throws {
         try requirePad()
+        launch(with: ["Trip notes"])
         rotate(to: .landscapeLeft)
 
         let inbox = app.buttons.matching(NSPredicate(format: "label == 'Inbox' OR label BEGINSWITH 'Inbox, '")).firstMatch
@@ -87,7 +89,6 @@ final class ScreenShapeTests: PikosUITestCase {
         XCTAssertTrue(app.buttons["Week"].firstMatch.exists(within: Self.timeout), "a week has the room here")
         visibleDays.tap()
 
-        quickAdd("Trip notes")
         let row = app.collectionViews.staticTexts["Trip notes"].firstMatch
         XCTAssertTrue(row.exists(within: Self.timeout))
         row.tap()
@@ -97,6 +98,7 @@ final class ScreenShapeTests: PikosUITestCase {
 
     func testNarrowingTheWindowKeepsTheOpenPageTheCalendarDayAndAHalfTypedLine() throws {
         try requirePad()
+        launch(with: ["Trip notes"])
         let switcher = app.buttons["Switch view"].firstMatch
         XCTAssertTrue(switcher.waitForHittable())
         XCTAssertFalse(app.buttons["Calendar"].exists, "it starts in the split view")
@@ -106,7 +108,6 @@ final class ScreenShapeTests: PikosUITestCase {
         let dayShown = weekOn.formatted(.dateTime.month(.abbreviated).day())
 
         showView("Inbox")
-        quickAdd("Trip notes")
         let row = app.collectionViews.staticTexts["Trip notes"].firstMatch
         XCTAssertTrue(row.exists(within: Self.timeout))
         row.tap()

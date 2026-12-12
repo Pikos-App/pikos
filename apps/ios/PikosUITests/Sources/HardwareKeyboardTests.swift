@@ -2,14 +2,9 @@ import XCTest
 
 /// A hardware keyboard's keys, on an iPhone as on an iPad, each pressed as a person would and checked by what it opens.
 final class HardwareKeyboardTests: PikosUITestCase {
-    override func setUp() async throws {
-        try await super.setUp()
-        XCTAssertTrue(app.buttons["New page"].firstMatch.waitForHittable(), "the shell is ready for keys")
-        attachKeyboard()
-    }
-
     // qa: IOS-109:2
     func testCommandNOpensQuickAddWhichCommandReturnAddsAndEscapeCancels() {
+        attachKeyboard()
         app.typeKey("n", modifierFlags: .command)
         let line = textInput("What needs doing?")
         XCTAssertTrue(line.exists(within: Self.timeout), "⌘N opens quick add")
@@ -30,6 +25,7 @@ final class HardwareKeyboardTests: PikosUITestCase {
 
     // qa: IOS-109:2
     func testCommandReturnAddsFromTheBodyWithWhatWasWrittenThere() {
+        attachKeyboard()
         app.typeKey("n", modifierFlags: .command)
         let line = textInput("What needs doing?")
         XCTAssertTrue(line.exists(within: Self.timeout))
@@ -51,6 +47,7 @@ final class HardwareKeyboardTests: PikosUITestCase {
 
     // qa: IOS-110:2
     func testCommandKSearchesAndCommandBracketGoesBack() {
+        attachKeyboard()
         app.typeKey("k", modifierFlags: .command)
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.exists(within: Self.timeout), "⌘K opens search")
@@ -61,7 +58,8 @@ final class HardwareKeyboardTests: PikosUITestCase {
 
     // qa: IOS-110:2
     func testCommandBracketGoesBackFromAPageAndCommandWClosesIt() {
-        quickAdd("Trip notes")
+        launch(with: ["Trip notes"])
+        attachKeyboard()
         showView("Inbox")
         let row = app.collectionViews.staticTexts["Trip notes"].firstMatch
         let title = textInput("Title")
@@ -81,6 +79,7 @@ final class HardwareKeyboardTests: PikosUITestCase {
 
     // qa: IOS-111
     func testCommandCommaOpensSettingsWhichKeepsOtherKeysOutUntilEscape() {
+        attachKeyboard()
         app.typeKey(",", modifierFlags: .command)
         let settings = app.navigationBars["Settings"].firstMatch
         XCTAssertTrue(settings.exists(within: Self.timeout), "⌘, opens settings")
@@ -94,6 +93,7 @@ final class HardwareKeyboardTests: PikosUITestCase {
     /// The simulator attaches its keyboard on the first keys a test presses in a launch, and those
     /// reach the app without their modifiers, so press one until it's answered.
     private func attachKeyboard() {
+        XCTAssertTrue(app.buttons["New page"].firstMatch.waitForHittable(), "the shell is ready for keys")
         let settings = app.navigationBars["Settings"].firstMatch
         for _ in 0..<4 {
             app.typeKey(",", modifierFlags: .command)

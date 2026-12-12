@@ -351,6 +351,7 @@ public final class WorkspaceStore {
                         await DemoWorkspace.seed(self)
                     } else {
                         await seedStartHere()
+                        await StartingPages.seed(self)
                     }
                 #else
                     await seedStartHere()

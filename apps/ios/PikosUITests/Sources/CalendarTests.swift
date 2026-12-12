@@ -191,7 +191,7 @@ final class CalendarTests: PikosUITestCase {
         // or late hours is counted by its band rather than drawn, as on the Mac.
         let hour = min(max(Calendar.current.component(.hour, from: Date()) + 1, 7), 21)
         let clock = "\(hour % 12 == 0 ? 12 : hour % 12)\(hour < 12 ? "am" : "pm")"
-        quickAdd("Dentist today at \(clock) for 30m")
+        launch(with: ["Dentist today at \(clock) for 30m"])
         assertRowExists("Dentist")
         app.buttons["Calendar"].firstMatch.tap()
 
@@ -226,7 +226,7 @@ final class CalendarTests: PikosUITestCase {
     // qa: IOS-28
     func testTheCalendarButtonOpensOnTodayAtTheHourBeforeNow() throws {
         try XCTSkipIf(Calendar.current.component(.hour, from: Date()) >= 15, "late in the day the grid opens near the evening anyway")
-        quickAdd("Late swim today at 9pm")
+        launch(with: ["Late swim today at 9pm"])
         assertRowExists("Late swim")
         app.buttons["Calendar"].firstMatch.tap()
 
@@ -255,9 +255,8 @@ final class CalendarTests: PikosUITestCase {
         // neighbour that shares today's week: tomorrow, or yesterday when today ends the week.
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
         let forward = Calendar.current.isDate(tomorrow, equalTo: Date(), toGranularity: .weekOfYear)
+        launch(with: ["Late swim today at 9pm", "Late run \(forward ? "tomorrow" : "yesterday") at 9pm"])
         let step = app.buttons[forward ? "Next" : "Previous"].firstMatch
-        quickAdd("Late swim today at 9pm")
-        quickAdd("Late run \(forward ? "tomorrow" : "yesterday") at 9pm")
         app.buttons["Calendar"].firstMatch.tap()
 
         let grid = app.scrollViews.firstMatch

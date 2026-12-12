@@ -15,7 +15,7 @@ final class ComingBackTests: PikosUITestCase {
 
     // qa: IOS-114
     func testThePageBeingReadComesBackAfterTheSystemEndsTheApp() {
-        quickAdd("Trip notes today")
+        launch(with: ["Trip notes today"])
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
@@ -29,12 +29,8 @@ final class ComingBackTests: PikosUITestCase {
 
     // qa: IOS-115
     func testTheViewAndTheCalendarsSpanComeBackAfterTheSystemEndsTheApp() {
-        app.buttons["Switch view"].firstMatch.tap()
-        let newFolder = app.buttons["New folder"].firstMatch
-        XCTAssertTrue(newFolder.exists(within: Self.timeout))
-        newFolder.tap()
-        app.typeText("Errands\n")
-        quickAdd("Buy stamps")
+        launch(inFolders: ["Errands": ["Buy stamps"]])
+        showView("Errands")
         assertRowExists("Buy stamps")
         app.staticTexts["Buy stamps"].firstMatch.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))

@@ -4,7 +4,7 @@ import XCTest
 final class LinkTests: PikosUITestCase {
     // qa: IOS-20
     func testAFocusLinkOpensThePageWithTheTimerRunning() throws {
-        quickAdd("Write the report today")
+        launch(with: ["Write the report today"])
         assertRowExists("Write the report")
         let id = try XCTUnwrap(pageId(titled: "Write the report"))
 
@@ -61,12 +61,8 @@ final class LinkTests: PikosUITestCase {
     // qa: IOS-175
     /// The link a folder's List widget opens, with Pikos already open and while it is still opening.
     func testAFoldersLinkOpensThatFolder() throws {
-        app.buttons["Switch view"].firstMatch.tap()
-        let newFolder = app.buttons["New folder"].firstMatch
-        XCTAssertTrue(newFolder.exists(within: Self.timeout))
-        newFolder.tap()
-        app.typeText("Errands\n")
-        quickAdd("Buy stamps")
+        launch(inFolders: ["Errands": ["Buy stamps"]])
+        showView("Errands")
         assertRowExists("Buy stamps")
         let id = try XCTUnwrap(pageColumn("folder_id", titled: "Buy stamps"))
         let link = try XCTUnwrap(URL(string: "pikos://folder/\(id)"))
@@ -87,6 +83,7 @@ final class LinkTests: PikosUITestCase {
 
     // qa: IOS-176
     func testALinkToAFolderThatIsGoneSaysSo() throws {
+        launch()
         XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "pikos://folder/\(UUID().uuidString)")))
 
         XCTAssertTrue(app.staticTexts["That folder no longer exists."].exists(within: Self.timeout))

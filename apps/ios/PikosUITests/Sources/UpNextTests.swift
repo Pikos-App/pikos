@@ -4,8 +4,8 @@ import XCTest
 final class UpNextTests: PikosUITestCase {
     // qa: IOS-12:2
     func testDraggingAPageOntoTheDayGivesItATime() {
+        launch(with: ["Plan the offsite today"])
         tickTheWelcomePageOffToday()
-        quickAdd("Plan the offsite today")
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
 
@@ -28,8 +28,8 @@ final class UpNextTests: PikosUITestCase {
 
     // qa: IOS-85
     func testDroppingATimedPageOnTheDaysAllDayRowMakesItAllDayToday() {
+        launch(with: ["Call the bank today at 11:59pm"])
         showView("Inbox")
-        quickAdd("Call the bank today at 11:59pm")
         let title = app.collectionViews.staticTexts["Call the bank"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
         let peek = app.buttons["Day peek"].firstMatch
@@ -55,8 +55,8 @@ final class UpNextTests: PikosUITestCase {
 
     // qa: IOS-141:2
     func testHoldingABlockInUpNextOpensTheMenuItHasOnTheCalendar() {
+        launch(with: ["Call the bank today at \(soon)"])
         showView("Inbox")
-        quickAdd("Call the bank today at \(soon)")
         allowNotificationsIfAsked()
 
         let playedBefore = playedFeedback()
@@ -69,8 +69,8 @@ final class UpNextTests: PikosUITestCase {
 
     // qa: IOS-141:2
     func testHoldingARepeatingBlockInUpNextOffersThisDatesOwnVerbs() {
+        launch(with: ["Standup every day at \(soon)"])
         showView("Inbox")
-        quickAdd("Standup every day at \(soon)")
         allowNotificationsIfAsked()
         let block = upNextBlock("Standup")
         let firstDay = scheduledStart(titled: "Standup")
@@ -92,8 +92,8 @@ final class UpNextTests: PikosUITestCase {
     // qa: IOS-13
     /// A drag that ends anywhere but the day must not leave the day waiting for a drop.
     func testALiftedPageLetGoOverTheListLeavesTheDayAsItWas() {
+        launch(with: ["Plan the offsite today"])
         tickTheWelcomePageOffToday()
-        quickAdd("Plan the offsite today")
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
 

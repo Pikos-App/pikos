@@ -4,7 +4,7 @@ import XCTest
 final class RepeatTests: PikosUITestCase {
     // qa: IOS-163
     func testARepeatingPagesDateChipSaysThatItRepeats() {
-        quickAdd("Water the plants today every day")
+        launch(with: ["Water the plants today every day"])
         openPage("Water the plants")
 
         XCTAssertTrue(app.buttons["Repeats: Today"].exists(within: 5))
@@ -13,7 +13,7 @@ final class RepeatTests: PikosUITestCase {
     // qa: IOS-07:3
     /// The desktop's week-of-the-month preset and an end, both saved and read back through the rule layer.
     func testAMonthlyWeekdayRepeatWithAnEndIsKept() {
-        quickAdd("Book club today")
+        launch(with: ["Book club today"])
         assertRowExists("Book club")
 
         openRepeat("Book club")
@@ -79,8 +79,8 @@ final class RepeatTests: PikosUITestCase {
 
     // qa: IOS-105
     func testNoDateOnARepeatingPageEndsTheRepeatAndUndoBringsItBack() {
+        launch(with: ["Stretch every day"])
         showView("Inbox")
-        quickAdd("Stretch every day")
         assertRowExists("Stretch")
         let date = app.buttons["When: Today"].firstMatch
         XCTAssertTrue(date.exists(within: Self.timeout), "the repeating page is on today")
@@ -101,8 +101,8 @@ final class RepeatTests: PikosUITestCase {
     // qa: IOS-17
     /// Deleting a series asks this date or all of them; deleting one keeps the series.
     func testDeletingARepeatingPageAsksAndCanDeleteJustOneDate() {
+        launch(with: ["Standup every day at 9am"])
         showView("Upcoming")
-        quickAdd("Standup every day at 9am")
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
@@ -121,8 +121,8 @@ final class RepeatTests: PikosUITestCase {
 
     // qa: IOS-86:3
     func testARepeatingPageSentToTomorrowMovesJustThatDate() {
+        launch(with: ["Standup every day at 9am"])
         showView("Upcoming")
-        quickAdd("Standup every day at 9am")
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
@@ -148,8 +148,8 @@ final class RepeatTests: PikosUITestCase {
 
     // qa: IOS-103
     func testALaterDateSentBackToTomorrowWithThisAndFollowingSplitsTheSeries() {
+        launch(with: ["Standup every day at 9am"])
         showView("Upcoming")
-        quickAdd("Standup every day at 9am")
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
@@ -183,8 +183,8 @@ final class RepeatTests: PikosUITestCase {
 
     // qa: IOS-86:3
     func testARepeatingPageSentToTomorrowWithAllDatesMovesTheSeries() {
+        launch(with: ["Standup every day at 9am"])
         showView("Upcoming")
-        quickAdd("Standup every day at 9am")
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
@@ -212,8 +212,8 @@ final class RepeatTests: PikosUITestCase {
 
     // qa: IOS-86:3
     func testARepeatingPageGivenADayInTheWhenSheetAsksOnceTheSheetCloses() {
+        launch(with: ["Standup every day at 9am"])
         showView("Upcoming")
-        quickAdd("Standup every day at 9am")
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))

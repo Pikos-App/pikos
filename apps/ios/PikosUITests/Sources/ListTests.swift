@@ -54,8 +54,8 @@ final class ListTests: PikosUITestCase {
 
     // qa: IOS-158
     func testPullingAnEmptyListDownShowsWhatArrivedFromElsewhere() {
+        launch(with: ["Trip notes"])
         showView("Inbox")
-        quickAdd("Trip notes")
         assertRowExists("Trip notes")
         alterWorkspace(
             "UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'")
@@ -70,9 +70,10 @@ final class ListTests: PikosUITestCase {
 
     // qa: IOS-89
     func testATrashedPageIsDeletedForeverAndTheTrashEmpties() {
+        let titles = ["Old receipt", "Old flyer"]
+        launch(with: titles)
         showView("Inbox")
-        for title in ["Old receipt", "Old flyer"] {
-            quickAdd(title)
+        for title in titles {
             assertRowExists(title)
             row(titled: title).swipeLeft()
             app.buttons["Delete"].firstMatch.tap()
@@ -108,7 +109,7 @@ final class ListTests: PikosUITestCase {
     // qa: IOS-04:2
     /// The checkbox sits beside the link rather than inside it, so it has to be proven to land.
     func testTickingAPageMovesItOutOfTheOpenList() {
-        quickAdd("Buy milk today")
+        launch(with: ["Buy milk today"])
         assertRowExists("Buy milk")
 
         row(titled: "Buy milk").buttons["Mark as done"].firstMatch.tap()
@@ -123,8 +124,8 @@ final class ListTests: PikosUITestCase {
 
     // qa: IOS-04:2
     func testTheCompletedSectionLoadsAgainAfterSwitchingViews() {
+        launch(with: ["Buy milk"])
         showView("Inbox")
-        quickAdd("Buy milk")
         assertRowExists("Buy milk")
         app.buttons["Mark as done"].firstMatch.tap()
         let completed = app.buttons["Completed (1)"]
@@ -144,7 +145,7 @@ final class ListTests: PikosUITestCase {
 
     // qa: IOS-121
     func testPullingTheListDownShowsWhatChangedElsewhere() {
-        quickAdd("Trip notes today")
+        launch(with: ["Trip notes today"])
         assertRowExists("Trip notes")
         alterWorkspace(
             "UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'")
@@ -160,11 +161,9 @@ final class ListTests: PikosUITestCase {
 
     // qa: IOS-09:2
     func testAnInboxRearrangedByHandKeepsItsOrderAfterARelaunch() {
+        launch(with: ["Alpha errand", "Beta errand", "Gamma errand"])
         showView("Inbox")
-        for title in ["Alpha errand", "Beta errand", "Gamma errand"] {
-            quickAdd(title)
-            assertRowExists(title)
-        }
+        assertRowExists("Gamma errand")
         app.buttons["Select"].firstMatch.tap()
 
         let handle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder' AND label CONTAINS 'Gamma'")).firstMatch
@@ -188,7 +187,7 @@ final class ListTests: PikosUITestCase {
     /// The desktop's signature move on a phone: lift a page, drop it on an hour of today.
     /// One press, two outcomes: still opens the menu, moving carries the page (the drag tests below).
     func testHoldingARowStillOpensItsMenu() {
-        quickAdd("Plan the offsite today")
+        launch(with: ["Plan the offsite today"])
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
 
@@ -201,8 +200,8 @@ final class ListTests: PikosUITestCase {
     // qa: IOS-16:2
     /// A left swipe offers the likeliest day, When and Folder.
     func testARowSwipesLeftToADayWhenOrAFolder() {
+        launch(with: ["Book the car in"])
         showView("Inbox")
-        quickAdd("Book the car in")
         assertRowExists("Book the car in")
         row(titled: "Book the car in").swipeLeft()
         XCTAssertTrue(app.buttons["Today"].exists(within: 5), "the likeliest day")
@@ -214,8 +213,8 @@ final class ListTests: PikosUITestCase {
 
     // qa: IOS-16:2
     func testAFinishedRowSwipesLeftToADayAsAnOpenOneDoes() {
+        launch(with: ["Renew the passport"])
         showView("Inbox")
-        quickAdd("Renew the passport")
         assertRowExists("Renew the passport")
         app.buttons["Mark as done"].firstMatch.tap()
         let completed = app.buttons["Completed (1)"]
@@ -231,6 +230,7 @@ final class ListTests: PikosUITestCase {
     // qa: IOS-127
     func testTheNoticeLeavesByItselfUnlessAScreenReaderOrSwitchNeedsItToWait() {
         let pastTheCountdown: TimeInterval = 12
+        launch(with: ["Alpha errand", "Beta errand"])
         let undo = app.buttons["Undo"].firstMatch
 
         deleteFromTheInbox("Alpha errand")
@@ -254,8 +254,8 @@ final class ListTests: PikosUITestCase {
     // qa: IOS-67
     /// Delete ends the left swipe and goes to the trash with Undo.
     func testARowSwipesLeftToDeleteWithUndo() {
+        launch(with: ["Return the library book"])
         showView("Inbox")
-        quickAdd("Return the library book")
         assertRowExists("Return the library book")
         row(titled: "Return the library book").swipeLeft()
         let delete = app.buttons["Delete"].firstMatch

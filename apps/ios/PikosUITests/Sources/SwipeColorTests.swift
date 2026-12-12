@@ -3,8 +3,8 @@ import XCTest
 final class SwipeColorTests: PikosUITestCase {
     // qa: IOS-146
     func testDeleteIsRedOnAPageAndATrashedPage() throws {
+        launch(with: ["Old receipt"])
         showView("Inbox")
-        quickAdd("Old receipt")
         assertRowExists("Old receipt")
         row(titled: "Old receipt").swipeLeft()
         try assertIsRed(app.collectionViews.buttons["Delete"].firstMatch)

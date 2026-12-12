@@ -7,7 +7,7 @@ final class SpokenRowTests: PikosUITestCase {
 
     // qa: IOS-160:3
     func testAListRowIsOneButtonNamedAfterItsPageThenItsFactsAndOpensIt() {
-        quickAdd("Water the plants today every day !high")
+        launch(with: ["Water the plants today every day !high"])
 
         let row = app.buttons["Water the plants, Today, High priority, Repeats"].firstMatch
         XCTAssertTrue(row.exists(within: Self.timeout), "one element says the whole row")
@@ -18,7 +18,7 @@ final class SpokenRowTests: PikosUITestCase {
 
     // qa: IOS-160:3
     func testASearchResultReadsItsDateAsItsRowInTheListDoes() {
-        quickAdd("Return the library book today !urgent")
+        launch(with: ["Return the library book today !urgent"])
         let label = "Return the library book, Today, Urgent priority"
         XCTAssertTrue(app.buttons[label].firstMatch.exists(within: Self.timeout))
 
@@ -34,8 +34,8 @@ final class SpokenRowTests: PikosUITestCase {
 
     // qa: IOS-160:3
     func testInSelectModeARowSaysItIsSelectedAndItsReorderHandleNamesThePage() {
+        launch(with: ["Alpha errand"])
         showView("Inbox")
-        quickAdd("Alpha errand")
         let row = app.buttons["Alpha errand"].firstMatch
         XCTAssertTrue(row.exists(within: Self.timeout))
 
@@ -50,8 +50,8 @@ final class SpokenRowTests: PikosUITestCase {
 
     // qa: IOS-162
     func testASectionsTitleAndCountAreOneElementBesideAPlainMoveToToday() {
+        launch(with: ["Pay rent today", "Book the car in today"])
         for title in ["Pay rent", "Book the car in"] {
-            quickAdd("\(title) today")
             XCTAssertTrue(app.buttons["\(title), Today"].exists(within: Self.timeout))
         }
         alterWorkspace(

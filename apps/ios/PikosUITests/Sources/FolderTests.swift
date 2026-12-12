@@ -4,9 +4,8 @@ import XCTest
 final class FolderTests: PikosUITestCase {
     // qa: IOS-128
     func testMoveToFolderFromTheHoldMenuOffersTheOldFolderBack() {
-        addFolder("Errands")
+        launch(with: ["Buy stamps"], inFolders: ["Errands": []])
         showView("Inbox")
-        quickAdd("Buy stamps")
         assertRowExists("Buy stamps")
 
         holdForMenu(app.collectionViews.staticTexts["Buy stamps"].firstMatch)
@@ -51,11 +50,9 @@ final class FolderTests: PikosUITestCase {
 
     // qa: IOS-133
     func testDeletingAFolderSaysWhatWentAndUndoBringsTheFolderAndItsPagesBack() {
-        addFolder("Reading")
-        for title in ["Read the essay", "Return the novel"] {
-            quickAdd(title)
-            assertRowExists(title)
-        }
+        launch(inFolders: ["Reading": ["Read the essay", "Return the novel"]])
+        showView("Reading")
+        assertRowExists("Return the novel")
         select(["Return the novel"])
         app.buttons["Complete"].firstMatch.tap()
         wait(until: { self.pageColumn("status", titled: "Return the novel") == "done" })
@@ -114,8 +111,8 @@ final class FolderTests: PikosUITestCase {
 
     // qa: IOS-93
     func testAFolderNamedInThePagesFolderSearchIsMadeAndHoldsThePage() {
+        launch(with: ["Return the drill"])
         showView("Inbox")
-        quickAdd("Return the drill")
         app.collectionViews.staticTexts["Return the drill"].firstMatch.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
 
@@ -134,13 +131,8 @@ final class FolderTests: PikosUITestCase {
     // qa: IOS-10
     /// The menu is spring-loaded: a page held over the title opens it, and a folder in it takes the drop.
     func testAPageCarriedOntoAFolderInTheSwitcherMovesThere() {
-        app.buttons["Switch view"].firstMatch.tap()
-        let newFolder = app.buttons["New folder"].firstMatch
-        XCTAssertTrue(newFolder.exists(within: Self.timeout))
-        newFolder.tap()
-        app.typeText("Errands\n")
+        launch(with: ["Buy stamps"], inFolders: ["Errands": []])
         showView("Inbox")
-        quickAdd("Buy stamps")
         let page = app.staticTexts["Buy stamps"].firstMatch
         XCTAssertTrue(page.exists(within: Self.timeout))
 
@@ -167,8 +159,8 @@ final class FolderTests: PikosUITestCase {
 
     // qa: IOS-83
     func testAPageCarriedOntoTodayInTheSwitcherMovesToToday() throws {
+        launch(with: ["Post the parcel"])
         showView("Inbox")
-        quickAdd("Post the parcel")
         let page = app.staticTexts["Post the parcel"].firstMatch
         XCTAssertTrue(page.exists(within: Self.timeout))
 

@@ -16,11 +16,10 @@ final class SelectingTests: PikosUITestCase {
     // qa: IOS-79
     /// At a larger text size, where the system's own select circle took a wider gutter than the checkbox.
     func testSelectingPutsTheSelectionCircleInTheCheckboxsPlace() {
-        app.terminate()
-        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
-        app.launch()
+        launch(
+            with: ["Alpha errand"],
+            arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
         showView("Inbox")
-        quickAdd("Alpha errand")
         assertRowExists("Alpha errand")
         let row = row(titled: "Alpha errand")
         let title = app.staticTexts["Alpha errand"].firstMatch
@@ -44,11 +43,9 @@ final class SelectingTests: PikosUITestCase {
 
     // qa: IOS-88
     func testTheSelectBarNamesItsVerbsAndSetsPriorityFromMore() {
+        launch(with: ["Alpha errand", "Beta errand"])
         showView("Inbox")
-        for title in ["Alpha errand", "Beta errand"] {
-            quickAdd(title)
-            assertRowExists(title)
-        }
+        assertRowExists("Beta errand")
         app.buttons["Select"].firstMatch.tap()
         for title in ["Alpha errand", "Beta errand"] {
             app.staticTexts[title].firstMatch.tap()
@@ -74,11 +71,9 @@ final class SelectingTests: PikosUITestCase {
 
     // qa: IOS-124
     func testSelectModesNoticesSayHowManyPagesTheyChanged() {
+        launch(with: ["Alpha errand", "Beta errand"])
         showView("Inbox")
-        for title in ["Alpha errand", "Beta errand"] {
-            quickAdd(title)
-            assertRowExists(title)
-        }
+        assertRowExists("Beta errand")
 
         for (titles, notice) in [
             (["Alpha errand"], "Scheduled 1 page"), (["Alpha errand", "Beta errand"], "Scheduled 2 pages"),
@@ -93,10 +88,8 @@ final class SelectingTests: PikosUITestCase {
 
     // qa: IOS-130
     func testSelectModesCompleteOffersEveryPageBackARepeatingOneIncluded() {
+        launch(with: ["Alpha errand", "Stretch every day"])
         showView("Inbox")
-        quickAdd("Alpha errand")
-        assertRowExists("Alpha errand")
-        quickAdd("Stretch every day")
         assertRowExists("Stretch")
         let finishedDates = { self.pageColumn("(SELECT count(*) FROM completed_set)", titled: "Alpha errand") }
 
@@ -112,13 +105,9 @@ final class SelectingTests: PikosUITestCase {
 
     // qa: IOS-131
     func testSelectModesWhenPutsEachPagesOwnDateAndRepeatBack() {
+        launch(with: ["Alpha errand", "Beta errand today", "Stretch every day"])
         showView("Inbox")
-        for (line, title) in [
-            ("Alpha errand", "Alpha errand"), ("Beta errand today", "Beta errand"), ("Stretch every day", "Stretch"),
-        ] {
-            quickAdd(line)
-            assertRowExists(title)
-        }
+        assertRowExists("Stretch")
         let today = scheduledStart(titled: "Beta errand")
         XCTAssertNotNil(today)
 
@@ -145,12 +134,10 @@ final class SelectingTests: PikosUITestCase {
 
     // qa: IOS-132
     func testSelectModesMovePutsEachPageBackInItsOwnFolder() {
-        addFolder("House")
-        addFolder("Errands")
-        quickAdd("Alpha errand tomorrow")
-        assertRowExists("Alpha errand")
+        launch(
+            with: ["Beta errand tomorrow"],
+            inFolders: ["House": [], "Errands": ["Alpha errand tomorrow"]])
         showView("Upcoming")
-        quickAdd("Beta errand tomorrow")
         assertRowExists("Beta errand")
         XCTAssertEqual(folderName(titled: "Alpha errand"), "Errands")
         XCTAssertNil(folderName(titled: "Beta errand"))

@@ -4,8 +4,8 @@ import XCTest
 final class QuickAddTests: PikosUITestCase {
     // qa: IOS-91
     func testQuickAddsChipsReadAsTheMacsAndSetARepeatAndATag() {
+        launch(with: ["Fix the gate #home"])
         showView("Inbox")
-        quickAdd("Fix the gate #home")
         assertRowExists("Fix the gate")
 
         app.buttons["New page"].firstMatch.tap()

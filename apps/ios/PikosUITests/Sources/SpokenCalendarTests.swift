@@ -6,7 +6,7 @@ final class SpokenCalendarTests: PikosUITestCase {
 
     // qa: IOS-165:3
     func testInThreeDaysABlockSaysItsDayInsideAColumnNamedForIt() {
-        quickAdd("Dentist today at 10am for 1h")
+        launch(with: ["Dentist today at 10am for 1h"])
         allowNotificationsIfAsked()
         openCalendar(span: "Three days")
 
@@ -18,7 +18,7 @@ final class SpokenCalendarTests: PikosUITestCase {
 
     // qa: IOS-165:3
     func testAnAllDayBarSaysItIsAllDayAndWhetherItIsDone() {
-        quickAdd("Pay rent today")
+        launch(with: ["Pay rent today"])
         openCalendar(span: "One day")
         let open = app.buttons["Pay rent, all day"].firstMatch
         XCTAssertTrue(open.exists(within: Self.timeout), "one day on screen needs no weekday")
@@ -34,9 +34,8 @@ final class SpokenCalendarTests: PikosUITestCase {
 
     // qa: IOS-165:3
     func testAFoldedBandSaysHowManyPagesItHides() {
-        quickAdd("Early swim today at 3am for 30m")
+        launch(with: ["Early swim today at 3am for 30m", "Early run today at 4am for 30m"])
         allowNotificationsIfAsked()
-        quickAdd("Early run today at 4am for 30m")
         openCalendar(span: "One day")
 
         let band = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Early hours'")).firstMatch
@@ -46,12 +45,11 @@ final class SpokenCalendarTests: PikosUITestCase {
 
     // qa: IOS-166
     func testABlockInUpNextSaysWhenItIsDone() {
-        showView("Inbox")
         let hour = Calendar.current.component(.hour, from: Date())
         let soon = hour >= 22 ? "11:30pm" : hour + 1 < 12 ? "\(hour + 1)am" : hour == 11 ? "12pm" : "\(hour - 11)pm"
-        quickAdd("Call the bank today at \(soon)")
+        launch(with: ["Call the bank today at \(soon)", "Water the fern today at \(soon)"])
         allowNotificationsIfAsked()
-        quickAdd("Water the fern today at \(soon)")
+        showView("Inbox")
 
         let blocks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Call the bank, '"))
         XCTAssertTrue(blocks.firstMatch.exists(within: Self.timeout))
