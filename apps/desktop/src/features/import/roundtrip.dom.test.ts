@@ -3,7 +3,7 @@
 // CSV path: CSV -> prepareCSVRows + applyMappings -> verify metadata -> build CSV -> re-parse.
 //
 // Both ends of the MD loop are tiptap-markdown, so it says nothing about the Markdown a vault export
-// writes; that is the Rust exporter, covered by markdownExport.conformance.test.ts.
+// writes; that is the Rust exporter, covered by markdownExport.conformance.dom.test.ts.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";

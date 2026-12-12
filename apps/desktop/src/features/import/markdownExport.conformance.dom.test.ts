@@ -1,6 +1,6 @@
 // Import, run against the table the Rust exporter also runs. A vault export writes Markdown from
 // `prosemirror_to_markdown` and re-import comes back through `convertMarkdownToTiptap`; those are the
-// two dialects that meet. `roundtrip.test.ts` serializes with `tiptap-markdown`, so it round-trips the
+// two dialects that meet. `roundtrip.dom.test.ts` serializes with `tiptap-markdown`, so it round-trips the
 // importer against itself.
 
 import { readFileSync } from "node:fs";

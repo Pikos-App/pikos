@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from "node:url";
 
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 import { define } from "./vite.config";
 
@@ -10,6 +10,14 @@ import { define } from "./vite.config";
 // across machines and CI. CI's second pass sets PIKOS_TEST_TZ to UTC+14, where a week boundary
 // or a day cutoff computed in UTC lands on the wrong day.
 process.env["TZ"] = process.env["PIKOS_TEST_TZ"] ?? "UTC";
+
+// seeds/ carries two suites of its own — the tutorial seed's unit test and
+// the synced-calendar conformance runner — so it has to be swept too.
+const ALL_TESTS = ["src/**/*.test.{ts,tsx}", "seeds/**/*.test.{ts,tsx}"];
+
+// A simulated browser is slow to start, so only a test named for it gets one: a component's
+// `.test.tsx`, or a `.dom.test.ts` for anything else that touches `window` or `document`.
+const DOM_TESTS = ["{src,seeds}/**/*.test.tsx", "{src,seeds}/**/*.dom.test.ts"];
 
 export default defineConfig({
   // The build's own flags, so a test sees the features a build made without them has.
@@ -67,7 +75,6 @@ export default defineConfig({
       // test file gets MockStorageAdapter without stubbing the env per-file.
       VITE_TEST_MODE: "true",
     },
-    environment: "jsdom",
     // Node 26 has a `localStorage` of its own that is undefined without a backing file, and it
     // shadows jsdom's, so every suite failed on `localStorage.clear()`. Node 24 accepts the flag.
     execArgv: ["--no-experimental-webstorage"],
@@ -83,9 +90,25 @@ export default defineConfig({
       "**/crates/pikos-db/tests/fixtures/**",
       "**/crates/pikos-recurrence/tests/fixtures/**",
     ],
-    // seeds/ carries two suites of its own — the tutorial seed's unit test and
-    // the synced-calendar conformance runner — so it has to be swept too.
-    include: ["src/**/*.test.{ts,tsx}", "seeds/**/*.test.{ts,tsx}"],
-    setupFiles: ["./src/test/setup.ts"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          environment: "node",
+          exclude: [...configDefaults.exclude, ...DOM_TESTS],
+          include: ALL_TESTS,
+          name: "node",
+        },
+      },
+      {
+        extends: true,
+        test: {
+          environment: "jsdom",
+          include: DOM_TESTS,
+          name: "dom",
+          setupFiles: ["./src/test/setup.ts"],
+        },
+      },
+    ],
   },
 });

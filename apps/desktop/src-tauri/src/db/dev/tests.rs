@@ -773,7 +773,7 @@ fn page_with_images() -> String {
     .to_string()
 }
 
-// The export this test writes, committed; `roundtrip.test.ts` imports it back.
+// The export this test writes, committed; `roundtrip.dom.test.ts` imports it back.
 const MARKDOWN_VAULT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../../crates/pikos-db/tests/fixtures/markdown-vault"

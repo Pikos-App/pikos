@@ -8,7 +8,6 @@ process.env["TZ"] = process.env["PIKOS_TEST_TZ"] ?? "UTC";
 export default defineConfig({
   test: {
     ...(process.env["CI"] ? {} : { maxWorkers: "50%" }),
-    environment: "jsdom",
     // The conformance tables are read off disk, outside vitest's module graph, so `--changed`
     // selects nothing when one is edited. `cargo test` runs everything, so the Rust runners catch a
     // break, while this half would stay quiet until CI. Vitest replaces the default list rather

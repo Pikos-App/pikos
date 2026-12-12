@@ -4,7 +4,7 @@
 // A Tiptap upgrade that changes an answer fails here first.
 //
 // Regenerate after a deliberate change: UPDATE_MARKDOWN_CORPUS=1 pnpm --filter @pikos/desktop
-// exec vitest run src/features/import/markdownImport.parity.test.ts
+// exec vitest run src/features/import/markdownImport.parity.dom.test.ts
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
