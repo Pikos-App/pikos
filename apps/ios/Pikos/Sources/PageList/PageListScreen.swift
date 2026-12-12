@@ -35,7 +35,7 @@ struct PageListScreen: View {
                 if isSelecting || layout != .single {
                     Color.clear.frame(height: ShellBar.clearance)
                 } else {
-                    DayPeek()
+                    DayPeek(actions: $actions)
                         .transition(.move(edge: .bottom))
                 }
             }

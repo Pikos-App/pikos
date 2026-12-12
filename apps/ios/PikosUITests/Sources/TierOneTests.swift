@@ -390,6 +390,33 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertFalse(isTrashed("Read the essay") || isTrashed("Return the novel"), "and so are its pages")
     }
 
+    // qa: IOS-142
+    func testHoldingAFolderInTheSwitcherRenamesAndDeletesIt() {
+        addFolder("Reading")
+        let folder = { (name: String) in
+            self.app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch
+        }
+
+        app.buttons["Switch view"].firstMatch.tap()
+        XCTAssertTrue(folder("Trash").waitForExistence(timeout: Self.timeout))
+        holdForMenu(folder("Reading"))
+        XCTAssertTrue(app.buttons["Color"].firstMatch.waitForExistence(timeout: 5), "the Folders sheet's menu")
+        XCTAssertTrue(tapInMenu(app.buttons["Rename"].firstMatch))
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText(" list")
+        app.alerts.buttons["Rename"].firstMatch.tap()
+        XCTAssertTrue(folder("Reading list").waitForExistence(timeout: 5))
+        XCTAssertTrue(folder("Reading list").isSelected, "the folder on screen is still the one chosen")
+
+        holdForMenu(folder("Reading list"))
+        XCTAssertTrue(tapInMenu(app.buttons["Delete"].firstMatch))
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        wait(until: { undo.isHittable })
+        XCTAssertFalse(folder("Reading list").exists, "the switcher has closed, so Undo isn't under it")
+    }
+
     // qa: IOS-21
     func testScrollingTheCalendarDownShrinksTheBarAndTappingBringsItBack() {
         app.buttons["Calendar"].firstMatch.tap()
@@ -1489,6 +1516,51 @@ final class TierOneTests: PikosUITestCase {
             app.staticTexts["“Call the bank” moved to Today"].waitForExistence(timeout: 5),
             "the drop makes the page all-day today, where an hour would have named its time")
         XCTAssertFalse(app.descendants(matching: .any)["All day today"].exists, "and the day settles back")
+    }
+
+    // qa: IOS-141:2
+    func testHoldingABlockInUpNextOpensTheMenuItHasOnTheCalendar() {
+        showView("Inbox")
+        quickAdd("Call the bank today at \(soon)")
+        allowNotificationsIfAsked()
+
+        let playedBefore = playedFeedback()
+        holdForMenu(upNextBlock("Call the bank"))
+        XCTAssertTrue(app.buttons["Priority"].firstMatch.waitForExistence(timeout: 5), "a one-off block has the page's menu")
+        XCTAssertEqual(playedFeedback(), playedBefore, "and the hold moved nothing")
+        XCTAssertTrue(tapInMenu(app.buttons["Complete"].firstMatch))
+        wait(until: { self.pageColumn("status", titled: "Call the bank") == "done" })
+    }
+
+    // qa: IOS-141:2
+    func testHoldingARepeatingBlockInUpNextOffersThisDatesOwnVerbs() {
+        showView("Inbox")
+        quickAdd("Standup every day at \(soon)")
+        allowNotificationsIfAsked()
+        let block = upNextBlock("Standup")
+        let firstDay = scheduledStart(titled: "Standup")
+
+        holdForMenu(block)
+        XCTAssertTrue(app.buttons["Move…"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Delete this date"].firstMatch.exists)
+        XCTAssertTrue(tapInMenu(app.buttons["Complete this one"].firstMatch))
+        wait(until: { self.scheduledStart(titled: "Standup") != firstDay })
+    }
+
+    /// A time later today that Up next has on screen, which shows three hours from this one.
+    private var soon: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        let isLate = hour >= 22
+        if isLate { return "11:30pm" }
+
+        let next = hour + 1
+        return next < 12 ? "\(next)am" : next == 12 ? "12pm" : "\(next - 12)pm"
+    }
+
+    private func upNextBlock(_ title: String) -> XCUIElement {
+        let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "Up next draws \(title)")
+        return block
     }
 
     /// The menu a hold opens fills the space under the row's left side, and a finger that slides into

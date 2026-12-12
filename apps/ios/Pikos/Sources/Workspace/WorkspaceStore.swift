@@ -1135,6 +1135,9 @@ public final class WorkspaceStore {
         guard !trimmed.isEmpty else { return }
         do {
             _ = try await workspace.renameFolder(id: id, name: trimmed)
+            if case .folder(let shown, _) = scope, shown == id {
+                scope = .folder(id: id, name: trimmed)
+            }
             await refresh()
         } catch {
             fail("rename the folder", error, id: id)

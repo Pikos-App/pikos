@@ -12,13 +12,10 @@ struct CalendarGrid: View {
     let hourHeightBase: CGFloat
     let folderColors: [String: Color]
     @Binding var actions: PageActionState
+    let occurrences: OccurrenceActions
     let onOpen: (String) -> Void
     /// Tick or untick a one-off block, which *is* its page.
     let onToggleDone: (CalendarEntry) -> Void
-    /// Finish the occurrence this block is, rather than the one the series owes next.
-    let onComplete: (CalendarEntry) -> Void
-    let onSkip: (CalendarEntry) -> Void
-    let onMove: (CalendarEntry) -> Void
     /// A press on empty grid, let go: the day, the minute it starts, and how long it was dragged
     /// out to, or nil when the finger never left the quarter hour it pressed.
     let onCreate: (String, Int, Int?) -> Void
@@ -238,7 +235,7 @@ struct CalendarGrid: View {
             y: CGFloat(bar.row) * metrics.allDayRowHeight)
         .onTapGesture { if let entry { onOpen(entry.pageId) } }
         .accessibilityAddTraits(.isButton)
-        .contextMenu { if let entry { occurrenceMenu(entry) } }
+        .contextMenu { if let entry { OccurrenceMenu(entry: entry, pageActions: $actions, occurrences: occurrences) } }
         .modifier(LiftableBlock(page: entry.flatMap { canLift($0) ? PageFacts($0) : nil }))
         .accessibilityActions { if let entry { occurrenceActions(entry) } }
     }
@@ -489,19 +486,19 @@ struct CalendarGrid: View {
                         isDone: entry.status == "done",
                         height: placed.height,
                         showsText: slot.width >= Self.minimumTextWidth,
-                        showsCheckbox: !entry.isRecurring || canComplete(entry),
+                        showsCheckbox: !entry.isRecurring || entry.canCompleteOccurrence,
                         isRecurring: entry.isRecurring,
                         squaredTop: block.isContinuationBefore,
                         squaredBottom: block.isContinuationAfter,
                         onToggle: {
-                            if entry.isRecurring { onComplete(entry) } else { onToggleDone(entry) }
+                            if entry.isRecurring { complete(entry) } else { onToggleDone(entry) }
                         }
                     )
                     .frame(width: max(slot.width - 3, 1), height: placed.height)
                     // Without it VoiceOver and the UI tests see the block as the column under it.
                     .contentShape(.accessibility, Rectangle())
                     .onTapGesture { onOpen(entry.pageId) }
-                    .contextMenu { occurrenceMenu(entry) }
+                    .contextMenu { OccurrenceMenu(entry: entry, pageActions: $actions, occurrences: occurrences) }
                     .modifier(LiftableBlock(page: canLift(entry) ? PageFacts(entry) : nil))
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel(accessibleLabel(entry, block: block))
@@ -624,72 +621,20 @@ struct CalendarGrid: View {
 
     // MARK: - What can be done to one block
 
-    /// A one-off block is its page, so it gets the list's whole menu. A repeating block is one
-    /// occurrence of many, so its verbs are about this one, and its Delete asks this date or all
-    /// of them, as the list's does.
-    @ViewBuilder
-    private func occurrenceMenu(_ entry: CalendarEntry) -> some View {
-        Button {
-            onOpen(entry.pageId)
-        } label: {
-            Label("Open", systemImage: "doc.text")
-        }
-
-        if entry.isRecurring {
-            if entry.status != "done" {
-                if canComplete(entry) {
-                    Button {
-                        onComplete(entry)
-                    } label: {
-                        Label("Complete this one", systemImage: TaskSymbol.done)
-                    }
-                } else {
-                    // Shown and disabled rather than missing: a native series is finished from its
-                    // earliest open day, and a verb that silently vanishes reads as a bug.
-                    Button {} label: {
-                        Label("Complete this one", systemImage: TaskSymbol.done)
-                        Text("Finish its earlier open day first")
-                    }
-                    .disabled(true)
-                }
-                if canMove(entry) {
-                    Button {
-                        onMove(entry)
-                    } label: {
-                        Label("Move…", systemImage: "calendar.badge.clock")
-                    }
-                }
-                Button {
-                    onSkip(entry)
-                } label: {
-                    Label(deleteDateLabel(entry), systemImage: "calendar.badge.minus")
-                }
-            }
-            if !entry.scheduleLocked {
-                Divider()
-                Button(role: .destructive) {
-                    actions.delete(PageFacts(entry), in: store)
-                } label: {
-                    Label("Delete", systemImage: "trash")
-                }
-            }
-        } else {
-            PageActionsMenu(page: PageFacts(entry), state: $actions)
-        }
-    }
-
     @ViewBuilder
     private func occurrenceActions(_ entry: CalendarEntry) -> some View {
         Button("Open") { onOpen(entry.pageId) }
         if entry.isRecurring {
             if entry.status != "done" {
-                if canComplete(entry) {
-                    Button("Complete this one") { onComplete(entry) }
+                if entry.canCompleteOccurrence {
+                    Button("Complete this one") { complete(entry) }
                 }
-                if canMove(entry) {
-                    Button("Move") { onMove(entry) }
+                if entry.canMoveOccurrence {
+                    Button("Move") { occurrences.moving = OccurrenceActions.Moving(entry: entry) }
                 }
-                Button(deleteDateLabel(entry)) { onSkip(entry) }
+                Button(entry.deleteDateLabel) {
+                    Task { await occurrences.act(.skip, on: entry, in: store) }
+                }
             }
             if !entry.scheduleLocked {
                 Button("Delete") { actions.delete(PageFacts(entry), in: store) }
@@ -699,29 +644,13 @@ struct CalendarGrid: View {
         }
     }
 
-    /// The Mac's words for the same write: a synced calendar keeps the date, so only Pikos drops it.
-    private func deleteDateLabel(_ entry: CalendarEntry) -> LocalizedStringKey {
-        entry.scheduleLocked ? "Remove this date from Pikos" : "Delete this date"
+    /// Finish the occurrence this block is, rather than the one the series owes next.
+    private func complete(_ entry: CalendarEntry) {
+        Task { await occurrences.act(.complete, on: entry, in: store) }
     }
 
     private func color(for entry: CalendarEntry) -> Color {
         CalendarPalette.tint(folderId: entry.folderId, colors: folderColors)
-    }
-
-    /// An imported occurrence is resolved on its own day, and a native series from its head, which
-    /// is a real block. A later native date up to today is offered too: the head behind it is
-    /// still open, so the tick asks Just this one or everything before today, the Mac's question.
-    /// A native date after today stays the head's to reach, so a series isn't finished weeks early.
-    private func canComplete(_ entry: CalendarEntry) -> Bool {
-        let isDueByToday = (entry.originalDate ?? "") <= DayLabel.today()
-
-        return entry.isSyncedOrigin || !entry.isVirtual || isDueByToday
-    }
-
-    /// Any date of a series can be re-timed on its own, the head's included, but never on an
-    /// active mirror.
-    private func canMove(_ entry: CalendarEntry) -> Bool {
-        !entry.scheduleLocked
     }
 
     private func accessibleLabel(_ entry: CalendarEntry, block: TimedBlock) -> String {

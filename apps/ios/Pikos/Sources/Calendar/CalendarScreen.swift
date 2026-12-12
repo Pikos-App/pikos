@@ -15,8 +15,7 @@ struct CalendarScreen: View {
     /// keep the grid up while the next range loads, so paging does not flash blank.
     @State private var hasLoaded = false
     @State private var now = WallClockDay.instant(from: Date())
-    @State private var moving: Moving?
-    @State private var scopeQuestion: ScopeQuestion?
+    @State private var occurrences = OccurrenceActions()
     @State private var actions = PageActionState()
     @State private var isJumping = false
     @State private var steppedForward = true
@@ -95,19 +94,7 @@ struct CalendarScreen: View {
                 }
         )
         .background(.surfacePrimary)
-        .sheet(item: $moving) { MoveOccurrenceSheet(entry: $0.entry) }
-        .confirmationDialog(
-            scopeQuestion?.title ?? "", isPresented: hasScopeQuestion,
-            titleVisibility: .visible, presenting: scopeQuestion
-        ) { question in
-            Button("Just this one") { Task { await resolve(question, scope: .one) } }
-            Button("This and everything before today") {
-                Task { await resolve(question, scope: .all) }
-            }
-            Button("Cancel", role: .cancel) { scopeQuestion = nil }
-        } message: { question in
-            Text(question.message)
-        }
+        .occurrenceActionSheets(occurrences)
         .pageActionSheets($actions)
         .animation(reduceMotion ? nil : .pkQuick, value: isJumping)
         .onChange(of: route.weekFocus) { _, focus in
@@ -220,13 +207,11 @@ struct CalendarScreen: View {
                     hourHeightBase: settings.calendarDensity.hourHeight,
                     folderColors: folderColors,
                     actions: $actions,
+                    occurrences: occurrences,
                     onOpen: { pageId in openPage(pageId) },
                     onToggleDone: { entry in
                         Task { await store.setStatus(pageId: entry.pageId, done: entry.status != "done") }
                     },
-                    onComplete: { entry in Task { await act(.complete, on: entry) } },
-                    onSkip: { entry in Task { await act(.skip, on: entry) } },
-                    onMove: { entry in moving = Moving(entry: entry) },
                     onCreate: { day, minute, minutes in create(on: day, at: minute, minutes: minutes) },
                     onDrop: { page, day, minute in drop(page, on: day, at: minute) },
                     onDropAllDay: { page, day in dropAllDay(page, on: day) }
@@ -294,91 +279,6 @@ struct CalendarScreen: View {
 
     private var folderColors: [String: Color] {
         CalendarPalette.folderColors(store.folders)
-    }
-
-    // MARK: - Acting on one occurrence
-
-    /// The occurrence whose move sheet is open. A wrapper because `sheet(item:)` needs
-    /// `Identifiable` and the generated records are not; `key` is distinct per drawn occurrence,
-    /// which `page_id` is not.
-    private struct Moving: Identifiable {
-        let entry: CalendarEntry
-        var id: String { entry.key }
-    }
-
-    // MARK: - The scope question
-
-    /// What is being done to an occurrence, when there is a backlog behind it.
-    private enum Verb {
-        case complete
-        case skip
-    }
-
-    private enum Scope {
-        case one
-        case all
-    }
-
-    /// A gesture that landed on a series which has fallen behind. Held rather than acted on,
-    /// because ticking last Monday's standup with three earlier Mondays open is ambiguous.
-    private struct ScopeQuestion: Identifiable {
-        let id = UUID()
-        let entry: CalendarEntry
-        let verb: Verb
-        /// Open days before today, oldest first, not counting this one.
-        let backlog: [String]
-
-        var title: String {
-            let name = "“\(entry.title.isEmpty ? "Untitled" : entry.title)”"
-            let day = DayLabel.short(gesturedDay)
-            return verb == .complete ? "Mark \(name) done for \(day)?" : "Delete \(name) on \(day)?"
-        }
-
-        /// Every day the second choice acts on, so its count can be checked. Three named at most,
-        /// as on the Mac: eleven dates in a sheet's message go unread.
-        var message: String {
-            let all = ([gesturedDay] + backlog).sorted()
-            let list =
-                all.count <= 3
-                ? all.map { DayLabel.short($0) }.joined(separator: ", ")
-                : all.prefix(2).map { DayLabel.short($0) }.joined(separator: ", ")
-                    + ", and \(all.count - 2) more"
-            return "\(all.count) days before today are still open: \(list)."
-        }
-
-        private var gesturedDay: String {
-            entry.originalDate ?? String(entry.scheduledStart.prefix(10))
-        }
-    }
-
-    private var hasScopeQuestion: Binding<Bool> {
-        Binding(get: { scopeQuestion != nil }, set: { if !$0 { scopeQuestion = nil } })
-    }
-
-    /// Ask first, but only when there is a backlog behind the occurrence. The prompt
-    /// disambiguates rather than confirms, so a tick that is not behind commits straight away.
-    private func act(_ verb: Verb, on entry: CalendarEntry) async {
-        let backlog = await store.backlog(behind: entry)
-        if backlog.isEmpty {
-            return await commit(verb, on: entry, backlog: [])
-        }
-        scopeQuestion = ScopeQuestion(entry: entry, verb: verb, backlog: backlog)
-    }
-
-    private func resolve(_ question: ScopeQuestion, scope: Scope) async {
-        scopeQuestion = nil
-        await commit(
-            question.verb, on: question.entry, backlog: scope == .all ? question.backlog : [])
-    }
-
-    private func commit(_ verb: Verb, on entry: CalendarEntry, backlog: [String]) async {
-        let title = entry.title.isEmpty ? "Untitled" : entry.title
-        switch verb {
-        case .complete:
-            _ = await store.completeOccurrences(entry, andBacklog: backlog)
-        case .skip:
-            _ = await store.skipOccurrences(entry, andBacklog: backlog, title: title)
-        }
     }
 
     // MARK: - Header

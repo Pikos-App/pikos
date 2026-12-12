@@ -4,11 +4,11 @@ import SwiftUI
 
 /// Create, rename, recolour and delete folders.
 ///
-/// Its own sheet, not actions in the view switcher: that answers "show me that" and this
+/// Its own sheet, not buttons in the view switcher: that answers "show me that" and this
 /// answers "change what exists", and mixing them puts a destructive action one mis-tap from a
-/// navigational one. A calendar's folders appear and are mostly inert: hiding them would read
-/// as a bug, but only the colour is ours, since the name, placement and existence belong to
-/// the calendar.
+/// navigational one. In the switcher, a folder's menu takes a hold. A calendar's folders appear
+/// and are mostly inert: hiding them would read as a bug, but only the colour is ours, since the
+/// name, placement and existence belong to the calendar.
 struct FolderManagerSheet: View {
     @Environment(WorkspaceStore.self) private var store
     /// Only for the account headings; connected calendars are that store's subject.
@@ -115,7 +115,7 @@ struct FolderManagerSheet: View {
             }
             // A hold on the name selects its text, so the folder's menu also has a button.
             Menu {
-                menu(for: folder)
+                folderMenu(folder)
             } label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(.textTertiary)
@@ -124,7 +124,7 @@ struct FolderManagerSheet: View {
             }
             .accessibilityLabel("More for \(folder.name)")
         }
-        .contextMenu { menu(for: folder) }
+        .contextMenu { folderMenu(folder) }
         .swipeActions(edge: .trailing) {
             // No swipe action on a calendar's folder rather than one that fails: the workspace
             // refuses the delete.
@@ -153,52 +153,8 @@ struct FolderManagerSheet: View {
             .accessibilityHidden(true)
     }
 
-    /// A calendar's folder is offered Color alone: its name and existence are the calendar's.
-    @ViewBuilder
-    private func menu(for folder: Folder) -> some View {
-        if !folder.isExternalCalendar {
-            Button {
-                focusedFolder = folder.id
-            } label: {
-                Label("Rename", systemImage: "pencil")
-            }
-        }
-
-        Menu {
-            // A palette of real swatches, each still named for VoiceOver and for anyone who
-            // cannot tell two of them apart.
-            Picker(
-                "Color",
-                selection: Binding(
-                    get: { folder.color ?? "" },
-                    set: { value in Task { await store.setFolderColor(id: folder.id, to: value) } })
-            ) {
-                ForEach(store.paletteColors, id: \.value) { option in
-                    Label(option.label, systemImage: "circle.fill")
-                        .tint(Color(hex: option.value) ?? .textDisabled)
-                        .tag(option.value)
-                }
-            }
-            .pickerStyle(.palette)
-            if folder.color != nil {
-                Divider()
-                Button("No color") {
-                    Task { await store.setFolderColor(id: folder.id, to: nil) }
-                }
-            }
-        } label: {
-            Label("Color", systemImage: "paintpalette")
-        }
-
-        if !folder.isExternalCalendar {
-            Divider()
-
-            Button(role: .destructive) {
-                Task { await store.trashFolder(folder) }
-            } label: {
-                Label("Delete", systemImage: "trash")
-            }
-        }
+    private func folderMenu(_ folder: Folder) -> some View {
+        FolderMenu(folder: folder) { focusedFolder = folder.id }
     }
 
     // MARK: - Grouping

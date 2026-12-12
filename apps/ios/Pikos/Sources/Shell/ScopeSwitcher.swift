@@ -20,6 +20,8 @@ struct ScopeSwitcher: View {
     @State private var counts = WorkspaceStore.ViewCounts()
     @State private var isNamingFolder = false
     @State private var newFolderName = ""
+    @State private var renaming: Folder?
+    @State private var renameText = ""
     @FocusState private var isNameFocused: Bool
 
     var body: some View {
@@ -113,6 +115,18 @@ struct ScopeSwitcher: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         // Keyed on the workspace's version so a sidebar, which never closes, keeps its counts true.
         .task(id: store.dataVersion) { counts = await store.viewCounts() }
+        .alert("Rename folder", isPresented: isRenaming, presenting: renaming) { folder in
+            TextField("Name", text: $renameText)
+            Button("Cancel", role: .cancel) {}
+            Button("Rename") {
+                let name = renameText
+                Task { await store.renameFolder(id: folder.id, to: name) }
+            }
+        }
+    }
+
+    private var isRenaming: Binding<Bool> {
+        Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
     }
 
     /// Named in the row it was asked for, then opened: a new folder is almost always wanted next.
@@ -197,6 +211,15 @@ struct ScopeSwitcher: View {
         }
         .buttonStyle(SwitcherRowStyle(isActive: isActive))
         .accessibilityAddTraits(isActive ? .isSelected : [])
+        .contextMenu {
+            // The drawer closes on a delete, since the notice and its Undo are drawn under it.
+            FolderMenu(folder: folder) {
+                renameText = folder.name
+                renaming = folder
+            } afterDelete: {
+                route.isSwitcherPresented = false
+            }
+        }
     }
 
     private func rowLabel<Icon: View, Title: View, Trailing: View>(
