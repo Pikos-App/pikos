@@ -1623,6 +1623,32 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(app.buttons["When: Today"].firstMatch.waitForExistence(timeout: Self.timeout), "Undo gives the date back")
     }
 
+    // qa: IOS-125
+    func testAChangeFromAnOpenPagesMenuIsUndoneOnThePage() {
+        showView("Inbox")
+        quickAdd("Water the plants today")
+        assertRowExists("Water the plants")
+        app.collectionViews.staticTexts["Water the plants"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        let before = scheduledStart(titled: "Water the plants")
+
+        app.buttons["Page options"].firstMatch.tap()
+        let tomorrow = app.buttons["Tomorrow"].firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5))
+        tomorrow.tap()
+
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.firstMatch.waitForExistence(timeout: 5), "the page offers the change back")
+        XCTAssertEqual(app.buttons.matching(identifier: "Undo").count, 1, "and only the page does")
+        XCTAssertTrue(undo.firstMatch.isHittable, "where it can be tapped")
+        XCTAssertNotEqual(scheduledStart(titled: "Water the plants"), before)
+        undo.firstMatch.tap()
+
+        let isBack = NSPredicate { _, _ in self.scheduledStart(titled: "Water the plants") == before }
+        wait(for: [expectation(for: isBack, evaluatedWith: nil)], timeout: 5)
+        XCTAssertTrue(textInput("Title").exists, "without leaving the page")
+    }
+
     func testAnUndatedPagesHeaderOffersADate() {
         showView("Inbox")
         quickAdd("Sort the receipts")

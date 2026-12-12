@@ -2,10 +2,6 @@ import SwiftUI
 
 /// The bar that says what just happened, and offers the way back, drawn from
 /// `WorkspaceStore.notice` over the bottom of whichever screen is up.
-///
-/// One view so the undo window can't differ between screens; it is the desktop's eight seconds.
-/// It clears itself: every action it describes is reversible from elsewhere in the app, so a bar
-/// waiting to be dismissed is worse than a missed undo.
 struct NoticeBar: View {
     let notice: WorkspaceStore.Notice
     let onDismiss: () -> Void
@@ -34,45 +30,44 @@ struct NoticeBar: View {
         .floatingSurface(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .transition(.opacity)
         .accessibilityElement(children: .contain)
-        // Keyed on the notice, so a second one restarts the countdown instead
-        // of inheriting the first one's remaining time.
-        .task(id: notice) {
-            try? await Task.sleep(for: .seconds(8))
-            guard !Task.isCancelled else { return }
-            onDismiss()
-        }
     }
 }
 
 extension View {
-    /// Show the store's current notice over this view.
-    /// Show the store's current notice over this view.
-    func noticeOverlay() -> some View {
-        bottomChrome { EmptyView() }
+    /// Show the store's current notice over this view while `screen` is the one in front.
+    func noticeOverlay(on screen: Route.Destination) -> some View {
+        modifier(BottomChrome(screen: screen) { EmptyView() })
     }
 
-    /// The screen's floating bar and its notice, laid out together so the notice sits above the bar
+    /// The shell's floating bar and its notice, laid out together so the notice sits above the bar
     /// instead of covering it.
     func bottomChrome<Floating: View>(@ViewBuilder floating: @escaping () -> Floating) -> some View {
-        modifier(BottomChrome(floating: floating))
+        modifier(BottomChrome(screen: nil, floating: floating))
+    }
+
+    /// Announce each notice and clear it when its time is up.
+    func noticeLifetime() -> some View {
+        modifier(NoticeLifetime())
     }
 }
 
 private struct BottomChrome<Floating: View>: ViewModifier {
     @Environment(WorkspaceStore.self) private var store
+    @Environment(Route.self) private var route
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let floating: () -> Floating
+    /// Nil for the shell, which is in front when nothing is pushed.
+    let screen: Route.Destination?
+    @ViewBuilder let floating: () -> Floating
 
     func body(content: Content) -> some View {
+        // A covered screen stays alive, and on an iPad in view, so without this the notice is drawn twice.
+        let isInFront = route.path.last == screen
+
         content.overlay(alignment: .bottom) {
             VStack(spacing: 10) {
-                if let notice = store.notice {
+                if isInFront, let notice = store.notice {
                     NoticeBar(notice: notice) {
-                        // Only clear the notice this bar was drawn for: a newer one may have replaced it by the
-                        // time the countdown ends.
-                        if store.notice == notice {
-                            withAnimation(reduceMotion ? nil : .pkQuick) { store.notice = nil }
-                        }
+                        store.dismiss(notice, reduceMotion: reduceMotion)
                     }
                 }
                 floating()
@@ -81,13 +76,44 @@ private struct BottomChrome<Floating: View>: ViewModifier {
             .padding(.bottom, 4)
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .pkQuick, value: store.notice)
-        // Said aloud as well as shown: VoiceOver would only find the bar by sweeping down to it,
-        // and "Deleted, Undo" has to reach the person before it goes.
-        .onChange(of: store.notice) { _, notice in
-            guard let notice else { return }
-            var spoken = notice.message
-            if let action = notice.action { spoken += ". \(action.title) available." }
-            AccessibilityNotification.Announcement(spoken).post()
-        }
+    }
+}
+
+/// Applied once, at the root, so a notice is spoken once and keeps one countdown as the reader
+/// moves between screens.
+///
+/// The countdown is the desktop's eight seconds. A notice clears itself because every action it
+/// describes is reversible from elsewhere in the app, so a bar waiting to be dismissed is worse than
+/// a missed undo.
+private struct NoticeLifetime: ViewModifier {
+    @Environment(WorkspaceStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: store.notice) {
+                guard let notice = store.notice else { return }
+
+                try? await Task.sleep(for: .seconds(8))
+                guard !Task.isCancelled else { return }
+
+                store.dismiss(notice, reduceMotion: reduceMotion)
+            }
+            // Said aloud as well as shown: VoiceOver would only find the bar by sweeping down to it,
+            // and "Deleted, Undo" has to reach the person before it goes.
+            .onChange(of: store.notice) { _, notice in
+                guard let notice else { return }
+                var spoken = notice.message
+                if let action = notice.action { spoken += ". \(action.title) available." }
+                AccessibilityNotification.Announcement(spoken).post()
+            }
+    }
+}
+
+private extension WorkspaceStore {
+    /// Leaves a newer notice alone: one may have replaced this by the time its countdown or Undo ends.
+    func dismiss(_ notice: Notice, reduceMotion: Bool) {
+        guard self.notice == notice else { return }
+        withAnimation(reduceMotion ? nil : .pkQuick) { self.notice = nil }
     }
 }

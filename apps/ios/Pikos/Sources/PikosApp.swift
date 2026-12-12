@@ -237,6 +237,7 @@ struct RootView: View {
         }
         .environment(\.shellLayout, layout)
         .tint(.textAction)
+        .noticeLifetime()
         // Above the shell rather than in it, so a sheet stays up when the window changes shape.
         .sheet(isPresented: $route.isSettingsPresented) { SettingsScreen() }
         .sheet(isPresented: $route.isTrashPresented) { TrashSheet() }

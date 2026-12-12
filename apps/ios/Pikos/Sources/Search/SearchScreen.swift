@@ -72,7 +72,7 @@ struct SearchScreen: View {
             if wasActive && !isActive { Task { route.closeSearch() } }
         }
         .pageActionSheets($actions)
-        .noticeOverlay()
+        .noticeOverlay(on: .search)
         .onAppear {
             // The keyboard is up the first time search opens, as the desktop palette takes focus;
             // coming back from a page opened here leaves it down over the results.
