@@ -826,6 +826,28 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS 'completed ('")).firstMatch.exists)
     }
 
+    // qa: IOS-138
+    func testAFolderChipInSearchFindsThatFolderWhenAnotherHasItsFirstWord() {
+        addFolder("Work")
+        quickAdd("Ship the build")
+        assertRowExists("Ship the build")
+        addFolder("Work Admin")
+        quickAdd("File the expenses")
+        assertRowExists("File the expenses")
+
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.typeText("admin")
+        let chip = app.buttons["Work Admin"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: Self.timeout), "the folder is offered as it's typed")
+        chip.tap()
+
+        XCTAssertTrue(
+            app.buttons["File the expenses"].waitForExistence(timeout: Self.timeout), "its own page is found")
+        XCTAssertFalse(app.buttons["Ship the build"].exists, "and not the page in Work")
+    }
+
     // qa: IOS-84
     func testASearchResultHeldMovesToTodayFromItsMenu() {
         showView("Inbox")

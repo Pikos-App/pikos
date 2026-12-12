@@ -278,9 +278,13 @@ struct SearchToken: Identifiable, Hashable {
 
     var id: String { query }
 
-    /// A value with a space is sent by its first word, which is what the grammar reads up to.
+    /// Quoted, so the grammar reads a name past its first space. It has no way to escape a quote, so
+    /// a name holding one is sent by its first word.
     var query: String {
-        "\(operatorName):\(value.split(separator: " ").first.map(String.init) ?? value)"
+        let canBeQuoted = !value.contains("\"")
+        let firstWord = value.split(separator: " ").first.map(String.init) ?? value
+
+        return canBeQuoted ? "\(operatorName):\"\(value)\"" : "\(operatorName):\(firstWord)"
     }
 
     static let fixed: [SearchToken] = [
