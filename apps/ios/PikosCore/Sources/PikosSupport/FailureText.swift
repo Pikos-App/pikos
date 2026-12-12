@@ -2,14 +2,18 @@ import Foundation
 import PikosCore
 
 extension WorkspaceError {
-    /// What the person reads: the message the workspace carried. The generated `errorDescription`
+    /// What the person reads, never a foreign error's own text. The generated `errorDescription`
     /// prints the Swift type and case around it, and being declared on the enum it can't be
     /// replaced from here.
     public var userMessage: String {
         switch self {
-        case .Open(let message), .Database(let message), .InvalidInput(let message),
-            .Refused(let message), .Network(let message), .MadeByAnotherBuild(let message):
+        case .Open(let message, _, _), .Database(let message, _, _), .Network(let message, _), .Refused(let message):
             return message
+        case .InvalidInput:
+            return String(
+                localized: "Pikos couldn't use what it was given. Try again, and if it keeps happening, report a bug from Settings › About.")
+        case .MadeByAnotherBuild:
+            return String(localized: "This workspace was made by a test build of Pikos that this one can't read.")
         case .NotFound(let entity, _):
             return String(localized: "That \(entity) no longer exists.")
         case .ReadOnly:
@@ -19,12 +23,26 @@ extension WorkspaceError {
         }
     }
 
-    /// The case's name, which says how it failed without anything the message quotes.
+    /// The failure's own text, for a log line kept private: it can quote what the person wrote.
+    public var detail: String {
+        switch self {
+        case .Open(_, _, let detail), .Database(_, _, let detail), .Network(_, let detail):
+            return detail
+        case .InvalidInput(let message), .Refused(let message), .MadeByAnotherBuild(let message):
+            return message
+        case .NotFound(let entity, let id):
+            return "\(entity) \(id)"
+        case .ReadOnly, .TooNew:
+            return userMessage
+        }
+    }
+
+    /// The case's name, and the cause where the workspace gave one, which says how it failed without anything the message quotes.
     public var kind: String {
         switch self {
-        case .Open: "Open"
+        case .Open(_, let cause, _): "Open \(cause)"
         case .NotFound: "NotFound"
-        case .Database: "Database"
+        case .Database(_, let cause, _): "Database \(cause)"
         case .ReadOnly: "ReadOnly"
         case .InvalidInput: "InvalidInput"
         case .Refused: "Refused"
@@ -39,6 +57,12 @@ public enum FailureText {
     /// What the person reads for any error: a workspace error's own message, or the system's.
     public static func message(_ error: Error) -> String {
         if let error = error as? WorkspaceError { return error.userMessage }
+        return error.localizedDescription
+    }
+
+    /// The error's own text, for a log line that stays private.
+    public static func detail(_ error: Error) -> String {
+        if let error = error as? WorkspaceError { return error.detail }
         return error.localizedDescription
     }
 

@@ -123,7 +123,7 @@ public final class ExportStore {
             refreshDataFacts()
             return true
         } catch {
-            Self.log.error("backing up to Files failed: \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)")
+            Self.log.error("backing up to Files failed: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)")
             errorMessage = FailureText.message(error)
             return false
         }
@@ -149,7 +149,7 @@ public final class ExportStore {
             ready = Ready(url: url, format: format)
         } catch {
             Self.log.error(
-                "exporting \(format.rawValue, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+                "exporting \(format.rawValue, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
             )
             errorMessage = FailureText.message(error)
         }
@@ -175,7 +175,7 @@ public final class ExportStore {
             return hasImages ? try Self.zip(folder) : file
         } catch {
             Self.log.error(
-                "sharing page \(id, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+                "sharing page \(id, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
             )
             removeSharedPage()
             throw error

@@ -2,12 +2,14 @@ import Foundation
 import PikosCore
 import PikosSupport
 import PikosSync
+import os
 
 /// The sync package's view of the workspace, over its Rust bridge. Both modules name a record
 /// `SyncRecord` and an address `RecordAddress`; the workspace's are converted at this seam.
 final class WorkspaceReplicaStore: ReplicaStore, @unchecked Sendable {
     private let workspace: Workspace
     private let onApplied: @Sendable () async -> Void
+    private static let log = Logger(subsystem: "app.pikos", category: "sync")
 
     init(workspace: Workspace, onApplied: @escaping @Sendable () async -> Void) {
         self.workspace = workspace
@@ -25,6 +27,10 @@ final class WorkspaceReplicaStore: ReplicaStore, @unchecked Sendable {
 
     static func readable(_ error: Error, op: String) -> Error {
         guard error is WorkspaceError else { return error }
+
+        log.error(
+            "\(op, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
+        )
 
         return Failure(op: op, kind: FailureText.kind(error), message: FailureText.message(error))
     }

@@ -34,7 +34,7 @@ enum PikosIntentError: Error, CustomLocalizedStringResourceConvertible {
     /// Logs the failure by its kind and turns it into a sentence Shortcuts can show.
     static func failure(_ doing: String, _ error: Error) -> PikosIntentError {
         intentLog.error(
-            "couldn't \(doing, privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+            "couldn't \(doing, privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
         )
         return .failed(doing: doing, message: FailureText.message(error))
     }
@@ -48,7 +48,7 @@ private let intentLog = Logger(subsystem: "app.pikos", category: "intents")
 private func openFailure(_ error: Error) async -> PikosIntentError {
     let isLocked = await MainActor.run { !UIApplication.shared.isProtectedDataAvailable }
     intentLog.error(
-        "couldn't open the workspace\(isLocked ? " while locked" : "", privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+        "couldn't open the workspace\(isLocked ? " while locked" : "", privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
     )
     return isLocked ? .locked : .workspaceUnavailable(FailureText.message(error))
 }

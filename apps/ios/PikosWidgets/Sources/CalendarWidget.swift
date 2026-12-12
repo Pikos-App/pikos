@@ -121,7 +121,7 @@ struct NowProvider: AppIntentTimelineProvider {
             return Timeline(entries: entries, policy: .after(WidgetClock.nextHour()))
         } catch {
             let entry = NowEntry(
-                date: now, plan: NowPlan(items: [], now: now), pages: [], failure: error.localizedDescription)
+                date: now, plan: NowPlan(items: [], now: now), pages: [], failure: FailureText.message(error))
             return Timeline(entries: [entry], policy: .after(WidgetClock.nextHour()))
         }
     }

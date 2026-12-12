@@ -29,14 +29,22 @@ use pikos_db::{
 ///
 /// Deliberately coarse. Swift's realistic responses are "tell the user",
 /// "retry" and "this is a bug", and a fine-grained enum here would invite
-/// `switch` statements that add nothing. The message carries the detail for
-/// logs and bug reports.
+/// `switch` statements that add nothing.
+///
+/// `message` is written for the person, so a database, file or decoding error's own text never
+/// goes in it. That text is `detail`, which can quote what the person wrote, so a log keeps it
+/// private. `cause` is [`AppError::log_summary`], safe to log in the open. Both cross to Swift
+/// because the phone gives this crate nowhere to log to.
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum WorkspaceError {
     /// The workspace could not be opened — a bad path, a corrupt file, or a
     /// migration that failed. Not retryable without changing something.
     #[error("could not open the workspace: {message}")]
-    Open { message: String },
+    Open {
+        message: String,
+        cause: String,
+        detail: String,
+    },
 
     /// The requested row does not exist. Distinct from a failure because it is
     /// routine: a widget can hold a page id that has since been deleted.
@@ -45,7 +53,11 @@ pub enum WorkspaceError {
 
     /// Everything else the data layer reported.
     #[error("{message}")]
-    Database { message: String },
+    Database {
+        message: String,
+        cause: String,
+        detail: String,
+    },
 
     /// A write was attempted through a read-only handle. A programming error
     /// rather than a runtime condition — see the note on `ReadOnlyWorkspace`.
@@ -77,7 +89,7 @@ pub enum WorkspaceError {
     /// into `Database` it would tell somebody on a train that their workspace
     /// is broken.
     #[error("{message}")]
-    Network { message: String },
+    Network { message: String, detail: String },
 
     /// The workspace applied a migration under a number this build gives to a different one.
     /// A released migration never changes, so only a workspace an unreleased build made can be
@@ -103,7 +115,9 @@ impl WorkspaceError {
             }
         }
         WorkspaceError::Open {
-            message: error.to_string(),
+            message: why_it_would_not_open(&error).to_string(),
+            cause: error.log_summary(),
+            detail: error.to_string(),
         }
     }
 }
@@ -116,13 +130,79 @@ impl From<AppError> for WorkspaceError {
             AppError::Conflict(message) => WorkspaceError::Refused { message },
             // Only sync produces one, and it separates "your calendar server is unreachable"
             // from "your notes are damaged".
-            AppError::Network(message) => WorkspaceError::Network { message },
+            AppError::Network(detail) => WorkspaceError::Network {
+                message: "The server couldn't be reached. Check the address and your connection."
+                    .to_string(),
+                detail,
+            },
+            AppError::TooNew { .. } => WorkspaceError::TooNew,
             other => WorkspaceError::Database {
-                message: other.to_string(),
+                message: why_it_failed(&other),
+                cause: other.log_summary(),
+                detail: other.to_string(),
             },
         }
     }
 }
+
+const DEVICE_IS_FULL: &str = "This device is out of space. Free some up, then try again.";
+
+/// Read under "Couldn't save the page", so it says why and what to do next.
+fn why_it_failed(error: &AppError) -> String {
+    let sentence = match error {
+        AppError::Invalid(message) => return message.clone(),
+        AppError::NotFound(_) => {
+            "What this changes is no longer here. It may have been deleted on another device."
+        }
+        AppError::Corrupt(_) => {
+            "Part of your workspace is damaged. Restore a backup from Settings › Your data."
+        }
+        _ if is_out_of_space(error) => DEVICE_IS_FULL,
+        _ if is_busy(error) => "Your workspace was busy with another change. Try again.",
+        _ => {
+            "Your workspace couldn't be read or saved. Try again, and if it keeps happening, \
+             report a bug from Settings › About."
+        }
+    };
+
+    sentence.to_string()
+}
+
+/// Settings can't be reached without a workspace, so nothing here sends the person there.
+fn why_it_would_not_open(error: &AppError) -> &'static str {
+    match error {
+        AppError::Corrupt(_) => "The workspace file is damaged, so opening Pikos again won't help.",
+        _ if is_out_of_space(error) => DEVICE_IS_FULL,
+        _ => "The workspace file couldn't be read. Quit Pikos and open it again.",
+    }
+}
+
+fn is_out_of_space(error: &AppError) -> bool {
+    const SQLITE_FULL: i32 = 13;
+
+    match error {
+        AppError::Io(e) => e.kind() == std::io::ErrorKind::StorageFull,
+        other => sqlite_code(other) == Some(SQLITE_FULL),
+    }
+}
+
+fn is_busy(error: &AppError) -> bool {
+    const SQLITE_BUSY: i32 = 5;
+    const SQLITE_LOCKED: i32 = 6;
+
+    matches!(sqlite_code(error), Some(SQLITE_BUSY | SQLITE_LOCKED))
+}
+
+/// The primary result code, which is the low byte of the extended one sqlx carries.
+fn sqlite_code(error: &AppError) -> Option<i32> {
+    let AppError::Db(sqlx::Error::Database(db)) = error else {
+        return None;
+    };
+
+    let extended: i32 = db.code()?.parse().ok()?;
+    Some(extended & 0xFF)
+}
+
 /// A page without its content, for list and calendar screens.
 ///
 /// Content is excluded on purpose: a list of several hundred pages would
@@ -3279,14 +3359,15 @@ impl ReadOnlyWorkspace {
     pub async fn open_existing(path: String) -> Result<Arc<Self>, WorkspaceError> {
         if !std::path::Path::new(&path).exists() {
             return Err(WorkspaceError::Open {
-                message: format!("no workspace at {path}"),
+                message: "There's no workspace on this device yet. Open Pikos to start one."
+                    .to_string(),
+                cause: "no workspace file".to_string(),
+                detail: format!("no workspace at {path}"),
             });
         }
         let pool = pikos_db::open_pool(&path)
             .await
-            .map_err(|e| WorkspaceError::Open {
-                message: e.to_string(),
-            })?;
+            .map_err(WorkspaceError::opening)?;
         Ok(Arc::new(ReadOnlyWorkspace { pool }))
     }
 
@@ -3777,3 +3858,7 @@ fn page_summary_of(page: pikos_db::Page) -> pikos_db::PageSummary {
 #[cfg(test)]
 #[path = "workspace_calendar_sync_tests.rs"]
 mod calendar_sync_tests;
+
+#[cfg(test)]
+#[path = "workspace_error_tests.rs"]
+mod workspace_error_tests;

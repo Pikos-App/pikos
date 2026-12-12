@@ -117,7 +117,9 @@ final class DeviceSync {
     /// after "Couldn't sync:", with the workspace's own message.
     private func fail(_ what: String, _ error: Error) {
         let message = FailureText.message(error)
-        Self.log.error("\(what, privacy: .public): \(FailureText.kind(error), privacy: .public): \(message, privacy: .public)")
+        Self.log.error(
+            "\(what, privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
+        )
         show(.failed("\(what). \(message)"))
     }
 
@@ -216,7 +218,7 @@ final class DeviceSync {
             summary = try await workspace()?.syncSummary()
         } catch {
             Self.log.error(
-                "reading what waits to send failed: \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .public)"
+                "reading what waits to send failed: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
             )
             counts = "Couldn't read what waits to send: \(FailureText.message(error))"
         }

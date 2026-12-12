@@ -10197,8 +10197,12 @@ public func FfiConverterTypeSyncValue_lower(_ value: SyncValue) -> RustBuffer {
  *
  * Deliberately coarse. Swift's realistic responses are "tell the user",
  * "retry" and "this is a bug", and a fine-grained enum here would invite
- * `switch` statements that add nothing. The message carries the detail for
- * logs and bug reports.
+ * `switch` statements that add nothing.
+ *
+ * `message` is written for the person, so a database, file or decoding error's own text never
+ * goes in it. That text is `detail`, which can quote what the person wrote, so a log keeps it
+ * private. `cause` is [`AppError::log_summary`], safe to log in the open. Both cross to Swift
+ * because the phone gives this crate nowhere to log to.
  */
 public 
 enum WorkspaceError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
@@ -10209,7 +10213,7 @@ enum WorkspaceError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
      * The workspace could not be opened — a bad path, a corrupt file, or a
      * migration that failed. Not retryable without changing something.
      */
-    case Open(message: String
+    case Open(message: String, cause: String, detail: String
     )
     /**
      * The requested row does not exist. Distinct from a failure because it is
@@ -10220,7 +10224,7 @@ enum WorkspaceError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
     /**
      * Everything else the data layer reported.
      */
-    case Database(message: String
+    case Database(message: String, cause: String, detail: String
     )
     /**
      * A write was attempted through a read-only handle. A programming error
@@ -10255,7 +10259,7 @@ enum WorkspaceError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError
      * into `Database` it would tell somebody on a train that their workspace
      * is broken.
      */
-    case Network(message: String
+    case Network(message: String, detail: String
     )
     /**
      * The workspace applied a migration under a number this build gives to a different one.
@@ -10298,14 +10302,18 @@ public struct FfiConverterTypeWorkspaceError: FfiConverterRustBuffer {
 
         
         case 1: return .Open(
-            message: try FfiConverterString.read(from: &buf)
+            message: try FfiConverterString.read(from: &buf), 
+            cause: try FfiConverterString.read(from: &buf), 
+            detail: try FfiConverterString.read(from: &buf)
             )
         case 2: return .NotFound(
             entity: try FfiConverterString.read(from: &buf), 
             id: try FfiConverterString.read(from: &buf)
             )
         case 3: return .Database(
-            message: try FfiConverterString.read(from: &buf)
+            message: try FfiConverterString.read(from: &buf), 
+            cause: try FfiConverterString.read(from: &buf), 
+            detail: try FfiConverterString.read(from: &buf)
             )
         case 4: return .ReadOnly
         case 5: return .InvalidInput(
@@ -10315,7 +10323,8 @@ public struct FfiConverterTypeWorkspaceError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
             )
         case 7: return .Network(
-            message: try FfiConverterString.read(from: &buf)
+            message: try FfiConverterString.read(from: &buf), 
+            detail: try FfiConverterString.read(from: &buf)
             )
         case 8: return .MadeByAnotherBuild(
             message: try FfiConverterString.read(from: &buf)
@@ -10333,9 +10342,11 @@ public struct FfiConverterTypeWorkspaceError: FfiConverterRustBuffer {
 
         
         
-        case let .Open(message):
+        case let .Open(message,cause,detail):
             writeInt(&buf, Int32(1))
             FfiConverterString.write(message, into: &buf)
+            FfiConverterString.write(cause, into: &buf)
+            FfiConverterString.write(detail, into: &buf)
             
         
         case let .NotFound(entity,id):
@@ -10344,9 +10355,11 @@ public struct FfiConverterTypeWorkspaceError: FfiConverterRustBuffer {
             FfiConverterString.write(id, into: &buf)
             
         
-        case let .Database(message):
+        case let .Database(message,cause,detail):
             writeInt(&buf, Int32(3))
             FfiConverterString.write(message, into: &buf)
+            FfiConverterString.write(cause, into: &buf)
+            FfiConverterString.write(detail, into: &buf)
             
         
         case .ReadOnly:
@@ -10363,9 +10376,10 @@ public struct FfiConverterTypeWorkspaceError: FfiConverterRustBuffer {
             FfiConverterString.write(message, into: &buf)
             
         
-        case let .Network(message):
+        case let .Network(message,detail):
             writeInt(&buf, Int32(7))
             FfiConverterString.write(message, into: &buf)
+            FfiConverterString.write(detail, into: &buf)
             
         
         case let .MadeByAnotherBuild(message):

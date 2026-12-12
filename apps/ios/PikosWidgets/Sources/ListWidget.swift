@@ -167,7 +167,7 @@ struct ListProvider: AppIntentTimelineProvider {
             let pages = try await list.source?.openPages(in: workspace) ?? []
             return ListEntry(date: .now, list: list, pages: pages, today: today, failure: nil)
         } catch {
-            return ListEntry(date: .now, list: list, pages: [], today: today, failure: error.localizedDescription)
+            return ListEntry(date: .now, list: list, pages: [], today: today, failure: FailureText.message(error))
         }
     }
 }

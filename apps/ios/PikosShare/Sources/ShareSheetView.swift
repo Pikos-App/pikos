@@ -101,7 +101,7 @@ struct ShareSheetView: View {
     private func fail(_ doing: String, _ error: Error) {
         failure = FailureNotice(doing: doing, error: error)
         Self.log.error(
-            "couldn't \(doing, privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+            "couldn't \(doing, privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
         )
     }
 }

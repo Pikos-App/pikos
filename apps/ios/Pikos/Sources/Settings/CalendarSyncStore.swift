@@ -223,7 +223,7 @@ public final class CalendarSyncStore {
     /// automatic pass keeps it off screen, since the log is then its only trace.
     private func record(_ error: Error, doing: String, account: String? = nil, shown: Bool = true) {
         Self.log.error(
-            "couldn't \(doing, privacy: .public)\(account.map { " \($0)" } ?? "", privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+            "couldn't \(doing, privacy: .public)\(account.map { " \($0)" } ?? "", privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
         )
         guard shown else { return }
 

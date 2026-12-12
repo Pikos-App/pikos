@@ -178,14 +178,14 @@ public final class WorkspaceStore {
     private func fail(_ doing: String, _ error: Error, id: String? = nil) {
         failure = FailureNotice(doing: doing, error: error)
         Self.log.error(
-            "couldn't \(doing, privacy: .public)\(id.map { " \($0)" } ?? "", privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+            "couldn't \(doing, privacy: .public)\(id.map { " \($0)" } ?? "", privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
         )
     }
 
     /// For the failures deliberately kept off screen, so they still leave a trace.
     private func logQuietly(_ doing: String, _ error: Error, id: String? = nil) {
         Self.log.notice(
-            "couldn't \(doing, privacy: .public)\(id.map { " \($0)" } ?? "", privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+            "couldn't \(doing, privacy: .public)\(id.map { " \($0)" } ?? "", privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
         )
     }
 
@@ -357,7 +357,7 @@ public final class WorkspaceStore {
             isLoading = false
             openFailure = FailureText.message(error)
             Self.log.fault(
-                "couldn't open the workspace: \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+                "couldn't open the workspace: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
             )
         }
     }

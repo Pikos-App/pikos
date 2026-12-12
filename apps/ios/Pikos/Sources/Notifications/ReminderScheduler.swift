@@ -140,7 +140,7 @@ public final class ReminderScheduler {
             // A workspace that cannot answer leaves the last plan standing:
             // stale reminders beat none, and the next write re-plans.
             Self.log.error(
-                "planning reminders failed, so the last plan stands: \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+                "planning reminders failed, so the last plan stands: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
             )
             return
         }

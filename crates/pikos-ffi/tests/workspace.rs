@@ -444,7 +444,7 @@ async fn a_read_only_workspace_refuses_to_create_a_database() {
     // A widget that silently creates an empty workspace looks like vanished notes; it must fail.
     let tmp = TempWorkspace::new();
     match ReadOnlyWorkspace::open_existing(tmp.path.clone()).await {
-        Err(WorkspaceError::Open { message }) => assert!(message.contains("no workspace")),
+        Err(WorkspaceError::Open { detail, .. }) => assert!(detail.contains("no workspace")),
         other => panic!("expected an Open error, got {other:?}"),
     }
     assert!(
