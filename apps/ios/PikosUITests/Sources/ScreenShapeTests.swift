@@ -1,10 +1,11 @@
 import XCTest
 
-/// The shell's arrangements, each on the device that gets it.
+/// The shell's arrangements, each on the device that gets it, and what survives going from one to
+/// another mid-task.
 ///
 /// Both panes stay in the accessibility tree whether or not they are on screen, so these assert
 /// on `isHittable` and on frames rather than on existence.
-extension TierOneTests {
+final class ScreenShapeTests: PikosUITestCase {
     // qa: IOS-23
     func testTheSidewaysPhoneShowsTheListBesideTheCalendarAndOffersNoWeek() throws {
         try requirePhone()
@@ -94,28 +95,76 @@ extension TierOneTests {
         XCTAssertTrue(switcher.isHittable, "and the list stays beside it")
     }
 
+    func testNarrowingTheWindowKeepsTheOpenPageTheCalendarDayAndAHalfTypedLine() throws {
+        try requirePad()
+        let switcher = app.buttons["Switch view"].firstMatch
+        XCTAssertTrue(switcher.waitForHittable())
+        XCTAssertFalse(app.buttons["Calendar"].exists, "it starts in the split view")
+
+        app.buttons["Next"].firstMatch.tap()
+        let weekOn = Calendar.current.date(byAdding: .day, value: 7, to: Date())!
+        let dayShown = weekOn.formatted(.dateTime.month(.abbreviated).day())
+
+        showView("Inbox")
+        quickAdd("Trip notes")
+        let row = app.collectionViews.staticTexts["Trip notes"].firstMatch
+        XCTAssertTrue(row.exists(within: Self.timeout))
+        row.tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+
+        app.buttons["New page"].firstMatch.tap()
+        let line = textInput("What needs doing?")
+        XCTAssertTrue(line.exists(within: Self.timeout))
+        line.tap()
+        line.typeText("Call the plumber")
+        // The keyboard covers the window's resize handle.
+        app.keyboards.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'keyboard'")).firstMatch.tap()
+
+        resizeWindow(toWidth: 0.4)
+        XCTAssertTrue(line.exists(within: Self.timeout))
+        XCTAssertEqual(line.value as? String, "Call the plumber", "the half-typed line is still there")
+
+        app.buttons["Cancel"].firstMatch.tap()
+        let title = textInput("Title")
+        XCTAssertTrue(title.exists(within: Self.timeout), "the page is still open")
+        XCTAssertEqual(title.value as? String, "Trip notes")
+        XCTAssertFalse(switcher.isHittable, "pushed over the list, in the phone's shell")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        let calendarPane = app.buttons["Calendar"].firstMatch
+        XCTAssertTrue(calendarPane.exists(within: Self.timeout), "the bar switches panes again")
+        calendarPane.tap()
+        let visibleDays = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
+        XCTAssertTrue(visibleDays.waitForHittable())
+        XCTAssertTrue(visibleDays.label.contains(dayShown), "the calendar is still a week on: \(visibleDays.label)")
+    }
+
     private var visibleDays: XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
     }
 
-    func requirePhone() throws {
+    private func requirePhone() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "a phone's arrangement")
     }
 
-    func requirePad() throws {
+    private func requirePad() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "an iPad's arrangement")
     }
 
     /// Turned back upright afterwards: the simulator keeps its orientation into the next test.
-    func rotate(to orientation: UIDeviceOrientation) {
+    private func rotate(to orientation: UIDeviceOrientation) {
         XCUIDevice.shared.orientation = orientation
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
     }
-}
 
-extension XCUIElement {
-    func waitForHittable(timeout: TimeInterval = PikosUITestCase.timeout) -> Bool {
-        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)
-        return XCTWaiter().wait(for: [hittable], timeout: timeout) == .completed
+    /// Drags the corner handle iPadOS draws on a windowed app. Restored to the full screen after,
+    /// since the system remembers a window's size across launches.
+    private func resizeWindow(toWidth fraction: CGFloat) {
+        let screen = XCUIApplication(bundleIdentifier: "com.apple.springboard").windows.firstMatch
+        let handle = { self.app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -8, dy: -8)) }
+        handle().press(forDuration: 0.6, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.95)))
+        addTeardownBlock { @MainActor in
+            handle().press(forDuration: 0.6, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)))
+        }
     }
 }

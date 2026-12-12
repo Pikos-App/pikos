@@ -24,7 +24,7 @@ test("a fix that changes a test file passes, whichever suite it is", () => {
     "apps/desktop/src/list.test.tsx",
     "apps/desktop/e2e/list.spec.ts",
     "crates/pikos-db/tests/merge.rs",
-    "apps/ios/PikosUITests/Sources/TierOneTests.swift",
+    "apps/ios/PikosUITests/Sources/ListTests.swift",
     "apps/apple/PikosSync/Tests/PikosSyncTests/MergeTests.swift",
     "apps/desktop/src-tauri/src/notifications/scheduler/tests.rs",
     "crates/pikos-db/src/replica/convergence_tests.rs",

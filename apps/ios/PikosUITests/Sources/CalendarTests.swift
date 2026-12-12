@@ -1,0 +1,286 @@
+import XCTest
+
+/// The calendar: its spans, its blocks, the day it adds to and the hour it opens at.
+final class CalendarTests: PikosUITestCase {
+    // qa: IOS-21
+    func testScrollingTheCalendarDownShrinksTheBarAndTappingBringsItBack() {
+        app.buttons["Calendar"].firstMatch.tap()
+        let grid = app.scrollViews.firstMatch
+        XCTAssertTrue(grid.exists(within: Self.timeout))
+        // The grid opens at the current hour, which in the evening is its end, with no room to scroll down.
+        grid.swipeDown()
+        grid.swipeUp()
+
+        let show = app.buttons["Show the bar"]
+        XCTAssertTrue(show.exists(within: 5), "scrolling down folds the pane switch into one button")
+        let list = app.buttons["List"].firstMatch
+        XCTAssertFalse(list.isHittable, "and the switch is out of the way")
+        XCTAssertTrue(app.buttons["Search"].isHittable, "search stays one tap away")
+        XCTAssertTrue(app.buttons["New page"].isHittable, "and so does capture")
+
+        show.tap()
+        XCTAssertTrue(list.exists(within: 5))
+        XCTAssertTrue(list.isHittable, "one tap brings the bar back")
+    }
+
+    // qa: IOS-46
+    /// The grid opens on the hour before now, so near either end of the day only one direction scrolls.
+    func testAQuickSwipeFromEmptyGridScrollsAndDrawsNoBlock() {
+        app.buttons["Calendar"].firstMatch.tap()
+        let grid = app.scrollViews.firstMatch
+        XCTAssertTrue(grid.exists(within: Self.timeout))
+
+        grid.swipeDown(velocity: .fast)
+        grid.swipeUp(velocity: .fast)
+
+        XCTAssertTrue(app.buttons["Show the bar"].exists(within: 5), "the swipe scrolled the grid")
+        XCTAssertFalse(textInput("What needs doing?").exists, "and drew no block to open quick add on")
+    }
+
+    // qa: IOS-08
+    func testTheMonthViewOpensADayWhenOneIsTapped() {
+        app.buttons["Calendar"].firstMatch.tap()
+        let title = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        title.tap()
+        app.buttons["Month"].firstMatch.tap()
+
+        let today = app.buttons.matching(NSPredicate(format: "label CONTAINS ', today, '")).firstMatch
+        XCTAssertTrue(today.exists(within: Self.timeout), "the month shows today")
+        today.tap()
+        XCTAssertTrue(
+            app.otherElements["Week"].exists(within: Self.timeout), "and tapping it lands on the day view")
+    }
+
+    // qa: IOS-14
+    /// Hold empty grid until a block appears, then draw it out: quick add opens holding the range.
+    func testDraggingOutABlockOnTheCalendarOpensQuickAddWithThatRange() {
+        app.buttons["Calendar"].firstMatch.tap()
+        let grid = app.scrollViews.firstMatch
+        XCTAssertTrue(grid.exists(within: Self.timeout))
+
+        let press = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25))
+        press.press(
+            forDuration: 1.0, thenDragTo: press.withOffset(CGVector(dx: 0, dy: grid.frame.height * 0.3)),
+            withVelocity: .slow, thenHoldForDuration: 0.3)
+
+        let when = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'When:' AND label CONTAINS '–'")).firstMatch
+        XCTAssertTrue(when.exists(within: 5), "quick add opens on the drawn start and end")
+    }
+
+    // qa: IOS-55
+    func testOnlyACalendarOfSeveralDaysHeadsItsColumns() {
+        let calendar = app.buttons["Calendar"].firstMatch
+        XCTAssertTrue(calendar.exists(within: Self.timeout))
+        calendar.tap()
+        let todayHeader = Date().formatted(.dateTime.weekday(.wide).month(.wide).day())
+        let header = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", todayHeader)
+        ).firstMatch
+        XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
+        XCTAssertFalse(header.exists, "one day needs no column header; the week strip names it")
+
+        let title = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
+        title.tap()
+        app.buttons["Three days"].firstMatch.tap()
+
+        XCTAssertTrue(header.exists(within: Self.timeout), "three days head each column with its day")
+    }
+
+    // qa: IOS-97
+    func testTheBarsAddIn3DaysLandsOnTodayWhileTodayIsAColumn() {
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
+        app.buttons["Previous"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch.tap()
+        app.buttons["Three days"].firstMatch.tap()
+
+        quickAdd("Water the plants")
+
+        let today = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let expected = String(format: "%04d-%02d-%02d", today.year!, today.month!, today.day!)
+        let isScheduled = NSPredicate { _, _ in self.scheduledStart(titled: "Water the plants") != nil }
+        expectation(for: isScheduled, evaluatedWith: nil)
+        waitForExpectations(timeout: Self.timeout)
+        XCTAssertEqual(scheduledStart(titled: "Water the plants"), expected, "today, the second column, not yesterday")
+    }
+
+    // qa: IOS-101
+    func testADayTappedInMonthHasOneTapBackToMonth() {
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch.tap()
+        app.buttons["Month"].firstMatch.tap()
+
+        let todayLabel = Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) + ", today"
+        let todayCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", todayLabel)).firstMatch
+        XCTAssertTrue(todayCell.exists(within: Self.timeout))
+        let back = app.buttons["Back to Month"].firstMatch
+        XCTAssertFalse(back.exists, "Month itself has nowhere to go back to")
+        todayCell.tap()
+
+        let monthTitle = app.buttons["Visible days, " + Date().formatted(.dateTime.month(.wide))].firstMatch
+        XCTAssertTrue(back.exists(within: Self.timeout), "the day opened from Month offers the way back")
+        XCTAssertFalse(monthTitle.exists)
+        back.tap()
+
+        XCTAssertTrue(monthTitle.exists(within: Self.timeout), "one tap returns to the month")
+        XCTAssertFalse(back.exists)
+    }
+
+    // qa: IOS-102
+    func testMonthMarksTheDayTheBarsAddLandsOn() {
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch.tap()
+        app.buttons["Month"].firstMatch.tap()
+        app.buttons["Next"].firstMatch.tap()
+
+        let target = Calendar.current.date(byAdding: .month, value: 1, to: Date())!
+        let targetLabel = target.formatted(.dateTime.weekday(.wide).month(.wide).day())
+        let targetCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", targetLabel)).firstMatch
+        XCTAssertTrue(targetCell.exists(within: Self.timeout))
+        XCTAssertTrue(targetCell.isSelected, "the day the arrow moved to is the one marked")
+
+        quickAdd("Book the dentist")
+
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: target)
+        let expected = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let isScheduled = NSPredicate { _, _ in self.scheduledStart(titled: "Book the dentist") != nil }
+        expectation(for: isScheduled, evaluatedWith: nil)
+        waitForExpectations(timeout: Self.timeout)
+        XCTAssertEqual(scheduledStart(titled: "Book the dentist"), expected, "the + adds on the marked day")
+    }
+
+    // qa: IOS-27
+    func testTheWeekStripMarksTheDayItMovedTo() {
+        app.buttons["Calendar"].firstMatch.tap()
+        let week = app.otherElements["Week"]
+        XCTAssertTrue(week.exists(within: Self.timeout))
+        let today = week.buttons.matching(NSPredicate(format: "label CONTAINS ', today'")).firstMatch
+        XCTAssertTrue(today.isSelected, "the day view opens on today")
+
+        let other = week.buttons.matching(NSPredicate(format: "NOT (label CONTAINS ', today')")).firstMatch
+        other.tap()
+        XCTAssertTrue(other.isSelected, "the tapped day is the one marked")
+        XCTAssertFalse(today.isSelected, "and today no longer is")
+    }
+
+    // qa: IOS-66
+    func testTappingCalendarAgainGoesBackToToday() {
+        let calendar = app.buttons["Calendar"].firstMatch
+        calendar.tap()
+        let week = app.otherElements["Week"]
+        XCTAssertTrue(week.exists(within: Self.timeout))
+        let today = week.buttons.matching(NSPredicate(format: "label CONTAINS ', today'")).firstMatch
+        let other = week.buttons.matching(NSPredicate(format: "NOT (label CONTAINS ', today')")).firstMatch
+        other.tap()
+        XCTAssertTrue(other.isSelected)
+
+        calendar.tap()
+
+        let isBackOnToday = NSPredicate(format: "isSelected == true")
+        expectation(for: isBackOnToday, evaluatedWith: today)
+        waitForExpectations(timeout: Self.timeout)
+        XCTAssertFalse(other.isSelected, "the day it was on no longer is")
+    }
+
+    // qa: IOS-24
+    func testTappingABlockOpensItsPage() throws {
+        // An hour from now, kept inside the hours the grid draws: a block wholly in the folded early
+        // or late hours is counted by its band rather than drawn, as on the Mac.
+        let hour = min(max(Calendar.current.component(.hour, from: Date()) + 1, 7), 21)
+        let clock = "\(hour % 12 == 0 ? 12 : hour % 12)\(hour < 12 ? "am" : "pm")"
+        quickAdd("Dentist today at \(clock) for 30m")
+        assertRowExists("Dentist")
+        app.buttons["Calendar"].firstMatch.tap()
+
+        let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dentist'")).firstMatch
+        XCTAssertTrue(block.exists(within: Self.timeout), "the page is on the calendar")
+        block.tap()
+        XCTAssertTrue(app.webViews.firstMatch.exists(within: Self.timeout), "one tap opens the page")
+    }
+
+    // qa: IOS-143
+    func testAListRowAndACalendarBlockFollowA24HourClock() {
+        app.terminate()
+        app.launchArguments += ["-AppleICUForce24HourTime", "<true/>"]
+        app.launch()
+        quickAdd("Late swim today at 9pm")
+        allowNotificationsIfAsked()
+
+        let time = NSPredicate(format: "label CONTAINS '21:00'")
+        XCTAssertTrue(
+            app.collectionViews.descendants(matching: .any).matching(time).firstMatch.exists(within: Self.timeout),
+            "the row says 21:00")
+
+        app.buttons["Calendar"].firstMatch.tap()
+        let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late swim'")).firstMatch
+        XCTAssertTrue(block.exists(within: Self.timeout))
+        XCTAssertTrue(time.evaluate(with: block), "and so does its block: \(block.label)")
+        XCTAssertEqual(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES '.*[0-9] ?([ap]m|[AP]M).*'")).count, 0,
+            "with no 12-hour time left on the screen")
+    }
+
+    // qa: IOS-28
+    func testTheCalendarButtonOpensOnTodayAtTheHourBeforeNow() throws {
+        try XCTSkipIf(Calendar.current.component(.hour, from: Date()) >= 15, "late in the day the grid opens near the evening anyway")
+        quickAdd("Late swim today at 9pm")
+        assertRowExists("Late swim")
+        app.buttons["Calendar"].firstMatch.tap()
+
+        let grid = app.scrollViews.firstMatch
+        XCTAssertTrue(grid.exists(within: Self.timeout))
+        let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late swim'")).firstMatch
+        for _ in 0..<6 where !block.isHittable { grid.swipeUp(velocity: .fast) }
+        XCTAssertTrue(block.isHittable, "scrolled down to the evening")
+        app.buttons["Next"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Today"].firstMatch.isEnabled, "and moved off today")
+
+        // Scrolling down folded the bar.
+        app.buttons["Show the bar"].firstMatch.tap()
+        app.buttons["List"].firstMatch.tap()
+        assertRowExists("Late swim")
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(block.exists(within: Self.timeout), "back on today")
+        XCTAssertFalse(app.buttons["Today"].firstMatch.isEnabled, "with today on screen")
+        XCTAssertFalse(block.isHittable, "at the hour before now rather than in the evening")
+    }
+
+    // qa: IOS-76
+    func testPagingTheCalendarKeepsTheHoursOnScreen() throws {
+        try XCTSkipIf(Calendar.current.component(.hour, from: Date()) >= 15, "late in the day the grid opens near the evening anyway")
+        // The week strip shows the week of the day on screen, so the second evening is on the
+        // neighbour that shares today's week: tomorrow, or yesterday when today ends the week.
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        let forward = Calendar.current.isDate(tomorrow, equalTo: Date(), toGranularity: .weekOfYear)
+        let step = app.buttons[forward ? "Next" : "Previous"].firstMatch
+        quickAdd("Late swim today at 9pm")
+        quickAdd("Late run \(forward ? "tomorrow" : "yesterday") at 9pm")
+        app.buttons["Calendar"].firstMatch.tap()
+
+        let grid = app.scrollViews.firstMatch
+        XCTAssertTrue(grid.exists(within: Self.timeout))
+        let swim = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late swim'")).firstMatch
+        XCTAssertTrue(swim.exists(within: Self.timeout))
+        XCTAssertFalse(swim.isHittable, "the grid opens away from the evening")
+        for _ in 0..<6 where !swim.isHittable { grid.swipeUp(velocity: .fast) }
+        XCTAssertTrue(swim.isHittable, "scrolled down to the evening")
+
+        step.tap()
+        let run = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late run'")).firstMatch
+        XCTAssertTrue(run.exists(within: Self.timeout), "the neighbouring day is on screen")
+        XCTAssertTrue(run.isHittable, "still in the evening")
+
+        if forward { grid.swipeRight() } else { grid.swipeLeft() }
+        XCTAssertTrue(swim.exists(within: Self.timeout), "a swipe goes back to today")
+        XCTAssertTrue(swim.isHittable, "still in the evening after a swipe")
+
+        step.tap()
+        XCTAssertTrue(run.exists(within: Self.timeout))
+        app.otherElements["Week"].buttons.matching(NSPredicate(format: "label CONTAINS ', today'")).firstMatch.tap()
+        XCTAssertTrue(swim.exists(within: Self.timeout), "the week strip goes back to today")
+        XCTAssertTrue(swim.isHittable, "still in the evening after picking a day")
+    }
+}

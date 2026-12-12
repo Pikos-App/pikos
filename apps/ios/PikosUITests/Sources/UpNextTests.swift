@@ -1,0 +1,135 @@
+import XCTest
+
+/// The day under the list: dragging pages onto it, and its blocks' menus.
+final class UpNextTests: PikosUITestCase {
+    // qa: IOS-12:2
+    func testDraggingAPageOntoTheDayGivesItATime() {
+        tickTheWelcomePageOffToday()
+        quickAdd("Plan the offsite today")
+        let title = app.staticTexts["Plan the offsite"].firstMatch
+        XCTAssertTrue(title.exists(within: Self.timeout))
+
+        XCTAssertFalse(app.buttons["Day peek"].exists, "Today is already the schedule, so the day rests out of sight")
+
+        // Where the day has risen to by the time the finger arrives: it opens to six hours on lift.
+        let window = app.windows.firstMatch.frame
+        let playedBefore = playedFeedback()
+        TouchPath(stops: [
+            .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
+            besideTheMenu(of: title),
+            .init(point: CGPoint(x: window.width * 0.6, y: window.height * 0.8), hold: 0.8),
+        ]).perform()
+
+        XCTAssertTrue(
+            app.buttons["Undo"].exists(within: 5), "the drop schedules the page and offers it back")
+        XCTAssertEqual(playedFeedback(), playedBefore + ["success"], "and is felt once")
+        XCTAssertTrue(waitForDisappearance(of: app.staticTexts["Drop on an hour"]), "and the day settles back")
+    }
+
+    // qa: IOS-85
+    func testDroppingATimedPageOnTheDaysAllDayRowMakesItAllDayToday() {
+        showView("Inbox")
+        quickAdd("Call the bank today at 11:59pm")
+        let title = app.collectionViews.staticTexts["Call the bank"].firstMatch
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        let peek = app.buttons["Day peek"].firstMatch
+        XCTAssertTrue(peek.exists(within: Self.timeout))
+        XCTAssertFalse(app.descendants(matching: .any)["All day today"].exists, "the row waits for a lift")
+
+        // The day is pinned to the bottom, so a lift moves its header up by the three added hours and the row.
+        let addedHours: CGFloat = 3 * 40
+        let allDayRow: CGFloat = 36
+        let rowY = peek.frame.maxY - addedHours - allDayRow / 2
+        TouchPath(stops: [
+            .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
+            besideTheMenu(of: title),
+            .init(point: CGPoint(x: peek.frame.midX, y: rowY), hold: 0.8),
+        ]).perform()
+
+        XCTAssertTrue(
+            app.staticTexts["“Call the bank” moved to Today"].exists(within: 5),
+            "the drop makes the page all-day today, where an hour would have named its time")
+        XCTAssertTrue(
+            waitForDisappearance(of: app.descendants(matching: .any)["All day today"].firstMatch), "and the day settles back")
+    }
+
+    // qa: IOS-141:2
+    func testHoldingABlockInUpNextOpensTheMenuItHasOnTheCalendar() {
+        showView("Inbox")
+        quickAdd("Call the bank today at \(soon)")
+        allowNotificationsIfAsked()
+
+        let playedBefore = playedFeedback()
+        holdForMenu(upNextBlock("Call the bank"))
+        XCTAssertTrue(app.buttons["Priority"].firstMatch.exists(within: 5), "a one-off block has the page's menu")
+        XCTAssertEqual(playedFeedback(), playedBefore, "and the hold moved nothing")
+        XCTAssertTrue(tapInMenu(app.buttons["Complete"].firstMatch))
+        wait(until: { self.pageColumn("status", titled: "Call the bank") == "done" })
+    }
+
+    // qa: IOS-141:2
+    func testHoldingARepeatingBlockInUpNextOffersThisDatesOwnVerbs() {
+        showView("Inbox")
+        quickAdd("Standup every day at \(soon)")
+        allowNotificationsIfAsked()
+        let block = upNextBlock("Standup")
+        let firstDay = scheduledStart(titled: "Standup")
+
+        holdForMenu(block)
+        XCTAssertTrue(app.buttons["Move…"].firstMatch.exists(within: 5))
+        XCTAssertTrue(app.buttons["Delete this date"].firstMatch.exists)
+        XCTAssertTrue(tapInMenu(app.buttons["Complete this one"].firstMatch))
+        wait(until: { self.scheduledStart(titled: "Standup") != firstDay })
+    }
+
+    func testTheDaySitsUnderEveryListButTheTwoThatAreTheSchedule() {
+        showView("Inbox")
+        XCTAssertTrue(app.buttons["Day peek"].exists(within: Self.timeout), "under the Inbox")
+        showView("Upcoming")
+        XCTAssertTrue(waitForDisappearance(of: app.buttons["Day peek"]), "and not under Upcoming")
+    }
+
+    // qa: IOS-13
+    /// A drag that ends anywhere but the day must not leave the day waiting for a drop.
+    func testALiftedPageLetGoOverTheListLeavesTheDayAsItWas() {
+        tickTheWelcomePageOffToday()
+        quickAdd("Plan the offsite today")
+        let title = app.staticTexts["Plan the offsite"].firstMatch
+        XCTAssertTrue(title.exists(within: Self.timeout))
+
+        let window = app.windows.firstMatch.frame
+        TouchPath(stops: [
+            .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
+            besideTheMenu(of: title),
+            .init(point: CGPoint(x: window.width * 0.6, y: window.height * 0.8), hold: 0.6),
+            .init(point: CGPoint(x: window.width * 0.5, y: window.height * 0.35), hold: 0.5),
+        ]).perform()
+
+        XCTAssertTrue(
+            waitForDisappearance(of: app.staticTexts["Drop on an hour"]), "the day stops waiting for a drop")
+        XCTAssertFalse(app.buttons["Undo"].exists, "and nothing was scheduled")
+        XCTAssertFalse(app.buttons["Tomorrow"].exists, "a drag, not a hold that opened the menu")
+    }
+
+    /// A time later today that Up next has on screen, which shows three hours from this one.
+    private var soon: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        let isLate = hour >= 22
+        if isLate { return "11:30pm" }
+
+        let next = hour + 1
+        return next < 12 ? "\(next)am" : next == 12 ? "12pm" : "\(next - 12)pm"
+    }
+
+    private func upNextBlock(_ title: String) -> XCUIElement {
+        let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        XCTAssertTrue(block.exists(within: Self.timeout), "Up next draws \(title)")
+        return block
+    }
+
+    /// The menu a hold opens fills the space under the row's left side, and a finger that slides into
+    /// it picks a menu item instead of carrying the page. Stepping to the row's right end clears it.
+    private func besideTheMenu(of title: XCUIElement) -> TouchPath.Stop {
+        .init(point: CGPoint(x: app.windows.firstMatch.frame.width * 0.85, y: title.frame.midY), hold: 0.3)
+    }
+}

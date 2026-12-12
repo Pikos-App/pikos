@@ -288,6 +288,49 @@ class PikosUITestCase: XCTestCase {
 
         return (Int(pixel[0]), Int(pixel[1]), Int(pixel[2]))
     }
+
+    func addFolder(_ name: String) {
+        app.buttons["Switch view"].firstMatch.tap()
+        let newFolder = app.buttons["New folder"].firstMatch
+        XCTAssertTrue(newFolder.exists(within: Self.timeout))
+        newFolder.tap()
+        app.typeText("\(name)\n")
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
+    }
+
+    func folderName(titled title: String) -> String? {
+        pageColumn("(SELECT name FROM folders f WHERE f.id = pages.folder_id)", titled: title)
+    }
+
+    func select(_ titles: [String]) {
+        app.buttons["Select"].firstMatch.tap()
+        for title in titles {
+            app.staticTexts[title].firstMatch.tap()
+        }
+    }
+
+    func openPage(_ title: String) {
+        assertRowExists(title)
+        app.collectionViews.staticTexts[title].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+    }
+
+    func deleteFromTheInbox(_ title: String) {
+        showView("Inbox")
+        quickAdd(title)
+        assertRowExists(title)
+        row(titled: title).swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.exists(within: 5))
+        delete.tap()
+    }
+
+    /// `exists(within:)` has no opposite, and polling `.exists` in a loop races the query.
+    func waitForDisappearance(of element: XCUIElement) -> Bool {
+        let gone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: element)
+        return XCTWaiter().wait(for: [gone], timeout: Self.timeout) == .completed
+    }
 }
 
 extension XCUIElement {
@@ -297,6 +340,11 @@ extension XCUIElement {
     /// there. `scripts/source-audit.sh` refuses a call to it anywhere else in these tests.
     func exists(within timeout: TimeInterval) -> Bool {
         exists || waitForExistence(timeout: timeout)
+    }
+
+    func waitForHittable(timeout: TimeInterval = PikosUITestCase.timeout) -> Bool {
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)
+        return XCTWaiter().wait(for: [hittable], timeout: timeout) == .completed
     }
 
     /// The element's frame once it has stopped moving, for a touch aimed at a point: an element

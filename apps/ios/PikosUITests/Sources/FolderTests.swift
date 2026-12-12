@@ -1,0 +1,259 @@
+import XCTest
+
+/// Folders, and the menu and switcher that list them.
+final class FolderTests: PikosUITestCase {
+    // qa: IOS-128
+    func testMoveToFolderFromTheHoldMenuOffersTheOldFolderBack() {
+        addFolder("Errands")
+        showView("Inbox")
+        quickAdd("Buy stamps")
+        assertRowExists("Buy stamps")
+
+        holdForMenu(app.collectionViews.staticTexts["Buy stamps"].firstMatch)
+        XCTAssertTrue(tapInMenu(app.buttons["Move to folder"].firstMatch))
+        XCTAssertTrue(tapInMenu(app.buttons["Errands"].firstMatch))
+        XCTAssertTrue(app.staticTexts["Moved to Errands"].exists(within: 5))
+        XCTAssertEqual(folderName(titled: "Buy stamps"), "Errands")
+
+        app.buttons["Undo"].firstMatch.tap()
+        wait(until: { self.folderName(titled: "Buy stamps") == nil })
+    }
+
+    // qa: IOS-90
+    func testAFoldersColorIsSetFromItsMenu() {
+        app.buttons["Switch view"].firstMatch.tap()
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.exists(within: Self.timeout))
+        edit.tap()
+        let field = app.textFields["New folder"].firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        field.tap()
+        field.typeText("Errands\n")
+
+        let more = app.buttons["More for Errands"].firstMatch
+        XCTAssertTrue(more.exists(within: Self.timeout))
+        more.tap()
+        let color = app.buttons["Color"].firstMatch
+        XCTAssertTrue(color.exists(within: 5), "the folder's menu holds Color")
+        color.tap()
+        let red = app.buttons["Red"].firstMatch
+        XCTAssertTrue(red.exists(within: 5), "Color opens the palette")
+        red.tap()
+
+        // A palette pick can leave the menu open, as the system's palettes do.
+        let noColor = app.buttons["No color"].firstMatch
+        if !noColor.exists(within: 2) {
+            more.tap()
+            color.tap()
+        }
+        XCTAssertTrue(noColor.exists(within: 5), "a colored folder offers No color, spelled so")
+    }
+
+    // qa: IOS-133
+    func testDeletingAFolderSaysWhatWentAndUndoBringsTheFolderAndItsPagesBack() {
+        addFolder("Reading")
+        for title in ["Read the essay", "Return the novel"] {
+            quickAdd(title)
+            assertRowExists(title)
+        }
+        select(["Return the novel"])
+        app.buttons["Complete"].firstMatch.tap()
+        wait(until: { self.pageColumn("status", titled: "Return the novel") == "done" })
+        let isTrashed = { (title: String) in self.pageColumn("deleted_at", titled: title) != nil }
+
+        app.buttons["Switch view"].firstMatch.tap()
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.exists(within: Self.timeout))
+        edit.tap()
+        let more = app.buttons["More for Reading"].firstMatch
+        XCTAssertTrue(more.exists(within: Self.timeout))
+        more.tap()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.exists(within: 5))
+        delete.tap()
+
+        XCTAssertTrue(
+            app.staticTexts["Deleted “Reading” and its 2 pages"].exists(within: 5),
+            "the finished page is counted too")
+        XCTAssertTrue(waitForDisappearance(of: more))
+        XCTAssertTrue(isTrashed("Read the essay") && isTrashed("Return the novel"))
+
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.isHittable, "over the folder manager, not under it")
+        undo.tap()
+        XCTAssertTrue(more.exists(within: 5), "the folder is back")
+        XCTAssertFalse(isTrashed("Read the essay") || isTrashed("Return the novel"), "and so are its pages")
+    }
+
+    // qa: IOS-142
+    func testHoldingAFolderInTheSwitcherRenamesAndDeletesIt() {
+        addFolder("Reading")
+        let folder = { (name: String) in
+            self.app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch
+        }
+
+        app.buttons["Switch view"].firstMatch.tap()
+        XCTAssertTrue(folder("Trash").exists(within: Self.timeout))
+        holdForMenu(folder("Reading"))
+        XCTAssertTrue(app.buttons["Color"].firstMatch.exists(within: 5), "the Folders sheet's menu")
+        XCTAssertTrue(tapInMenu(app.buttons["Rename"].firstMatch))
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.exists(within: 5))
+        field.typeText(" list")
+        app.alerts.buttons["Rename"].firstMatch.tap()
+        XCTAssertTrue(folder("Reading list").exists(within: 5))
+        XCTAssertTrue(folder("Reading list").isSelected, "the folder on screen is still the one chosen")
+
+        holdForMenu(folder("Reading list"))
+        XCTAssertTrue(tapInMenu(app.buttons["Delete"].firstMatch))
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.exists(within: 5))
+        wait(until: { undo.isHittable })
+        XCTAssertFalse(folder("Reading list").exists, "the switcher has closed, so Undo isn't under it")
+    }
+
+    // qa: IOS-93
+    func testAFolderNamedInThePagesFolderSearchIsMadeAndHoldsThePage() {
+        showView("Inbox")
+        quickAdd("Return the drill")
+        app.collectionViews.staticTexts["Return the drill"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+
+        app.buttons["Folder: Inbox"].firstMatch.tap()
+        let search = app.searchFields["Search or create…"].firstMatch
+        XCTAssertTrue(search.exists(within: 5), "the folder chip opens a search")
+        search.tap()
+        search.typeText("Garage")
+        app.buttons["Create “Garage”"].firstMatch.tap()
+
+        XCTAssertTrue(
+            app.buttons["Folder: Garage"].exists(within: Self.timeout),
+            "the new folder holds the page")
+    }
+
+    // qa: IOS-10
+    /// The menu is spring-loaded: a page held over the title opens it, and a folder in it takes the drop.
+    func testAPageCarriedOntoAFolderInTheSwitcherMovesThere() {
+        app.buttons["Switch view"].firstMatch.tap()
+        let newFolder = app.buttons["New folder"].firstMatch
+        XCTAssertTrue(newFolder.exists(within: Self.timeout))
+        newFolder.tap()
+        app.typeText("Errands\n")
+        showView("Inbox")
+        quickAdd("Buy stamps")
+        let page = app.staticTexts["Buy stamps"].firstMatch
+        XCTAssertTrue(page.exists(within: Self.timeout))
+
+        let switcher = app.buttons["Switch view"].firstMatch
+        switcher.tap()
+        let folder = app.buttons.matching(NSPredicate(format: "label == 'Errands' OR label BEGINSWITH 'Errands, '")).firstMatch
+        XCTAssertTrue(folder.exists(within: Self.timeout))
+        let folderFrame = folder.settledFrame()
+        let folderPoint = CGPoint(x: folderFrame.midX, y: folderFrame.midY)
+        // On the strip of list left showing: the middle of the dimmed screen is under the menu.
+        app.buttons["Close menu"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(waitForDisappearance(of: folder), "the menu closes before the drag")
+
+        TouchPath(stops: [
+            .init(point: CGPoint(x: page.frame.midX, y: page.frame.midY), hold: 1.2),
+            .init(point: CGPoint(x: switcher.frame.midX, y: switcher.frame.midY), hold: 1.6),
+            .init(point: folderPoint, hold: 0.8),
+        ]).perform()
+
+        XCTAssertTrue(
+            app.staticTexts["Moved to Errands"].exists(within: 5), "the drop files the page and says where")
+        XCTAssertTrue(waitForDisappearance(of: page), "and it leaves the Inbox")
+    }
+
+    // qa: IOS-83
+    func testAPageCarriedOntoTodayInTheSwitcherMovesToToday() throws {
+        showView("Inbox")
+        quickAdd("Post the parcel")
+        let page = app.staticTexts["Post the parcel"].firstMatch
+        XCTAssertTrue(page.exists(within: Self.timeout))
+
+        let switcher = app.buttons["Switch view"].firstMatch
+        switcher.tap()
+        let trash = app.buttons["Trash"].firstMatch
+        XCTAssertTrue(trash.exists(within: Self.timeout))
+        _ = trash.settledFrame()
+        // The bar has a Today of its own; the menu's is the one inside the drawer.
+        let today = app.buttons.matching(NSPredicate(format: "label == 'Today' OR label BEGINSWITH 'Today, '"))
+            .allElementsBoundByIndex.first { $0.frame.minX < trash.frame.maxX && $0.frame.minY < trash.frame.minY }
+        let todayFrame = try XCTUnwrap(today?.frame, "the menu lists Today")
+        let todayPoint = CGPoint(x: todayFrame.midX, y: todayFrame.midY)
+        app.buttons["Close menu"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(waitForDisappearance(of: trash), "the menu closes before the drag")
+
+        TouchPath(stops: [
+            .init(point: CGPoint(x: page.frame.midX, y: page.frame.midY), hold: 1.2),
+            .init(point: CGPoint(x: switcher.frame.midX, y: switcher.frame.midY), hold: 1.6),
+            .init(point: todayPoint, hold: 0.8),
+        ]).perform()
+
+        XCTAssertTrue(
+            app.staticTexts["“Post the parcel” moved to Today"].exists(within: 5),
+            "the drop sends the page to today and says so")
+        showView("Today")
+        XCTAssertTrue(page.exists(within: Self.timeout), "and it shows on Today")
+    }
+
+    // qa: IOS-70
+    func testTheMenuButtonOpensADrawerThatHoldsSettingsAndClosesFromTheStrip() {
+        let menu = app.buttons["Switch view"].firstMatch
+        XCTAssertTrue(menu.exists(within: Self.timeout))
+        XCTAssertFalse(app.buttons["Settings"].exists, "Settings has left the header")
+
+        menu.tap()
+        let trash = app.buttons["Trash"].firstMatch
+        XCTAssertTrue(trash.exists(within: Self.timeout), "the menu holds the trash")
+        XCTAssertLessThan(trash.frame.maxX, app.frame.maxX - 40, "and leaves a strip of the list beside it")
+        app.buttons["Close menu"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(waitForDisappearance(of: trash), "a tap on the strip closes it")
+
+        menu.tap()
+        app.buttons["Settings"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].exists(within: Self.timeout), "and Settings opens from it")
+    }
+
+    // qa: IOS-71
+    func testASwipeInFromTheLeftEdgeOpensTheMenuAndASwipeBackClosesIt() {
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
+
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)))
+        let trash = app.buttons["Trash"].firstMatch
+        XCTAssertTrue(trash.exists(within: Self.timeout), "the swipe opens the menu")
+
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.6)))
+        XCTAssertTrue(waitForDisappearance(of: trash), "and a swipe back closes it")
+    }
+
+    // qa: IOS-09:2
+    func testFoldersRearrangedOnThePhoneKeepTheirOrderAfterARelaunch() {
+        app.buttons["Switch view"].firstMatch.tap()
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.exists(within: Self.timeout))
+        edit.tap()
+        let field = app.textFields["New folder"].firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        field.tap()
+        field.typeText("Alpha\n")
+        field.typeText("Beta\n")
+
+        let handle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder' AND label CONTAINS 'Beta'")).firstMatch
+        XCTAssertTrue(handle.exists(within: Self.timeout), "the folder manager shows reorder handles")
+        handle.press(forDuration: 0.6, thenDragTo: app.textFields["Alpha"].firstMatch, withVelocity: .slow, thenHoldForDuration: 0.5)
+        app.navigationBars["Folders"].buttons["Done"].tap()
+
+        app.terminate()
+        app.launch()
+        app.buttons["Switch view"].firstMatch.tap()
+        let folder = { (name: String) in
+            self.app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name), ")).firstMatch
+        }
+        XCTAssertTrue(folder("Beta").exists(within: Self.timeout))
+        XCTAssertLessThan(folder("Beta").frame.minY, folder("Alpha").frame.minY, "the order was saved, not just drawn")
+    }
+}

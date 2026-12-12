@@ -1,0 +1,273 @@
+import XCTest
+
+/// The page list: what it opens on, its rows, their swipes and the order they keep.
+final class ListTests: PikosUITestCase {
+    // qa: IOS-01
+    func testTheAppLaunchesOnTodayWithTheBar() {
+        let switcher = app.buttons["Switch view"].firstMatch
+        XCTAssertTrue(switcher.exists(within: Self.timeout), "the app should open on the list")
+        XCTAssertEqual(switcher.value as? String, "Today", "and on Today")
+        XCTAssertTrue(app.buttons["New page"].firstMatch.exists, "with a way to add a page")
+        XCTAssertTrue(app.buttons["Calendar"].firstMatch.exists, "and the way to the calendar")
+    }
+
+    // qa: IOS-170
+    func testListAndCalendarAreOneGroupWithSearchAndCaptureOutsideIt() {
+        let tabs = app.otherElements["Pane tabs"].firstMatch
+        XCTAssertTrue(tabs.exists(within: Self.timeout), "the pair is a group of its own")
+        XCTAssertEqual(Set(tabs.buttons.allElementsBoundByIndex.map(\.label)), ["List", "Calendar"])
+        let list = tabs.buttons["List"].firstMatch
+        let calendar = tabs.buttons["Calendar"].firstMatch
+        XCTAssertTrue(list.isSelected)
+
+        calendar.tap()
+        wait(until: { calendar.isSelected && !list.isSelected })
+    }
+
+    // qa: IOS-100
+    func testANewWorkspacesWelcomePageIsDatedAsTheMacsIs() {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = formatter.string(from: Date())
+        let tomorrow = formatter.string(from: Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
+
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
+        let welcome = scheduledStart(titled: "Welcome to Pikos")
+        XCTAssertNotNil(welcome, "the welcome page has a time")
+        XCTAssertEqual(scheduledStart(titled: "How it works"), "\(tomorrow)T09:00:00", "How it works is at 9am tomorrow")
+        XCTAssertNil(scheduledStart(titled: "Gestures & tips"), "and the tips stay undated")
+
+        let isWelcomeToday = welcome?.hasPrefix(today) == true
+        if isWelcomeToday {
+            assertRowExists("Welcome to Pikos", "Today shows the welcome page")
+        } else {
+            XCTAssertEqual(welcome, "\(tomorrow)T09:00:00", "late in the evening it waits for 9am tomorrow")
+        }
+
+        let neverReminds = "(SELECT group_concat(minutes_before) FROM page_reminders r WHERE r.page_id = pages.id)"
+        XCTAssertEqual(pageColumn(neverReminds, titled: "Welcome to Pikos"), "-1", "the dated pages never remind")
+        XCTAssertEqual(pageColumn(neverReminds, titled: "How it works"), "-1")
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        XCTAssertFalse(allow.exists(within: 3), "so a first launch asks nothing")
+    }
+
+    // qa: IOS-158
+    func testPullingAnEmptyListDownShowsWhatArrivedFromElsewhere() {
+        showView("Inbox")
+        quickAdd("Trip notes")
+        assertRowExists("Trip notes")
+        alterWorkspace(
+            "UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'")
+        pullDown(on: row(titled: "Trip notes"))
+        let empty = app.staticTexts["Nothing here yet"].firstMatch
+        XCTAssertTrue(empty.exists(within: Self.timeout))
+
+        alterWorkspace("UPDATE pages SET deleted_at = NULL WHERE title = 'Trip notes'")
+        pullDown(on: empty)
+        assertRowExists("Trip notes", "the pull reads the list again")
+    }
+
+    // qa: IOS-89
+    func testATrashedPageIsDeletedForeverAndTheTrashEmpties() {
+        showView("Inbox")
+        for title in ["Old receipt", "Old flyer"] {
+            quickAdd(title)
+            assertRowExists(title)
+            row(titled: title).swipeLeft()
+            app.buttons["Delete"].firstMatch.tap()
+            XCTAssertTrue(waitForDisappearance(of: row(titled: title)))
+        }
+        app.buttons["Switch view"].firstMatch.tap()
+        app.buttons["Trash"].firstMatch.tap()
+
+        let receipt = app.cells.containing(.staticText, identifier: "Old receipt").firstMatch
+        XCTAssertTrue(receipt.exists(within: Self.timeout))
+        XCTAssertTrue(
+            app.staticTexts["Deleted today"].firstMatch.exists, "a row dates its delete by the day, as the Mac does")
+
+        receipt.swipeLeft()
+        app.buttons["Delete forever"].firstMatch.tap()
+        let confirm = app.sheets.buttons["Delete forever"].firstMatch
+        XCTAssertTrue(confirm.exists(within: 5), "a permanent delete asks first")
+        confirm.tap()
+        XCTAssertTrue(waitForDisappearance(of: receipt), "and the page leaves the trash")
+        XCTAssertNil(pageId(titled: "Old receipt"), "gone from the workspace, not only the list")
+
+        let trashBar = app.navigationBars["Trash"]
+        XCTAssertTrue(trashBar.buttons["Done"].exists)
+        XCTAssertFalse(trashBar.buttons["Empty trash"].exists, "the top corners only leave")
+        app.buttons["Empty trash"].firstMatch.tap()
+        let empty = app.sheets.buttons["Empty trash"].firstMatch
+        XCTAssertTrue(empty.exists(within: 5), "emptying asks first")
+        empty.tap()
+        XCTAssertTrue(app.staticTexts["Nothing deleted"].exists(within: 5), "and the trash is empty")
+        XCTAssertNil(pageId(titled: "Old flyer"))
+    }
+
+    // qa: IOS-04:2
+    /// The checkbox sits beside the link rather than inside it, so it has to be proven to land.
+    func testTickingAPageMovesItOutOfTheOpenList() {
+        quickAdd("Buy milk today")
+        assertRowExists("Buy milk")
+
+        row(titled: "Buy milk").buttons["Mark as done"].firstMatch.tap()
+
+        XCTAssertTrue(
+            waitForDisappearance(of: app.staticTexts["Buy milk"]),
+            "a ticked page leaves the open list")
+        XCTAssertTrue(
+            app.buttons["Completed (1)"].exists(within: Self.timeout),
+            "and is counted as finished")
+    }
+
+    // qa: IOS-04:2
+    func testTheCompletedSectionLoadsAgainAfterSwitchingViews() {
+        showView("Inbox")
+        quickAdd("Buy milk")
+        assertRowExists("Buy milk")
+        app.buttons["Mark as done"].firstMatch.tap()
+        let completed = app.buttons["Completed (1)"]
+        XCTAssertTrue(completed.exists(within: Self.timeout))
+        completed.tap()
+        assertRowExists("Buy milk", "opening the section shows what was finished")
+
+        showView("Start here")
+        showView("Inbox")
+
+        XCTAssertTrue(completed.exists(within: Self.timeout))
+        XCTAssertEqual(completed.value as? String, "Collapsed", "a view switched to starts with the section closed")
+        completed.tap()
+        assertRowExists("Buy milk", "and opening it loads that view's finished pages")
+        XCTAssertFalse(app.staticTexts["Loading…"].exists)
+    }
+
+    // qa: IOS-121
+    func testPullingTheListDownShowsWhatChangedElsewhere() {
+        quickAdd("Trip notes today")
+        assertRowExists("Trip notes")
+        alterWorkspace(
+            "UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'")
+        let trashed = row(titled: "Trip notes")
+        XCTAssertTrue(trashed.exists, "the list shows it until it's read again")
+
+        pullDown(on: trashed)
+
+        XCTAssertTrue(waitForDisappearance(of: trashed), "the pull reads the list again")
+        let spinner = app.collectionViews.activityIndicators.firstMatch
+        XCTAssertTrue(waitForDisappearance(of: spinner), "and the pull ends")
+    }
+
+    // qa: IOS-09:2
+    func testAnInboxRearrangedByHandKeepsItsOrderAfterARelaunch() {
+        showView("Inbox")
+        for title in ["Alpha errand", "Beta errand", "Gamma errand"] {
+            quickAdd(title)
+            assertRowExists(title)
+        }
+        app.buttons["Select"].firstMatch.tap()
+
+        let handle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder' AND label CONTAINS 'Gamma'")).firstMatch
+        XCTAssertTrue(handle.exists(within: Self.timeout), "select mode shows reorder handles")
+        let alpha = app.staticTexts["Alpha errand"].firstMatch
+        handle.press(forDuration: 0.6, thenDragTo: alpha, withVelocity: .slow, thenHoldForDuration: 0.5)
+
+        app.buttons["Done"].firstMatch.tap()
+        let gamma = app.staticTexts["Gamma errand"].firstMatch
+        XCTAssertTrue(gamma.exists(within: Self.timeout))
+        XCTAssertLessThan(gamma.frame.minY, alpha.frame.minY, "the dragged row stays above the one it was dropped on")
+
+        app.terminate()
+        app.launch()
+        showView("Inbox")
+        XCTAssertTrue(gamma.exists(within: Self.timeout))
+        XCTAssertLessThan(gamma.frame.minY, alpha.frame.minY, "the order was saved, not just drawn")
+    }
+
+    // qa: IOS-12:2
+    /// The desktop's signature move on a phone: lift a page, drop it on an hour of today.
+    /// One press, two outcomes: still opens the menu, moving carries the page (the drag tests below).
+    func testHoldingARowStillOpensItsMenu() {
+        quickAdd("Plan the offsite today")
+        let title = app.staticTexts["Plan the offsite"].firstMatch
+        XCTAssertTrue(title.exists(within: Self.timeout))
+
+        holdForMenu(title, duration: 1.2)
+
+        XCTAssertTrue(app.buttons["Tomorrow"].exists(within: 5), "the page menu is open")
+        XCTAssertFalse(app.buttons["Undo"].exists, "and nothing was moved")
+    }
+
+    // qa: IOS-16:2
+    /// A left swipe offers the likeliest day, When and Folder.
+    func testARowSwipesLeftToADayWhenOrAFolder() {
+        showView("Inbox")
+        quickAdd("Book the car in")
+        assertRowExists("Book the car in")
+        row(titled: "Book the car in").swipeLeft()
+        XCTAssertTrue(app.buttons["Today"].exists(within: 5), "the likeliest day")
+        XCTAssertTrue(app.buttons["When"].exists, "any other day")
+        app.buttons["Folder"].firstMatch.tap()
+        XCTAssertTrue(
+            app.navigationBars["Move to folder"].exists(within: 5), "and the folder, in a sheet")
+    }
+
+    // qa: IOS-16:2
+    func testAFinishedRowSwipesLeftToADayAsAnOpenOneDoes() {
+        showView("Inbox")
+        quickAdd("Renew the passport")
+        assertRowExists("Renew the passport")
+        app.buttons["Mark as done"].firstMatch.tap()
+        let completed = app.buttons["Completed (1)"]
+        XCTAssertTrue(completed.exists(within: Self.timeout))
+        completed.tap()
+        assertRowExists("Renew the passport")
+
+        row(titled: "Renew the passport").swipeLeft()
+
+        XCTAssertTrue(app.buttons["When"].exists(within: 5), "a finished page still moves to a day")
+    }
+
+    // qa: IOS-127
+    func testTheNoticeLeavesByItselfUnlessAScreenReaderOrSwitchNeedsItToWait() {
+        let pastTheCountdown: TimeInterval = 12
+        let undo = app.buttons["Undo"].firstMatch
+
+        deleteFromTheInbox("Alpha errand")
+        XCTAssertTrue(undo.exists(within: 5))
+        XCTAssertFalse(app.buttons["Close"].exists, "a notice that leaves needs no way to close it")
+        Thread.sleep(forTimeInterval: pastTheCountdown)
+        XCTAssertFalse(undo.exists, "the notice leaves by itself")
+
+        app.terminate()
+        app.launchEnvironment["PIKOS_NOTICE_WAITS"] = "1"
+        app.launch()
+        deleteFromTheInbox("Beta errand")
+        XCTAssertTrue(undo.exists(within: 5))
+        Thread.sleep(forTimeInterval: pastTheCountdown)
+        XCTAssertTrue(undo.exists, "the notice waits to be used")
+
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(waitForDisappearance(of: undo), "or closed")
+    }
+
+    // qa: IOS-67
+    /// Delete ends the left swipe and goes to the trash with Undo.
+    func testARowSwipesLeftToDeleteWithUndo() {
+        showView("Inbox")
+        quickAdd("Return the library book")
+        assertRowExists("Return the library book")
+        row(titled: "Return the library book").swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.exists(within: 5))
+        delete.tap()
+
+        XCTAssertTrue(app.buttons["Undo"].exists(within: 5), "the delete offers itself back")
+        XCTAssertTrue(waitForDisappearance(of: row(titled: "Return the library book")), "and it leaves the Inbox")
+    }
+
+    private func pullDown(on element: XCUIElement) {
+        let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 400)))
+    }
+}

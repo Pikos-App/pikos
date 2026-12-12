@@ -1,0 +1,170 @@
+import XCTest
+
+/// Layouts at the largest accessibility text size.
+final class LargeTextTests: PikosUITestCase {
+    // qa: IOS-152
+    func testAtTheLargestTextTheCheckboxGrowsAndStaysOnTheTitlesFirstLine() {
+        showView("Inbox")
+        quickAdd("Errand")
+        assertRowExists("Errand")
+        let defaultWidth = app.buttons["Mark as done"].firstMatch.frame.width
+
+        relaunchAtTheLargestText()
+        showView("Inbox")
+        assertRowExists("Errand")
+        let title = app.staticTexts["Errand"].firstMatch
+        let checkbox = app.buttons["Mark as done"].firstMatch
+        XCTAssertGreaterThan(checkbox.frame.width, defaultWidth * 1.3, "the box grows with the title")
+        XCTAssertEqual(checkbox.frame.midY, title.frame.midY, accuracy: 4, "beside its line")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "Mark as done").count, 1)
+
+        let row = row(titled: "Errand")
+        let checkboxCentre = CGPoint(x: checkbox.frame.midX - row.frame.minX, y: checkbox.frame.midY - row.frame.minY)
+        app.buttons["Select"].firstMatch.tap()
+        let circle = app.images["circle"].firstMatch
+        XCTAssertTrue(circle.exists(within: Self.timeout))
+        XCTAssertEqual(circle.frame.midX - row.frame.minX, checkboxCentre.x, accuracy: 1, "select mode's circle takes its place")
+        XCTAssertEqual(circle.frame.midY - row.frame.minY, checkboxCentre.y, accuracy: 1)
+    }
+
+    // qa: IOS-153
+    func testAtTheLargestTextHoldingAButtonOnTheBarShowsItLarge() {
+        relaunchAtTheLargestText()
+        let search = app.buttons["Search"].firstMatch
+        XCTAssertTrue(search.exists(within: Self.timeout))
+        let enlarged = app.staticTexts["Search"].firstMatch
+        XCTAssertFalse(enlarged.exists)
+
+        let centre = CGPoint(x: search.frame.midX, y: search.frame.midY)
+        TouchPath(stops: [.init(point: centre, hold: 4)]).perform(whileDown: {
+            XCTAssertTrue(enlarged.exists(within: 3), "the held button's name shows in the middle of the screen")
+        })
+    }
+
+    // qa: IOS-154
+    func testAtTheLargestTextASearchResultsDateSitsUnderATwoLineTitle() {
+        let title = "Return the library book"
+        quickAdd("\(title) tomorrow")
+        relaunchAtTheLargestText()
+
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        field.typeText("library")
+        let result = app.buttons[title].firstMatch
+        XCTAssertTrue(result.exists(within: Self.timeout))
+        let shownTitle = result.staticTexts[title].firstMatch
+        let date = result.staticTexts["Tomorrow"].firstMatch
+
+        XCTAssertGreaterThanOrEqual(date.frame.minY, shownTitle.frame.maxY, "the date is under the title")
+        XCTAssertGreaterThan(shownTitle.frame.height, date.frame.height * 1.8, "and the title takes two lines")
+    }
+
+    // qa: IOS-155
+    func testAtTheLargestTextTheSwitcherGivesAFolderNameTwoLines() {
+        addFolder("Home garden")
+        wait(until: { self.app.buttons["Switch view"].firstMatch.value as? String == "Home garden" })
+        relaunchAtTheLargestText()
+
+        app.buttons["Switch view"].firstMatch.tap()
+        let folder = app.buttons["Home garden"].firstMatch
+        XCTAssertTrue(folder.exists(within: Self.timeout))
+        let oneLineRow = app.buttons["Inbox"].firstMatch.frame.height
+        XCTAssertGreaterThan(folder.frame.height, oneLineRow * 1.5, "the name runs to a second line")
+
+        let trash = app.buttons["Trash"].firstMatch
+        XCTAssertGreaterThanOrEqual(
+            app.buttons["Settings"].firstMatch.frame.minY, trash.frame.maxY, "Trash and Settings each get a line")
+    }
+
+    // qa: IOS-156
+    func testAtTheLargestTextAPagesWritingGrows() {
+        quickAdd("Trip notes today // Pack")
+        func openedBody() -> XCUIElement {
+            assertRowExists("Trip notes")
+            app.staticTexts["Trip notes"].firstMatch.tap()
+            let body = app.webViews.firstMatch.staticTexts["Pack"].firstMatch
+            XCTAssertTrue(body.exists(within: Self.timeout))
+            return body
+        }
+        let defaultHeight = openedBody().frame.height
+        app.navigationBars.buttons.firstMatch.tap()
+
+        relaunchAtTheLargestText()
+        let body = openedBody()
+        wait(until: { body.frame.height > defaultHeight * 2 })
+    }
+
+    // qa: IOS-157
+    func testAtTheLargestTextAnEmptyListScrollsToItsExample() {
+        relaunchAtTheLargestText()
+        showView("Inbox")
+        let example = app.buttons["Try “Ideas for the garden #home”"].firstMatch
+        XCTAssertTrue(example.exists(within: Self.timeout))
+        let bar = app.buttons["New page"].firstMatch
+        XCTAssertGreaterThan(example.frame.maxY, bar.frame.minY, "the example starts out past the bar")
+
+        app.staticTexts["Nothing here yet"].firstMatch.swipeUp()
+        wait(until: { example.frame.maxY <= bar.frame.minY })
+        example.tap()
+
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.exists(within: Self.timeout))
+        XCTAssertEqual(input.value as? String, "Ideas for the garden #home")
+    }
+
+    // qa: IOS-159
+    func testAtTheLargestTextQuickAddsChipsStayOnScreenAroundTheirText() {
+        let folder = "Home garden and greenhouse"
+        addFolder(folder)
+        wait(until: { self.app.buttons["Switch view"].firstMatch.value as? String == folder })
+        relaunchAtTheLargestText()
+        showView(folder)
+
+        app.buttons["New page"].firstMatch.tap()
+        let chips = ["Folder: \(folder)", "When: No date", "Priority: No priority", "Tags: No tags"]
+            .map { app.buttons[$0].firstMatch }
+        XCTAssertTrue(chips[0].exists(within: Self.timeout))
+        let screen = app.windows.firstMatch.frame
+        let lineHeight = UIFont.preferredFont(
+            forTextStyle: .subheadline,
+            compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        ).lineHeight
+        for chip in chips {
+            XCTAssertGreaterThanOrEqual(chip.frame.minX, screen.minX, chip.label)
+            XCTAssertLessThanOrEqual(chip.frame.maxX, screen.maxX, chip.label)
+            XCTAssertGreaterThanOrEqual(chip.frame.height, lineHeight.rounded(.down), chip.label)
+        }
+        XCTAssertGreaterThanOrEqual(
+            textInput("What needs doing?").frame.maxY, app.buttons["Cancel"].firstMatch.frame.maxY + lineHeight * 0.8,
+            "the title's line is clear of the sheet's buttons")
+
+        chips[0].swipeUp()
+        let tags = chips[3]
+        wait(until: { tags.frame.maxY <= self.app.keyboards.firstMatch.frame.minY })
+        XCTAssertTrue(tags.isHittable, "the last chip scrolls clear of the keyboard")
+    }
+
+    // qa: IOS-126
+    func testAtTheLargestTextUndoSitsUnderTheWholeNotice() {
+        relaunchAtTheLargestText()
+        let title = "Return the library book and the two films"
+        deleteFromTheInbox(title)
+
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.exists(within: 5))
+        let message = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label != %@", title, title)).firstMatch
+        XCTAssertTrue(message.exists)
+        XCTAssertGreaterThanOrEqual(undo.frame.minY, message.frame.maxY, "Undo is under the message")
+        XCTAssertGreaterThan(message.frame.height, undo.frame.height * 3, "which runs past two lines")
+        XCTAssertTrue(undo.isHittable)
+    }
+
+    private func relaunchAtTheLargestText() {
+        app.terminate()
+        app.launchArguments += [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+    }
+}

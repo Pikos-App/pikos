@@ -1,0 +1,287 @@
+import XCTest
+
+/// An open page: its header, its editor and its menu, and what happens when it changes elsewhere.
+final class OpenPageTests: PikosUITestCase {
+    // qa: IOS-119
+    func testAReminderChangedElsewhereShowsOnTheOpenPage() {
+        openPageAlteredElsewhere(
+            "Call the dentist", typed: "Call the dentist today at 11pm",
+            """
+            INSERT INTO page_reminders (id, page_id, minutes_before, created_at)
+            SELECT 'from-the-mac', id, 120, created_at FROM pages WHERE title = 'Call the dentist'
+            """)
+
+        XCTAssertTrue(
+            app.buttons["Reminders: 2 hr"].exists(within: Self.timeout),
+            "the chip on the open page names the lead set on the other device")
+    }
+
+    // qa: IOS-120
+    func testAPageTrashedElsewhereSaysSoAndCanBeRestoredOrClosed() {
+        let trash = """
+            UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'
+            """
+        openPageAlteredElsewhere("Trip notes", typed: "Trip notes today", trash)
+        let message = app.staticTexts["This page is in the Trash."]
+        XCTAssertTrue(message.exists(within: Self.timeout), "the open page says it was trashed")
+        XCTAssertFalse(textInput("Title").isEnabled, "and its title takes no typing")
+
+        app.buttons["Restore"].firstMatch.tap()
+        XCTAssertTrue(waitForDisappearance(of: message), "restoring takes the bar away")
+        XCTAssertTrue(textInput("Title").isEnabled, "and the page can be written in again")
+        XCTAssertNil(pageColumn("deleted_at", titled: "Trip notes"), "the page is out of the trash")
+
+        alterWhileAway(trash)
+        XCTAssertTrue(message.exists(within: Self.timeout))
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(waitForDisappearance(of: textInput("Title")), "closing leaves the page")
+        XCTAssertFalse(app.staticTexts["Trip notes"].exists, "which the list no longer shows")
+    }
+
+    // qa: IOS-92
+    func testThePageMenuOffersARemindersAndThePagesInfo() {
+        quickAdd("Renew the passport today at 11pm")
+        allowNotificationsIfAsked()
+        assertRowExists("Renew the passport")
+        app.collectionViews.staticTexts["Renew the passport"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+
+        app.buttons["Page options"].firstMatch.tap()
+        let any = app.descendants(matching: .any)
+        XCTAssertTrue(
+            any.matching(NSPredicate(format: "label BEGINSWITH 'Created '")).firstMatch
+                .exists(within: 5),
+            "the menu says when the page was made")
+        XCTAssertTrue(any.matching(NSPredicate(format: "label BEGINSWITH 'Updated '")).firstMatch.exists)
+        XCTAssertTrue(any.matching(NSPredicate(format: "label == '0 words'")).firstMatch.exists)
+        XCTAssertTrue(any.matching(NSPredicate(format: "label == '< 1 min read'")).firstMatch.exists)
+
+        app.buttons["Reminder"].firstMatch.tap()
+        app.buttons["30 min before"].firstMatch.tap()
+        XCTAssertTrue(
+            app.buttons["Reminders: 30 min"].exists(within: Self.timeout),
+            "a lead picked from the page menu reaches the header's chip")
+    }
+
+    // qa: IOS-106
+    func testAPageIsSharedFromItsMenuAsAFileNamedAfterIt() {
+        quickAdd("Packing list today")
+        assertRowExists("Packing list")
+        app.collectionViews.staticTexts["Packing list"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+
+        app.buttons["Page options"].firstMatch.tap()
+        let share = app.buttons["Share…"].firstMatch
+        XCTAssertTrue(share.exists(within: 5), "the page menu offers Share")
+        share.tap()
+
+        XCTAssertTrue(
+            app.otherElements["ActivityListView"].firstMatch.exists(within: Self.timeout),
+            "the system share sheet opens")
+        let named = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Packing list'"))
+        XCTAssertTrue(named.firstMatch.exists, "holding the page under its title")
+    }
+
+    // qa: IOS-11
+    /// The one flow that crosses into the webview, so it proves the editor bundle shipped.
+    func testOpeningAPageShowsTheEditor() {
+        quickAdd("Trip notes today")
+        assertRowExists("Trip notes")
+
+        app.staticTexts["Trip notes"].firstMatch.tap()
+
+        let title = textInput("Title")
+        XCTAssertTrue(title.exists(within: Self.timeout), "the editor opens on the page")
+        XCTAssertEqual(title.value as? String, "Trip notes")
+        XCTAssertTrue(
+            app.webViews.firstMatch.exists(within: Self.timeout),
+            "and the editor webview loads — a missing bundle fails here")
+    }
+
+    // qa: IOS-18
+    /// Leaving the app mid-title keeps the title, though focus never left the field.
+    func testATitleTypedJustBeforeLeavingTheAppIsKept() {
+        quickAdd("Trip notes today")
+        assertRowExists("Trip notes")
+        app.staticTexts["Trip notes"].firstMatch.tap()
+        let title = textInput("Title")
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        title.typeText(" for Lisbon")
+        XCTAssertEqual(title.value as? String, "Trip notes for Lisbon")
+
+        XCUIDevice.shared.press(.home)
+        app.terminate()
+        app.launch()
+
+        // Relaunching may land back on the page, where the title is a field's value, or on the list.
+        let kept = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR value == %@", "Trip notes for Lisbon", "Trip notes for Lisbon"))
+            .firstMatch
+        XCTAssertTrue(kept.exists(within: Self.timeout), "the edit was saved on the way out")
+    }
+
+    // qa: IOS-65
+    func testTheHeaderHidesInTheContentAndTheBarTitleBringsItBack() {
+        quickAdd("Trip notes today")
+        assertRowExists("Trip notes")
+        app.staticTexts["Trip notes"].firstMatch.tap()
+        let title = textInput("Title")
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        let document = app.webViews.firstMatch
+
+        tapIntoBody()
+        app.typeText(String(repeating: "Day\n", count: 40))
+        XCTAssertTrue(waitForDisappearance(of: title), "the content taking the keyboard gives the header's height back")
+        app.buttons["Hide keyboard"].tap()
+        XCTAssertTrue(title.exists(within: 5), "and letting it go brings the header back")
+
+        // Reading down the page and back up first must not keep the header on screen.
+        document.swipeUp()
+        document.swipeDown()
+        document.tap()
+        XCTAssertTrue(waitForDisappearance(of: title), "writing again after a scroll hides it again")
+
+        app.navigationBars.buttons["Trip notes"].tap()
+        XCTAssertTrue(title.exists(within: 5), "tapping the bar's title brings it back")
+        XCTAssertTrue(
+            (title.value(forKey: "hasKeyboardFocus") as? Bool) ?? false, "with the title taking the typing")
+
+        document.tap()
+        XCTAssertTrue(waitForDisappearance(of: title), "going back to the content hides it again")
+    }
+
+    func testALongTitleInTheBarStaysOnScreenWhileTheContentIsEdited() {
+        let longTitle = "Plan the kitchen renovation budget with quotes from three builders and the bank"
+        quickAdd("\(longTitle) today")
+        assertRowExists(longTitle)
+        app.staticTexts[longTitle].firstMatch.tap()
+        let title = textInput("Title")
+        XCTAssertTrue(title.exists(within: Self.timeout))
+
+        tapIntoBody()
+        XCTAssertTrue(waitForDisappearance(of: title))
+
+        let bar = app.navigationBars.firstMatch
+        let barTitle = bar.buttons[longTitle]
+        XCTAssertTrue(barTitle.exists(within: 5))
+        let back = bar.buttons["Back"]
+        let timer = bar.buttons["Start timing this page"]
+        XCTAssertTrue(barTitle.frame.minX >= back.frame.maxX, "the bar's title is cut short, clear of Back")
+        XCTAssertTrue(barTitle.frame.maxX <= timer.frame.minX, "and clear of the buttons on the right")
+
+        timer.tap()
+        let stop = bar.buttons["Stop timing"]
+        XCTAssertTrue(stop.exists(within: 5))
+        let elapsed = bar.staticTexts.allElementsBoundByIndex.filter { $0.label != longTitle }
+        let rightEdge = elapsed.map(\.frame.minX).reduce(stop.frame.minX, min)
+        XCTAssertTrue(barTitle.frame.maxX <= rightEdge, "a running focus timer stays clear of it too")
+
+        // A running session outlives the app and would reopen this page on the next test's launch.
+        stop.tap()
+        let notice = app.alerts["Focus"]
+        XCTAssertTrue(notice.exists(within: 5))
+        notice.buttons["OK"].tap()
+    }
+
+    // qa: IOS-69
+    func testAFocusSessionHidesTheHeaderUntilItStops() {
+        quickAdd("Essay draft today")
+        assertRowExists("Essay draft")
+        app.staticTexts["Essay draft"].firstMatch.tap()
+        let title = textInput("Title")
+        XCTAssertTrue(title.exists(within: Self.timeout))
+
+        app.buttons["Start timing this page"].tap()
+        XCTAssertTrue(waitForDisappearance(of: title), "starting focus gives the header's height back")
+
+        app.buttons["Stop timing"].tap()
+        let notice = app.alerts["Focus"]
+        XCTAssertTrue(notice.exists(within: 5), "stopping says what was kept")
+        notice.buttons["OK"].tap()
+        XCTAssertTrue(title.exists(within: 5), "stopping brings it back")
+
+        app.buttons["Start timing this page"].tap()
+        XCTAssertTrue(waitForDisappearance(of: title))
+        app.navigationBars.buttons["Essay draft"].tap()
+        XCTAssertTrue(title.exists(within: 5), "tapping the bar's title brings it back mid-session")
+    }
+
+    // qa: IOS-26
+    func testThePageMenuCompletesAnOpenPageAndReopensAFinishedOne() {
+        showView("Inbox")
+        quickAdd("Water the fern")
+        let title = app.collectionViews.staticTexts["Water the fern"].firstMatch
+        XCTAssertTrue(title.exists(within: Self.timeout))
+
+        holdForMenu(title)
+        let complete = app.buttons["Complete"].firstMatch
+        XCTAssertTrue(complete.exists(within: 5), "an open page's menu offers Complete")
+        XCTAssertFalse(app.buttons["Reopen"].exists, "and not Reopen")
+        tapInMenu(complete)
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: title)
+        wait(for: [gone], timeout: 5)
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Completed'")).firstMatch.tap()
+        XCTAssertTrue(title.exists(within: 5), "it's listed under Completed")
+        holdForMenu(title)
+        XCTAssertTrue(app.buttons["Reopen"].firstMatch.exists(within: 5), "a finished page's menu offers Reopen")
+    }
+
+    // qa: IOS-125
+    func testAChangeFromAnOpenPagesMenuIsUndoneOnThePage() {
+        showView("Inbox")
+        quickAdd("Water the plants today")
+        assertRowExists("Water the plants")
+        app.collectionViews.staticTexts["Water the plants"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        let before = scheduledStart(titled: "Water the plants")
+
+        app.buttons["Page options"].firstMatch.tap()
+        let tomorrow = app.buttons["Tomorrow"].firstMatch
+        XCTAssertTrue(tomorrow.exists(within: 5))
+        tomorrow.tap()
+
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.firstMatch.exists(within: 5), "the page offers the change back")
+        XCTAssertEqual(app.buttons.matching(identifier: "Undo").count, 1, "and only the page does")
+        XCTAssertTrue(undo.firstMatch.isHittable, "where it can be tapped")
+        XCTAssertNotEqual(scheduledStart(titled: "Water the plants"), before)
+        undo.firstMatch.tap()
+
+        let isBack = NSPredicate { _, _ in self.scheduledStart(titled: "Water the plants") == before }
+        wait(for: [expectation(for: isBack, evaluatedWith: nil)], timeout: 5)
+        XCTAssertTrue(textInput("Title").exists, "without leaving the page")
+    }
+
+    // qa: IOS-87
+    func testAPageWithNoTagsShowsOnlyTheTagIcon() {
+        showView("Inbox")
+        quickAdd("Pack the lunch")
+        assertRowExists("Pack the lunch")
+        app.collectionViews.staticTexts["Pack the lunch"].firstMatch.tap()
+
+        let tags = app.buttons["Add tags"].firstMatch
+        XCTAssertTrue(tags.exists(within: Self.timeout), "the tags button is still there to tap")
+        XCTAssertLessThan(tags.frame.width, tags.frame.height,"and it is the icon alone, with no words beside it")
+    }
+
+    private func openPageAlteredElsewhere(_ title: String, typed line: String, _ sql: String) {
+        quickAdd(line)
+        allowNotificationsIfAsked()
+        assertRowExists(title)
+        app.collectionViews.staticTexts[title].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        alterWhileAway(sql)
+    }
+
+    /// A change from another device, as the open app meets it: the workspace differs when it comes
+    /// back to the front and reads again.
+    private func alterWhileAway(_ sql: String) {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout), "the app is put away")
+        alterWorkspace(sql)
+        app.activate()
+    }
+}

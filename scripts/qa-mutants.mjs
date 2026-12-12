@@ -152,8 +152,20 @@ const SWIFT_SOURCE = [...SWIFT_PACKAGES.map((p) => p.source), "apps/ios/Pikos/So
 
 /** The flows run on every change. The screen tour is a release's, and the speed run needs a phone. */
 const UI_TEST_FILES = [
-  "apps/ios/PikosUITests/Sources/TierOneTests.swift",
-  "apps/ios/PikosUITests/Sources/TierOneWideTests.swift",
+  "apps/ios/PikosUITests/Sources/CalendarTests.swift",
+  "apps/ios/PikosUITests/Sources/ComingBackTests.swift",
+  "apps/ios/PikosUITests/Sources/DateTests.swift",
+  "apps/ios/PikosUITests/Sources/FolderTests.swift",
+  "apps/ios/PikosUITests/Sources/LargeTextTests.swift",
+  "apps/ios/PikosUITests/Sources/LinkTests.swift",
+  "apps/ios/PikosUITests/Sources/ListTests.swift",
+  "apps/ios/PikosUITests/Sources/OpenPageTests.swift",
+  "apps/ios/PikosUITests/Sources/QuickAddTests.swift",
+  "apps/ios/PikosUITests/Sources/RepeatTests.swift",
+  "apps/ios/PikosUITests/Sources/ScreenShapeTests.swift",
+  "apps/ios/PikosUITests/Sources/SearchTests.swift",
+  "apps/ios/PikosUITests/Sources/SelectingTests.swift",
+  "apps/ios/PikosUITests/Sources/UpNextTests.swift",
 ];
 const SIMULATOR = { device: "iPhone 17 Pro", name: "Pikos Mutants" };
 /** Seconds a UI test may take before it counts as hung; xcodebuild rounds it up to a minute. The
