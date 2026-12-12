@@ -10,21 +10,21 @@ final class SpokenRowTests: PikosUITestCase {
         quickAdd("Water the plants today every day !high")
 
         let row = app.buttons["Water the plants, Today, High priority, Repeats"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "one element says the whole row")
+        XCTAssertTrue(row.exists(within: Self.timeout), "one element says the whole row")
 
         row.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout), "and it opens the page")
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout), "and it opens the page")
     }
 
     // qa: IOS-160:3
     func testASearchResultReadsItsDateAsItsRowInTheListDoes() {
         quickAdd("Return the library book today !urgent")
         let label = "Return the library book, Today, Urgent priority"
-        XCTAssertTrue(app.buttons[label].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons[label].firstMatch.exists(within: Self.timeout))
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.exists(within: Self.timeout))
         field.tap()
         field.typeText("library")
 
@@ -37,14 +37,14 @@ final class SpokenRowTests: PikosUITestCase {
         showView("Inbox")
         quickAdd("Alpha errand")
         let row = app.buttons["Alpha errand"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.exists(within: Self.timeout))
 
         app.buttons["Select"].firstMatch.tap()
         let handle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder' AND label CONTAINS 'Alpha errand'"))
-        XCTAssertTrue(handle.firstMatch.waitForExistence(timeout: Self.timeout), "the handle keeps the page's name")
+        XCTAssertTrue(handle.firstMatch.exists(within: Self.timeout), "the handle keeps the page's name")
         row.tap()
 
-        XCTAssertTrue(app.staticTexts["1 selected"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["1 selected"].exists(within: 5))
         XCTAssertTrue(row.isSelected)
     }
 
@@ -52,7 +52,7 @@ final class SpokenRowTests: PikosUITestCase {
     func testASectionsTitleAndCountAreOneElementBesideAPlainMoveToToday() {
         for title in ["Pay rent", "Book the car in"] {
             quickAdd("\(title) today")
-            XCTAssertTrue(app.buttons["\(title), Today"].waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(app.buttons["\(title), Today"].exists(within: Self.timeout))
         }
         alterWorkspace(
             """
@@ -63,7 +63,7 @@ final class SpokenRowTests: PikosUITestCase {
         endInBackgroundAndRelaunch()
 
         let heading = app.descendants(matching: .any).matching(identifier: "Overdue, 2").firstMatch
-        XCTAssertTrue(heading.waitForExistence(timeout: Self.timeout), "the title and its count read together")
+        XCTAssertTrue(heading.exists(within: Self.timeout), "the title and its count read together")
         let button = app.buttons["Move to today"].firstMatch
         XCTAssertTrue(button.exists)
         XCTAssertFalse(heading.frame.intersects(button.frame), "with the button apart from it")

@@ -24,7 +24,7 @@ final class ScreenTour: PikosUITestCase {
     override func setUp() async throws {
         try await super.setUp()
         continueAfterFailure = true
-        _ = app.buttons["Switch view"].firstMatch.waitForExistence(timeout: Self.timeout)
+        _ = app.buttons["Switch view"].firstMatch.exists(within: Self.timeout)
         settle(3)
     }
 
@@ -89,7 +89,7 @@ final class ScreenTour: PikosUITestCase {
             row.swipeLeft()
             shot(section, 14, "Swipe left on a row")
             let folder = app.buttons["Folder"].firstMatch
-            if folder.waitForExistence(timeout: 3) {
+            if folder.exists(within: 3) {
                 folder.tap()
                 shot(section, 13, "Folder, from a swipe")
             }
@@ -279,7 +279,7 @@ final class ScreenTour: PikosUITestCase {
 
         relaunch(page)
         let document = app.webViews.firstMatch
-        if document.waitForExistence(timeout: 10) {
+        if document.exists(within: 10) {
             document.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
             settle(1.5)
             shot(section, 7, "Writing, with the formatting bar")
@@ -545,7 +545,7 @@ final class ScreenTour: PikosUITestCase {
 
         relaunch(page)
         let document = app.webViews.firstMatch
-        if document.waitForExistence(timeout: 10) {
+        if document.exists(within: 10) {
             document.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             settle(1.5)
             shot(section, 1, "The document")
@@ -574,13 +574,13 @@ final class ScreenTour: PikosUITestCase {
         // sentence stopped while the hint stayed up.
         relaunch(["PIKOS_DEMO_QUICKADD": ""])
         let emptyHint = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Type a date")).firstMatch
-        let hintTop = emptyHint.waitForExistence(timeout: 8) ? emptyHint.frame.minY : nil
+        let hintTop = emptyHint.exists(within: 8) ? emptyHint.frame.minY : nil
 
         // A sentence typed: the chips under it move down as it grows, and whatever sits fixed above the
         // keyboard is where it stops.
         relaunch(["PIKOS_DEMO_QUICKADD": "Call the dentist tomorrow at 3pm !high #health"])
         let line = textInput("What needs doing?")
-        if line.waitForExistence(timeout: 8) {
+        if line.exists(within: 8) {
             settle(1)
             shot(section, 4, "Quick add")
             let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "When")).firstMatch
@@ -675,7 +675,7 @@ final class ScreenTour: PikosUITestCase {
 
     @discardableResult
     private func tap(_ element: XCUIElement, _ what: String) -> Bool {
-        guard element.waitForExistence(timeout: 8) else {
+        guard element.exists(within: 8) else {
             missed.append("\(name): \(what)")
             return false
         }
@@ -705,7 +705,7 @@ final class ScreenTour: PikosUITestCase {
 
     private func cell(_ title: String) -> XCUIElement? {
         let row = app.collectionViews.cells.containing(.staticText, identifier: title).firstMatch
-        guard row.waitForExistence(timeout: 8) else {
+        guard row.exists(within: 8) else {
             missed.append("\(name): row \(title)")
             return nil
         }
@@ -718,7 +718,7 @@ final class ScreenTour: PikosUITestCase {
 
     private func longPressRow(_ title: String) -> Bool {
         let text = app.collectionViews.staticTexts[title].firstMatch
-        guard text.waitForExistence(timeout: 8) else {
+        guard text.exists(within: 8) else {
             missed.append("\(name): hold row \(title)")
             return false
         }
@@ -731,7 +731,7 @@ final class ScreenTour: PikosUITestCase {
     private func longPressBlock(_ title: String) -> Bool {
         // Inside the grid's scroll view: the list pane's tray draws the same block, hidden underneath.
         let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
-        guard block.waitForExistence(timeout: 8) else {
+        guard block.exists(within: 8) else {
             missed.append("\(name): block \(title)")
             return false
         }

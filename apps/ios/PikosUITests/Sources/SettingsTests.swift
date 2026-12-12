@@ -5,7 +5,7 @@ final class SettingsTests: PikosUITestCase {
     func testABuildWithoutAContainerShowsNoICloudSection() {
         openSettings()
         let form = app.collectionViews.firstMatch
-        XCTAssertTrue(form.waitForExistence(timeout: Self.timeout), "Settings is open")
+        XCTAssertTrue(form.exists(within: Self.timeout), "Settings is open")
         let calendars = app.staticTexts["Calendar accounts"]
         let yourData = app.staticTexts["Your data"]
         for _ in 0..<6 where !(calendars.exists && yourData.exists) { form.swipeUp() }
@@ -20,12 +20,12 @@ final class SettingsTests: PikosUITestCase {
         try? FileManager.default.removeItem(at: backups)
         openSettings()
         let form = app.collectionViews.firstMatch
-        XCTAssertTrue(form.waitForExistence(timeout: Self.timeout), "Settings is open")
+        XCTAssertTrue(form.exists(within: Self.timeout), "Settings is open")
         let yourData = app.collectionViews.buttons["Your data"].firstMatch
-        XCTAssertTrue(yourData.waitForExistence(timeout: Self.timeout), "Settings lists Your data")
+        XCTAssertTrue(yourData.exists(within: Self.timeout), "Settings lists Your data")
         yourData.tap()
         let backUp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back up to Files'")).firstMatch
-        XCTAssertTrue(backUp.waitForExistence(timeout: Self.timeout), "Your data is open")
+        XCTAssertTrue(backUp.exists(within: Self.timeout), "Your data is open")
         for _ in 0..<6 where !backUp.isHittable { form.swipeUp() }
         XCTAssertTrue(backUp.label.contains("Never backed up"), backUp.label)
 
@@ -49,7 +49,7 @@ final class SettingsTests: PikosUITestCase {
         try? FileManager.default.removeItem(at: backups)
         openYourData()
         let backUp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back up to Files'")).firstMatch
-        XCTAssertTrue(backUp.waitForExistence(timeout: Self.timeout), "Your data is open")
+        XCTAssertTrue(backUp.exists(within: Self.timeout), "Your data is open")
         backUp.tap()
         let saysWhen = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label CONTAINS 'Last backup Today at'"), object: backUp)
@@ -61,11 +61,11 @@ final class SettingsTests: PikosUITestCase {
 
         openYourData()
         let backup = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pikos '")).firstMatch
-        XCTAssertTrue(backup.waitForExistence(timeout: Self.timeout), "the backup is offered")
+        XCTAssertTrue(backup.exists(within: Self.timeout), "the backup is offered")
         for _ in 0..<6 where !backup.isHittable { app.collectionViews.firstMatch.swipeUp() }
         backup.tap()
         let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout), "the restore asks first")
+        XCTAssertTrue(alert.exists(within: Self.timeout), "the restore asks first")
         let confirm = alert.buttons["Restore"]
         XCTAssertFalse(confirm.isEnabled, "nothing typed, nothing replaced")
         alert.textFields.firstMatch.tap()
@@ -73,7 +73,7 @@ final class SettingsTests: PikosUITestCase {
         confirm.tap()
 
         XCTAssertTrue(
-            app.buttons["Switch view"].firstMatch.waitForExistence(timeout: Self.timeout),
+            app.buttons["Switch view"].firstMatch.exists(within: Self.timeout),
             "Settings closes once the backup is back")
         let gone = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in self.pageId(titled: "Made after the backup") == nil }, object: nil)
@@ -86,16 +86,16 @@ final class SettingsTests: PikosUITestCase {
     func testDeleteAllDataWaitsForTheTypedWord() {
         openSettings()
         let yourData = app.collectionViews.buttons["Your data"].firstMatch
-        XCTAssertTrue(yourData.waitForExistence(timeout: Self.timeout), "Settings is open")
+        XCTAssertTrue(yourData.exists(within: Self.timeout), "Settings is open")
         yourData.tap()
         let deleteAll = app.collectionViews.buttons["Delete all data"].firstMatch
-        XCTAssertTrue(deleteAll.waitForExistence(timeout: Self.timeout), "Your data is open")
+        XCTAssertTrue(deleteAll.exists(within: Self.timeout), "Your data is open")
         for _ in 0..<6 where !deleteAll.isHittable { app.collectionViews.firstMatch.swipeUp() }
 
         deleteAll.tap()
 
         let alert = app.alerts["Delete everything on this device?"]
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout), "the guard asks")
+        XCTAssertTrue(alert.exists(within: Self.timeout), "the guard asks")
         let confirm = alert.buttons["Delete all data"]
         XCTAssertFalse(confirm.isEnabled, "nothing typed, nothing deleted")
         let word = alert.textFields.firstMatch
@@ -103,13 +103,13 @@ final class SettingsTests: PikosUITestCase {
         word.typeText("Delete ")
         XCTAssertTrue(confirm.isEnabled, "the word, in any case and with a trailing space")
         alert.buttons["Cancel"].tap()
-        XCTAssertTrue(deleteAll.waitForExistence(timeout: Self.timeout), "cancel keeps everything")
+        XCTAssertTrue(deleteAll.exists(within: Self.timeout), "cancel keeps everything")
     }
 
     /// From the menu drawer, where Settings lives.
     private func openSettings() {
         let menu = app.buttons["Switch view"].firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "the list is up")
+        XCTAssertTrue(menu.exists(within: Self.timeout), "the list is up")
         menu.tap()
         app.buttons["Settings"].firstMatch.tap()
     }
@@ -117,7 +117,7 @@ final class SettingsTests: PikosUITestCase {
     private func openYourData() {
         openSettings()
         let yourData = app.collectionViews.buttons["Your data"].firstMatch
-        XCTAssertTrue(yourData.waitForExistence(timeout: Self.timeout), "Settings lists Your data")
+        XCTAssertTrue(yourData.exists(within: Self.timeout), "Settings lists Your data")
         yourData.tap()
     }
 

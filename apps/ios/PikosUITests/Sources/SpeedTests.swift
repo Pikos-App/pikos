@@ -42,7 +42,7 @@ final class SpeedTests: PikosUITestCase {
         showView("Inbox")
         print(String(format: "SPEED Inbox opened in %.0f ms", Date().timeIntervalSince(started) * 1000))
         let list = app.collectionViews.firstMatch
-        XCTAssertTrue(list.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(list.exists(within: Self.timeout))
         let options = XCTMeasureOptions()
         options.invocationOptions = [.manuallyStop]
         measure(metrics: [XCTOSSignpostMetric.scrollDecelerationMetric], options: options) {
@@ -63,7 +63,7 @@ final class SpeedTests: PikosUITestCase {
         app.buttons["Sort"].firstMatch.tap()
         let line = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Last read in'")).firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 10), "the store timed its read")
+        XCTAssertTrue(line.exists(within: 10), "the store timed its read")
         let label = line.label
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
         return label
@@ -73,9 +73,9 @@ final class SpeedTests: PikosUITestCase {
     func testTypingIntoALongPage() {
         openLongPageWhenSeeded()
         let paragraph = app.webViews.firstMatch.staticTexts.firstMatch
-        XCTAssertTrue(paragraph.waitForExistence(timeout: Self.timeout), "the long page has drawn")
+        XCTAssertTrue(paragraph.exists(within: Self.timeout), "the long page has drawn")
         paragraph.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the editor took the caret")
+        XCTAssertTrue(app.keyboards.firstMatch.exists(within: 10), "the editor took the caret")
         app.typeText(String(repeating: "typing speed ", count: 10))
         // The editor reports after a pause in typing.
         Thread.sleep(forTimeInterval: 1)
@@ -86,7 +86,7 @@ final class SpeedTests: PikosUITestCase {
             .matching(NSPredicate(format: "label BEGINSWITH 'Editor loaded'")).firstMatch
         let typing = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Typing:'")).firstMatch
-        if !typing.waitForExistence(timeout: 10) {
+        if !typing.exists(within: 10) {
             print("SPEED menu: \(app.debugDescription)")
         }
         XCTAssertTrue(typing.exists, "the editor reported its keystrokes")
@@ -103,7 +103,7 @@ final class SpeedTests: PikosUITestCase {
     private func openLongPageWhenSeeded() {
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.exists(within: Self.timeout))
         let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", longPage)).firstMatch
         let deadline = Date().addingTimeInterval(600)
         repeat {
@@ -112,9 +112,9 @@ final class SpeedTests: PikosUITestCase {
                 field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: typed.count))
             }
             field.typeText(longPage)
-        } while !result.waitForExistence(timeout: 10) && Date() < deadline
+        } while !result.exists(within: 10) && Date() < deadline
         XCTAssertTrue(result.exists, "the speed workspace finished seeding")
         result.tap()
-        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.webViews.firstMatch.exists(within: Self.timeout))
     }
 }

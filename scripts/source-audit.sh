@@ -340,6 +340,16 @@ else
   pass "No silent or raw Swift failures"
 fi
 
+hits=$(git ls-files -- 'apps/ios/PikosUITests/**/*.swift' \
+  | xargs grep -nE '\bwaitForExistence\(' 2>/dev/null \
+  | grep -vE 'PikosUITestCase\.swift:[0-9]+:[[:space:]]*exists \|\| waitForExistence\(' || true)
+
+if [ -n "$hits" ]; then
+  fail "A phone UI test waits a second for what may already be on screen (call exists(within:), from PikosUITestCase.swift)" "$hits"
+else
+  pass "Phone UI tests look before they wait"
+fi
+
 cap_files=$(git ls-files -- 'apps/desktop/src-tauri/capabilities/*.json')
 if [ -n "$cap_files" ]; then
   hits=$(echo "$cap_files" \

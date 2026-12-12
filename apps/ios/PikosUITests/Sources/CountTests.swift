@@ -44,7 +44,7 @@ final class CountTests: PikosUITestCase {
         app.buttons["Sort"].firstMatch.tap()
         let line = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Reads so far'")).firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: Self.timeout), "the store counted its reads")
+        XCTAssertTrue(line.exists(within: Self.timeout), "the store counted its reads")
         let label = line.label
         let numbers = label.filter { $0.isNumber || $0 == " " }.split(separator: " ").compactMap { Int($0) }
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()

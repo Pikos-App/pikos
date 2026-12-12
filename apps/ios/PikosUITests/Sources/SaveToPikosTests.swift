@@ -5,19 +5,19 @@ import XCTest
 final class SaveToPikosTests: PikosUITestCase {
     // qa: IOS-112
     func testSharedItemsWaitForTheNextOpenAndAreFiledOnce() throws {
-        XCTAssertTrue(app.buttons["New page"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["New page"].firstMatch.exists(within: Self.timeout))
         XCUIDevice.shared.press(.home)
         try leaveSharedItem(
             #"{"title":"How to bake bread","link":"https://example.com/bread","text":"Knead it"}"#)
 
         app.activate()
 
-        XCTAssertTrue(app.staticTexts["Added to Inbox"].waitForExistence(timeout: Self.timeout), "says where it went")
+        XCTAssertTrue(app.staticTexts["Added to Inbox"].exists(within: Self.timeout), "says where it went")
         showView("Inbox")
         app.collectionViews.staticTexts["How to bake bread"].firstMatch.tap()
         let body = app.webViews.firstMatch
         XCTAssertTrue(
-            body.links["https://example.com/bread"].waitForExistence(timeout: Self.timeout), "the body has its link")
+            body.links["https://example.com/bread"].exists(within: Self.timeout), "the body has its link")
         XCTAssertTrue(body.staticTexts["Knead it"].exists, "and its text")
 
         app.terminate()
@@ -39,7 +39,7 @@ final class SaveToPikosTests: PikosUITestCase {
         app.launch()
 
         let alert = app.alerts["Couldn't add something you shared to Pikos"]
-        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(alert.exists(within: Self.timeout))
         alert.buttons["OK"].tap()
         showView("Inbox")
         assertRowExists("Still filed")

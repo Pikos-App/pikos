@@ -11,7 +11,7 @@ final class TierOneLongListTests: PikosUITestCase {
     func testScrollingALongInboxReadsTheRestOfIt() {
         showView("Inbox")
         let first = app.staticTexts["Page 1"].firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: Self.timeout), "the first window is read")
+        XCTAssertTrue(first.exists(within: Self.timeout), "the first window is read")
 
         // The seed writes the long page last, so it ends the Inbox's manual order.
         let last = app.staticTexts["Long page"].firstMatch
@@ -19,7 +19,7 @@ final class TierOneLongListTests: PikosUITestCase {
         for _ in 0..<12 where !last.exists {
             list.swipeUp(velocity: .fast)
         }
-        XCTAssertTrue(last.waitForExistence(timeout: 5), "scrolling reads the windows after it, to the end")
+        XCTAssertTrue(last.exists(within: 5), "scrolling reads the windows after it, to the end")
     }
 
     // qa: IOS-25:2
@@ -27,12 +27,12 @@ final class TierOneLongListTests: PikosUITestCase {
         // Chosen once the switcher counts all 21, so the seed has finished.
         app.buttons["Switch view"].firstMatch.tap()
         let inbox = app.buttons["Inbox, 21"].firstMatch
-        XCTAssertTrue(inbox.waitForExistence(timeout: Self.timeout), "the seed filled the Inbox")
+        XCTAssertTrue(inbox.exists(within: Self.timeout), "the seed filled the Inbox")
         inbox.tap()
-        XCTAssertTrue(app.staticTexts["Page 1"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Page 1"].firstMatch.exists(within: Self.timeout))
         app.buttons["Select"].firstMatch.tap()
         app.buttons["Select all"].firstMatch.tap()
         XCTAssertTrue(
-            app.staticTexts["21 selected"].waitForExistence(timeout: 10), "every page in the Inbox, read or not")
+            app.staticTexts["21 selected"].exists(within: 10), "every page in the Inbox, read or not")
     }
 }

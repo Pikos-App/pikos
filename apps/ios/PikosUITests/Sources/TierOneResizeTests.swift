@@ -19,31 +19,31 @@ extension TierOneTests {
         showView("Inbox")
         quickAdd("Trip notes")
         let row = app.collectionViews.staticTexts["Trip notes"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.exists(within: Self.timeout))
         row.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
 
         app.buttons["New page"].firstMatch.tap()
         let line = textInput("What needs doing?")
-        XCTAssertTrue(line.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(line.exists(within: Self.timeout))
         line.tap()
         line.typeText("Call the plumber")
         // The keyboard covers the window's resize handle.
         app.keyboards.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'keyboard'")).firstMatch.tap()
 
         resizeWindow(toWidth: 0.4)
-        XCTAssertTrue(line.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(line.exists(within: Self.timeout))
         XCTAssertEqual(line.value as? String, "Call the plumber", "the half-typed line is still there")
 
         app.buttons["Cancel"].firstMatch.tap()
         let title = textInput("Title")
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "the page is still open")
+        XCTAssertTrue(title.exists(within: Self.timeout), "the page is still open")
         XCTAssertEqual(title.value as? String, "Trip notes")
         XCTAssertFalse(switcher.isHittable, "pushed over the list, in the phone's shell")
 
         app.navigationBars.buttons.firstMatch.tap()
         let calendarPane = app.buttons["Calendar"].firstMatch
-        XCTAssertTrue(calendarPane.waitForExistence(timeout: Self.timeout), "the bar switches panes again")
+        XCTAssertTrue(calendarPane.exists(within: Self.timeout), "the bar switches panes again")
         calendarPane.tap()
         let visibleDays = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
         XCTAssertTrue(visibleDays.waitForHittable())

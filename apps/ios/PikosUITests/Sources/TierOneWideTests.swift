@@ -18,7 +18,7 @@ extension TierOneTests {
         XCTAssertFalse(app.buttons["List"].exists, "and the bar has no pane to switch")
 
         calendarTitle.tap()
-        XCTAssertTrue(app.buttons["Three days"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Three days"].firstMatch.exists(within: Self.timeout))
         XCTAssertTrue(app.buttons["One day"].firstMatch.exists)
         XCTAssertFalse(app.buttons["Week"].exists, "seven columns are not offered in 400 points of height")
         calendarTitle.tap()
@@ -29,7 +29,7 @@ extension TierOneTests {
         quickAdd("Trip notes")
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout), "a page opens from the list beside the calendar")
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout), "a page opens from the list beside the calendar")
     }
 
     // qa: IOS-81
@@ -62,7 +62,7 @@ extension TierOneTests {
         XCTAssertTrue(visibleDays.waitForHittable())
         XCTAssertFalse(switcher.isHittable, "and takes the whole screen when chosen")
         visibleDays.tap()
-        XCTAssertTrue(app.buttons["Three days"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Three days"].firstMatch.exists(within: Self.timeout))
         XCTAssertFalse(app.buttons["Week"].exists)
     }
 
@@ -83,14 +83,14 @@ extension TierOneTests {
         XCTAssertEqual(switcher.value as? String, "Inbox", "the sidebar chooses what the list shows")
 
         visibleDays.tap()
-        XCTAssertTrue(app.buttons["Week"].firstMatch.waitForExistence(timeout: Self.timeout), "a week has the room here")
+        XCTAssertTrue(app.buttons["Week"].firstMatch.exists(within: Self.timeout), "a week has the room here")
         visibleDays.tap()
 
         quickAdd("Trip notes")
         let row = app.collectionViews.staticTexts["Trip notes"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.exists(within: Self.timeout))
         row.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout), "a page opens in place of the calendar")
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout), "a page opens in place of the calendar")
         XCTAssertTrue(switcher.isHittable, "and the list stays beside it")
     }
 

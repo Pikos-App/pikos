@@ -23,7 +23,7 @@ final class WriteFeedbackTests: PikosUITestCase {
         assertRowExists("Dentist")
         app.buttons["Calendar"].firstMatch.tap()
         let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dentist'")).firstMatch
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "the page is on the calendar")
+        XCTAssertTrue(block.exists(within: Self.timeout), "the page is on the calendar")
         holdForMenu(block)
         tapInMenu(app.buttons["Complete"].firstMatch)
         wait(until: { self.playedFeedback() == ["success", "success", "success"] })
@@ -37,7 +37,7 @@ final class WriteFeedbackTests: PikosUITestCase {
 
         row(titled: "Buy milk").buttons["Mark as done"].firstMatch.tap()
 
-        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: Self.timeout), "the failure is said")
+        XCTAssertTrue(app.alerts.firstMatch.exists(within: Self.timeout), "the failure is said")
         wait(until: { self.playedFeedback() == ["error"] })
     }
 
@@ -57,7 +57,7 @@ final class WriteFeedbackTests: PikosUITestCase {
             """)
         endInBackgroundAndRelaunch()
         let moveToToday = app.buttons["Move to today"].firstMatch
-        XCTAssertTrue(moveToToday.waitForExistence(timeout: Self.timeout), "the page is overdue")
+        XCTAssertTrue(moveToToday.exists(within: Self.timeout), "the page is overdue")
         moveToToday.tap()
         wait(until: { self.playedFeedback() == ["success", "success"] })
         XCTAssertNotEqual(scheduledStart(titled: "Book the car in"), "2020-01-01")

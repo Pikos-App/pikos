@@ -11,9 +11,9 @@ final class SpokenCalendarTests: PikosUITestCase {
         openCalendar(span: "Three days")
 
         let column = app.otherElements[Date().formatted(.dateTime.weekday(.wide).month(.wide).day())].firstMatch
-        XCTAssertTrue(column.waitForExistence(timeout: Self.timeout), "today's column is a group of its own")
+        XCTAssertTrue(column.exists(within: Self.timeout), "today's column is a group of its own")
         let block = column.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Dentist, \(weekday), 10:00"))
-        XCTAssertTrue(block.firstMatch.waitForExistence(timeout: Self.timeout), "and holds the block, which says its day")
+        XCTAssertTrue(block.firstMatch.exists(within: Self.timeout), "and holds the block, which says its day")
     }
 
     // qa: IOS-165:3
@@ -21,15 +21,15 @@ final class SpokenCalendarTests: PikosUITestCase {
         quickAdd("Pay rent today")
         openCalendar(span: "One day")
         let open = app.buttons["Pay rent, all day"].firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout), "one day on screen needs no weekday")
+        XCTAssertTrue(open.exists(within: Self.timeout), "one day on screen needs no weekday")
 
         holdForMenu(open)
         tapInMenu(app.buttons["Complete"].firstMatch)
-        XCTAssertTrue(app.buttons["Pay rent, all day, done"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Pay rent, all day, done"].firstMatch.exists(within: Self.timeout))
 
         chooseSpan("Three days")
         XCTAssertTrue(
-            app.buttons["Pay rent, \(weekday), all day, done"].firstMatch.waitForExistence(timeout: Self.timeout))
+            app.buttons["Pay rent, \(weekday), all day, done"].firstMatch.exists(within: Self.timeout))
     }
 
     // qa: IOS-165:3
@@ -40,7 +40,7 @@ final class SpokenCalendarTests: PikosUITestCase {
         openCalendar(span: "One day")
 
         let band = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Early hours'")).firstMatch
-        XCTAssertTrue(band.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(band.exists(within: Self.timeout))
         wait(until: { band.value as? String == "2 pages hidden" })
     }
 
@@ -54,13 +54,13 @@ final class SpokenCalendarTests: PikosUITestCase {
         quickAdd("Water the fern today at \(soon)")
 
         let blocks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Call the bank, '"))
-        XCTAssertTrue(blocks.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(blocks.firstMatch.exists(within: Self.timeout))
         holdForMenu(blocks.firstMatch)
         tapInMenu(app.buttons["Complete"].firstMatch)
         wait(until: { self.pageColumn("status", titled: "Call the bank") == "done" })
 
         let done = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Call the bank, ' AND label ENDSWITH ', done'"))
-        XCTAssertTrue(done.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(done.firstMatch.exists(within: Self.timeout))
     }
 
     // qa: IOS-168
@@ -81,7 +81,7 @@ final class SpokenCalendarTests: PikosUITestCase {
 
     private func openCalendar(span: String) {
         app.buttons["Calendar"].firstMatch.tap()
-        XCTAssertTrue(app.otherElements["Week"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
         if span != "One day" { chooseSpan(span) }
     }
 

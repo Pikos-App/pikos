@@ -9,7 +9,7 @@ final class TierOneTests: PikosUITestCase {
     // qa: IOS-01
     func testTheAppLaunchesOnTodayWithTheBar() {
         let switcher = app.buttons["Switch view"].firstMatch
-        XCTAssertTrue(switcher.waitForExistence(timeout: Self.timeout), "the app should open on the list")
+        XCTAssertTrue(switcher.exists(within: Self.timeout), "the app should open on the list")
         XCTAssertEqual(switcher.value as? String, "Today", "and on Today")
         XCTAssertTrue(app.buttons["New page"].firstMatch.exists, "with a way to add a page")
         XCTAssertTrue(app.buttons["Calendar"].firstMatch.exists, "and the way to the calendar")
@@ -18,7 +18,7 @@ final class TierOneTests: PikosUITestCase {
     // qa: IOS-170
     func testListAndCalendarAreOneGroupWithSearchAndCaptureOutsideIt() {
         let tabs = app.otherElements["Pane tabs"].firstMatch
-        XCTAssertTrue(tabs.waitForExistence(timeout: Self.timeout), "the pair is a group of its own")
+        XCTAssertTrue(tabs.exists(within: Self.timeout), "the pair is a group of its own")
         XCTAssertEqual(Set(tabs.buttons.allElementsBoundByIndex.map(\.label)), ["List", "Calendar"])
         let list = tabs.buttons["List"].firstMatch
         let calendar = tabs.buttons["Calendar"].firstMatch
@@ -36,7 +36,7 @@ final class TierOneTests: PikosUITestCase {
         let today = formatter.string(from: Date())
         let tomorrow = formatter.string(from: Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
 
-        XCTAssertTrue(app.buttons["Switch view"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
         let welcome = scheduledStart(titled: "Welcome to Pikos")
         XCTAssertNotNil(welcome, "the welcome page has a time")
         XCTAssertEqual(scheduledStart(titled: "How it works"), "\(tomorrow)T09:00:00", "How it works is at 9am tomorrow")
@@ -53,18 +53,18 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertEqual(pageColumn(neverReminds, titled: "Welcome to Pikos"), "-1", "the dated pages never remind")
         XCTAssertEqual(pageColumn(neverReminds, titled: "How it works"), "-1")
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        XCTAssertFalse(allow.waitForExistence(timeout: 3), "so a first launch asks nothing")
+        XCTAssertFalse(allow.exists(within: 3), "so a first launch asks nothing")
     }
 
     // qa: IOS-22
     func testSelectIsOfferedOnlyWhenThereIsAPageToSelect() {
         showView("Inbox")
-        XCTAssertTrue(app.staticTexts["Nothing here yet"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Nothing here yet"].exists(within: Self.timeout))
         XCTAssertFalse(app.buttons["Select"].exists, "an empty Inbox has nothing to select")
 
         quickAdd("Buy milk")
         assertRowExists("Buy milk")
-        XCTAssertTrue(app.buttons["Select"].waitForExistence(timeout: 5), "a page to select brings it back")
+        XCTAssertTrue(app.buttons["Select"].exists(within: 5), "a page to select brings it back")
     }
 
     // qa: IOS-79
@@ -84,16 +84,16 @@ final class TierOneTests: PikosUITestCase {
 
         app.buttons["Select"].firstMatch.tap()
         let circle = app.images["circle"].firstMatch
-        XCTAssertTrue(circle.waitForExistence(timeout: Self.timeout), "select mode draws the row's own circle")
+        XCTAssertTrue(circle.exists(within: Self.timeout), "select mode draws the row's own circle")
         XCTAssertEqual(circle.frame.midX - row.frame.minX, checkboxCentre.x, accuracy: 1, "where the checkbox was")
         XCTAssertEqual(circle.frame.midY - row.frame.minY, checkboxCentre.y, accuracy: 1)
 
         circle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.staticTexts["1 selected"].waitForExistence(timeout: 5), "the checkbox's place selects the page")
+        XCTAssertTrue(app.staticTexts["1 selected"].exists(within: 5), "the checkbox's place selects the page")
         XCTAssertTrue(title.isSelected, "and the row says so")
 
         title.tap()
-        XCTAssertTrue(app.staticTexts["Select pages"].waitForExistence(timeout: 5), "a tap on the row takes it back")
+        XCTAssertTrue(app.staticTexts["Select pages"].exists(within: 5), "a tap on the row takes it back")
     }
 
     // qa: IOS-152
@@ -116,7 +116,7 @@ final class TierOneTests: PikosUITestCase {
         let checkboxCentre = CGPoint(x: checkbox.frame.midX - row.frame.minX, y: checkbox.frame.midY - row.frame.minY)
         app.buttons["Select"].firstMatch.tap()
         let circle = app.images["circle"].firstMatch
-        XCTAssertTrue(circle.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(circle.exists(within: Self.timeout))
         XCTAssertEqual(circle.frame.midX - row.frame.minX, checkboxCentre.x, accuracy: 1, "select mode's circle takes its place")
         XCTAssertEqual(circle.frame.midY - row.frame.minY, checkboxCentre.y, accuracy: 1)
     }
@@ -125,13 +125,13 @@ final class TierOneTests: PikosUITestCase {
     func testAtTheLargestTextHoldingAButtonOnTheBarShowsItLarge() {
         relaunchAtTheLargestText()
         let search = app.buttons["Search"].firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.exists(within: Self.timeout))
         let enlarged = app.staticTexts["Search"].firstMatch
         XCTAssertFalse(enlarged.exists)
 
         let centre = CGPoint(x: search.frame.midX, y: search.frame.midY)
         TouchPath(stops: [.init(point: centre, hold: 4)]).perform(whileDown: {
-            XCTAssertTrue(enlarged.waitForExistence(timeout: 3), "the held button's name shows in the middle of the screen")
+            XCTAssertTrue(enlarged.exists(within: 3), "the held button's name shows in the middle of the screen")
         })
     }
 
@@ -143,10 +143,10 @@ final class TierOneTests: PikosUITestCase {
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.exists(within: Self.timeout))
         field.typeText("library")
         let result = app.buttons[title].firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(result.exists(within: Self.timeout))
         let shownTitle = result.staticTexts[title].firstMatch
         let date = result.staticTexts["Tomorrow"].firstMatch
 
@@ -162,7 +162,7 @@ final class TierOneTests: PikosUITestCase {
 
         app.buttons["Switch view"].firstMatch.tap()
         let folder = app.buttons["Home garden"].firstMatch
-        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(folder.exists(within: Self.timeout))
         let oneLineRow = app.buttons["Inbox"].firstMatch.frame.height
         XCTAssertGreaterThan(folder.frame.height, oneLineRow * 1.5, "the name runs to a second line")
 
@@ -178,7 +178,7 @@ final class TierOneTests: PikosUITestCase {
             assertRowExists("Trip notes")
             app.staticTexts["Trip notes"].firstMatch.tap()
             let body = app.webViews.firstMatch.staticTexts["Pack"].firstMatch
-            XCTAssertTrue(body.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(body.exists(within: Self.timeout))
             return body
         }
         let defaultHeight = openedBody().frame.height
@@ -194,7 +194,7 @@ final class TierOneTests: PikosUITestCase {
         relaunchAtTheLargestText()
         showView("Inbox")
         let example = app.buttons["Try “Ideas for the garden #home”"].firstMatch
-        XCTAssertTrue(example.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(example.exists(within: Self.timeout))
         let bar = app.buttons["New page"].firstMatch
         XCTAssertGreaterThan(example.frame.maxY, bar.frame.minY, "the example starts out past the bar")
 
@@ -203,7 +203,7 @@ final class TierOneTests: PikosUITestCase {
         example.tap()
 
         let input = textInput("What needs doing?")
-        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(input.exists(within: Self.timeout))
         XCTAssertEqual(input.value as? String, "Ideas for the garden #home")
     }
 
@@ -216,7 +216,7 @@ final class TierOneTests: PikosUITestCase {
             "UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'")
         pullDown(on: row(titled: "Trip notes"))
         let empty = app.staticTexts["Nothing here yet"].firstMatch
-        XCTAssertTrue(empty.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(empty.exists(within: Self.timeout))
 
         alterWorkspace("UPDATE pages SET deleted_at = NULL WHERE title = 'Trip notes'")
         pullDown(on: empty)
@@ -234,7 +234,7 @@ final class TierOneTests: PikosUITestCase {
         app.buttons["New page"].firstMatch.tap()
         let chips = ["Folder: \(folder)", "When: No date", "Priority: No priority", "Tags: No tags"]
             .map { app.buttons[$0].firstMatch }
-        XCTAssertTrue(chips[0].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(chips[0].exists(within: Self.timeout))
         let screen = app.windows.firstMatch.frame
         let lineHeight = UIFont.preferredFont(
             forTextStyle: .subheadline,
@@ -279,16 +279,16 @@ final class TierOneTests: PikosUITestCase {
         for title in ["Alpha errand", "Beta errand"] {
             app.staticTexts[title].firstMatch.tap()
         }
-        XCTAssertTrue(app.staticTexts["2 selected"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["2 selected"].exists(within: 5))
         XCTAssertTrue(app.buttons["Move to folder"].exists, "Move reads as the hold menu's Move to folder")
         XCTAssertTrue(app.buttons["Delete 2 pages"].exists, "and Delete says how many pages")
 
         app.buttons["More"].firstMatch.tap()
         let priority = app.buttons["Priority"].firstMatch
-        XCTAssertTrue(priority.waitForExistence(timeout: 5), "More holds Priority")
+        XCTAssertTrue(priority.exists(within: 5), "More holds Priority")
         priority.tap()
         let high = app.buttons["High"].firstMatch
-        XCTAssertTrue(high.waitForExistence(timeout: 5))
+        XCTAssertTrue(high.exists(within: 5))
         high.tap()
 
         let settled = expectation(
@@ -310,11 +310,11 @@ final class TierOneTests: PikosUITestCase {
             (["Alpha errand"], "Scheduled 1 page"), (["Alpha errand", "Beta errand"], "Scheduled 2 pages"),
         ] {
             chooseWhen("Today", for: titles)
-            XCTAssertTrue(app.staticTexts[notice].waitForExistence(timeout: 5), notice)
+            XCTAssertTrue(app.staticTexts[notice].exists(within: 5), notice)
         }
 
         chooseWhen("No date", for: ["Alpha errand", "Beta errand"])
-        XCTAssertTrue(app.staticTexts["Cleared 2 dates"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Cleared 2 dates"].exists(within: 5))
     }
 
     // qa: IOS-130
@@ -328,7 +328,7 @@ final class TierOneTests: PikosUITestCase {
 
         select(["Alpha errand", "Stretch"])
         app.buttons["Complete"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Completed 2 pages"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Completed 2 pages"].exists(within: 5))
         XCTAssertEqual(pageColumn("status", titled: "Alpha errand"), "done")
         XCTAssertEqual(finishedDates(), "1", "the repeating page finished one date")
 
@@ -350,7 +350,7 @@ final class TierOneTests: PikosUITestCase {
 
         chooseWhen("Tomorrow", for: ["Alpha errand", "Beta errand"])
         let undo = app.buttons["Undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.exists(within: 5))
         XCTAssertNotEqual(scheduledStart(titled: "Beta errand"), today)
         undo.tap()
         wait(until: {
@@ -359,7 +359,7 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(waitForDisappearance(of: undo))
 
         chooseWhen("No date", for: ["Beta errand", "Stretch"])
-        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.exists(within: 5))
         XCTAssertNil(scheduledStart(titled: "Beta errand"))
         XCTAssertNil(storedRule(titled: "Stretch"))
         undo.tap()
@@ -384,9 +384,9 @@ final class TierOneTests: PikosUITestCase {
         select(["Alpha errand", "Beta errand"])
         app.buttons["Move to folder"].firstMatch.tap()
         let house = app.buttons["House"].firstMatch
-        XCTAssertTrue(house.waitForExistence(timeout: 5))
+        XCTAssertTrue(house.exists(within: 5))
         house.tap()
-        XCTAssertTrue(app.staticTexts["Moved 2 pages to House"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Moved 2 pages to House"].exists(within: 5))
         XCTAssertEqual(folderName(titled: "Beta errand"), "House")
 
         app.buttons["Undo"].firstMatch.tap()
@@ -405,7 +405,7 @@ final class TierOneTests: PikosUITestCase {
         holdForMenu(app.collectionViews.staticTexts["Buy stamps"].firstMatch)
         XCTAssertTrue(tapInMenu(app.buttons["Move to folder"].firstMatch))
         XCTAssertTrue(tapInMenu(app.buttons["Errands"].firstMatch))
-        XCTAssertTrue(app.staticTexts["Moved to Errands"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Moved to Errands"].exists(within: 5))
         XCTAssertEqual(folderName(titled: "Buy stamps"), "Errands")
 
         app.buttons["Undo"].firstMatch.tap()
@@ -415,10 +415,10 @@ final class TierOneTests: PikosUITestCase {
     private func addFolder(_ name: String) {
         app.buttons["Switch view"].firstMatch.tap()
         let newFolder = app.buttons["New folder"].firstMatch
-        XCTAssertTrue(newFolder.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(newFolder.exists(within: Self.timeout))
         newFolder.tap()
         app.typeText("\(name)\n")
-        XCTAssertTrue(app.buttons["Switch view"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
     }
 
     private func folderName(titled title: String) -> String? {
@@ -436,7 +436,7 @@ final class TierOneTests: PikosUITestCase {
         select(titles)
         app.buttons["When"].firstMatch.tap()
         let item = app.buttons[choice].firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 5), "When offers \(choice)")
+        XCTAssertTrue(item.exists(within: 5), "When offers \(choice)")
         item.tap()
     }
 
@@ -448,11 +448,11 @@ final class TierOneTests: PikosUITestCase {
 
         app.buttons["New page"].firstMatch.tap()
         let input = textInput("What needs doing?")
-        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(input.exists(within: Self.timeout))
         let chips = ["When: No date", "Repeat: Does not repeat", "Priority: No priority", "Tags: No tags"]
             .map { app.buttons[$0].firstMatch }
         for chip in chips {
-            XCTAssertTrue(chip.waitForExistence(timeout: 5), "\(chip.label) shows")
+            XCTAssertTrue(chip.exists(within: 5), "\(chip.label) shows")
         }
         let lefts = chips.map(\.frame.minX)
         XCTAssertEqual(lefts, lefts.sorted(), "in the Mac's order")
@@ -461,10 +461,10 @@ final class TierOneTests: PikosUITestCase {
         input.typeText("Water the plants")
         chips[1].tap()
         app.buttons["Every day"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["When: Today"].waitForExistence(timeout: 5), "a repeat starts today")
+        XCTAssertTrue(app.buttons["When: Today"].exists(within: 5), "a repeat starts today")
         app.buttons["Tags: No tags"].firstMatch.tap()
         app.buttons["#home"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Tags: #home"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Tags: #home"].exists(within: 5))
         app.buttons["Add"].firstMatch.tap()
 
         let settled = expectation(
@@ -489,14 +489,14 @@ final class TierOneTests: PikosUITestCase {
         app.buttons["Trash"].firstMatch.tap()
 
         let receipt = app.cells.containing(.staticText, identifier: "Old receipt").firstMatch
-        XCTAssertTrue(receipt.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(receipt.exists(within: Self.timeout))
         XCTAssertTrue(
             app.staticTexts["Deleted today"].firstMatch.exists, "a row dates its delete by the day, as the Mac does")
 
         receipt.swipeLeft()
         app.buttons["Delete forever"].firstMatch.tap()
         let confirm = app.sheets.buttons["Delete forever"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "a permanent delete asks first")
+        XCTAssertTrue(confirm.exists(within: 5), "a permanent delete asks first")
         confirm.tap()
         XCTAssertTrue(waitForDisappearance(of: receipt), "and the page leaves the trash")
         XCTAssertNil(pageId(titled: "Old receipt"), "gone from the workspace, not only the list")
@@ -506,9 +506,9 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertFalse(trashBar.buttons["Empty trash"].exists, "the top corners only leave")
         app.buttons["Empty trash"].firstMatch.tap()
         let empty = app.sheets.buttons["Empty trash"].firstMatch
-        XCTAssertTrue(empty.waitForExistence(timeout: 5), "emptying asks first")
+        XCTAssertTrue(empty.exists(within: 5), "emptying asks first")
         empty.tap()
-        XCTAssertTrue(app.staticTexts["Nothing deleted"].waitForExistence(timeout: 5), "and the trash is empty")
+        XCTAssertTrue(app.staticTexts["Nothing deleted"].exists(within: 5), "and the trash is empty")
         XCTAssertNil(pageId(titled: "Old flyer"))
     }
 
@@ -516,30 +516,30 @@ final class TierOneTests: PikosUITestCase {
     func testAFoldersColorIsSetFromItsMenu() {
         app.buttons["Switch view"].firstMatch.tap()
         let edit = app.buttons["Edit"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(edit.exists(within: Self.timeout))
         edit.tap()
         let field = app.textFields["New folder"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.exists(within: Self.timeout))
         field.tap()
         field.typeText("Errands\n")
 
         let more = app.buttons["More for Errands"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(more.exists(within: Self.timeout))
         more.tap()
         let color = app.buttons["Color"].firstMatch
-        XCTAssertTrue(color.waitForExistence(timeout: 5), "the folder's menu holds Color")
+        XCTAssertTrue(color.exists(within: 5), "the folder's menu holds Color")
         color.tap()
         let red = app.buttons["Red"].firstMatch
-        XCTAssertTrue(red.waitForExistence(timeout: 5), "Color opens the palette")
+        XCTAssertTrue(red.exists(within: 5), "Color opens the palette")
         red.tap()
 
         // A palette pick can leave the menu open, as the system's palettes do.
         let noColor = app.buttons["No color"].firstMatch
-        if !noColor.waitForExistence(timeout: 2) {
+        if !noColor.exists(within: 2) {
             more.tap()
             color.tap()
         }
-        XCTAssertTrue(noColor.waitForExistence(timeout: 5), "a colored folder offers No color, spelled so")
+        XCTAssertTrue(noColor.exists(within: 5), "a colored folder offers No color, spelled so")
     }
 
     // qa: IOS-133
@@ -556,17 +556,17 @@ final class TierOneTests: PikosUITestCase {
 
         app.buttons["Switch view"].firstMatch.tap()
         let edit = app.buttons["Edit"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(edit.exists(within: Self.timeout))
         edit.tap()
         let more = app.buttons["More for Reading"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(more.exists(within: Self.timeout))
         more.tap()
         let delete = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        XCTAssertTrue(delete.exists(within: 5))
         delete.tap()
 
         XCTAssertTrue(
-            app.staticTexts["Deleted “Reading” and its 2 pages"].waitForExistence(timeout: 5),
+            app.staticTexts["Deleted “Reading” and its 2 pages"].exists(within: 5),
             "the finished page is counted too")
         XCTAssertTrue(waitForDisappearance(of: more))
         XCTAssertTrue(isTrashed("Read the essay") && isTrashed("Return the novel"))
@@ -574,7 +574,7 @@ final class TierOneTests: PikosUITestCase {
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.isHittable, "over the folder manager, not under it")
         undo.tap()
-        XCTAssertTrue(more.waitForExistence(timeout: 5), "the folder is back")
+        XCTAssertTrue(more.exists(within: 5), "the folder is back")
         XCTAssertFalse(isTrashed("Read the essay") || isTrashed("Return the novel"), "and so are its pages")
     }
 
@@ -586,21 +586,21 @@ final class TierOneTests: PikosUITestCase {
         }
 
         app.buttons["Switch view"].firstMatch.tap()
-        XCTAssertTrue(folder("Trash").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(folder("Trash").exists(within: Self.timeout))
         holdForMenu(folder("Reading"))
-        XCTAssertTrue(app.buttons["Color"].firstMatch.waitForExistence(timeout: 5), "the Folders sheet's menu")
+        XCTAssertTrue(app.buttons["Color"].firstMatch.exists(within: 5), "the Folders sheet's menu")
         XCTAssertTrue(tapInMenu(app.buttons["Rename"].firstMatch))
         let field = app.alerts.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.exists(within: 5))
         field.typeText(" list")
         app.alerts.buttons["Rename"].firstMatch.tap()
-        XCTAssertTrue(folder("Reading list").waitForExistence(timeout: 5))
+        XCTAssertTrue(folder("Reading list").exists(within: 5))
         XCTAssertTrue(folder("Reading list").isSelected, "the folder on screen is still the one chosen")
 
         holdForMenu(folder("Reading list"))
         XCTAssertTrue(tapInMenu(app.buttons["Delete"].firstMatch))
         let undo = app.buttons["Undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.exists(within: 5))
         wait(until: { undo.isHittable })
         XCTAssertFalse(folder("Reading list").exists, "the switcher has closed, so Undo isn't under it")
     }
@@ -609,20 +609,20 @@ final class TierOneTests: PikosUITestCase {
     func testScrollingTheCalendarDownShrinksTheBarAndTappingBringsItBack() {
         app.buttons["Calendar"].firstMatch.tap()
         let grid = app.scrollViews.firstMatch
-        XCTAssertTrue(grid.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(grid.exists(within: Self.timeout))
         // The grid opens at the current hour, which in the evening is its end, with no room to scroll down.
         grid.swipeDown()
         grid.swipeUp()
 
         let show = app.buttons["Show the bar"]
-        XCTAssertTrue(show.waitForExistence(timeout: 5), "scrolling down folds the pane switch into one button")
+        XCTAssertTrue(show.exists(within: 5), "scrolling down folds the pane switch into one button")
         let list = app.buttons["List"].firstMatch
         XCTAssertFalse(list.isHittable, "and the switch is out of the way")
         XCTAssertTrue(app.buttons["Search"].isHittable, "search stays one tap away")
         XCTAssertTrue(app.buttons["New page"].isHittable, "and so does capture")
 
         show.tap()
-        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        XCTAssertTrue(list.exists(within: 5))
         XCTAssertTrue(list.isHittable, "one tap brings the bar back")
     }
 
@@ -631,12 +631,12 @@ final class TierOneTests: PikosUITestCase {
     func testAQuickSwipeFromEmptyGridScrollsAndDrawsNoBlock() {
         app.buttons["Calendar"].firstMatch.tap()
         let grid = app.scrollViews.firstMatch
-        XCTAssertTrue(grid.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(grid.exists(within: Self.timeout))
 
         grid.swipeDown(velocity: .fast)
         grid.swipeUp(velocity: .fast)
 
-        XCTAssertTrue(app.buttons["Show the bar"].waitForExistence(timeout: 5), "the swipe scrolled the grid")
+        XCTAssertTrue(app.buttons["Show the bar"].exists(within: 5), "the swipe scrolled the grid")
         XCTAssertFalse(textInput("What needs doing?").exists, "and drew no block to open quick add on")
     }
 
@@ -651,7 +651,7 @@ final class TierOneTests: PikosUITestCase {
         XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "pikos://page/\(id)?focus=1")))
 
         XCTAssertTrue(
-            app.buttons["Stop timing"].waitForExistence(timeout: Self.timeout),
+            app.buttons["Stop timing"].exists(within: Self.timeout),
             "the widget's Focus button opens the page already timing")
     }
 
@@ -671,7 +671,7 @@ final class TierOneTests: PikosUITestCase {
         let longTitle = NSPredicate(format: "label CONTAINS %@", "Get three contractor quotes")
         for (family, size) in sizes {
             let widget = app.otherElements["\(family) widget"]
-            XCTAssertTrue(widget.waitForExistence(timeout: Self.timeout), "the \(family) widget is drawn")
+            XCTAssertTrue(widget.exists(within: Self.timeout), "the \(family) widget is drawn")
 
             let title = widget.descendants(matching: .any).matching(longTitle).firstMatch
             XCTAssertTrue(title.exists, "the \(family) widget shows the long title")
@@ -697,12 +697,12 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Trip notes today")
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
 
         endInBackgroundAndRelaunch()
 
         let title = textInput("Title")
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "the page is open again")
+        XCTAssertTrue(title.exists(within: Self.timeout), "the page is open again")
         XCTAssertEqual(title.value as? String, "Trip notes")
     }
 
@@ -710,35 +710,35 @@ final class TierOneTests: PikosUITestCase {
     func testTheViewAndTheCalendarsSpanComeBackAfterTheSystemEndsTheApp() {
         app.buttons["Switch view"].firstMatch.tap()
         let newFolder = app.buttons["New folder"].firstMatch
-        XCTAssertTrue(newFolder.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(newFolder.exists(within: Self.timeout))
         newFolder.tap()
         app.typeText("Errands\n")
         quickAdd("Buy stamps")
         assertRowExists("Buy stamps")
         app.staticTexts["Buy stamps"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
 
         endInBackgroundAndRelaunch()
 
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout), "the page is open again")
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout), "the page is open again")
         app.navigationBars.buttons["Back"].firstMatch.tap()
         let switcher = app.buttons["Switch view"].firstMatch
-        XCTAssertTrue(switcher.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(switcher.exists(within: Self.timeout))
         XCTAssertEqual(switcher.value as? String, "Errands", "Back goes to the folder it was opened from")
 
         app.buttons["Calendar"].firstMatch.tap()
         let span = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
-        XCTAssertTrue(span.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(span.exists(within: Self.timeout))
         span.tap()
         app.buttons["Three days"].firstMatch.tap()
         let todayHeader = app.descendants(matching: .any).matching(
             NSPredicate(format: "label == %@", Date().formatted(.dateTime.weekday(.wide).month(.wide).day()))
         ).firstMatch
-        XCTAssertTrue(todayHeader.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(todayHeader.exists(within: Self.timeout))
 
         endInBackgroundAndRelaunch()
 
-        XCTAssertTrue(todayHeader.waitForExistence(timeout: Self.timeout), "the calendar is back, on three days")
+        XCTAssertTrue(todayHeader.exists(within: Self.timeout), "the calendar is back, on three days")
     }
 
     // qa: IOS-116
@@ -751,7 +751,7 @@ final class TierOneTests: PikosUITestCase {
         app.open(try XCTUnwrap(URL(string: "pikos://today")))
 
         let switcher = app.buttons["Switch view"].firstMatch
-        XCTAssertTrue(switcher.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(switcher.exists(within: Self.timeout))
         let onToday = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Today'"), object: switcher)
         XCTAssertEqual(XCTWaiter().wait(for: [onToday], timeout: Self.timeout), .completed)
     }
@@ -761,7 +761,7 @@ final class TierOneTests: PikosUITestCase {
     func testAFoldersLinkOpensThatFolder() throws {
         app.buttons["Switch view"].firstMatch.tap()
         let newFolder = app.buttons["New folder"].firstMatch
-        XCTAssertTrue(newFolder.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(newFolder.exists(within: Self.timeout))
         newFolder.tap()
         app.typeText("Errands\n")
         quickAdd("Buy stamps")
@@ -787,7 +787,7 @@ final class TierOneTests: PikosUITestCase {
     func testALinkToAFolderThatIsGoneSaysSo() throws {
         XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "pikos://folder/\(UUID().uuidString)")))
 
-        XCTAssertTrue(app.staticTexts["That folder no longer exists."].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["That folder no longer exists."].exists(within: Self.timeout))
     }
 
     // qa: IOS-42
@@ -798,7 +798,7 @@ final class TierOneTests: PikosUITestCase {
         app.open(try XCTUnwrap(link.url))
 
         let input = textInput("What needs doing?")
-        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout), "quick add opens")
+        XCTAssertTrue(input.exists(within: Self.timeout), "quick add opens")
         XCTAssertEqual(input.value as? String, "#home ", "holding the control's words")
         input.typeText("Fix the sink today")
         app.buttons["Add"].firstMatch.tap()
@@ -817,8 +817,8 @@ final class TierOneTests: PikosUITestCase {
         app.open(try XCTUnwrap(link.url))
 
         let input = textInput("What needs doing?")
-        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout), "quick add opens")
-        XCTAssertTrue(app.buttons["When: Today"].waitForExistence(timeout: 5), "on today")
+        XCTAssertTrue(input.exists(within: Self.timeout), "quick add opens")
+        XCTAssertTrue(app.buttons["When: Today"].exists(within: 5), "on today")
         XCTAssertTrue((input.value as? String ?? "").isEmpty, "with nothing typed")
     }
 
@@ -826,20 +826,20 @@ final class TierOneTests: PikosUITestCase {
     func testTheIconsQuickActionsOpenQuickAddSearchAndABlankPage() {
         app.buttons["Switch view"].firstMatch.tap()
         app.buttons["Settings"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Settings"].exists(within: Self.timeout))
 
         chooseQuickAction("Quick Add")
         let line = textInput("What needs doing?")
-        XCTAssertTrue(line.waitForExistence(timeout: Self.timeout), "quick add takes the place of Settings")
+        XCTAssertTrue(line.exists(within: Self.timeout), "quick add takes the place of Settings")
 
         chooseQuickAction("Search")
         let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(search.exists(within: Self.timeout))
         XCTAssertTrue(waitForDisappearance(of: line), "with no sheet left over search")
 
         chooseQuickAction("New Page")
         let title = textInput("Title")
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "a blank page opens")
+        XCTAssertTrue(title.exists(within: Self.timeout), "a blank page opens")
         let focused = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: title)
         XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: Self.timeout), .completed, "ready for its title")
@@ -855,22 +855,22 @@ final class TierOneTests: PikosUITestCase {
 
         chooseQuickAction("Quick Add")
 
-        XCTAssertTrue(textInput("What needs doing?").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("What needs doing?").exists(within: Self.timeout))
     }
 
     // qa: IOS-74
     func testPickingADayByHandTakesTheTypedDayOutOfTheLine() {
         app.buttons["New page"].firstMatch.tap()
         let input = textInput("What needs doing?")
-        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(input.exists(within: Self.timeout))
         input.tap()
         input.typeText("Fix the sink tomorrow")
         let when = app.buttons["When: Tomorrow"].firstMatch
-        XCTAssertTrue(when.waitForExistence(timeout: 5), "the typed day is read")
+        XCTAssertTrue(when.exists(within: 5), "the typed day is read")
 
         when.tap()
         app.buttons["Today"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["When: Today"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["When: Today"].exists(within: 5))
         XCTAssertEqual(
             (input.value as? String)?.trimmingCharacters(in: .whitespaces), "Fix the sink",
             "the typed day leaves the line")
@@ -883,22 +883,20 @@ final class TierOneTests: PikosUITestCase {
     func testASubtitleAndABodyWrittenInQuickAddAreThePagesOwn() {
         app.buttons["New page"].firstMatch.tap()
         let input = textInput("What needs doing?")
-        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(input.exists(within: Self.timeout))
         input.tap()
         input.typeText("Trip notes today")
         let subtitle = textInput("Subtitle")
         subtitle.tap()
         subtitle.typeText("For the weekend")
-        let body = app.webViews.firstMatch
-        XCTAssertTrue(body.waitForExistence(timeout: Self.timeout), "the page editor is in the sheet")
-        body.tap()
+        tapIntoBody()
         app.typeText("Pack the charger")
         app.buttons["Add"].firstMatch.tap()
 
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
         XCTAssertTrue(
-            app.webViews.firstMatch.staticTexts["Pack the charger"].waitForExistence(timeout: Self.timeout),
+            app.webViews.firstMatch.staticTexts["Pack the charger"].exists(within: Self.timeout),
             "what was written in the editor opens as the page's body, typed up to the tap on Add")
         XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend", "under its subtitle")
     }
@@ -907,32 +905,30 @@ final class TierOneTests: PikosUITestCase {
     func testAHalfTypedQuickAddIsOfferedAgainAfterTheSystemEndsTheApp() {
         app.buttons["New page"].firstMatch.tap()
         let input = textInput("What needs doing?")
-        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(input.exists(within: Self.timeout))
         input.tap()
         input.typeText("Trip notes today")
         let subtitle = textInput("Subtitle")
         subtitle.tap()
         subtitle.typeText("For the weekend")
-        let body = app.webViews.firstMatch
-        XCTAssertTrue(body.waitForExistence(timeout: Self.timeout))
-        body.tap()
+        tapIntoBody()
         app.typeText("Pack the charger")
 
         endInBackgroundAndRelaunch()
 
         app.buttons["New page"].firstMatch.tap()
-        XCTAssertTrue(textInput("What needs doing?").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("What needs doing?").exists(within: Self.timeout))
         XCTAssertEqual(textInput("What needs doing?").value as? String, "Trip notes today")
         XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend")
         XCTAssertTrue(
-            app.webViews.firstMatch.staticTexts["Pack the charger"].waitForExistence(timeout: Self.timeout),
+            app.webViews.firstMatch.staticTexts["Pack the charger"].exists(within: Self.timeout),
             "the body typed up to leaving is there too")
         app.buttons["Cancel"].firstMatch.tap()
 
         endInBackgroundAndRelaunch()
 
         app.buttons["New page"].firstMatch.tap()
-        XCTAssertTrue(textInput("Subtitle").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Subtitle").exists(within: Self.timeout))
         XCTAssertNotEqual(textInput("Subtitle").value as? String, "For the weekend", "a cancelled page isn't offered")
     }
 
@@ -946,7 +942,7 @@ final class TierOneTests: PikosUITestCase {
         app.launch()
 
         let note = app.alerts["Started a new workspace"]
-        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "the reader is told, once")
+        XCTAssertTrue(note.exists(within: Self.timeout), "the reader is told, once")
         note.buttons["OK"].tap()
         quickAdd("Buy milk today")
         assertRowExists("Buy milk", "and capture writes to the new workspace")
@@ -963,11 +959,11 @@ final class TierOneTests: PikosUITestCase {
     func testAPageAddedFromAFolderLandsInThatFolder() {
         app.buttons["Switch view"].firstMatch.tap()
         let newFolder = app.buttons["New folder"].firstMatch
-        XCTAssertTrue(newFolder.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(newFolder.exists(within: Self.timeout))
         newFolder.tap()
         app.typeText("Errands\n")
         XCTAssertTrue(
-            app.buttons["Switch view"].firstMatch.waitForExistence(timeout: Self.timeout),
+            app.buttons["Switch view"].firstMatch.exists(within: Self.timeout),
             "naming the folder in place opens it")
 
         quickAdd("Buy stamps")
@@ -995,7 +991,7 @@ final class TierOneTests: PikosUITestCase {
             waitForDisappearance(of: app.staticTexts["Buy milk"]),
             "a ticked page leaves the open list")
         XCTAssertTrue(
-            app.buttons["Completed (1)"].waitForExistence(timeout: Self.timeout),
+            app.buttons["Completed (1)"].exists(within: Self.timeout),
             "and is counted as finished")
     }
 
@@ -1006,14 +1002,14 @@ final class TierOneTests: PikosUITestCase {
         assertRowExists("Buy milk")
         app.buttons["Mark as done"].firstMatch.tap()
         let completed = app.buttons["Completed (1)"]
-        XCTAssertTrue(completed.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(completed.exists(within: Self.timeout))
         completed.tap()
         assertRowExists("Buy milk", "opening the section shows what was finished")
 
         showView("Start here")
         showView("Inbox")
 
-        XCTAssertTrue(completed.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(completed.exists(within: Self.timeout))
         XCTAssertEqual(completed.value as? String, "Collapsed", "a view switched to starts with the section closed")
         completed.tap()
         assertRowExists("Buy milk", "and opening it loads that view's finished pages")
@@ -1027,7 +1023,7 @@ final class TierOneTests: PikosUITestCase {
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.exists(within: Self.timeout))
         let focused = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
         XCTAssertEqual(
@@ -1036,12 +1032,12 @@ final class TierOneTests: PikosUITestCase {
         field.typeText("quarterly")
 
         let result = app.buttons["Quarterly review"]
-        XCTAssertTrue(result.waitForExistence(timeout: Self.timeout), "full-text search should find it")
+        XCTAssertTrue(result.exists(within: Self.timeout), "full-text search should find it")
 
         result.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout), "a result opens its page")
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout), "a result opens its page")
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(result.waitForExistence(timeout: Self.timeout), "and Back returns to the results")
+        XCTAssertTrue(result.exists(within: Self.timeout), "and Back returns to the results")
 
         app.navigationBars.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(waitForDisappearance(of: field), "Back closes search")
@@ -1059,17 +1055,17 @@ final class TierOneTests: PikosUITestCase {
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.exists(within: Self.timeout))
         field.typeText("quarterly")
         let show = app.buttons["Show completed (1)"]
-        XCTAssertTrue(show.waitForExistence(timeout: Self.timeout), "the finished match is counted")
+        XCTAssertTrue(show.exists(within: Self.timeout), "the finished match is counted")
         show.tap()
         XCTAssertTrue(
-            app.buttons["Hide completed (1)"].waitForExistence(timeout: Self.timeout),
+            app.buttons["Hide completed (1)"].exists(within: Self.timeout),
             "and still counted once shown")
 
         field.typeText(" budget")
-        XCTAssertTrue(app.buttons["Quarterly budget"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Quarterly budget"].exists(within: Self.timeout))
         XCTAssertTrue(
             waitForDisappearance(of: app.buttons["Hide completed (1)"]),
             "no toggle once nothing finished matches")
@@ -1087,14 +1083,14 @@ final class TierOneTests: PikosUITestCase {
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.exists(within: Self.timeout))
         field.typeText("admin")
         let chip = app.buttons["Work Admin"].firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: Self.timeout), "the folder is offered as it's typed")
+        XCTAssertTrue(chip.exists(within: Self.timeout), "the folder is offered as it's typed")
         chip.tap()
 
         XCTAssertTrue(
-            app.buttons["File the expenses"].waitForExistence(timeout: Self.timeout), "its own page is found")
+            app.buttons["File the expenses"].exists(within: Self.timeout), "its own page is found")
         XCTAssertFalse(app.buttons["Ship the build"].exists, "and not the page in Work")
     }
 
@@ -1104,13 +1100,13 @@ final class TierOneTests: PikosUITestCase {
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.exists(within: Self.timeout))
         field.typeText("next")
         let chip = app.buttons["Next 7 days"].firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: Self.timeout), "the chip names the days it covers")
+        XCTAssertTrue(chip.exists(within: Self.timeout), "the chip names the days it covers")
         chip.tap()
 
-        XCTAssertTrue(app.buttons["Renew the visa"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Renew the visa"].exists(within: Self.timeout))
     }
 
     // qa: IOS-140
@@ -1119,9 +1115,9 @@ final class TierOneTests: PikosUITestCase {
         assertRowExists("Quarterly review")
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.exists(within: Self.timeout))
         field.typeText("quarterly")
-        XCTAssertTrue(app.buttons["Quarterly review"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Quarterly review"].exists(within: Self.timeout))
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.4))
 
         edge.press(
@@ -1143,22 +1139,22 @@ final class TierOneTests: PikosUITestCase {
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.exists(within: Self.timeout))
         field.typeText("passport")
         let result = app.buttons["Renew the passport"]
-        XCTAssertTrue(result.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(result.exists(within: Self.timeout))
 
         result.press(forDuration: 1.0)
         let today = app.buttons["Today"].firstMatch
-        XCTAssertTrue(today.waitForExistence(timeout: Self.timeout), "a held result offers the list's menu")
+        XCTAssertTrue(today.exists(within: Self.timeout), "a held result offers the list's menu")
         XCTAssertTrue(app.buttons["Move to folder"].exists, "with the same moves a list row's has")
         today.tap()
 
         XCTAssertTrue(
-            app.staticTexts["“Renew the passport” moved to Today"].waitForExistence(timeout: 5),
+            app.staticTexts["“Renew the passport” moved to Today"].exists(within: 5),
             "the page moves to today from where it was found")
         XCTAssertTrue(
-            app.staticTexts["Today"].waitForExistence(timeout: Self.timeout), "and the result shows its new date")
+            app.staticTexts["Today"].exists(within: Self.timeout), "and the result shows its new date")
     }
 
     // qa: IOS-05:3
@@ -1166,12 +1162,12 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Trip notes today")
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
         app.navigationBars.buttons.firstMatch.tap()
 
         app.buttons["Search"].firstMatch.tap()
         XCTAssertTrue(
-            app.buttons["Trip notes"].waitForExistence(timeout: Self.timeout),
+            app.buttons["Trip notes"].exists(within: Self.timeout),
             "the page just opened is offered with the field still empty")
     }
 
@@ -1181,19 +1177,19 @@ final class TierOneTests: PikosUITestCase {
         allowNotificationsIfAsked()
         assertRowExists("Call the dentist")
         app.collectionViews.staticTexts["Call the dentist"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
 
         let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reminders:'")).firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: Self.timeout), "a scheduled page shows its reminders")
+        XCTAssertTrue(chip.exists(within: Self.timeout), "a scheduled page shows its reminders")
         chip.tap()
         app.buttons["30 min before"].firstMatch.tap()
         XCTAssertTrue(
-            app.buttons["Reminders: 30 min"].waitForExistence(timeout: Self.timeout), "the chip names the new lead")
+            app.buttons["Reminders: 30 min"].exists(within: Self.timeout), "the chip names the new lead")
 
         app.navigationBars.buttons.firstMatch.tap()
         app.collectionViews.staticTexts["Call the dentist"].firstMatch.tap()
         XCTAssertTrue(
-            app.buttons["Reminders: 30 min"].waitForExistence(timeout: Self.timeout), "and it is still there on reopening")
+            app.buttons["Reminders: 30 min"].exists(within: Self.timeout), "and it is still there on reopening")
     }
 
     // qa: IOS-119
@@ -1206,7 +1202,7 @@ final class TierOneTests: PikosUITestCase {
             """)
 
         XCTAssertTrue(
-            app.buttons["Reminders: 2 hr"].waitForExistence(timeout: Self.timeout),
+            app.buttons["Reminders: 2 hr"].exists(within: Self.timeout),
             "the chip on the open page names the lead set on the other device")
     }
 
@@ -1217,7 +1213,7 @@ final class TierOneTests: PikosUITestCase {
             """
         openPageAlteredElsewhere("Trip notes", typed: "Trip notes today", trash)
         let message = app.staticTexts["This page is in the Trash."]
-        XCTAssertTrue(message.waitForExistence(timeout: Self.timeout), "the open page says it was trashed")
+        XCTAssertTrue(message.exists(within: Self.timeout), "the open page says it was trashed")
         XCTAssertFalse(textInput("Title").isEnabled, "and its title takes no typing")
 
         app.buttons["Restore"].firstMatch.tap()
@@ -1226,7 +1222,7 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertNil(pageColumn("deleted_at", titled: "Trip notes"), "the page is out of the trash")
 
         alterWhileAway(trash)
-        XCTAssertTrue(message.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(message.exists(within: Self.timeout))
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(waitForDisappearance(of: textInput("Title")), "closing leaves the page")
         XCTAssertFalse(app.staticTexts["Trip notes"].exists, "which the list no longer shows")
@@ -1253,7 +1249,7 @@ final class TierOneTests: PikosUITestCase {
         allowNotificationsIfAsked()
         assertRowExists(title)
         app.collectionViews.staticTexts[title].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
         alterWhileAway(sql)
     }
 
@@ -1272,13 +1268,13 @@ final class TierOneTests: PikosUITestCase {
         allowNotificationsIfAsked()
         assertRowExists("Renew the passport")
         app.collectionViews.staticTexts["Renew the passport"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
 
         app.buttons["Page options"].firstMatch.tap()
         let any = app.descendants(matching: .any)
         XCTAssertTrue(
             any.matching(NSPredicate(format: "label BEGINSWITH 'Created '")).firstMatch
-                .waitForExistence(timeout: 5),
+                .exists(within: 5),
             "the menu says when the page was made")
         XCTAssertTrue(any.matching(NSPredicate(format: "label BEGINSWITH 'Updated '")).firstMatch.exists)
         XCTAssertTrue(any.matching(NSPredicate(format: "label == '0 words'")).firstMatch.exists)
@@ -1287,7 +1283,7 @@ final class TierOneTests: PikosUITestCase {
         app.buttons["Reminder"].firstMatch.tap()
         app.buttons["30 min before"].firstMatch.tap()
         XCTAssertTrue(
-            app.buttons["Reminders: 30 min"].waitForExistence(timeout: Self.timeout),
+            app.buttons["Reminders: 30 min"].exists(within: Self.timeout),
             "a lead picked from the page menu reaches the header's chip")
     }
 
@@ -1296,15 +1292,15 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Packing list today")
         assertRowExists("Packing list")
         app.collectionViews.staticTexts["Packing list"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
 
         app.buttons["Page options"].firstMatch.tap()
         let share = app.buttons["Share…"].firstMatch
-        XCTAssertTrue(share.waitForExistence(timeout: 5), "the page menu offers Share")
+        XCTAssertTrue(share.exists(within: 5), "the page menu offers Share")
         share.tap()
 
         XCTAssertTrue(
-            app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: Self.timeout),
+            app.otherElements["ActivityListView"].firstMatch.exists(within: Self.timeout),
             "the system share sheet opens")
         let named = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'Packing list'"))
@@ -1319,7 +1315,7 @@ final class TierOneTests: PikosUITestCase {
         app.buttons["Pick a time…"].firstMatch.tap()
 
         let hour = app.buttons["Lasts 1h"].firstMatch
-        XCTAssertTrue(hour.waitForExistence(timeout: 5), "a timed page is offered the Mac's lengths")
+        XCTAssertTrue(hour.exists(within: 5), "a timed page is offered the Mac's lengths")
         let onItsDay = app.descendants(matching: .any)["Page on its day"].firstMatch
         XCTAssertEqual(onItsDay.value as? String, "3:00pm")
 
@@ -1335,17 +1331,17 @@ final class TierOneTests: PikosUITestCase {
         openPageAtThree()
         app.buttons["Time: 3:00pm"].firstMatch.tap()
         let line = app.textFields["Type a time"].firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 5), "the time opens a drawer with a line to type in")
+        XCTAssertTrue(line.exists(within: 5), "the time opens a drawer with a line to type in")
         line.tap()
         line.typeText("9:05 for 45m\n")
 
         let time = app.buttons["Time: 9:05am – 9:50am"].firstMatch
-        XCTAssertTrue(time.waitForExistence(timeout: 5), "an exact time and length, with no dragging")
+        XCTAssertTrue(time.exists(within: 5), "an exact time and length, with no dragging")
         XCTAssertEqual(scheduledStart(titled: "Pay the rent"), "\(storedDay(0))T09:05:00")
 
         app.buttons["When: Today"].firstMatch.tap()
         let tomorrow = app.buttons["Tomorrow"].firstMatch
-        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5), "the date opens the days")
+        XCTAssertTrue(tomorrow.exists(within: 5), "the date opens the days")
         tomorrow.tap()
 
         wait { self.scheduledStart(titled: "Pay the rent") == "\(self.storedDay(1))T09:05:00" }
@@ -1357,9 +1353,9 @@ final class TierOneTests: PikosUITestCase {
         openPageAtThree()
         app.buttons["Time: 3:00pm"].firstMatch.tap()
         let onItsDay = app.descendants(matching: .any)["Page on its day"].firstMatch
-        XCTAssertTrue(onItsDay.waitForExistence(timeout: 5), "the drawer opens scrolled to the page")
+        XCTAssertTrue(onItsDay.exists(within: 5), "the drawer opens scrolled to the page")
 
-        let block = onItsDay.frame
+        let block = onItsDay.settledFrame()
         let hour: CGFloat = 64
         let held = CGPoint(x: block.midX, y: block.midY)
         TouchPath(stops: [
@@ -1380,7 +1376,7 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertEqual(onItsDay.value as? String, "5:00pm – 6:00pm", "empty grid held and drawn out sets a length")
 
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Time: 5:00pm – 6:00pm"].waitForExistence(timeout: 5), "and it saves on closing")
+        XCTAssertTrue(app.buttons["Time: 5:00pm – 6:00pm"].exists(within: 5), "and it saves on closing")
     }
 
     // qa: IOS-149
@@ -1391,17 +1387,17 @@ final class TierOneTests: PikosUITestCase {
         openPage("Pay the rent")
         app.buttons["Add time"].firstMatch.tap()
         let line = app.textFields["Type a time"].firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        XCTAssertTrue(line.exists(within: 5))
         line.tap()
         line.typeText("3pm\n")
         allowNotificationsIfAsked()
 
         let time = app.buttons["Time: 3:00pm"].firstMatch
-        XCTAssertTrue(time.waitForExistence(timeout: 5), "the page is at a time on the day it had")
+        XCTAssertTrue(time.exists(within: 5), "the page is at a time on the day it had")
         time.tap()
         app.buttons["All day"].firstMatch.tap()
 
-        XCTAssertTrue(app.buttons["Add time"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add time"].exists(within: 5))
         XCTAssertEqual(scheduledStart(titled: "Pay the rent"), storedDay(0), "the time goes and the day stays")
     }
 
@@ -1410,7 +1406,7 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Water the plants today every day")
         openPage("Water the plants")
 
-        XCTAssertTrue(app.buttons["Repeats: Today"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Repeats: Today"].exists(within: 5))
     }
 
     private func openPageAtThree() {
@@ -1422,7 +1418,7 @@ final class TierOneTests: PikosUITestCase {
     private func openPage(_ title: String) {
         assertRowExists(title)
         app.collectionViews.staticTexts[title].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
     }
 
     private func storedDay(_ daysFromToday: Int) -> String {
@@ -1438,17 +1434,17 @@ final class TierOneTests: PikosUITestCase {
         showView("Inbox")
         quickAdd("Return the drill")
         app.collectionViews.staticTexts["Return the drill"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
 
         app.buttons["Folder: Inbox"].firstMatch.tap()
         let search = app.searchFields["Search or create…"].firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 5), "the folder chip opens a search")
+        XCTAssertTrue(search.exists(within: 5), "the folder chip opens a search")
         search.tap()
         search.typeText("Garage")
         app.buttons["Create “Garage”"].firstMatch.tap()
 
         XCTAssertTrue(
-            app.buttons["Folder: Garage"].waitForExistence(timeout: Self.timeout),
+            app.buttons["Folder: Garage"].exists(within: Self.timeout),
             "the new folder holds the page")
     }
 
@@ -1462,40 +1458,40 @@ final class TierOneTests: PikosUITestCase {
         let preset = app.buttons.matching(
             NSPredicate(format: "label MATCHES 'Every month on the .+ [A-Z][a-z]+day'")
         ).firstMatch
-        XCTAssertTrue(preset.waitForExistence(timeout: Self.timeout), "the week-of-the-month preset is offered")
+        XCTAssertTrue(preset.exists(within: Self.timeout), "the week-of-the-month preset is offered")
         let presetLabel = preset.label
         preset.tap()
         XCTAssertTrue(waitForDisappearance(of: preset), "a preset applies on the tap and closes the sheet")
 
         openRepeat("Book club")
-        app.collectionViews.firstMatch.swipeUp()
         let ends = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ends'")).firstMatch
-        XCTAssertTrue(ends.waitForExistence(timeout: Self.timeout), "a repeating page can say when it stops")
+        scrollRepeatSheet(to: ends)
+        XCTAssertTrue(ends.exists(within: Self.timeout), "a repeating page can say when it stops")
         ends.tap()
         app.buttons["After"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["10 times"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["10 times"].exists(within: Self.timeout))
         app.buttons["Done"].firstMatch.tap()
 
         openRepeat("Book club")
-        XCTAssertTrue(app.buttons[presetLabel].waitForExistence(timeout: Self.timeout))
-        app.collectionViews.firstMatch.swipeUp()
-        XCTAssertTrue(
-            app.staticTexts["10 times"].waitForExistence(timeout: Self.timeout), "the end is still there on reopening")
+        XCTAssertTrue(app.buttons[presetLabel].exists(within: Self.timeout))
+        let end = app.staticTexts["10 times"]
+        scrollRepeatSheet(to: end)
+        XCTAssertTrue(end.exists(within: Self.timeout), "the end is still there on reopening")
     }
 
     // qa: IOS-08
     func testTheMonthViewOpensADayWhenOneIsTapped() {
         app.buttons["Calendar"].firstMatch.tap()
         let title = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
         title.tap()
         app.buttons["Month"].firstMatch.tap()
 
         let today = app.buttons.matching(NSPredicate(format: "label CONTAINS ', today, '")).firstMatch
-        XCTAssertTrue(today.waitForExistence(timeout: Self.timeout), "the month shows today")
+        XCTAssertTrue(today.exists(within: Self.timeout), "the month shows today")
         today.tap()
         XCTAssertTrue(
-            app.otherElements["Week"].waitForExistence(timeout: Self.timeout), "and tapping it lands on the day view")
+            app.otherElements["Week"].exists(within: Self.timeout), "and tapping it lands on the day view")
     }
 
     // qa: IOS-09:2
@@ -1508,19 +1504,19 @@ final class TierOneTests: PikosUITestCase {
         app.buttons["Select"].firstMatch.tap()
 
         let handle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder' AND label CONTAINS 'Gamma'")).firstMatch
-        XCTAssertTrue(handle.waitForExistence(timeout: Self.timeout), "select mode shows reorder handles")
+        XCTAssertTrue(handle.exists(within: Self.timeout), "select mode shows reorder handles")
         let alpha = app.staticTexts["Alpha errand"].firstMatch
         handle.press(forDuration: 0.6, thenDragTo: alpha, withVelocity: .slow, thenHoldForDuration: 0.5)
 
         app.buttons["Done"].firstMatch.tap()
         let gamma = app.staticTexts["Gamma errand"].firstMatch
-        XCTAssertTrue(gamma.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(gamma.exists(within: Self.timeout))
         XCTAssertLessThan(gamma.frame.minY, alpha.frame.minY, "the dragged row stays above the one it was dropped on")
 
         app.terminate()
         app.launch()
         showView("Inbox")
-        XCTAssertTrue(gamma.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(gamma.exists(within: Self.timeout))
         XCTAssertLessThan(gamma.frame.minY, alpha.frame.minY, "the order was saved, not just drawn")
     }
 
@@ -1529,19 +1525,20 @@ final class TierOneTests: PikosUITestCase {
     func testAPageCarriedOntoAFolderInTheSwitcherMovesThere() {
         app.buttons["Switch view"].firstMatch.tap()
         let newFolder = app.buttons["New folder"].firstMatch
-        XCTAssertTrue(newFolder.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(newFolder.exists(within: Self.timeout))
         newFolder.tap()
         app.typeText("Errands\n")
         showView("Inbox")
         quickAdd("Buy stamps")
         let page = app.staticTexts["Buy stamps"].firstMatch
-        XCTAssertTrue(page.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(page.exists(within: Self.timeout))
 
         let switcher = app.buttons["Switch view"].firstMatch
         switcher.tap()
         let folder = app.buttons.matching(NSPredicate(format: "label == 'Errands' OR label BEGINSWITH 'Errands, '")).firstMatch
-        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout))
-        let folderPoint = CGPoint(x: folder.frame.midX, y: folder.frame.midY)
+        XCTAssertTrue(folder.exists(within: Self.timeout))
+        let folderFrame = folder.settledFrame()
+        let folderPoint = CGPoint(x: folderFrame.midX, y: folderFrame.midY)
         // On the strip of list left showing: the middle of the dimmed screen is under the menu.
         app.buttons["Close menu"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         XCTAssertTrue(waitForDisappearance(of: folder), "the menu closes before the drag")
@@ -1553,7 +1550,7 @@ final class TierOneTests: PikosUITestCase {
         ]).perform()
 
         XCTAssertTrue(
-            app.staticTexts["Moved to Errands"].waitForExistence(timeout: 5), "the drop files the page and says where")
+            app.staticTexts["Moved to Errands"].exists(within: 5), "the drop files the page and says where")
         XCTAssertTrue(waitForDisappearance(of: page), "and it leaves the Inbox")
     }
 
@@ -1562,12 +1559,13 @@ final class TierOneTests: PikosUITestCase {
         showView("Inbox")
         quickAdd("Post the parcel")
         let page = app.staticTexts["Post the parcel"].firstMatch
-        XCTAssertTrue(page.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(page.exists(within: Self.timeout))
 
         let switcher = app.buttons["Switch view"].firstMatch
         switcher.tap()
         let trash = app.buttons["Trash"].firstMatch
-        XCTAssertTrue(trash.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(trash.exists(within: Self.timeout))
+        _ = trash.settledFrame()
         // The bar has a Today of its own; the menu's is the one inside the drawer.
         let today = app.buttons.matching(NSPredicate(format: "label == 'Today' OR label BEGINSWITH 'Today, '"))
             .allElementsBoundByIndex.first { $0.frame.minX < trash.frame.maxX && $0.frame.minY < trash.frame.minY }
@@ -1583,38 +1581,38 @@ final class TierOneTests: PikosUITestCase {
         ]).perform()
 
         XCTAssertTrue(
-            app.staticTexts["“Post the parcel” moved to Today"].waitForExistence(timeout: 5),
+            app.staticTexts["“Post the parcel” moved to Today"].exists(within: 5),
             "the drop sends the page to today and says so")
         showView("Today")
-        XCTAssertTrue(page.waitForExistence(timeout: Self.timeout), "and it shows on Today")
+        XCTAssertTrue(page.exists(within: Self.timeout), "and it shows on Today")
     }
 
     // qa: IOS-70
     func testTheMenuButtonOpensADrawerThatHoldsSettingsAndClosesFromTheStrip() {
         let menu = app.buttons["Switch view"].firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(menu.exists(within: Self.timeout))
         XCTAssertFalse(app.buttons["Settings"].exists, "Settings has left the header")
 
         menu.tap()
         let trash = app.buttons["Trash"].firstMatch
-        XCTAssertTrue(trash.waitForExistence(timeout: Self.timeout), "the menu holds the trash")
+        XCTAssertTrue(trash.exists(within: Self.timeout), "the menu holds the trash")
         XCTAssertLessThan(trash.frame.maxX, app.frame.maxX - 40, "and leaves a strip of the list beside it")
         app.buttons["Close menu"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         XCTAssertTrue(waitForDisappearance(of: trash), "a tap on the strip closes it")
 
         menu.tap()
         app.buttons["Settings"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: Self.timeout), "and Settings opens from it")
+        XCTAssertTrue(app.navigationBars["Settings"].exists(within: Self.timeout), "and Settings opens from it")
     }
 
     // qa: IOS-71
     func testASwipeInFromTheLeftEdgeOpensTheMenuAndASwipeBackClosesIt() {
-        XCTAssertTrue(app.buttons["Switch view"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
 
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)))
         let trash = app.buttons["Trash"].firstMatch
-        XCTAssertTrue(trash.waitForExistence(timeout: Self.timeout), "the swipe opens the menu")
+        XCTAssertTrue(trash.exists(within: Self.timeout), "the swipe opens the menu")
 
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.6)))
@@ -1625,16 +1623,16 @@ final class TierOneTests: PikosUITestCase {
     func testFoldersRearrangedOnThePhoneKeepTheirOrderAfterARelaunch() {
         app.buttons["Switch view"].firstMatch.tap()
         let edit = app.buttons["Edit"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(edit.exists(within: Self.timeout))
         edit.tap()
         let field = app.textFields["New folder"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(field.exists(within: Self.timeout))
         field.tap()
         field.typeText("Alpha\n")
         field.typeText("Beta\n")
 
         let handle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder' AND label CONTAINS 'Beta'")).firstMatch
-        XCTAssertTrue(handle.waitForExistence(timeout: Self.timeout), "the folder manager shows reorder handles")
+        XCTAssertTrue(handle.exists(within: Self.timeout), "the folder manager shows reorder handles")
         handle.press(forDuration: 0.6, thenDragTo: app.textFields["Alpha"].firstMatch, withVelocity: .slow, thenHoldForDuration: 0.5)
         app.navigationBars["Folders"].buttons["Done"].tap()
 
@@ -1644,7 +1642,7 @@ final class TierOneTests: PikosUITestCase {
         let folder = { (name: String) in
             self.app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name), ")).firstMatch
         }
-        XCTAssertTrue(folder("Beta").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(folder("Beta").exists(within: Self.timeout))
         XCTAssertLessThan(folder("Beta").frame.minY, folder("Alpha").frame.minY, "the order was saved, not just drawn")
     }
 
@@ -1657,10 +1655,10 @@ final class TierOneTests: PikosUITestCase {
         app.staticTexts["Trip notes"].firstMatch.tap()
 
         let title = textInput("Title")
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "the editor opens on the page")
+        XCTAssertTrue(title.exists(within: Self.timeout), "the editor opens on the page")
         XCTAssertEqual(title.value as? String, "Trip notes")
         XCTAssertTrue(
-            app.webViews.firstMatch.waitForExistence(timeout: Self.timeout),
+            app.webViews.firstMatch.exists(within: Self.timeout),
             "and the editor webview loads — a missing bundle fails here")
     }
 
@@ -1671,7 +1669,7 @@ final class TierOneTests: PikosUITestCase {
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
         let title = textInput("Title")
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         title.typeText(" for Lisbon")
         XCTAssertEqual(title.value as? String, "Trip notes for Lisbon")
@@ -1684,7 +1682,7 @@ final class TierOneTests: PikosUITestCase {
         let kept = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@ OR value == %@", "Trip notes for Lisbon", "Trip notes for Lisbon"))
             .firstMatch
-        XCTAssertTrue(kept.waitForExistence(timeout: Self.timeout), "the edit was saved on the way out")
+        XCTAssertTrue(kept.exists(within: Self.timeout), "the edit was saved on the way out")
     }
 
     // qa: IOS-65
@@ -1693,15 +1691,14 @@ final class TierOneTests: PikosUITestCase {
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
         let title = textInput("Title")
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
         let document = app.webViews.firstMatch
-        XCTAssertTrue(document.waitForExistence(timeout: Self.timeout))
 
-        document.tap()
+        tapIntoBody()
         app.typeText(String(repeating: "Day\n", count: 40))
         XCTAssertTrue(waitForDisappearance(of: title), "the content taking the keyboard gives the header's height back")
         app.buttons["Hide keyboard"].tap()
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "and letting it go brings the header back")
+        XCTAssertTrue(title.exists(within: 5), "and letting it go brings the header back")
 
         // Reading down the page and back up first must not keep the header on screen.
         document.swipeUp()
@@ -1710,7 +1707,7 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(waitForDisappearance(of: title), "writing again after a scroll hides it again")
 
         app.navigationBars.buttons["Trip notes"].tap()
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "tapping the bar's title brings it back")
+        XCTAssertTrue(title.exists(within: 5), "tapping the bar's title brings it back")
         XCTAssertTrue(
             (title.value(forKey: "hasKeyboardFocus") as? Bool) ?? false, "with the title taking the typing")
 
@@ -1724,14 +1721,14 @@ final class TierOneTests: PikosUITestCase {
         assertRowExists(longTitle)
         app.staticTexts[longTitle].firstMatch.tap()
         let title = textInput("Title")
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
 
-        app.webViews.firstMatch.tap()
+        tapIntoBody()
         XCTAssertTrue(waitForDisappearance(of: title))
 
         let bar = app.navigationBars.firstMatch
         let barTitle = bar.buttons[longTitle]
-        XCTAssertTrue(barTitle.waitForExistence(timeout: 5))
+        XCTAssertTrue(barTitle.exists(within: 5))
         let back = bar.buttons["Back"]
         let timer = bar.buttons["Start timing this page"]
         XCTAssertTrue(barTitle.frame.minX >= back.frame.maxX, "the bar's title is cut short, clear of Back")
@@ -1739,7 +1736,7 @@ final class TierOneTests: PikosUITestCase {
 
         timer.tap()
         let stop = bar.buttons["Stop timing"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        XCTAssertTrue(stop.exists(within: 5))
         let elapsed = bar.staticTexts.allElementsBoundByIndex.filter { $0.label != longTitle }
         let rightEdge = elapsed.map(\.frame.minX).reduce(stop.frame.minX, min)
         XCTAssertTrue(barTitle.frame.maxX <= rightEdge, "a running focus timer stays clear of it too")
@@ -1747,7 +1744,7 @@ final class TierOneTests: PikosUITestCase {
         // A running session outlives the app and would reopen this page on the next test's launch.
         stop.tap()
         let notice = app.alerts["Focus"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        XCTAssertTrue(notice.exists(within: 5))
         notice.buttons["OK"].tap()
     }
 
@@ -1757,21 +1754,21 @@ final class TierOneTests: PikosUITestCase {
         assertRowExists("Essay draft")
         app.staticTexts["Essay draft"].firstMatch.tap()
         let title = textInput("Title")
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
 
         app.buttons["Start timing this page"].tap()
         XCTAssertTrue(waitForDisappearance(of: title), "starting focus gives the header's height back")
 
         app.buttons["Stop timing"].tap()
         let notice = app.alerts["Focus"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 5), "stopping says what was kept")
+        XCTAssertTrue(notice.exists(within: 5), "stopping says what was kept")
         notice.buttons["OK"].tap()
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "stopping brings it back")
+        XCTAssertTrue(title.exists(within: 5), "stopping brings it back")
 
         app.buttons["Start timing this page"].tap()
         XCTAssertTrue(waitForDisappearance(of: title))
         app.navigationBars.buttons["Essay draft"].tap()
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "tapping the bar's title brings it back mid-session")
+        XCTAssertTrue(title.exists(within: 5), "tapping the bar's title brings it back mid-session")
     }
 
     // qa: IOS-12:2
@@ -1780,11 +1777,11 @@ final class TierOneTests: PikosUITestCase {
     func testHoldingARowStillOpensItsMenu() {
         quickAdd("Plan the offsite today")
         let title = app.staticTexts["Plan the offsite"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
 
         holdForMenu(title, duration: 1.2)
 
-        XCTAssertTrue(app.buttons["Tomorrow"].waitForExistence(timeout: 5), "the page menu is open")
+        XCTAssertTrue(app.buttons["Tomorrow"].exists(within: 5), "the page menu is open")
         XCTAssertFalse(app.buttons["Undo"].exists, "and nothing was moved")
     }
 
@@ -1793,7 +1790,7 @@ final class TierOneTests: PikosUITestCase {
         tickTheWelcomePageOffToday()
         quickAdd("Plan the offsite today")
         let title = app.staticTexts["Plan the offsite"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
 
         XCTAssertFalse(app.buttons["Day peek"].exists, "Today is already the schedule, so the day rests out of sight")
 
@@ -1807,9 +1804,9 @@ final class TierOneTests: PikosUITestCase {
         ]).perform()
 
         XCTAssertTrue(
-            app.buttons["Undo"].waitForExistence(timeout: 5), "the drop schedules the page and offers it back")
+            app.buttons["Undo"].exists(within: 5), "the drop schedules the page and offers it back")
         XCTAssertEqual(playedFeedback(), playedBefore + ["success"], "and is felt once")
-        XCTAssertFalse(app.staticTexts["Drop on an hour"].exists, "and the day settles back")
+        XCTAssertTrue(waitForDisappearance(of: app.staticTexts["Drop on an hour"]), "and the day settles back")
     }
 
     // qa: IOS-85
@@ -1817,9 +1814,9 @@ final class TierOneTests: PikosUITestCase {
         showView("Inbox")
         quickAdd("Call the bank today at 11:59pm")
         let title = app.collectionViews.staticTexts["Call the bank"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
         let peek = app.buttons["Day peek"].firstMatch
-        XCTAssertTrue(peek.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(peek.exists(within: Self.timeout))
         XCTAssertFalse(app.descendants(matching: .any)["All day today"].exists, "the row waits for a lift")
 
         // The day is pinned to the bottom, so a lift moves its header up by the three added hours and the row.
@@ -1833,9 +1830,10 @@ final class TierOneTests: PikosUITestCase {
         ]).perform()
 
         XCTAssertTrue(
-            app.staticTexts["“Call the bank” moved to Today"].waitForExistence(timeout: 5),
+            app.staticTexts["“Call the bank” moved to Today"].exists(within: 5),
             "the drop makes the page all-day today, where an hour would have named its time")
-        XCTAssertFalse(app.descendants(matching: .any)["All day today"].exists, "and the day settles back")
+        XCTAssertTrue(
+            waitForDisappearance(of: app.descendants(matching: .any)["All day today"].firstMatch), "and the day settles back")
     }
 
     // qa: IOS-141:2
@@ -1846,7 +1844,7 @@ final class TierOneTests: PikosUITestCase {
 
         let playedBefore = playedFeedback()
         holdForMenu(upNextBlock("Call the bank"))
-        XCTAssertTrue(app.buttons["Priority"].firstMatch.waitForExistence(timeout: 5), "a one-off block has the page's menu")
+        XCTAssertTrue(app.buttons["Priority"].firstMatch.exists(within: 5), "a one-off block has the page's menu")
         XCTAssertEqual(playedFeedback(), playedBefore, "and the hold moved nothing")
         XCTAssertTrue(tapInMenu(app.buttons["Complete"].firstMatch))
         wait(until: { self.pageColumn("status", titled: "Call the bank") == "done" })
@@ -1861,7 +1859,7 @@ final class TierOneTests: PikosUITestCase {
         let firstDay = scheduledStart(titled: "Standup")
 
         holdForMenu(block)
-        XCTAssertTrue(app.buttons["Move…"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Move…"].firstMatch.exists(within: 5))
         XCTAssertTrue(app.buttons["Delete this date"].firstMatch.exists)
         XCTAssertTrue(tapInMenu(app.buttons["Complete this one"].firstMatch))
         wait(until: { self.scheduledStart(titled: "Standup") != firstDay })
@@ -1879,7 +1877,7 @@ final class TierOneTests: PikosUITestCase {
 
     private func upNextBlock(_ title: String) -> XCUIElement {
         let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "Up next draws \(title)")
+        XCTAssertTrue(block.exists(within: Self.timeout), "Up next draws \(title)")
         return block
     }
 
@@ -1894,7 +1892,7 @@ final class TierOneTests: PikosUITestCase {
     func testDraggingOutABlockOnTheCalendarOpensQuickAddWithThatRange() {
         app.buttons["Calendar"].firstMatch.tap()
         let grid = app.scrollViews.firstMatch
-        XCTAssertTrue(grid.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(grid.exists(within: Self.timeout))
 
         let press = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25))
         press.press(
@@ -1902,7 +1900,7 @@ final class TierOneTests: PikosUITestCase {
             withVelocity: .slow, thenHoldForDuration: 0.3)
 
         let when = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'When:' AND label CONTAINS '–'")).firstMatch
-        XCTAssertTrue(when.waitForExistence(timeout: 5), "quick add opens on the drawn start and end")
+        XCTAssertTrue(when.exists(within: 5), "quick add opens on the drawn start and end")
     }
 
     // qa: IOS-26
@@ -1910,45 +1908,45 @@ final class TierOneTests: PikosUITestCase {
         showView("Inbox")
         quickAdd("Water the fern")
         let title = app.collectionViews.staticTexts["Water the fern"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
 
         holdForMenu(title)
         let complete = app.buttons["Complete"].firstMatch
-        XCTAssertTrue(complete.waitForExistence(timeout: 5), "an open page's menu offers Complete")
+        XCTAssertTrue(complete.exists(within: 5), "an open page's menu offers Complete")
         XCTAssertFalse(app.buttons["Reopen"].exists, "and not Reopen")
         tapInMenu(complete)
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: title)
         wait(for: [gone], timeout: 5)
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Completed'")).firstMatch.tap()
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "it's listed under Completed")
+        XCTAssertTrue(title.exists(within: 5), "it's listed under Completed")
         holdForMenu(title)
-        XCTAssertTrue(app.buttons["Reopen"].firstMatch.waitForExistence(timeout: 5), "a finished page's menu offers Reopen")
+        XCTAssertTrue(app.buttons["Reopen"].firstMatch.exists(within: 5), "a finished page's menu offers Reopen")
     }
 
     // qa: IOS-55
     func testOnlyACalendarOfSeveralDaysHeadsItsColumns() {
         let calendar = app.buttons["Calendar"].firstMatch
-        XCTAssertTrue(calendar.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(calendar.exists(within: Self.timeout))
         calendar.tap()
         let todayHeader = Date().formatted(.dateTime.weekday(.wide).month(.wide).day())
         let header = app.descendants(matching: .any).matching(
             NSPredicate(format: "label == %@", todayHeader)
         ).firstMatch
-        XCTAssertTrue(app.otherElements["Week"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
         XCTAssertFalse(header.exists, "one day needs no column header; the week strip names it")
 
         let title = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
         title.tap()
         app.buttons["Three days"].firstMatch.tap()
 
-        XCTAssertTrue(header.waitForExistence(timeout: Self.timeout), "three days head each column with its day")
+        XCTAssertTrue(header.exists(within: Self.timeout), "three days head each column with its day")
     }
 
     // qa: IOS-97
     func testTheBarsAddIn3DaysLandsOnTodayWhileTodayIsAColumn() {
         app.buttons["Calendar"].firstMatch.tap()
-        XCTAssertTrue(app.otherElements["Week"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
         app.buttons["Previous"].firstMatch.tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch.tap()
         app.buttons["Three days"].firstMatch.tap()
@@ -1966,12 +1964,12 @@ final class TierOneTests: PikosUITestCase {
     // qa: IOS-98
     func testTickingALaterPastDateOfARepeatAsksTheMacsQuestion() {
         app.buttons["Calendar"].firstMatch.tap()
-        XCTAssertTrue(app.otherElements["Week"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
         app.buttons["Previous"].firstMatch.tap()
         app.buttons["Previous"].firstMatch.tap()
         app.buttons["New page"].firstMatch.tap()
         let input = textInput("What needs doing?")
-        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(input.exists(within: Self.timeout))
         input.tap()
         input.typeText("Standup")
         app.buttons["Repeat: Does not repeat"].firstMatch.tap()
@@ -1981,16 +1979,16 @@ final class TierOneTests: PikosUITestCase {
         app.buttons["Next"].firstMatch.tap()
 
         let blocks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Standup'"))
-        XCTAssertTrue(blocks.firstMatch.waitForExistence(timeout: Self.timeout), "yesterday's date of the series")
+        XCTAssertTrue(blocks.firstMatch.exists(within: Self.timeout), "yesterday's date of the series")
         let block = blocks.allElementsBoundByIndex.first(where: \.isHittable) ?? blocks.firstMatch
         holdForMenu(block)
         let complete = app.buttons["Complete this one"].firstMatch
-        XCTAssertTrue(complete.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(complete.exists(within: Self.timeout))
         XCTAssertTrue(complete.isEnabled, "a later date before today can be ticked")
         tapInMenu(complete)
 
         let justThisOne = app.buttons["Just this one"].firstMatch
-        XCTAssertTrue(justThisOne.waitForExistence(timeout: 5), "the earlier open day makes it ask")
+        XCTAssertTrue(justThisOne.exists(within: 5), "the earlier open day makes it ask")
         XCTAssertTrue(app.buttons["This and everything before today"].exists)
         let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Mark “Standup” done for'")).firstMatch
         XCTAssertTrue(title.exists, "the Mac's title, naming the day")
@@ -2002,30 +2000,30 @@ final class TierOneTests: PikosUITestCase {
     // qa: IOS-101
     func testADayTappedInMonthHasOneTapBackToMonth() {
         app.buttons["Calendar"].firstMatch.tap()
-        XCTAssertTrue(app.otherElements["Week"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch.tap()
         app.buttons["Month"].firstMatch.tap()
 
         let todayLabel = Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) + ", today"
         let todayCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", todayLabel)).firstMatch
-        XCTAssertTrue(todayCell.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(todayCell.exists(within: Self.timeout))
         let back = app.buttons["Back to Month"].firstMatch
         XCTAssertFalse(back.exists, "Month itself has nowhere to go back to")
         todayCell.tap()
 
         let monthTitle = app.buttons["Visible days, " + Date().formatted(.dateTime.month(.wide))].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: Self.timeout), "the day opened from Month offers the way back")
+        XCTAssertTrue(back.exists(within: Self.timeout), "the day opened from Month offers the way back")
         XCTAssertFalse(monthTitle.exists)
         back.tap()
 
-        XCTAssertTrue(monthTitle.waitForExistence(timeout: Self.timeout), "one tap returns to the month")
+        XCTAssertTrue(monthTitle.exists(within: Self.timeout), "one tap returns to the month")
         XCTAssertFalse(back.exists)
     }
 
     // qa: IOS-102
     func testMonthMarksTheDayTheBarsAddLandsOn() {
         app.buttons["Calendar"].firstMatch.tap()
-        XCTAssertTrue(app.otherElements["Week"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch.tap()
         app.buttons["Month"].firstMatch.tap()
         app.buttons["Next"].firstMatch.tap()
@@ -2033,7 +2031,7 @@ final class TierOneTests: PikosUITestCase {
         let target = Calendar.current.date(byAdding: .month, value: 1, to: Date())!
         let targetLabel = target.formatted(.dateTime.weekday(.wide).month(.wide).day())
         let targetCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", targetLabel)).firstMatch
-        XCTAssertTrue(targetCell.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(targetCell.exists(within: Self.timeout))
         XCTAssertTrue(targetCell.isSelected, "the day the arrow moved to is the one marked")
 
         quickAdd("Book the dentist")
@@ -2050,7 +2048,7 @@ final class TierOneTests: PikosUITestCase {
     func testTheWeekStripMarksTheDayItMovedTo() {
         app.buttons["Calendar"].firstMatch.tap()
         let week = app.otherElements["Week"]
-        XCTAssertTrue(week.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(week.exists(within: Self.timeout))
         let today = week.buttons.matching(NSPredicate(format: "label CONTAINS ', today'")).firstMatch
         XCTAssertTrue(today.isSelected, "the day view opens on today")
 
@@ -2065,7 +2063,7 @@ final class TierOneTests: PikosUITestCase {
         let calendar = app.buttons["Calendar"].firstMatch
         calendar.tap()
         let week = app.otherElements["Week"]
-        XCTAssertTrue(week.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(week.exists(within: Self.timeout))
         let today = week.buttons.matching(NSPredicate(format: "label CONTAINS ', today'")).firstMatch
         let other = week.buttons.matching(NSPredicate(format: "NOT (label CONTAINS ', today')")).firstMatch
         other.tap()
@@ -2090,9 +2088,9 @@ final class TierOneTests: PikosUITestCase {
         app.buttons["Calendar"].firstMatch.tap()
 
         let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dentist'")).firstMatch
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "the page is on the calendar")
+        XCTAssertTrue(block.exists(within: Self.timeout), "the page is on the calendar")
         block.tap()
-        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: Self.timeout), "one tap opens the page")
+        XCTAssertTrue(app.webViews.firstMatch.exists(within: Self.timeout), "one tap opens the page")
     }
 
     // qa: IOS-143
@@ -2105,12 +2103,12 @@ final class TierOneTests: PikosUITestCase {
 
         let time = NSPredicate(format: "label CONTAINS '21:00'")
         XCTAssertTrue(
-            app.collectionViews.descendants(matching: .any).matching(time).firstMatch.waitForExistence(timeout: Self.timeout),
+            app.collectionViews.descendants(matching: .any).matching(time).firstMatch.exists(within: Self.timeout),
             "the row says 21:00")
 
         app.buttons["Calendar"].firstMatch.tap()
         let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late swim'")).firstMatch
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(block.exists(within: Self.timeout))
         XCTAssertTrue(time.evaluate(with: block), "and so does its block: \(block.label)")
         XCTAssertEqual(
             app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES '.*[0-9] ?([ap]m|[AP]M).*'")).count, 0,
@@ -2125,7 +2123,7 @@ final class TierOneTests: PikosUITestCase {
         app.buttons["Calendar"].firstMatch.tap()
 
         let grid = app.scrollViews.firstMatch
-        XCTAssertTrue(grid.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(grid.exists(within: Self.timeout))
         let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late swim'")).firstMatch
         for _ in 0..<6 where !block.isHittable { grid.swipeUp(velocity: .fast) }
         XCTAssertTrue(block.isHittable, "scrolled down to the evening")
@@ -2137,7 +2135,7 @@ final class TierOneTests: PikosUITestCase {
         app.buttons["List"].firstMatch.tap()
         assertRowExists("Late swim")
         app.buttons["Calendar"].firstMatch.tap()
-        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "back on today")
+        XCTAssertTrue(block.exists(within: Self.timeout), "back on today")
         XCTAssertFalse(app.buttons["Today"].firstMatch.isEnabled, "with today on screen")
         XCTAssertFalse(block.isHittable, "at the hour before now rather than in the evening")
     }
@@ -2155,26 +2153,26 @@ final class TierOneTests: PikosUITestCase {
         app.buttons["Calendar"].firstMatch.tap()
 
         let grid = app.scrollViews.firstMatch
-        XCTAssertTrue(grid.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(grid.exists(within: Self.timeout))
         let swim = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late swim'")).firstMatch
-        XCTAssertTrue(swim.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(swim.exists(within: Self.timeout))
         XCTAssertFalse(swim.isHittable, "the grid opens away from the evening")
         for _ in 0..<6 where !swim.isHittable { grid.swipeUp(velocity: .fast) }
         XCTAssertTrue(swim.isHittable, "scrolled down to the evening")
 
         step.tap()
         let run = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late run'")).firstMatch
-        XCTAssertTrue(run.waitForExistence(timeout: Self.timeout), "the neighbouring day is on screen")
+        XCTAssertTrue(run.exists(within: Self.timeout), "the neighbouring day is on screen")
         XCTAssertTrue(run.isHittable, "still in the evening")
 
         if forward { grid.swipeRight() } else { grid.swipeLeft() }
-        XCTAssertTrue(swim.waitForExistence(timeout: Self.timeout), "a swipe goes back to today")
+        XCTAssertTrue(swim.exists(within: Self.timeout), "a swipe goes back to today")
         XCTAssertTrue(swim.isHittable, "still in the evening after a swipe")
 
         step.tap()
-        XCTAssertTrue(run.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(run.exists(within: Self.timeout))
         app.otherElements["Week"].buttons.matching(NSPredicate(format: "label CONTAINS ', today'")).firstMatch.tap()
-        XCTAssertTrue(swim.waitForExistence(timeout: Self.timeout), "the week strip goes back to today")
+        XCTAssertTrue(swim.exists(within: Self.timeout), "the week strip goes back to today")
         XCTAssertTrue(swim.isHittable, "still in the evening after picking a day")
     }
 
@@ -2185,11 +2183,11 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Book the car in")
         assertRowExists("Book the car in")
         row(titled: "Book the car in").swipeLeft()
-        XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 5), "the likeliest day")
+        XCTAssertTrue(app.buttons["Today"].exists(within: 5), "the likeliest day")
         XCTAssertTrue(app.buttons["When"].exists, "any other day")
         app.buttons["Folder"].firstMatch.tap()
         XCTAssertTrue(
-            app.navigationBars["Move to folder"].waitForExistence(timeout: 5), "and the folder, in a sheet")
+            app.navigationBars["Move to folder"].exists(within: 5), "and the folder, in a sheet")
     }
 
     // qa: IOS-16:2
@@ -2199,13 +2197,13 @@ final class TierOneTests: PikosUITestCase {
         assertRowExists("Renew the passport")
         app.buttons["Mark as done"].firstMatch.tap()
         let completed = app.buttons["Completed (1)"]
-        XCTAssertTrue(completed.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(completed.exists(within: Self.timeout))
         completed.tap()
         assertRowExists("Renew the passport")
 
         row(titled: "Renew the passport").swipeLeft()
 
-        XCTAssertTrue(app.buttons["When"].waitForExistence(timeout: 5), "a finished page still moves to a day")
+        XCTAssertTrue(app.buttons["When"].exists(within: 5), "a finished page still moves to a day")
     }
 
     // qa: IOS-80
@@ -2214,14 +2212,14 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Water the plants today")
         assertRowExists("Water the plants")
         let date = app.buttons["When: Today"].firstMatch
-        XCTAssertTrue(date.waitForExistence(timeout: Self.timeout), "the row's date is a control")
+        XCTAssertTrue(date.exists(within: Self.timeout), "the row's date is a control")
         date.tap()
 
-        XCTAssertTrue(app.buttons["Next week"].waitForExistence(timeout: 5), "the date offers days")
+        XCTAssertTrue(app.buttons["Next week"].exists(within: 5), "the date offers days")
         XCTAssertTrue(app.buttons["Pick a date…"].exists, "and any other day")
         app.buttons["Tomorrow"].firstMatch.tap()
 
-        XCTAssertTrue(app.buttons["When: Tomorrow"].waitForExistence(timeout: 5), "the page moves to the day picked")
+        XCTAssertTrue(app.buttons["When: Tomorrow"].exists(within: 5), "the page moves to the day picked")
         XCTAssertFalse(app.navigationBars["Water the plants"].exists, "without opening the page")
     }
 
@@ -2231,19 +2229,19 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Stretch every day")
         assertRowExists("Stretch")
         let date = app.buttons["When: Today"].firstMatch
-        XCTAssertTrue(date.waitForExistence(timeout: Self.timeout), "the repeating page is on today")
+        XCTAssertTrue(date.exists(within: Self.timeout), "the repeating page is on today")
         date.tap()
 
         let noDate = app.buttons["No date"].firstMatch
-        XCTAssertTrue(noDate.waitForExistence(timeout: 5), "a repeating page offers No date")
+        XCTAssertTrue(noDate.exists(within: 5), "a repeating page offers No date")
         noDate.tap()
 
         XCTAssertTrue(waitForDisappearance(of: date), "the page has no date")
         let undo = app.buttons["Undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "and the notice offers the repeat back")
+        XCTAssertTrue(undo.exists(within: 5), "and the notice offers the repeat back")
         undo.tap()
 
-        XCTAssertTrue(app.buttons["When: Today"].firstMatch.waitForExistence(timeout: Self.timeout), "Undo gives the date back")
+        XCTAssertTrue(app.buttons["When: Today"].firstMatch.exists(within: Self.timeout), "Undo gives the date back")
     }
 
     // qa: IOS-129
@@ -2257,10 +2255,10 @@ final class TierOneTests: PikosUITestCase {
 
         row(titled: "Water the plants").buttons.matching(NSPredicate(format: "label BEGINSWITH 'When: '")).firstMatch.tap()
         let noDate = app.buttons["No date"].firstMatch
-        XCTAssertTrue(noDate.waitForExistence(timeout: 5))
+        XCTAssertTrue(noDate.exists(within: 5))
         noDate.tap()
 
-        XCTAssertTrue(app.staticTexts["“Water the plants” no longer has a date"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["“Water the plants” no longer has a date"].exists(within: 5))
         XCTAssertNil(scheduledStart(titled: "Water the plants"))
         app.buttons["Undo"].firstMatch.tap()
         wait(until: { self.scheduledStart(titled: "Water the plants") == before })
@@ -2272,16 +2270,16 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Water the plants today")
         assertRowExists("Water the plants")
         app.collectionViews.staticTexts["Water the plants"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
         let before = scheduledStart(titled: "Water the plants")
 
         app.buttons["Page options"].firstMatch.tap()
         let tomorrow = app.buttons["Tomorrow"].firstMatch
-        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5))
+        XCTAssertTrue(tomorrow.exists(within: 5))
         tomorrow.tap()
 
         let undo = app.buttons["Undo"]
-        XCTAssertTrue(undo.firstMatch.waitForExistence(timeout: 5), "the page offers the change back")
+        XCTAssertTrue(undo.firstMatch.exists(within: 5), "the page offers the change back")
         XCTAssertEqual(app.buttons.matching(identifier: "Undo").count, 1, "and only the page does")
         XCTAssertTrue(undo.firstMatch.isHittable, "where it can be tapped")
         XCTAssertNotEqual(scheduledStart(titled: "Water the plants"), before)
@@ -2299,7 +2297,7 @@ final class TierOneTests: PikosUITestCase {
         deleteFromTheInbox(title)
 
         let undo = app.buttons["Undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.exists(within: 5))
         let message = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label != %@", title, title)).firstMatch
         XCTAssertTrue(message.exists)
         XCTAssertGreaterThanOrEqual(undo.frame.minY, message.frame.maxY, "Undo is under the message")
@@ -2313,7 +2311,7 @@ final class TierOneTests: PikosUITestCase {
         let undo = app.buttons["Undo"].firstMatch
 
         deleteFromTheInbox("Alpha errand")
-        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.exists(within: 5))
         XCTAssertFalse(app.buttons["Close"].exists, "a notice that leaves needs no way to close it")
         Thread.sleep(forTimeInterval: pastTheCountdown)
         XCTAssertFalse(undo.exists, "the notice leaves by itself")
@@ -2322,7 +2320,7 @@ final class TierOneTests: PikosUITestCase {
         app.launchEnvironment["PIKOS_NOTICE_WAITS"] = "1"
         app.launch()
         deleteFromTheInbox("Beta errand")
-        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.exists(within: 5))
         Thread.sleep(forTimeInterval: pastTheCountdown)
         XCTAssertTrue(undo.exists, "the notice waits to be used")
 
@@ -2336,7 +2334,7 @@ final class TierOneTests: PikosUITestCase {
         assertRowExists(title)
         row(titled: title).swipeLeft()
         let delete = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        XCTAssertTrue(delete.exists(within: 5))
         delete.tap()
     }
 
@@ -2345,16 +2343,16 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Sort the receipts")
         assertRowExists("Sort the receipts")
         app.collectionViews.staticTexts["Sort the receipts"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
 
         let schedule = app.buttons["Set schedule"].firstMatch
-        XCTAssertTrue(schedule.waitForExistence(timeout: Self.timeout), "a page with no date can be given one")
+        XCTAssertTrue(schedule.exists(within: Self.timeout), "a page with no date can be given one")
         schedule.tap()
         app.buttons["Tomorrow"].firstMatch.tap()
 
         XCTAssertTrue(waitForDisappearance(of: schedule), "the page now has a date")
         let reminders = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reminders:'")).firstMatch
-        XCTAssertTrue(reminders.waitForExistence(timeout: Self.timeout), "and the header shows what a dated page does")
+        XCTAssertTrue(reminders.exists(within: Self.timeout), "and the header shows what a dated page does")
     }
 
     // qa: IOS-87
@@ -2365,7 +2363,7 @@ final class TierOneTests: PikosUITestCase {
         app.collectionViews.staticTexts["Pack the lunch"].firstMatch.tap()
 
         let tags = app.buttons["Add tags"].firstMatch
-        XCTAssertTrue(tags.waitForExistence(timeout: Self.timeout), "the tags button is still there to tap")
+        XCTAssertTrue(tags.exists(within: Self.timeout), "the tags button is still there to tap")
         XCTAssertLessThan(tags.frame.width, tags.frame.height,"and it is the icon alone, with no words beside it")
     }
 
@@ -2377,10 +2375,10 @@ final class TierOneTests: PikosUITestCase {
         assertRowExists("Return the library book")
         row(titled: "Return the library book").swipeLeft()
         let delete = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        XCTAssertTrue(delete.exists(within: 5))
         delete.tap()
 
-        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5), "the delete offers itself back")
+        XCTAssertTrue(app.buttons["Undo"].exists(within: 5), "the delete offers itself back")
         XCTAssertTrue(waitForDisappearance(of: row(titled: "Return the library book")), "and it leaves the Inbox")
     }
 
@@ -2391,17 +2389,17 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Standup every day at 9am")
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
         holdForMenu(title)
         let delete = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(delete.exists(within: Self.timeout))
         tapInMenu(delete)
 
         let thisDate = app.buttons["Delete This Date"].firstMatch
-        XCTAssertTrue(thisDate.waitForExistence(timeout: 5), "a series asks before it goes")
+        XCTAssertTrue(thisDate.exists(within: 5), "a series asks before it goes")
         XCTAssertTrue(app.buttons["Delete All Dates"].exists)
         thisDate.tap()
-        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5), "the one date offers itself back")
+        XCTAssertTrue(app.buttons["Undo"].exists(within: 5), "the one date offers itself back")
         XCTAssertTrue(app.collectionViews.staticTexts["Standup"].firstMatch.exists, "and the series is still there")
     }
 
@@ -2411,20 +2409,20 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Standup every day at 9am")
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
         holdForMenu(title)
         let tomorrow = app.buttons["Tomorrow"].firstMatch
-        XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout), "a repeating page can be sent to a day")
+        XCTAssertTrue(tomorrow.exists(within: Self.timeout), "a repeating page can be sent to a day")
         tapInMenu(tomorrow)
         let thisDate = app.buttons["This Date"].firstMatch
-        XCTAssertTrue(thisDate.waitForExistence(timeout: 5), "a series asks before it moves")
+        XCTAssertTrue(thisDate.exists(within: 5), "a series asks before it moves")
         XCTAssertTrue(app.buttons["All Dates"].exists)
         XCTAssertFalse(
             app.buttons["This and Following"].exists, "the series' first date has nothing before it to keep")
         thisDate.tap()
 
         let moved = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "moved to Tomorrow")).firstMatch
-        XCTAssertTrue(moved.waitForExistence(timeout: 5), "the notice says one date moved")
+        XCTAssertTrue(moved.exists(within: 5), "the notice says one date moved")
         let standups = app.collectionViews.staticTexts.matching(identifier: "Standup")
         let twoRows = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: standups)
         XCTAssertEqual(
@@ -2438,27 +2436,27 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Standup every day at 9am")
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
         for _ in 0..<2 {
             holdForMenu(title)
             let complete = app.buttons["Complete"].firstMatch
-            XCTAssertTrue(complete.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(complete.exists(within: Self.timeout))
             tapInMenu(complete)
             XCTAssertTrue(waitForDisappearance(of: complete))
         }
 
         holdForMenu(title)
         let tomorrow = app.buttons["Tomorrow"].firstMatch
-        XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(tomorrow.exists(within: Self.timeout))
         tapInMenu(tomorrow)
         let following = app.buttons["This and Following"].firstMatch
-        XCTAssertTrue(following.waitForExistence(timeout: 5), "a date after the first can split the series there")
+        XCTAssertTrue(following.exists(within: 5), "a date after the first can split the series there")
         XCTAssertTrue(app.buttons["This Date"].exists)
         XCTAssertTrue(app.buttons["All Dates"].exists)
         following.tap()
 
         XCTAssertTrue(
-            app.staticTexts["“Standup” moved from this date on"].waitForExistence(timeout: 5),
+            app.staticTexts["“Standup” moved from this date on"].exists(within: 5),
             "the notice says the rest of the series moved")
         XCTAssertEqual(
             pageColumn(
@@ -2473,17 +2471,17 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Standup every day at 9am")
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
         holdForMenu(title)
         let tomorrow = app.buttons["Tomorrow"].firstMatch
-        XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(tomorrow.exists(within: Self.timeout))
         tapInMenu(tomorrow)
         let allDates = app.buttons["All Dates"].firstMatch
-        XCTAssertTrue(allDates.waitForExistence(timeout: 5), "a series asks before it moves")
+        XCTAssertTrue(allDates.exists(within: 5), "a series asks before it moves")
         allDates.tap()
 
         XCTAssertTrue(
-            app.staticTexts["Every date of “Standup” moved"].waitForExistence(timeout: 5),
+            app.staticTexts["Every date of “Standup” moved"].exists(within: 5),
             "the notice says the whole series moved")
         XCTAssertEqual(
             app.collectionViews.staticTexts.matching(identifier: "Standup").count, 1,
@@ -2502,26 +2500,26 @@ final class TierOneTests: PikosUITestCase {
         quickAdd("Standup every day at 9am")
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
         holdForMenu(title)
         let when = app.buttons["When"].firstMatch
-        XCTAssertTrue(when.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(when.exists(within: Self.timeout))
         tapInMenu(when)
         app.buttons["Pick a date…"].firstMatch.tap()
         let nextWeek = app.buttons["Next week"].firstMatch
-        XCTAssertTrue(nextWeek.waitForExistence(timeout: 5))
+        XCTAssertTrue(nextWeek.exists(within: 5))
         nextWeek.tap()
 
         let thisDate = app.buttons["This Date"].firstMatch
-        XCTAssertTrue(thisDate.waitForExistence(timeout: 5), "the question follows the sheet rather than being lost with it")
+        XCTAssertTrue(thisDate.exists(within: 5), "the question follows the sheet rather than being lost with it")
         thisDate.tap()
         let moved = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "This date of “Standup” moved")).firstMatch
-        XCTAssertTrue(moved.waitForExistence(timeout: 5), "and the one date moves")
+        XCTAssertTrue(moved.exists(within: 5), "and the one date moves")
     }
 
     func testTheDaySitsUnderEveryListButTheTwoThatAreTheSchedule() {
         showView("Inbox")
-        XCTAssertTrue(app.buttons["Day peek"].waitForExistence(timeout: Self.timeout), "under the Inbox")
+        XCTAssertTrue(app.buttons["Day peek"].exists(within: Self.timeout), "under the Inbox")
         showView("Upcoming")
         XCTAssertTrue(waitForDisappearance(of: app.buttons["Day peek"]), "and not under Upcoming")
     }
@@ -2532,7 +2530,7 @@ final class TierOneTests: PikosUITestCase {
         tickTheWelcomePageOffToday()
         quickAdd("Plan the offsite today")
         let title = app.staticTexts["Plan the offsite"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.exists(within: Self.timeout))
 
         let window = app.windows.firstMatch.frame
         TouchPath(stops: [
@@ -2551,8 +2549,16 @@ final class TierOneTests: PikosUITestCase {
     private func openRepeat(_ title: String) {
         holdForMenu(app.collectionViews.staticTexts[title].firstMatch)
         let repeatItem = app.buttons["Repeat…"].firstMatch
-        XCTAssertTrue(repeatItem.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(repeatItem.exists(within: Self.timeout))
         tapInMenu(repeatItem)
+    }
+
+    /// Scroll the repeat sheet until it shows `element`. The page list is behind it, so the sheet's own
+    /// list is found by a row it has.
+    private func scrollRepeatSheet(to element: XCUIElement) {
+        let sheet = app.collectionViews.containing(.button, identifier: "Every day").firstMatch
+        XCTAssertTrue(sheet.exists(within: Self.timeout), "the repeat sheet opens")
+        for _ in 0..<6 where !element.exists { sheet.swipeUp() }
     }
 
     /// Hold the app's icon on the home screen and tap one of the items it offers.
@@ -2560,14 +2566,14 @@ final class TierOneTests: PikosUITestCase {
         XCUIDevice.shared.press(.home)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let icon = springboard.icons["Pikos Dev"].firstMatch
-        XCTAssertTrue(icon.waitForExistence(timeout: Self.timeout), "the app is on the home screen")
+        XCTAssertTrue(icon.exists(within: Self.timeout), "the app is on the home screen")
         if !icon.isHittable { springboard.swipeLeft() }
         holdForMenu(icon)
 
         XCTAssertTrue(tapInMenu(springboard.buttons[name].firstMatch), "the icon offers \(name)")
     }
 
-    /// `waitForExistence` has no opposite, and polling `.exists` in a loop races the query.
+    /// `exists(within:)` has no opposite, and polling `.exists` in a loop races the query.
     private func waitForDisappearance(of element: XCUIElement) -> Bool {
         let gone = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"), object: element)

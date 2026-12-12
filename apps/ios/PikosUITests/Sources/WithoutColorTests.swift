@@ -20,13 +20,13 @@ final class WithoutColorTests: PikosUITestCase {
         let late = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'When: Overdue'")).firstMatch
 
         endInBackgroundAndRelaunch()
-        XCTAssertTrue(late.waitForExistence(timeout: Self.timeout), "the page is overdue")
+        XCTAssertTrue(late.exists(within: Self.timeout), "the page is overdue")
         let dateWidth = late.frame.width
         XCTAssertEqual(urgent.frame.minX, plain.frame.minX, accuracy: 1, "no mark with the setting off")
 
         app.launchEnvironment["PIKOS_WITHOUT_COLOR"] = "1"
         endInBackgroundAndRelaunch()
-        XCTAssertTrue(late.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(late.exists(within: Self.timeout))
         XCTAssertGreaterThan(urgent.frame.minX, plain.frame.minX + 5, "the urgent title has its mark")
         XCTAssertGreaterThan(late.frame.width, dateWidth + 5, "and the late date its glyph")
     }
@@ -40,7 +40,7 @@ final class WithoutColorTests: PikosUITestCase {
 
         // The small size, whose titles aren't links: a link's frame takes in the mark.
         let widget = app.otherElements["systemSmall widget"].firstMatch
-        XCTAssertTrue(widget.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(widget.exists(within: Self.timeout))
         let urgent = widget.staticTexts["File Q1 estimated tax payment"].firstMatch
         let plain = widget.staticTexts["Water the plants"].firstMatch
         XCTAssertGreaterThan(urgent.frame.minX, plain.frame.minX + 5)

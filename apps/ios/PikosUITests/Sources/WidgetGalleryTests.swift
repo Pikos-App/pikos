@@ -7,7 +7,7 @@ final class WidgetGalleryTests: PikosUITestCase {
         openGallery("list")
 
         let urgent = app.otherElements["systemSmall widget"].firstMatch.buttons["Mark as done"].firstMatch
-        XCTAssertTrue(urgent.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(urgent.exists(within: Self.timeout))
 
         let color = try averageColor(of: urgent)
         XCTAssertGreaterThan(color.blue, color.red, "the checkbox is \(color)")
@@ -18,7 +18,7 @@ final class WidgetGalleryTests: PikosUITestCase {
         openGallery("placeholder")
 
         let widgets = app.otherElements.matching(NSPredicate(format: "identifier ENDSWITH ' widget'"))
-        XCTAssertTrue(widgets.firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(widgets.firstMatch.exists(within: Self.timeout))
         XCTAssertEqual(widgets.count, 4)
 
         for widget in widgets.allElementsBoundByIndex {

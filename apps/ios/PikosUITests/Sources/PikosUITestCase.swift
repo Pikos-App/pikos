@@ -81,9 +81,9 @@ class PikosUITestCase: XCTestCase {
         // The field is `TextField(axis: .vertical)`, which UIKit backs with a
         // text view on some versions and a text field on others. Asking for
         // both costs one query and survives the difference.
-        let input = field.waitForExistence(timeout: 2) ? field : plain
+        let input = field.exists(within: 2) ? field : plain
         XCTAssertTrue(
-            input.waitForExistence(timeout: Self.timeout), "quick add's field should be there")
+            input.exists(within: Self.timeout), "quick add's field should be there")
         input.tap()
         input.typeText(line)
         // The first typing of a fresh simulator session can drop keystrokes, which titled the
@@ -105,7 +105,7 @@ class PikosUITestCase: XCTestCase {
 
     func assertRowExists(_ title: String, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(
-            app.staticTexts[title].waitForExistence(timeout: Self.timeout),
+            app.staticTexts[title].exists(within: Self.timeout),
             message.isEmpty ? "expected a row for \(title)" : message,
             file: file, line: line)
     }
@@ -114,17 +114,17 @@ class PikosUITestCase: XCTestCase {
     /// a time to remind at, and covers the screen until answered.
     func allowNotificationsIfAsked() {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        if allow.exists(within: 3) { allow.tap() }
     }
 
     /// Switch the page list to one of its views, through the title's switcher.
     func showView(_ name: String) {
         let switcher = app.buttons["Switch view"].firstMatch
-        XCTAssertTrue(switcher.waitForExistence(timeout: Self.timeout), "the shell is on screen")
+        XCTAssertTrue(switcher.exists(within: Self.timeout), "the shell is on screen")
         switcher.tap()
         // A row's label carries its count after the name: "Inbox, 2".
         let row = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name), ")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "the switcher lists \(name)")
+        XCTAssertTrue(row.exists(within: Self.timeout), "the switcher lists \(name)")
         row.tap()
     }
 
@@ -221,7 +221,7 @@ class PikosUITestCase: XCTestCase {
     /// Late in the evening it is already on tomorrow.
     func tickTheWelcomePageOffToday() {
         let welcome = app.staticTexts["Welcome to Pikos"].firstMatch
-        guard welcome.waitForExistence(timeout: Self.timeout) else { return }
+        guard welcome.exists(within: Self.timeout) else { return }
 
         row(titled: "Welcome to Pikos").buttons["Mark as done"].firstMatch.tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: welcome)
@@ -246,7 +246,7 @@ class PikosUITestCase: XCTestCase {
             XCTFail("\(element) isn't on screen to be held", file: file, line: line)
             return
         }
-        let frame = element.frame
+        let frame = element.settledFrame()
         TouchPath(stops: [.init(point: CGPoint(x: frame.midX, y: frame.midY), hold: duration)]).perform()
     }
 
@@ -254,16 +254,25 @@ class PikosUITestCase: XCTestCase {
     /// appeared.
     @discardableResult
     func tapInMenu(_ item: XCUIElement, timeout: TimeInterval = PikosUITestCase.timeout) -> Bool {
-        guard item.waitForExistence(timeout: timeout) else { return false }
-        let frame = item.frame
+        guard item.exists(within: timeout) else { return false }
+        let frame = item.settledFrame()
         TouchPath(stops: [.init(point: CGPoint(x: frame.midX, y: frame.midY), hold: 0.05)]).perform()
         return true
+    }
+
+    /// Tap into the page's body to write there. The web view is on screen before its document has
+    /// loaded, and a tap that lands before then starts no editing.
+    func tapIntoBody(file: StaticString = #filePath, line: UInt = #line) {
+        let body = app.webViews.firstMatch
+        XCTAssertTrue(
+            body.textViews.firstMatch.exists(within: Self.timeout), "the editor has loaded", file: file, line: line)
+        body.tap()
     }
 
     /// The field or text view a vertical-axis `TextField` became, by its label.
     func textInput(_ label: String) -> XCUIElement {
         let view = app.textViews[label].firstMatch
-        return view.waitForExistence(timeout: 2) ? view : app.textFields[label].firstMatch
+        return view.exists(within: 2) ? view : app.textFields[label].firstMatch
     }
 
     /// An element's pixels averaged into one colour, each channel 0 to 255.
@@ -278,5 +287,31 @@ class PikosUITestCase: XCTestCase {
         context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
 
         return (Int(pixel[0]), Int(pixel[1]), Int(pixel[2]))
+    }
+}
+
+extension XCUIElement {
+    /// Whether the element is on screen now, or comes within `timeout`.
+    ///
+    /// XCTest's `waitForExistence` first looks a second after it's called, even at an element already
+    /// there. `scripts/source-audit.sh` refuses a call to it anywhere else in these tests.
+    func exists(within timeout: TimeInterval) -> Bool {
+        exists || waitForExistence(timeout: timeout)
+    }
+
+    /// The element's frame once it has stopped moving, for a touch aimed at a point: an element
+    /// exists from the first frame of the animation that brings it in.
+    func settledFrame() -> CGRect {
+        let deadline = Date().addingTimeInterval(5)
+        var last = frame
+        while Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.1)
+            let current = frame
+            if current == last { break }
+
+            last = current
+        }
+
+        return last
     }
 }
