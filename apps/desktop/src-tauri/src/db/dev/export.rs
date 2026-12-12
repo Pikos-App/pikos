@@ -4,8 +4,7 @@
 //! lives in `pikos_db::export`, shared with the phone. This file holds only a path under
 //! `~/Downloads` and a timestamped name.
 
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use sqlx::{Column, Row};
 use tauri::Manager;
@@ -13,7 +12,7 @@ use tauri::Manager;
 use crate::db::DbState;
 use crate::error::{AppError, AppResult};
 use pikos_db::export::collect_asset_paths;
-pub(crate) use pikos_db::export::write_markdown_export;
+pub(crate) use pikos_db::export::{write_markdown_export, write_page_markdown};
 
 /// Build the full export object: every table as an array of dynamic-column
 /// objects, plus the asset paths its pages reference. Includes folders, pages
@@ -184,67 +183,6 @@ pub async fn export_page_markdown<R: tauri::Runtime>(
     let dest = dest.to_string_lossy().to_string();
     log::info!("export_page_markdown dest={}", dest.replacen(&home, "~", 1));
     Ok(dest)
-}
-
-/// One page written into `dir`.
-///
-/// A page with no images is a lone `<title>.md`, the file a chat app takes. One
-/// with images needs them beside it, so it becomes a `<title>/` directory holding
-/// the `.md` and an `assets/` folder, the workspace export's layout. Neither
-/// replaces an earlier export of the same page: the name takes the first free
-/// numeral, as Finder does.
-pub(crate) async fn write_page_markdown(
-    pool: &sqlx::SqlitePool,
-    page_id: &str,
-    dir: &Path,
-    assets_dir: &Path,
-) -> AppResult<PathBuf> {
-    let page = pikos_db::export::plan_markdown_page(pool, page_id)
-        .await?
-        .ok_or_else(|| AppError::NotFound(format!("page {page_id}")))?;
-    let stem = page.path.trim_end_matches(".md");
-
-    let has_images = page
-        .assets
-        .iter()
-        .any(|stored| pikos_db::assets::resolve_asset_path(assets_dir, stored).exists());
-    let (base_dir, file) = if has_images {
-        let base_dir = unused_path(dir, stem, "");
-        (base_dir.clone(), base_dir.join(&page.path))
-    } else {
-        (dir.to_path_buf(), unused_path(dir, stem, ".md"))
-    };
-
-    // Both paths carry the page's title, so the errors name the folder they sit in and the id.
-    std::fs::create_dir_all(&base_dir).map_err(|e| {
-        AppError::io_at(
-            &format!("creating the folder for page {page_id} in"),
-            dir,
-            e,
-        )
-    })?;
-    let mut copied = HashMap::new();
-    pikos_db::export::copy_page_assets(&page, assets_dir, &base_dir, &mut copied)?;
-    std::fs::write(
-        &file,
-        pikos_db::export::render_markdown_page(&page, &copied),
-    )
-    .map_err(|e| AppError::io_at(&format!("writing page {page_id} into"), dir, e))?;
-
-    Ok(file)
-}
-
-/// `dir/<stem><ext>`, or `dir/<stem> 2<ext>` and up when that is taken.
-fn unused_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
-    let first = dir.join(format!("{stem}{ext}"));
-    if !first.exists() {
-        return first;
-    }
-
-    (2..)
-        .map(|n| dir.join(format!("{stem} {n}{ext}")))
-        .find(|candidate| !candidate.exists())
-        .expect("an unbounded range always finds a free name")
 }
 
 /// Export all pages as a CSV file to ~/Downloads/.
