@@ -316,6 +316,9 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(waitForDisappearance(of: receipt), "and the page leaves the trash")
         XCTAssertNil(pageId(titled: "Old receipt"), "gone from the workspace, not only the list")
 
+        let trashBar = app.navigationBars["Trash"]
+        XCTAssertTrue(trashBar.buttons["Done"].exists)
+        XCTAssertFalse(trashBar.buttons["Empty trash"].exists, "the top corners only leave")
         app.buttons["Empty trash"].firstMatch.tap()
         let empty = app.sheets.buttons["Empty trash"].firstMatch
         XCTAssertTrue(empty.waitForExistence(timeout: 5), "emptying asks first")

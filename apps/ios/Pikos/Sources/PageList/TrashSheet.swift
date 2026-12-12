@@ -46,13 +46,14 @@ struct TrashSheet: View {
             .pikosFormStyle()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Empty trash", role: .destructive) { isAskingToEmpty = true }
-                        .disabled(!hasDestroyablePages)
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                         .keyboardShortcut(.cancelAction)
+                }
+                if hasDestroyablePages {
+                    ToolbarItem(placement: .bottomBar) {
+                        Button("Empty trash", role: .destructive) { isAskingToEmpty = true }
+                    }
                 }
             }
             .confirmationDialog(
