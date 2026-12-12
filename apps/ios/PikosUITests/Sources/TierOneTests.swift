@@ -240,10 +240,6 @@ final class TierOneTests: PikosUITestCase {
         pageColumn("(SELECT name FROM folders f WHERE f.id = pages.folder_id)", titled: title)
     }
 
-    private func wait(until isTrue: @escaping () -> Bool) {
-        wait(for: [expectation(for: NSPredicate { _, _ in isTrue() }, evaluatedWith: nil)], timeout: 5)
-    }
-
     private func select(_ titles: [String]) {
         app.buttons["Select"].firstMatch.tap()
         for title in titles {

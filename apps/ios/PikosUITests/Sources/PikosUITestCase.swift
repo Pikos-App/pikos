@@ -169,6 +169,17 @@ class PikosUITestCase: XCTestCase {
         return String(cString: text)
     }
 
+    /// The haptics the app has played in this test, in order.
+    func playedFeedback() -> [String] {
+        let file = workspaceDirectory.appendingPathComponent("feedback.txt")
+        let lines = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        return lines.split(separator: "\n").map(String.init)
+    }
+
+    func wait(until isTrue: @escaping () -> Bool) {
+        wait(for: [expectation(for: NSPredicate { _, _ in isTrue() }, evaluatedWith: nil)], timeout: 5)
+    }
+
     /// Leave an item where the share extension leaves one, in the form it writes.
     func leaveSharedItem(_ json: String) throws {
         let folder = workspaceDirectory.appendingPathComponent("shared", isDirectory: true)

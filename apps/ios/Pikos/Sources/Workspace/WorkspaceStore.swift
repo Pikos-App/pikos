@@ -171,6 +171,10 @@ public final class WorkspaceStore {
         set { failure = newValue.map { FailureNotice(title: String(localized: "Something went wrong"), message: $0) } }
     }
 
+    /// Counts the changes worth feeling once their write has landed. The root plays one success for
+    /// each, so a surface that starts one of these writes plays nothing of its own.
+    public private(set) var landings = 0
+
     private static let log = Logger(subsystem: "app.pikos", category: "workspace")
 
     /// Shows what failed and why, and logs the same naming the page or folder `id` and the error's
@@ -1754,6 +1758,7 @@ public final class WorkspaceStore {
 
         do {
             try await workspace.setPageStatus(pageId: pageId, done: done)
+            if done { landings += 1 }
             if done && !isRecurring {
                 pendingTicks.insert(pageId)
                 holdThenRefresh()
@@ -1793,6 +1798,7 @@ public final class WorkspaceStore {
     public func completePages(_ pages: [PageSummary]) async {
         guard let workspace else { return }
         var finished: [FinishedPage] = []
+        var anyFailed = false
         for page in pages where page.status != "done" {
             do {
                 // Read fresh, since it's the date the workspace is about to complete.
@@ -1800,11 +1806,14 @@ public final class WorkspaceStore {
                 try await workspace.setPageStatus(pageId: page.id, done: true)
                 finished.append(FinishedPage(pageId: page.id, occurrenceDate: date.map { String($0.prefix(10)) }))
             } catch {
+                anyFailed = true
                 fail("complete a page", error, id: page.id)
             }
         }
         await refresh()
         guard !finished.isEmpty else { return }
+
+        if !anyFailed { landings += 1 }
 
         notice = Notice(
             finished.count == 1
@@ -2107,6 +2116,7 @@ public final class WorkspaceStore {
                 pageId: entry.pageId, occurrence: occurrence(of: entry))
             let more = try await workspace.completeOccurrencesToToday(
                 pageId: entry.pageId, maxSteps: UInt32(backlog.count))
+            landings += 1
             await refresh()
             return Int(more) + 1
         } catch {
