@@ -8,7 +8,11 @@ import Foundation
 ///
 /// `container` is the folder the workspace is in, and is passed in only by tests.
 public struct KeptFile<Value: Codable & Sendable>: Sendable {
-    let name: String
+    private let name: String
+
+    public init(name: String) {
+        self.name = name
+    }
 
     public func save(_ value: Value, in container: URL? = nil) throws {
         try JSONEncoder().encode(value).write(to: url(in: container), options: .atomic)

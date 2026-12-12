@@ -48,7 +48,9 @@ final class Route {
     /// How long the page runs from that time, when the slot was dragged out rather than pressed.
     var quickAddPrefillMinutes: Int?
 
-    struct QuickAddDraft {
+    struct QuickAddDraft: Codable, Equatable {
+        static let file = KeptFile<QuickAddDraft>(name: "quick-add-draft.json")
+
         var line = ""
         var subtitle = ""
         /// The editor's Tiptap JSON, nil until something is written in it.
@@ -88,7 +90,8 @@ final class Route {
 
     var quickAddContext = QuickAddContext()
 
-    /// A new page swiped away before it was added, offered again when quick add next opens empty.
+    /// A new page swiped away before it was added, or being written when iOS ended the app, offered
+    /// again when quick add next opens empty.
     var quickAddDraft = QuickAddDraft()
 
     /// Quick add from the bar or the New Page key, landing where the reader is looking: in the pane

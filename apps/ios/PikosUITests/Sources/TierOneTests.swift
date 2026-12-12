@@ -475,6 +475,39 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend", "under its subtitle")
     }
 
+    // qa: IOS-117
+    func testAHalfTypedQuickAddIsOfferedAgainAfterTheSystemEndsTheApp() {
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.waitForExistence(timeout: Self.timeout))
+        input.tap()
+        input.typeText("Trip notes today")
+        let subtitle = textInput("Subtitle")
+        subtitle.tap()
+        subtitle.typeText("For the weekend")
+        let body = app.webViews.firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: Self.timeout))
+        body.tap()
+        app.typeText("Pack the charger")
+
+        endInBackgroundAndRelaunch()
+
+        app.buttons["New page"].firstMatch.tap()
+        XCTAssertTrue(textInput("What needs doing?").waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(textInput("What needs doing?").value as? String, "Trip notes today")
+        XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend")
+        XCTAssertTrue(
+            app.webViews.firstMatch.staticTexts["Pack the charger"].waitForExistence(timeout: Self.timeout),
+            "the body typed up to leaving is there too")
+        app.buttons["Cancel"].firstMatch.tap()
+
+        endInBackgroundAndRelaunch()
+
+        app.buttons["New page"].firstMatch.tap()
+        XCTAssertTrue(textInput("Subtitle").waitForExistence(timeout: Self.timeout))
+        XCTAssertNotEqual(textInput("Subtitle").value as? String, "For the weekend", "a cancelled page isn't offered")
+    }
+
     // qa: IOS-19
     /// A workspace a test build made under a migration number that now means something else.
     func testAWorkspaceFromAnotherBuildIsSetAsideAndANewOneWorks() {

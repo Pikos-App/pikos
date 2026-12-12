@@ -373,6 +373,7 @@ struct RootView: View {
             route.menuCommand = nil
             perform(command, in: layout)
         }
+        .onAppear { restoreDraft() }
         // `initial` because a push or a background refresh can have opened the workspace before there
         // was a screen.
         .onChange(of: store.isLoading, initial: true) { _, loading in
@@ -422,6 +423,14 @@ struct RootView: View {
         guard let page = await store.createPage(NewPage(title: "", folderId: defaultFolder?.id)) else { return }
 
         route.openBlank(page: page.id)
+    }
+
+    private func restoreDraft() {
+        do {
+            if let draft = try Route.QuickAddDraft.file.read() { route.quickAddDraft = draft }
+        } catch {
+            Self.log.error("couldn't read the quick add draft: \(FailureText.kind(error), privacy: .public)")
+        }
     }
 
     private func keepPlace() {

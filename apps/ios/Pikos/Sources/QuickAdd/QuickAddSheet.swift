@@ -31,6 +31,7 @@ struct QuickAddSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Added or cancelled. A sheet swiped away without either keeps what was written as a draft for
     /// the next open, so a sentence is never lost to a stray swipe.
@@ -248,10 +249,35 @@ struct QuickAddSheet: View {
             if !line.isEmpty { reparse() }
         }
         .task { knownTags = await store.allTags() }
+        .onChange(of: scenePhase) { previous, _ in
+            let isLeaving = previous == .active
+            guard isLeaving else { return }
+
+            keepDraft()
+            // The editor reports its last words a moment late, so they are asked for and kept too.
+            Task {
+                await controller.flush()
+                keepDraft()
+            }
+        }
         .onDisappear {
-            route.quickAddDraft =
-                isFinished
-                ? .init() : .init(line: line, subtitle: subtitle, document: document)
+            route.quickAddDraft = draft
+            keepDraft()
+        }
+    }
+
+    private var draft: Route.QuickAddDraft {
+        isFinished ? .init() : .init(line: line, subtitle: subtitle, document: document)
+    }
+
+    /// Leaves the router's copy alone: the open sheet is built from it, and a new one would reload
+    /// the editor under the reader.
+    private func keepDraft() {
+        do {
+            let isBlank = draft == .init()
+            if isBlank { try Route.QuickAddDraft.file.clear() } else { try Route.QuickAddDraft.file.save(draft) }
+        } catch {
+            Self.log.error("couldn't keep the draft for next time: \(FailureText.kind(error), privacy: .public)")
         }
     }
 
