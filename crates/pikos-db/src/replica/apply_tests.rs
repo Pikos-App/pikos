@@ -925,6 +925,35 @@ async fn two_devices_that_each_synced_alone_settle_in_one_zone_with_both_pages()
     );
 }
 
+#[tokio::test]
+async fn a_device_turning_sync_on_joins_the_accounts_zone_even_when_its_own_id_sorts_lower() {
+    let mac = device().await;
+    let phone = device().await;
+    create_page_impl(&phone, new_page("Made on the phone"))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE replica_meta SET workspace_id = '0' WHERE id = 1")
+        .execute(&phone)
+        .await
+        .unwrap();
+    let mac_workspace = meta(&mac).await.unwrap().workspace_id;
+    let mac_zone = pikos_replica::zone::zone_name(&mac_workspace);
+
+    let joined = crate::replica::join(&phone, std::slice::from_ref(&mac_zone))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        joined, mac_zone,
+        "the phone never made a zone, so there is none of its own to win"
+    );
+    assert_eq!(meta(&phone).await.unwrap().workspace_id, mac_workspace);
+    assert!(
+        !pending(&phone, 10).await.unwrap().is_empty(),
+        "its page is queued to send into the account's zone"
+    );
+}
+
 // qa: CLOUD-81:2, CLOUD-82:2
 #[tokio::test]
 async fn a_restore_made_offline_before_another_device_empties_the_trash_wins() {

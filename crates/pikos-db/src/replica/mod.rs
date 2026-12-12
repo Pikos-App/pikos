@@ -499,11 +499,13 @@ async fn catch_up_after_absence(pool: &SqlitePool) -> AppResult<()> {
 
 /// Settles which of the account's zones this workspace syncs in, given every zone the account
 /// holds, and returns it. When another device's zone wins, this workspace moves into it as
-/// [`plan_join`] says; the transport then deletes the zone this one made, if it made one.
+/// [`plan_join`] says; the transport then deletes the zone this one made, if it made one. This
+/// workspace's own zone competes only when the account holds it: one never made can't outrank a
+/// zone other devices already sync in, and is the answer only when the account holds none.
 pub async fn join(pool: &SqlitePool, zones: &[String]) -> AppResult<String> {
     catch_up_after_absence(pool).await?;
     let own = pikos_replica::zone::zone_name(&meta(pool).await?.workspace_id);
-    let listed = zones.iter().map(String::as_str).chain([own.as_str()]);
+    let listed = zones.iter().map(String::as_str);
     let winner = pikos_replica::zone::winner(listed)
         .unwrap_or(&own)
         .to_owned();
