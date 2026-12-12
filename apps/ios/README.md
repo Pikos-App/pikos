@@ -6,11 +6,12 @@
 | `PikosEditorBridge` | The WKWebView host for the shared Tiptap editor, and the generated wire protocol.             |
 | `Pikos`             | The app. SwiftUI, generated Xcode project.                                                    |
 | `PikosWidgets`      | The widgets and Control Center buttons, one row and one workspace opener shared.              |
+| `PikosShare`        | Save to Pikos, the share extension: one file per share, which the app files into the Inbox.   |
 | `PikosUITests`      | XCUITest flows and the screen tour.                                                           |
 
 `PikosCore` has two targets: `PikosCore` (generated bindings, overwritten by
-`scripts/gen-swift-bindings.sh`) and `PikosSupport` (hand-written, shared by the app and the
-widgets).
+`scripts/gen-swift-bindings.sh`) and `PikosSupport` (hand-written, shared by the app, the
+widgets and the share extension).
 
 ## First run
 

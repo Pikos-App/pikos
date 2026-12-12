@@ -161,6 +161,13 @@ class PikosUITestCase: XCTestCase {
         return String(cString: text)
     }
 
+    /// Leave an item where the share extension leaves one, in the form it writes.
+    func leaveSharedItem(_ json: String) throws {
+        let folder = workspaceDirectory.appendingPathComponent("shared", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(json.utf8).write(to: folder.appendingPathComponent("\(UUID().uuidString).json"))
+    }
+
     /// Run one statement against the test's workspace file while the app is not running.
     func alterWorkspace(_ sql: String) {
         var db: OpaquePointer?

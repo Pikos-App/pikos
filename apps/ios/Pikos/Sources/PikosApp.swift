@@ -315,6 +315,7 @@ struct RootView: View {
                 // version, which re-plans the reminders.
                 Task {
                     await store.refresh()
+                    await store.fileSharedItems()
                     let before = calendars.lastAutomaticSyncAt
                     await calendars.syncIfStale()
                     if calendars.lastAutomaticSyncAt != before {

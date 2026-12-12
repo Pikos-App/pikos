@@ -81,6 +81,7 @@ targets:
       - package: PikosEditorBridge
       - package: PikosSync
       - target: PikosWidgets
+      - target: PikosShare
     settings:
       configs:
         Debug:
@@ -283,6 +284,51 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  # Save to Pikos, in every share sheet. It writes one file through PikosSupport's SharedInbox and
+  # never opens the workspace, which has one writer, the app.
+  PikosShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../PikosShare/Sources
+      - path: ../PikosShare/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    dependencies:
+      - package: PikosCore
+        product: PikosSupport
+    settings:
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: app.pikos.ios.dev.share
+          CODE_SIGN_ENTITLEMENTS: ../PikosShare/PikosShareDebug.entitlements
+          PIKOS_APP_GROUP: group.app.pikos.dev
+          PIKOS_DISPLAY_NAME: Pikos Dev
+        Staging:
+          PRODUCT_BUNDLE_IDENTIFIER: app.pikos.ios.staging.share
+          CODE_SIGN_ENTITLEMENTS: ../PikosShare/PikosShareStaging.entitlements
+          PIKOS_APP_GROUP: group.app.pikos.staging
+          PIKOS_DISPLAY_NAME: Pikos Staging
+      base:
+        PIKOS_APP_GROUP: group.app.pikos
+        PIKOS_DISPLAY_NAME: Pikos
+        PRODUCT_BUNDLE_IDENTIFIER: app.pikos.ios.share
+        CODE_SIGN_ENTITLEMENTS: ../PikosShare/PikosShare.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: ../PikosShare/Info.plist
+      properties:
+        PikosAppGroup: $(PIKOS_APP_GROUP)
+        CFBundleDisplayName: $(PIKOS_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
 
   # The tier-1 flows, driven through the real app.
   #

@@ -67,12 +67,13 @@ apps/ios/**/.build/
 apps/ios/**/*.xcframework
 apps/apple/**/.build/
 
-# The Xcode project and the two Info.plists, written by `xcodegen generate`
+# The Xcode project and the Info.plists, written by `xcodegen generate`
 # from apps/ios/Pikos/project.yml — which says why the project is generated
 # rather than committed.
 apps/ios/Pikos/Pikos.xcodeproj/
 apps/ios/Pikos/Info.plist
 apps/ios/PikosWidgets/Info.plist
+apps/ios/PikosShare/Info.plist
 
 # Xcode's per-package state, and the PDF script's bytecode cache.
 apps/ios/**/.swiftpm/

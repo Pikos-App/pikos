@@ -332,6 +332,7 @@ public final class WorkspaceStore {
                 #endif
             }
             await refresh()
+            await fileSharedItems()
         } catch {
             isLoading = false
             openFailure = FailureText.message(error)
@@ -969,6 +970,38 @@ public final class WorkspaceStore {
         }
     }
 
+    /// Make an Inbox page of each item the share extension left, and say so. An item's file goes only
+    /// once its page is written, so a failure leaves it for the next open.
+    public func fileSharedItems() async {
+        guard let workspace, !isFilingSharedItems else { return }
+
+        isFilingSharedItems = true
+        defer { isFilingSharedItems = false }
+
+        var filed: [Page] = []
+        do {
+            for file in try SharedInbox.waiting() {
+                do {
+                    let item = try SharedInbox.read(file)
+                    let page = NewPage(title: item.title, content: item.document)
+                    filed.append(try await workspace.createPage(page: page))
+                    try SharedInbox.remove(file)
+                } catch {
+                    fail("add something you shared to Pikos", error, id: file.lastPathComponent)
+                }
+            }
+        } catch {
+            fail("read what you shared to Pikos", error)
+        }
+        guard !filed.isEmpty else { return }
+
+        await refresh()
+        noticeIfOutOfView(filed)
+    }
+
+    /// Opening and coming to the front can both ask at once, which would file an item twice.
+    private var isFilingSharedItems = false
+
     /// Add a reminder to a page, as minutes before its start. No refresh: a reminder changes
     /// nothing a list shows. Used by the path that builds a page by hand from a parsed line; quick
     /// add proper writes its reminders in the workspace.
@@ -1090,6 +1123,7 @@ public final class WorkspaceStore {
         guard let workspace else { return }
         do {
             try await workspace.deleteAllData()
+            try SharedInbox.clear()
             // Back to the view that always has something to show, since the one
             // that was open may have been a folder that no longer exists.
             scope = .today
