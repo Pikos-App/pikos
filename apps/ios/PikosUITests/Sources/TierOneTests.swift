@@ -1656,14 +1656,8 @@ final class TierOneTests: PikosUITestCase {
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ]
         app.launch()
-        showView("Inbox")
         let title = "Return the library book and the two films"
-        quickAdd(title)
-        assertRowExists(title)
-        row(titled: title).swipeLeft()
-        let delete = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5))
-        delete.tap()
+        deleteFromTheInbox(title)
 
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
@@ -1672,6 +1666,39 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertGreaterThanOrEqual(undo.frame.minY, message.frame.maxY, "Undo is under the message")
         XCTAssertGreaterThan(message.frame.height, undo.frame.height * 3, "which runs past two lines")
         XCTAssertTrue(undo.isHittable)
+    }
+
+    // qa: IOS-127
+    func testTheNoticeLeavesByItselfUnlessAScreenReaderOrSwitchNeedsItToWait() {
+        let pastTheCountdown: TimeInterval = 12
+        let undo = app.buttons["Undo"].firstMatch
+
+        deleteFromTheInbox("Alpha errand")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Close"].exists, "a notice that leaves needs no way to close it")
+        Thread.sleep(forTimeInterval: pastTheCountdown)
+        XCTAssertFalse(undo.exists, "the notice leaves by itself")
+
+        app.terminate()
+        app.launchEnvironment["PIKOS_NOTICE_WAITS"] = "1"
+        app.launch()
+        deleteFromTheInbox("Beta errand")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: pastTheCountdown)
+        XCTAssertTrue(undo.exists, "the notice waits to be used")
+
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(waitForDisappearance(of: undo), "or closed")
+    }
+
+    private func deleteFromTheInbox(_ title: String) {
+        showView("Inbox")
+        quickAdd(title)
+        assertRowExists(title)
+        row(titled: title).swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
     }
 
     func testAnUndatedPagesHeaderOffersADate() {

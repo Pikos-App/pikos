@@ -7,6 +7,7 @@ struct NoticeBar: View {
     let onDismiss: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.noticeWaits) private var waits
 
     var body: some View {
         let stacksUndo = typeSize.isAccessibilitySize
@@ -31,12 +32,30 @@ struct NoticeBar: View {
                 .foregroundStyle(.textAction)
                 .buttonStyle(.borderless)
             }
+            if waits {
+                Button("Close", action: onDismiss)
+                    .font(.system(.subheadline, weight: .semibold))
+                    .foregroundStyle(.textSecondary)
+                    .buttonStyle(.borderless)
+            }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 13)
         .floatingSurface(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .transition(.opacity)
         .accessibilityElement(children: .contain)
+    }
+}
+
+private extension EnvironmentValues {
+    /// A notice stays until it's used or closed: reaching Undo by swiping or scanning can take longer
+    /// than the countdown. A debug build takes `PIKOS_NOTICE_WAITS`, since no test can turn either on.
+    var noticeWaits: Bool {
+        #if DEBUG
+            if ProcessInfo.processInfo.environment["PIKOS_NOTICE_WAITS"] == "1" { return true }
+        #endif
+
+        return accessibilityVoiceOverEnabled || accessibilitySwitchControlEnabled
     }
 }
 
@@ -95,11 +114,17 @@ private struct BottomChrome<Floating: View>: ViewModifier {
 private struct NoticeLifetime: ViewModifier {
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.noticeWaits) private var waits
+
+    private struct Countdown: Equatable {
+        let notice: WorkspaceStore.Notice?
+        let waits: Bool
+    }
 
     func body(content: Content) -> some View {
         content
-            .task(id: store.notice) {
-                guard let notice = store.notice else { return }
+            .task(id: Countdown(notice: store.notice, waits: waits)) {
+                guard let notice = store.notice, !waits else { return }
 
                 try? await Task.sleep(for: .seconds(8))
                 guard !Task.isCancelled else { return }
