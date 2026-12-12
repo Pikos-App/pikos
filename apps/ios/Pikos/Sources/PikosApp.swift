@@ -218,8 +218,12 @@ struct RootView: View {
                 ContentUnavailableView {
                     Label("Pikos couldn't open its workspace", systemImage: "externaldrive.badge.exclamationmark")
                 } description: {
-                    Text(failure)
+                    Text("\(failure) If you're stuck, report a bug.")
                         .textSelection(.enabled)
+                } actions: {
+                    Link(destination: AboutSettings.bugReportURL) {
+                        Label("Report a bug", systemImage: "ladybug")
+                    }
                 }
             } else if layout == .split {
                 WorkspaceSplitView()

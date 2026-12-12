@@ -55,7 +55,7 @@ struct AboutSettings: View {
     }
 
     /// The site's bug form, with the platform and version filled in as the desktop's link does.
-    private static var bugReportURL: URL {
+    static var bugReportURL: URL {
         var components = URLComponents(string: "https://pikos.app/bugs")!
         components.queryItems = [URLQueryItem(name: "os", value: "iOS"), URLQueryItem(name: "version", value: version)]
         return components.url!
