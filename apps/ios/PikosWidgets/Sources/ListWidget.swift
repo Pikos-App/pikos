@@ -97,17 +97,6 @@ struct ListChoice: AppEntity {
         }
         return components?.url
     }
-
-    /// Where a tap on the widget's background opens the app. Links don't name folders yet, so a
-    /// folder's widget opens the app wherever it was.
-    var link: URL? {
-        switch id {
-        case Self.today.id: return URL(string: "pikos://today")
-        case Self.upcoming.id: return URL(string: "pikos://upcoming")
-        case Self.inbox.id: return URL(string: "pikos://inbox")
-        default: return nil
-        }
-    }
 }
 
 struct ListChoiceQuery: EntityQuery {
@@ -283,7 +272,7 @@ private struct HomeScreenView: View {
 
             Spacer(minLength: 0)
         }
-        .widgetURL(entry.list.link)
+        .widgetURL(entry.list.source?.link)
     }
 }
 
@@ -294,15 +283,18 @@ private struct InlineView: View {
     let entry: ListEntry
 
     var body: some View {
-        if let next = entry.pages.first {
-            if let time = timeOfDay(next) {
-                Text("\(displayTitle(next)) · \(ClockTime.string(time))")
+        Group {
+            if let next = entry.pages.first {
+                if let time = timeOfDay(next) {
+                    Text("\(displayTitle(next)) · \(ClockTime.string(time))")
+                } else {
+                    Text(displayTitle(next))
+                }
             } else {
-                Text(displayTitle(next))
+                Text("Nothing open in \(entry.list.name)")
             }
-        } else {
-            Text("Nothing open in \(entry.list.name)")
         }
+        .widgetURL(entry.list.source?.link)
     }
 }
 
@@ -323,7 +315,7 @@ private struct CircularView: View {
                     .minimumScaleFactor(0.6)
             }
         }
-        .widgetURL(entry.list.link)
+        .widgetURL(entry.list.source?.link)
         .accessibilityLabel("\(entry.pages.count) pages open in \(entry.list.name)")
     }
 }
@@ -364,6 +356,6 @@ private struct RectangularView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .widgetURL(entry.list.link)
+        .widgetURL(entry.list.source?.link)
     }
 }

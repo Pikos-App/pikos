@@ -756,6 +756,40 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [onToday], timeout: Self.timeout), .completed)
     }
 
+    // qa: IOS-175
+    /// The link a folder's List widget opens, with Pikos already open and while it is still opening.
+    func testAFoldersLinkOpensThatFolder() throws {
+        app.buttons["Switch view"].firstMatch.tap()
+        let newFolder = app.buttons["New folder"].firstMatch
+        XCTAssertTrue(newFolder.waitForExistence(timeout: Self.timeout))
+        newFolder.tap()
+        app.typeText("Errands\n")
+        quickAdd("Buy stamps")
+        assertRowExists("Buy stamps")
+        let id = try XCTUnwrap(pageColumn("folder_id", titled: "Buy stamps"))
+        let link = try XCTUnwrap(URL(string: "pikos://folder/\(id)"))
+        let switcher = app.buttons["Switch view"].firstMatch
+        let onErrands = NSPredicate(format: "value == 'Errands'")
+
+        showView("Inbox")
+        XCUIDevice.shared.system.open(link)
+        wait(for: [expectation(for: onErrands, evaluatedWith: switcher)], timeout: Self.timeout)
+
+        app.terminate()
+        app.launchEnvironment["PIKOS_OPEN_DELAY_MS"] = "8000"
+        app.launch()
+        XCUIDevice.shared.system.open(link)
+        wait(for: [expectation(for: onErrands, evaluatedWith: switcher)], timeout: Self.timeout)
+        assertRowExists("Buy stamps")
+    }
+
+    // qa: IOS-176
+    func testALinkToAFolderThatIsGoneSaysSo() throws {
+        XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "pikos://folder/\(UUID().uuidString)")))
+
+        XCTAssertTrue(app.staticTexts["That folder no longer exists."].waitForExistence(timeout: Self.timeout))
+    }
+
     // qa: IOS-42
     /// The link New Page's control opens when its words are set to `#home`.
     func testTheNewPageControlsLinkOpensQuickAddHoldingItsWordsAndALineTypedAfterLands() throws {

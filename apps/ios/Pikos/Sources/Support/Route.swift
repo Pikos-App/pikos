@@ -282,22 +282,40 @@ final class Route {
         pane = .list
         path = []
         store?.scope = .today
-        pendingScope = .today
+        pendingView = .today
     }
 
     /// A link or intent has chosen where the app is, so a launch doesn't put the reader back where
     /// they left off. Its own flag because Today, which one can ask for, is also where a launch starts.
     private(set) var wasSentSomewhere = false
 
-    /// A scope an entry point asked for before the store was ready, as an intent or link can
+    /// A view an entry point asked for before the store was ready, as an intent or link can
     /// during launch. Recorded and applied once the store exists, rather than dropped.
-    var pendingScope: WorkspaceStore.Scope?
+    var pendingView: LeftOff.View?
 
     /// Apply anything an entry point asked for before the store was ready.
     func applyPending(to store: WorkspaceStore) {
-        guard let pendingScope else { return }
-        store.scope = pendingScope
-        self.pendingScope = nil
+        guard let pendingView else { return }
+
+        // A folder is found among the store's, which arrive with its first read.
+        if case .folder = pendingView, store.isLoading { return }
+
+        self.pendingView = nil
+
+        guard let scope = store.scope(for: pendingView) else {
+            store.notice = WorkspaceStore.Notice(String(localized: "That folder no longer exists."))
+            return
+        }
+
+        store.scope = scope
+    }
+
+    private func show(_ view: LeftOff.View, in store: WorkspaceStore) {
+        wasSentSomewhere = true
+        pane = .list
+        path = []
+        pendingView = view
+        applyPending(to: store)
     }
 
     /// Act on a deep link. Unrecognised links are ignored: they arrive from outside (a stale
@@ -309,18 +327,17 @@ final class Route {
         // A link that navigates empties the stack; one that presents leaves the open page alone.
         switch link {
         case .view(let viewId):
-            wasSentSomewhere = true
-            pane = .list
-            path = []
             // Exhaustive, so a new view id can't be silently ignored.
-            let scope: WorkspaceStore.Scope =
+            let view: LeftOff.View =
                 switch viewId {
                 case .today: .today
                 case .upcoming: .upcoming
                 case .inbox: .inbox
                 }
-            store.scope = scope
-            pendingScope = scope
+            show(view, in: store)
+
+        case .folder(let folderId):
+            show(.folder(id: folderId), in: store)
 
         case .page(let pageId, let focus):
             wasSentSomewhere = true

@@ -11,6 +11,16 @@ public enum WidgetList: Equatable, Sendable {
     case inbox
     case folder(id: String)
 
+    /// Where a tap on the widget's background opens the app.
+    public var link: URL? {
+        switch self {
+        case .today: return URL(string: "pikos://today")
+        case .upcoming: return URL(string: "pikos://upcoming")
+        case .inbox: return URL(string: "pikos://inbox")
+        case .folder(let id): return URL(string: "pikos://folder/\(id)")
+        }
+    }
+
     /// The open pages the widget draws, in its order. Upcoming is the next seven days in time
     /// order; its bounds are inclusive strings, so the upper one is the day after the last day wanted.
     public func openPages(in workspace: ReadOnlyWorkspace) async throws -> [PageSummary] {

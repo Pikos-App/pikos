@@ -13,6 +13,8 @@ pub enum DeepLink {
     Page { page_id: String, focus: bool },
     /// `pikos://today` or `pikos://inbox`
     View { view_id: SmartView },
+    /// `pikos://folder/<uuid>`
+    Folder { folder_id: String },
     /// `pikos://calendar` — used by notification taps.
     Calendar,
     /// `pikos://quick-add?text=…`
@@ -77,6 +79,18 @@ pub fn parse_deep_link(raw: &str) -> Option<DeepLink> {
             Some(DeepLink::Page {
                 page_id: (*id).to_string(),
                 focus: query_param(&url, "focus") == "1",
+            })
+        }
+        "folder" => {
+            let [id] = rest else {
+                return None;
+            };
+            if !is_uuid(id) {
+                return None;
+            }
+
+            Some(DeepLink::Folder {
+                folder_id: (*id).to_string(),
             })
         }
         // Matched by name and exhaustively, so a new view is a compile error rather than a dead link.

@@ -1,5 +1,6 @@
 // Supported shapes:
 //   pikos://page/<uuid>            → navigate to a page
+//   pikos://folder/<uuid>          → a folder's page list
 //   pikos://today                  → smart view "Today"
 //   pikos://upcoming               → smart view "Upcoming"
 //   pikos://inbox                  → smart view "Inbox"
@@ -16,6 +17,7 @@ import type { SmartViewId } from "@pikos/core";
 export type DeepLinkAction =
   | { type: "page"; pageId: string }
   | { type: "view"; viewId: SmartViewId }
+  | { type: "folder"; folderId: string }
   | { type: "calendar" }
   | { type: "quick-add"; prefill: string }
   | { type: "search"; prefill: string };
@@ -45,6 +47,11 @@ export function parseDeepLink(raw: string): DeepLinkAction | null {
       const id = rest[0];
       if (!id || !UUID_RE.test(id)) return null;
       return { pageId: id, type: "page" };
+    }
+    case "folder": {
+      const id = rest[0];
+      if (rest.length !== 1 || !id || !UUID_RE.test(id)) return null;
+      return { folderId: id, type: "folder" };
     }
     case "today":
     case "upcoming":

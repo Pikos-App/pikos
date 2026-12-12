@@ -18,6 +18,19 @@ final class WidgetListTests: XCTestCase {
         }
     }
 
+    func testEveryListsLinkOpensThatList() async throws {
+        let workspace = try await Workspace.open(path: path)
+        let folder = try await workspace.createFolder(name: "Errands", color: nil)
+
+        let opened = [WidgetList.today, .upcoming, .inbox, .folder(id: folder.id)].map { list in
+            list.link.flatMap { parseDeepLink(url: $0.absoluteString) }
+        }
+
+        XCTAssertEqual(
+            opened,
+            [.view(viewId: .today), .view(viewId: .upcoming), .view(viewId: .inbox), .folder(folderId: folder.id)])
+    }
+
     // qa: IOS-50
     func testAPageAddedForTodayIsInTheNextReadOfTheListWidgetsToday() async throws {
         let workspace = try await Workspace.open(path: path)

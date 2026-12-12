@@ -3,6 +3,7 @@ import { getHours, getMinutes } from "date-fns";
 import { useEffect, useRef } from "react";
 
 import { useCalendarDate } from "@/shared/context/CalendarDateContext";
+import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 import { createLogger } from "@/shared/logger";
 import { getPlatform } from "@/shared/platform";
@@ -14,7 +15,8 @@ const log = createLogger("deep-link");
 const DEEP_LINK_EVENT = "pikos://open-url";
 
 export function useDeepLinkRouter() {
-  const ui: Targets = { ...useUI(), ...useCalendarDate() };
+  const { folders } = usePages();
+  const ui: Targets = { ...useUI(), ...useCalendarDate(), folders };
 
   // A ref, so the listener subscription stays mounted instead of being torn down each render.
   const uiRef = useRef(ui);
@@ -58,7 +60,9 @@ export function useDeepLinkRouter() {
   }, []);
 }
 
-type Targets = ReturnType<typeof useUI> & ReturnType<typeof useCalendarDate>;
+type Targets = ReturnType<typeof useUI> &
+  ReturnType<typeof useCalendarDate> &
+  Pick<ReturnType<typeof usePages>, "folders">;
 
 function dispatch(ui: Targets, action: DeepLinkAction) {
   switch (action.type) {
@@ -68,6 +72,13 @@ function dispatch(ui: Targets, action: DeepLinkAction) {
     case "view":
       ui.setActiveViewId(action.viewId);
       return;
+    case "folder": {
+      const isGone = !ui.folders.some((folder) => folder.id === action.folderId);
+      if (isGone) log.warn(`opened the Inbox: no folder ${action.folderId} for a link`);
+
+      ui.setActiveViewId(isGone ? "inbox" : action.folderId);
+      return;
+    }
     case "calendar": {
       // Notification click: reveal the calendar at the current time. Close Settings first (a reminder
       // can fire while it is open) and scroll an hour above "now" so the now-line has context above it.

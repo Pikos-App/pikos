@@ -34,6 +34,10 @@ enum ExpectedAction {
         #[serde(rename = "viewId")]
         view_id: String,
     },
+    Folder {
+        #[serde(rename = "folderId")]
+        folder_id: String,
+    },
     Calendar,
     QuickAdd {
         prefill: String,
@@ -84,6 +88,7 @@ fn matches(expected: &ExpectedAction, actual: &DeepLink) -> bool {
     match (expected, actual) {
         (ExpectedAction::Page { page_id }, DeepLink::Page { page_id: a, .. }) => page_id == a,
         (ExpectedAction::View { view_id }, DeepLink::View { view_id: a }) => view_id == a.as_str(),
+        (ExpectedAction::Folder { folder_id }, DeepLink::Folder { folder_id: a }) => folder_id == a,
         (ExpectedAction::Calendar, DeepLink::Calendar) => true,
         (ExpectedAction::QuickAdd { prefill }, DeepLink::QuickAdd { prefill: a }) => prefill == a,
         (ExpectedAction::Search { prefill }, DeepLink::Search { prefill: a }) => prefill == a,

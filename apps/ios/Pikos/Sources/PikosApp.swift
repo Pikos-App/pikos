@@ -370,7 +370,7 @@ struct RootView: View {
         }
         // An App Intent can ask for a scope at any time. `Route.showToday()` has no store to move
         // (it runs from `perform()`, which has no view), so it records the request and this applies it.
-        .onChange(of: route.pendingScope) { _, pending in
+        .onChange(of: route.pendingView) { _, pending in
             guard pending != nil else { return }
             route.applyPending(to: store)
         }

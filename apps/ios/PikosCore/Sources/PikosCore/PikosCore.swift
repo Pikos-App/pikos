@@ -8778,6 +8778,8 @@ public enum DeepLink: Equatable, Hashable {
     )
     case view(viewId: SmartView
     )
+    case folder(folderId: String
+    )
     case calendar
     case quickAdd(prefill: String
     )
@@ -8810,12 +8812,15 @@ public struct FfiConverterTypeDeepLink: FfiConverterRustBuffer {
         case 2: return .view(viewId: try FfiConverterTypeSmartView.read(from: &buf)
         )
         
-        case 3: return .calendar
-        
-        case 4: return .quickAdd(prefill: try FfiConverterString.read(from: &buf)
+        case 3: return .folder(folderId: try FfiConverterString.read(from: &buf)
         )
         
-        case 5: return .search(prefill: try FfiConverterString.read(from: &buf)
+        case 4: return .calendar
+        
+        case 5: return .quickAdd(prefill: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 6: return .search(prefill: try FfiConverterString.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -8837,17 +8842,22 @@ public struct FfiConverterTypeDeepLink: FfiConverterRustBuffer {
             FfiConverterTypeSmartView.write(viewId, into: &buf)
             
         
-        case .calendar:
+        case let .folder(folderId):
             writeInt(&buf, Int32(3))
+            FfiConverterString.write(folderId, into: &buf)
+            
+        
+        case .calendar:
+            writeInt(&buf, Int32(4))
         
         
         case let .quickAdd(prefill):
-            writeInt(&buf, Int32(4))
+            writeInt(&buf, Int32(5))
             FfiConverterString.write(prefill, into: &buf)
             
         
         case let .search(prefill):
-            writeInt(&buf, Int32(5))
+            writeInt(&buf, Int32(6))
             FfiConverterString.write(prefill, into: &buf)
             
         }
