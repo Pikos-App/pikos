@@ -1295,7 +1295,7 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(time.waitForExistence(timeout: 5), "an exact time and length, with no dragging")
         XCTAssertEqual(scheduledStart(titled: "Pay the rent"), "\(storedDay(0))T09:05:00")
 
-        app.buttons["Today"].firstMatch.tap()
+        app.buttons["When: Today"].firstMatch.tap()
         let tomorrow = app.buttons["Tomorrow"].firstMatch
         XCTAssertTrue(tomorrow.waitForExistence(timeout: 5), "the date opens the days")
         tomorrow.tap()
@@ -1355,6 +1355,14 @@ final class TierOneTests: PikosUITestCase {
 
         XCTAssertTrue(app.buttons["Add time"].waitForExistence(timeout: 5))
         XCTAssertEqual(scheduledStart(titled: "Pay the rent"), storedDay(0), "the time goes and the day stays")
+    }
+
+    // qa: IOS-163
+    func testARepeatingPagesDateChipSaysThatItRepeats() {
+        quickAdd("Water the plants today every day")
+        openPage("Water the plants")
+
+        XCTAssertTrue(app.buttons["Repeats: Today"].waitForExistence(timeout: 5))
     }
 
     private func openPageAtThree() {

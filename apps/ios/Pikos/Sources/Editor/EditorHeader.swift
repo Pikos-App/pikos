@@ -208,21 +208,26 @@ struct EditorHeader: View {
     }
 
     private func dateChip(_ start: String) -> some View {
-        Button {
+        let date = ScheduleLabel(
+            iso: String(start.prefix(10)), end: page.scheduledEnd.map { String($0.prefix(10)) },
+            tone: .chip(
+                start: start, end: page.scheduledEnd, isDone: isDone, today: DayLabel.today(now: route.today)),
+            today: route.today)
+
+        return Button {
             if page.scheduleLocked { return }
             actions.sheet = page.isRecurring ? .repeatRule(facts) : .schedule(facts)
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: page.isRecurring ? "repeat" : "calendar")
-                ScheduleLabel(
-                    iso: String(start.prefix(10)), end: page.scheduledEnd.map { String($0.prefix(10)) },
-                    tone: .chip(
-                        start: start, end: page.scheduledEnd, isDone: isDone, today: DayLabel.today(now: route.today)),
-                    today: route.today)
+                date
             }
             .touchTarget()
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(
+            page.isRecurring
+                ? String(localized: "Repeats: \(date.spokenLabel)") : String(localized: "When: \(date.spokenLabel)"))
     }
 
     @ViewBuilder
