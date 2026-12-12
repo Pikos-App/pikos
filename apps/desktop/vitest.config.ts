@@ -35,6 +35,14 @@ export default defineConfig({
     },
   },
   test: {
+    // Every test file starts with an empty module cache, and date-fns's index is hundreds of small
+    // modules. Bundled into one, it stops being most of what a file spends loading.
+    deps: {
+      optimizer: {
+        client: { enabled: true, include: ["date-fns"] },
+        ssr: { enabled: true, include: ["date-fns"] },
+      },
+    },
     // Local runs share the machine with builds and the rest of `pnpm verify`; CI doesn't. Four
     // workers on a loaded 8-core Mac missed vitest's fixed 60s worker start, which no option raises.
     ...(process.env["CI"] ? {} : { maxWorkers: 3 }),

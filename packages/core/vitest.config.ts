@@ -7,6 +7,8 @@ process.env["TZ"] = process.env["PIKOS_TEST_TZ"] ?? "UTC";
 
 export default defineConfig({
   test: {
+    // date-fns as one bundled module; the desktop's vitest.config.ts says why.
+    deps: { optimizer: { ssr: { enabled: true, include: ["date-fns"] } } },
     ...(process.env["CI"] ? {} : { maxWorkers: "50%" }),
     // The conformance tables are read off disk, outside vitest's module graph, so `--changed`
     // selects nothing when one is edited. `cargo test` runs everything, so the Rust runners catch a
