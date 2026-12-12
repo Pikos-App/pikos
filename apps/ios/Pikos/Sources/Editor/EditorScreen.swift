@@ -38,6 +38,7 @@ struct EditorScreen: View {
     @State private var isEditingLink = false
     @State private var wordCount: Int?
     @State private var reminders = PageReminders([])
+    @State private var repeatLabel: String?
     @State private var pickedPhoto: PhotosPickerItem?
     @FocusState private var headerFocus: EditorHeader.Field?
     /// Owned here rather than by the editor view, which is a value type
@@ -107,7 +108,9 @@ struct EditorScreen: View {
             }
 
             if !isHeaderHidden {
-                EditorHeader(page: page, actions: $actions, reminders: $reminders, focus: $headerFocus)
+                EditorHeader(
+                    page: page, repeatLabel: repeatLabel, actions: $actions, reminders: $reminders,
+                    focus: $headerFocus)
                     // Otherwise the webview squeezes it, and at large text its lines overlap.
                     .fixedSize(horizontal: false, vertical: true)
                     .disabled(isTrashed)
@@ -295,7 +298,9 @@ struct EditorScreen: View {
             loadFailed = true
             return
         }
-        page = await store.page(id: pageId)
+        let loaded = await store.page(id: pageId)
+        if let loaded { repeatLabel = await readRepeatLabel(of: loaded) }
+        page = loaded
         loadFailed = page == nil
         guard let page else { return }
 
@@ -325,8 +330,20 @@ struct EditorScreen: View {
     /// "deleted".
     private func reloadFacts() async {
         guard page != nil, let latest = await store.page(id: pageId) else { return }
+        let latestRepeat = await readRepeatLabel(of: latest)
         page = latest
+        repeatLabel = latestRepeat
         reminders = await store.reminders(pageId: pageId)
+    }
+
+    private func readRepeatLabel(of page: Page) async -> String? {
+        guard page.isRecurring else { return nil }
+
+        switch await store.pageRepeat(for: page.id) {
+        case .editable(_, let label), .fixed(let label): return label.prefix(1).uppercased() + label.dropFirst()
+        case .never: return nil
+        case .none: return String(localized: "Repeats")
+        }
     }
 }
 

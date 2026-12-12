@@ -2,12 +2,46 @@ import XCTest
 
 /// Setting a repeat, and changing one date of it, the dates after it, or all of them.
 final class RepeatTests: PikosUITestCase {
-    // qa: IOS-163
-    func testARepeatingPagesDateChipSaysThatItRepeats() {
+    // qa: IOS-179
+    func testARepeatingPagesDateOpensWhenAndAsksWhichDatesMove() {
         launch(with: ["Water the plants today every day"])
         openPage("Water the plants")
 
-        XCTAssertTrue(app.buttons["Repeats: Today"].exists(within: 5))
+        app.buttons["When: Today"].firstMatch.tap()
+        let tomorrow = app.buttons["Tomorrow"].firstMatch
+        XCTAssertTrue(tomorrow.exists(within: 5), "the date opens the days")
+        tomorrow.tap()
+
+        let allDates = app.buttons["All Dates"].firstMatch
+        XCTAssertTrue(allDates.exists(within: 5), "a series asks before it moves")
+        XCTAssertTrue(app.buttons["This Date"].exists)
+        allDates.tap()
+
+        XCTAssertTrue(app.buttons["When: Tomorrow"].exists(within: 5), "the page is on its new date")
+        XCTAssertTrue(app.buttons["Repeat: Every day"].exists, "and repeats as it did")
+    }
+
+    // qa: IOS-163, IOS-180
+    func testThePagesRepeatChipSaysTheRuleAndChangesIt() {
+        launch(with: ["Water the plants today"])
+        openPage("Water the plants")
+
+        XCTAssertTrue(app.buttons["When: Today"].exists(within: 5))
+        app.buttons["Repeat: Does not repeat"].firstMatch.tap()
+        let everyDay = app.buttons["Every day"].firstMatch
+        XCTAssertTrue(everyDay.exists(within: 5), "the chip opens Repeat")
+        everyDay.tap()
+
+        let daily = app.buttons["Repeat: Every day"].firstMatch
+        XCTAssertTrue(daily.exists(within: 5), "the chip reads the rule")
+        XCTAssertEqual(storedRule(titled: "Water the plants"), "FREQ=DAILY;INTERVAL=1")
+
+        daily.tap()
+        let weekday = app.buttons["Every weekday"].firstMatch
+        XCTAssertTrue(weekday.exists(within: 5))
+        weekday.tap()
+
+        XCTAssertTrue(app.buttons["Repeat: Every weekday"].exists(within: 5), "and follows a change to it")
     }
 
     // qa: IOS-07:3

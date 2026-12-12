@@ -10,6 +10,8 @@ import SwiftUI
 /// tags stay the reader's.
 struct EditorHeader: View {
     let page: Page
+    /// The rule in words, nil for a page that doesn't repeat.
+    let repeatLabel: String?
     @Binding var actions: PageActionState
     @Binding var reminders: PageReminders
     var focus: FocusState<Field?>.Binding
@@ -164,6 +166,7 @@ struct EditorHeader: View {
                 if let start = page.scheduledStart {
                     dateChip(start)
                     timeChip(start)
+                    repeatChip
                     ReminderChip(
                         pageId: page.id, isAllDay: CalendarGeometry.isAllDay(start), reminders: $reminders)
                 } else {
@@ -216,18 +219,16 @@ struct EditorHeader: View {
 
         return Button {
             if page.scheduleLocked { return }
-            actions.sheet = page.isRecurring ? .repeatRule(facts) : .schedule(facts)
+            actions.sheet = .schedule(facts)
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: page.isRecurring ? "repeat" : "calendar")
+                Image(systemName: "calendar")
                 date
             }
             .touchTarget()
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(
-            page.isRecurring
-                ? String(localized: "Repeats: \(date.spokenLabel)") : String(localized: "When: \(date.spokenLabel)"))
+        .accessibilityLabel("When: \(date.spokenLabel)")
     }
 
     @ViewBuilder
@@ -249,6 +250,32 @@ struct EditorHeader: View {
             .accessibilityLabel(time.map { String(localized: "Time: \($0)") } ?? String(localized: "Add time"))
         } else if time != nil {
             label
+        }
+    }
+
+    @ViewBuilder
+    private var repeatChip: some View {
+        let label = HStack(spacing: 5) {
+            Image(systemName: "repeat")
+            if let repeatLabel {
+                Text(repeatLabel).lineLimit(2)
+            }
+        }
+        .touchTarget()
+        let spokenLabel = String(localized: "Repeat: \(repeatLabel ?? String(localized: "Does not repeat"))")
+
+        if !page.scheduleLocked {
+            Button {
+                actions.sheet = .repeatRule(facts)
+            } label: {
+                label
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(spokenLabel)
+        } else if repeatLabel != nil {
+            label
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spokenLabel)
         }
     }
 

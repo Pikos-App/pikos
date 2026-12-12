@@ -38,6 +38,28 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertFalse(app.staticTexts["Trip notes"].exists, "which the list no longer shows")
     }
 
+    // qa: IOS-181
+    func testACalendarsPageShowsItsDateTimeAndRepeatWithoutOpeningThem() {
+        openPageAlteredElsewhere(
+            "Standup", from: "Standup every day at 11pm",
+            """
+            INSERT INTO sync_account (id, provider, display_name, auth_kind, created_at, updated_at)
+            VALUES ('account', 'caldav', 'Work', 'basic', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+            INSERT INTO page_sync (id, page_id, account_id, provider, calendar_id, external_id, ical_uid, created_at)
+            SELECT 'link', id, 'account', 'caldav', 'work', 'standup', 'standup', created_at
+            FROM pages WHERE title = 'Standup'
+            """)
+
+        let repeats = app.descendants(matching: .any)["Repeat: Every day"].firstMatch
+        XCTAssertTrue(repeats.exists(within: Self.timeout), "the rule is said")
+        XCTAssertTrue(app.buttons["Repeat: Every day"].isGone(within: Self.timeout), "and isn't a button")
+        XCTAssertTrue(app.staticTexts["11:00pm"].exists, "the time is read too")
+        repeats.tap()
+        app.buttons["When: Today"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["Tomorrow"].exists(within: 2), "neither opens anything to change")
+        XCTAssertFalse(app.buttons["Every weekday"].exists)
+    }
+
     // qa: IOS-92
     func testThePageMenuOffersARemindersAndThePagesInfo() {
         launch(with: ["Renew the passport today at 11pm"])
