@@ -40,4 +40,26 @@ final class WriteFeedbackTests: PikosUITestCase {
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: Self.timeout), "the failure is said")
         wait(until: { self.playedFeedback() == ["error"] })
     }
+
+    // qa: IOS-136
+    func testSendingAPageToADayBySwipeAndMoveToTodayEachPlayOneSuccess() {
+        quickAdd("Book the car in today")
+        assertRowExists("Book the car in")
+        row(titled: "Book the car in").swipeLeft()
+        app.collectionViews.buttons["Tomorrow"].firstMatch.tap()
+        wait(until: { self.playedFeedback() == ["success"] })
+
+        alterWorkspace(
+            """
+            UPDATE page_schedules SET scheduled_start = '2020-01-01'
+                WHERE page_id = (SELECT id FROM pages WHERE title = 'Book the car in');
+            UPDATE pages SET scheduled_start = '2020-01-01' WHERE title = 'Book the car in'
+            """)
+        endInBackgroundAndRelaunch()
+        let moveToToday = app.buttons["Move to today"].firstMatch
+        XCTAssertTrue(moveToToday.waitForExistence(timeout: Self.timeout), "the page is overdue")
+        moveToToday.tap()
+        wait(until: { self.playedFeedback() == ["success", "success"] })
+        XCTAssertNotEqual(scheduledStart(titled: "Book the car in"), "2020-01-01")
+    }
 }

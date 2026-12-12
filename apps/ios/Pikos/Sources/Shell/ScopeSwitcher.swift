@@ -283,7 +283,7 @@ private struct TakesDroppedPage: ViewModifier {
     @Environment(Route.self) private var route
     @Environment(PageDragSession.self) private var drag
     @State private var isTargeted = false
-    @State private var drops = 0
+    @State private var folderDrops = 0
 
     func body(content: Content) -> some View {
         content
@@ -293,11 +293,11 @@ private struct TakesDroppedPage: ViewModifier {
             .onDrop(
                 of: [PageDragItem.type],
                 delegate: PageDropDelegate(drag: drag, target: target, isTargeted: $isTargeted) { page in
-                    drops += 1
+                    if case .folder = target { folderDrops += 1 }
                     route.isSwitcherPresented = false
                     Task { await deliver(page) }
                 })
-            .sensoryFeedback(.success, trigger: drops)
+            .sensoryFeedback(.success, trigger: folderDrops)
     }
 
     private func deliver(_ page: PageFacts) async {

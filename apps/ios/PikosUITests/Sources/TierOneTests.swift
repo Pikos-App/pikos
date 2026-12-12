@@ -1393,6 +1393,7 @@ final class TierOneTests: PikosUITestCase {
 
         // Where the day has risen to by the time the finger arrives: it opens to six hours on lift.
         let window = app.windows.firstMatch.frame
+        let playedBefore = playedFeedback()
         TouchPath(stops: [
             .init(point: CGPoint(x: title.frame.midX, y: title.frame.midY), hold: 1.2),
             besideTheMenu(of: title),
@@ -1401,6 +1402,7 @@ final class TierOneTests: PikosUITestCase {
 
         XCTAssertTrue(
             app.buttons["Undo"].waitForExistence(timeout: 5), "the drop schedules the page and offers it back")
+        XCTAssertEqual(playedFeedback(), playedBefore + ["success"], "and is felt once")
         XCTAssertFalse(app.staticTexts["Drop on an hour"].exists, "and the day settles back")
     }
 

@@ -29,7 +29,6 @@ struct CalendarGrid: View {
     @State private var allDayExpanded = false
     @State private var hover: DropHover?
     @State private var allDayHover: String?
-    @State private var drops = 0
 
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -83,7 +82,7 @@ struct CalendarGrid: View {
             }
         }
         .background(.surfacePrimary)
-        .modifier(GridFeedback(stretch: stretch, hover: hover, drops: drops))
+        .modifier(GridFeedback(stretch: stretch, hover: hover))
     }
 
     /// The hours fade out under the floating bar, which only floats over the grid in the single
@@ -194,10 +193,7 @@ struct CalendarGrid: View {
                         of: [PageDragItem.type],
                         delegate: AllDayDropDelegate(
                             drag: drag, days: days, columnWidth: columnWidth, hover: $allDayHover,
-                            onDrop: { page, day in
-                                drops += 1
-                                onDropAllDay(page, day)
-                            }))
+                            onDrop: onDropAllDay))
                 }
                 .frame(height: CGFloat(shown) * metrics.allDayRowHeight)
             }
@@ -532,10 +528,7 @@ struct CalendarGrid: View {
             of: [PageDragItem.type],
             delegate: GridDropDelegate(
                 drag: drag, day: day, metrics: metrics, hover: $hover,
-                onDrop: { page, minute in
-                    drops += 1
-                    onDrop(page, day, minute)
-                }))
+                onDrop: { page, minute in onDrop(page, day, minute) }))
         .padding(.leading, columnWidth * CGFloat(index))
     }
 
@@ -806,19 +799,17 @@ struct CalendarGrid: View {
     }
 }
 
-/// What the grid's gestures feel like: a thud when a block appears under a held finger, a tick for
-/// each quarter hour it is drawn across, and a success on a drop.
+/// What the grid's gestures feel like: a thud when a block appears under a held finger, and a tick
+/// for each quarter hour it is drawn across.
 private struct GridFeedback: ViewModifier {
     let stretch: Stretch?
     let hover: DropHover?
-    let drops: Int
 
     func body(content: Content) -> some View {
         content
             .sensoryFeedback(.impact(weight: .medium), trigger: stretch != nil) { (_: Bool, new: Bool) in new }
             .sensoryFeedback(.selection, trigger: stretch) { (old: Stretch?, new: Stretch?) in old != nil && new != nil }
             .sensoryFeedback(.selection, trigger: hover) { (_: DropHover?, new: DropHover?) in new != nil }
-            .sensoryFeedback(.success, trigger: drops)
     }
 }
 

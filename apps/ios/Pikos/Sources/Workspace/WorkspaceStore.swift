@@ -1408,6 +1408,7 @@ public final class WorkspaceStore {
         do {
             _ = try await workspace.setPageSchedule(
                 pageId: pageId, scheduledStart: start, scheduledEnd: end)
+            landings += 1
             await refresh()
             let name = title.isEmpty ? String(localized: "Untitled") : title
             let when = StorageTimestamp.wallClock(start).map {
@@ -2005,8 +2006,9 @@ public final class WorkspaceStore {
         do {
             let result = try await workspace.moveOverdueToToday(
                 timezone: TimeZone.current.identifier)
-            await refresh()
             let moved = result.moved
+            if !moved.isEmpty { landings += 1 }
+            await refresh()
             notice = Notice(
                 result.label,
                 action: moved.isEmpty
@@ -2135,6 +2137,7 @@ public final class WorkspaceStore {
             try await workspace.movePageDate(
                 pageId: page.id, originalDate: date, scheduledStart: start, scheduledEnd: end,
                 timezone: TimeZone.current.identifier)
+            landings += 1
             await refresh()
             let name = page.title.isEmpty ? String(localized: "Untitled") : page.title
             let when = day ?? StorageTimestamp.wallClock(start).map { ClockTime.string($0) } ?? start
@@ -2160,6 +2163,7 @@ public final class WorkspaceStore {
                 headStart: headStart, originalDate: date, start: move.start, end: move.end)
             _ = try await workspace.setPageSchedule(
                 pageId: move.page.id, scheduledStart: next.start, scheduledEnd: next.end)
+            landings += 1
             await refresh()
             let name = move.page.title.isEmpty ? String(localized: "Untitled") : move.page.title
             notice = Notice(String(localized: "Every date of “\(name)” moved"))
@@ -2176,6 +2180,7 @@ public final class WorkspaceStore {
             try await workspace.splitPageSeries(
                 pageId: move.page.id, originalDate: date, scheduledStart: move.start,
                 scheduledEnd: move.end, timezone: TimeZone.current.identifier)
+            landings += 1
             await refresh()
             let name = move.page.title.isEmpty ? String(localized: "Untitled") : move.page.title
             notice = Notice(String(localized: "“\(name)” moved from this date on"))

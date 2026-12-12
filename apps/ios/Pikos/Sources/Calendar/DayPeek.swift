@@ -17,7 +17,6 @@ struct DayPeek: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var entries: [CalendarEntry] = []
-    @State private var dropCount = 0
     @State private var headerHeight: CGFloat = 32
     @State private var isOverAllDay = false
 
@@ -57,7 +56,6 @@ struct DayPeek: View {
         }
         .sensoryFeedback(.selection, trigger: drag.hoverMinute) { _, new in new != nil }
         .sensoryFeedback(.selection, trigger: isOverAllDay) { _, new in new }
-        .sensoryFeedback(.success, trigger: dropCount)
     }
 
     @ViewBuilder
@@ -323,7 +321,6 @@ struct DayPeek: View {
         let dropped = CalendarGeometry.dropSchedule(
             day: WallClockDay.string(from: Date()), minute: minute,
             previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
-        dropCount += 1
         Task {
             await store.move(page, to: dropped.start, end: dropped.end)
         }
@@ -333,7 +330,6 @@ struct DayPeek: View {
         let today = WallClockDay.string(from: Date())
         let dropped = CalendarGeometry.dropAllDay(
             day: today, previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
-        dropCount += 1
         Task {
             await store.move(
                 page, to: dropped.start, end: dropped.end,
