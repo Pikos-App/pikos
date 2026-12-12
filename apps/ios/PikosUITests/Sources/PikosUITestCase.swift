@@ -170,8 +170,13 @@ class PikosUITestCase: XCTestCase {
     }
 
     /// The haptics the app has played in this test, in order.
-    func playedFeedback() -> [String] {
-        let file = workspaceDirectory.appendingPathComponent("feedback.txt")
+    func playedFeedback() -> [String] { feedback(in: "played.txt") }
+
+    /// What the app has announced after a tick in this test, in order.
+    func spokenFeedback() -> [String] { feedback(in: "spoken.txt") }
+
+    private func feedback(in name: String) -> [String] {
+        let file = workspaceDirectory.appendingPathComponent(name)
         let lines = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
         return lines.split(separator: "\n").map(String.init)
     }

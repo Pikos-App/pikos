@@ -15,25 +15,29 @@ private struct WriteFeedback: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sensoryFeedback(trigger: store.landings) { _, _ in
-                FeedbackRecord.note("success")
+                FeedbackRecord.note("success", in: .played)
                 return .success
             }
             .sensoryFeedback(trigger: store.failure != nil) { _, isShown in
                 guard isShown else { return nil }
 
-                FeedbackRecord.note("error")
+                FeedbackRecord.note("error", in: .played)
                 return .error
             }
     }
 }
 
-/// What was played, a line each, in a UI test's own workspace folder: the simulator has no haptics
-/// for a test to check.
+/// What was played and said, a line each, in a UI test's own workspace folder: the simulator has no
+/// haptics or VoiceOver for a test to check.
 enum FeedbackRecord {
-    static func note(_ line: String) {
+    enum Kind: String {
+        case played, spoken
+    }
+
+    static func note(_ line: String, in kind: Kind) {
         #if DEBUG
             guard let folder = ProcessInfo.processInfo.environment[WorkspaceLocation.workspaceOverrideKey] else { return }
-            let file = URL(fileURLWithPath: folder).appendingPathComponent("feedback.txt")
+            let file = URL(fileURLWithPath: folder).appendingPathComponent("\(kind.rawValue).txt")
             let earlier = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
             try? (earlier + line + "\n").write(to: file, atomically: true, encoding: .utf8)
         #endif

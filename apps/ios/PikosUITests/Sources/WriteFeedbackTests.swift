@@ -62,4 +62,21 @@ final class WriteFeedbackTests: PikosUITestCase {
         wait(until: { self.playedFeedback() == ["success", "success"] })
         XCTAssertNotEqual(scheduledStart(titled: "Book the car in"), "2020-01-01")
     }
+
+    // qa: IOS-137
+    func testTickingARepeatingPageSaysWhenItComesBackAndAPlainOneSaysNothing() throws {
+        quickAdd("Stretch every day")
+        assertRowExists("Stretch")
+        quickAdd("Buy milk today")
+        assertRowExists("Buy milk")
+        row(titled: "Buy milk").buttons["Mark as done"].firstMatch.tap()
+        wait(until: { self.playedFeedback() == ["success"] })
+
+        row(titled: "Stretch").buttons["Mark as done"].firstMatch.tap()
+        wait(until: { !self.spokenFeedback().isEmpty })
+
+        let tomorrow = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: Date()))
+        let label = tomorrow.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        XCTAssertEqual(spokenFeedback(), ["Done. Next: \(label)"])
+    }
 }

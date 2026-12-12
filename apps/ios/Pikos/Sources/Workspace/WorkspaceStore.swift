@@ -1,3 +1,4 @@
+import Accessibility
 import Foundation
 import Observation
 import PikosCore
@@ -1766,9 +1767,29 @@ public final class WorkspaceStore {
             } else {
                 await refresh()
             }
+            if done && isRecurring { await sayWhenItComesBack(pageId: pageId) }
         } catch {
             fail(done ? "complete the page" : "reopen the page", error, id: pageId)
             await refresh()
+        }
+    }
+
+    /// Tells VoiceOver where a ticked repeating page went, since its row stays and only its date
+    /// changes. Worded as the Mac's announcement is.
+    private func sayWhenItComesBack(pageId: String) async {
+        guard let workspace else { return }
+        do {
+            let page = try await workspace.getPage(id: pageId)
+            guard page.isRecurring else { return }
+
+            let next = page.status == "done" ? nil : page.scheduledStart
+            let spoken =
+                next.map { String(localized: "Done. Next: \(DayLabel.short(String($0.prefix(10))))") }
+                ?? String(localized: "Done")
+            FeedbackRecord.note(spoken, in: .spoken)
+            AccessibilityNotification.Announcement(spoken).post()
+        } catch {
+            logQuietly("read when the page comes back", error, id: pageId)
         }
     }
 
@@ -2120,6 +2141,7 @@ public final class WorkspaceStore {
                 pageId: entry.pageId, maxSteps: UInt32(backlog.count))
             landings += 1
             await refresh()
+            await sayWhenItComesBack(pageId: entry.pageId)
             return Int(more) + 1
         } catch {
             fail("complete the occurrence", error, id: entry.pageId)
