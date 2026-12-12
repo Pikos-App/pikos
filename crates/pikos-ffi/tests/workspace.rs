@@ -333,9 +333,11 @@ async fn trashed_pages_leave_the_listing_and_come_back() {
 
     ws.trash_page(page.id.clone()).await.unwrap();
     assert_eq!(ws.list_pages(PageQuery::default()).await.unwrap().len(), 0);
+    assert!(ws.get_page(page.id.clone()).await.unwrap().is_trashed);
 
     ws.restore_page(page.id.clone()).await.unwrap();
     assert_eq!(ws.list_pages(PageQuery::default()).await.unwrap().len(), 1);
+    assert!(!ws.get_page(page.id.clone()).await.unwrap().is_trashed);
 }
 
 #[tokio::test]

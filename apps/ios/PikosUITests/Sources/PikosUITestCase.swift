@@ -176,13 +176,29 @@ class PikosUITestCase: XCTestCase {
         try Data(json.utf8).write(to: folder.appendingPathComponent("\(UUID().uuidString).json"))
     }
 
-    /// Run one statement against the test's workspace file while the app is not running.
+    /// Run one statement against the test's workspace file while the app is put away or not running.
     func alterWorkspace(_ sql: String) {
         var db: OpaquePointer?
         let path = workspaceDirectory.appendingPathComponent("pikos.sqlite").path
         XCTAssertEqual(sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE, nil), SQLITE_OK)
         defer { sqlite3_close(db) }
+        sqlite3_busy_timeout(db, 5000)
+        standInForTheAppsFunctions(on: db)
         XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK, String(cString: sqlite3_errmsg(db)))
+    }
+
+    /// The workspace's triggers call functions only the app registers, and SQLite refuses a write
+    /// whose trigger names one it doesn't know. With sync off, the one whose answer is stored is
+    /// `pikos_writer`, which names who made the change.
+    private func standInForTheAppsFunctions(on db: OpaquePointer?) {
+        for name in ["pikos_writer", "pikos_now_ms", "pikos_hlc_next", "pikos_utc", "pikos_title_key"] {
+            let anyArguments: Int32 = -1
+            sqlite3_create_function_v2(
+                db, name, anyArguments, SQLITE_UTF8 | SQLITE_INNOCUOUS, nil,
+                { context, _, _ in
+                    sqlite3_result_text(context, "another-device", -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                }, nil, nil, nil)
+        }
     }
 
     /// Take the first-run welcome page off Today, for a test whose drag is aimed at the first row.

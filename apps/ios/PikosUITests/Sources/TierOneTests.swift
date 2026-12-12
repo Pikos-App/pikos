@@ -709,6 +709,60 @@ final class TierOneTests: PikosUITestCase {
             app.buttons["Reminders: 30 min"].waitForExistence(timeout: Self.timeout), "and it is still there on reopening")
     }
 
+    // qa: IOS-119
+    func testAReminderChangedElsewhereShowsOnTheOpenPage() {
+        openPageAlteredElsewhere(
+            "Call the dentist", typed: "Call the dentist today at 11pm",
+            """
+            INSERT INTO page_reminders (id, page_id, minutes_before, created_at)
+            SELECT 'from-the-mac', id, 120, created_at FROM pages WHERE title = 'Call the dentist'
+            """)
+
+        XCTAssertTrue(
+            app.buttons["Reminders: 2 hr"].waitForExistence(timeout: Self.timeout),
+            "the chip on the open page names the lead set on the other device")
+    }
+
+    // qa: IOS-120
+    func testAPageTrashedElsewhereSaysSoAndCanBeRestoredOrClosed() {
+        let trash = """
+            UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Trip notes'
+            """
+        openPageAlteredElsewhere("Trip notes", typed: "Trip notes today", trash)
+        let message = app.staticTexts["This page is in the Trash."]
+        XCTAssertTrue(message.waitForExistence(timeout: Self.timeout), "the open page says it was trashed")
+        XCTAssertFalse(textInput("Title").isEnabled, "and its title takes no typing")
+
+        app.buttons["Restore"].firstMatch.tap()
+        XCTAssertTrue(waitForDisappearance(of: message), "restoring takes the bar away")
+        XCTAssertTrue(textInput("Title").isEnabled, "and the page can be written in again")
+        XCTAssertNil(pageColumn("deleted_at", titled: "Trip notes"), "the page is out of the trash")
+
+        alterWhileAway(trash)
+        XCTAssertTrue(message.waitForExistence(timeout: Self.timeout))
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(waitForDisappearance(of: textInput("Title")), "closing leaves the page")
+        XCTAssertFalse(app.staticTexts["Trip notes"].exists, "which the list no longer shows")
+    }
+
+    private func openPageAlteredElsewhere(_ title: String, typed line: String, _ sql: String) {
+        quickAdd(line)
+        allowNotificationsIfAsked()
+        assertRowExists(title)
+        app.collectionViews.staticTexts[title].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+        alterWhileAway(sql)
+    }
+
+    /// A change from another device, as the open app meets it: the workspace differs when it comes
+    /// back to the front and reads again.
+    private func alterWhileAway(_ sql: String) {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout), "the app is put away")
+        alterWorkspace(sql)
+        app.activate()
+    }
+
     // qa: IOS-92
     func testThePageMenuOffersARemindersAndThePagesInfo() {
         quickAdd("Renew the passport today at 11pm")

@@ -212,6 +212,8 @@ pub struct Page {
     pub is_recurring: bool,
     /// See `PageSummary::schedule_locked`.
     pub schedule_locked: bool,
+    /// A trashed page is still returned by id, so an editor holding it open can say so.
+    pub is_trashed: bool,
 }
 
 impl From<pikos_db::Page> for Page {
@@ -233,6 +235,7 @@ impl From<pikos_db::Page> for Page {
             content_schema_version: p.content_schema_version,
             is_recurring: p.is_recurring,
             schedule_locked: p.schedule_locked,
+            is_trashed: p.is_trashed,
         }
     }
 }

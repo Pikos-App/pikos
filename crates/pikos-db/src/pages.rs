@@ -55,6 +55,7 @@ struct PageRow {
     is_recurring: bool,
     row_seq: i64,
     series_id: Option<String>,
+    deleted_at: Option<String>,
 }
 
 #[derive(Debug, Serialize, ts_rs::TS)]
@@ -146,6 +147,10 @@ pub struct Page {
     /// For a done clone of a recurring page's occurrence, the series it was done from, so
     /// unticking it finds the series without searching every one.
     pub series_id: Option<String>,
+    /// Whether the page is in the trash. Reads by id return a trashed page, so a caller that
+    /// keeps one open can tell.
+    #[serde(skip)]
+    pub is_trashed: bool,
 }
 
 impl From<PageRow> for Page {
@@ -166,6 +171,7 @@ impl From<PageRow> for Page {
         let mirror_attendees = stored_json(id, "mirror_attendees", row.mirror_attendees.as_deref());
         Page {
             detach_is_reversible: row.detach_is_reversible,
+            is_trashed: row.deleted_at.is_some(),
             id: row.id,
             folder_id: row.folder_id,
             title: row.title,

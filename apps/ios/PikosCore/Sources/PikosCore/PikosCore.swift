@@ -5874,6 +5874,10 @@ public struct Page: Equatable, Hashable {
      * See `PageSummary::schedule_locked`.
      */
     public var scheduleLocked: Bool
+    /**
+     * A trashed page is still returned by id, so an editor holding it open can say so.
+     */
+    public var isTrashed: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -5894,7 +5898,10 @@ public struct Page: Equatable, Hashable {
          */isRecurring: Bool, 
         /**
          * See `PageSummary::schedule_locked`.
-         */scheduleLocked: Bool) {
+         */scheduleLocked: Bool, 
+        /**
+         * A trashed page is still returned by id, so an editor holding it open can say so.
+         */isTrashed: Bool) {
         self.id = id
         self.folderId = folderId
         self.title = title
@@ -5911,6 +5918,7 @@ public struct Page: Equatable, Hashable {
         self.contentSchemaVersion = contentSchemaVersion
         self.isRecurring = isRecurring
         self.scheduleLocked = scheduleLocked
+        self.isTrashed = isTrashed
     }
 
     
@@ -5944,7 +5952,8 @@ public struct FfiConverterTypePage: FfiConverterRustBuffer {
                 updatedAt: FfiConverterString.read(from: &buf), 
                 contentSchemaVersion: FfiConverterInt64.read(from: &buf), 
                 isRecurring: FfiConverterBool.read(from: &buf), 
-                scheduleLocked: FfiConverterBool.read(from: &buf)
+                scheduleLocked: FfiConverterBool.read(from: &buf), 
+                isTrashed: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -5965,6 +5974,7 @@ public struct FfiConverterTypePage: FfiConverterRustBuffer {
         FfiConverterInt64.write(value.contentSchemaVersion, into: &buf)
         FfiConverterBool.write(value.isRecurring, into: &buf)
         FfiConverterBool.write(value.scheduleLocked, into: &buf)
+        FfiConverterBool.write(value.isTrashed, into: &buf)
     }
 }
 

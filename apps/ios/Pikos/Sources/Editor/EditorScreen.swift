@@ -43,6 +43,8 @@ struct EditorScreen: View {
     @State private var controller = EditorController()
     @State private var openBody: OpenPageBody?
     @State private var pageWidth: CGFloat = 0
+    /// Deleted from this screen's own menu, which leaves the page, so it isn't told it's in the trash.
+    @State private var isLeaving = false
 
     /// The width kept clear on each side of the bar's title, enough for a running focus timer and
     /// the page menu. The bar never shrinks its centre item, so without a cap a long title runs
@@ -79,11 +81,17 @@ struct EditorScreen: View {
 
     @ViewBuilder
     private func editor(page: Page, assetsURL: URL) -> some View {
-        let editable = store.canEdit(page)
+        let canSave = store.canEdit(page)
+        let isTrashed = page.isTrashed && !isLeaving
+        let editable = canSave && !isTrashed
         let facts = PageFacts(page)
 
         VStack(spacing: 0) {
-            if !editable {
+            if isTrashed {
+                TrashedPageBar(pageId: page.id) { dismiss() }
+            }
+
+            if !canSave {
                 // A surface that silently discards typing is worse than one that says why it cannot save.
                 Label(
                     "This page was edited in a newer version of Pikos. Update to edit it.",
@@ -100,6 +108,7 @@ struct EditorScreen: View {
                 EditorHeader(page: page, actions: $actions, reminders: $reminders, focus: $headerFocus)
                     // Otherwise the webview squeezes it, and at large text its lines overlap.
                     .fixedSize(horizontal: false, vertical: true)
+                    .disabled(isTrashed)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
 
@@ -115,7 +124,8 @@ struct EditorScreen: View {
                 // callbacks are main-actor-isolated depends on the SDK, and hopping is correct
                 // either way.
                 onDocumentChanged: { _, json, _ in
-                    guard editable else { return }
+                    // Typing still on its way when the page was trashed is kept for a restore.
+                    guard canSave else { return }
                     Task { @MainActor in openBody?.typed(json) }
                 },
                 onSelectionChanged: { report in
@@ -167,6 +177,7 @@ struct EditorScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         .animation(.snappy, value: isDocumentFocused)
         .animation(.snappy, value: isHeaderHidden)
+        .animation(.snappy, value: isTrashed)
         // The system picker runs out of process, so no photo-library permission is asked for.
         .photosPicker(isPresented: $isPickingPhoto, selection: $pickedPhoto, matching: .images)
         .onChange(of: pickedPhoto) { _, item in
@@ -185,6 +196,11 @@ struct EditorScreen: View {
         ) { _ in
             isKeyboardVisible = false
             isHeaderRevealed = false
+        }
+        .onChange(of: isTrashed) { _, isTrashed in
+            guard isTrashed else { return }
+            controller.blur()
+            headerFocus = nil
         }
         .onChange(of: focusStartedAt == nil) { _, _ in isHeaderRevealed = false }
         .onChange(of: headerFocus) { _, field in
@@ -208,6 +224,7 @@ struct EditorScreen: View {
                 Menu {
                     PageActionsMenu(page: facts, state: $actions, showsRename: false, reminders: $reminders) {
                         // The page is in the trash: back to wherever it was opened from.
+                        isLeaving = true
                         dismiss()
                     }
                     Divider()
@@ -224,6 +241,7 @@ struct EditorScreen: View {
                 } label: {
                     Label("Page options", systemImage: "ellipsis")
                 }
+                .disabled(isTrashed)
                 .tint(.textSecondary)
             }
         }
@@ -285,11 +303,13 @@ struct EditorScreen: View {
             })
     }
 
-    /// Re-read the page after a write from the menu, only once it has loaded: the first load owns
-    /// the failure state, and a version bump mid-load must not flip a fine page to "deleted".
+    /// Re-read the page and its reminders after a write or a sync, only once it has loaded: the
+    /// first load owns the failure state, and a version bump mid-load must not flip a fine page to
+    /// "deleted".
     private func reloadFacts() async {
         guard page != nil, let latest = await store.page(id: pageId) else { return }
         page = latest
+        reminders = await store.reminders(pageId: pageId)
     }
 }
 

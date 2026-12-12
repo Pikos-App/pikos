@@ -158,6 +158,9 @@
     "Cleared the date on %lld" : {
 
     },
+    "Close" : {
+
+    },
     "Close Page" : {
 
     },
@@ -826,6 +829,9 @@
 
     },
     "This occurrence" : {
+
+    },
+    "This page is in the Trash." : {
 
     },
     "This page may have been deleted." : {
