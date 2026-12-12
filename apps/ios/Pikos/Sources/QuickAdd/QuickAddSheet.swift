@@ -1000,7 +1000,7 @@ private struct Chip: View {
     var body: some View {
         HStack(spacing: 4) {
             if let icon {
-                Image(systemName: icon).font(.system(size: 10, weight: .semibold))
+                Image(systemName: icon).symbolSize(10, weight: .semibold, beside: .caption)
             }
             Text(text).lineLimit(1)
         }
@@ -1023,11 +1023,11 @@ private struct ControlChip: View {
     var body: some View {
         HStack(spacing: 6) {
             if let dot {
-                Circle().fill(dot).frame(width: 7, height: 7)
+                FolderDot(dot, size: 7, beside: .subheadline)
             } else if let mark {
                 Text(mark).fontWeight(.heavy)
             } else if let systemImage {
-                Image(systemName: systemImage).font(.system(size: 13, weight: .medium))
+                Image(systemName: systemImage).symbolSize(13, weight: .medium, beside: .subheadline)
             }
             if let title {
                 Text(title).lineLimit(1)

@@ -70,7 +70,8 @@ struct WhenMenuItems: View {
 /// into a bitmap, it is no longer a symbol for either to restyle.
 enum MenuSwatch {
     static func image(_ color: Color, systemName: String = "circle.fill") -> Image {
-        let base = (UIImage(systemName: systemName) ?? UIImage())
+        let configuration = UIImage.SymbolConfiguration(textStyle: .body)
+        let base = (UIImage(systemName: systemName, withConfiguration: configuration) ?? UIImage())
             .withTintColor(UIColor(color), renderingMode: .alwaysOriginal)
         let drawn = UIGraphicsImageRenderer(size: base.size).image { _ in base.draw(at: .zero) }
         return Image(uiImage: drawn.withRenderingMode(.alwaysOriginal))
@@ -100,10 +101,14 @@ struct FolderChoices: View {
 /// A priority's mark as an image in its colour, for menu rows, which take an image and not text.
 enum PriorityMark {
     static func image(_ priority: PagePriority) -> Image {
-        let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 16, weight: .heavy)]
+        let metrics = UIFontMetrics(forTextStyle: .body)
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: metrics.scaledValue(for: 16), weight: .heavy)
+        ]
         let mark = NSString(string: priority.mark)
         let markSize = mark.size(withAttributes: attributes)
-        let size = CGSize(width: 22, height: 22)
+        let side = metrics.scaledValue(for: 22)
+        let size = CGSize(width: side, height: side)
         let drawn = UIGraphicsImageRenderer(size: size).image { _ in
             mark.draw(
                 at: CGPoint(x: (size.width - markSize.width) / 2, y: (size.height - markSize.height) / 2),
@@ -182,9 +187,9 @@ struct Pill: View {
     var body: some View {
         HStack(spacing: 6) {
             if let dot {
-                Circle().fill(dot).frame(width: 8, height: 8)
+                FolderDot(dot, beside: .subheadline)
             } else if let systemImage {
-                Image(systemName: systemImage).font(.system(size: 12, weight: .medium))
+                Image(systemName: systemImage).symbolSize(12, weight: .medium, beside: .subheadline)
             }
             Text(title).lineLimit(1)
         }

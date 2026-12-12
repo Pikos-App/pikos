@@ -23,6 +23,7 @@ struct ScopeSwitcher: View {
     @State private var renaming: Folder?
     @State private var renameText = ""
     @FocusState private var isNameFocused: Bool
+    @ScaledMetric(relativeTo: .callout) private var iconColumn: CGFloat = 20
 
     var body: some View {
         switch style {
@@ -65,7 +66,7 @@ struct ScopeSwitcher: View {
                 if isNamingFolder {
                     rowLabel {
                         Image(systemName: "folder.badge.plus")
-                            .font(.system(size: 14, weight: .medium))
+                            .symbolSize(14, weight: .medium, beside: .callout)
                             .foregroundStyle(.textAction)
                     } title: {
                         TextField("Folder name", text: $newFolderName)
@@ -91,7 +92,7 @@ struct ScopeSwitcher: View {
                     } label: {
                         rowLabel {
                             Image(systemName: "plus")
-                                .font(.system(size: 14, weight: .medium))
+                                .symbolSize(14, weight: .medium, beside: .callout)
                                 .foregroundStyle(.textTertiary)
                         } title: {
                             Text("New folder").foregroundStyle(.textSecondary)
@@ -181,7 +182,7 @@ struct ScopeSwitcher: View {
         } label: {
             rowLabel {
                 Image(systemName: systemImage)
-                    .font(.system(size: 15, weight: .regular))
+                    .symbolSize(15, beside: .callout)
                     .foregroundStyle(isActive ? Color.textAction : Color.textTertiary)
             } title: {
                 Text(title)
@@ -200,9 +201,7 @@ struct ScopeSwitcher: View {
             choose(scope)
         } label: {
             rowLabel {
-                Circle()
-                    .fill(Color(hex: folder.color) ?? Color.textDisabled)
-                    .frame(width: 8, height: 8)
+                FolderDot(Color(hex: folder.color) ?? .textDisabled, beside: .callout)
             } title: {
                 Text(folder.name.isEmpty ? String(localized: "Untitled") : folder.name)
             } trailing: {
@@ -227,7 +226,7 @@ struct ScopeSwitcher: View {
         @ViewBuilder trailing: () -> Trailing
     ) -> some View {
         HStack(spacing: 12) {
-            icon().frame(width: 20)
+            icon().frame(width: iconColumn)
             title()
                 .font(.pkBody)
                 .lineLimit(1)

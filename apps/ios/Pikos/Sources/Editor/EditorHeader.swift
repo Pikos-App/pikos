@@ -42,9 +42,11 @@ struct EditorHeader: View {
     /// still shows.
     @State private var tickedTo: Bool?
 
-    /// Where the 26-point box sits to be centred on the title's first line, at the reader's text size.
-    private static var checkboxTop: CGFloat {
-        max(0, (UIFont.preferredFont(forTextStyle: .title1).lineHeight - 26) / 2)
+    @ScaledMetric(relativeTo: .title) private var checkboxSide: CGFloat = 26
+
+    /// Where the checkbox sits to be centred on the title's first line, at the reader's text size.
+    private var checkboxTop: CGFloat {
+        max(0, (UIFont.preferredFont(forTextStyle: .title1).lineHeight - checkboxSide) / 2)
     }
 
     private var facts: PageFacts { PageFacts(page) }
@@ -56,7 +58,7 @@ struct EditorHeader: View {
             // Top-aligned with the box centred on the first line, not on a shared baseline: an empty
             // field has no baseline of its own, so "Untitled" fell below the box.
             HStack(alignment: .top, spacing: 10) {
-                CompletionToggle(isDone: isDone, priority: PagePriority(stored: page.priority)) { done in
+                CompletionToggle(isDone: isDone, priority: PagePriority(stored: page.priority), textStyle: .title) { done in
                     // A repeating page advances instead of finishing, so it waits for the write.
                     if !facts.isRecurring { tickedTo = done }
                     Task {
@@ -64,8 +66,8 @@ struct EditorHeader: View {
                         tickedTo = await store.page(id: page.id).map { $0.status == "done" }
                     }
                 }
-                .frame(width: 26, height: 26)
-                .padding(.top, Self.checkboxTop)
+                .frame(width: checkboxSide, height: checkboxSide)
+                .padding(.top, checkboxTop)
                 .padding(.leading, -4)
                 TextField("Untitled", text: $title, axis: .vertical)
                     .font(.pkDisplay)
@@ -183,7 +185,7 @@ struct EditorHeader: View {
             if let folder, folder.isExternalCalendar {
                 Image(systemName: "calendar.badge.clock")
             } else if let folder {
-                Circle().fill(Color(hex: folder.color) ?? Color.textDisabled).frame(width: 7, height: 7)
+                FolderDot(Color(hex: folder.color) ?? .textDisabled, size: 7, beside: .caption)
             } else {
                 Image(systemName: "tray")
             }

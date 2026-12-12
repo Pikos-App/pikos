@@ -133,7 +133,7 @@ struct PageDragPreview: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            TaskCheckboxMark(isDone: isDone, size: 16)
+            TaskCheckboxMark(isDone: isDone, size: 16, beside: .callout)
             Text(title.isEmpty ? String(localized: "Untitled") : title)
                 .font(.pkBodyMedium)
                 .foregroundStyle(.textPrimary)

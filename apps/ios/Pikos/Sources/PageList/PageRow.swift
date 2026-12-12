@@ -9,17 +9,18 @@ import SwiftUI
 struct CompletionToggle: View {
     let isDone: Bool
     var priority: PagePriority? = nil
+    var textStyle: Font.TextStyle = .callout
     let onToggle: (Bool) -> Void
 
     var body: some View {
         Button {
             onToggle(!isDone)
         } label: {
-            TaskCheckboxMark(isDone: isDone, stroke: stroke, size: 19)
+            TaskCheckboxMark(isDone: isDone, stroke: stroke, size: 19, beside: textStyle)
+                .modifier(CheckboxSlot())
         }
         .buttonStyle(.plain)
         // `contentShape` must follow the frame, or the hit area stays the size of the glyph.
-        .frame(width: 44, height: 44)
         .contentShape(Rectangle())
         // Ahead of the row's hold menu and drag, which made a plain button's tap wait about half a
         // second on a phone. The button stays for VoiceOver, which activates it directly.
@@ -44,18 +45,40 @@ extension PriorityWithoutColor {
     }
 }
 
-/// Select mode's circle, drawn in the checkbox's slot at a fixed size. The system's edit-mode circle
-/// grew with the text size in a gutter of its own, so it drifted off the checkbox and pushed the
-/// title along. Hidden from VoiceOver: the row carries the selected state, and a reorder handle is
-/// named after the row's first element.
+/// The room a row's checkbox or select circle takes: 44 points, or more once the title's first line
+/// is taller than that leaves room for, so the mark stays centred on that line at every text size.
+private struct CheckboxSlot: ViewModifier {
+    /// Matches the space a comfortable row keeps above its title.
+    private static let lineInset: CGFloat = 12
+    private static let sideInset: CGFloat = 6
+
+    /// The select circle's size, so the slot is one width whichever mark is in it.
+    @ScaledMetric(relativeTo: .callout) private var widestMark: CGFloat = 21
+
+    func body(content: Content) -> some View {
+        ZStack {
+            Text(verbatim: " ")
+                .font(.pkBodyMedium)
+                .padding(.vertical, Self.lineInset)
+                .accessibilityHidden(true)
+            content
+        }
+        .frame(width: max(44, widestMark + 2 * Self.sideInset))
+        .frame(minHeight: 44)
+    }
+}
+
+/// Select mode's circle, drawn in the checkbox's slot. The system's edit-mode circle takes a wider
+/// gutter of its own, so it sits off the checkbox and pushes the title along. Hidden from VoiceOver:
+/// the row carries the selected state, and a reorder handle is named after the row's first element.
 struct SelectionMark: View {
     let isSelected: Bool
 
     var body: some View {
         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-            .font(.system(size: 21))
+            .symbolSize(21, beside: .callout)
             .foregroundStyle(isSelected ? Color.interactiveFill : Color.borderPrimary)
-            .frame(width: 44, height: 44)
+            .modifier(CheckboxSlot())
             .accessibilityHidden(true)
     }
 }
@@ -148,14 +171,12 @@ struct PageRow: View {
         HStack(spacing: 6) {
             if page.isRecurring {
                 Image(systemName: "repeat")
-                    .font(.system(size: 11, weight: .medium))
+                    .symbolSize(11, weight: .medium, beside: .subheadline)
                     .foregroundStyle(.textTertiary)
                     .accessibilityLabel("Repeats")
             }
             if showsFolder, let folder {
-                Circle()
-                    .fill(Color(hex: folder.color) ?? Color.textDisabled)
-                    .frame(width: 8, height: 8)
+                FolderDot(Color(hex: folder.color) ?? .textDisabled, beside: .subheadline)
                     .accessibilityLabel("In \(folder.name)")
             }
         }

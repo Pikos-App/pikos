@@ -83,6 +83,53 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(app.staticTexts["Select pages"].waitForExistence(timeout: 5), "a tap on the row takes it back")
     }
 
+    // qa: IOS-152
+    func testAtTheLargestTextTheCheckboxGrowsAndStaysOnTheTitlesFirstLine() {
+        showView("Inbox")
+        quickAdd("Errand")
+        assertRowExists("Errand")
+        let defaultWidth = app.buttons["Mark as done"].firstMatch.frame.width
+
+        relaunchAtTheLargestText()
+        showView("Inbox")
+        assertRowExists("Errand")
+        let title = app.staticTexts["Errand"].firstMatch
+        let checkbox = app.buttons["Mark as done"].firstMatch
+        XCTAssertGreaterThan(checkbox.frame.width, defaultWidth * 1.3, "the box grows with the title")
+        XCTAssertEqual(checkbox.frame.midY, title.frame.midY, accuracy: 4, "beside its line")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "Mark as done").count, 1)
+
+        let row = row(titled: "Errand")
+        let checkboxCentre = CGPoint(x: checkbox.frame.midX - row.frame.minX, y: checkbox.frame.midY - row.frame.minY)
+        app.buttons["Select"].firstMatch.tap()
+        let circle = app.images["circle"].firstMatch
+        XCTAssertTrue(circle.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(circle.frame.midX - row.frame.minX, checkboxCentre.x, accuracy: 1, "select mode's circle takes its place")
+        XCTAssertEqual(circle.frame.midY - row.frame.minY, checkboxCentre.y, accuracy: 1)
+    }
+
+    // qa: IOS-153
+    func testAtTheLargestTextHoldingAButtonOnTheBarShowsItLarge() {
+        relaunchAtTheLargestText()
+        let search = app.buttons["Search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        let enlarged = app.staticTexts["Search"].firstMatch
+        XCTAssertFalse(enlarged.exists)
+
+        let centre = CGPoint(x: search.frame.midX, y: search.frame.midY)
+        TouchPath(stops: [.init(point: centre, hold: 4)]).perform(whileDown: {
+            XCTAssertTrue(enlarged.waitForExistence(timeout: 3), "the held button's name shows in the middle of the screen")
+        })
+    }
+
+    private func relaunchAtTheLargestText() {
+        app.terminate()
+        app.launchArguments += [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+    }
+
     // qa: IOS-88
     func testTheSelectBarNamesItsVerbsAndSetsPriorityFromMore() {
         showView("Inbox")
@@ -2067,11 +2114,7 @@ final class TierOneTests: PikosUITestCase {
 
     // qa: IOS-126
     func testAtTheLargestTextUndoSitsUnderTheWholeNotice() {
-        app.terminate()
-        app.launchArguments += [
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
-        ]
-        app.launch()
+        relaunchAtTheLargestText()
         let title = "Return the library book and the two films"
         deleteFromTheInbox(title)
 

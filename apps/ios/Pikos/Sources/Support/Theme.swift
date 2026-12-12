@@ -91,11 +91,47 @@ extension View {
             .padding(.horizontal, -horizontal)
     }
 
+    /// A symbol drawn at its own size at the default text size, growing as the `beside` style does.
+    func symbolSize(
+        _ size: CGFloat, weight: Font.Weight = .regular, beside textStyle: Font.TextStyle
+    ) -> some View {
+        self.modifier(SymbolSize(size: size, weight: weight, textStyle: textStyle))
+    }
+
     /// The rows of a `pikosFormStyle` form, on the raised surface. Left alone they take the system's
     /// grouped grey, which on the dark theme's warm ground reads as another app. Applied to the form's
     /// content rather than the form, because a row background is read off each row.
     func pikosFormRows() -> some View {
         self.listRowBackground(Color.surfaceElevated)
+    }
+}
+
+private struct SymbolSize: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+
+    init(size: CGFloat, weight: Font.Weight, textStyle: Font.TextStyle) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: textStyle)
+        self.weight = weight
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight))
+    }
+}
+
+/// A folder's colour beside its name, growing as the `beside` style does.
+struct FolderDot: View {
+    private let color: Color
+    @ScaledMetric private var size: CGFloat
+
+    init(_ color: Color, size: CGFloat = 8, beside textStyle: Font.TextStyle) {
+        self.color = color
+        _size = ScaledMetric(wrappedValue: size, relativeTo: textStyle)
+    }
+
+    var body: some View {
+        Circle().fill(color).frame(width: size, height: size)
     }
 }
 
@@ -106,17 +142,24 @@ enum TaskSymbol {
     static let open = "square"
 }
 
-/// The square checkbox the desktop draws, with its stroke carrying priority while open.
+/// The square checkbox the desktop draws, with its stroke carrying priority while open. It grows as
+/// the `beside` style does.
 struct TaskCheckboxMark: View {
-    let isDone: Bool
-    var stroke: Color = .borderPrimary
-    var size: CGFloat = 20
+    private let isDone: Bool
+    private let stroke: Color
+    @ScaledMetric private var size: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    init(isDone: Bool, stroke: Color = .borderPrimary, size: CGFloat, beside textStyle: Font.TextStyle) {
+        self.isDone = isDone
+        self.stroke = stroke
+        _size = ScaledMetric(wrappedValue: size, relativeTo: textStyle)
+    }
+
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-            .strokeBorder(isDone ? Color.clear : stroke, lineWidth: 1.5)
+            .strokeBorder(isDone ? Color.clear : stroke, lineWidth: max(1.5, size * 0.075))
             .background(
                 RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
                     .fill(isDone ? Color.textTertiary.opacity(0.55) : Color.clear)

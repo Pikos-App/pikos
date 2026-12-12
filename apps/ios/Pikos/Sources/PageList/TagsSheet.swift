@@ -52,7 +52,7 @@ struct TagsSheet: View {
                                 } label: {
                                     HStack(spacing: 6) {
                                         Text("#\(tag)")
-                                        Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                                        Image(systemName: "xmark").symbolSize(10, weight: .bold, beside: .subheadline)
                                     }
                                     .font(.pkUI)
                                     .foregroundStyle(.textInverse)

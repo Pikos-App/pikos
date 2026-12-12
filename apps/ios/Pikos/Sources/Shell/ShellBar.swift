@@ -39,7 +39,8 @@ struct ShellBar: View {
         }
         .padding(6)
         .frame(height: Self.height)
-        // A bar of fixed height: past this size its labels truncate to a letter.
+        // A bar of fixed height: past this size its labels truncate to a letter, so a hold on a
+        // control shows it large instead.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .floatingSurface(in: Capsule())
         .sensoryFeedback(.selection, trigger: pane?.wrappedValue)
@@ -71,6 +72,7 @@ struct ShellBar: View {
         } label: {
             HStack(spacing: 7) {
                 Image(systemName: systemImage)
+                    // Fixed, since a growing icon leaves "Calendar" too little room on a narrow phone.
                     .font(.system(size: 15, weight: .medium))
                 Text(title)
                     .font(.pkUI)
@@ -89,37 +91,42 @@ struct ShellBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: systemImage) }
     }
 
     /// The pane on screen, standing in for the whole bar while it is out of the way.
     private func expandButton(_ pane: Route.Pane) -> some View {
-        Button(action: onExpand) {
-            Image(systemName: pane == .list ? "list.bullet" : "calendar")
-                .font(.system(size: 17, weight: .medium))
+        let systemImage = pane == .list ? "list.bullet" : "calendar"
+
+        return Button(action: onExpand) {
+            Image(systemName: systemImage)
+                .symbolSize(17, weight: .medium, beside: .body)
                 .foregroundStyle(.textAction)
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
         }
         .buttonStyle(CaptureButtonStyle())
         .accessibilityLabel("Show the bar")
+        .accessibilityShowsLargeContentViewer { Label("Show the bar", systemImage: systemImage) }
     }
 
     private var searchButton: some View {
         Button(action: onSearch) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 17, weight: .medium))
+                .symbolSize(17, weight: .medium, beside: .body)
                 .foregroundStyle(.textSecondary)
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
         }
         .buttonStyle(CaptureButtonStyle())
         .accessibilityLabel("Search")
+        .accessibilityShowsLargeContentViewer { Label("Search", systemImage: "magnifyingglass") }
     }
 
     private var captureButton: some View {
         Button(action: onCapture) {
             Image(systemName: "plus")
-                .font(.system(size: 18, weight: .semibold))
+                .symbolSize(18, weight: .semibold, beside: .body)
                 .foregroundStyle(.textInverse)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(.textAction))
@@ -128,6 +135,7 @@ struct ShellBar: View {
         .buttonStyle(CaptureButtonStyle())
         .accessibilityLabel("New page")
         .accessibilityHint("Type a sentence and Pikos reads the date, priority and tags out of it")
+        .accessibilityShowsLargeContentViewer { Label("New page", systemImage: "plus") }
     }
 }
 

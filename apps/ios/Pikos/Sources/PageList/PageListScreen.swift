@@ -129,7 +129,7 @@ struct PageListScreen: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 18, weight: .regular))
+                    .symbolSize(18, beside: .title2)
                     .foregroundStyle(.textSecondary)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(store.scope.title)
@@ -185,7 +185,7 @@ struct PageListScreen: View {
             #endif
         } label: {
             Image(systemName: "arrow.up.arrow.down")
-                .font(.system(size: 16, weight: .regular))
+                .symbolSize(16, beside: .subheadline)
                 .foregroundStyle(.textSecondary)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
@@ -394,7 +394,7 @@ struct PageListScreen: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
+                    .symbolSize(11, weight: .semibold, beside: .subheadline)
                     .rotationEffect(.degrees(store.isCompletedExpanded ? 90 : 0))
                 Text("Completed")
                     .font(.pkUI)
@@ -652,10 +652,7 @@ struct PageListScreen: View {
         isDestructive: Bool = false
     ) -> some View {
         VStack(spacing: 3) {
-            // One height for every symbol, or a taller one pushes its label below the others.
-            Image(systemName: systemImage)
-                .font(.system(size: 17, weight: .regular))
-                .frame(height: 22)
+            VerbIcon(systemImage: systemImage)
             ViewThatFits(in: .vertical) {
                 Text(title)
                     .multilineTextAlignment(.center)
@@ -739,6 +736,20 @@ struct PageListScreen: View {
 private struct SelectedPages: Identifiable {
     let id = UUID()
     let pages: [PageSummary]
+}
+
+/// A select bar verb's symbol. A view of its own so its height is scaled inside the bar's text size cap.
+private struct VerbIcon: View {
+    let systemImage: String
+
+    /// One height for every symbol, or a taller one pushes its label below the others.
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 22
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .symbolSize(17, beside: .body)
+            .frame(height: height)
+    }
 }
 
 /// A tap on a row opens its page: pushed over the list on a phone, and in the three panels put in

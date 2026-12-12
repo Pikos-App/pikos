@@ -17,6 +17,8 @@ struct CalendarBlockView: View {
     var squaredBottom = false
     var onToggle: (() -> Void)?
 
+    @ScaledMetric(relativeTo: .caption) private var markSize: CGFloat = 12
+
     private var isCompact: Bool { height < 34 }
 
     var body: some View {
@@ -63,12 +65,12 @@ struct CalendarBlockView: View {
     private var leadingMark: some View {
         if isRecurring && !showsCheckbox {
             Image(systemName: "repeat")
-                .font(.system(size: 9, weight: .semibold))
+                .symbolSize(9, weight: .semibold, beside: .caption)
                 .foregroundStyle(.textTertiary)
-                .frame(width: 12, height: 12)
+                .frame(width: markSize, height: markSize)
         } else if showsCheckbox {
-            TaskCheckboxMark(isDone: isDone, stroke: tint, size: 12)
-                .frame(width: 22, height: 22)
+            TaskCheckboxMark(isDone: isDone, stroke: tint, size: 12, beside: .caption)
+                .frame(width: markSize + 10, height: markSize + 10)
                 .contentShape(Rectangle())
                 .onTapGesture { onToggle?() }
                 .padding(-5)

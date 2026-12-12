@@ -34,7 +34,7 @@ struct HeaderIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 17, weight: .regular))
+                .symbolSize(17, beside: .body)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

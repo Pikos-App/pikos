@@ -120,7 +120,7 @@ struct DayPeek: View {
                         .foregroundStyle(.textTertiary)
                         .lineLimit(1)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
+                        .symbolSize(10, weight: .semibold, beside: .caption)
                         .foregroundStyle(.textDisabled)
                 }
             }

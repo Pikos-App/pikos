@@ -19,7 +19,8 @@ struct TouchPath {
 
     let stops: [Stop]
 
-    func perform(file: StaticString = #filePath, line: UInt = #line) {
+    /// `whileDown` runs once the touch has started, for something only on screen while the finger is.
+    func perform(whileDown: () -> Void = {}, file: StaticString = #filePath, line: UInt = #line) {
         guard let first = stops.first,
             let pathClass = NSClassFromString("XCPointerEventPath") as? NSObject.Type,
             let recordClass = NSClassFromString("XCSynthesizedEventRecord") as? NSObject.Type
@@ -64,6 +65,7 @@ struct TouchPath {
         _ = synthesizer.perform(
             NSSelectorFromString("synthesizeEvent:completion:"), with: record,
             with: unsafeBitCast(completion, to: AnyObject.self))
+        whileDown()
         XCTWaiter().wait(for: [done], timeout: offset + 10)
     }
 

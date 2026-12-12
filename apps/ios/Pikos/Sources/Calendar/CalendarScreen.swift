@@ -289,7 +289,7 @@ struct CalendarScreen: View {
                 Button(action: backToMonth) {
                     HStack(spacing: 2) {
                         Image(systemName: "chevron.backward")
-                            .font(.system(size: 17, weight: .semibold))
+                            .symbolSize(17, weight: .semibold, beside: .subheadline)
                         Text("Month")
                             .font(.pkUI)
                     }
@@ -310,7 +310,7 @@ struct CalendarScreen: View {
                             .foregroundStyle(.textPrimary)
                             .lineLimit(1)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 13, weight: .semibold))
+                            .symbolSize(13, weight: .semibold, beside: .title2)
                             .foregroundStyle(.textTertiary)
                             .rotationEffect(.degrees(isJumping ? 180 : 0))
                     }

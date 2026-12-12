@@ -208,7 +208,7 @@ struct CalendarGrid: View {
 
         return HStack(spacing: 5) {
             if let entry, !entry.isRecurring {
-                TaskCheckboxMark(isDone: done, stroke: tint, size: 11)
+                TaskCheckboxMark(isDone: done, stroke: tint, size: 11, beside: .caption)
             }
             Text(entry.map { $0.title.isEmpty ? String(localized: "Untitled") : $0.title } ?? "")
                 .font(.system(.caption, weight: .medium))
@@ -325,7 +325,7 @@ struct CalendarGrid: View {
             setFolded(band, !isFolded)
         } label: {
             Image(systemName: isFolded ? "rectangle.expand.vertical" : "rectangle.compress.vertical")
-                .font(.system(size: 11, weight: .semibold))
+                .symbolSize(11, weight: .semibold, beside: .caption2)
                 .foregroundStyle(.textTertiary)
                 .frame(width: Self.foldButtonSize, height: Self.foldButtonSize)
                 .contentShape(Rectangle())

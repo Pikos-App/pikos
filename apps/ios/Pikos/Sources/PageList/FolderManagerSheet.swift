@@ -144,9 +144,7 @@ struct FolderManagerSheet: View {
     }
 
     private func swatch(_ folder: Folder) -> some View {
-        Circle()
-            .fill(Color(hex: folder.color) ?? Color.textTertiary.opacity(0.25))
-            .frame(width: 14, height: 14)
+        FolderDot(Color(hex: folder.color) ?? .textTertiary.opacity(0.25), size: 14, beside: .body)
             .overlay(
                 Circle().strokeBorder(Color.textTertiary.opacity(0.35), lineWidth: folder.color == nil ? 1 : 0)
             )
