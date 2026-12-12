@@ -111,6 +111,16 @@ public enum EditorBridge {
         }
     }
 
+    /// Size the document's text to the reader's. `bodyPx` is the body text's size
+    /// in CSS pixels, and headings, lists and checkboxes follow it.
+    public struct OutgoingSetTextSizePayload: Codable, Equatable {
+        public let bodyPx: Double
+
+        public init(bodyPx: Double) {
+            self.bodyPx = bodyPx
+        }
+    }
+
     /// Apply the host's colour scheme so the editor matches the app around it.
     public struct OutgoingSetThemePayload: Codable, Equatable {
         public let accent: String
@@ -159,6 +169,7 @@ public enum EditorBridge {
         case setCursorBlinks(OutgoingSetCursorBlinksPayload)
         case setEditable(OutgoingSetEditablePayload)
         case setLink(OutgoingSetLinkPayload)
+        case setTextSize(OutgoingSetTextSizePayload)
         case setTheme(OutgoingSetThemePayload)
         case toggleBlock(OutgoingToggleBlockPayload)
         case toggleMark(OutgoingToggleMarkPayload)
@@ -174,6 +185,7 @@ public enum EditorBridge {
             case .setCursorBlinks: return "setCursorBlinks"
             case .setEditable: return "setEditable"
             case .setLink: return "setLink"
+            case .setTextSize: return "setTextSize"
             case .setTheme: return "setTheme"
             case .toggleBlock: return "toggleBlock"
             case .toggleMark: return "toggleMark"
@@ -198,6 +210,7 @@ public enum EditorBridge {
             case .setCursorBlinks(let p): payloadData = try encoder.encode(p)
             case .setEditable(let p): payloadData = try encoder.encode(p)
             case .setLink(let p): payloadData = try encoder.encode(p)
+            case .setTextSize(let p): payloadData = try encoder.encode(p)
             case .setTheme(let p): payloadData = try encoder.encode(p)
             case .toggleBlock(let p): payloadData = try encoder.encode(p)
             case .toggleMark(let p): payloadData = try encoder.encode(p)

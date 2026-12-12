@@ -17,6 +17,7 @@ struct EditorScreen: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(Route.self) private var route
     @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .callout) private var bodyTextSize: CGFloat = 16
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -120,6 +121,7 @@ struct EditorScreen: View {
                 controller: controller,
                 colorScheme: colorScheme,
                 accentColor: Brand.linkHex(dark: colorScheme == .dark),
+                bodyTextSize: bodyTextSize,
                 isEditable: editable,
                 // Every callback hops to the main actor explicitly: whether WebKit's delegate
                 // callbacks are main-actor-isolated depends on the SDK, and hopping is correct

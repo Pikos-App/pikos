@@ -64,6 +64,10 @@ export const HOST_TO_WEBVIEW = {
     doc: "Link the selection, or the whole link under the caret, to `href`; an empty `href` removes that link. With nothing selected and no link under the caret, the address goes in as its own linked text. An address with no scheme gets https://, as on the desktop.",
     fields: { href: "string" },
   },
+  setTextSize: {
+    doc: "Size the document's text to the reader's. `bodyPx` is the body text's size in CSS pixels, and headings, lists and checkboxes follow it.",
+    fields: { bodyPx: "number" },
+  },
   setTheme: {
     doc: "Apply the host's colour scheme so the editor matches the app around it.",
     fields: { accent: "string", scheme: "string" },

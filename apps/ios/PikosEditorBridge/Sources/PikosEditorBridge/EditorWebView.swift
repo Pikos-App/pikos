@@ -26,6 +26,9 @@ public struct EditorWebView: UIViewRepresentable {
     public var colorScheme: ColorScheme = .light
     public var accentColor: String = "#d1603d"
 
+    /// The body text's size in points. Headings, lists and checkboxes follow it.
+    public var bodyTextSize: CGFloat = 16
+
     /// Whether the surface takes input. False for a page written by a newer schema than this build
     /// can save: a surface that accepts keystrokes and drops them reads as the app losing work.
     public var isEditable: Bool = true
@@ -61,6 +64,7 @@ public struct EditorWebView: UIViewRepresentable {
         controller: EditorController? = nil,
         colorScheme: ColorScheme = .light,
         accentColor: String = "#d1603d",
+        bodyTextSize: CGFloat = 16,
         isEditable: Bool = true,
         onDocumentChanged: @escaping (String, String, String) -> Void,
         onSelectionChanged: @escaping (EditorBridge.IncomingSelectionChangedPayload) -> Void = { _ in },
@@ -77,6 +81,7 @@ public struct EditorWebView: UIViewRepresentable {
         self.controller = controller
         self.colorScheme = colorScheme
         self.accentColor = accentColor
+        self.bodyTextSize = bodyTextSize
         self.isEditable = isEditable
         self.onDocumentChanged = onDocumentChanged
         self.onSelectionChanged = onSelectionChanged
@@ -159,6 +164,11 @@ public struct EditorWebView: UIViewRepresentable {
                 .setTheme(.init(accent: accentColor, scheme: scheme)), on: webView)
         }
 
+        if context.coordinator.appliedTextSize != bodyTextSize {
+            context.coordinator.appliedTextSize = bodyTextSize
+            context.coordinator.send(.setTextSize(.init(bodyPx: bodyTextSize)), on: webView)
+        }
+
         if context.coordinator.appliedEditable != isEditable {
             context.coordinator.appliedEditable = isEditable
             context.coordinator.send(.setEditable(.init(editable: isEditable)), on: webView)
@@ -191,6 +201,7 @@ public struct EditorWebView: UIViewRepresentable {
         var isReady = false
         var loadedPageId: String?
         var appliedTheme: String?
+        var appliedTextSize: CGFloat?
         /// The editor starts editable, so `nil` here and `true` in the view
         /// agree without a message; only a locked page costs one.
         var appliedEditable: Bool?
@@ -310,6 +321,8 @@ public struct EditorWebView: UIViewRepresentable {
                     send(
                         .setTheme(.init(accent: parent.accentColor, scheme: appliedTheme ?? "light")),
                         on: webView)
+                    appliedTextSize = parent.bodyTextSize
+                    send(.setTextSize(.init(bodyPx: parent.bodyTextSize)), on: webView)
                     sendCursorBlinks(on: webView)
                     // Sent before the document can take a keystroke, so a locked page is never editable
                     // between ready and the first update pass.

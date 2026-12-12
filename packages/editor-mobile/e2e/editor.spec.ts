@@ -595,6 +595,56 @@ test.describe("host commands", () => {
     expect(accent).toBe("#00ff00");
   });
 
+  test("the body, headings and a checkbox grow with the host's text size", async ({ page }) => {
+    const text = (value: string) => [{ text: value, type: "text" }];
+    const heading = (level: number) => ({
+      attrs: { level },
+      content: text(`Heading ${level}`),
+      type: "heading",
+    });
+    await sendToEditor(page, "load", {
+      doc: JSON.stringify({
+        content: [
+          { content: text("Body"), type: "paragraph" },
+          heading(1),
+          heading(2),
+          heading(3),
+          {
+            content: [
+              {
+                attrs: { checked: false },
+                content: [{ content: text("Task"), type: "paragraph" }],
+                type: "taskItem",
+              },
+            ],
+            type: "taskList",
+          },
+        ],
+        type: "doc",
+      }),
+      pageId: "p1",
+    });
+
+    const sizes = () =>
+      page.evaluate(() => {
+        const fontSize = (selector: string) =>
+          parseFloat(
+            getComputedStyle(document.querySelector(`.ProseMirror ${selector}`)!).fontSize
+          );
+        return {
+          body: fontSize("> p"),
+          checkbox: document.querySelector("input[type=checkbox]")!.getBoundingClientRect().width,
+          h1: fontSize("h1"),
+          h2: fontSize("h2"),
+          h3: fontSize("h3"),
+        };
+      });
+    expect(await sizes()).toEqual({ body: 16, checkbox: 16, h1: 28, h2: 20, h3: 17 });
+
+    await sendToEditor(page, "setTextSize", { bodyPx: 51 });
+    expect(await sizes()).toEqual({ body: 51, checkbox: 51, h1: 63, h2: 55, h3: 52 });
+  });
+
   test("the cursor beside a block with no text stops blinking when the host asks", async ({
     page,
   }) => {

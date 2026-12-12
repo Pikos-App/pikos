@@ -158,6 +158,24 @@ final class TierOneTests: PikosUITestCase {
             app.buttons["Settings"].firstMatch.frame.minY, trash.frame.maxY, "Trash and Settings each get a line")
     }
 
+    // qa: IOS-156
+    func testAtTheLargestTextAPagesWritingGrows() {
+        quickAdd("Trip notes today // Pack")
+        func openedBody() -> XCUIElement {
+            assertRowExists("Trip notes")
+            app.staticTexts["Trip notes"].firstMatch.tap()
+            let body = app.webViews.firstMatch.staticTexts["Pack"].firstMatch
+            XCTAssertTrue(body.waitForExistence(timeout: Self.timeout))
+            return body
+        }
+        let defaultHeight = openedBody().frame.height
+        app.navigationBars.buttons.firstMatch.tap()
+
+        relaunchAtTheLargestText()
+        let body = openedBody()
+        wait(until: { body.frame.height > defaultHeight * 2 })
+    }
+
     private func relaunchAtTheLargestText() {
         app.terminate()
         app.launchArguments += [

@@ -251,6 +251,11 @@ function handleHostMessage({ editor, flushChange, hasUnsentChange }: Mounted, ra
       setLink(editor, withLinkScheme(href));
       return;
     }
+    case "setTextSize": {
+      const { bodyPx } = parsed.payload as { bodyPx: number };
+      document.documentElement.style.setProperty("--pikos-body-size", `${bodyPx}px`);
+      return;
+    }
     case "setTheme": {
       const { accent, scheme } = parsed.payload as { accent: string; scheme: string };
       applyTheme(scheme, accent);

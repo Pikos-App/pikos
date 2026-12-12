@@ -30,6 +30,7 @@ struct QuickAddSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .callout) private var bodyTextSize: CGFloat = 16
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
@@ -289,6 +290,7 @@ struct QuickAddSheet: View {
             controller: controller,
             colorScheme: colorScheme,
             accentColor: Brand.linkHex(dark: colorScheme == .dark),
+            bodyTextSize: bodyTextSize,
             // In place rather than through a Task, so the body is current once a flush returns.
             onDocumentChanged: { _, json, _ in
                 MainActor.assumeIsolated { document = PageDocument.isBlank(json) ? nil : json }
