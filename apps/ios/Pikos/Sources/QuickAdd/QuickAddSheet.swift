@@ -143,9 +143,11 @@ struct QuickAddSheet: View {
                             isFinished = true
                             dismiss()
                         }
+                        .keyboardShortcut(.cancelAction)
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Add") { Task { await save() } }
+                            .keyboardShortcut(.return)
                             .disabled(!canSave)
                     }
                 }

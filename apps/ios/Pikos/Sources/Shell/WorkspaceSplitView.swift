@@ -26,11 +26,7 @@ struct WorkspaceSplitView: View {
                         ShellBar(
                             pane: nil,
                             onSearch: { route.openSearch(replacing: true) },
-                            onCapture: {
-                                route.isSwitcherPresented = false
-                                route.presentQuickAdd(
-                                    from: store, under: .list, besideCalendar: route.path.isEmpty)
-                            }
+                            onCapture: { route.presentQuickAdd(from: store, in: .split) }
                         )
                         .transition(.opacity)
                     }

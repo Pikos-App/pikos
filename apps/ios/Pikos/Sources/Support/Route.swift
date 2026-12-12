@@ -91,8 +91,18 @@ final class Route {
     /// A new page swiped away before it was added, offered again when quick add next opens empty.
     var quickAddDraft = QuickAddDraft()
 
-    /// Quick add from the bar, landing where the reader is looking: `pane` is the one the bar sits
-    /// under, which is the list whenever both are on screen.
+    /// Quick add from the bar or the New Page key, landing where the reader is looking: in the pane
+    /// on screen, which is the list whenever both are.
+    func presentQuickAdd(from store: WorkspaceStore, in layout: ShellLayout) {
+        isSwitcherPresented = false
+
+        switch layout {
+        case .single: presentQuickAdd(from: store, under: pane)
+        case .sideBySide: presentQuickAdd(from: store, under: .list, besideCalendar: true)
+        case .split: presentQuickAdd(from: store, under: .list, besideCalendar: path.isEmpty)
+        }
+    }
+
     func presentQuickAdd(from store: WorkspaceStore, under pane: Pane, besideCalendar: Bool = false) {
         quickAddPrefill = ""
         quickAddPrefillDate = nil
@@ -111,6 +121,8 @@ final class Route {
     /// where it takes the detail column instead of stacking on the page there.
     func openSearch(replacing: Bool = false) {
         isSwitcherPresented = false
+        guard path.last != .search else { return }
+
         withTransaction(\.disablesAnimations, true) {
             if replacing { path = [.search] } else { path.append(.search) }
         }
@@ -132,6 +144,10 @@ final class Route {
     /// A home-screen quick action waiting for the shell to act on it. The one that launched the app
     /// arrives before any view exists.
     var homeScreenAction: HomeScreenAction?
+
+    /// A menu command or its key, waiting for the shell to act on it, since what some do depends on
+    /// the shell's layout.
+    var menuCommand: MenuCommand?
 
     /// Select mode hands the bottom of the screen to the list's verbs, so the shell's bar steps aside.
     var isSelectingPages = false
@@ -202,6 +218,15 @@ final class Route {
         quickAddPrefillDate = nil
         quickAddPrefillMinutes = nil
         quickAddContext = QuickAddContext()
+    }
+
+    /// One step back, as the open screen's own Back button.
+    func goBack() {
+        switch path.last {
+        case .search: closeSearch()
+        case .page: path.removeLast()
+        case nil: break
+        }
     }
 
     func open(page id: String) {

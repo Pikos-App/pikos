@@ -117,6 +117,7 @@ struct PikosApp: App {
                 shell
             #endif
         }
+        .commands { MenuCommands(route: route) }
     }
 
     private var shell: some View {
@@ -363,6 +364,11 @@ struct RootView: View {
             route.homeScreenAction = nil
             perform(action)
         }
+        .onChange(of: route.menuCommand) { _, command in
+            guard let command else { return }
+            route.menuCommand = nil
+            perform(command, in: layout)
+        }
         .onChange(of: route.path) { _, _ in
             openPage = route.openPageId ?? ""
             openPageAt = Date().timeIntervalSince1970
@@ -382,6 +388,21 @@ struct RootView: View {
         case .quickAdd: route.handle(URL(string: "pikos://quick-add")!, store: store)
         case .search: route.handle(URL(string: "pikos://search")!, store: store)
         case .newPage: Task { await openBlankPage() }
+        }
+    }
+
+    private func perform(_ command: MenuCommand, in layout: ShellLayout) {
+        let isWorkspaceReachable = store.openFailure == nil && !UIApplication.shared.isShowingModal
+        guard isWorkspaceReachable else { return }
+
+        switch command {
+        case .newPage: route.presentQuickAdd(from: store, in: layout)
+        case .closePage: route.path = []
+        case .settings:
+            route.isSwitcherPresented = false
+            route.isSettingsPresented = true
+        case .search: route.openSearch(replacing: layout == .split)
+        case .back: route.goBack()
         }
     }
 

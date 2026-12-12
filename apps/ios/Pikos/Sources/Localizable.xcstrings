@@ -113,6 +113,9 @@
     "At the time" : {
 
     },
+    "Back" : {
+
+    },
     "Back up to Files" : {
 
     },
@@ -153,6 +156,9 @@
 
     },
     "Cleared the date on %lld" : {
+
+    },
+    "Close Page" : {
 
     },
     "Colour of %@" : {
@@ -465,6 +471,9 @@
     "New folder" : {
 
     },
+    "New Page" : {
+
+    },
     "New page" : {
 
     },
@@ -705,6 +714,9 @@
     "Search pages" : {
 
     },
+    "Search…" : {
+
+    },
     "Select All" : {
 
     },
@@ -718,6 +730,9 @@
 
     },
     "Settings" : {
+
+    },
+    "Settings…" : {
 
     },
     "Share…" : {

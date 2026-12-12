@@ -44,12 +44,7 @@ struct WorkspaceScreen: View {
                         pane: isSideBySide ? nil : $route.pane,
                         isMinimized: !isSideBySide && route.isBarMinimized,
                         onSearch: { route.openSearch() },
-                        onCapture: {
-                            route.isSwitcherPresented = false
-                            route.presentQuickAdd(
-                                from: store, under: isSideBySide ? .list : route.pane,
-                                besideCalendar: isSideBySide)
-                        },
+                        onCapture: { route.presentQuickAdd(from: store, in: layout) },
                         onExpand: {
                             withAnimation(reduceMotion ? nil : .pkQuick) { route.isBarMinimized = false }
                         }
