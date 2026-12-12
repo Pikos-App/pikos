@@ -9,6 +9,8 @@ import WidgetKit
 
 @main
 struct PikosApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     // No default values: `store` and `sync` are built together in `init` so the second can read
     // the first, and a default would construct a `WorkspaceStore` that is thrown away.
     @State private var store: WorkspaceStore
@@ -356,6 +358,11 @@ struct RootView: View {
             guard pending != nil else { return }
             route.applyPending(to: store)
         }
+        .onChange(of: route.homeScreenAction, initial: true) { _, action in
+            guard let action else { return }
+            route.homeScreenAction = nil
+            perform(action)
+        }
         .onChange(of: route.path) { _, _ in
             openPage = route.openPageId ?? ""
             openPageAt = Date().timeIntervalSince1970
@@ -366,6 +373,25 @@ struct RootView: View {
         }
         .preferredColorScheme(settings.colorScheme)
         .environment(\.calendar, settings.calendar)
+    }
+
+    private func perform(_ action: HomeScreenAction) {
+        route.closeSheets()
+
+        switch action {
+        case .quickAdd: route.handle(URL(string: "pikos://quick-add")!, store: store)
+        case .search: route.handle(URL(string: "pikos://search")!, store: store)
+        case .newPage: Task { await openBlankPage() }
+        }
+    }
+
+    private func openBlankPage() async {
+        await store.ensureStarted()
+
+        let defaultFolder = store.fileableFolders.first { $0.id == settings.defaultFolderID }
+        guard let page = await store.createPage(NewPage(title: "", folderId: defaultFolder?.id)) else { return }
+
+        route.openBlank(page: page.id)
     }
 
     /// Land back on the page that was open, if the app was only just put away.
@@ -389,6 +415,8 @@ struct RootView: View {
             openPage = ""
             return
         }
+        // Asked again: one may have arrived during the reads above.
+        guard route.path.isEmpty else { return }
         route.path = [.page(openPage)]
     }
 

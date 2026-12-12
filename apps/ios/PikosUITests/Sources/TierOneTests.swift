@@ -330,6 +330,42 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue((input.value as? String ?? "").isEmpty, "with nothing typed")
     }
 
+    // qa: IOS-107
+    func testTheIconsQuickActionsOpenQuickAddSearchAndABlankPage() {
+        app.buttons["Switch view"].firstMatch.tap()
+        app.buttons["Settings"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: Self.timeout))
+
+        chooseQuickAction("Quick Add")
+        let line = textInput("What needs doing?")
+        XCTAssertTrue(line.waitForExistence(timeout: Self.timeout), "quick add takes the place of Settings")
+
+        chooseQuickAction("Search")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(waitForDisappearance(of: line), "with no sheet left over search")
+
+        chooseQuickAction("New Page")
+        let title = textInput("Title")
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "a blank page opens")
+        let focused = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: title)
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: Self.timeout), .completed, "ready for its title")
+        title.typeText("Garden plan")
+        app.navigationBars.buttons.firstMatch.tap()
+        showView("Inbox")
+        assertRowExists("Garden plan")
+    }
+
+    // qa: IOS-108
+    func testAQuickActionLaunchesTheAppWhenItWasNotRunning() {
+        app.terminate()
+
+        chooseQuickAction("Quick Add")
+
+        XCTAssertTrue(textInput("What needs doing?").waitForExistence(timeout: Self.timeout))
+    }
+
     // qa: IOS-74
     func testPickingADayByHandTakesTheTypedDayOutOfTheLine() {
         app.buttons["New page"].firstMatch.tap()
@@ -1597,7 +1633,6 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertFalse(app.buttons["Tomorrow"].exists, "a drag, not a hold that opened the menu")
     }
 
-    /// `waitForExistence` has no opposite, and polling `.exists` in a loop races the query.
     private func openRepeat(_ title: String) {
         holdForMenu(app.collectionViews.staticTexts[title].firstMatch)
         let repeatItem = app.buttons["Repeat…"].firstMatch
@@ -1605,6 +1640,19 @@ final class TierOneTests: PikosUITestCase {
         tapInMenu(repeatItem)
     }
 
+    /// Hold the app's icon on the home screen and tap one of the items it offers.
+    private func chooseQuickAction(_ name: String) {
+        XCUIDevice.shared.press(.home)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let icon = springboard.icons["Pikos Dev"].firstMatch
+        XCTAssertTrue(icon.waitForExistence(timeout: Self.timeout), "the app is on the home screen")
+        if !icon.isHittable { springboard.swipeLeft() }
+        holdForMenu(icon)
+
+        XCTAssertTrue(tapInMenu(springboard.buttons[name].firstMatch), "the icon offers \(name)")
+    }
+
+    /// `waitForExistence` has no opposite, and polling `.exists` in a loop races the query.
     private func waitForDisappearance(of element: XCUIElement) -> Bool {
         let gone = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"), object: element)

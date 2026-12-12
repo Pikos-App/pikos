@@ -172,6 +172,17 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: app.pikos.deeplink
             CFBundleURLSchemes: [pikos]
+        # A long press on the icon. Support/HomeScreenAction.swift acts on each type.
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: app.pikos.quick-add
+            UIApplicationShortcutItemTitle: Quick Add
+            UIApplicationShortcutItemIconSymbolName: plus
+          - UIApplicationShortcutItemType: app.pikos.new-page
+            UIApplicationShortcutItemTitle: New Page
+            UIApplicationShortcutItemIconSymbolName: square.and.pencil
+          - UIApplicationShortcutItemType: app.pikos.search
+            UIApplicationShortcutItemTitle: Search
+            UIApplicationShortcutItemIconSymbolName: magnifyingglass
         # What a page dragged inside Pikos is carried as. PikosSupport's PageDragItem names it.
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: app.pikos.page

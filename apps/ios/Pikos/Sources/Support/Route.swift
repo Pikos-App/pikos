@@ -125,6 +125,14 @@ final class Route {
     /// The page a `?focus=1` link opened, whose timer starts when its editor appears.
     var focusPageId: String?
 
+    /// The blank page just made from the home screen, whose title takes the keyboard when its editor
+    /// has loaded.
+    var titleFocusPageId: String?
+
+    /// A home-screen quick action waiting for the shell to act on it. The one that launched the app
+    /// arrives before any view exists.
+    var homeScreenAction: HomeScreenAction?
+
     /// Select mode hands the bottom of the screen to the list's verbs, so the shell's bar steps aside.
     var isSelectingPages = false
     /// Scrolling down shrinks the shell's bar to one button, and scrolling up or tapping it brings it back.
@@ -198,6 +206,21 @@ final class Route {
 
     func open(page id: String) {
         path.append(.page(id))
+    }
+
+    /// Take down the root's sheets, which would cover a page or search opened beneath them.
+    func closeSheets() {
+        isSettingsPresented = false
+        isTrashPresented = false
+        isFolderManagerPresented = false
+        isQuickAddPresented = false
+    }
+
+    /// Open a page just made, ready for its title.
+    func openBlank(page id: String) {
+        isSwitcherPresented = false
+        titleFocusPageId = id
+        path = [.page(id)]
     }
 
     func showWeek(on day: Date) {

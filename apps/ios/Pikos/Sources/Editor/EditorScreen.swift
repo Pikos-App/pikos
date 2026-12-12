@@ -15,6 +15,7 @@ struct EditorScreen: View {
     let pageId: String
 
     @Environment(WorkspaceStore.self) private var store
+    @Environment(Route.self) private var route
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
@@ -266,6 +267,11 @@ struct EditorScreen: View {
         openBody = makeOpenBody(loaded: page.content)
         reminders = await store.reminders(pageId: pageId)
         await store.markOpened(pageId: pageId)
+
+        if route.titleFocusPageId == pageId {
+            route.titleFocusPageId = nil
+            headerFocus = .title
+        }
     }
 
     private func makeOpenBody(loaded: String) -> OpenPageBody {
