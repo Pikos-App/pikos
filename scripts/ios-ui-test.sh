@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # Run the iPhone app's UI tests on a simulator: builds what changed, runs the tests named, prints
-# each failure with its file and line, then one line with the result and how long it took.
+# each failure with its file and line and each test that never ran, then one line with the result
+# and how long it took.
 #
 #   scripts/ios-ui-test.sh SettingsTests                       one class
 #   scripts/ios-ui-test.sh SettingsTests SpokenRowTests/testX  any mix of classes and tests
@@ -42,8 +43,19 @@ STALL_SECONDS=480
 step() { printf '\033[1m▶ %s\033[0m\n' "$1"; }
 fail() { printf '\033[31merror:\033[0m %s\n' "$1" >&2; exit 1; }
 
+class_file() {  # <class>
+  grep -rlE "class $1\b" "$TESTS" | head -n 1 || true
+}
+
+tests_in() {  # <class file>
+  local class
+  class="$(basename "$1" .swift)"
+  sed -nE "s|^ *func (test[A-Za-z0-9_]*)\(.*|$class/\1|p" "$1"
+}
+
 all=0
 selection=()
+asked=()
 options=()
 for arg in "$@"; do
   case "$arg" in
@@ -53,11 +65,15 @@ for arg in "$@"; do
     -*) fail "no option $arg; see the top of scripts/ios-ui-test.sh" ;;
     *)
       class="${arg%%/*}"
-      grep -rqE "class $class\b" "$TESTS" || fail "no UI test class $class in apps/ios/PikosUITests/Sources"
+      file="$(class_file "$class")"
+      [ -n "$file" ] || fail "no UI test class $class in apps/ios/PikosUITests/Sources"
       if [ "$arg" != "$class" ]; then
         test="${arg#*/}"
         # xcodebuild runs nothing for a test it can't find, and says nothing about it.
-        grep -qE "func $test\(" "$(grep -rlE "class $class\b" "$TESTS" | head -n 1)" || fail "$class has no test $test"
+        grep -qE "func $test\(" "$file" || fail "$class has no test $test"
+        asked+=("$arg")
+      else
+        asked+=($(tests_in "$file"))
       fi
       selection+=("-only-testing:PikosUITests/$arg")
       ;;
@@ -66,6 +82,12 @@ done
 if [ "$all" = 1 ]; then
   [ ${#selection[@]} -eq 0 ] || fail "--all runs every class, so pass it or names, not both"
   selection=(-only-testing:PikosUITests -skip-testing:PikosUITests/ScreenTour -skip-testing:PikosUITests/SpeedTests)
+  for file in "$TESTS"/*.swift; do
+    case "$(basename "$file")" in
+      ScreenTour.swift | SpeedTests.swift) ;;
+      *) asked+=($(tests_in "$file")) ;;
+    esac
+  done
 fi
 [ ${#selection[@]} -gt 0 ] || fail "name the test classes or tests to run, like SettingsTests or SettingsTests/testX, or pass --all"
 
@@ -126,6 +148,7 @@ watch_run() {  # <pid>
 started=$SECONDS
 mkdir -p "$OUT"
 : >"$OUT/flaky.txt"
+printf '%s\n' "${asked[@]}" | sort -u >"$OUT/asked.txt"
 
 python3 "$ROOT/scripts/lib/close_idle_simulators.py" --keep "$DEVICE"
 
@@ -170,5 +193,5 @@ xcrun xcresulttool get test-results tests --path "$BUNDLE" >"$OUT/results.json" 
   fail "the run left no results; its log is $LOG"
 }
 python3 "$ROOT/scripts/lib/ios_ui_results.py" "$OUT/results.json" --root "$ROOT" --simulators "$SIMULATORS" \
-  --seconds $((SECONDS - built)) --total $((SECONDS - started)) --flaky "$OUT/flaky.txt" || rc=1
+  --seconds $((SECONDS - built)) --total $((SECONDS - started)) --asked "$OUT/asked.txt" --flaky "$OUT/flaky.txt" || rc=1
 [ "$rc" = 0 ] || fail "the run failed; its log is $LOG and its screenshots are in $BUNDLE"

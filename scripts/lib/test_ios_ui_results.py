@@ -5,7 +5,7 @@
 
 import unittest
 
-from ios_ui_results import cases, is_flaky, report, succeeded
+from ios_ui_results import cases, is_flaky, never_ran, report, succeeded
 
 
 def message(text, line):
@@ -69,6 +69,21 @@ class Report(unittest.TestCase):
         crash = {"nodeType": "Failure Message", "name": "Pikos crashed"}
 
         self.assertIn("    Pikos crashed\n", report(run(case("testA", "Failed", crash)), "/repo", 1, 30, 35))
+
+    def test_a_test_asked_for_and_missing_from_the_results_is_named_and_fails_the_run(self):
+        results = run(case("testA", "Passed"), case("testB", "Skipped"))
+        asked = ["SettingsTests/testA", "SettingsTests/testB", "FolderTests/testC"]
+
+        missing = never_ran(results, asked)
+
+        self.assertEqual(missing, ["FolderTests/testC"])
+        self.assertIn("? FolderTests/testC never ran\n", report(results, "/repo", 1, 30, 35, missing))
+        self.assertFalse(succeeded(results, missing))
+
+    def test_a_run_that_reported_every_test_asked_for_succeeded(self):
+        results = run(case("testA", "Passed"))
+
+        self.assertTrue(succeeded(results, never_ran(results, ["SettingsTests/testA"])))
 
 
 if __name__ == "__main__":

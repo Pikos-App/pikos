@@ -1,11 +1,11 @@
 """What a run of the iPhone's UI tests came to, from `xcresulttool get test-results tests`.
 
     python3 scripts/lib/ios_ui_results.py results.json --root <repo> --simulators 1 \
-        --seconds 358 --total 381 --flaky flaky.txt
+        --seconds 358 --total 381 --asked asked.txt --flaky flaky.txt
 
-Prints each failure with its file and line, each test that passed only on a retry, and one line
-with the result. Exits 1 when a test failed or when none was reported: xcodebuild can end with
-success having run nothing.
+Prints each failure with its file and line, each test that passed only on a retry, each test asked
+for that the results don't have, and one line with the result. Exits 1 when a test failed or is
+missing: xcodebuild can end with success having run nothing.
 """
 
 import argparse
@@ -47,7 +47,12 @@ def failure_lines(case, root):
     return lines or ["no message; the run's log has what happened"]
 
 
-def report(results, root, simulators, seconds, total):
+def never_ran(results, asked):
+    ran = {name(case) for case in cases(results)}
+    return [test for test in asked if test not in ran]
+
+
+def report(results, root, simulators, seconds, total, missing=()):
     ran = cases(results)
     if not ran:
         return "No test ran."
@@ -61,19 +66,23 @@ def report(results, root, simulators, seconds, total):
             lines.append(f"~ {name(case)} passed only on a retry")
             lines += [f"    {line}" for line in failure_lines(case, root)]
 
+    lines += [f"? {test} never ran" for test in missing]
+
     counts = []
     for result in ("Failed", "Passed", "Skipped"):
         count = sum(case["result"] == result for case in ran)
         if count:
             counts.append(f"{count} {result.lower()}")
+    if missing:
+        counts.append(f"{len(missing)} never ran")
     on = "1 simulator" if simulators == 1 else f"{simulators} simulators"
     lines.append(f"{', '.join(counts)} on {on} in {seconds}s, {total}s with the build")
     return "\n".join(lines)
 
 
-def succeeded(results):
+def succeeded(results, missing=()):
     ran = cases(results)
-    return bool(ran) and all(case["result"] != "Failed" for case in ran)
+    return bool(ran) and not missing and all(case["result"] != "Failed" for case in ran)
 
 
 def main():
@@ -83,13 +92,15 @@ def main():
     parser.add_argument("--simulators", type=int, required=True)
     parser.add_argument("--seconds", type=int, required=True)
     parser.add_argument("--total", type=int, required=True)
+    parser.add_argument("--asked", type=pathlib.Path, required=True)
     parser.add_argument("--flaky", type=pathlib.Path, required=True)
     args = parser.parse_args()
 
     results = json.loads(args.results.read_text())
     args.flaky.write_text("".join(f"{name(case)}\n" for case in cases(results) if is_flaky(case)))
-    print(report(results, args.root, args.simulators, args.seconds, args.total))
-    sys.exit(0 if succeeded(results) else 1)
+    missing = never_ran(results, args.asked.read_text().split())
+    print(report(results, args.root, args.simulators, args.seconds, args.total, missing))
+    sys.exit(0 if succeeded(results, missing) else 1)
 
 
 if __name__ == "__main__":
