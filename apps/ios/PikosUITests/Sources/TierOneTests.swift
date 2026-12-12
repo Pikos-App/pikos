@@ -132,11 +132,127 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(app.staticTexts["Cleared 2 dates"].waitForExistence(timeout: 5))
     }
 
-    private func chooseWhen(_ choice: String, for titles: [String]) {
+    // qa: IOS-130
+    func testSelectModesCompleteOffersEveryPageBackARepeatingOneIncluded() {
+        showView("Inbox")
+        quickAdd("Alpha errand")
+        assertRowExists("Alpha errand")
+        quickAdd("Stretch every day")
+        assertRowExists("Stretch")
+        let finishedDates = { self.pageColumn("(SELECT count(*) FROM completed_set)", titled: "Alpha errand") }
+
+        select(["Alpha errand", "Stretch"])
+        app.buttons["Complete"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Completed 2 pages"].waitForExistence(timeout: 5))
+        XCTAssertEqual(pageColumn("status", titled: "Alpha errand"), "done")
+        XCTAssertEqual(finishedDates(), "1", "the repeating page finished one date")
+
+        app.buttons["Undo"].firstMatch.tap()
+        wait(until: { self.pageColumn("status", titled: "Alpha errand") == "not_started" && finishedDates() == "0" })
+    }
+
+    // qa: IOS-131
+    func testSelectModesWhenPutsEachPagesOwnDateAndRepeatBack() {
+        showView("Inbox")
+        for (line, title) in [
+            ("Alpha errand", "Alpha errand"), ("Beta errand today", "Beta errand"), ("Stretch every day", "Stretch"),
+        ] {
+            quickAdd(line)
+            assertRowExists(title)
+        }
+        let today = scheduledStart(titled: "Beta errand")
+        XCTAssertNotNil(today)
+
+        chooseWhen("Tomorrow", for: ["Alpha errand", "Beta errand"])
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(scheduledStart(titled: "Beta errand"), today)
+        undo.tap()
+        wait(until: {
+            self.scheduledStart(titled: "Alpha errand") == nil && self.scheduledStart(titled: "Beta errand") == today
+        })
+        XCTAssertTrue(waitForDisappearance(of: undo))
+
+        chooseWhen("No date", for: ["Beta errand", "Stretch"])
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertNil(scheduledStart(titled: "Beta errand"))
+        XCTAssertNil(storedRule(titled: "Stretch"))
+        undo.tap()
+        wait(until: {
+            self.scheduledStart(titled: "Beta errand") == today && self.scheduledStart(titled: "Stretch") == today
+                && self.storedRule(titled: "Stretch")?.contains("FREQ=DAILY") == true
+        })
+    }
+
+    // qa: IOS-132
+    func testSelectModesMovePutsEachPageBackInItsOwnFolder() {
+        addFolder("House")
+        addFolder("Errands")
+        quickAdd("Alpha errand tomorrow")
+        assertRowExists("Alpha errand")
+        showView("Upcoming")
+        quickAdd("Beta errand tomorrow")
+        assertRowExists("Beta errand")
+        XCTAssertEqual(folderName(titled: "Alpha errand"), "Errands")
+        XCTAssertNil(folderName(titled: "Beta errand"))
+
+        select(["Alpha errand", "Beta errand"])
+        app.buttons["Move to folder"].firstMatch.tap()
+        let house = app.buttons["House"].firstMatch
+        XCTAssertTrue(house.waitForExistence(timeout: 5))
+        house.tap()
+        XCTAssertTrue(app.staticTexts["Moved 2 pages to House"].waitForExistence(timeout: 5))
+        XCTAssertEqual(folderName(titled: "Beta errand"), "House")
+
+        app.buttons["Undo"].firstMatch.tap()
+        wait(until: {
+            self.folderName(titled: "Alpha errand") == "Errands" && self.folderName(titled: "Beta errand") == nil
+        })
+    }
+
+    // qa: IOS-128
+    func testMoveToFolderFromTheHoldMenuOffersTheOldFolderBack() {
+        addFolder("Errands")
+        showView("Inbox")
+        quickAdd("Buy stamps")
+        assertRowExists("Buy stamps")
+
+        holdForMenu(app.collectionViews.staticTexts["Buy stamps"].firstMatch)
+        XCTAssertTrue(tapInMenu(app.buttons["Move to folder"].firstMatch))
+        XCTAssertTrue(tapInMenu(app.buttons["Errands"].firstMatch))
+        XCTAssertTrue(app.staticTexts["Moved to Errands"].waitForExistence(timeout: 5))
+        XCTAssertEqual(folderName(titled: "Buy stamps"), "Errands")
+
+        app.buttons["Undo"].firstMatch.tap()
+        wait(until: { self.folderName(titled: "Buy stamps") == nil })
+    }
+
+    private func addFolder(_ name: String) {
+        app.buttons["Switch view"].firstMatch.tap()
+        let newFolder = app.buttons["New folder"].firstMatch
+        XCTAssertTrue(newFolder.waitForExistence(timeout: Self.timeout))
+        newFolder.tap()
+        app.typeText("\(name)\n")
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    private func folderName(titled title: String) -> String? {
+        pageColumn("(SELECT name FROM folders f WHERE f.id = pages.folder_id)", titled: title)
+    }
+
+    private func wait(until isTrue: @escaping () -> Bool) {
+        wait(for: [expectation(for: NSPredicate { _, _ in isTrue() }, evaluatedWith: nil)], timeout: 5)
+    }
+
+    private func select(_ titles: [String]) {
         app.buttons["Select"].firstMatch.tap()
         for title in titles {
             app.staticTexts[title].firstMatch.tap()
         }
+    }
+
+    private func chooseWhen(_ choice: String, for titles: [String]) {
+        select(titles)
         app.buttons["When"].firstMatch.tap()
         let item = app.buttons[choice].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5), "When offers \(choice)")
@@ -1621,6 +1737,26 @@ final class TierOneTests: PikosUITestCase {
         undo.tap()
 
         XCTAssertTrue(app.buttons["When: Today"].firstMatch.waitForExistence(timeout: Self.timeout), "Undo gives the date back")
+    }
+
+    // qa: IOS-129
+    func testNoDateOffersAPagesDateBack() {
+        showView("Inbox")
+        quickAdd("Water the plants today at 11:30pm")
+        assertRowExists("Water the plants")
+        allowNotificationsIfAsked()
+        let before = scheduledStart(titled: "Water the plants")
+        XCTAssertNotNil(before)
+
+        row(titled: "Water the plants").buttons.matching(NSPredicate(format: "label BEGINSWITH 'When: '")).firstMatch.tap()
+        let noDate = app.buttons["No date"].firstMatch
+        XCTAssertTrue(noDate.waitForExistence(timeout: 5))
+        noDate.tap()
+
+        XCTAssertTrue(app.staticTexts["“Water the plants” no longer has a date"].waitForExistence(timeout: 5))
+        XCTAssertNil(scheduledStart(titled: "Water the plants"))
+        app.buttons["Undo"].firstMatch.tap()
+        wait(until: { self.scheduledStart(titled: "Water the plants") == before })
     }
 
     // qa: IOS-125

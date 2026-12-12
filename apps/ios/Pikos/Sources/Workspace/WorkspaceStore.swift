@@ -1289,7 +1289,7 @@ public final class WorkspaceStore {
         }
     }
 
-    /// A page carried onto a folder: filed there, with the folder it came from offered back.
+    /// File a page from any gesture or menu, with the folder it came from offered back.
     func file(_ page: PageFacts, toFolder folderId: String?) async {
         guard !page.scheduleLocked, page.folderId != folderId,
             await movePage(id: page.id, toFolder: folderId)
@@ -1497,23 +1497,16 @@ public final class WorkspaceStore {
     }
 
     /// No date: take a page's date away, and stop a repeating page repeating first.
-    /// The notice offers a repeating page its date and its repeat back.
+    /// The notice offers the date and any repeat back.
     func clearDate(_ page: PageFacts) async {
         guard let workspace else { return }
-        guard page.isRecurring, let start = page.scheduledStart else {
-            await clearDate(pageId: page.id)
-            return
-        }
+        let previous = await previousDate(
+            pageId: page.id, start: page.scheduledStart, end: page.scheduledEnd, isRecurring: page.isRecurring)
 
-        // Read only to offer the way back, so a failure costs the Undo and nothing else.
-        var previous: PageRepeat?
         do {
-            previous = try await workspace.pageRepeat(pageId: page.id)
-        } catch {
-            logQuietly("read the rule to offer an undo", error, id: page.id)
-        }
-        do {
-            try await workspace.removePageRepeat(pageId: page.id)
+            if page.isRecurring {
+                try await workspace.removePageRepeat(pageId: page.id)
+            }
             _ = try await workspace.clearPageSchedule(pageId: page.id)
             await refresh()
         } catch {
@@ -1522,17 +1515,71 @@ public final class WorkspaceStore {
             return
         }
 
-        var undo: Notice.Action?
-        if case .editable(let rule, _) = previous {
-            let end = page.scheduledEnd
-            undo = Notice.Action(title: String(localized: "Undo")) { [weak self] in
-                guard let self else { return }
-                await self.setSchedule(pageId: page.id, start: start, end: end)
-                await self.setRepeat(pageId: page.id, to: rule)
+        let name = page.title.isEmpty ? String(localized: "Page") : "“\(page.title)”"
+        notice = Notice(
+            page.isRecurring
+                ? String(localized: "\(name) no longer repeats or has a date")
+                : String(localized: "\(name) no longer has a date"),
+            action: undoDates([previous]))
+    }
+
+    /// The date a page had before a change, and how it repeated, for the change's Undo.
+    private struct PreviousDate {
+        let pageId: String
+        let start: String?
+        let end: String?
+        let rule: Repeat?
+        /// False for a repeat the picker can't hold, or one that couldn't be read.
+        let canPutBack: Bool
+    }
+
+    private func previousDate(
+        pageId: String, start: String?, end: String?, isRecurring: Bool
+    ) async -> PreviousDate {
+        var rule: Repeat?
+        if isRecurring {
+            // Read only to offer the way back, so a failure costs the Undo and nothing else.
+            do {
+                if case .editable(let editable, _) = try await workspace?.pageRepeat(pageId: pageId) {
+                    rule = editable
+                }
+            } catch {
+                logQuietly("read the rule to offer an undo", error, id: pageId)
             }
         }
-        let name = page.title.isEmpty ? String(localized: "Page") : "“\(page.title)”"
-        notice = Notice(String(localized: "\(name) no longer repeats or has a date"), action: undo)
+
+        return PreviousDate(
+            pageId: pageId, start: start, end: end, rule: rule, canPutBack: !isRecurring || rule != nil)
+    }
+
+    /// Undo for pages whose dates changed together. Nil unless every one of them can go back: an
+    /// Undo that returned some and not others would read as having worked.
+    private func undoDates(_ dates: [PreviousDate]) -> Notice.Action? {
+        guard !dates.isEmpty, dates.allSatisfy(\.canPutBack) else { return nil }
+
+        return Notice.Action(title: String(localized: "Undo")) { [weak self] in
+            await self?.putBack(dates)
+        }
+    }
+
+    private func putBack(_ dates: [PreviousDate]) async {
+        guard let workspace else { return }
+        for date in dates {
+            do {
+                if let start = date.start {
+                    _ = try await workspace.setPageSchedule(
+                        pageId: date.pageId, scheduledStart: start, scheduledEnd: date.end)
+                } else {
+                    _ = try await workspace.clearPageSchedule(pageId: date.pageId)
+                }
+                if let rule = date.rule {
+                    try await workspace.setPageRepeat(pageId: date.pageId, pattern: rule)
+                }
+            } catch {
+                fail("put a page's date back", error, id: date.pageId)
+            }
+        }
+        await refresh()
     }
 
     /// Set a page's priority, or take it away with `nil`. Stored low value first: 1 urgent through
@@ -1701,24 +1748,53 @@ public final class WorkspaceStore {
 
     /// Finish every selected page. The batch verbs exist for select mode and use the same workspace
     /// call as the single verb, so a repeating page still advances; the list re-reads once at the
-    /// end.
-    public func completePages(ids: [String]) async {
-        guard let workspace, !ids.isEmpty else { return }
-        var finished = 0
-        for id in ids {
+    /// end. A page already done is left out, or Undo would reopen it.
+    public func completePages(_ pages: [PageSummary]) async {
+        guard let workspace else { return }
+        var finished: [FinishedPage] = []
+        for page in pages where page.status != "done" {
             do {
-                try await workspace.setPageStatus(pageId: id, done: true)
-                finished += 1
+                // Read fresh, since it's the date the workspace is about to complete.
+                let date = page.isRecurring ? try await workspace.getPage(id: page.id).scheduledStart : nil
+                try await workspace.setPageStatus(pageId: page.id, done: true)
+                finished.append(FinishedPage(pageId: page.id, occurrenceDate: date.map { String($0.prefix(10)) }))
             } catch {
-                fail("complete a page", error, id: id)
+                fail("complete a page", error, id: page.id)
             }
         }
         await refresh()
-        guard finished > 0 else { return }
+        guard !finished.isEmpty else { return }
+
         notice = Notice(
-            finished == 1
+            finished.count == 1
                 ? String(localized: "Completed 1 page")
-                : String(localized: "Completed \(finished) pages"))
+                : String(localized: "Completed \(finished.count) pages"),
+            action: Notice.Action(title: String(localized: "Undo")) { [weak self, finished] in
+                await self?.reopen(finished)
+            })
+    }
+
+    private struct FinishedPage {
+        let pageId: String
+        /// The one date finished on a repeating page. Reopening the page itself would take back its
+        /// newest finished date, which can be a later one ticked on the calendar.
+        let occurrenceDate: String?
+    }
+
+    private func reopen(_ finished: [FinishedPage]) async {
+        guard let workspace else { return }
+        for page in finished {
+            do {
+                if let date = page.occurrenceDate {
+                    try await workspace.uncompleteRecurringOccurrence(pageId: page.pageId, occurrenceDate: date)
+                } else {
+                    try await workspace.setPageStatus(pageId: page.pageId, done: false)
+                }
+            } catch {
+                fail("reopen a page", error, id: page.pageId)
+            }
+        }
+        await refresh()
     }
 
     /// Put every selected page on a day, or take its date away. Pages a calendar owns, and
@@ -1727,13 +1803,15 @@ public final class WorkspaceStore {
     /// repeat and clears it too.
     public func schedulePages(_ pages: [PageSummary], to day: String?) async {
         guard let workspace, !pages.isEmpty else { return }
-        var moved = 0
+        var previous: [PreviousDate] = []
         var kept = 0
         for page in pages {
             guard !page.scheduleLocked, day == nil || !page.isRecurring else {
                 kept += 1
                 continue
             }
+            let before = await previousDate(
+                pageId: page.id, start: page.scheduledStart, end: page.scheduledEnd, isRecurring: page.isRecurring)
             do {
                 if day == nil, page.isRecurring {
                     try await workspace.removePageRepeat(pageId: page.id)
@@ -1745,12 +1823,13 @@ public final class WorkspaceStore {
                 } else {
                     _ = try await workspace.clearPageSchedule(pageId: page.id)
                 }
-                moved += 1
+                previous.append(before)
             } catch {
                 fail(day == nil ? "clear a page's date" : "change a page's date", error, id: page.id)
             }
         }
         await refresh()
+        let moved = previous.count
         guard moved > 0 || kept > 0 else { return }
         let verb: String
         switch (day, moved) {
@@ -1762,7 +1841,7 @@ public final class WorkspaceStore {
         let tail =
             kept > 0
             ? " " + String(localized: "(\(kept) repeating or from a calendar, left alone)") : ""
-        notice = Notice(verb + tail)
+        notice = Notice(verb + tail, action: undoDates(previous))
     }
 
     /// Give every selected page one priority, by its stored value, 0 for none.
@@ -1781,7 +1860,7 @@ public final class WorkspaceStore {
     /// File every selected page into a folder, or the Inbox.
     public func movePages(_ pages: [PageSummary], toFolder folderId: String?) async {
         guard let workspace, !pages.isEmpty else { return }
-        var moved = 0
+        var filed: [PageSummary] = []
         var kept = 0
         for page in pages {
             guard !page.scheduleLocked else {
@@ -1793,12 +1872,13 @@ public final class WorkspaceStore {
                 _ = try await workspace.updatePage(
                     id: page.id,
                     edit: PageEdit(folder: folderId.map { .folder(id: $0) } ?? .inbox))
-                moved += 1
+                filed.append(page)
             } catch {
                 fail("move a page", error, id: page.id)
             }
         }
         await refresh()
+        let moved = filed.count
         guard moved > 0 || kept > 0 else { return }
         let destination =
             folderId.flatMap { id in folders.first { $0.id == id }?.name }
@@ -1809,7 +1889,28 @@ public final class WorkspaceStore {
             moved == 1
             ? String(localized: "Moved 1 page to \(destination)")
             : String(localized: "Moved \(moved) pages to \(destination)")
-        notice = Notice(verb + tail)
+        let undo =
+            filed.isEmpty
+            ? nil
+            : Notice.Action(title: String(localized: "Undo")) { [weak self, filed] in
+                await self?.returnToFolders(filed)
+            }
+        notice = Notice(verb + tail, action: undo)
+    }
+
+    /// File pages back where these rows, read before a move, say they were.
+    private func returnToFolders(_ pages: [PageSummary]) async {
+        guard let workspace else { return }
+        for page in pages {
+            do {
+                _ = try await workspace.updatePage(
+                    id: page.id,
+                    edit: PageEdit(folder: page.folderId.map { .folder(id: $0) } ?? .inbox))
+            } catch {
+                fail("move a page back", error, id: page.id)
+            }
+        }
+        await refresh()
     }
 
     /// Trash every selected page, with one way back for all of them.

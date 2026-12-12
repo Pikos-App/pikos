@@ -305,8 +305,7 @@ struct PageActionsMenu: View {
     }
 
     private func move(to folderId: String?) {
-        guard page.folderId != folderId else { return }
-        Task { await store.movePage(id: page.id, toFolder: folderId) }
+        Task { await store.file(page, toFolder: folderId) }
     }
 }
 
