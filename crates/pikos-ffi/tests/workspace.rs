@@ -4842,22 +4842,7 @@ async fn the_markdown_export_carries_the_images_its_pages_show() {
     std::fs::create_dir_all(out.path.join("images")).unwrap();
     std::fs::write(out.path.join("images/photo.png"), b"png bytes").unwrap();
     let folder = ws.create_folder("Trips".to_string(), None).await.unwrap();
-    let content = serde_json::json!({
-        "type": "doc",
-        "content": [{ "type": "image", "attrs": {
-            "src": "assets/photo.png", "data-asset-path": "assets/photo.png" } }]
-    });
-    ws.create_page(NewPage {
-        title: "Paris".to_string(),
-        subtitle: None,
-        folder_id: Some(folder.id),
-        content: Some(content.to_string()),
-        tags: None,
-        scheduled_start: None,
-        scheduled_end: None,
-    })
-    .await
-    .unwrap();
+    page_with_a_photo(&ws, Some(folder.id)).await;
 
     ws.export_markdown(out.root(), out.assets(), false)
         .await
@@ -4867,6 +4852,55 @@ async fn the_markdown_export_carries_the_images_its_pages_show() {
     assert_eq!(copied, b"png bytes");
     let page = std::fs::read_to_string(out.path.join("export/Trips/Paris.md")).unwrap();
     assert!(page.contains("](../assets/photo.png)"), "{page}");
+}
+
+async fn page_with_a_photo(ws: &Workspace, folder_id: Option<String>) -> String {
+    let content = serde_json::json!({
+        "type": "doc",
+        "content": [{ "type": "image", "attrs": {
+            "src": "assets/photo.png", "data-asset-path": "assets/photo.png" } }]
+    });
+    ws.create_page(NewPage {
+        title: "Paris".to_string(),
+        subtitle: None,
+        folder_id,
+        content: Some(content.to_string()),
+        tags: None,
+        scheduled_start: None,
+        scheduled_end: None,
+    })
+    .await
+    .unwrap()
+    .id
+}
+
+#[tokio::test]
+async fn one_page_exports_as_its_own_file_or_a_folder_when_it_has_images() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let out = TempExport::new();
+    std::fs::create_dir_all(out.path.join("images")).unwrap();
+    std::fs::write(out.path.join("images/photo.png"), b"png bytes").unwrap();
+    tagged_page(&ws, "Standup notes", None, &[], 0, None).await;
+    let pages = ws.list_pages(PageQuery::default()).await.unwrap();
+    let plain = pages[0].id.clone();
+    let with_photo = page_with_a_photo(&ws, None).await;
+
+    let alone = ws
+        .export_page_markdown(plain, out.root(), out.assets())
+        .await
+        .unwrap();
+    let in_folder = ws
+        .export_page_markdown(with_photo, out.root(), out.assets())
+        .await
+        .unwrap();
+
+    assert_eq!(alone, format!("{}/Standup notes.md", out.root()));
+    assert_eq!(in_folder, format!("{}/Paris/Paris.md", out.root()));
+    assert!(std::fs::read_to_string(&in_folder)
+        .unwrap()
+        .contains("](assets/photo.png)"));
+    assert!(out.path.join("export/Paris/assets/photo.png").is_file());
 }
 
 /// A scratch directory holding an export's destination (`export/`) and a workspace's images

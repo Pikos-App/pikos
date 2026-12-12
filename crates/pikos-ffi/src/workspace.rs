@@ -2968,6 +2968,26 @@ impl Workspace {
         Ok(())
     }
 
+    /// One page as Markdown written into `destination`, the file the desktop's "Export as
+    /// Markdown" writes. Returns the `.md`'s path: in `destination` itself, or in a folder of its
+    /// own there with the page's images beside it.
+    pub async fn export_page_markdown(
+        &self,
+        page_id: String,
+        destination: String,
+        assets_dir: String,
+    ) -> Result<String, WorkspaceError> {
+        let file = pikos_db::export::write_page_markdown(
+            &self.pool,
+            &page_id,
+            Path::new(&destination),
+            Path::new(&assets_dir),
+        )
+        .await?;
+
+        Ok(file.to_string_lossy().into_owned())
+    }
+
     /// Copy the whole database to `destination`.
     ///
     /// A byte copy of the file would not do: SQLite in WAL mode is three files

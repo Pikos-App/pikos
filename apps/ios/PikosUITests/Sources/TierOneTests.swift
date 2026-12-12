@@ -601,6 +601,26 @@ final class TierOneTests: PikosUITestCase {
             "a lead picked from the page menu reaches the header's chip")
     }
 
+    // qa: IOS-106
+    func testAPageIsSharedFromItsMenuAsAFileNamedAfterIt() {
+        quickAdd("Packing list today")
+        assertRowExists("Packing list")
+        app.collectionViews.staticTexts["Packing list"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+
+        app.buttons["Page options"].firstMatch.tap()
+        let share = app.buttons["Share…"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "the page menu offers Share")
+        share.tap()
+
+        XCTAssertTrue(
+            app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: Self.timeout),
+            "the system share sheet opens")
+        let named = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Packing list'"))
+        XCTAssertTrue(named.firstMatch.exists, "holding the page under its title")
+    }
+
     // qa: IOS-95
     func testALengthPickedInWhenSetsTheEndAndPickedAgainTakesItAway() {
         quickAdd("Pay the rent today at 3pm")

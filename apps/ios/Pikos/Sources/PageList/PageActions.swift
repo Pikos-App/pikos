@@ -119,6 +119,14 @@ struct PageActionState {
         let afterDelete: () -> Void
     }
 
+    /// A page written out and waiting for the share sheet.
+    var sharing: SharedPage?
+
+    struct SharedPage: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
+
     var isAskingAboutSeries: Bool {
         get { deletingSeries != nil }
         set { if !newValue { deletingSeries = nil } }
@@ -169,6 +177,7 @@ struct PageActionsMenu: View {
     var afterDelete: () -> Void = {}
 
     @Environment(WorkspaceStore.self) private var store
+    @Environment(ExportStore.self) private var exports
 
     private func offers(_ action: PageActionRules.Action) -> Bool {
         PageActionRules.offers(
@@ -272,10 +281,26 @@ struct PageActionsMenu: View {
             }
         }
 
+        Button {
+            Task { await share() }
+        } label: {
+            Label("Share…", systemImage: "square.and.arrow.up")
+        }
+
         Button(role: .destructive) {
             state.delete(page, in: store, afterDelete: afterDelete)
         } label: {
             Label("Delete", systemImage: "trash")
+        }
+    }
+
+    private func share() async {
+        do {
+            guard let url = try await exports.pageFile(id: page.id) else { return }
+
+            state.sharing = PageActionState.SharedPage(url: url)
+        } catch {
+            store.failure = FailureNotice(doing: "share the page", error: error)
         }
     }
 
@@ -470,6 +495,7 @@ private struct FolderPickerSheet: View {
 private struct PageActionSheets: ViewModifier {
     @Binding var state: PageActionState
     @Environment(WorkspaceStore.self) private var store
+    @Environment(ExportStore.self) private var exports
 
     func body(content: Content) -> some View {
         content
@@ -480,6 +506,9 @@ private struct PageActionSheets: ViewModifier {
                 case .repeatRule(let page): RepeatSheet(page: page)
                 case .folder(let page): FolderPickerSheet(page: page)
                 }
+            }
+            .sheet(item: $state.sharing, onDismiss: exports.removeSharedPage) { shared in
+                ShareSheet(url: shared.url) { state.sharing = nil }
             }
             .confirmationDialog(
                 deletionTitle, isPresented: $state.isAskingAboutSeries, titleVisibility: .visible,

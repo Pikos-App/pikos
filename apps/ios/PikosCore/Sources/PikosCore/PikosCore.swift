@@ -1271,6 +1271,13 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func exportMarkdown(destination: String, assetsDir: String, includeSynced: Bool) async throws 
     
     /**
+     * One page as Markdown written into `destination`, the file the desktop's "Export as
+     * Markdown" writes. Returns the `.md`'s path: in `destination` itself, or in a folder of its
+     * own there with the page's images beside it.
+     */
+    func exportPageMarkdown(pageId: String, destination: String, assetsDir: String) async throws  -> String
+    
+    /**
      * `M:SS`, or `H:MM:SS` past an hour — the ticking label beside a running
      * session.
      *
@@ -2925,6 +2932,27 @@ open func exportMarkdown(destination: String, assetsDir: String, includeSynced: 
             completeFunc: ffi_pikos_ffi_rust_future_complete_void,
             freeFunc: ffi_pikos_ffi_rust_future_free_void,
             liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * One page as Markdown written into `destination`, the file the desktop's "Export as
+     * Markdown" writes. Returns the `.md`'s path: in `destination` itself, or in a folder of its
+     * own there with the page's images beside it.
+     */
+open func exportPageMarkdown(pageId: String, destination: String, assetsDir: String)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_export_page_markdown(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterString.lower(destination),FfiConverterString.lower(assetsDir)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -12015,6 +12043,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_export_markdown() != 42407) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_export_page_markdown() != 26289) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_focus_elapsed_label() != 53112) {

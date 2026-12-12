@@ -56,6 +56,7 @@ public final class ExportStore {
         public let format: Format
     }
 
+    private var sharedPageFolder: URL?
     private let workspace: @MainActor () -> Workspace?
     private static let log = Logger(subsystem: "app.pikos", category: "export")
 
@@ -151,6 +152,48 @@ public final class ExportStore {
                 "exporting \(format.rawValue, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
             )
             errorMessage = FailureText.message(error)
+        }
+    }
+
+    /// One page as a file to share: its `.md`, or a zip of the `.md` and its images when it has any.
+    /// Nil before the workspace opens.
+    func pageFile(id: String) async throws -> URL? {
+        guard let workspace = workspace() else { return nil }
+        removeSharedPage()
+
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pikos-share", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        sharedPageFolder = root
+        do {
+            let written = try await workspace.exportPageMarkdown(
+                pageId: id, destination: root.path, assetsDir: WorkspaceLocation.assetsURL().path)
+            let file = URL(fileURLWithPath: written)
+            let folder = file.deletingLastPathComponent()
+            let hasImages = folder.path != root.path
+
+            return hasImages ? try Self.zip(folder) : file
+        } catch {
+            Self.log.error(
+                "sharing page \(id, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+            )
+            removeSharedPage()
+            throw error
+        }
+    }
+
+    /// Called once the share sheet has gone, shared or not.
+    func removeSharedPage() {
+        guard let folder = sharedPageFolder else { return }
+        sharedPageFolder = nil
+
+        let isWritten = FileManager.default.fileExists(atPath: folder.path)
+        guard isWritten else { return }
+
+        do {
+            try FileManager.default.removeItem(at: folder)
+        } catch {
+            Self.log.error("removing a shared page's file failed: \(FailureText.kind(error), privacy: .public)")
         }
     }
 
