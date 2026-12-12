@@ -21,6 +21,7 @@ OUT="${1:-$ROOT/build/ios-screen-tour}"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
+python3 "$ROOT/scripts/lib/close_idle_simulators.py" --keep "$DEVICE"
 xcodegen generate --spec "$ROOT/apps/ios/Pikos/project.yml" --project "$ROOT/apps/ios/Pikos" >/dev/null
 xcrun simctl boot "$DEVICE" 2>/dev/null || true
 xcrun simctl bootstatus "$DEVICE" -b >/dev/null

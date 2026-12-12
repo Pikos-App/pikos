@@ -13,7 +13,8 @@ set -euo pipefail
 #
 # One class runs on one simulator, left open for the next run. More run on two copies of it that
 # Xcode starts and closes, since it shares work out by class. A simulator left open for days can stop
-# turning apps sideways while saying it did: when every landscape test fails, shut it down.
+# turning apps sideways while saying it did: when every landscape test fails, shut it down. Any other
+# open simulator is shut down first unless something is using it, and the run says which.
 #
 # PIKOS_UI_TEST_DEVICE names another simulator, such as an iPad. TEST_RUNNER_TZ=Asia/Tokyo runs the
 # tests at another hour.
@@ -120,6 +121,8 @@ watch_run() {  # <pid>
 started=$SECONDS
 mkdir -p "$OUT"
 : >"$OUT/flaky.txt"
+
+python3 "$ROOT/scripts/lib/close_idle_simulators.py" --keep "$DEVICE"
 
 if framework_stale 'ios-arm64*-simulator'; then
   step "the Rust changed: rebuilding the framework"

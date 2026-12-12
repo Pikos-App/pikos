@@ -73,6 +73,8 @@ iphone() {
   return $rc
 }
 
+python3 scripts/lib/close_idle_simulators.py --keep "${PIKOS_UI_TEST_DEVICE:-Pikos UI Tests}"
+
 step "unit suite and checks" unit_suite
 step "Rust workspace" bash scripts/rust-gate.sh
 step "e2e, mock lane" e2e_lane e2e-mock pnpm --filter @pikos/desktop exec playwright test --project=e2e --grep @mock-only
