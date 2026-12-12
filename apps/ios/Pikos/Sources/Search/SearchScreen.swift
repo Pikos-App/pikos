@@ -292,7 +292,7 @@ struct SearchToken: Identifiable, Hashable {
         SearchToken(operatorName: "is", value: "done", label: String(localized: "Completed"), systemImage: "checkmark.circle"),
         SearchToken(operatorName: "is", value: "scheduled", label: String(localized: "Scheduled"), systemImage: "calendar"),
         SearchToken(operatorName: "due", value: "today", label: String(localized: "Due today"), systemImage: "sun.max"),
-        SearchToken(operatorName: "due", value: "week", label: String(localized: "Due this week"), systemImage: "calendar.badge.clock"),
+        SearchToken(operatorName: "due", value: "week", label: String(localized: "Next 7 days"), systemImage: "calendar.badge.clock"),
         SearchToken(operatorName: "priority", value: "urgent", label: String(localized: "Urgent"), systemImage: "flag"),
         SearchToken(operatorName: "priority", value: "high", label: String(localized: "High priority"), systemImage: "flag"),
     ]
