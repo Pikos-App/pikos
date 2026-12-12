@@ -6,12 +6,19 @@ struct NoticeBar: View {
     let notice: WorkspaceStore.Notice
     let onDismiss: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 12) {
+        let stacksUndo = typeSize.isAccessibilitySize
+        let layout =
+            stacksUndo
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
+
+        layout {
             Text(notice.message)
                 .font(.pkBodySm)
                 .foregroundStyle(.textPrimary)
-                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let action = notice.action {
                 Button(action.title) {

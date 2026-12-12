@@ -1649,6 +1649,31 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(textInput("Title").exists, "without leaving the page")
     }
 
+    // qa: IOS-126
+    func testAtTheLargestTextUndoSitsUnderTheWholeNotice() {
+        app.terminate()
+        app.launchArguments += [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        showView("Inbox")
+        let title = "Return the library book and the two films"
+        quickAdd(title)
+        assertRowExists(title)
+        row(titled: title).swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        let message = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label != %@", title, title)).firstMatch
+        XCTAssertTrue(message.exists)
+        XCTAssertGreaterThanOrEqual(undo.frame.minY, message.frame.maxY, "Undo is under the message")
+        XCTAssertGreaterThan(message.frame.height, undo.frame.height * 3, "which runs past two lines")
+        XCTAssertTrue(undo.isHittable)
+    }
+
     func testAnUndatedPagesHeaderOffersADate() {
         showView("Inbox")
         quickAdd("Sort the receipts")
