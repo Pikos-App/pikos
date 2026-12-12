@@ -52,6 +52,16 @@ public enum ScheduleShift {
         return (day + time, shifted + endTime)
     }
 
+    /// The end a page gets when its last day is set to `day`, its times of day kept. Nil when that
+    /// leaves no time between the start and the end.
+    public static func ending(start: String, end: String?, onDay day: String) -> String? {
+        let isTimed = start.count > 10
+        let lastTime = isTimed ? String((end ?? start).dropFirst(10)) : ""
+        let ending = day + lastTime
+
+        return ending > start ? ending : nil
+    }
+
     /// Where a series' first date goes when one of its dates is moved with All dates: it moves by
     /// as many days as that date did and takes the new time and length, so dragging Wednesday's
     /// 9:00 standup to Thursday at 10:00 starts the series a day later at 10:00. The desktop's
@@ -78,7 +88,7 @@ public enum ScheduleShift {
         return utc.dateComponents([.day], from: a, to: b).day
     }
 
-    private static func adding(_ days: Int, to day: String) -> String? {
+    static func adding(_ days: Int, to day: String) -> String? {
         guard let date = DayLabel.date(from: day, in: utc),
             let moved = utc.date(byAdding: .day, value: days, to: date)
         else { return nil }

@@ -2,12 +2,13 @@ import PikosCore
 import PikosSupport
 import SwiftUI
 
-/// Put a page on a date, move it, or take the date away: the When sheet.
+/// Put a page on a date, move it, or take the date away: the When sheet. A page keeps its time of
+/// day here; `PageTimeSheet` changes that.
 ///
 /// Reached from When > Pick a date, for dates the one-tap days don't cover. A typed line reads
-/// a date with quick add's parser. Nothing asks to be confirmed: tapping a day saves and
-/// closes, and the time, end and typed date save when the sheet closes, however it closes. A
-/// date is easy to change back, and the notice carries Undo.
+/// a date with quick add's parser, and a time typed with it is taken too. Nothing asks to be
+/// confirmed: tapping a day saves and closes, and the last day and typed date save when the sheet
+/// closes, however it closes. A date is easy to change back, and the notice carries Undo.
 ///
 /// No date on a repeating page ends its repeat too. A calendar's page never reaches
 /// here, and the workspace refuses it anyway, because a list row can be a second old when a sheet
@@ -26,34 +27,23 @@ struct SchedulePageSheet: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
-    @State private var hasDate: Bool
-    @State private var isTimed: Bool
-    @State private var start: Date
-    @State private var hasEnd: Bool
-    @State private var end: Date
+    /// As the workspace stores them. A nil start is no date.
+    @State private var start: String?
+    @State private var end: String?
     @State private var typed = ""
     /// Set once the choice has been written, so closing does not write it a second time.
     @State private var isSaved = false
 
     init(page: PageFacts) {
         target = .page(page)
-        let existing = page.scheduledStart.flatMap { StorageTimestamp.wallClock($0) }
-        _hasDate = State(initialValue: page.scheduledStart != nil)
-        _isTimed = State(initialValue: page.scheduledStart?.contains("T") ?? false)
-        _start = State(initialValue: existing ?? Self.nextHour())
-        let existingEnd = page.scheduledEnd.flatMap { StorageTimestamp.wallClock($0) }
-        _hasEnd = State(initialValue: existingEnd != nil)
-        _end = State(initialValue: existingEnd ?? (existing ?? Self.nextHour()).addingTimeInterval(3600))
+        _start = State(initialValue: page.scheduledStart)
+        _end = State(initialValue: page.scheduledEnd)
     }
 
     init(pages: [PageSummary], onDone: @escaping () -> Void) {
         target = .pages(pages)
         self.onDone = onDone
-        _hasDate = State(initialValue: true)
-        _isTimed = State(initialValue: false)
-        _start = State(initialValue: Date())
-        _hasEnd = State(initialValue: false)
-        _end = State(initialValue: Date())
+        _start = State(initialValue: DayLabel.today())
     }
 
     private var isBatch: Bool {
@@ -67,24 +57,16 @@ struct SchedulePageSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     typedLine
                     dayPills
-                    if hasDate {
-                        if !isBatch {
-                            Picker("Kind", selection: $isTimed) {
-                                Text("All day").tag(false)
-                                Text("At a time").tag(true)
-                            }
-                            .pickerStyle(.segmented)
-                        }
-                        DatePicker(
-                            "Day",
-                            selection: Binding(get: { start }, set: { chosen in setDay(chosen, andSave: true) }),
-                            displayedComponents: .date
-                        )
-                        .datePickerStyle(.graphical)
-                        .environment(\.calendar, settings.calendar)
-                        if !isBatch {
-                            endControls
-                        }
+                    DatePicker(
+                        "Day",
+                        selection: Binding(
+                            get: { shownDay }, set: { choose(day: WallClockDay.string(from: $0)) }),
+                        displayedComponents: .date
+                    )
+                    .datePickerStyle(.graphical)
+                    .environment(\.calendar, settings.calendar)
+                    if !isBatch, let start {
+                        lastDayControls(start: start)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -103,8 +85,8 @@ struct SchedulePageSheet: View {
         .onDisappear {
             guard !isSaved, hasChanged else { return }
             isSaved = true
-            let choice = chosen
-            Task { await save(choice) }
+            let choice = (start, end)
+            Task { await save(start: choice.0, end: choice.1) }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -114,6 +96,10 @@ struct SchedulePageSheet: View {
     private var pageCount: Int {
         if case .pages(let pages) = target { return pages.count }
         return 1
+    }
+
+    private var shownDay: Date {
+        start.flatMap { DayLabel.date(from: String($0.prefix(10))) } ?? Date()
     }
 
     // MARK: - Typing a date
@@ -149,29 +135,36 @@ struct SchedulePageSheet: View {
     /// What the typed line last set, said back so a misread is caught before it is kept.
     @State private var understood: String?
 
-    /// Quick add's parser on the typed line, keeping only the date it finds.
+    /// Quick add's parser on the typed line, keeping only the date it finds. A day typed without a
+    /// time leaves the page's time as it is.
     private func readTyped(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
             let parsed = parseQuickAdd(input: trimmed, reference: WorkspaceStore.wallClock(Date())),
-            let iso = Self.start(of: parsed), let date = StorageTimestamp.wallClock(iso)
+            let read = Self.schedule(of: parsed), let day = CalendarGeometry.day(of: read.start)
         else {
             understood = nil
             return
         }
-        hasDate = true
-        moveStart(to: date)
-        if !isBatch { isTimed = iso.contains("T") }
-        let day = date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
-        understood =
-            iso.contains("T") && !isBatch ? "\(day), \(ClockTime.string(date))" : day
+
+        move(to: day)
+        if !isBatch, let minute = CalendarGeometry.minutesIntoDay(read.start) {
+            let placed = TimeOfDayEdit.placed(at: minute, start: start ?? day, end: end)
+            start = placed.start
+            end = read.end ?? placed.end
+        }
+        understood = start.map(Self.spoken)
     }
 
-    private static func start(of result: QuickAddResult) -> String? {
+    private static func schedule(of result: QuickAddResult) -> (start: String, end: String?)? {
+        let input: QuickAddInput?
         switch result {
-        case .single(let input), .recurring(let input, _): return input.scheduledStart
-        case .finite(let inputs): return inputs.first?.scheduledStart
+        case .single(let single), .recurring(let single, _): input = single
+        case .finite(let inputs): input = inputs.first
         }
+        guard let input, let start = input.scheduledStart else { return nil }
+
+        return (start, input.scheduledEnd)
     }
 
     // MARK: - Days
@@ -180,74 +173,81 @@ struct SchedulePageSheet: View {
         FlowLayout(spacing: 8, lineSpacing: 8) {
             ForEach(WhenChoice.allCases) { choice in
                 Button {
-                    choose(choice)
+                    choose(day: choice.day())
                 } label: {
                     Pill(
                         title: choice.label, systemImage: choice.systemImage,
-                        isOn: hasDate && WallClockDay.string(from: start) == choice.day())
+                        isOn: start?.prefix(10) == choice.day()[...])
                 }
                 .buttonStyle(.plain)
             }
             Button {
-                hasDate = false
+                start = nil
+                end = nil
                 understood = nil
                 saveAndClose()
             } label: {
-                Pill(title: String(localized: "No date"), systemImage: "calendar.badge.minus", isOn: !hasDate)
+                Pill(title: String(localized: "No date"), systemImage: "calendar.badge.minus", isOn: start == nil)
             }
             .buttonStyle(.plain)
         }
     }
 
-    private func choose(_ choice: WhenChoice) {
-        guard let day = DayLabel.date(from: choice.day()) else { return }
-        setDay(day, andSave: true)
+    private func choose(day: String) {
+        move(to: day)
+        understood = nil
+        saveAndClose()
     }
 
-    /// Move to a day, keeping the time of day already chosen.
-    private func setDay(_ day: Date, andSave: Bool) {
-        let calendar = Calendar.current
-        let time = calendar.dateComponents([.hour, .minute], from: start)
-        moveStart(to: calendar.date(bySettingHour: time.hour ?? 9, minute: time.minute ?? 0, second: 0, of: day) ?? day)
-        hasDate = true
-        understood = nil
-        if andSave { saveAndClose() }
+    private func move(to day: String) {
+        let moved = ScheduleShift.move(start: start, end: end, toDay: day)
+        start = moved.start
+        end = moved.end
     }
 
     @ViewBuilder
-    private var endControls: some View {
+    private func lastDayControls(start: String) -> some View {
+        let firstDay = String(start.prefix(10))
+        let lastDay = end.map { String($0.prefix(10)) } ?? firstDay
+        let endsLater = lastDay > firstDay
+        let dayAfter = DayLabel.date(from: firstDay)
+            .flatMap { Calendar.current.date(byAdding: .day, value: 1, to: $0) } ?? shownDay
+
         VStack(spacing: 12) {
-            if isTimed {
-                DatePicker("Starts at", selection: Binding(get: { start }, set: { moveStart(to: $0) }), displayedComponents: .hourAndMinute)
-                DurationPills(start: start, hasEnd: $hasEnd, end: $end)
-            }
-            Toggle(isTimed ? "Set an end time" : "Ends on a later day", isOn: $hasEnd)
-                .tint(.interactiveFill)
-            if hasEnd {
+            Toggle(
+                "Ends on a later day",
+                isOn: Binding(
+                    get: { endsLater },
+                    set: { setLastDay($0 ? WallClockDay.string(from: dayAfter) : firstDay) })
+            )
+            .tint(.interactiveFill)
+            if endsLater {
                 DatePicker(
-                    "Ends", selection: $end, in: start...,
-                    displayedComponents: isTimed ? [.date, .hourAndMinute] : [.date])
-            }
-            if !isTimed && hasEnd {
-                // Worth saying: a reader who means "the 1st to the 7th" and gets six days would
-                // assume a bug rather than a convention.
-                Text("The end day is included, so 1 to 8 July is eight days.")
-                    .font(.pkUISm)
-                    .foregroundStyle(.textTertiary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    "Ends",
+                    selection: Binding(
+                        get: { DayLabel.date(from: lastDay) ?? dayAfter },
+                        set: { setLastDay(WallClockDay.string(from: $0)) }),
+                    in: dayAfter..., displayedComponents: .date)
+                if CalendarGeometry.isAllDay(start) {
+                    // Worth saying: a reader who means "the 1st to the 7th" and gets six days would
+                    // assume a bug rather than a convention.
+                    Text("The end day is included, so 1 to 8 July is eight days.")
+                        .font(.pkUISm)
+                        .foregroundStyle(.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
         }
         .font(.pkBody)
     }
 
-    // MARK: - Saving
+    private func setLastDay(_ day: String) {
+        guard let start else { return }
 
-    /// The end follows the start by the gap already chosen, so a one-hour meeting moved to Thursday
-    /// stays one hour long.
-    private func moveStart(to new: Date) {
-        if hasEnd { end = end.addingTimeInterval(new.timeIntervalSince(start)) }
-        start = new
+        end = ScheduleShift.ending(start: start, end: end, onDay: day)
     }
+
+    // MARK: - Saving
 
     /// Read before dismissing: the sheet's state is not there to read once it has gone. One page
     /// is saved as the sheet disappears instead, since a repeating page's move asks This Date or
@@ -259,32 +259,23 @@ struct SchedulePageSheet: View {
         }
 
         isSaved = true
-        let choice = chosen
+        let choice = (start, end)
         dismiss()
-        Task { await save(choice) }
-    }
-
-    /// What the controls say, as the strings the workspace stores.
-    private var chosen: (start: String, end: String?)? {
-        guard hasDate else { return nil }
-        if isTimed {
-            return (WallClockDay.instant(from: start), hasEnd ? WallClockDay.instant(from: end) : nil)
-        }
-        return (WallClockDay.string(from: start), hasEnd ? WallClockDay.string(from: end) : nil)
+        Task { await save(start: choice.0, end: choice.1) }
     }
 
     private var hasChanged: Bool {
         guard case .page(let page) = target else { return false }
-        return chosen?.start != page.scheduledStart || chosen?.end != page.scheduledEnd
+        return start != page.scheduledStart || end != page.scheduledEnd
     }
 
-    private func save(_ chosen: (start: String, end: String?)?) async {
+    private func save(start: String?, end: String?) async {
         switch target {
         case .pages(let pages):
-            await store.schedulePages(pages, to: chosen.map { String($0.start.prefix(10)) })
+            await store.schedulePages(pages, to: start.map { String($0.prefix(10)) })
         case .page(let page):
-            if let chosen {
-                await store.move(page, to: chosen.start, end: chosen.end, saying: spoken(chosen.start))
+            if let start {
+                await store.move(page, to: start, end: end, saying: Self.spoken(start))
             } else if page.scheduledStart != nil {
                 await store.clearDate(page)
             }
@@ -293,18 +284,9 @@ struct SchedulePageSheet: View {
     }
 
     /// "Tomorrow" or "Fri, Sep 18, 3:00 PM", for the notice.
-    private func spoken(_ iso: String) -> String {
+    static func spoken(_ iso: String) -> String {
         let day = DayLabel.relative(String(iso.prefix(10)), today: DayLabel.today())
         guard iso.contains("T"), let date = StorageTimestamp.wallClock(iso) else { return day }
         return "\(day), \(ClockTime.string(date))"
-    }
-
-    /// The next whole hour, in the reader's own calendar: nobody schedules anything for 14:37:22.
-    private static func nextHour() -> Date {
-        let calendar = Calendar.current
-        let next = calendar.date(byAdding: .hour, value: 1, to: Date()) ?? Date()
-        return calendar.date(
-            bySettingHour: calendar.component(.hour, from: next), minute: 0, second: 0, of: next)
-            ?? next
     }
 }

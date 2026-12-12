@@ -73,6 +73,24 @@ final class WhenChoiceTests: XCTestCase {
         XCTAssertEqual(moved.end, "2026-09-23")
     }
 
+    func testALaterLastDayKeepsTheTimesOfDay() {
+        XCTAssertEqual(
+            ScheduleShift.ending(start: "2026-09-15T15:00:00", end: "2026-09-15T16:00:00", onDay: "2026-09-17"),
+            "2026-09-17T16:00:00")
+        XCTAssertEqual(
+            ScheduleShift.ending(start: "2026-09-15T15:00:00", end: nil, onDay: "2026-09-17"), "2026-09-17T15:00:00")
+        XCTAssertEqual(ScheduleShift.ending(start: "2026-09-15", end: nil, onDay: "2026-09-17"), "2026-09-17")
+    }
+
+    func testEndingOnTheFirstDayKeepsALengthOnlyWhenOneIsLeft() {
+        XCTAssertEqual(
+            ScheduleShift.ending(start: "2026-09-15T15:00:00", end: "2026-09-17T16:00:00", onDay: "2026-09-15"),
+            "2026-09-15T16:00:00")
+        XCTAssertNil(
+            ScheduleShift.ending(start: "2026-09-15T15:00:00", end: "2026-09-17T09:00:00", onDay: "2026-09-15"))
+        XCTAssertNil(ScheduleShift.ending(start: "2026-09-15", end: "2026-09-17", onDay: "2026-09-15"))
+    }
+
     func testAllDatesFromALaterDateShiftsTheFirstDateByTheSameDaysAndTakesTheNewTime() {
         let moved = ScheduleShift.seriesMove(
             headStart: "2026-09-02T09:00:00", originalDate: "2026-09-16",

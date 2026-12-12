@@ -94,6 +94,8 @@ struct PageFacts: Identifiable, Hashable {
 struct PageActionState {
     enum Sheet: Identifiable {
         case schedule(PageFacts)
+        /// Only for a page with a date, which is the day the time is set on.
+        case time(PageFacts)
         case tags(PageFacts)
         case repeatRule(PageFacts)
         case folder(PageFacts)
@@ -101,6 +103,7 @@ struct PageActionState {
         var id: String {
             switch self {
             case .schedule(let page): return "schedule-\(page.id)"
+            case .time(let page): return "time-\(page.id)"
             case .tags(let page): return "tags-\(page.id)"
             case .repeatRule(let page): return "repeat-\(page.id)"
             case .folder(let page): return "folder-\(page.id)"
@@ -322,11 +325,14 @@ struct PageWhenItems: View {
             .clearDate, isRecurring: page.isRecurring, scheduleLocked: page.scheduleLocked,
             hasDate: !(page.scheduledStart ?? "").isEmpty)
         let clear: (() -> Void)? = offersClear ? { Task { await store.clearDate(page) } } : nil
+        let pickTime: (() -> Void)? = page.scheduledStart != nil ? { state.sheet = .time(page) } : nil
+
         if page.canSendToDay {
             WhenMenuItems(
                 choices: choices,
                 onChoose: { choice in Task { await store.send(page, to: choice) } },
                 onPickDate: { state.sheet = .schedule(page) },
+                onPickTime: pickTime,
                 onClear: clear)
         } else {
             WhenMenuItems(
@@ -502,6 +508,7 @@ private struct PageActionSheets: ViewModifier {
             .sheet(item: $state.sheet) { sheet in
                 switch sheet {
                 case .schedule(let page): SchedulePageSheet(page: page)
+                case .time(let page): PageTimeSheet(page: page)
                 case .tags(let page): TagsSheet(page: page)
                 case .repeatRule(let page): RepeatSheet(page: page)
                 case .folder(let page): FolderPickerSheet(page: page)

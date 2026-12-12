@@ -1,0 +1,439 @@
+import PikosCore
+import PikosSupport
+import SwiftUI
+
+/// When in its day a page is: that day's calendar in a drawer, with the page on it.
+///
+/// Tap an hour to put the page there, hold the page to carry it, or hold empty grid and draw out a
+/// length. The typed line takes what a finger can't land on, like 9:05, and is how VoiceOver sets
+/// a time. Like the When sheet, nothing asks to be confirmed: what is shown saves as the drawer
+/// closes, and a repeating page is asked This Date or All Dates then.
+struct PageTimeSheet: View {
+    let page: PageFacts
+
+    @Environment(WorkspaceStore.self) private var store
+    @Environment(SettingsStore.self) private var settings
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var start: String
+    @State private var end: String?
+    @State private var entries: [CalendarEntry] = []
+    @State private var typed = ""
+    @State private var isUnderstood = false
+    /// Nil once a touch has set the time, which typing must not then undo.
+    @State private var beforeTyping: Schedule?
+    @State private var hold: Hold?
+
+    private struct Schedule {
+        let start: String
+        let end: String?
+    }
+
+    /// What a held finger is doing, and the schedule to put back if the hold is cancelled.
+    private struct Hold {
+        let carriesPage: Bool
+        let before: Schedule
+    }
+
+    /// A block on this day, the page's own among them.
+    private struct Block: Identifiable {
+        let id: String
+        let createdAt: String
+        let title: String
+        let start: String
+        let end: String?
+        let folderId: String?
+        let isDone: Bool
+        let isRecurring: Bool
+    }
+
+    private static let gutterWidth: CGFloat = 52
+    private static let topInset: CGFloat = 8
+    private static let hourLabelClearance: CGFloat = 12
+    private static let emptyDayOpeningHour = 8
+    private static let ownBlock = "page"
+
+    init(page: PageFacts) {
+        self.page = page
+        _start = State(initialValue: page.scheduledStart ?? DayLabel.today())
+        _end = State(initialValue: page.scheduledEnd)
+    }
+
+    private var day: String { String(start.prefix(10)) }
+    private var isTimed: Bool { !CalendarGeometry.isAllDay(start) }
+    private var startMinute: Int? { CalendarGeometry.minutesIntoDay(start) }
+    private var hasChanged: Bool { start != page.scheduledStart || end != page.scheduledEnd }
+    private var metrics: CalendarGeometry.Metrics {
+        CalendarGeometry.Metrics(hourHeight: settings.calendarDensity.hourHeight)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 10) {
+                    typedLine
+                    if isTimed { lengths }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+                Rectangle().fill(.borderSecondary).frame(height: 1 / displayScale)
+                dayGrid
+            }
+            .background(.surfaceElevated)
+            .navigationTitle(DayLabel.relative(day, today: DayLabel.today()))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                }
+            }
+        }
+        .task(id: store.dataVersion) {
+            entries = await store.calendarRange(from: day, to: day)
+        }
+        .onDisappear {
+            guard hasChanged else { return }
+
+            let chosen = (start: start, end: end)
+            Task {
+                await store.move(
+                    page, to: chosen.start, end: chosen.end, saying: SchedulePageSheet.spoken(chosen.start))
+            }
+        }
+        .sensoryFeedback(.selection, trigger: start) { _, _ in hold != nil }
+        .sensoryFeedback(.selection, trigger: end) { _, _ in hold != nil }
+        .presentationDetents([.fraction(0.8), .large])
+        .presentationContentInteraction(.scrolls)
+        .presentationDragIndicator(.visible)
+        .presentationBackground(.surfaceElevated)
+    }
+
+    // MARK: - Typing a time
+
+    private var typedLine: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                TextField("9:05 or 3pm for 45m", text: $typed)
+                    .font(.pkBody)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .onSubmit { if isUnderstood { dismiss() } }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(.surfaceHover, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .onChange(of: typed) { previous, text in readTyped(text, after: previous) }
+                    .accessibilityLabel("Type a time")
+                Button(action: makeAllDay) {
+                    Pill(title: String(localized: "All day"), isOn: !isTimed)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isTimed ? [] : .isSelected)
+            }
+            if isUnderstood, let time = CalendarPalette.timeLabel(start: start, end: end) {
+                Label(time, systemImage: "checkmark")
+                    .font(.pkUISm)
+                    .foregroundStyle(.textAction)
+            } else if !typed.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text("No time in that yet")
+                    .font(.pkUISm)
+                    .foregroundStyle(.textTertiary)
+            }
+        }
+    }
+
+    /// Each keystroke is read against the schedule from before the typing, so half-typed text leaves
+    /// nothing behind.
+    private func readTyped(_ text: String, after previous: String) {
+        if previous.isEmpty { beforeTyping = Schedule(start: start, end: end) }
+        guard let before = beforeTyping else {
+            isUnderstood = false
+            return
+        }
+
+        let read = TimeOfDayEdit.typed(text, start: before.start, end: before.end)
+        isUnderstood = read != nil
+        start = read?.start ?? before.start
+        end = read.map(\.end) ?? before.end
+    }
+
+    private func stopTyping() {
+        beforeTyping = nil
+        typed = ""
+    }
+
+    private func makeAllDay() {
+        end = end.flatMap { ScheduleShift.ending(start: day, end: nil, onDay: String($0.prefix(10))) }
+        start = day
+        dismiss()
+    }
+
+    // MARK: - Length
+
+    private var lengths: some View {
+        let startDate = StorageTimestamp.wallClock(start) ?? Date()
+        return DurationPills(
+            start: startDate,
+            hasEnd: Binding(get: { end != nil }, set: { if !$0 { setEnd(nil) } }),
+            end: Binding(
+                get: { end.flatMap { StorageTimestamp.wallClock($0) } ?? startDate },
+                set: { setEnd(WallClockDay.instant(from: $0)) }))
+    }
+
+    private func setEnd(_ new: String?) {
+        stopTyping()
+        end = new
+    }
+
+    // MARK: - The day
+
+    private var dayGrid: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                HStack(alignment: .top, spacing: 0) {
+                    hourGutter
+                    GeometryReader { geometry in
+                        column(width: geometry.size.width)
+                    }
+                    .frame(height: metrics.dayHeight)
+                }
+                .padding(.top, Self.topInset)
+                .padding(.trailing, 12)
+            }
+            .modifier(
+                OpensAtHour(
+                    remembered: nil, opening: openingHour, proxy: proxy,
+                    offset: { hour in
+                        max(0, metrics.y(atMinute: Double(hour * 60)) - Self.hourLabelClearance) + Self.topInset
+                    }))
+            .onChange(of: typed) { _, _ in
+                guard isUnderstood else { return }
+
+                withAnimation(reduceMotion ? nil : .pkQuick) {
+                    proxy.scrollTo(CalendarGrid.hourAnchor(openingHour), anchor: .top)
+                }
+            }
+        }
+        // Fixed hour rows, as on the calendar's grid.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    private var openingHour: Int {
+        startMinute.map { max(0, $0 / 60 - 1) } ?? Self.emptyDayOpeningHour
+    }
+
+    private var hourGutter: some View {
+        ZStack(alignment: .topTrailing) {
+            ForEach(1..<24, id: \.self) { hour in
+                Text(DayPeek.hourLabel(hour))
+                    .font(.pkUISm)
+                    .monospacedDigit()
+                    .foregroundStyle(.textTertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .offset(y: metrics.y(atMinute: Double(hour * 60)) - 7)
+            }
+        }
+        .frame(width: Self.gutterWidth - 8, height: metrics.dayHeight, alignment: .topTrailing)
+        .padding(.trailing, 8)
+        .accessibilityHidden(true)
+    }
+
+    private var hourLines: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(1..<24, id: \.self) { hour in
+                Rectangle()
+                    .fill(.borderSecondary)
+                    .frame(height: 1 / displayScale)
+                    .offset(y: metrics.y(atMinute: Double(hour * 60)))
+            }
+            // Placed by padding, not offset: scrolling to a view goes by its layout frame.
+            ForEach(0..<24, id: \.self) { hour in
+                Color.clear
+                    .frame(width: 1, height: 1)
+                    .padding(.top, max(0, metrics.y(atMinute: Double(hour * 60)) - Self.hourLabelClearance))
+                    .id(CalendarGrid.hourAnchor(hour))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityHidden(true)
+    }
+
+    private func column(width: CGFloat) -> some View {
+        let placed = placedBlocks(width: width)
+        let ownFrame = placed.first { $0.block.id == Self.ownBlock }?.frame
+
+        return ZStack(alignment: .topLeading) {
+            hourLines
+            ForEach(placed, id: \.block.id) { item in
+                block(item.block, frame: item.frame)
+            }
+        }
+        .frame(width: width, height: metrics.dayHeight, alignment: .topLeading)
+        .contentShape(Rectangle())
+        .onTapGesture { point in
+            let isOnPage = ownFrame?.contains(point) ?? false
+            if !isOnPage { place(at: CalendarGeometry.slotMinute(atY: point.y, metrics: metrics, slotMinutes: 15)) }
+        }
+        // One hold for the whole column: on the block itself it would follow the block it moves.
+        .modifier(
+            HoldToDraw(
+                minimumDuration: 0.25,
+                onChange: { from, now in follow(from: from, to: now, ownFrame: ownFrame) },
+                onEnd: { from, now in
+                    follow(from: from, to: now, ownFrame: ownFrame)
+                    hold = nil
+                },
+                onCancel: {
+                    if let hold {
+                        start = hold.before.start
+                        end = hold.before.end
+                    }
+                    hold = nil
+                }))
+    }
+
+    @ViewBuilder
+    private func block(_ block: Block, frame: CGRect) -> some View {
+        let isOwn = block.id == Self.ownBlock
+        let time = CalendarPalette.timeLabel(start: block.start, end: block.end) ?? ""
+        let title = block.title.isEmpty ? String(localized: "Untitled") : block.title
+        let drawn = CalendarBlockView(
+            title: block.title, time: time,
+            tint: CalendarPalette.tint(
+                folderId: block.folderId, colors: CalendarPalette.folderColors(store.folders)),
+            isDone: block.isDone, height: frame.height, showsCheckbox: false, isRecurring: block.isRecurring
+        )
+        .overlay {
+            if isOwn {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .strokeBorder(.interactivePrimary, lineWidth: 1.5)
+            }
+        }
+        .frame(width: frame.width, height: frame.height)
+        .contentShape(.accessibility, Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(time)
+
+        if isOwn {
+            drawn
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: nudge(by: 15)
+                    case .decrement: nudge(by: -15)
+                    @unknown default: break
+                    }
+                }
+                .accessibilityIdentifier("Page on its day")
+                .offset(x: frame.minX, y: frame.minY)
+                .zIndex(1)
+        } else {
+            drawn.offset(x: frame.minX, y: frame.minY)
+        }
+    }
+
+    private var blocks: [Block] {
+        var blocks = entries
+            .filter { $0.pageId != page.id && !CalendarGeometry.isAllDay($0.scheduledStart) }
+            .map {
+                Block(
+                    id: $0.key, createdAt: $0.createdAt, title: $0.title, start: $0.scheduledStart,
+                    end: $0.scheduledEnd, folderId: $0.folderId, isDone: $0.status == "done",
+                    isRecurring: $0.isRecurring)
+            }
+        if isTimed {
+            blocks.append(
+                Block(
+                    id: Self.ownBlock, createdAt: "", title: page.title, start: start, end: end,
+                    folderId: page.folderId, isDone: page.isDone, isRecurring: page.isRecurring))
+        }
+        return blocks
+    }
+
+    private func placedBlocks(width: CGFloat) -> [(block: Block, frame: CGRect)] {
+        let metrics = metrics
+        let shown = blocks.compactMap { block in
+            CalendarGeometry.placement(start: block.start, end: block.end, on: day, metrics: metrics)
+                .map { (block: block, top: $0.top, height: $0.height) }
+        }
+        guard !shown.isEmpty else { return [] }
+
+        let layout = layoutTimedDay(
+            pages: shown.map {
+                LayoutPage(
+                    id: $0.block.id, createdAt: $0.block.createdAt,
+                    scheduledStart: $0.block.start, scheduledEnd: $0.block.end)
+            },
+            day: day, shortestBlockMinutes: metrics.shortestBlockMinutes)
+        let depths = Dictionary(layout.map { ($0.pageId, Int($0.cascadeDepth)) }, uniquingKeysWith: { first, _ in first })
+        let slots = CalendarGeometry.slots(
+            for: shown.map {
+                CalendarGeometry.SlotInput(depth: depths[$0.block.id] ?? 0, top: $0.top, height: $0.height)
+            },
+            columnWidth: width)
+
+        return zip(shown, slots).map { item, slot in
+            let frame = CGRect(x: slot.x + 1.5, y: item.top, width: max(slot.width - 3, 1), height: item.height)
+            return (item.block, frame)
+        }
+    }
+
+    // MARK: - Moving the page
+
+    private func place(at minute: Int) {
+        stopTyping()
+        setPlaced(at: minute, from: Schedule(start: start, end: end))
+    }
+
+    private func setPlaced(at minute: Int, from before: Schedule) {
+        let placed = TimeOfDayEdit.placed(at: minute, start: before.start, end: before.end)
+        start = placed.start
+        end = placed.end
+    }
+
+    private func nudge(by minutes: Int) {
+        guard let startMinute else { return }
+
+        place(at: min(max(0, startMinute + minutes), 24 * 60 - 15))
+    }
+
+    private func follow(from: CGPoint, to now: CGPoint, ownFrame: CGRect?) {
+        let hold =
+            hold
+            ?? Hold(carriesPage: ownFrame?.contains(from) ?? false, before: Schedule(start: start, end: end))
+        self.hold = hold
+        stopTyping()
+
+        if hold.carriesPage {
+            carry(hold.before, by: now.y - from.y)
+        } else {
+            draw(hold.before, from: from, to: now)
+        }
+    }
+
+    private func carry(_ before: Schedule, by distance: CGFloat) {
+        guard let held = CalendarGeometry.minutesIntoDay(before.start) else { return }
+
+        let minute = TimeOfDayEdit.carried(from: held, by: distance, hourHeight: metrics.hourHeight)
+        setPlaced(at: minute, from: before)
+    }
+
+    /// Let go inside the quarter hour that was pressed, a hold is a tap and the page keeps its length.
+    private func draw(_ before: Schedule, from: CGPoint, to now: CGPoint) {
+        let pressed = CalendarGeometry.slotMinute(atY: from.y, metrics: metrics, slotMinutes: 15)
+        let drawn = CalendarGeometry.stretched(from: pressed, toY: now.y, metrics: metrics)
+        let isPlainPress = drawn.start == pressed && drawn.end == pressed + 15
+
+        if isPlainPress {
+            setPlaced(at: pressed, from: before)
+        } else {
+            start = CalendarGeometry.wallClock(day: day, minute: drawn.start)
+            end = CalendarGeometry.wallClock(day: day, minute: drawn.end)
+        }
+    }
+}

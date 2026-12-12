@@ -261,6 +261,12 @@ final class ScreenTour: PikosUITestCase {
             shot(section, 4, "Reminder menu")
         }
         relaunch(page)
+        let foldedByline = button("More")
+        if foldedByline.exists { foldedByline.tap() }
+        if tap(buttonStarting("Time:"), "time chip") {
+            shot(section, 10, "Time, on the page's day")
+        }
+        relaunch(page)
         if tap(button("Page options"), "page options") {
             shot(section, 5, "Page options")
         }

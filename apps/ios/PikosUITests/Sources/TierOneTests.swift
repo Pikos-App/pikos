@@ -1093,27 +1093,117 @@ final class TierOneTests: PikosUITestCase {
     }
 
     // qa: IOS-95
-    func testALengthPickedInWhenSetsTheEndAndPickedAgainTakesItAway() {
-        quickAdd("Pay the rent today at 3pm")
-        allowNotificationsIfAsked()
-        assertRowExists("Pay the rent")
-        app.collectionViews.staticTexts["Pay the rent"].firstMatch.tap()
-        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
-
+    func testALengthPickedInTheTimeDrawerSetsTheEndAndPickedAgainTakesItAway() {
+        openPageAtThree()
         app.buttons["Page options"].firstMatch.tap()
         app.buttons["When"].firstMatch.tap()
-        app.buttons["Pick a date…"].firstMatch.tap()
+        app.buttons["Pick a time…"].firstMatch.tap()
 
         let hour = app.buttons["Lasts 1h"].firstMatch
         XCTAssertTrue(hour.waitForExistence(timeout: 5), "a timed page is offered the Mac's lengths")
-        let end = app.switches["Set an end time"].firstMatch
-        XCTAssertEqual(end.value as? String, "0")
+        let onItsDay = app.descendants(matching: .any)["Page on its day"].firstMatch
+        XCTAssertEqual(onItsDay.value as? String, "3:00pm")
 
         hour.tap()
-        XCTAssertEqual(end.value as? String, "1", "a length sets an end")
+        XCTAssertEqual(onItsDay.value as? String, "3:00pm – 4:00pm", "a length sets an end")
 
         hour.tap()
-        XCTAssertEqual(end.value as? String, "0", "the same length again takes it away")
+        XCTAssertEqual(onItsDay.value as? String, "3:00pm", "the same length again takes it away")
+    }
+
+    // qa: IOS-147
+    func testAPagesTimeIsTypedAndItsDateChangedApart() {
+        openPageAtThree()
+        app.buttons["Time: 3:00pm"].firstMatch.tap()
+        let line = app.textFields["Type a time"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "the time opens a drawer with a line to type in")
+        line.tap()
+        line.typeText("9:05 for 45m\n")
+
+        let time = app.buttons["Time: 9:05am – 9:50am"].firstMatch
+        XCTAssertTrue(time.waitForExistence(timeout: 5), "an exact time and length, with no dragging")
+        XCTAssertEqual(scheduledStart(titled: "Pay the rent"), "\(storedDay(0))T09:05:00")
+
+        app.buttons["Today"].firstMatch.tap()
+        let tomorrow = app.buttons["Tomorrow"].firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5), "the date opens the days")
+        tomorrow.tap()
+
+        wait { self.scheduledStart(titled: "Pay the rent") == "\(self.storedDay(1))T09:05:00" }
+        XCTAssertTrue(time.exists, "the day moved and the time stayed")
+    }
+
+    // qa: IOS-148
+    func testAPageIsCarriedTappedAndDrawnOutOnItsDayInTheTimeDrawer() {
+        openPageAtThree()
+        app.buttons["Time: 3:00pm"].firstMatch.tap()
+        let onItsDay = app.descendants(matching: .any)["Page on its day"].firstMatch
+        XCTAssertTrue(onItsDay.waitForExistence(timeout: 5), "the drawer opens scrolled to the page")
+
+        let block = onItsDay.frame
+        let hour: CGFloat = 64
+        let held = CGPoint(x: block.midX, y: block.midY)
+        TouchPath(stops: [
+            .init(point: held, hold: 0.6),
+            .init(point: CGPoint(x: held.x, y: held.y + hour), hold: 0.3),
+        ]).perform()
+        XCTAssertEqual(onItsDay.value as? String, "4:00pm", "held and carried an hour down")
+
+        let threeOClock = CGPoint(x: block.midX, y: block.minY + 2)
+        TouchPath(stops: [.init(point: threeOClock, hold: 0.05)]).perform()
+        XCTAssertEqual(onItsDay.value as? String, "3:00pm", "a tap on an hour puts it there")
+
+        let fiveOClock = CGPoint(x: block.midX, y: block.minY + 2 + hour * 2)
+        TouchPath(stops: [
+            .init(point: fiveOClock, hold: 0.6),
+            .init(point: CGPoint(x: fiveOClock.x, y: fiveOClock.y + hour * 0.875), hold: 0.3),
+        ]).perform()
+        XCTAssertEqual(onItsDay.value as? String, "5:00pm – 6:00pm", "empty grid held and drawn out sets a length")
+
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Time: 5:00pm – 6:00pm"].waitForExistence(timeout: 5), "and it saves on closing")
+    }
+
+    // qa: IOS-149
+    func testAnAllDayPageIsGivenATimeAndMadeAllDayAgain() {
+        showView("Inbox")
+        quickAdd("Pay the rent today")
+        showView("Today")
+        openPage("Pay the rent")
+        app.buttons["Add time"].firstMatch.tap()
+        let line = app.textFields["Type a time"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        line.tap()
+        line.typeText("3pm\n")
+        allowNotificationsIfAsked()
+
+        let time = app.buttons["Time: 3:00pm"].firstMatch
+        XCTAssertTrue(time.waitForExistence(timeout: 5), "the page is at a time on the day it had")
+        time.tap()
+        app.buttons["All day"].firstMatch.tap()
+
+        XCTAssertTrue(app.buttons["Add time"].waitForExistence(timeout: 5))
+        XCTAssertEqual(scheduledStart(titled: "Pay the rent"), storedDay(0), "the time goes and the day stays")
+    }
+
+    private func openPageAtThree() {
+        quickAdd("Pay the rent today at 3pm")
+        allowNotificationsIfAsked()
+        openPage("Pay the rent")
+    }
+
+    private func openPage(_ title: String) {
+        assertRowExists(title)
+        app.collectionViews.staticTexts[title].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+    }
+
+    private func storedDay(_ daysFromToday: Int) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let day = Calendar.current.date(byAdding: .day, value: daysFromToday, to: Date()) ?? Date()
+        return formatter.string(from: day)
     }
 
     // qa: IOS-93

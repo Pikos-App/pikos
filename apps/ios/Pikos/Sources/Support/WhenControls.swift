@@ -30,6 +30,7 @@ struct WhenMenuItems: View {
     var choices: [WhenChoice] = WhenChoice.allCases
     let onChoose: (WhenChoice) -> Void
     var onPickDate: (() -> Void)?
+    var onPickTime: (() -> Void)?
     var onClear: (() -> Void)?
 
     var body: some View {
@@ -46,6 +47,11 @@ struct WhenMenuItems: View {
         if let onPickDate {
             Button(action: onPickDate) {
                 Label("Pick a date…", systemImage: "calendar")
+            }
+        }
+        if let onPickTime {
+            Button(action: onPickTime) {
+                Label("Pick a time…", systemImage: "clock")
             }
         }
         if let onClear {

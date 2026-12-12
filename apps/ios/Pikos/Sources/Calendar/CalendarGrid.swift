@@ -685,7 +685,7 @@ struct CalendarGrid: View {
         return max(0, minute / 60 - 1)
     }
 
-    fileprivate static func hourAnchor(_ hour: Int) -> String {
+    static func hourAnchor(_ hour: Int) -> String {
         "hour-\(hour)"
     }
 
@@ -769,7 +769,7 @@ private struct RemembersTopHour: ViewModifier {
 /// iOS 18 sets the scroll position itself. A scroll to an hour's anchor, asked for as the grid
 /// appeared, went nowhere there, so every grid opened at its first hour: paging to another day
 /// lost the hours being read, and the hour before now was never what showed.
-private struct OpensAtHour: ViewModifier {
+struct OpensAtHour: ViewModifier {
     let remembered: Int?
     let opening: Int
     let proxy: ScrollViewProxy

@@ -159,6 +159,7 @@ struct EditorHeader: View {
             } else {
                 if let start = page.scheduledStart {
                     dateChip(start)
+                    timeChip(start)
                     ReminderChip(
                         pageId: page.id, isAllDay: CalendarGeometry.isAllDay(start), reminders: $reminders)
                 } else {
@@ -210,7 +211,7 @@ struct EditorHeader: View {
             HStack(spacing: 5) {
                 Image(systemName: page.isRecurring ? "repeat" : "calendar")
                 ScheduleLabel(
-                    iso: start, end: page.scheduledEnd,
+                    iso: String(start.prefix(10)), end: page.scheduledEnd.map { String($0.prefix(10)) },
                     tone: .chip(
                         start: start, end: page.scheduledEnd, isDone: isDone, today: DayLabel.today(now: route.today)),
                     today: route.today)
@@ -218,6 +219,28 @@ struct EditorHeader: View {
             .touchTarget()
         }
         .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func timeChip(_ start: String) -> some View {
+        let time = CalendarPalette.timeLabel(start: start, end: page.scheduledEnd)
+        let label = HStack(spacing: 5) {
+            Image(systemName: "clock")
+            Text(time ?? String(localized: "Add time")).lineLimit(1)
+        }
+        .touchTarget()
+
+        if !page.scheduleLocked {
+            Button {
+                actions.sheet = .time(facts)
+            } label: {
+                label
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(time.map { String(localized: "Time: \($0)") } ?? String(localized: "Add time"))
+        } else if time != nil {
+            label
+        }
     }
 
     private var scheduleChip: some View {
