@@ -5,6 +5,7 @@
 Bug reports and feature requests are genuinely helpful. Use the issue templates or file a blank issue if they don't fit.
 
 You can also:
+
 - Report a bug or send feedback at [pikos.app/feedback](https://pikos.app/feedback)
 - Send feedback directly to [hello@pikos.app](mailto:hello@pikos.app)
 

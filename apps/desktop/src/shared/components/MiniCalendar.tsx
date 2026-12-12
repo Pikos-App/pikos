@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useNow } from "@/shared/hooks/useNow";
 
 const MONTH_NAMES = [
   "January",
@@ -19,8 +20,8 @@ const MONTH_NAMES = [
 const DAY_ABBRS_SUNDAY = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const DAY_ABBRS_MONDAY = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
-/** Fixed height of the grid, for parents that pad around it so the next-month transition doesn't shift layout. */
-export const CAL_HEIGHT = 48 + 6 * 26;
+/** Height of the grid, for parents that pad around it so the next-month transition doesn't shift layout. */
+export const CAL_HEIGHT = `calc(${48 + 6 * 26}px * var(--ui-text-scale, 1))`;
 
 interface MiniCalendarProps {
   year: number;
@@ -41,7 +42,7 @@ export function MiniCalendar({
   weekStartsOn = 1,
   year,
 }: MiniCalendarProps) {
-  const today = new Date();
+  const today = useNow();
   const rawDay = new Date(year, month, 1).getDay();
   const firstDayOfWeek = (rawDay - weekStartsOn + 7) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -60,14 +61,14 @@ export function MiniCalendar({
         </span>
         <button
           aria-label="Previous month"
-          className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="flex size-[calc(1.5rem*var(--ui-text-scale,1))] items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
           onClick={onPrev}
         >
           <ChevronLeft size={14} />
         </button>
         <button
           aria-label="Next month"
-          className="ml-0.5 flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="ml-0.5 flex size-[calc(1.5rem*var(--ui-text-scale,1))] items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
           onClick={onNext}
         >
           <ChevronRight size={14} />
@@ -87,7 +88,10 @@ export function MiniCalendar({
 
       <div className="grid grid-cols-7">
         {cells.map((dayNum, cellIdx) => {
-          if (dayNum === null) return <div className="h-8" key={`blank-${cellIdx}`} />;
+          if (dayNum === null)
+            return (
+              <div className="h-[calc(2rem*var(--ui-text-scale,1))]" key={`blank-${cellIdx}`} />
+            );
 
           const isTodayDate =
             year === today.getFullYear() &&
@@ -103,13 +107,13 @@ export function MiniCalendar({
             <button
               aria-label={`${MONTH_NAMES[month]} ${dayNum}, ${year}`}
               aria-pressed={isSelected}
-              className="flex h-8 w-full items-center justify-center focus:outline-none"
+              className="flex h-[calc(2rem*var(--ui-text-scale,1))] w-full items-center justify-center rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               key={dayNum}
               onClick={() => onSelect(new Date(year, month, dayNum))}
             >
               <span
                 className={cn(
-                  "relative flex h-7 w-7 items-center justify-center rounded-full text-sm transition-colors",
+                  "relative flex size-[calc(1.75rem*var(--ui-text-scale,1))] items-center justify-center rounded-full text-sm transition-colors",
                   isSelected
                     ? "font-medium text-action"
                     : isTodayDate
@@ -119,7 +123,7 @@ export function MiniCalendar({
               >
                 {dayNum}
                 {isTodayDate && !isSelected && (
-                  <span className="absolute bottom-0 left-1/2 h-[3px] w-[3px] -translate-x-1/2 rounded-full bg-foreground/40" />
+                  <span className="absolute bottom-0 left-1/2 h-[3px] w-[3px] -translate-x-1/2 rounded-full bg-subtle" />
                 )}
               </span>
             </button>

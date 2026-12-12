@@ -5,34 +5,26 @@ import SwiftUI
 import WidgetKit
 
 /// What every widget in the bundle shares: how it opens the workspace, how it draws a page, and
-/// how it names a time. One file so each widget doesn't draw its own row, which is how the ring
+/// how it names a time. One file rather than a copy per widget, since separate rows drift: the ring
 /// ends up a different size on the lock screen than on the home screen.
 
 // MARK: - Opening the workspace
 
 enum WidgetWorkspace {
-    /// The workspace, read-only, or a thrown error naming why not. `openExisting` never creates or
-    /// migrates: a widget woken before the app has run must show nothing, not leave an empty
-    /// workspace behind.
+    /// The workspace, read-only, or a thrown error naming why not. `openExisting` never creates a
+    /// database and never migrates: a widget that woke before the app has run must show nothing,
+    /// not leave an empty workspace behind for the app to find.
     static func open() async throws -> ReadOnlyWorkspace {
         let url = try WorkspaceLocation.databaseURL()
         return try await ReadOnlyWorkspace.openExisting(path: url.path)
     }
 }
 
-/// A completion handler WidgetKit gave us, carried into a `Task`. Under strict concurrency a plain
-/// closure can't be captured by the `@Sendable` closure a `Task` runs; the handler is called once,
-/// from the task that owns this box, so the sharing the checker objects to never happens. A box,
-/// not an async provider, because `StaticConfiguration` has no async variant of this protocol.
-struct Completion<Value>: @unchecked Sendable {
-    let call: (Value) -> Void
-}
-
 // MARK: - Time
 
 enum WidgetClock {
-    /// Now, as the wall-clock string the workspace compares schedules against (`2026-09-14T15:04`),
-    /// built from Gregorian components like `DayLabel.today` since it is compared, not shown.
+    /// Now, as the wall-clock string the workspace compares schedules against: `2026-09-14T15:04`.
+    /// Built from Gregorian components like `DayLabel.today`, since it is compared to stored strings.
     static func now(_ date: Date = Date(), calendar: Calendar = .current) -> String {
         var gregorian = Calendar(identifier: .gregorian)
         gregorian.timeZone = calendar.timeZone
@@ -41,16 +33,7 @@ enum WidgetClock {
         return "\(DayLabel.today(calendar, now: date))T\(time)"
     }
 
-    /// The `YYYY-MM-DD` key `days` days from today.
-    static func day(offset days: Int, from date: Date = Date(), calendar: Calendar = .current)
-        -> String
-    {
-        let target = calendar.date(byAdding: .day, value: days, to: date) ?? date
-        return DayLabel.today(calendar, now: target)
-    }
-
-    /// The next hour boundary, when an item can become overdue, for the widgets that change with the
-    /// clock rather than with a write.
+    /// The next hour boundary, when an item can become overdue, for widgets that follow the clock.
     static func nextHour(after date: Date = .now) -> Date {
         Calendar.current.nextDate(
             after: date, matching: DateComponents(minute: 0), matchingPolicy: .nextTime)
@@ -58,8 +41,9 @@ enum WidgetClock {
     }
 }
 
-/// A page's time of day as an instant, or nil for an all-day page. Resolved by `StorageTimestamp`
-/// as the app's list does, so a widget and the list never disagree by an hour.
+/// A page's time of day as an instant, or nil for an all-day page. The stored wall clock is
+/// resolved by `StorageTimestamp`, as the app's list does, so a widget and the list never
+/// disagree by an hour.
 func timeOfDay(_ page: PageSummary) -> Date? {
     guard let start = page.scheduledStart, start.contains("T") else { return nil }
     return StorageTimestamp.wallClock(start)
@@ -113,43 +97,38 @@ func displayTitle(_ page: PageSummary) -> String {
     page.title.isEmpty ? String(localized: "Untitled") : page.title
 }
 
-/// One page: a ring that finishes it and a title that opens it. The ring is a real button, so a
-/// task can be ticked without the app coming to the front. The title links to its page where
-/// there is room to aim; on the small size it falls through to the widget's own link.
+/// One page: a ring that finishes it and a title that opens it.
+///
+/// The ring is a real button, so a task can be ticked without the app coming to the front. The
+/// title opens its page where there is room to aim; on the small size it falls through to the
+/// widget's own link, but the ring stays a target of its own.
 struct WidgetPageRow: View {
+    /// How big a row is drawn. A list of pages is the whole of the List widget, so its rows are
+    /// drawn at reading size, its detail at the right edge and its box a target a thumb can find
+    /// beside the title's link; the Now widget packs a headline and the day's hours around its rows.
+    enum Size {
+        case compact
+        case list
+    }
+
     let page: PageSummary
     /// Whether the title is its own link to the page.
     var linksToPage = true
     /// What to say beside the title, if anything: a time, a day.
     var detail: String? = nil
     var lineLimit = 1
+    var size = Size.compact
 
     var body: some View {
-        let isDone = page.status == "done"
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Button(intent: CompletePageIntent(pageId: page.id, done: !isDone)) {
-                Image(systemName: isDone ? "checkmark.square.fill" : "square")
-                    .font(.caption2)
-                    .foregroundStyle(isDone ? WidgetInk.secondary : ringColor(priority: page.priority))
-                    // Drawn dimmed while the tap is being written, so the gap reads as working, not ignored.
-                    .invalidatableContent()
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isDone ? "Reopen" : "Mark as done")
+        let isList = size == .list
+        HStack(alignment: .firstTextBaseline, spacing: isList ? 8 : 5) {
+            checkbox(isList: isList)
 
             let title = HStack(alignment: .firstTextBaseline, spacing: 4) {
-                if let detail {
-                    Text(detail)
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(WidgetInk.secondary)
+                if let detail, !isList {
+                    detailText(detail, isList: false)
                 }
-                Text(displayTitle(page))
-                    .font(.caption)
-                    .strikethrough(isDone, color: WidgetInk.secondary)
-                    .foregroundStyle(isDone ? WidgetInk.secondary : WidgetInk.primary)
-                    .lineLimit(lineLimit)
-                    // A link centres a wrapped label; a row's second line starts under its first.
-                    .multilineTextAlignment(.leading)
+                titleText(isList: isList)
             }
             if linksToPage, let url = URL(string: "pikos://page/\(page.id)") {
                 Link(destination: url) { title }
@@ -157,12 +136,49 @@ struct WidgetPageRow: View {
                 title
             }
             Spacer(minLength: 0)
+            if let detail, isList {
+                detailText(detail, isList: true)
+            }
         }
+    }
+
+    private func checkbox(isList: Bool) -> some View {
+        let isDone = page.status == "done"
+        return Button(intent: CompletePageIntent(pageId: page.id, done: !isDone)) {
+            Image(systemName: isDone ? "checkmark.square.fill" : "square")
+                .font(isList ? .body : .caption2)
+                .foregroundStyle(isDone ? WidgetInk.secondary : ringColor(priority: page.priority))
+                // Drawn dimmed while the tap is being written, so it reads as working, not ignored.
+                .invalidatableContent()
+                .frame(minWidth: isList ? 24 : nil, minHeight: isList ? 22 : nil, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isDone ? "Reopen" : "Mark as done")
+    }
+
+    private func titleText(isList: Bool) -> some View {
+        let isDone = page.status == "done"
+        return Text(displayTitle(page))
+            .font(isList ? .subheadline : .caption)
+            .strikethrough(isDone, color: WidgetInk.secondary)
+            .foregroundStyle(isDone ? WidgetInk.secondary : WidgetInk.primary)
+            .lineLimit(lineLimit)
+            // A link centres a wrapped label; a row's second line starts under its first.
+            .multilineTextAlignment(.leading)
+    }
+
+    private func detailText(_ detail: String, isList: Bool) -> some View {
+        Text(detail)
+            .font((isList ? Font.footnote : .caption2).monospacedDigit())
+            .foregroundStyle(WidgetInk.secondary)
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 
-/// The sentence a widget shows instead of rows: a broken widget and an empty one look identical
-/// otherwise, and the usual cause is an unconfigured App Group, so a failure is said.
+/// The sentence a widget shows instead of rows. A broken widget and an empty one look identical,
+/// and the usual cause is an App Group that is not configured, so a failure is said.
 struct WidgetNote: View {
     let text: LocalizedStringKey
 
@@ -173,8 +189,8 @@ struct WidgetNote: View {
     }
 }
 
-/// The time a page is due, as the short day-and-time the app's rows use. `today` is passed so an
-/// entry rendered after midnight doesn't disagree with itself about which day is "Today".
+/// The time a page is due, as the short day-and-time the app's rows use. `today` is passed rather
+/// than read so an entry rendered after midnight does not disagree with itself about "Today".
 func dueLabel(_ page: PageSummary, today: String) -> String? {
     guard let start = page.scheduledStart, let day = CalendarGeometry.day(of: start) else {
         return nil

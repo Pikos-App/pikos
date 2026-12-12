@@ -114,7 +114,10 @@ function main(): void {
   process.stdout.write(
     `${inputs.length} corpus inputs; ${reached} reached chrono\n` +
       families
-        .map((f) => `  ${f.family.padEnd(20)} ${String(f.inputs).padStart(3)} inputs, ${f.distinctForms.length} forms`)
+        .map(
+          (f) =>
+            `  ${f.family.padEnd(20)} ${String(f.inputs).padStart(3)} inputs, ${f.distinctForms.length} forms`
+        )
         .join("\n") +
       `\nout: ${outPath}\n`
   );

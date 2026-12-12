@@ -40,21 +40,15 @@ export function useDeepLinkRouter() {
           return;
         }
         unlisten = un;
-        // After the subscription, never before: a held click emits immediately.
+        // After the subscription, never before: a held link or click emits immediately.
         void getPlatform()
-          .replayPendingNotificationClicks()
+          .replayHeldOpens()
           .catch((err: unknown) => {
-            log.error(
-              "failed to replay pending notification clicks",
-              err instanceof Error ? err.name : "unknown"
-            );
+            log.error("failed to replay held links and notification clicks", err);
           });
       })
       .catch((err: unknown) => {
-        log.error(
-          "failed to subscribe to deep-link events",
-          err instanceof Error ? err.name : "unknown"
-        );
+        log.error("failed to subscribe to deep-link events", err);
       });
 
     return () => {

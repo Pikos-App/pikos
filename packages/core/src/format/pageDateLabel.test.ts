@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { DatedRow } from "./pageDateLabel";
 import {
   formatCompactTime,
   formatLongDate,
   formatPageDate,
-  formatPageRelativeTime,
   isDueSoon,
+  nextDueTodayId,
+  rowDateTone,
 } from "./pageDateLabel";
 
-// Vitest pins TZ=UTC, so local wall clock equals the instants below.
-const NOW = new Date("2026-06-15T12:00:00Z");
+// Local wall-clock times throughout, so the suite reads the same in any zone it runs in.
+const NOW = new Date(2026, 5, 15, 12, 0);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -22,20 +24,20 @@ afterEach(() => {
 
 describe("formatCompactTime", () => {
   it("always shows minutes and a single-letter period", () => {
-    expect(formatCompactTime(new Date("2026-06-15T14:00:00Z"))).toBe("2:00pm");
-    expect(formatCompactTime(new Date("2026-06-15T14:30:00Z"))).toBe("2:30pm");
-    expect(formatCompactTime(new Date("2026-06-15T10:00:00Z"))).toBe("10:00am");
-    expect(formatCompactTime(new Date("2026-06-15T12:15:00Z"))).toBe("12:15pm");
+    expect(formatCompactTime(new Date(2026, 5, 15, 14, 0))).toBe("2:00pm");
+    expect(formatCompactTime(new Date(2026, 5, 15, 14, 30))).toBe("2:30pm");
+    expect(formatCompactTime(new Date(2026, 5, 15, 10, 0))).toBe("10:00am");
+    expect(formatCompactTime(new Date(2026, 5, 15, 12, 15))).toBe("12:15pm");
   });
 
   it("renders midnight as 12a", () => {
-    expect(formatCompactTime(new Date("2026-06-15T00:05:00Z"))).toBe("12:05am");
+    expect(formatCompactTime(new Date(2026, 5, 15, 0, 5))).toBe("12:05am");
   });
 });
 
 describe("formatLongDate", () => {
   it("spells out weekday and month", () => {
-    expect(formatLongDate(new Date("2026-06-15T12:00:00Z"))).toBe("Monday, June 15, 2026");
+    expect(formatLongDate(new Date(2026, 5, 15, 12, 0))).toBe("Monday, June 15, 2026");
   });
 });
 
@@ -48,13 +50,63 @@ describe("isDueSoon", () => {
   });
 
   it("counts an all-day date today from the first minute of the day to the last", () => {
-    expect(isDueSoon("2026-06-15", new Date("2026-06-15T00:01:00Z"))).toBe(true);
-    expect(isDueSoon("2026-06-15", new Date("2026-06-15T23:59:00Z"))).toBe(true);
+    expect(isDueSoon("2026-06-15", new Date(2026, 5, 15, 0, 1))).toBe(true);
+    expect(isDueSoon("2026-06-15", new Date(2026, 5, 15, 23, 59))).toBe(true);
   });
 
   it("stops counting a timed schedule once its time has passed", () => {
     expect(isDueSoon("2026-06-15T09:00:00")).toBe(false);
     expect(isDueSoon("2026-06-15T14:00:00")).toBe(true);
+  });
+});
+
+describe("a list row's date tone", () => {
+  const row = (id: string, start: string, isDone = false): DatedRow => ({ id, isDone, start });
+  const tones = (rows: DatedRow[]) => {
+    const nextId = nextDueTodayId(rows, NOW);
+    return Object.fromEntries(
+      rows.map((r) => [r.id, rowDateTone(r.start, r.isDone, r.id === nextId, NOW)])
+    );
+  };
+
+  it("reds an earlier day, ambers only the next page today and greys the rest", () => {
+    expect(
+      tones([
+        row("earlier day", "2026-06-14T16:00:00"),
+        row("past today", "2026-06-15T09:00:00"),
+        row("later today", "2026-06-15T17:00:00"),
+        row("next today", "2026-06-15T13:00:00"),
+        row("all-day today", "2026-06-15"),
+        row("tomorrow", "2026-06-16"),
+      ])
+    ).toEqual({
+      "all-day today": "quiet",
+      "earlier day": "overdue",
+      "later today": "quiet",
+      "next today": "next",
+      "past today": "quiet",
+      tomorrow: "quiet",
+    });
+  });
+
+  it("ambers an all-day page today once no timed page is left ahead", () => {
+    expect(
+      tones([
+        row("past today", "2026-06-15T09:00:00"),
+        row("done later", "2026-06-15T17:00:00", true),
+        row("all-day today", "2026-06-15"),
+        row("second all-day", "2026-06-15"),
+      ])
+    ).toEqual({
+      "all-day today": "next",
+      "done later": "quiet",
+      "past today": "quiet",
+      "second all-day": "quiet",
+    });
+  });
+
+  it("keeps a completed page's date grey, even from an earlier day", () => {
+    expect(tones([row("done earlier", "2026-06-10", true)])).toEqual({ "done earlier": "quiet" });
   });
 });
 
@@ -90,26 +142,5 @@ describe("formatPageDate", () => {
   it("tooltips an all-day date without a time and a timed one with it", () => {
     expect(formatPageDate("2026-06-15").tooltip).toBe("Monday, June 15, 2026");
     expect(formatPageDate("2026-06-15T14:00:00").tooltip).toBe("Monday, June 15, 2026 at 2:00 PM");
-  });
-});
-
-describe("formatPageRelativeTime", () => {
-  it("counts whole days for an all-day date", () => {
-    expect(formatPageRelativeTime("2026-06-15").label).toBe("today");
-    expect(formatPageRelativeTime("2026-06-18")).toMatchObject({ isPast: false, label: "3d" });
-    expect(formatPageRelativeTime("2026-06-12")).toMatchObject({ isPast: true, label: "3d" });
-  });
-
-  it("counts minutes, then hours, then days for a timed schedule", () => {
-    expect(formatPageRelativeTime("2026-06-15T12:00:00")).toMatchObject({
-      isPast: false,
-      label: "now",
-    });
-    expect(formatPageRelativeTime("2026-06-15T12:45:00").label).toBe("45m");
-    expect(formatPageRelativeTime("2026-06-15T18:00:00").label).toBe("6hr");
-    expect(formatPageRelativeTime("2026-06-13T12:00:00")).toMatchObject({
-      isPast: true,
-      label: "2d",
-    });
   });
 });

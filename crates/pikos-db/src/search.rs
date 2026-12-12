@@ -29,17 +29,26 @@ pub enum SearchScan {
 /// The scan the app searches with.
 pub const DEFAULT_SEARCH_SCAN: SearchScan = SearchScan::Newest(2_000);
 
-/// bm25() weights, in `pages_fts` column order: title, subtitle, content_text, tags,
-/// mirror_search_text.
+/// bm25() weights, in `pages_fts` column order: title, subtitle, text, tags, mirror_search_text.
+///
+/// The index holds a row per chunk of a page, each carrying the page's title, subtitle, tags and
+/// calendar metadata (`044_search_index_per_chunk.sql`). A page scores by its best row,
+/// so its best chunk with the title weighted: summing its rows would let a long page's many
+/// mentions outrank a page titled with the query.
 const BM25: &str = "bm25(pages_fts, 10.0, 5.0, 1.0, 3.0, 3.0)";
+/// A row's id is its page's rowid shifted left [`SLOT_BITS`], plus the row's slot on the page.
+/// `044_search_index_per_chunk.sql` writes the same numbers.
+const SLOT_BITS: u32 = 20;
+const SLOT_MASK: i64 = (1 << SLOT_BITS) - 1;
 /// [`SearchRow`]'s columns. The capped query aliases its ranked rows as `pages` to reuse them.
 const SEARCH_COLUMNS: &str = "pages.id, pages.title, pages.subtitle, pages.content_text,
-     pages.status, pages.scheduled_start, pages.priority, pages.tags, pages.mirror_search_text";
+     pages.status, pages.scheduled_start, pages.scheduled_end, pages.folder_id, pages.priority,
+     pages.tags, pages.mirror_search_text,
+     EXISTS(SELECT 1 FROM page_recurrence_rules WHERE page_recurrence_rules.page_id = pages.id)
+         AS is_recurring,
+     EXISTS(SELECT 1 FROM page_sync
+         WHERE page_sync.page_id = pages.id AND page_sync.sync_state = 'active') AS schedule_locked";
 const RESULT_LIMIT: i64 = 20;
-/// The matches joined to their pages, with the index driving. `CROSS JOIN` fixes that order:
-/// without table statistics SQLite started the completed count from the status index and
-/// probed the index once per done page, 3 s at 500,000 pages.
-const MATCHED_PAGES: &str = "pages_fts CROSS JOIN pages ON pages.rowid = pages_fts.rowid";
 
 #[derive(Debug, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
@@ -54,11 +63,16 @@ pub struct SearchResult {
     pub status: String,
     pub subtitle: Option<String>,
     pub scheduled_date: Option<String>,
+    pub scheduled_end: Option<String>,
+    pub folder_id: Option<String>,
     #[ts(type = "0 | 1 | 2 | 3 | 4")]
     pub priority: i32,
     pub tags: Vec<String>,
     /// First ~80 characters of the body, shown when there's no other metadata to show.
     pub content_preview: String,
+    pub is_recurring: bool,
+    /// As `Page::schedule_locked`: a live calendar owns the page's date and title.
+    pub schedule_locked: bool,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -69,9 +83,13 @@ struct SearchRow {
     content_text: Option<String>,
     status: String,
     scheduled_start: Option<String>,
+    scheduled_end: Option<String>,
+    folder_id: Option<String>,
     priority: i32,
     tags: Option<String>,
     mirror_search_text: Option<String>,
+    is_recurring: bool,
+    schedule_locked: bool,
 }
 
 fn char_to_byte(s: &str, char_idx: usize) -> usize {
@@ -306,70 +324,23 @@ pub async fn search_pages_scan(
     scan: SearchScan,
 ) -> AppResult<SearchResponse> {
     let include_completed = include_completed.unwrap_or(false);
-    let q = query.trim();
-    let tokens = fts_tokens(q);
-    if tokens.is_empty() {
+    let Some(query) = Query::of(&query, Terms::All) else {
         return Ok(SearchResponse {
             results: vec![],
             completed_count: 0,
             completed_count_capped: false,
         });
-    }
-
-    let fts_query = fts_match(&tokens, Terms::All);
+    };
 
     let cap = match scan {
-        SearchScan::Newest(n) if matches_more_than(pool, &fts_query, n).await? => {
-            i64::try_from(n).ok()
-        }
+        SearchScan::Newest(n) if matches_more_than(pool, &query, n).await? => i64::try_from(n).ok(),
         _ => None,
     };
-
-    // Trashed pages never appear. Completed pages are excluded, or sort last when included.
-    let status_filter = if include_completed {
-        ""
-    } else {
-        "AND pages.status != 'done'"
-    };
-    let done_last = if include_completed {
-        "CASE WHEN pages.status = 'done' THEN 1 ELSE 0 END,"
-    } else {
-        ""
-    };
-
-    let (rows, completed_count) = match cap {
-        None => {
-            let sql = format!(
-                "SELECT {SEARCH_COLUMNS}
-                 FROM {MATCHED_PAGES}
-                 WHERE pages_fts MATCH ?1
-                   AND pages.deleted_at IS NULL
-                   {status_filter}
-                 ORDER BY {BM25}, {done_last} pages.updated_at DESC
-                 LIMIT {RESULT_LIMIT}"
-            );
-            let rows = sqlx::query_as::<_, SearchRow>(&sql) // sql-ok: fragments are compile-time constants
-                .bind(&fts_query)
-                .fetch_all(pool)
-                .await?;
-            let count_sql = format!(
-                "SELECT COUNT(*) FROM {MATCHED_PAGES}
-                 WHERE pages_fts MATCH ?1
-                   AND pages.deleted_at IS NULL
-                   AND pages.status = 'done'"
-            );
-            let completed: i64 = sqlx::query_scalar(&count_sql) // sql-ok: fragments are compile-time constants
-                .bind(&fts_query)
-                .fetch_one(pool)
-                .await?;
-            (rows, completed)
-        }
-        Some(n) => capped_search(pool, &fts_query, n, include_completed).await?,
-    };
+    let (rows, completed_count) = ranked_search(pool, &query, cap, include_completed).await?;
 
     let results = rows
         .into_iter()
-        .map(|row| to_result(row, &tokens))
+        .map(|row| to_result(row, &query.tokens))
         .collect();
 
     Ok(SearchResponse {
@@ -473,17 +444,14 @@ async fn search_window(
     cursor: Option<SearchCursor>,
     window: i64,
 ) -> AppResult<SearchPage> {
-    let tokens = fts_tokens(query.trim());
-    if tokens.is_empty() {
+    let Some(query) = Query::of(query, terms) else {
         return Ok(SearchPage {
             results: vec![],
             completed_count: 0,
             completed_count_capped: false,
             next: None,
         });
-    }
-    let fts_query = fts_match(&tokens, terms);
-    let titled_query = format!("{{title subtitle}}: ({fts_query})");
+    };
     let at = cursor.unwrap_or(SearchCursor { before: 0, skip: 0 });
     let below = if at.before == 0 { i64::MAX } else { at.before };
     let (status_filter, done_last) = if include_completed {
@@ -491,15 +459,14 @@ async fn search_window(
     } else {
         ("AND pages.status != 'done'", "")
     };
+    let spread = spread_cte(query.words.len());
+    let win = newest_cte("win", "?1", !query.words.is_empty());
     let window_sql = format!(
-        "WITH win AS MATERIALIZED (
-             SELECT pages_fts.rowid AS r, {BM25} AS score FROM pages_fts
-             WHERE pages_fts MATCH ?1 AND pages_fts.rowid < ?3
-             ORDER BY pages_fts.rowid DESC LIMIT ?6),
+        "WITH {spread}, {win},
          titled AS MATERIALIZED (
-             SELECT pages_fts.rowid AS r FROM pages_fts
-             WHERE pages_fts MATCH ?2 AND pages_fts.rowid < ?3
-               AND pages_fts.rowid >= (SELECT MIN(r) FROM win)),
+             SELECT DISTINCT pages_fts.rowid >> {SLOT_BITS} AS r FROM pages_fts
+             WHERE pages_fts MATCH ?2 AND pages_fts.rowid < ?4
+               AND pages_fts.rowid >= (SELECT page FROM win_floor) << {SLOT_BITS}),
          matched AS (
              SELECT CASE WHEN win.r IN (SELECT r FROM titled) THEN 0 ELSE 1 END AS tier,
                     win.score, win.r, pages.*
@@ -511,15 +478,19 @@ async fn search_window(
          SELECT {SEARCH_COLUMNS} FROM matched AS pages
          WHERE 1 {status_filter}
          ORDER BY pages.tier, pages.score, {done_last} pages.updated_at DESC
-         LIMIT ?4 OFFSET ?5"
+         LIMIT ?6 OFFSET ?7"
     );
-    let rows = sqlx::query_as::<_, SearchRow>(&rows_sql) // sql-ok: fragments are compile-time constants
-        .bind(&fts_query)
-        .bind(&titled_query)
-        .bind(below)
-        .bind(i64::try_from(limit).unwrap_or(i64::MAX))
-        .bind(i64::try_from(at.skip).unwrap_or(i64::MAX))
-        .bind(window)
+    let bounds = Bounds {
+        below,
+        window,
+        limit: i64::try_from(limit).unwrap_or(i64::MAX),
+        offset: i64::try_from(at.skip).unwrap_or(i64::MAX),
+    };
+    let rows = query
+        .bind(
+            sqlx::query_as::<_, SearchRow>(sqlx::AssertSqlSafe(rows_sql.as_str())), // sql-ok: fragments are compile-time constants
+            bounds,
+        )
         .fetch_all(pool)
         .await?;
     let facts_sql = format!(
@@ -529,13 +500,15 @@ async fn search_window(
                 (SELECT COUNT(*) FROM matched WHERE status = 'done') AS completed,
                 (SELECT MIN(r) FROM win) AS floor"
     );
-    let facts = sqlx::query_as::<_, WindowFacts>(&facts_sql) // sql-ok: fragments are compile-time constants
-        .bind(&fts_query)
-        .bind(&titled_query)
-        .bind(below)
-        .bind(0_i64)
-        .bind(0_i64)
-        .bind(window)
+    let facts = query
+        .bind(
+            sqlx::query_as::<_, WindowFacts>(sqlx::AssertSqlSafe(facts_sql.as_str())), // sql-ok: fragments are compile-time constants
+            Bounds {
+                limit: 0,
+                offset: 0,
+                ..bounds
+            },
+        )
         .fetch_one(pool)
         .await?;
 
@@ -555,12 +528,102 @@ async fn search_window(
     Ok(SearchPage {
         results: rows
             .into_iter()
-            .map(|row| to_result(row, &tokens))
+            .map(|row| to_result(row, &query.tokens))
             .collect(),
         completed_count: facts.completed,
         completed_count_capped: full,
         next: next.map(|c| c.to_string()),
     })
+}
+
+/// A query as the index is searched with it. Every statement below binds the same parameters:
+///
+/// - `?1` the query, `?2` the query within the title or subtitle, `?8` any of its words;
+/// - `?3` the page rowid matches sit below, and `?4` the index row they sit below;
+/// - `?5` how many of the newest matched pages to score, `?6` and `?7` the rows shown;
+/// - `?9` on, one word each, when a page's words can sit in different rows.
+struct Query {
+    tokens: Vec<String>,
+    fts: String,
+    titled: String,
+    any: String,
+    /// One query per word, for [`Terms::All`] of two words or more: one word, or any of several,
+    /// is found within a row, but all of several can be spread over a long page's chunks.
+    words: Vec<String>,
+}
+
+#[derive(Clone, Copy)]
+struct Bounds {
+    below: i64,
+    window: i64,
+    limit: i64,
+    offset: i64,
+}
+
+impl Bounds {
+    /// Every match, unshown.
+    const ALL: Bounds = Bounds {
+        below: i64::MAX,
+        window: i64::MAX,
+        limit: 0,
+        offset: 0,
+    };
+}
+
+impl Query {
+    fn of(text: &str, terms: Terms) -> Option<Self> {
+        let tokens = fts_tokens(text.trim());
+        if tokens.is_empty() {
+            return None;
+        }
+
+        let fts = fts_match(&tokens, terms);
+        let is_spreadable = terms == Terms::All && tokens.len() > 1;
+        let words = if is_spreadable {
+            let last = tokens.len() - 1;
+            tokens
+                .iter()
+                .enumerate()
+                .map(|(i, t)| {
+                    if i == last {
+                        format!("{t}*")
+                    } else {
+                        t.clone()
+                    }
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Some(Self {
+            titled: format!("{{title subtitle}}: ({fts})"),
+            any: fts_match(&tokens, Terms::Any),
+            fts,
+            tokens,
+            words,
+        })
+    }
+
+    fn bind<'q, O>(
+        &'q self,
+        statement: sqlx::query::QueryAs<'q, sqlx::Sqlite, O, sqlx::sqlite::SqliteArguments>,
+        bounds: Bounds,
+    ) -> sqlx::query::QueryAs<'q, sqlx::Sqlite, O, sqlx::sqlite::SqliteArguments> {
+        let below_row = bounds.below.checked_mul(1 << SLOT_BITS).unwrap_or(i64::MAX);
+        let mut statement = statement
+            .bind(&self.fts)
+            .bind(&self.titled)
+            .bind(bounds.below)
+            .bind(below_row)
+            .bind(bounds.window)
+            .bind(bounds.limit)
+            .bind(bounds.offset)
+            .bind(&self.any);
+        for word in &self.words {
+            statement = statement.bind(word);
+        }
+        statement
+    }
 }
 
 /// The FTS5 query for `tokens`: each a term, the last a prefix, so a word still being typed matches.
@@ -580,6 +643,76 @@ fn fts_match(tokens: &[String], terms: Terms) -> String {
             Terms::All => " ",
             Terms::Any => " OR ",
         })
+}
+
+/// `spread`: the long pages below `?3` holding every one of `words` words somewhere across their
+/// rows, though maybe in no one row. Only a page with a chunk past the first slot can. Each word's
+/// pages are read from the index once, as a set: looking a word up page by page made FTS5 expand
+/// the prefix word across the whole index once a page, 730 ms for 500 long pages.
+fn spread_cte(words: usize) -> String {
+    if words == 0 {
+        return "spread AS (SELECT NULL AS page WHERE 0)".to_string();
+    }
+
+    let checks: String = (0..words)
+        .map(|i| {
+            format!(
+                "AND long.page IN (SELECT pages_fts.rowid >> {SLOT_BITS} FROM pages_fts
+                                   WHERE pages_fts MATCH ?{})\n",
+                9 + i
+            )
+        })
+        .collect();
+    format!(
+        "spread AS MATERIALIZED (
+             SELECT long.page AS page
+             FROM (SELECT DISTINCT row >> {SLOT_BITS} AS page FROM search_rows
+                   WHERE (row & {SLOT_MASK}) >= 2) AS long
+             WHERE long.page < ?3
+             {checks})"
+    )
+}
+
+/// `{name}`: the newest `?5` pages matching `matching` below page `?3`, as `r` (the page's rowid)
+/// and `score`. With `spread`, the pages `spread` found join them.
+///
+/// The pages are found newest first without scoring any, then every row of theirs that matches is
+/// scored in one pass over their range of the index, as they lie together there. A page scores by
+/// its best row. `spread` pages, matching in no one row, score by their best row holding any word.
+fn newest_cte(name: &str, matching: &str, spread: bool) -> String {
+    let (with_spread, spread_scored) = if spread {
+        (
+            "UNION SELECT page FROM spread".to_string(),
+            format!(
+                "UNION ALL
+                 SELECT page, (SELECT {BM25} FROM pages_fts WHERE pages_fts MATCH ?8
+                     AND pages_fts.rowid BETWEEN spread.page << {SLOT_BITS}
+                     AND (spread.page << {SLOT_BITS}) + {SLOT_MASK}
+                     ORDER BY 1 LIMIT 1)
+                 FROM spread
+                 WHERE page >= (SELECT page FROM {name}_floor)
+                   AND page NOT IN (SELECT page FROM {name}_rows)"
+            ),
+        )
+    } else {
+        (String::new(), String::new())
+    };
+    format!(
+        "{name}_newest AS MATERIALIZED (
+             SELECT DISTINCT pages_fts.rowid >> {SLOT_BITS} AS page FROM pages_fts
+             WHERE pages_fts MATCH {matching} AND pages_fts.rowid < ?4
+             ORDER BY pages_fts.rowid DESC LIMIT ?5),
+         {name}_floor AS MATERIALIZED (
+             SELECT MIN(page) AS page FROM (
+                 SELECT page FROM {name}_newest {with_spread} ORDER BY page DESC LIMIT ?5)),
+         {name}_rows AS MATERIALIZED (
+             SELECT pages_fts.rowid >> {SLOT_BITS} AS page, {BM25} AS score FROM pages_fts
+             WHERE pages_fts MATCH {matching} AND pages_fts.rowid < ?4
+               AND pages_fts.rowid >= (SELECT page FROM {name}_floor) << {SLOT_BITS}),
+         {name} AS MATERIALIZED (
+             SELECT page AS r, MIN(score) AS score FROM {name}_rows GROUP BY page
+             {spread_scored})"
+    )
 }
 
 /// A matched page as search shows it: an excerpt around the match and where the match was.
@@ -617,11 +750,7 @@ fn to_result(row: SearchRow, tokens: &[String]) -> SearchResult {
     }
     .to_string();
 
-    let tags: Vec<String> = row
-        .tags
-        .as_deref()
-        .and_then(|t| serde_json::from_str(t).ok())
-        .unwrap_or_default();
+    let tags = crate::pages::stored_json(&row.id, "tags", row.tags.as_deref()).unwrap_or_default();
 
     let content_preview = build_content_preview(
         row.content_text.as_deref(),
@@ -637,23 +766,39 @@ fn to_result(row: SearchRow, tokens: &[String]) -> SearchResult {
         status: row.status,
         subtitle: row.subtitle,
         scheduled_date: row.scheduled_start,
+        scheduled_end: row.scheduled_end,
+        folder_id: row.folder_id,
         priority: row.priority,
         tags,
         content_preview,
+        is_recurring: row.is_recurring,
+        schedule_locked: row.schedule_locked,
     }
 }
 
-/// Whether `fts_query` matches more than `n` pages, reading at most `n + 1` index entries and
+/// Whether `query` matches more than `n` pages, reading at most `n + 1` of them from the index and
 /// scoring none.
-async fn matches_more_than(pool: &sqlx::SqlitePool, fts_query: &str, n: usize) -> AppResult<bool> {
+async fn matches_more_than(pool: &sqlx::SqlitePool, query: &Query, n: usize) -> AppResult<bool> {
     let probe = i64::try_from(n).unwrap_or(i64::MAX - 1) + 1;
-    let found: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM (SELECT 1 FROM pages_fts WHERE pages_fts MATCH ?1 LIMIT ?2)",
-    )
-    .bind(fts_query)
-    .bind(probe)
-    .fetch_one(pool)
-    .await?;
+    let spread = spread_cte(query.words.len());
+    let sql = format!(
+        "WITH {spread}
+         SELECT COUNT(*) FROM (
+             SELECT page FROM (
+                 SELECT DISTINCT pages_fts.rowid >> {SLOT_BITS} AS page FROM pages_fts
+                 WHERE pages_fts MATCH ?1 LIMIT ?5)
+             UNION SELECT page FROM spread)"
+    );
+    let (found,): (i64,) = query
+        .bind(
+            sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str())), // sql-ok: fragments are compile-time constants
+            Bounds {
+                window: probe,
+                ..Bounds::ALL
+            },
+        )
+        .fetch_one(pool)
+        .await?;
     Ok(found >= probe)
 }
 
@@ -665,46 +810,25 @@ struct RankedRow {
     completed_count: i64,
 }
 
-/// The ranking [`search_pages_scan`] describes, as one statement so each capped stream is built
-/// once: a prefix term makes FTS5 assemble the whole match list before streaming it, most of the
-/// cost at size. Completed pages sort after every open one and are dropped here, so the count
-/// still arrives when no open page matched.
-async fn capped_search(
+/// The ranking [`search_pages_scan`] describes, as one statement so each stream is built once: a
+/// prefix term makes FTS5 assemble the whole match list before streaming it, most of the cost at
+/// size. Uncapped, every match is scored as one stream. Completed pages sort after every open one
+/// and are dropped here, so the count still arrives when no open page matched.
+async fn ranked_search(
     pool: &sqlx::SqlitePool,
-    fts_query: &str,
-    cap: i64,
+    query: &Query,
+    cap: Option<i64>,
     include_completed: bool,
 ) -> AppResult<(Vec<SearchRow>, i64)> {
-    let (done_first, done_last) = if include_completed {
-        ("", "CASE WHEN pages.status = 'done' THEN 1 ELSE 0 END,")
-    } else {
-        ("CASE WHEN pages.status = 'done' THEN 1 ELSE 0 END,", "")
-    };
-    let sql = format!(
-        "WITH body AS MATERIALIZED (
-             SELECT pages_fts.rowid AS r, {BM25} AS score FROM pages_fts
-             WHERE pages_fts MATCH ?1 ORDER BY pages_fts.rowid DESC LIMIT ?3),
-         titled AS MATERIALIZED (
-             SELECT pages_fts.rowid AS r, {BM25} AS score FROM pages_fts
-             WHERE pages_fts MATCH ?2 ORDER BY pages_fts.rowid DESC LIMIT ?3),
-         candidates AS (
-             SELECT r, 0 AS tier, score FROM titled
-             UNION ALL
-             SELECT r, 1 AS tier, score FROM body WHERE r NOT IN (SELECT r FROM titled)),
-         live AS (
-             SELECT candidates.tier, candidates.score, pages.*
-             FROM candidates CROSS JOIN pages ON pages.rowid = candidates.r
-             WHERE pages.deleted_at IS NULL)
-         SELECT {SEARCH_COLUMNS},
-                (SELECT COUNT(*) FROM live WHERE status = 'done') AS completed_count
-         FROM live AS pages
-         ORDER BY {done_first} pages.tier, pages.score, {done_last} pages.updated_at DESC
-         LIMIT {RESULT_LIMIT}"
-    );
-    let ranked = sqlx::query_as::<_, RankedRow>(&sql) // sql-ok: fragments are compile-time constants
-        .bind(fts_query)
-        .bind(format!("{{title subtitle}}: ({fts_query})"))
-        .bind(cap)
+    let sql = ranked_sql(query, cap.is_some(), include_completed);
+    let ranked = query
+        .bind(
+            sqlx::query_as::<_, RankedRow>(sqlx::AssertSqlSafe(sql.as_str())), // sql-ok: fragments are compile-time constants
+            Bounds {
+                window: cap.unwrap_or(i64::MAX),
+                ..Bounds::ALL
+            },
+        )
         .fetch_all(pool)
         .await?;
     let completed = ranked.first().map_or(0, |r| r.completed_count);
@@ -714,6 +838,68 @@ async fn capped_search(
         .filter(|row| include_completed || row.status != "done")
         .collect();
     Ok((rows, completed))
+}
+
+/// [`ranked_search`]'s statement. The matches drive the join to their pages, and `CROSS JOIN`
+/// fixes that order: without table statistics SQLite started the completed count from the status
+/// index and probed the index once per done page, 3 s at 500,000 pages.
+fn ranked_sql(query: &Query, is_capped: bool, include_completed: bool) -> String {
+    let (done_first, done_last) = if include_completed {
+        ("", "CASE WHEN pages.status = 'done' THEN 1 ELSE 0 END,")
+    } else {
+        ("CASE WHEN pages.status = 'done' THEN 1 ELSE 0 END,", "")
+    };
+    let spread = spread_cte(query.words.len());
+    let body = newest_cte("body", "?1", !query.words.is_empty());
+    let candidates = if is_capped {
+        format!(
+            "{titled},
+             candidates AS (
+                 SELECT r, 0 AS tier, score FROM titled
+                 UNION ALL
+                 SELECT r, 1 AS tier, score FROM body WHERE r NOT IN (SELECT r FROM titled))",
+            titled = newest_cte("titled", "?2", false)
+        )
+    } else {
+        "candidates AS (SELECT r, 0 AS tier, score FROM body)".to_string()
+    };
+    format!(
+        "WITH {spread}, {body}, {candidates},
+         live AS (
+             SELECT candidates.tier, candidates.score, pages.*
+             FROM candidates CROSS JOIN pages ON pages.rowid = candidates.r
+             WHERE pages.deleted_at IS NULL)
+         SELECT {SEARCH_COLUMNS},
+                (SELECT COUNT(*) FROM live WHERE status = 'done') AS completed_count
+         FROM live AS pages
+         ORDER BY {done_first} pages.tier, pages.score, {done_last} pages.updated_at DESC
+         LIMIT {RESULT_LIMIT}"
+    )
+}
+
+/// Builds the search index again from every page and chunk: what `044_search_index_per_chunk.sql`
+/// built it with, for a workspace whose derived text or index definition has changed since.
+pub(crate) async fn rebuild_index(pool: &sqlx::SqlitePool) -> AppResult<()> {
+    let mut tx = pool.begin().await?;
+    for statement in [
+        "INSERT INTO pages_fts (pages_fts) VALUES ('delete-all')",
+        "DELETE FROM search_rows",
+        "INSERT INTO search_rows (page_id, chunk_id, row)
+         SELECT id, '', rowid << 20 FROM pages",
+        "INSERT INTO search_rows (page_id, chunk_id, row)
+         SELECT c.page_id, c.chunk_id,
+                (p.rowid << 20) + ROW_NUMBER() OVER (PARTITION BY c.page_id ORDER BY c.ord)
+         FROM page_chunks AS c JOIN pages AS p ON p.id = c.page_id",
+        "INSERT INTO pages_fts (rowid, title, subtitle, text, tags, mirror_search_text)
+         SELECT s.row, p.title, p.subtitle, COALESCE(pikos_chunk_text(c.body), ''), p.tags,
+                p.mirror_search_text
+         FROM search_rows AS s JOIN pages AS p ON p.id = s.page_id
+         LEFT JOIN page_chunks AS c ON c.page_id = s.page_id AND c.chunk_id = s.chunk_id",
+    ] {
+        sqlx::query(statement).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    Ok(())
 }
 
 /// How the search index's definition compares with the one it was last built from. The

@@ -7,6 +7,9 @@
 /** The two schemes the app renders in. `light` is also the base for anything unthemed. */
 export type ColorScheme = "dark" | "light";
 
+/** The system's contrast setting, as `prefers-contrast` reads it; `more` is Increase Contrast. */
+export type Contrast = "more" | "standard";
+
 export interface HexColor {
   readonly kind: "hex";
   /** Lowercase `#rrggbb`. */
@@ -105,6 +108,11 @@ export interface TokenDefinition {
   readonly value: TokenValue;
   /** Present only when the dark scheme overrides the token. */
   readonly dark?: TokenValue;
+  /**
+   * Present only when Increase Contrast overrides the token. It names both schemes, since the
+   * contrast block's `:root` sits after `.dark` at the same specificity and would win in dark too.
+   */
+  readonly contrast?: { readonly light: TokenValue; readonly dark: TokenValue };
   /** Note rendered above the declaration in the light block. */
   readonly doc?: string;
 }

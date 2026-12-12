@@ -15,8 +15,10 @@ pub mod export_ics;
 
 pub mod focus;
 pub mod folders;
+pub mod fresh;
 pub mod moves;
 pub mod notification_log;
+pub mod page_chunks;
 pub mod page_links;
 pub mod pages;
 mod pool;
@@ -61,7 +63,7 @@ pub use pages::*;
 pub use pool::{
     build_tiptap_doc, checkpoint_once, close_pool, device_zone, extract_text_from_tiptap,
     gather_statistics, migration_versions, now_iso, now_local_iso, now_local_parts, open_pool,
-    open_pool_checkpointing, today_local, CheckpointHooks, Checkpoints,
+    open_pool_checkpointing, today_local, with_functions, CheckpointHooks, Checkpoints,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use pool::{

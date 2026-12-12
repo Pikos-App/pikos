@@ -3,6 +3,12 @@
 //! cases the JS suite asserts — the corpus and goldens pin breadth; these pin
 //! the readable, named behaviors without a JS toolchain in the loop.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test code: a panic is how a test fails"
+)]
+
 use pikos_recurrence::{
     align_weekly_rule_to_anchor, build_rrule, compute_next_end, expand_range, list_occurrences,
     missed_occurrences_between, parse_rrule, snap_anchor_to_rule, Freq, Occurrence,
@@ -650,4 +656,16 @@ fn all_day_recurrence_preserves_a_multi_day_span() {
         Some("2026-04-08"),
         "the derived occurrence keeps the base's seven days"
     );
+}
+
+#[test]
+fn unread_parts_name_the_values_the_engine_ignores() {
+    use pikos_recurrence::unread_parts;
+
+    assert_eq!(
+        unread_parts("FREQ=DAILY;COUNT=abc;INTERVAL=x;UNTIL=soon"),
+        vec!["COUNT", "INTERVAL", "UNTIL"]
+    );
+    assert!(unread_parts("FREQ=WEEKLY;INTERVAL=2;COUNT=5;BYDAY=MO;WKST=MO").is_empty());
+    assert!(unread_parts("FREQ=DAILY;UNTIL=20260315T100000Z").is_empty());
 }

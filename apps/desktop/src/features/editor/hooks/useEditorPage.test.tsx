@@ -1,3 +1,4 @@
+import { toStorageError } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { act, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -78,5 +79,38 @@ describe("useEditorPage", () => {
       await Promise.resolve();
     });
     expect(hook.result.current.editor.page?.title).toBe("A2");
+  });
+
+  it("drops a date cleared while the page is open", async () => {
+    const { hook, ids } = await setup(["A"]);
+    await act(async () => {
+      await hook.result.current.pages.scheduleOnce(ids[0]!, "2026-10-20");
+    });
+    act(() => hook.result.current.ui.openPage(ids[0]!));
+    await waitFor(() => expect(hook.result.current.editor.page?.scheduledStart).toBe("2026-10-20"));
+
+    await act(async () => {
+      await hook.result.current.pages.clearSchedule(ids[0]!);
+    });
+
+    await waitFor(() => expect(hook.result.current.editor.page?.scheduledStart ?? null).toBeNull());
+  });
+
+  it("stops loading and says why when the page can't be read, and reads it again on retry", async () => {
+    const { hook, ids } = await setup(["A"]);
+    const load = vi
+      .spyOn(MockStorageAdapter.prototype, "getPage")
+      .mockRejectedValueOnce(toStorageError({ kind: "Db", message: "locked" }, "get_page"));
+
+    act(() => hook.result.current.ui.openPage(ids[0]!));
+
+    await waitFor(() => expect(hook.result.current.editor.error?.kind).toBe("Db"));
+    expect(hook.result.current.editor.isLoading).toBe(false);
+
+    act(() => hook.result.current.editor.retry());
+
+    await waitFor(() => expect(hook.result.current.editor.page?.id).toBe(ids[0]));
+    expect(hook.result.current.editor.error).toBeNull();
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });

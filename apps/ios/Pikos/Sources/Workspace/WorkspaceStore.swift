@@ -3,12 +3,15 @@ import Observation
 import PikosCore
 import PikosSupport
 import UIKit
+import os
 
 /// The app's single connection to the workspace, and the state the UI observes.
 ///
-/// One store, one `Workspace`, one writer: views read `pages` and call the methods here rather
-/// than holding a `Workspace` of their own, so a write and the refresh after it happen in one
-/// place. `@MainActor` because everything it publishes drives SwiftUI.
+/// One store, one `Workspace`, one writer: views read `pages` and call the methods here rather than
+/// holding a `Workspace`, so a write and the list refresh after it each happen in one place.
+///
+/// `@MainActor` because everything it publishes drives SwiftUI; the FFI calls are `async` and work
+/// off the main thread.
 @MainActor
 @Observable
 public final class WorkspaceStore {
@@ -19,11 +22,13 @@ public final class WorkspaceStore {
         case inbox
         case folder(id: String, name: String)
 
-        /// Every view lists open work only; finished work is its own section, see `completedScope`.
+        /// Every view lists open work only; finished work has its own section, see
+        /// `completedScope`.
         var query: PageQuery {
             switch self {
             case .today, .upcoming:
-                // Unused for the date views, which have their own listings.
+                // The date views have their own listings, which arrive already
+                // sectioned; this query is unused for them.
                 return PageQuery()
             case .inbox:
                 return PageQuery(folder: .inbox, openOnly: true)
@@ -32,9 +37,9 @@ public final class WorkspaceStore {
             }
         }
 
-        /// What this view's Completed section means. Today and Upcoming ask "what did I finish today"
-        /// across every folder, the only finished work they can claim; a folder asks "what have I ever
-        /// finished in here".
+        /// What this view's Completed section means: Today and Upcoming ask what finished today,
+        /// across every folder, since they have no folder of their own; a folder asks what has ever
+        /// been finished in it.
         var completedScope: CompletedScope {
             switch self {
             case .today, .upcoming: return .today
@@ -43,8 +48,8 @@ public final class WorkspaceStore {
             }
         }
 
-        /// Whether this view's order comes from the schedule rather than the user's arrangement, so a
-        /// sort control has nothing to act on.
+        /// Whether this view's order comes from the schedule rather than the user's arrangement, so
+        /// a sort control has nothing to act on. These are also the two that arrive in sections.
         var isDateGrouped: Bool {
             switch self {
             case .today, .upcoming: return true
@@ -71,10 +76,11 @@ public final class WorkspaceStore {
         }
     }
 
-    /// One run of rows under one heading. Every view produces these, a folder being one untitled
-    /// section, so the screen doesn't branch on the view to decide between a list and a set of lists.
+    /// One run of rows under one heading. Every view produces these, even a folder (one untitled
+    /// section), so a screen never branches on whether it draws a list or a set of lists.
     public struct Section: Identifiable, Hashable {
-        /// Stable across refreshes, so SwiftUI keeps scroll position and row identity.
+        /// Stable across refreshes, so SwiftUI keeps scroll position and row
+        /// identity when the contents change under it.
         public let id: String
         /// `nil` for a view that is one undifferentiated list.
         public let title: String?
@@ -130,17 +136,42 @@ public final class WorkspaceStore {
     /// How many rows the list has loaded, so a refresh after a write re-reads those and no more.
     private var loadedRows = 0
 
-    /// Every listed page regardless of section, derived so it can't fall out of step with `sections`.
+    /// Every listed page, regardless of section. Derived so it cannot fall out of step with
+    /// `sections`.
     public var pages: [PageSummary] { sections.flatMap(\.pages) }
     public private(set) var folders: [Folder] = []
 
-    /// Set when something failed in a way the user should see, until dismissed. Shown by the shell,
-    /// so a failed write on the calendar says so there.
-    public var errorMessage: String?
+    /// Set when something failed in a way the user should see; cleared on dismiss. Shown by the
+    /// shell rather than any one screen, so a failed write on the calendar says so there.
+    public var failure: FailureNotice?
+
+    /// A failure whose message already says what went wrong, under a generic title.
+    public var errorMessage: String? {
+        get { failure?.message }
+        set { failure = newValue.map { FailureNotice(title: String(localized: "Something went wrong"), message: $0) } }
+    }
+
+    private static let log = Logger(subsystem: "app.pikos", category: "workspace")
+
+    /// Shows what failed and why, and logs the same naming the page or folder `id` and the error's
+    /// kind. The message stays private in the log: a refusal can quote a tag or folder name.
+    private func fail(_ doing: String, _ error: Error, id: String? = nil) {
+        failure = FailureNotice(doing: doing, error: error)
+        Self.log.error(
+            "couldn't \(doing, privacy: .public)\(id.map { " \($0)" } ?? "", privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+        )
+    }
+
+    /// For the failures deliberately kept off screen, so they still leave a trace.
+    private func logQuietly(_ doing: String, _ error: Error, id: String? = nil) {
+        Self.log.notice(
+            "couldn't \(doing, privacy: .public)\(id.map { " \($0)" } ?? "", privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+        )
+    }
 
     /// Something that just happened and the way back from it, for a few seconds. One mechanism for
-    /// every "done, undo?" moment, since two copies of a countdown drift. The shell draws and clears
-    /// it; the store only says what happened.
+    /// every "done, undo?" moment, so there is one countdown to keep in step. The shell draws and
+    /// clears it; the store only says what happened.
     public struct Notice: Identifiable, Equatable {
         public let id = UUID()
         public let message: String
@@ -164,6 +195,19 @@ public final class WorkspaceStore {
 
     public var notice: Notice?
 
+    /// A repeating page put on a new date, waiting on This Date, This and Following or All Dates.
+    struct SeriesMove {
+        let page: PageFacts
+        let start: String
+        let end: String?
+        let day: String?
+        /// This and following is offered: the shared rule `Workspace.canSplitPageSeries` holds.
+        let canSplit: Bool
+    }
+
+    /// Asked once, at the root, so every gesture that moves a repeating page asks in the same words.
+    var seriesMove: SeriesMove?
+
     /// Something about opening the workspace that the reader has to be told once, and that a
     /// notice would let slip by.
     public var startupNote: String?
@@ -172,24 +216,33 @@ public final class WorkspaceStore {
     /// whose every action would do nothing.
     public private(set) var openFailure: String?
 
-    /// True until the first load completes, so an empty list during startup doesn't read as data loss.
+    /// True until the first load completes, so "still loading" is distinct from "genuinely empty",
+    /// which would read as data loss.
     public private(set) var isLoading = true
 
-    /// Bumped whenever the workspace has been written to and re-read. The calendar's data isn't in
-    /// `pages`, so without this to observe it would keep showing what it fetched when its range last
-    /// changed, such as a task completed in the editor still undone.
+    /// Bumped whenever the workspace has been written to and re-read. The list observes `pages`,
+    /// but the calendar's occurrences are not in it, so it observes this to avoid showing a stale
+    /// range.
     public private(set) var dataVersion = 0
+
+    /// Bumped by each save of the open page while it's typed in, its body or its header, which
+    /// leaves `dataVersion` alone so the list isn't re-read on every keystroke. iCloud sync follows
+    /// both, or typing would wait in the workspace until the editor closed.
+    public private(set) var typedSaves = 0
 
     #if DEBUG
         /// How long the list last took to catch up with a change, for the speed tests.
         public private(set) var lastRefresh: Duration?
+        /// Every read since the workspace opened, as of the list's last catch-up, for the count check.
+        public private(set) var readCount: ReadCount?
     #endif
 
     public var scope: Scope = .today {
         didSet {
             guard scope != oldValue else { return }
-            // The finished pages belong to the view that was showing. Dropped rather than re-fetched, so
-            // the section starts collapsed and costs nothing until asked for.
+            // The finished pages belong to the view that was showing; the new view's are a
+            // different set. Dropped rather than re-fetched, so the section starts collapsed and
+            // costs nothing until opened.
             isCompletedExpanded = false
             completedPages = []
             completedTotal = 0
@@ -200,17 +253,18 @@ public final class WorkspaceStore {
         }
     }
 
-    /// What this view has loaded of its finished pages, newest first, empty until the section is
-    /// opened. A folder's completed pages grow without limit, so this is the one paginated list.
+    /// What this view has loaded of its finished pages, newest first. Empty until the section is
+    /// opened. A folder accumulates completed pages without limit, so this is the one paginated
+    /// list.
     public private(set) var completedPages: [PageSummary] = []
 
     /// How many finished pages this view has in total, which is usually more
     /// than `completedPages.count`. The difference is what "Show more" is for.
     public private(set) var completedTotal: UInt32 = 0
 
-    /// Whether the Completed section is open. Held here, not by the list screen, because it changes
-    /// with what the section has loaded: a scope switch dropped the rows and kept the section open,
-    /// so it read "Loading…" for good.
+    /// Whether the Completed section is open. Held here rather than by the list screen because it
+    /// changes with what the section has loaded: while the screen owned it, a scope switch dropped
+    /// the rows and kept the section open, so it read "Loading…" for good.
     public private(set) var isCompletedExpanded = false
 
     /// Whether this scope's first page of finished work has arrived. Distinct
@@ -221,21 +275,32 @@ public final class WorkspaceStore {
     private var workspace: Workspace?
 
     /// The open workspace, for the one caller that needs the handle. `CalendarSyncStore` keeps its
-    /// own state because its failures differ in kind, and folding them into `errorMessage` would show
-    /// "could not read or write" over all of them. Read-only: every write still goes through a method
-    /// here or on that store.
+    /// own state, because folding its failures (a server down, a rotated password) into
+    /// `errorMessage` would show "could not read or write" over all of them. Read-only: every write
+    /// still goes through a method here or on that store.
     public var handle: Workspace? { workspace }
 
     public init() {}
 
-    /// Open the workspace and load the first screen's worth of data. Separate from `init` because it
-    /// can fail and is async, and a failing initialiser would leave no store to show the error with.
-    /// with.
+    /// Open the workspace and load the first screen's worth of data. Separate from `init` because
+    /// it can fail and is async. Goes through `ensureStarted`, so a create made while the shell is
+    /// still opening waits for the same open.
     public func start() async {
+        await ensureStarted()
+    }
+
+    private func open() async {
+        #if DEBUG
+            // A slow open on demand, so a test can act in the moment before the workspace opens.
+            if let delay = ProcessInfo.processInfo.environment["PIKOS_OPEN_DELAY_MS"].flatMap(Int.init) {
+                try? await Task.sleep(for: .milliseconds(delay))
+            }
+        #endif
         do {
             let url = try WorkspaceLocation.databaseURL()
-            // Decided before the open, which creates the file. First launch is a property of the disk: a
-            // preference would survive "Delete all data" and be forgotten by a reinstall.
+            // Decided before the open, which creates the file. First launch is a property of the
+            // disk, not of a preference, which would survive "Delete all data" and be forgotten by
+            // a reinstall.
             var isNewWorkspace = !FileManager.default.fileExists(atPath: url.path)
             do {
                 workspace = try await Workspace.open(path: url.path)
@@ -246,9 +311,13 @@ public final class WorkspaceStore {
                 startupNote = String(
                     localized: "This phone's workspace was made by a test build of Pikos that this one can't read, so Pikos started a new one. The old one is in Files, under Pikos › Set aside.")
             }
-            // After the open, so SQLite's sidecar files get the class too. The app is the only writer, so
-            // there is no race.
-            try? WorkspaceLocation.applyProtectionClass()
+            // After the open, so SQLite's sidecar files get the class too. The app is the only
+            // writer, so this is the one place it can be applied without racing.
+            do {
+                try WorkspaceLocation.applyProtectionClass()
+            } catch {
+                Self.log.error("couldn't apply the data protection class: \(FailureText.kind(error), privacy: .public)")
+            }
             if isNewWorkspace {
                 #if DEBUG
                     if let count = DemoWorkspace.perfPageCount {
@@ -265,47 +334,94 @@ public final class WorkspaceStore {
             await refresh()
         } catch {
             isLoading = false
-            openFailure = Self.describe(error)
-        }
-    }
-
-    private static func describe(_ error: Error) -> String {
-        switch error {
-        case WorkspaceError.TooNew:
-            return String(localized: "This workspace was saved by a newer version of Pikos. Update Pikos to open it.")
-        case WorkspaceError.Open(let message), WorkspaceError.Database(let message):
-            return message
-        default:
-            return error.localizedDescription
+            openFailure = FailureText.message(error)
+            Self.log.fault(
+                "couldn't open the workspace: \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+            )
         }
     }
 
     /// What a brand-new workspace starts with: the desktop's "Start here" folder and its three
     /// pages, in the phone's own words.
     ///
-    /// There is no onboarding; a folder of ordinary pages teaches the product, and as a folder the
-    /// whole lesson goes in one delete. Undated, unlike the desktop's welcome page, so Today's empty
-    /// state, where capture is taught, stays empty for its "Try …" example. Seeded only when the
-    /// database did not exist before this open, so a workspace arriving by restore or sync is never
-    /// given pages its owner did not write.
+    /// There is no onboarding; a first launch gets a folder of ordinary pages in the product's own
+    /// voice (where the data lives, how capture works, what to swipe). A folder rather than one
+    /// Inbox page, as the desktop has it, so the whole lesson goes in one delete.
+    ///
+    /// Dated as the desktop dates its pages, so a new phone's Today shows the welcome page and the
+    /// calendar shows it as a block: the welcome page an hour or two from now, How it works at 9am
+    /// tomorrow, the tips undated. Unlike the desktop's, the dated pages never remind: a reminder
+    /// due would ask for notification permission at first launch, before the person has made a
+    /// page, and a refusal there keeps reminders off until they find Settings.
+    ///
+    /// Seeded only when the database did not exist before this open, so a restored or synced
+    /// workspace is never given pages its owner did not write.
+    /// A seed that fails isn't worth an alert at first launch: the workspace works without it.
     private func seedStartHere() async {
-        guard let workspace,
-            let folder = try? await workspace.createFolder(
+        guard let workspace else { return }
+        let folder: Folder
+        do {
+            folder = try await workspace.createFolder(
                 name: String(localized: "Start here"), color: Self.startHereColor)
-        else { return }
-        for page in Self.startHerePages {
+        } catch {
+            logQuietly("create the Start here folder", error)
+            return
+        }
+        let now = Date()
+        let welcomeStart = Self.welcomeSlot(after: now)
+        let howItWorksStart = Self.nineTomorrow(after: now)
+        let starts = [welcomeStart, howItWorksStart, nil]
+
+        for (page, start) in zip(Self.startHerePages, starts) {
             let new = NewPage(
                 title: page.title, subtitle: page.subtitle, folderId: folder.id,
-                content: plainTextToDocument(text: page.text), tags: ["tutorial"])
-            _ = try? await workspace.createPage(page: new)
+                content: plainTextToDocument(text: page.text), tags: ["tutorial"],
+                scheduledStart: start.map(Self.wallClock),
+                scheduledEnd: start.map { Self.wallClock($0.addingTimeInterval(60 * 60)) })
+            let created: Page
+            do {
+                created = try await workspace.createPage(page: new)
+            } catch {
+                logQuietly("create a Start here page", error, id: folder.id)
+                continue
+            }
+
+            guard start != nil else { continue }
+            do {
+                try await workspace.addPageReminder(pageId: created.id, minutesBefore: PageReminders.never)
+            } catch {
+                logQuietly("turn off a Start here page's reminder", error, id: created.id)
+            }
         }
-        try? await workspace.recordFirstRunSeed()
+        do {
+            try await workspace.recordFirstRunSeed()
+        } catch {
+            logQuietly("record the first-run seed", error)
+        }
+    }
+
+    /// The top of the hour two hours on, or 9am tomorrow when that would run past 9pm, so the
+    /// welcome block is never crammed into the late evening. The desktop's `pickFutureSlot`.
+    private static func welcomeSlot(after now: Date) -> Date {
+        let calendar = Calendar.current
+        let hour = calendar.dateInterval(of: .hour, for: now)?.start ?? now
+        let slot = hour.addingTimeInterval(2 * 60 * 60)
+        let isLateOrTomorrow = !calendar.isDate(slot, inSameDayAs: now) || calendar.component(.hour, from: slot) > 21
+
+        return isLateOrTomorrow ? nineTomorrow(after: now) : slot
+    }
+
+    private static func nineTomorrow(after now: Date) -> Date {
+        let calendar = Calendar.current
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+
+        return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) ?? tomorrow
     }
 
     /// The desktop tutorial's folder colour, so the folder looks the same on both.
     private static let startHereColor = "#6366f1"
 
-    /// Plain paragraphs, turned into documents by the shared Rust so the pages share its schema.
+    /// Plain paragraphs, turned into documents by the shared Rust so they use the same schema.
     private static var startHerePages: [(title: String, subtitle: String, text: String)] {
         [
             (
@@ -345,7 +461,7 @@ public final class WorkspaceStore {
 
                         Complete. Tick its box in the list, on the page, or on the calendar.
 
-                        Repeats. Type something like "team meeting every monday at 9am", or hold a page and choose Repeat. To skip one, hold it on the calendar and choose Skip this one.
+                        Repeats. Type something like "team meeting every monday at 9am", or hold a page and choose Repeat. To drop one date, hold it on the calendar and choose Delete this date.
 
                         Reminders. Pikos reminds you 10 minutes before a scheduled page starts. Change it for one page from the bell at the top of the page, or for every page in Settings › Reminders.
                         """)
@@ -357,7 +473,7 @@ public final class WorkspaceStore {
                     localized: """
                         Everything here is also in a menu, so none of it has to be learned. These are the ones worth knowing.
 
-                        In a list. Swipe left to send a page to another day or file it in a folder. Hold a page for everything else. Tap the title at the top to switch between Today, Upcoming, your Inbox and your folders.
+                        In a list. Swipe left to send a page to another day, file it in a folder or delete it. Hold a page for everything else. Tap the title at the top to switch between Today, Upcoming, your Inbox and your folders.
 
                         Several at once. Tap Select at the top, and act on everything you tick.
 
@@ -372,15 +488,15 @@ public final class WorkspaceStore {
     }
 
     /// Open the workspace if nothing has yet, for entry points that can run before the first
-    /// screen's `.task`, such as a background refresh. A second call while the first is opening waits
-    /// for it rather than opening twice.
+    /// screen's `.task` (a background refresh, a notification action). A second call while the
+    /// first is opening waits for it.
     public func ensureStarted() async {
         if workspace != nil { return }
         if let opening {
             await opening.value
             return
         }
-        let task = Task { await start() }
+        let task = Task { await open() }
         opening = task
         await task.value
         opening = nil
@@ -392,18 +508,35 @@ public final class WorkspaceStore {
         guard let workspace else { return }
         #if DEBUG
             let started = ContinuousClock.now
-            defer { lastRefresh = started.duration(to: .now) }
+            defer {
+                lastRefresh = started.duration(to: .now)
+                readCount = workspace.readCount()
+            }
         #endif
+        // A re-read takes ticked rows out itself, so a held settle has nothing left to do.
+        pendingHold?.cancel()
+        pendingTicks.removeAll()
+        refreshes += 1
+        let generation = refreshes
         do {
-            // Sequential: two local SQLite queries in single-digit milliseconds, so overlapping them would
-            // only put two readers on the pool.
-            sections = try await load(scope)
+            // Sequential: two local SQLite queries in single-digit milliseconds gain nothing from
+            // overlap.
+            sections = try await load(scope, generation: generation)
             try await refreshAroundTheList(workspace)
+        } catch is StaleRead {
+            // The view or its order changed while this read was out; the change's own read follows.
         } catch {
             isLoading = false
-            errorMessage = error.localizedDescription
+            fail("load the list", error)
         }
     }
+
+    /// A read that finished after its view or sort was left, or after a newer refresh started,
+    /// and so isn't put on screen.
+    private struct StaleRead: Error {}
+
+    /// Refreshes started; a read is current only while its own number is the latest.
+    private var refreshes = 0
 
     /// Everything a refresh reads besides the list's own rows.
     private func refreshAroundTheList(_ workspace: Workspace) async throws {
@@ -412,8 +545,8 @@ public final class WorkspaceStore {
             folder.color = CurrentPaletteColor.of(folder.color)
             return folder
         }
-        // An opened section re-reads its rows; a closed one only its count, which the screen needs to
-        // tell "nothing here yet" from a view whose pages are all finished.
+        // An opened section re-reads its rows; a closed one only its count, which the screen needs
+        // to tell "nothing here yet" from a view whose pages are all finished.
         if hasLoadedCompleted {
             await reloadCompleted()
         } else {
@@ -425,9 +558,13 @@ public final class WorkspaceStore {
 
     /// Takes the ticked rows out of the list instead of reading every loaded window again. A tick
     /// on a plain page removes only its own row, and the rows after it keep their order, so the
-    /// list is what a re-read would return.
+    /// list is what a re-read would return. Rows go by the ticks' ids rather than by a done status,
+    /// which a read that started before a tick may have put back. A window emptied with more rows
+    /// after it is read again, since nothing on screen would bring the next one in.
     private func settleTicks() async {
         guard let workspace else { return }
+        let ticked = pendingTicks
+        pendingTicks.removeAll()
         let removesRowsOnly = scope != .upcoming
         guard removesRowsOnly else {
             await refresh()
@@ -436,12 +573,15 @@ public final class WorkspaceStore {
 
         #if DEBUG
             let started = ContinuousClock.now
-            defer { lastRefresh = started.duration(to: .now) }
+            defer {
+                lastRefresh = started.duration(to: .now)
+                readCount = workspace.readCount()
+            }
         #endif
         let windowedId = scope == .today ? "overdue" : "all"
         var removedFromWindow = 0
         var settled = sections.map { section in
-            let open = section.pages.filter { $0.status != "done" }
+            let open = section.pages.filter { !ticked.contains($0.id) }
             if section.id == windowedId { removedFromWindow += section.pages.count - open.count }
             return Section(id: section.id, title: section.title, pages: open)
         }
@@ -450,21 +590,26 @@ public final class WorkspaceStore {
             let onlyToday = settled.allSatisfy { $0.id == "today" }
             if onlyToday { settled = [Section(id: "today", title: nil, pages: settled.first?.pages ?? [])] }
         }
+        let windowEmptied = !settled.contains { $0.id == windowedId && !$0.pages.isEmpty }
+        if windowEmptied && nextWindow != nil {
+            await refresh()
+            return
+        }
         sections = settled
         loadedRows -= removedFromWindow
 
         do {
             try await refreshAroundTheList(workspace)
         } catch {
-            errorMessage = error.localizedDescription
+            fail("update the list", error)
         }
     }
 
-    /// The rows for one view, already grouped the way it is drawn. The date views are sectioned by
-    /// the workspace, not here: an all-day item stays "today" until midnight while a timed one slips
-    /// when it passes, and an all-day item dated today sorts at now. A Swift copy would drift from
-    /// the one the desktop is graded against.
-    private func load(_ scope: Scope) async throws -> [Section] {
+    /// The rows for one view, already grouped the way it is drawn. The date views come back
+    /// sectioned from the workspace: both grouping rules are subtle (an all-day item stays "today"
+    /// until midnight, a timed one slips when it passes, and an all-day item dated today sorts at
+    /// *now*), and a Swift copy would drift from the one the desktop is graded against.
+    private func load(_ scope: Scope, generation: Int) async throws -> [Section] {
         guard let workspace else { return [] }
         switch scope {
         case .today:
@@ -472,6 +617,7 @@ public final class WorkspaceStore {
             // limit; today's own pages come whole with the first window.
             let window = try await workspace.listTodayWindow(
                 after: nil, limit: UInt32(max(Self.windowSize, loadedRows)))
+            guard self.scope == scope, refreshes == generation else { throw StaleRead() }
             nextWindow = window.earlier.next
             loadedRows = window.earlier.pages.count
             let todayPages = window.slippedToday + window.today
@@ -487,7 +633,9 @@ public final class WorkspaceStore {
 
         case .upcoming:
             let today = DayLabel.today()
-            return try await workspace.listUpcoming().map { day in
+            let days = try await workspace.listUpcoming()
+            guard self.scope == scope, refreshes == generation else { throw StaleRead() }
+            return days.map { day in
                 Section(
                     id: day.date,
                     title: DayLabel.relative(day.date, today: today),
@@ -496,9 +644,13 @@ public final class WorkspaceStore {
 
         case .inbox, .folder:
             guard let listScope = scope.listScope else { return [] }
+            let sort = listSort
             let window = try await workspace.listWindow(
-                scope: listScope, sort: listSort.listSort, after: nil,
+                scope: listScope, sort: sort.listSort, after: nil,
                 limit: UInt32(max(Self.windowSize, loadedRows)))
+            guard self.scope == scope, listSort == sort, refreshes == generation else {
+                throw StaleRead()
+            }
             nextWindow = window.next
             loadedRows = window.pages.count
             return [Section(id: "all", title: nil, pages: window.pages)]
@@ -511,9 +663,15 @@ public final class WorkspaceStore {
     }
 
     /// Read the rest of the list in one go, for Select All: every bulk verb keeps each page's
-    /// date and folder for its Undo, so it needs the rows, not just their ids.
-    public func loadAllRows() async {
+    /// date and folder for its Undo, so it needs the rows, not just their ids. Waits out a read
+    /// already going, and returns whether every row is now loaded: a selection of part of a list
+    /// would leave the rest out of whatever the person does next.
+    public func loadAllRows() async -> Bool {
+        while isLoadingMoreRows {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
         await readOn(windows: .max, limit: 5_000)
+        return nextWindow == nil
     }
 
     /// Read up to `windows` more windows after the last, and add them to the list at once.
@@ -527,15 +685,20 @@ public final class WorkspaceStore {
         for _ in 0..<windows {
             guard let cursor = after else { break }
             let window: PageWindow?
-            switch scope {
-            case .today:
-                window = try? await workspace.listTodayWindow(after: cursor, limit: UInt32(limit)).earlier
-            case .inbox, .folder:
-                guard let listScope = scope.listScope else { return }
-                window = try? await workspace.listWindow(
-                    scope: listScope, sort: listSort.listSort, after: cursor, limit: UInt32(limit))
-            case .upcoming:
-                window = nil
+            do {
+                switch scope {
+                case .today:
+                    window = try await workspace.listTodayWindow(after: cursor, limit: UInt32(limit)).earlier
+                case .inbox, .folder:
+                    guard let listScope = scope.listScope else { return }
+                    window = try await workspace.listWindow(
+                        scope: listScope, sort: listSort.listSort, after: cursor, limit: UInt32(limit))
+                case .upcoming:
+                    window = nil
+                }
+            } catch {
+                fail("load more of the list", error)
+                return
             }
             guard let window else { return }
             more += window.pages
@@ -560,9 +723,15 @@ public final class WorkspaceStore {
         var before = before
         // Dropped below the last row read, with more after it: the neighbour is the next unread row.
         if before == nil, let next = nextWindow, let listScope = scope.listScope {
-            before = try? await workspace.listWindow(
-                scope: listScope, sort: listSort.listSort, after: next, limit: 1
-            ).pages.first?.id
+            do {
+                before = try await workspace.listWindow(
+                    scope: listScope, sort: listSort.listSort, after: next, limit: 1
+                ).pages.first?.id
+            } catch {
+                // Without the neighbour the page lands after the last row read, still a place the
+                // drag allowed.
+                logQuietly("read the next row for a drop", error, id: id)
+            }
         }
         // Moved here first, so the row stays where the finger left it while the write goes.
         if var pages = sections.first?.pages, let from = pages.firstIndex(where: { $0.id == id }) {
@@ -576,7 +745,7 @@ public final class WorkspaceStore {
         } catch WorkspaceError.Refused {
             // The list moved under the drag; the refresh below shows where things are now.
         } catch {
-            errorMessage = error.localizedDescription
+            fail("move the page", error, id: id)
         }
         await refresh()
     }
@@ -586,8 +755,9 @@ public final class WorkspaceStore {
     /// How many finished pages one fetch brings back.
     private static let completedPageSize: UInt32 = 20
 
-    /// Open or close the section, loading the first page the first time it opens. Reopening shows
-    /// what is loaded rather than re-querying.
+    /// Open or close the section, loading the first page the first time it opens.
+    /// Open or close the section, loading the first page the first time. Reopening shows what is
+    /// there rather than re-querying.
     public func toggleCompleted() {
         isCompletedExpanded.toggle()
         guard isCompletedExpanded, !hasLoadedCompleted else { return }
@@ -600,9 +770,13 @@ public final class WorkspaceStore {
 
     /// Load the next page. The caller checks `hasMoreCompleted` first.
     public func loadMoreCompleted() async {
-        guard hasMoreCompleted else { return }
+        guard hasMoreCompleted, !isLoadingMoreCompleted else { return }
+        isLoadingMoreCompleted = true
+        defer { isLoadingMoreCompleted = false }
         await fetchCompleted(offset: UInt32(completedPages.count), replacing: false)
     }
+
+    private var isLoadingMoreCompleted = false
 
     public var hasMoreCompleted: Bool {
         completedPages.count < Int(completedTotal)
@@ -610,8 +784,8 @@ public final class WorkspaceStore {
 
     /// Re-read everything already on screen in one query. A write can add a row to the top (a page
     /// just ticked) or take one out, shifting every row after it, so re-fetching from offset 0 with
-    /// the count shown is the only consistent way: paging on with per-page offsets would show one
-    /// row twice and skip another.
+    /// the count shown is the only consistent way; per-page offsets would show one row twice and
+    /// skip another.
     private func reloadCompleted() async {
         let shown = max(UInt32(completedPages.count), Self.completedPageSize)
         await fetchCompleted(offset: 0, replacing: true, limit: shown)
@@ -642,48 +816,54 @@ public final class WorkspaceStore {
                 completedPages.append(contentsOf: result.pages)
             }
         } catch {
-            errorMessage = error.localizedDescription
+            fail("load the completed pages", error)
         }
     }
 
     // MARK: - Reads
 
     public func page(id: String) async -> Page? {
+        // A link can open the editor at launch, before the workspace has.
+        await ensureStarted()
         guard let workspace else { return nil }
         do {
             return try await workspace.getPage(id: id)
         } catch let error as WorkspaceError {
-            // A deleted page is routine (a stale deep link, a widget tap, a restored navigation stack),
-            // not worth an alert. `NotFound` is capitalised because UniFFI spells a case as the Rust
-            // variant is spelled; the lowercase form compiles nowhere.
+            // A deleted page is routine (a stale deep link, a widget tap, a restored stack), not
+            // worth an alert. `NotFound`, capitalised: UniFFI spells an error case as the Rust
+            // variant, not in lowerCamelCase.
             if case .NotFound = error { return nil }
-            errorMessage = error.localizedDescription
+            fail("open the page", error, id: id)
             return nil
         } catch {
-            errorMessage = error.localizedDescription
+            fail("open the page", error, id: id)
             return nil
         }
     }
 
     /// Everything the calendar draws for a visible range, inclusive of both ends, in `YYYY-MM-DD`.
-    /// Not cached or folded into `pages`: it needs recurring occurrences projected onto the days on
-    /// screen, and the range changes as the user swipes, so a cache would be a staleness bug.
+    /// Not cached nor folded into `pages`: it needs recurring occurrences projected onto the days
+    /// on screen, and the range changes as the user swipes, so a cache would be a staleness bug.
     public func calendarRange(from start: String, to end: String) async -> [CalendarEntry] {
         guard let workspace else { return [] }
         do {
             return try await workspace.calendarRange(start: start, end: end)
         } catch {
-            errorMessage = error.localizedDescription
+            fail("load the calendar", error)
             return []
         }
     }
 
-    /// Every tag on an open page, most used first, for the search screen's suggestions. Open pages
-    /// only, since finished ones add tags nobody filters by. Errors are swallowed: an empty
-    /// suggestion list is not worth an alert.
+    /// Every tag on an open page, most used first, for the search screen's suggestions. One query
+    /// over open pages, since finished ones add tags nobody filters by. Errors are swallowed: an
+    /// empty suggestion list is no fault worth an alert.
     public func allTags() async -> [String] {
         guard let workspace else { return [] }
-        guard let pages = try? await workspace.listPages(query: PageQuery(openOnly: true)) else {
+        let pages: [PageSummary]
+        do {
+            pages = try await workspace.listPages(query: PageQuery(openOnly: true))
+        } catch {
+            logQuietly("read the tags for suggestions", error)
             return []
         }
         var counts: [String: Int] = [:]
@@ -703,7 +883,7 @@ public final class WorkspaceStore {
             return try await workspace.search(
                 query: query, includeCompleted: includeCompleted, limit: limit)
         } catch {
-            errorMessage = error.localizedDescription
+            fail("search", error)
             return nil
         }
     }
@@ -712,29 +892,57 @@ public final class WorkspaceStore {
     /// An empty list on failure: search without suggestions still works.
     public func recentPages(limit: UInt32 = 10) async -> [PageSummary] {
         guard let workspace else { return [] }
-        return (try? await workspace.recentPages(limit: limit)) ?? []
+        do {
+            return try await workspace.recentPages(limit: limit)
+        } catch {
+            logQuietly("read the recent pages", error)
+            return []
+        }
     }
 
     /// Recency is a convenience, so a failed write is not worth interrupting the reader for.
     public func markOpened(pageId: String) async {
         guard let workspace else { return }
-        try? await workspace.markPageOpened(id: pageId)
+        do {
+            try await workspace.markPageOpened(id: pageId)
+        } catch {
+            logQuietly("mark the page opened", error, id: pageId)
+        }
     }
 
     // MARK: - Writes
 
-    /// Save an edited document. Does not refresh the list: it runs on every debounced keystroke, and
-    /// reloading the list under the user each time would be janky. The list refreshes when the editor
+    /// Save an edited document typed over `base`, the stored body the editor showed, and return
+    /// the body stored after: the one typed, or its merge with a newer one saved elsewhere.
+    ///
+    /// Deliberately does not refresh the list: this runs on every debounced keystroke, and
+    /// reloading under the user would be wasteful and janky. The list refreshes when the editor
     /// closes.
-    public func saveDocument(pageId: String, json: String) async {
-        guard let workspace else { return }
+    public func saveDocument(pageId: String, json: String, base: String) async -> String? {
+        guard let workspace else { return nil }
+        var stored: String?
         await untilWritten {
             do {
-                _ = try await workspace.updatePage(
-                    id: pageId, edit: PageEdit(content: json))
+                stored = try await workspace.updatePage(
+                    id: pageId, edit: PageEdit(content: json, baseContent: base)
+                ).content
+                typedSaves += 1
             } catch {
-                errorMessage = error.localizedDescription
+                fail("save the page", error, id: pageId)
             }
+        }
+        return stored
+    }
+
+    /// Save the title or subtitle as it's typed. Like `saveDocument` it leaves the list alone; the
+    /// field's commit when it lets go refreshes it.
+    public func saveTypedHeader(pageId: String, edit: PageEdit) async {
+        guard let workspace else { return }
+        do {
+            _ = try await workspace.updatePage(id: pageId, edit: edit)
+            typedSaves += 1
+        } catch {
+            fail("save the page's title", error, id: pageId)
         }
     }
 
@@ -748,6 +956,7 @@ public final class WorkspaceStore {
 
     @discardableResult
     public func createPage(_ page: NewPage) async -> Page? {
+        await ensureStarted()
         guard let workspace else { return nil }
         do {
             let created = try await workspace.createPage(page: page)
@@ -755,20 +964,20 @@ public final class WorkspaceStore {
             noticeIfOutOfView([created])
             return created
         } catch {
-            errorMessage = error.localizedDescription
+            fail("create the page", error)
             return nil
         }
     }
 
-    /// Add a reminder to a page, as minutes before its start. No refresh: a reminder changes nothing
-    /// a list shows. For the path that builds a page by hand from a parsed line; the quick-add path
-    /// writes its reminders in the workspace.
+    /// Add a reminder to a page, as minutes before its start. No refresh: a reminder changes
+    /// nothing a list shows. Used by the path that builds a page by hand from a parsed line; quick
+    /// add proper writes its reminders in the workspace.
     public func addReminder(pageId: String, minutesBefore: Int64) async {
         guard let workspace else { return }
         do {
             try await workspace.addPageReminder(pageId: pageId, minutesBefore: minutesBefore)
         } catch {
-            errorMessage = error.localizedDescription
+            fail("add the reminder", error, id: pageId)
         }
     }
 
@@ -781,16 +990,20 @@ public final class WorkspaceStore {
         do {
             try await workspace.reorderFolders(orderedIds: orderedIds)
         } catch {
-            errorMessage = error.localizedDescription
+            fail("reorder the folders", error)
         }
         await refresh()
     }
 
     public func reminders(pageId: String) async -> PageReminders {
-        guard let workspace,
-            let rows = try? await workspace.listPageReminders(pageId: pageId)
-        else { return PageReminders([]) }
-        return PageReminders(rows.map(\.minutesBefore))
+        guard let workspace else { return PageReminders([]) }
+        do {
+            return PageReminders(try await workspace.listPageReminders(pageId: pageId).map(\.minutesBefore))
+        } catch {
+            // Shown, since an empty chip would read as a page with no reminder.
+            fail("read the page's reminders", error, id: pageId)
+            return PageReminders([])
+        }
     }
 
     /// Put a lead on a page or take it off, as the desktop's reminder menu does.
@@ -832,13 +1045,13 @@ public final class WorkspaceStore {
             try await write(workspace, try await workspace.listPageReminders(pageId: pageId))
             dataVersion += 1
         } catch {
-            errorMessage = error.localizedDescription
+            fail("change the reminder", error, id: pageId)
         }
         return await reminders(pageId: pageId)
     }
 
-    /// Folders the user can file into. Excludes a calendar's: the workspace refuses a page filed into
-    /// one, so offering it would be a choice that can't be taken.
+    /// Folders the user can file into, excluding any a calendar owns: the workspace refuses a page
+    /// filed into one.
     public var fileableFolders: [Folder] {
         folders.filter { !$0.isExternalCalendar }
     }
@@ -853,7 +1066,7 @@ public final class WorkspaceStore {
             await refresh()
             return folder
         } catch {
-            errorMessage = error.localizedDescription
+            fail("create the folder", error)
             return nil
         }
     }
@@ -866,30 +1079,59 @@ public final class WorkspaceStore {
             _ = try await workspace.renameFolder(id: id, name: trimmed)
             await refresh()
         } catch {
-            errorMessage = error.localizedDescription
+            fail("rename the folder", error, id: id)
         }
     }
 
     /// Delete everything on this device. No trash, no undo, and nothing here asks: the screen
-    /// offering it asks twice. The workspace stays open afterwards, so this refreshes rather than
-    /// tearing anything down.
+    /// offering this has asked twice. The workspace stays open afterwards, so this refreshes
+    /// instead of tearing anything down.
     public func deleteAllData() async {
         guard let workspace else { return }
         do {
             try await workspace.deleteAllData()
-            // Back to Today, since the open view may have been a folder that no longer exists.
+            // Back to the view that always has something to show, since the one
+            // that was open may have been a folder that no longer exists.
             scope = .today
             await refresh()
         } catch {
-            errorMessage = error.localizedDescription
+            fail("delete all data", error)
+        }
+    }
+
+    /// Put a backup back as this phone's workspace, then open it again. The restore closes the
+    /// handle, so it runs as the store's open: anything that asks for the workspace meanwhile
+    /// waits for the reopen rather than opening the file mid-copy.
+    public func restore(_ backup: WorkspaceFiles.Backup) async {
+        guard let closing = workspace, opening == nil else { return }
+
+        workspace = nil
+        let task = Task {
+            await putBack(backup, closing: closing)
+            scope = .today
+            await open()
+        }
+        opening = task
+        await task.value
+        opening = nil
+    }
+
+    private func putBack(_ backup: WorkspaceFiles.Backup, closing: Workspace) async {
+        do {
+            try await closing.restoreBackup(backup: backup.database.path)
+            if let assets = backup.assets {
+                try WorkspaceFiles.restoreAssets(from: assets, into: WorkspaceLocation.assetsURL())
+            }
+        } catch {
+            fail("restore the backup", error)
         }
     }
 
     // MARK: - Focus timer
 
-    /// Record a finished focus session, and return the sentence to show: nil only when the write
-    /// failed, which isn't worth interrupting for. Both real outcomes carry the workspace's wording,
-    /// so the phone and the desktop say the same thing.
+    /// Record a finished focus session, and return the sentence to show. `nil` only when the write
+    /// failed, which is not worth interrupting somebody mid-page for. Both real outcomes carry the
+    /// workspace's wording, so phone and desktop say the same thing.
     @discardableResult
     public func recordFocusSession(pageId: String, from began: Date, to ended: Date) async
         -> String?
@@ -905,8 +1147,9 @@ public final class WorkspaceStore {
             case .tooShort(let label): return label
             }
         } catch {
-            // Not `errorMessage`: that is an alert over the page list, and an unsaved focus session isn't
-            // worth one.
+            // Deliberately not `fail`: that surfaces as an alert over the page list, and an
+            // unsaved focus session is not worth one.
+            logQuietly("record the focus session", error, id: pageId)
             return nil
         }
     }
@@ -917,8 +1160,8 @@ public final class WorkspaceStore {
         workspace?.focusElapsedLabel(seconds: Int64(seconds)) ?? ""
     }
 
-    /// The colours a folder can be, served by the workspace so this app isn't a fourth place the
-    /// palette is written down.
+    /// The colours a folder can be, served by the workspace. Read once and held, so this app is not
+    /// a fourth place the palette is written down.
     public var paletteColors: [PaletteColor] {
         (workspace?.paletteColors() ?? []).map { color in
             var color = color
@@ -927,21 +1170,21 @@ public final class WorkspaceStore {
         }
     }
 
-    /// Set a folder's colour, or clear it with `nil`. Offered on a calendar's folder too: its name and
-    /// placement belong to the calendar but its colour here does not, and the write latches that
-    /// choice so the next sync stops pulling the provider's colour back over it.
+    /// Set a folder's colour, or clear it with `nil`. Offered on a calendar's folder too: its
+    /// colour is not the calendar's, and the write latches the choice so the next sync stops
+    /// pulling the provider's colour back.
     public func setFolderColor(id: String, to color: String?) async {
         guard let workspace else { return }
         do {
             _ = try await workspace.setFolderColor(id: id, color: color)
             await refresh()
         } catch {
-            errorMessage = error.localizedDescription
+            fail("change the folder's color", error, id: id)
         }
     }
 
-    /// Move a folder to the trash, taking its pages with it. If it was the folder being shown, the
-    /// scope falls back to Today rather than an empty list under a deleted name.
+    /// Move a folder to the trash, taking its pages with it. If it was the one shown, the scope
+    /// falls back to Today rather than an empty list under a name that no longer exists.
     public func trashFolder(id: String) async {
         guard let workspace else { return }
         do {
@@ -951,13 +1194,13 @@ public final class WorkspaceStore {
             }
             await refresh()
         } catch {
-            errorMessage = error.localizedDescription
+            fail("delete the folder", error, id: id)
         }
     }
 
-    /// Rename a page without opening it: loading and re-saving the body would restamp
-    /// `content_schema_version` for a change that touched no content, and on a page written by a newer
-    /// build be the overwrite the stamp exists to prevent.
+    /// Rename a page without opening it. Renaming must not load and re-save the body: that would
+    /// restamp `content_schema_version` for a change that touched no content, and on a page written
+    /// by a newer build be the overwrite the stamp exists to prevent.
     public func renamePage(id: String, to title: String) async {
         guard let workspace else { return }
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -967,14 +1210,14 @@ public final class WorkspaceStore {
                 _ = try await workspace.updatePage(id: id, edit: PageEdit(title: trimmed))
                 await refresh()
             } catch {
-                errorMessage = error.localizedDescription
+                fail("rename the page", error, id: id)
             }
         }
     }
 
-    /// File a page into a folder, or `nil` for the Inbox: one call, since `nil` here means the Inbox
-    /// rather than "leave it alone". `PageEdit.folder` is an enum so a caller can't lose that to an
-    /// optional.
+    /// File a page into a folder, or `nil` for the Inbox. One call rather than a move and an
+    /// unfile, because `nil` means the Inbox, not "leave it alone": `PageEdit.folder` draws that
+    /// with an enum so a caller cannot lose it to an optional.
     @discardableResult
     public func movePage(id: String, toFolder folderId: String?) async -> Bool {
         guard let workspace else { return false }
@@ -985,7 +1228,7 @@ public final class WorkspaceStore {
             await refresh()
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            fail("move the page", error, id: id)
             return false
         }
     }
@@ -1005,36 +1248,54 @@ public final class WorkspaceStore {
             })
     }
 
-    /// Move a page to a date, or give one to a page that had none. Replaces the page's one-off date
-    /// rather than adding a second: a page can hold several and shows the earliest ahead, so adding
-    /// when the user meant moving lets the old date resurface. Both strings are local wall clocks,
-    /// `yyyy-MM-dd` for all-day and `yyyy-MM-ddTHH:mm:ss` for timed, and the workspace refuses a
-    /// mismatched pair.
+    /// Move a page to a date, or give one to a page that had none. Replaces the one-off date rather
+    /// than adding a second: a page can hold several and shows the earliest ahead, so adding when
+    /// the user meant moving lets the old date resurface.
+    ///
+    /// Both strings are local wall clocks, `yyyy-MM-dd` for all-day and `yyyy-MM-ddTHH:mm:ss` for
+    /// timed; the workspace refuses a mismatched pair.
     public func setSchedule(pageId: String, start: String, end: String?) async {
         guard let workspace else { return }
         do {
-            let page = try await workspace.setPageSchedule(
+            _ = try await workspace.setPageSchedule(
                 pageId: pageId, scheduledStart: start, scheduledEnd: end)
             await refresh()
-            // A repeating page lands on the nearest day its rule yields, which may not be the day picked.
-            if page.isRecurring, let landed = page.scheduledStart, landed.prefix(10) != start.prefix(10),
-                let day = StorageTimestamp.wallClock(landed)
-            {
-                notice = Notice(
-                    String(localized: "Moved to \(day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())), the nearest day it repeats on"))
-            }
         } catch {
-            errorMessage = error.localizedDescription
+            fail("change the date", error, id: pageId)
         }
     }
 
-    /// Send a page to one of the When days, keeping its time and length, with the old date offered back.
+    /// Send a page to one of the When days, keeping its time and length.
     func send(_ page: PageFacts, to choice: WhenChoice) async {
         let moved = ScheduleShift.move(
             start: page.scheduledStart, end: page.scheduledEnd, toDay: choice.day())
+        await move(page, to: moved.start, end: moved.end, saying: choice.label)
+    }
+
+    /// Put a page on a new date from any gesture that carries one: a drop, When, the swipe's day.
+    /// A repeating page asks whether that one date moves or the whole series (PKOS-0229). A
+    /// calendar's series only ever moves the one date, since the series is upstream's.
+    func move(_ page: PageFacts, to start: String, end: String?, saying day: String? = nil) async {
+        if page.isRecurring && page.scheduleLocked {
+            await moveDate(of: page, to: start, end: end, saying: day)
+            return
+        }
+
+        if page.isRecurring {
+            guard let workspace, let date = page.occurrenceDate else { return }
+            do {
+                let canSplit = try await workspace.canSplitPageSeries(
+                    pageId: page.id, originalDate: date, scheduledStart: start)
+                seriesMove = SeriesMove(page: page, start: start, end: end, day: day, canSplit: canSplit)
+            } catch {
+                fail("move the repeating page", error, id: page.id)
+            }
+            return
+        }
+
         await schedule(
-            pageId: page.id, title: page.title, start: moved.start, end: moved.end,
-            previousStart: page.scheduledStart, previousEnd: page.scheduledEnd, saying: choice.label)
+            pageId: page.id, title: page.title, start: start, end: end,
+            previousStart: page.scheduledStart, previousEnd: page.scheduledEnd, saying: day)
     }
 
     /// A page dropped on an hour: the schedule moves, and the notice offers the old one back.
@@ -1063,7 +1324,7 @@ public final class WorkspaceStore {
                     }
                 })
         } catch {
-            errorMessage = error.localizedDescription
+            fail("change the date", error, id: pageId)
         }
     }
 
@@ -1075,7 +1336,7 @@ public final class WorkspaceStore {
                 _ = try await workspace.updatePage(id: pageId, edit: PageEdit(subtitle: subtitle))
                 await refresh()
             } catch {
-                errorMessage = error.localizedDescription
+                fail("save the subtitle", error, id: pageId)
             }
         }
     }
@@ -1089,7 +1350,15 @@ public final class WorkspaceStore {
 
     /// Open pages per view, for the switcher. Read when it opens rather than on every refresh.
     public func viewCounts() async -> ViewCounts {
-        guard let workspace, let counted = try? await workspace.viewCounts() else { return ViewCounts() }
+        guard let workspace else { return ViewCounts() }
+        let counted: PikosCore.ViewCounts
+        do {
+            counted = try await workspace.viewCounts()
+        } catch {
+            // Logged, not shown: the switcher still works without its counts.
+            logQuietly("count the pages in each view", error)
+            return ViewCounts()
+        }
         var counts = ViewCounts()
         counts.today = Int(counted.today)
         counts.upcoming = Int(counted.upcoming)
@@ -1098,10 +1367,11 @@ public final class WorkspaceStore {
         return counts
     }
 
-    /// Replace a page's tags. Whole-list because tags are one JSON column plus a join table, so every
-    /// write is a replacement underneath, and an add/remove here would be a read-modify-write two
-    /// quick edits could interleave and lose. Blank entries are dropped and the leading `#` is
-    /// optional.
+    /// Replace a page's tags. Whole-list rather than add/remove: tags are one JSON column plus a
+    /// join table the writer keeps in step, so "remove one" would be a read-modify-write two quick
+    /// edits could interleave and lose.
+    ///
+    /// Blank entries are dropped and the leading `#` is optional, as in quick add.
     public func setTags(pageId: String, to tags: [String]) async {
         guard let workspace else { return }
         let cleaned =
@@ -1113,25 +1383,25 @@ public final class WorkspaceStore {
             _ = try await workspace.updatePage(id: pageId, edit: PageEdit(tags: cleaned))
             await refresh()
         } catch {
-            errorMessage = error.localizedDescription
+            fail("change the tags", error, id: pageId)
         }
     }
 
-    /// What a page repeats as, and whether this app may change it. Fetched on demand: a rule row per
-    /// listed page would be a join on every refresh for a field almost no row uses.
+    /// What a page repeats as, and whether this app may change it. Fetched on demand: a rule row
+    /// per listed page would be a join on every refresh for a field almost no row uses.
     public func pageRepeat(for pageId: String) async -> PageRepeat? {
         guard let workspace else { return nil }
         do {
             return try await workspace.pageRepeat(pageId: pageId)
         } catch {
-            errorMessage = error.localizedDescription
+            fail("read how the page repeats", error, id: pageId)
             return nil
         }
     }
 
     /// Make a page repeat, or change how it does. Returns whether it took, so a sheet knows whether
-    /// to close; each refusal (no date, a rule it can't represent, a calendar's page) carries a
-    /// sentence worth showing.
+    /// to close. The workspace refuses a page with no date, a rule it cannot represent, and one a
+    /// calendar owns, each with a sentence worth showing.
     @discardableResult
     public func setRepeat(pageId: String, to value: Repeat) async -> Bool {
         guard let workspace else { return false }
@@ -1140,7 +1410,7 @@ public final class WorkspaceStore {
             await refresh()
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            fail("make the page repeat", error, id: pageId)
             return false
         }
     }
@@ -1154,25 +1424,64 @@ public final class WorkspaceStore {
             await refresh()
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            fail("stop the page repeating", error, id: pageId)
             return false
         }
     }
 
-    /// Take a page's date away, leaving any recurrence intact.
+    /// Take a page's date away. Used where the page can't be repeating, as the Undo of a first date.
     public func clearDate(pageId: String) async {
         guard let workspace else { return }
         do {
             _ = try await workspace.clearPageSchedule(pageId: pageId)
             await refresh()
         } catch {
-            errorMessage = error.localizedDescription
+            fail("clear the date", error, id: pageId)
         }
     }
 
-    /// Set a page's priority, or take it away with `nil`. Stored low value first, 1 urgent through 4
-    /// low, with 0 meaning none: the opposite of the naming, so the mapping lives in one place.
-    /// `PageEdit.priority` uses nil for "leave it alone", so clearing says 0 out loud.
+    /// No date: take a page's date away, and stop a repeating page repeating first.
+    /// The notice offers a repeating page its date and its repeat back.
+    func clearDate(_ page: PageFacts) async {
+        guard let workspace else { return }
+        guard page.isRecurring, let start = page.scheduledStart else {
+            await clearDate(pageId: page.id)
+            return
+        }
+
+        // Read only to offer the way back, so a failure costs the Undo and nothing else.
+        var previous: PageRepeat?
+        do {
+            previous = try await workspace.pageRepeat(pageId: page.id)
+        } catch {
+            logQuietly("read the rule to offer an undo", error, id: page.id)
+        }
+        do {
+            try await workspace.removePageRepeat(pageId: page.id)
+            _ = try await workspace.clearPageSchedule(pageId: page.id)
+            await refresh()
+        } catch {
+            await refresh()
+            fail("clear the date", error, id: page.id)
+            return
+        }
+
+        var undo: Notice.Action?
+        if case .editable(let rule, _) = previous {
+            let end = page.scheduledEnd
+            undo = Notice.Action(title: String(localized: "Undo")) { [weak self] in
+                guard let self else { return }
+                await self.setSchedule(pageId: page.id, start: start, end: end)
+                await self.setRepeat(pageId: page.id, to: rule)
+            }
+        }
+        let name = page.title.isEmpty ? String(localized: "Page") : "“\(page.title)”"
+        notice = Notice(String(localized: "\(name) no longer repeats or has a date"), action: undo)
+    }
+
+    /// Set a page's priority, or take it away with `nil`. Stored low value first: 1 urgent through
+    /// 4 low, 0 none. The naming runs opposite to the number, so the mapping lives in one place,
+    /// and clearing says 0 out loud because `PageEdit.priority` uses nil for "leave it alone".
     public func setPriority(pageId: String, priority: Priority?) async {
         guard let workspace else { return }
         let stored: Int64
@@ -1187,19 +1496,22 @@ public final class WorkspaceStore {
             _ = try await workspace.updatePage(id: pageId, edit: PageEdit(priority: stored))
             await refresh()
         } catch {
-            errorMessage = error.localizedDescription
+            fail("change the priority", error, id: pageId)
         }
     }
 
-    /// Create whatever a quick-add line asks for (one page, several, or a recurring one) and return
-    /// them. The line is parsed in Rust by the code the desktop's parser is graded against.
-    /// `reference` is passed explicitly so a line typed at 23:59 can't resolve against a different
-    /// day than the one the user sees.
+    /// Create whatever a quick-add line asks for, one page, several or a recurring one. Parsed in
+    /// Rust by the code the desktop's parser is graded against. `reference` is passed explicitly
+    /// rather than read from the clock, so a line typed at 23:59 cannot resolve against a different
+    /// day than the one shown.
     public func createFromQuickAdd(
         _ line: String,
         reference: Date = Date(),
         folderId: String? = nil
     ) async -> [Page] {
+        // A line typed in the moment after launch, before the workspace has opened, waits for it
+        // rather than being dropped.
+        await ensureStarted()
         guard let workspace else { return [] }
         do {
             let created = try await workspace.createFromQuickAdd(
@@ -1212,14 +1524,29 @@ public final class WorkspaceStore {
             noticeIfOutOfView(created)
             return created
         } catch {
-            errorMessage = error.localizedDescription
+            fail("add the page", error)
             return []
         }
     }
 
-    /// Say where a new page went when it did not land in front of the user: adding "buy milk" while
-    /// looking at Today files it in the Inbox with nothing changing on screen, which reads as a
-    /// failed add. Silent when the page landed in the current view.
+    /// Give a page quick add just created the subtitle and body written beside its line, which
+    /// the parser has no words for. `body` replaces the content the line gave it, so it must
+    /// already hold that content.
+    public func fillInAdded(page: Page, subtitle: String?, body: String?) async {
+        guard let workspace else { return }
+        do {
+            _ = try await workspace.updatePage(
+                id: page.id,
+                edit: PageEdit(subtitle: subtitle, content: body, baseContent: body.map { _ in page.content }))
+            await refresh()
+        } catch {
+            fail("save the new page's subtitle and body", error, id: page.id)
+        }
+    }
+
+    /// Say where a new page went when it did not land in front of the user: adding "buy milk" on
+    /// Today files it in the Inbox and nothing on screen changes, which reads as failure. Silent
+    /// when the page landed in the current view.
     private func noticeIfOutOfView(_ created: [Page]) {
         guard let first = created.first, !pages.contains(where: { $0.id == first.id }) else {
             return
@@ -1230,7 +1557,8 @@ public final class WorkspaceStore {
         } else if first.scheduledStart == nil {
             destination = .inbox
         } else {
-            // Dated but not in view: Upcoming is the nearest view that lists by date.
+            // Dated but not in view: it is somewhere on the calendar. Upcoming
+            // is the nearest view that lists by date.
             destination = .upcoming
         }
         let count = created.count
@@ -1243,9 +1571,9 @@ public final class WorkspaceStore {
             })
     }
 
-    /// A `Date` as the wall-clock string the workspace speaks: fixed format and locale, no timezone
-    /// conversion, since the stored value is a wall clock and converting is the mistake the
-    /// string-typed boundary prevents. `nonisolated` because it reads nothing from the store.
+    /// A `Date` as the wall-clock string the workspace speaks. Fixed format and locale with no
+    /// timezone conversion: the stored value is a wall clock and `Date` an instant. `nonisolated`
+    /// because it reads nothing from the store, and callers are not main-actor bound.
     nonisolated static func wallClock(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -1253,18 +1581,20 @@ public final class WorkspaceStore {
         return formatter.string(from: date)
     }
 
-    /// Tick or untick a page, whatever kind. The routing lives in Rust because the two operations
-    /// behind this checkbox look alike at the call site and one is destructive: setting `status` on
-    /// a recurring head ends the series, while completing an occurrence clones the head and advances
-    /// it. Deciding here from `pages` would be a trap for a widget action or intent completing a page
-    /// it never listed.
+    /// Tick or untick a page. One call whatever the kind of page: the routing lives in Rust because
+    /// the two operations behind this checkbox look identical at the call site and one is
+    /// destructive (setting `status` on a recurring head ends the series; completing an occurrence
+    /// clones and advances the head). Deciding here from `pages` would be wrong for a widget action
+    /// or App Intent completing a page it never listed.
     public func setStatus(pageId: String, done: Bool) async {
         guard let workspace else { return }
-        let isRecurring = pages.first { $0.id == pageId }?.isRecurring ?? false
+        // A page not on screen may be recurring, and only a re-read shows where its head went.
+        let isRecurring = pages.first { $0.id == pageId }?.isRecurring ?? true
 
-        // Optimistic only for a plain page: a recurring one advances its head and adds a completed
-        // clone, so there is nothing honest to show before the write lands. Written into `sections`,
-        // the stored state; the row stays, ticked, until the refresh moves it, so the tick can be seen.
+        // Optimistic, but only for a plain page: a recurring one advances its head and adds a
+        // completed clone, so there is nothing honest to show before the write lands. Written into
+        // `sections`, the stored state (`pages` is a projection). The row stays ticked until the
+        // refresh moves it to Completed, so the tick can be seen.
         if !isRecurring {
             sections = sections.map { section in
                 guard section.pages.contains(where: { $0.id == pageId }) else { return section }
@@ -1281,20 +1611,23 @@ public final class WorkspaceStore {
         do {
             try await workspace.setPageStatus(pageId: pageId, done: done)
             if done && !isRecurring {
+                pendingTicks.insert(pageId)
                 holdThenRefresh()
             } else {
                 await refresh()
             }
         } catch {
-            errorMessage = error.localizedDescription
+            fail(done ? "complete the page" : "reopen the page", error, id: pageId)
             await refresh()
         }
     }
 
-    /// Let a ticked row be seen before it goes. The write has landed; what waits is the re-read that
-    /// moves the row to Completed. A row vanishing the instant it is tapped gives the eye nothing to
-    /// confirm and no chance to take a mis-tap back. One hold covers a run of ticks, moving five rows
-    /// together after the last; any other write refreshes at once and cancels the hold.
+    /// Let a ticked row be seen before it goes. The write has landed; what waits is the re-read
+    /// that moves the row to Completed. A row that vanishes on tap gives the eye nothing to confirm
+    /// and no chance to undo a mis-tap, so a beat under a second holds it.
+    ///
+    /// One hold covers a run of ticks, so clearing five rows moves them together after the last;
+    /// any other write refreshes at once and cancels the hold.
     private func holdThenRefresh() {
         pendingHold?.cancel()
         pendingHold = Task { [weak self] in
@@ -1305,11 +1638,14 @@ public final class WorkspaceStore {
     }
 
     private var pendingHold: Task<Void, Never>?
+    /// Pages ticked during the current hold, taken out when it ends.
+    private var pendingTicks: Set<String> = []
 
     // MARK: - Several pages at once
 
-    /// Finish every selected page. Each goes through the single verb's workspace call, so a repeating
-    /// page still advances, and the list re-reads once at the end.
+    /// Finish every selected page. The batch verbs exist for select mode and use the same workspace
+    /// call as the single verb, so a repeating page still advances; the list re-reads once at the
+    /// end.
     public func completePages(ids: [String]) async {
         guard let workspace, !ids.isEmpty else { return }
         var finished = 0
@@ -1318,7 +1654,7 @@ public final class WorkspaceStore {
                 try await workspace.setPageStatus(pageId: id, done: true)
                 finished += 1
             } catch {
-                errorMessage = error.localizedDescription
+                fail("complete a page", error, id: id)
             }
         }
         await refresh()
@@ -1329,19 +1665,23 @@ public final class WorkspaceStore {
                 : String(localized: "Completed \(finished) pages"))
     }
 
-    /// Put every selected page on a day, or take its date away. Pages a calendar owns or that repeat
-    /// are left alone and counted: the workspace would refuse both, and "3 moved, 1 left" is worth
-    /// more than an error about the one.
+    /// Put every selected page on a day, or take its date away. Pages a calendar owns, and
+    /// repeating pages sent to a day, are left alone and counted: the workspace would refuse
+    /// both, and "3 moved, 1 left" beats an error about the one. No date ends a repeating page's
+    /// repeat and clears it too.
     public func schedulePages(_ pages: [PageSummary], to day: String?) async {
         guard let workspace, !pages.isEmpty else { return }
         var moved = 0
         var kept = 0
         for page in pages {
-            guard !page.scheduleLocked, !page.isRecurring else {
+            guard !page.scheduleLocked, day == nil || !page.isRecurring else {
                 kept += 1
                 continue
             }
             do {
+                if day == nil, page.isRecurring {
+                    try await workspace.removePageRepeat(pageId: page.id)
+                }
                 if let day {
                     let moved = ScheduleShift.move(start: page.scheduledStart, end: page.scheduledEnd, toDay: day)
                     _ = try await workspace.setPageSchedule(
@@ -1351,7 +1691,7 @@ public final class WorkspaceStore {
                 }
                 moved += 1
             } catch {
-                errorMessage = error.localizedDescription
+                fail(day == nil ? "clear a page's date" : "change a page's date", error, id: page.id)
             }
         }
         await refresh()
@@ -1364,6 +1704,19 @@ public final class WorkspaceStore {
             kept > 0
             ? " " + String(localized: "(\(kept) repeating or from a calendar, left alone)") : ""
         notice = Notice(verb + tail)
+    }
+
+    /// Give every selected page one priority, by its stored value, 0 for none.
+    public func setPriority(ids: [String], stored: Int64) async {
+        guard let workspace, !ids.isEmpty else { return }
+        for id in ids {
+            do {
+                _ = try await workspace.updatePage(id: id, edit: PageEdit(priority: stored))
+            } catch {
+                fail("change the priority", error, id: id)
+            }
+        }
+        await refresh()
     }
 
     /// File every selected page into a folder, or the Inbox.
@@ -1383,7 +1736,7 @@ public final class WorkspaceStore {
                     edit: PageEdit(folder: folderId.map { .folder(id: $0) } ?? .inbox))
                 moved += 1
             } catch {
-                errorMessage = error.localizedDescription
+                fail("move a page", error, id: page.id)
             }
         }
         await refresh()
@@ -1405,7 +1758,7 @@ public final class WorkspaceStore {
                 try await workspace.trashPage(id: id)
                 trashed.append(id)
             } catch {
-                errorMessage = error.localizedDescription
+                fail("delete a page", error, id: id)
             }
         }
         await refresh()
@@ -1417,21 +1770,27 @@ public final class WorkspaceStore {
             action: Notice.Action(title: String(localized: "Undo")) { [weak self] in
                 guard let self, let workspace = self.workspace else { return }
                 for id in trashed {
-                    try? await workspace.restorePage(id: id)
+                    do {
+                        try await workspace.restorePage(id: id)
+                    } catch {
+                        self.fail("restore a page", error, id: id)
+                    }
                 }
                 await self.refresh()
             })
     }
 
-    /// Move everything overdue onto today, saying so through `notice` with the way back attached.
-    /// The sentence comes from the workspace and names what stayed behind (a recurring series, a
-    /// calendar's page), or a reader would believe the section was cleared. Overdue is decided by
-    /// the workspace, not the list on screen: that list is as old as the last refresh, and a bulk
-    /// write keyed on it moves pages the reader can no longer see.
+    /// Move everything overdue onto today, saying what it did through `notice` with the way back
+    /// attached. The sentence names what stayed behind (a calendar's page), or a reader would
+    /// believe the section cleared.
+    ///
+    /// Which pages are overdue is decided by the workspace, since the list on screen can be stale
+    /// and a bulk write keyed on it moves pages the reader can no longer see.
     public func moveOverdueToToday() async {
         guard let workspace else { return }
         do {
-            let result = try await workspace.moveOverdueToToday()
+            let result = try await workspace.moveOverdueToToday(
+                timezone: TimeZone.current.identifier)
             await refresh()
             let moved = result.moved
             notice = Notice(
@@ -1442,7 +1801,7 @@ public final class WorkspaceStore {
                         await self?.undoOverdueMove(moved)
                     })
         } catch {
-            errorMessage = error.localizedDescription
+            fail("move the overdue pages to today", error)
         }
     }
 
@@ -1453,30 +1812,31 @@ public final class WorkspaceStore {
             _ = try await workspace.undoOverdueMove(moved: moved)
             await refresh()
         } catch {
-            errorMessage = error.localizedDescription
+            fail("undo the move", error)
         }
     }
 
     // MARK: - One occurrence at a time
 
     /// The earlier occurrences of this block's series that are still open, oldest first, with
-    /// resolved ones (completed, skipped, moved, or from before a calendar was connected) taken out.
-    /// Empty means acting on this one is unambiguous.
+    /// anything already resolved taken out. Empty means acting on this one needs no question.
     public func backlog(behind entry: CalendarEntry) async -> [String] {
         guard let workspace, entry.isRecurring else { return [] }
         do {
             return try await workspace.occurrenceBacklog(
                 pageId: entry.pageId, occurrenceDate: occurrence(of: entry).originalDate)
         } catch {
-            // A question that cannot be asked isn't worth an alert; acting on the one occurrence is the
-            // conservative half.
+            // A question that cannot be asked is not worth an alert: the caller acts on the one
+            // occurrence.
+            logQuietly("read the earlier occurrences", error, id: entry.pageId)
             return []
         }
     }
 
     /// Skip this occurrence and every open day behind it. Nothing is destroyed, so no confirmation:
-    /// that would make clearing one standup two taps and a decision. Undo is offered through
-    /// `notice`. The gestured date goes first so the notice's count matches what the sheet offered.
+    /// one before every skip would make the common case two taps. The undo is offered afterwards
+    /// through `notice`. The gestured date goes first so the notice's count matches what the sheet
+    /// offered.
     public func skipOccurrences(
         _ entry: CalendarEntry, andBacklog backlog: [String], title: String
     ) async -> [String] {
@@ -1489,35 +1849,35 @@ public final class WorkspaceStore {
             guard !skipped.isEmpty else { return skipped }
             notice = Notice(
                 skipped.count == 1
-                    ? String(localized: "Skipped \(title)")
-                    : String(localized: "Skipped \(skipped.count) days of \(title)"),
+                    ? String(localized: "Deleted one day of “\(title)”")
+                    : String(localized: "Deleted \(skipped.count) days of “\(title)”"),
                 action: Notice.Action(title: String(localized: "Undo")) { [weak self] in
                     await self?.unskipOccurrences(pageId: pageId, dates: skipped)
                 })
             return skipped
         } catch {
-            errorMessage = error.localizedDescription
+            fail("skip the occurrence", error, id: pageId)
             return []
         }
     }
 
-    /// Skip the date a repeating page is on, which moves it to the next one its rule yields: what
-    /// "delete this one" means for a series.
-    func skipCurrentDate(of page: PageFacts) async {
-        guard let workspace, let start = page.scheduledStart else { return }
+    /// Delete one date of a repeating page, the head's own included, as a skip: the series goes
+    /// on from its next date and Undo puts the date back.
+    func deleteDate(of page: PageFacts) async {
+        guard let workspace, let date = page.occurrenceDate else { return }
         let pageId = page.id
         let title = page.title.isEmpty ? String(localized: "Untitled") : page.title
         do {
-            let skipped = try await workspace.skipOccurrences(pageId: pageId, dates: [String(start.prefix(10))])
+            let skipped = try await workspace.skipOccurrences(pageId: pageId, dates: [date])
             await refresh()
             guard !skipped.isEmpty else { return }
             notice = Notice(
-                String(localized: "Skipped \(title)"),
+                String(localized: "Deleted this date of “\(title)”"),
                 action: Notice.Action(title: String(localized: "Undo")) { [weak self] in
                     await self?.unskipOccurrences(pageId: pageId, dates: skipped)
                 })
         } catch {
-            errorMessage = error.localizedDescription
+            fail("delete one date of the page", error, id: pageId)
         }
     }
 
@@ -1527,13 +1887,11 @@ public final class WorkspaceStore {
             try await workspace.unskipOccurrences(pageId: pageId, dates: dates)
             await refresh()
         } catch {
-            errorMessage = error.localizedDescription
+            fail("undo the skip", error, id: pageId)
         }
     }
 
-    /// Complete this occurrence and every open day behind it, each as its own
-    /// finished page.
-    ///
+    /// Complete this occurrence and every open day behind it, each as its own finished page.
     /// Returns how many were completed, counting the gestured one.
     public func completeOccurrences(_ entry: CalendarEntry, andBacklog backlog: [String]) async
         -> Int
@@ -1547,37 +1905,77 @@ public final class WorkspaceStore {
             await refresh()
             return Int(more) + 1
         } catch {
-            errorMessage = error.localizedDescription
+            fail("complete the occurrence", error, id: entry.pageId)
             await refresh()
             return 0
         }
     }
 
-    /// Move one occurrence of a series to a new time; returns whether it took. Only a projected
-    /// block can be moved this way, a real one moving through `setSchedule`. The guard is here, not
-    /// only in the menu, because a calendar can be a refresh out of date when a sheet is confirmed.
-    /// The zone is the phone's, which the new wall clock is written in.
-    @discardableResult
-    public func moveOccurrence(_ entry: CalendarEntry, to start: String, end: String?) async
-        -> Bool
-    {
-        guard let workspace, let ruleId = entry.ruleId, let originalDate = entry.originalDate
-        else { return false }
+    /// Move one date of a repeating page, the head's own included, leaving the rest of the series
+    /// where it is. The new wall clock is written in the phone's timezone. No Undo:
+    /// on a native series the date becomes a page of its own, which putting back would delete.
+    func moveDate(of page: PageFacts, to start: String, end: String?, saying day: String? = nil) async {
+        guard let workspace, let date = page.occurrenceDate else { return }
         do {
-            try await workspace.moveOccurrence(
-                ruleId: ruleId, originalDate: originalDate, scheduledStart: start,
-                scheduledEnd: end, timezone: TimeZone.current.identifier)
+            try await workspace.movePageDate(
+                pageId: page.id, originalDate: date, scheduledStart: start, scheduledEnd: end,
+                timezone: TimeZone.current.identifier)
             await refresh()
-            return true
+            let name = page.title.isEmpty ? String(localized: "Untitled") : page.title
+            let when = day ?? StorageTimestamp.wallClock(start).map { ClockTime.string($0) } ?? start
+            notice = Notice(String(localized: "This date of “\(name)” moved to \(when)"))
         } catch {
-            errorMessage = error.localizedDescription
-            return false
+            fail("move one date of the page", error, id: page.id)
         }
     }
 
+    /// Move every date of a repeating page by moving its first: by as many days as the carried
+    /// date moved, at the new time. The first date is read fresh, since a calendar block carries
+    /// its own date rather than the series'.
+    func moveSeries(_ move: SeriesMove) async {
+        guard let workspace, let date = move.page.occurrenceDate else { return }
+        do {
+            let head = try await workspace.getPage(id: move.page.id)
+            guard let headStart = head.scheduledStart else {
+                fail("move every date of the page", SeriesWithoutStart(), id: move.page.id)
+                return
+            }
+
+            let next = ScheduleShift.seriesMove(
+                headStart: headStart, originalDate: date, start: move.start, end: move.end)
+            _ = try await workspace.setPageSchedule(
+                pageId: move.page.id, scheduledStart: next.start, scheduledEnd: next.end)
+            await refresh()
+            let name = move.page.title.isEmpty ? String(localized: "Untitled") : move.page.title
+            notice = Notice(String(localized: "Every date of “\(name)” moved"))
+        } catch {
+            fail("move every date of the page", error, id: move.page.id)
+        }
+    }
+
+    /// This and following: the series keeps the dates before the moved one, and a copy of the
+    /// page repeats on from where it went.
+    func splitSeries(_ move: SeriesMove) async {
+        guard let workspace, let date = move.page.occurrenceDate else { return }
+        do {
+            try await workspace.splitPageSeries(
+                pageId: move.page.id, originalDate: date, scheduledStart: move.start,
+                scheduledEnd: move.end, timezone: TimeZone.current.identifier)
+            await refresh()
+            let name = move.page.title.isEmpty ? String(localized: "Untitled") : move.page.title
+            notice = Notice(String(localized: "“\(name)” moved from this date on"))
+        } catch {
+            fail("move this and the following dates", error, id: move.page.id)
+        }
+    }
+
+    private struct SeriesWithoutStart: LocalizedError {
+        var errorDescription: String? { String(localized: "The series has no first date to move from.") }
+    }
+
     /// Which occurrence a drawn block is, in the terms the sets are keyed by. A projected block
-    /// carries the rule's own date; the series head, drawn from its row, uses the first ten characters
-    /// of its start, the slice `pikos-db` takes, so the two can't disagree about which day was meant.
+    /// carries the rule's date; a real one (the series head) does not, so its date is the first ten
+    /// characters of its start, the same slice `pikos-db` takes, so the two cannot disagree.
     private func occurrence(of entry: CalendarEntry) -> Occurrence {
         Occurrence(
             originalDate: entry.originalDate ?? String(entry.scheduledStart.prefix(10)),
@@ -1585,14 +1983,14 @@ public final class WorkspaceStore {
             scheduledEnd: entry.scheduledEnd)
     }
 
-    /// What is in the trash, newest first, fetched on demand: a rarely opened screen shouldn't be
-    /// kept live on every refresh.
+    /// What is in the trash, newest first. Fetched on demand: the trash is opened rarely, so
+    /// keeping it live would be paid for on every refresh.
     public func trashedPages() async -> [TrashedPage] {
         guard let workspace else { return [] }
         do {
             return try await workspace.listTrashedPages()
         } catch {
-            errorMessage = error.localizedDescription
+            fail("open the trash", error)
             return []
         }
     }
@@ -1604,7 +2002,8 @@ public final class WorkspaceStore {
     }
 
     /// Move a page to the trash, and offer the way back for a few seconds. `title` is what the
-    /// notice names: the caller has it, and a lookup here would miss a page not in the current list.
+    /// notice names: the caller has it, and a lookup here would miss a page not in the current
+    /// list.
     public func trash(pageId: String, title: String = "") async {
         guard let workspace else { return }
         do {
@@ -1617,16 +2016,23 @@ public final class WorkspaceStore {
                     await self?.restore(pageId: pageId)
                 })
         } catch {
-            errorMessage = error.localizedDescription
+            fail("delete the page", error, id: pageId)
         }
     }
 
-    /// Stop a page repeating from the list, in one tap. The page stays on its last date; the rule
-    /// goes. Undo is offered only when the picker can hold the rule: a richer one, such as "the last
-    /// Friday of the month", can't be rebuilt from here, and half an undo is worse than none.
+    /// Stop a page repeating from the list, in one tap. The page stays on the date it was last on;
+    /// what goes is the rule. Undo re-applies a rule the picker can hold; a richer one ("the last
+    /// Friday of the month") cannot be rebuilt here, so the notice offers nothing that would half
+    /// work.
     public func stopRepeating(pageId: String, title: String) async {
         guard let workspace else { return }
-        let previous = try? await workspace.pageRepeat(pageId: pageId)
+        // Read only to offer the way back, so a failure costs the Undo and nothing else.
+        var previous: PageRepeat?
+        do {
+            previous = try await workspace.pageRepeat(pageId: pageId)
+        } catch {
+            logQuietly("read the rule to offer an undo", error, id: pageId)
+        }
         do {
             try await workspace.removePageRepeat(pageId: pageId)
             await refresh()
@@ -1639,7 +2045,7 @@ public final class WorkspaceStore {
             }
             notice = Notice(String(localized: "\(name) no longer repeats"), action: undo)
         } catch {
-            errorMessage = error.localizedDescription
+            fail("stop the page repeating", error, id: pageId)
         }
     }
 
@@ -1649,13 +2055,37 @@ public final class WorkspaceStore {
             try await workspace.restorePage(id: pageId)
             await refresh()
         } catch {
-            errorMessage = error.localizedDescription
+            fail("restore the page", error, id: pageId)
         }
     }
 
-    /// The document schema this build writes. A page whose `contentSchemaVersion` exceeds this opens
-    /// read-only: saving would re-serialise through an older schema and drop node types this build
-    /// cannot represent.
+    /// Destroy one trashed page. There is no undo, so the trash asks first.
+    public func deleteForever(pageId: String) async {
+        guard let workspace else { return }
+        do {
+            try await workspace.deleteTrashedPage(id: pageId)
+        } catch {
+            fail("delete the page forever", error, id: pageId)
+        }
+    }
+
+    /// Destroy every trashed page a calendar doesn't hold. The count, never a title, is logged, so
+    /// a later "where did my pages go" can be answered.
+    public func emptyTrash() async {
+        guard let workspace else { return }
+        do {
+            let destroyed = try await workspace.emptyTrash()
+            Self.log.notice("trash emptied: \(destroyed, privacy: .public) page(s) destroyed")
+        } catch {
+            fail("empty the trash", error)
+        }
+    }
+
+    /// The document schema this build writes.
+    ///
+    /// A page whose `contentSchemaVersion` exceeds this must be opened
+    /// read-only: saving would re-serialise through an older schema and
+    /// silently drop node types this build cannot represent.
     public var contentSchemaVersion: Int64 {
         workspace?.contentSchemaVersion() ?? 0
     }

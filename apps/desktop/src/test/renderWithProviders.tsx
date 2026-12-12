@@ -18,6 +18,7 @@ import { InterfaceSettingsProvider } from "@/shared/context/InterfaceSettingsCon
 import { PagesProvider } from "@/shared/context/PagesContext";
 import { RecurringGapDialogProvider } from "@/shared/context/RecurringGapDialogContext";
 import { SelectionProvider } from "@/shared/context/SelectionContext";
+import { SeriesMoveProvider } from "@/shared/context/SeriesMoveContext";
 import { UIProvider } from "@/shared/context/UIContext";
 import { UndoDeleteProvider } from "@/shared/context/UndoDeleteContext";
 import { WorkspaceProvider } from "@/shared/context/WorkspaceContext";
@@ -41,7 +42,9 @@ function TestProviders({ children }: { children: ReactNode }) {
                 <CalendarDnDProvider>
                   <UndoDeleteProvider>
                     <RecurringGapDialogProvider>
-                      <InterfaceSettingsProvider>{children}</InterfaceSettingsProvider>
+                      <SeriesMoveProvider>
+                        <InterfaceSettingsProvider>{children}</InterfaceSettingsProvider>
+                      </SeriesMoveProvider>
                     </RecurringGapDialogProvider>
                   </UndoDeleteProvider>
                 </CalendarDnDProvider>

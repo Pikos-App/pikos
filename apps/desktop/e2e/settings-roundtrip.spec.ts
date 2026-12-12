@@ -12,7 +12,7 @@ appTest("calendar days setting reflects in the calendar and survives reload", as
   // Scope queries to the Settings region: the sidebar behind the overlay has matching button labels.
   await app.getByRole("button", { name: "Open settings" }).click();
   const settings = app.getByRole("region", { name: "Settings" });
-  await expect(settings.getByRole("heading", { name: "Preferences" })).toBeVisible();
+  await settings.getByRole("button", { exact: true, name: "Calendar" }).click();
 
   await settings
     .getByLabel("Calendar days shown")
@@ -20,7 +20,7 @@ appTest("calendar days setting reflects in the calendar and survives reload", as
     .click();
 
   await app.keyboard.press("Escape");
-  await expect(app.getByRole("heading", { name: "Preferences" })).not.toBeVisible();
+  await expect(settings).not.toBeVisible();
   await expect(allDayCols).toHaveCount(3);
 
   await app.reload();
@@ -41,7 +41,7 @@ appTest("editor text size steps from the keyboard and survives reload", async ({
   await editor.click();
 
   const fontSize = () => editor.evaluate((el) => getComputedStyle(el).fontSize);
-  expect(await fontSize()).toBe("14px");
+  expect(await fontSize()).toBe("15px");
 
   await app.keyboard.press(mod("Mod+="));
   await expect.poll(fontSize).toBe("16px");
@@ -77,5 +77,5 @@ appTest("editor text size steps from the keyboard and survives reload", async ({
   await expect.poll(fontSize).toBe("20px");
 
   await app.keyboard.press(mod("Mod+0"));
-  await expect.poll(fontSize).toBe("14px");
+  await expect.poll(fontSize).toBe("15px");
 });

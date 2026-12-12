@@ -11,11 +11,12 @@ import {
   occurrenceDateOf,
   parseLocalISO,
 } from "@pikos/core";
-import { startOfDay, subMilliseconds } from "date-fns";
+import { format, startOfDay, subMilliseconds } from "date-fns";
 import { createContext, type ReactNode, useContext, useState } from "react";
 
 import { usePages } from "@/shared/context/PagesContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
+import { quoteTitle } from "@/shared/utils/quoteTitle";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
 /** Which gesture opened the dialog: it decides the copy and the write, never the scope question. */
@@ -90,6 +91,17 @@ function missedBefore(
   return dates.filter((d) => d !== gesturedDate && (!floor || d >= floor));
 }
 
+/**
+ * What a screen reader hears after a tick, since the row stays and only its date changes. Worded
+ * as the phone's announcement is.
+ */
+function completionAnnouncement(head: PageSummary | undefined): string {
+  const nextStart = head?.status === "done" ? undefined : head?.scheduledStart;
+  if (!nextStart) return "Done";
+
+  return `Done. Next: ${format(parseLocalISO(nextStart), "EEE, MMM d")}`;
+}
+
 export function RecurringGapDialogProvider({ children }: { children: ReactNode }) {
   const {
     completeRecurringPage,
@@ -102,6 +114,7 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
   const { requestUndoableAction } = useUndoDelete();
   const lookup = usePageLookup();
   const [pending, setPending] = useState<PendingGap | null>(null);
+  const [announcement, setAnnouncement] = useState("");
 
   /** A moved occurrence is an override row, not a gap: its original date is excluded from the
    *  head's derivation. Synced-origin series only; a native move re-homes via a clone + EXDATE. */
@@ -162,11 +175,16 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
             ...(page.scheduledEnd ? { scheduledEnd: page.scheduledEnd } : {}),
           })
         : await completeRecurringPage(page.id);
-    if (scope === "one") return;
-    await completeRecurringToToday(page.id, {
+    if (scope === "one") {
+      if (result) setAnnouncement(completionAnnouncement(result.head));
+      return;
+    }
+
+    const lastHead = await completeRecurringToToday(page.id, {
       maxSteps: missedDates.length,
       ...(result?.head ? { fromHead: result.head } : {}),
     });
+    setAnnouncement(completionAnnouncement(lastHead));
   }
 
   async function dismiss(page: PageSummary, scope: GapScope, missedDates: string[]): Promise<void> {
@@ -175,8 +193,8 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
     const undo = await skipOccurrences(page.id, dates);
     const label =
       dates.length === 1
-        ? `Deleted one day of “${page.title || "Untitled"}”`
-        : `Deleted ${dates.length} days of “${page.title || "Untitled"}”`;
+        ? `Deleted one day of ${quoteTitle(page.title)}`
+        : `Deleted ${dates.length} days of ${quoteTitle(page.title)}`;
     requestUndoableAction(`skip:${page.id}:${gesturedDate}`, label, undo);
   }
 
@@ -215,6 +233,9 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
   return (
     <RecurringGapDialogContext.Provider value={value}>
       {children}
+      <div aria-atomic="true" aria-live="polite" className="sr-only" role="status">
+        {announcement}
+      </div>
     </RecurringGapDialogContext.Provider>
   );
 }

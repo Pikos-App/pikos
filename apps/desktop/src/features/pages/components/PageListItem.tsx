@@ -1,102 +1,131 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { Folder, PagePriority, PageSummary } from "@pikos/core";
+import type { Folder, PagePriority, PageSummary, RowDateTone } from "@pikos/core";
 import {
   formatDateRange,
   formatLongDate,
   formatPageDate,
-  formatPageRelativeTime,
   isAllDayIso,
   isDone,
-  isDueSoon,
   isOpen,
+  pageActions,
   parseLocalISO,
   PRIORITY_CHECKBOX_COLORS,
+  rowDateTone,
   viewerEnd,
   viewerStart,
 } from "@pikos/core";
+import { Repeat2 } from "lucide-react";
 import type React from "react";
+import { useRef } from "react";
 
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
+import { PageRowMenu } from "@/shared/components/PageRowMenu";
+import { PageRowPicker } from "@/shared/components/PageRowPicker";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useInlineRename } from "@/shared/hooks/useInlineRename";
 import { useNow } from "@/shared/hooks/useNow";
+import type { SendDay } from "@/shared/hooks/usePageRowActions";
+import { useRowPicker } from "@/shared/hooks/useRowPicker";
 import { usePrefetchOnHover } from "@/shared/viewCache/usePrefetchOnHover";
 
-import { PageRowMenu } from "./PageRowMenu";
+import { useDropSettle } from "../hooks/useDropSettle";
 
 interface PageListItemProps {
   page: PageSummary;
   isActive: boolean;
+  /** The list's one amber date: its next open page due today. */
+  isNextDue?: boolean;
   isSelected: boolean;
   isRenaming: boolean;
   folders: Folder[];
   onClearDate?: () => void;
   onSelect: (e: React.MouseEvent) => void;
   onRenameStart: () => void;
-  /** How many pages this row's context menu acts on: the selection it belongs to, or 1. A menu that
-   *  reads the same on one page and on five can't say what Delete is about to do. */
+  /** On in the date views, where rows from every folder sit together. */
+  showsFolder?: boolean;
+  /** How many pages this row's context menu acts on: its selection, or 1. The menu must say what a click will do, and Delete is in it. */
   menuActsOn?: number;
   onRenameChange?: (title: string) => void;
   onRenameCommit: (title: string) => void;
   onRenameCancel: () => void;
   onDelete: () => void;
   onMoveToFolder: (folderId: string | null) => void;
+  onMoveUp?: (() => void) | undefined;
+  onMoveDown?: (() => void) | undefined;
   onToggleStatus: () => void;
+  onCompleteSelection: () => void;
   onPriorityChange: (priority: PagePriority) => void;
-  showRelative?: boolean;
-  onToggleDateFormat?: () => void;
+  onSendToDay: (day: SendDay) => void;
+  onStopRepeating: () => void;
 }
 
 export function PageListItem({
   folders,
   isActive,
+  isNextDue = false,
   isRenaming,
   isSelected,
   menuActsOn = 1,
   onClearDate,
+  onCompleteSelection,
   onDelete,
+  onMoveDown,
   onMoveToFolder,
-  onPriorityChange: _onPriorityChange,
+  onMoveUp,
+  onPriorityChange,
   onRenameCancel,
   onRenameChange: _onRenameChange,
   onRenameCommit,
   onRenameStart,
   onSelect,
-  onToggleDateFormat,
+  onSendToDay,
+  onStopRepeating,
   onToggleStatus,
   page,
-  showRelative = false,
+  showsFolder = false,
 }: PageListItemProps) {
   const prefetch = usePrefetchOnHover(page.id);
   const { attributes, isDragging, listeners, setNodeRef, transform } = useSortable({
+    attributes: { role: "link" },
     data: { type: "page" },
     disabled: isRenaming,
     id: page.id,
     transition: null,
   });
+  const dropSettle = useDropSettle(isDragging);
   const { contextMenuContentProps, inputRef, prepareRenameFromMenu } = useInlineRename(isRenaming);
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const rowPicker = useRowPicker();
   const { openPage } = useUI();
   const { density } = useInterfaceSettings();
   const showSubtitle = density !== "compact" && Boolean(page.subtitle);
+  const canPickDate = pageActions(page).some((a) => a.id === "pick-date" && a.offered);
+  const folder = showsFolder ? folders.find((f) => f.id === page.folderId) : undefined;
 
   const now = useNow();
+  const title = page.title || "Untitled";
+  const isCompleted = isDone(page);
+  const date = page.scheduledStart ? rowDate(page, now) : undefined;
+  const rowName = [title, date?.label, isCompleted ? "done" : undefined].filter(Boolean).join(", ");
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- @dnd-kit/sortable injects role="button" + tabIndex via {...attributes}; ESLint can't see through the spread. Proper listbox/option pattern deferred to the post-launch a11y backlog. */}
         <div
           aria-current={isActive ? "true" : undefined}
-          aria-label={page.title || "Untitled"}
+          aria-label={rowName}
           data-active={isActive ? "true" : undefined}
           data-page-id={page.id}
           data-page-list-item
-          ref={setNodeRef}
+          ref={(el) => {
+            setNodeRef(el);
+            rowRef.current = el;
+          }}
           style={{
             opacity: isDragging ? 0 : 1,
             transform: CSS.Transform.toString(transform),
@@ -104,24 +133,34 @@ export function PageListItem({
           {...attributes}
           {...listeners}
           {...prefetch}
+          // A link, over dnd-kit's button or a listbox option: those roles make their children
+          // presentational, which hides the checkbox and date and trips axe's nested-interactive.
+          // No keyboard sensor is wired, so dnd-kit's "sortable" role and pick-up instructions would
+          // describe a drag the keyboard can't do.
+          aria-describedby={undefined}
+          aria-roledescription={undefined}
           className={cn(
-            "flex cursor-pointer items-start border-b border-l-2 border-border px-3 transition-[background-color] duration-[120ms] ease-out outline-none select-none",
+            // eslint-disable-next-line pikos/no-bare-outline-none -- the active row shows keyboard focus with its selected background
+            "flex items-start rounded-lg px-[calc(10px*var(--ui-text-scale,1))] outline-none select-none",
             density === "compact"
-              ? "gap-2 py-2.5"
+              ? "gap-2 py-[calc(5px*var(--ui-text-scale,1))]"
               : density === "spacious"
-                ? "gap-3 py-4"
-                : "gap-3 py-3",
+                ? "gap-3 py-[calc(12px*var(--ui-text-scale,1))]"
+                : "gap-3 py-[calc(10px*var(--ui-text-scale,1))]",
             isActive
-              ? "border-l-interactive-primary bg-surface-selected text-accent-foreground"
+              ? "bg-surface-row-selected text-accent-foreground"
               : isSelected
-                ? "border-l-transparent bg-surface-selected/50 text-accent-foreground"
-                : "border-l-transparent hover:bg-surface-hover"
+                ? "bg-surface-row-selected/50 text-accent-foreground"
+                : "hover:bg-surface-content-hover",
+            dropSettle.isSettling && "animate-row-settle"
           )}
           data-page-item
           data-selected={isSelected ? "true" : undefined}
+          onAnimationEnd={dropSettle.onAnimationEnd}
           onClick={isRenaming ? undefined : onSelect}
           onDoubleClick={(e) => {
             e.stopPropagation();
+            // Synced mirror: title is calendar-owned; the backend rejects the write.
             if (page.scheduleLocked) return;
             onRenameStart();
           }}
@@ -129,25 +168,26 @@ export function PageListItem({
             if (e.key === "Enter" && !isRenaming) {
               e.preventDefault();
               openPage(page.id);
+              // Defer focus to let the editor mount/update
               requestAnimationFrame(() => {
                 const editor = document.querySelector<HTMLElement>(".editor-content");
                 editor?.focus();
               });
             }
           }}
-          // Strip dnd-kit's injected role="button": the row contains nested interactive children, which trips
-          // axe's nested-interactive. It stays keyboard-reachable via tabIndex, labeled via aria-label, and the
-          // parent's onKeyDown handles Enter/Space.
-          role={undefined}
+          role="link"
           tabIndex={isActive ? 0 : -1}
         >
-          {/* Border colour encodes priority when not done. Centred on the title's line, not the row's top edge:
-              the row is `items-start`, so a two-line row keeps the box beside the title. */}
+          {/* Border color encodes priority when not done. Centred on the title's line, not the row's top
+              edge: the row is `items-start`, so a two-line row keeps the box beside the title instead of
+              floating to the middle. */}
           <span className="type-body flex h-[1em] shrink-0 items-center leading-none">
             <TaskCheckbox
               borderColor={isOpen(page) ? PRIORITY_CHECKBOX_COLORS[page.priority] : undefined}
-              checked={isDone(page)}
+              checked={isCompleted}
               onChange={() => onToggleStatus()}
+              pageTitle={title}
+              size="lg"
             />
           </span>
 
@@ -156,11 +196,12 @@ export function PageListItem({
               <div className="min-w-0 flex-1">
                 <span
                   className={cn(
-                    "type-body block leading-none font-medium outline-none",
+                    // eslint-disable-next-line pikos/no-bare-outline-none -- the title is edited in place here, where the caret shows focus
+                    "type-body block leading-none font-medium! outline-none [transition:color_var(--transition-fast)]",
                     isRenaming
                       ? "cursor-text overflow-hidden whitespace-nowrap caret-foreground"
                       : "truncate",
-                    isDone(page) && !isRenaming && "text-muted-foreground"
+                    isCompleted && !isRenaming && "text-subtle"
                   )}
                   contentEditable={isRenaming}
                   key={isRenaming ? "editing" : "display"}
@@ -200,68 +241,58 @@ export function PageListItem({
                   role={isRenaming ? "textbox" : undefined}
                   suppressContentEditableWarning
                 >
-                  {page.title || "Untitled"}
+                  {title}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
+                {page.isRecurring && (
+                  <Repeat2 aria-label="Repeats" className="h-3 w-3 text-subtle" role="img" />
+                )}
                 <SyncSourceIcon className="h-3 w-3" syncState={page.syncState} />
-                {page.scheduledStart &&
+                {date &&
                   (() => {
-                    const isCompleted = isDone(page);
-                    // A synced event's stored time is its source calendar's; the row reads the viewer's.
-                    const start = viewerStart(page)!;
-                    const end = viewerEnd(page);
-                    const isAllDaySpan =
-                      isAllDayIso(start) &&
-                      typeof end === "string" &&
-                      isAllDayIso(end) &&
-                      end > start;
-                    const { isPast, label, tooltip } = isAllDaySpan
-                      ? (() => {
-                          const d = formatPageDate(start, now);
-                          return {
-                            isPast: d.isPast,
-                            label: formatDateRange(start, end),
-                            tooltip: `${d.tooltip} – ${formatLongDate(parseLocalISO(end))}`,
-                          };
-                        })()
-                      : !isCompleted && showRelative
-                        ? formatPageRelativeTime(start, now)
-                        : formatPageDate(start, now);
-                    const dueSoon = !isCompleted && !isPast && isDueSoon(start, now);
-                    // Where someone looks after Move to today leaves a page behind;
-                    // the toast only has room for the count.
-                    const title = page.scheduleLocked
+                    const { label, start, tooltip } = date;
+                    const tone = rowDateTone(start, isCompleted, isNextDue, now);
+                    const hoverText = page.scheduleLocked
                       ? `${tooltip} · Its calendar sets this date`
                       : tooltip;
 
                     return (
                       <button
-                        aria-label={`Toggle date format: ${label}`}
+                        aria-disabled={canPickDate ? undefined : true}
+                        aria-haspopup={canPickDate ? "dialog" : undefined}
+                        aria-label={`Date: ${label}, ${title}`}
                         className={cn(
-                          "type-ui-sm shrink-0 cursor-pointer hover:opacity-80",
-                          isPast && !isCompleted
-                            ? "text-status-overdue"
-                            : dueSoon
-                              ? "text-due-soon"
-                              : "text-subtle"
+                          "shrink-0 text-sm leading-none font-medium tabular-nums",
+                          canPickDate && "hover:opacity-80",
+                          ROW_DATE_TONE_CLASS[tone]
                         )}
                         onClick={(e) => {
                           e.stopPropagation();
-                          onToggleDateFormat?.();
+                          if (canPickDate) rowPicker.show("pick-date", e.currentTarget);
                         }}
                         tabIndex={-1}
-                        title={title}
+                        title={hoverText}
                         type="button"
                       >
                         {label}
                       </button>
                     );
                   })()}
+                {folder && (
+                  <span
+                    aria-label={`In ${folder.name}`}
+                    className="h-2 w-2 shrink-0 rounded-sm"
+                    role="img"
+                    style={{ backgroundColor: folder.color ?? "var(--text-tertiary)" }}
+                  />
+                )}
               </div>
             </div>
             {showSubtitle && (
-              <p className="type-body-sm mt-0.5 truncate text-subtle">{page.subtitle}</p>
+              <p className="mt-[calc(2px*var(--ui-text-scale,1))] truncate text-sm text-subtle">
+                {page.subtitle}
+              </p>
             )}
           </div>
         </div>
@@ -271,12 +302,51 @@ export function PageListItem({
         actsOn={menuActsOn}
         folders={folders}
         onClearDate={onClearDate}
-        onCloseAutoFocus={(e) => contextMenuContentProps.onCloseAutoFocus(e)}
+        onCloseAutoFocus={(e) => {
+          contextMenuContentProps.onCloseAutoFocus(e);
+          rowPicker.openRequested(rowRef.current);
+        }}
+        onCompleteSelection={onCompleteSelection}
         onDelete={onDelete}
+        onMoveDown={onMoveDown}
         onMoveToFolder={onMoveToFolder}
+        onMoveUp={onMoveUp}
+        onOpenPicker={rowPicker.request}
+        onPriorityChange={onPriorityChange}
         onRename={() => prepareRenameFromMenu(onRenameStart)}
+        onSendToDay={onSendToDay}
+        onStopRepeating={onStopRepeating}
+        onToggleStatus={onToggleStatus}
         page={page}
       />
+      {rowPicker.open && (
+        <PageRowPicker onClose={rowPicker.close} page={page} picker={rowPicker.open} />
+      )}
     </ContextMenu>
   );
 }
+
+/** The row's date as the viewer reads it. A synced event's stored time is its source calendar's,
+ *  so a London 5pm meeting would otherwise read as upcoming long after it happened here. */
+function rowDate(page: PageSummary, now: Date) {
+  const start = viewerStart(page)!;
+  const end = viewerEnd(page);
+  // A multi-day all-day span shows the explicit range; timed events and a missing or equal end use the single date.
+  const isAllDaySpan =
+    isAllDayIso(start) && typeof end === "string" && isAllDayIso(end) && end > start;
+  const single = formatPageDate(start, now);
+
+  if (!isAllDaySpan) return { ...single, start };
+
+  return {
+    label: formatDateRange(start, end),
+    start,
+    tooltip: `${single.tooltip} – ${formatLongDate(parseLocalISO(end))}`,
+  };
+}
+
+const ROW_DATE_TONE_CLASS: Record<RowDateTone, string> = {
+  next: "text-due-soon",
+  overdue: "text-overdue",
+  quiet: "text-subtle",
+};

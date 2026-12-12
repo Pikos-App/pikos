@@ -11,11 +11,16 @@ use pikos_recurrence::{zoned, WallClock};
 use sqlx::SqlitePool;
 
 /// Recurrence-derivation failures reach the scheduler as a content-free `sqlx::Error`
-/// (see the module doc); a real DB error carries through as itself.
+/// (see the module doc); a real DB error carries through as itself. The scheduler logs only the
+/// class of any other, so it is logged here with what failed.
 fn derivation_error(e: crate::error::AppError) -> sqlx::Error {
     match e {
         crate::error::AppError::Db(e) => e,
-        _ => sqlx::Error::Protocol("recurrence derivation failed".into()),
+        other => {
+            let summary = other.log_summary();
+            log::warn!("recurrence derivation failed: {summary}");
+            sqlx::Error::Protocol(format!("recurrence derivation failed: {summary}"))
+        }
     }
 }
 
@@ -215,7 +220,7 @@ pub async fn due_day_before_reminders(
 ) -> Result<Vec<DueReminder>, sqlx::Error> {
     let (window_start, now_ts) = window.wall_bounds();
     // sql-ok: DAY_BEFORE_MINUTES and DAY_BEFORE_HOUR are compile-time constants
-    sqlx::query_as(&format!(
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT ps.id || '#' || pr.minutes_before AS schedule_id, ps.page_id, p.title,
                 ps.scheduled_start, pr.minutes_before
          FROM page_schedules ps
@@ -237,7 +242,7 @@ pub async fn due_day_before_reminders(
              WHERE nl.schedule_id = ps.id || '#' || pr.minutes_before
                AND nl.type = 'reminder'
            )"
-    ))
+    )))
     .bind(&window_start)
     .bind(&now_ts)
     .fetch_all(pool)
@@ -723,7 +728,7 @@ pub async fn log_reminder_fired(
     schedule_id: &str,
     fired_at: &str,
 ) -> Result<String, sqlx::Error> {
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = crate::fresh::id();
     sqlx::query(
         "INSERT INTO notification_log (id, page_id, schedule_id, type, fired_at)
          VALUES (?, ?, ?, 'reminder', ?)",
@@ -789,7 +794,7 @@ pub async fn log_reminder_not_shown(
         "INSERT INTO notification_log (id, page_id, schedule_id, type, fired_at)
          VALUES (?, ?, ?, ?, ?)",
     )
-    .bind(uuid::Uuid::new_v4().to_string())
+    .bind(crate::fresh::id())
     .bind(page_id)
     .bind(schedule_id)
     .bind(reason.log_type())
@@ -864,10 +869,51 @@ pub(crate) async fn clear_reminder_log_tx(
     Ok(())
 }
 
+/// Of the notifications still in Notification Center, named by their log row ids, the ones
+/// to take down because they now remind about nothing: the page is done, trashed or gone,
+/// the occurrence they named was ticked or skipped, or the row itself is gone, which is how
+/// a rescheduled page reads, since moving a schedule clears its rows
+/// ([`clear_reminder_log_tx`]). The daily summary names no page and stays.
+pub async fn withdrawn_notification_ids(
+    pool: &SqlitePool,
+    delivered: &[String],
+) -> Result<Vec<String>, sqlx::Error> {
+    let delivered = serde_json::to_string(delivered)
+        .map_err(|e| sqlx::Error::Protocol(format!("encoding delivered ids: {e}")))?;
+    sqlx::query_scalar(
+        "SELECT d.value FROM json_each(?) d
+         WHERE NOT EXISTS (
+           SELECT 1 FROM notification_log nl
+           LEFT JOIN pages p ON p.id = nl.page_id
+           WHERE nl.id = d.value
+             AND (
+               nl.page_id IS NULL
+               OR (
+                 p.status != 'done'
+                 AND p.deleted_at IS NULL
+                 AND NOT EXISTS (
+                   SELECT 1 FROM completed_set cs
+                   WHERE cs.page_id = nl.page_id
+                     AND nl.schedule_id LIKE nl.page_id || '@' || cs.occurrence_date || '%'
+                 )
+                 AND NOT EXISTS (
+                   SELECT 1 FROM skip_set sk
+                   WHERE sk.page_id = nl.page_id
+                     AND nl.schedule_id LIKE nl.page_id || '@' || sk.occurrence_date || '%'
+                 )
+               )
+             )
+         )",
+    )
+    .bind(delivered)
+    .fetch_all(pool)
+    .await
+}
+
 /// Inserts the daily-summary marker (one per local day) and returns its id, as
 /// [`log_reminder_fired`] does. The summary names no page, so a click opens the calendar.
 pub async fn log_daily_summary(pool: &SqlitePool, fired_at: &str) -> Result<String, sqlx::Error> {
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = crate::fresh::id();
     sqlx::query(
         "INSERT INTO notification_log (id, page_id, schedule_id, type, fired_at)
          VALUES (?, NULL, NULL, 'overdue', ?)",

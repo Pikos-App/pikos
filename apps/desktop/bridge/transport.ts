@@ -20,10 +20,7 @@ interface BridgeResponse<T> {
 
 /** Send one command to the bridge. Exported for the dev-seed commands, which the
  *  storage adapter does not carry. */
-export async function bridgeInvoke<T>(
-  command: string,
-  args?: Record<string, unknown>
-): Promise<T> {
+export async function bridgeInvoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   const res = await fetch(`${BRIDGE_ORIGIN}/command`, {
     body: JSON.stringify({ args: args ?? {}, command, db: bridgeDbToken() }),
     headers: { "content-type": "application/json" },
@@ -62,7 +59,9 @@ declare global {
 export function bridgeDbToken(): string {
   const token = window.__PIKOS_E2E_DB__;
   if (!token) {
-    throw new Error("The bridge lane needs a database token, which the e2e fixtures plant per test");
+    throw new Error(
+      "The bridge lane needs a database token, which the e2e fixtures plant per test"
+    );
   }
   return token;
 }

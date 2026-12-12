@@ -1,5 +1,5 @@
-import type { MonthCellEvent, VirtualOccurrence } from "@pikos/core";
-import { DEFAULT_EVENT_COLOR, formatTime12h, isDone } from "@pikos/core";
+import type { MonthCellEvent, PageSummary, VirtualOccurrence } from "@pikos/core";
+import { DEFAULT_EVENT_COLOR, formatClockTime, isDone } from "@pikos/core";
 import { Repeat2 } from "lucide-react";
 
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
@@ -9,7 +9,15 @@ import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
 
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
-import { CHIP_BASE_CLASSES, chipFolderStyle } from "../utils/calendarColors";
+import { beginDragThreshold } from "../utils/beginDragThreshold";
+import {
+  BLOCK_TIME_TEXT_CLASS,
+  CHIP_BASE_CLASSES,
+  chipFolderStyle,
+  CONTINUES_BEFORE_CLASS,
+  DONE_BLOCK_CLASS,
+} from "../utils/calendarColors";
+import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
 import { PageBlockPopover } from "./PageBlockPopover";
 import { VirtualPageBlockPopover } from "./VirtualPageBlockPopover";
@@ -17,21 +25,32 @@ import { VirtualPageBlockPopover } from "./VirtualPageBlockPopover";
 interface MonthEventChipProps {
   event: MonthCellEvent;
   folderColor: string | undefined;
+  /** Dimmed while it is carried to another day. */
+  isBeingDragged: boolean;
   onDoubleClick: (pageId: string) => void;
+  /** Past the drag threshold, with where the press began, so the grid knows the day grabbed. */
+  onDragStart: (args: {
+    eventKey: string;
+    grabX: number;
+    grabY: number;
+    page: PageSummary;
+  }) => void;
   /** Its first day is drawn in an earlier row, whose bar carries the checkbox. */
   startShownAbove: boolean;
   width?: string | undefined;
 }
 
 /**
- * One event inside a month cell. Gesture-light next to `PageBlock`/`AllDayBar`: a month cell is too
- * coarse for drag or resize, so the chip only carries click to popover and double-click to open.
- * The popover pair and recurring/synced routing are the week grid's code path.
+ * One event inside a month cell: click for its popover, double-click to open it, and a drag to
+ * move it to another day. No resize, since a month cell has no hours to stretch over. The popover
+ * pair and recurring/synced routing are the week grid's code path.
  */
 export function MonthEventChip({
   event,
   folderColor,
+  isBeingDragged,
   onDoubleClick,
+  onDragStart,
   startShownAbove,
   width,
 }: MonthEventChipProps) {
@@ -41,10 +60,29 @@ export function MonthEventChip({
   const {
     handleClick,
     handlePopoverOpenChange,
+    markDragging,
     popoverOpen,
     setPopoverOpen,
     suppressPendingClick,
   } = useCalendarBlockPopover({ onDoubleClick: () => onDoubleClick(page.id) });
+
+  // The hook already no-ops; this stops the cursor advertising a move that can't happen.
+  const locked = page.scheduleLocked;
+
+  function handlePointerDown(e: React.PointerEvent) {
+    if (!e.isPrimary || e.button !== 0 || locked) return;
+    e.preventDefault();
+    const grabX = e.clientX;
+    const grabY = e.clientY;
+    beginDragThreshold(grabX, grabY, {
+      onCrossed: () => {
+        suppressPendingClick();
+        setPopoverOpen(false);
+        markDragging();
+        onDragStart({ eventKey: event.key, grabX, grabY, page });
+      },
+    });
+  }
 
   function handleCheckboxClick(e: React.MouseEvent) {
     e.stopPropagation();
@@ -52,10 +90,18 @@ export function MonthEventChip({
     toggleStatus();
   }
 
+  function handleDelete() {
+    setPopoverOpen(false);
+    deleteBlock();
+  }
+
   const done = isDone(page);
   // Only a timed chip that starts on this very day shows a time — a
   // continuation cell's start time belongs to an earlier day.
-  const timeLabel = !isAllDay && !continuesBefore ? formatTime12h(startDate) : null;
+  const timeLabel =
+    !isAllDay && !continuesBefore
+      ? formatClockTime(startDate.getHours(), startDate.getMinutes())
+      : null;
   const label = timeLabel ? `${page.title || "Untitled"} ${timeLabel}` : page.title || "Untitled";
 
   return (
@@ -66,28 +112,33 @@ export function MonthEventChip({
           className={cn(
             "relative flex w-full cursor-default! items-center gap-1",
             CHIP_BASE_CLASSES,
-            done && "opacity-50",
+            done && DONE_BLOCK_CLASS,
+            isBeingDragged && "opacity-40",
             // Square ends say the event carries on into the previous or next week row.
-            continuesBefore && "rounded-tl-none rounded-bl-none border-l-0",
+            continuesBefore && CONTINUES_BEFORE_CLASS,
             continuesAfter && "rounded-tr-none rounded-br-none"
           )}
           onClick={handleClick}
           onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={handlePointerDown}
           style={{ ...chipFolderStyle(folderColor), width }}
         >
-          {!showsCheckbox ? (
-            <Repeat2 aria-label="Recurring" className="h-3 w-3 shrink-0 text-muted-foreground" />
-          ) : startShownAbove ? null : (
+          {showsCheckbox && !startShownAbove && (
             <TaskCheckbox
               as="span"
               borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
               checked={done}
-              className="cursor-pointer!"
               onChange={handleCheckboxClick}
               size="xs"
             />
           )}
           <span className="min-w-0 truncate text-left">{page.title || "Untitled"}</span>
+          {!showsCheckbox && (
+            <Repeat2
+              aria-label="Recurring"
+              className={cn("h-3 w-3 shrink-0", BLOCK_TIME_TEXT_CLASS)}
+            />
+          )}
           <SyncSourceIcon className="ml-auto h-3 w-3 shrink-0" syncState={page.syncState} />
         </button>
       </PopoverTrigger>
@@ -102,23 +153,18 @@ export function MonthEventChip({
         {isVirtual ? (
           <VirtualPageBlockPopover
             onClose={() => setPopoverOpen(false)}
-            onDelete={() => {
-              setPopoverOpen(false);
-              deleteBlock();
-            }}
+            onDelete={handleDelete}
             page={page as VirtualOccurrence}
           />
         ) : (
           <PageBlockPopover
             onClose={() => setPopoverOpen(false)}
-            onDelete={() => {
-              setPopoverOpen(false);
-              deleteBlock();
-            }}
+            onDelete={handleDelete}
             onRemoveDate={() => setPopoverOpen(false)}
             page={page}
           />
         )}
+        {popoverOpen && <BlockDeleteShortcut onDelete={handleDelete} />}
       </BlockPopoverContent>
     </Popover>
   );

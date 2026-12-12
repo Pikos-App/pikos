@@ -12,6 +12,7 @@ import { Keyboard } from "@/shared/keyboard/registry";
 export interface LinkTarget {
   id: string;
   title: string;
+  detail: string;
 }
 
 export type FindLinkTargets = (query: string) => Promise<LinkTarget[]>;
@@ -96,7 +97,10 @@ export const PageLinkList = forwardRef<PageLinkListRef, PageLinkListProps>(
             role="option"
             tabIndex={-1}
           >
-            <span className="slash-menu-item-title">{item.title || "Untitled"}</span>
+            <span className="slash-menu-item-text">
+              <span className="slash-menu-item-title">{item.title || "Untitled"}</span>
+              {item.detail && <span className="slash-menu-item-description">{item.detail}</span>}
+            </span>
           </button>
         ))}
       </div>

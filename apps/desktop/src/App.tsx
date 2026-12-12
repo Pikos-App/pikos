@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef } from "react";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { RecurringGapDialog } from "@/features/calendar/components/RecurringGapDialog";
+import { type PageMenuId, runPageMenuCommand } from "@/features/editor";
 import { ThreePanelLayout } from "@/features/layout";
 import { QuickAddDialog, UNDO_TOAST_DURATION_MS } from "@/features/pages";
 import { SearchPalette } from "@/features/search";
@@ -31,6 +32,7 @@ import { InterfaceSettingsProvider } from "@/shared/context/InterfaceSettingsCon
 import { PagesProvider, usePages } from "@/shared/context/PagesContext";
 import { RecurringGapDialogProvider } from "@/shared/context/RecurringGapDialogContext";
 import { SelectionProvider } from "@/shared/context/SelectionContext";
+import { SeriesMoveProvider } from "@/shared/context/SeriesMoveContext";
 import { ThemeProvider } from "@/shared/context/ThemeContext";
 import { UIProvider, useUI } from "@/shared/context/UIContext";
 import { UndoDeleteProvider, useUndoDelete } from "@/shared/context/UndoDeleteContext";
@@ -43,6 +45,7 @@ import { useExternalChangeReload } from "@/shared/hooks/useExternalChangeReload"
 import { useSyncAppliedReload } from "@/shared/hooks/useSyncAppliedReload";
 import { Keyboard } from "@/shared/keyboard/registry";
 import { useKeyboardListener, useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
+import { isScreenMenuId, runScreenMenu, type ScreenMenuId } from "@/shared/menu/screenMenu";
 import { getPlatform } from "@/shared/platform";
 
 function useTrackPageOpened() {
@@ -65,7 +68,6 @@ type MenuEventId =
   | "new_page"
   | "close_page"
   | "settings"
-  | "toggle_sidebar"
   | "toggle_calendar"
   | "check_updates"
   | "keyboard_shortcuts"
@@ -73,7 +75,27 @@ type MenuEventId =
   | "go_forward"
   | "calendar_density_up"
   | "calendar_density_down"
-  | "calendar_density_reset";
+  | "calendar_density_reset"
+  | "import"
+  | keyof typeof COMMAND_MENU_ITEMS
+  | ScreenMenuId
+  | PageMenuId;
+
+/** Menu items that stand for a command a screen binds to a key, by that command's label. */
+export const COMMAND_MENU_ITEMS = {
+  delete_page: "Delete page",
+  export_page: "Export page as Markdown",
+  go_to_today: "Jump to today",
+  run_command: "Run a command",
+  search: "Search pages",
+  text_actual_size: "Reset text size",
+  text_bigger: "Increase text size",
+  text_smaller: "Decrease text size",
+};
+
+function isCommandMenuItem(id: MenuEventId): id is keyof typeof COMMAND_MENU_ITEMS {
+  return id in COMMAND_MENU_ITEMS;
+}
 
 declare global {
   interface Window {
@@ -81,10 +103,10 @@ declare global {
   }
 }
 
-function useMenuEvents() {
+export function useMenuEvents() {
   const ui = useUI();
   const updater = useUpdate();
-  const { setRightPanel, setSidebarCollapsed } = ui;
+  const { setRightPanel } = ui;
   const stateRef = useRef({ rightPanel: ui.rightPanel });
   const updaterRef = useRef(updater);
   const calendar = useCalendarSettings();
@@ -108,9 +130,6 @@ function useMenuEvents() {
         case "settings":
           ui.setSettingsOpen(true);
           break;
-        case "toggle_sidebar":
-          setSidebarCollapsed((prev: boolean) => !prev);
-          break;
         case "toggle_calendar": {
           const current = stateRef.current.rightPanel;
           setRightPanel(current === "calendar" ? "editor" : "calendar");
@@ -121,6 +140,10 @@ function useMenuEvents() {
           break;
         case "keyboard_shortcuts":
           ui.setSettingsSection("shortcuts");
+          ui.setSettingsOpen(true);
+          break;
+        case "import":
+          ui.setSettingsSection("data");
           ui.setSettingsOpen(true);
           break;
         case "go_back":
@@ -138,14 +161,20 @@ function useMenuEvents() {
         case "calendar_density_reset":
           calendarRef.current.setDensity(DEFAULT_CALENDAR_DENSITY);
           break;
+        default:
+          if (isCommandMenuItem(id)) Keyboard.runCommand(COMMAND_MENU_ITEMS[id]);
+          else if (isScreenMenuId(id)) runScreenMenu(id);
+          else runPageMenuCommand(id);
       }
     };
     return () => {
       delete window.__onMenuEvent;
     };
-  }, [setSidebarCollapsed, setRightPanel]);
+  }, [setRightPanel]);
 }
 
+/** The mouse's back and forward buttons, by the number the web view gives them. On the Mac the
+ *  native layer catches them first (src-tauri/src/side_buttons.rs), so this serves the others. */
 const HISTORY_BUTTONS: Partial<Record<number, -1 | 1>> = { 3: -1, 4: 1 };
 
 function useMouseHistoryButtons() {
@@ -170,7 +199,7 @@ function useMouseHistoryButtons() {
   }, []);
 }
 
-function useGlobalShortcuts() {
+export function useGlobalShortcuts() {
   const {
     rightPanel,
     setActivePage,
@@ -454,20 +483,22 @@ export default function App() {
                             <InterfaceSettingsProvider>
                               <UndoDeleteProvider>
                                 <RecurringGapDialogProvider>
-                                  <TooltipProvider delayDuration={400}>
-                                    <WorkspaceGate />
-                                    <ErrorBoundary
-                                      fallback={({ error, reset }) => (
-                                        <PaneErrorFallback
-                                          error={error}
-                                          label="Recurring page dialog"
-                                          onReset={reset}
-                                        />
-                                      )}
-                                    >
-                                      <RecurringGapDialog />
-                                    </ErrorBoundary>
-                                  </TooltipProvider>
+                                  <SeriesMoveProvider>
+                                    <TooltipProvider delayDuration={400}>
+                                      <WorkspaceGate />
+                                      <ErrorBoundary
+                                        fallback={({ error, reset }) => (
+                                          <PaneErrorFallback
+                                            error={error}
+                                            label="Recurring page dialog"
+                                            onReset={reset}
+                                          />
+                                        )}
+                                      >
+                                        <RecurringGapDialog />
+                                      </ErrorBoundary>
+                                    </TooltipProvider>
+                                  </SeriesMoveProvider>
                                 </RecurringGapDialogProvider>
                               </UndoDeleteProvider>
                             </InterfaceSettingsProvider>

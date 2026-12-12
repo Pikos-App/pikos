@@ -4,10 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useRecurringGapDialog } from "@/shared/context/RecurringGapDialogContext";
 
-/**
- * YYYY-MM-DD to e.g. "Tue May 5", with no comma so a comma-separated list reads cleanly. Built at
- * noon local time to dodge parseISO reading a bare date as UTC.
- */
+/** "Tue May 5" form of a YYYY-MM-DD, built at noon local so parseISO cannot read a bare date as UTC. */
 function formatDateLabel(yyyymmdd: string): string {
   const [y, m, d] = yyyymmdd.split("-").map(Number);
   if (!y || !m || !d) return yyyymmdd;
@@ -41,8 +38,8 @@ function ChoiceCard({ helper, onClick, title }: ChoiceCardProps) {
       type="button"
     >
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="type-body-sm font-medium text-foreground">{title}</span>
-        <span className="type-ui-xs text-muted-foreground">{helper}</span>
+        <span className="type-body-sm font-medium! text-foreground">{title}</span>
+        <span className="type-ui-sm text-muted-foreground">{helper}</span>
       </span>
       <ChevronRight
         aria-hidden
@@ -52,26 +49,24 @@ function ChoiceCard({ helper, onClick, title }: ChoiceCardProps) {
   );
 }
 
-/**
- * Scope prompt for a recurring gesture that lands on a backlog. Mounted once at the app level;
- * subscribes to RecurringGapDialogContext.pending. Each card commits on one click; Escape or an
- * outside click dismisses.
- */
+/** Scope prompt for a recurring gesture that lands on a backlog. Escape or an outside click dismisses. */
 export function RecurringGapDialog() {
   const { cancel, confirm, pending } = useRecurringGapDialog();
   const open = pending !== null;
   const others = pending?.missedDates.length ?? 0;
-  const total = others + 1;
   const isDelete = pending?.kind === "delete";
-  // The title names the page, because "Delete occurrence" over "Deletes 3 days" asked you to remove
-  // several days of something unidentified. The body counts days, so the title doesn't call them
-  // occurrences.
-  const name = pending ? `\u201C${pending.pageTitle}\u201D` : "";
+  // The title names the page and the day the gesture acts on (a native series' head, not the day
+  // clicked); the body lists every day the bulk option acts on, so the count is checkable.
+  const name = pending ? `“${pending.pageTitle}”` : "";
+  const day = pending ? formatDateLabel(pending.occurrenceDate) : "";
+  const allDates = pending ? [pending.occurrenceDate, ...pending.missedDates].sort() : [];
   const title = isDelete
     ? pending?.syncedActive
-      ? `Remove a day of ${name} from Pikos?`
-      : `Delete a day of ${name}?`
-    : `Mark ${name} done?`;
+      ? `Remove ${name} on ${day} from Pikos?`
+      : `Delete ${name} on ${day}?`
+    : `Mark ${name} done for ${day}?`;
+  const othersStay =
+    others === 1 ? "The other day stays open." : `The other ${others} days stay open.`;
 
   return (
     <Dialog
@@ -84,23 +79,23 @@ export function RecurringGapDialog() {
         <DialogTitle>{title}</DialogTitle>
         {pending ? (
           <DialogDescription className="type-ui-sm text-muted-foreground">
-            {others} other {others === 1 ? "day is" : "days are"} still open:{" "}
-            <MissedDaysSummary dates={pending.missedDates} />.
+            {allDates.length} days before today are still open:{" "}
+            <MissedDaysSummary dates={allDates} />.
           </DialogDescription>
         ) : null}
 
         <div className="flex flex-col gap-1.5 pt-1">
           <ChoiceCard
-            helper={
-              others === 1
-                ? "The other one stays where it is."
-                : `The other ${others} stay where they are.`
-            }
+            helper={isDelete ? `Deletes ${day}. ${othersStay}` : `Marks ${day} done. ${othersStay}`}
             onClick={() => confirm("one")}
             title="Just this one"
           />
           <ChoiceCard
-            helper={isDelete ? `Deletes ${total} days.` : `Marks ${total} days done.`}
+            helper={
+              isDelete
+                ? `Deletes all ${allDates.length} days.`
+                : `Marks all ${allDates.length} days done.`
+            }
             onClick={() => confirm("all")}
             title="This and everything before today"
           />
@@ -108,14 +103,14 @@ export function RecurringGapDialog() {
 
         <div className="flex items-center justify-between gap-3">
           {isDelete && pending?.syncedActive ? (
-            <p className="type-ui-xs text-subtle">
+            <p className="type-ui-sm text-subtle">
               Removes the local copy. Your calendar isn't touched.
             </p>
           ) : (
             <span />
           )}
           <button
-            className="type-ui-xs rounded px-2 py-1 text-muted-foreground hover:text-foreground"
+            className="type-ui-sm rounded px-2 py-1 text-muted-foreground hover:text-foreground"
             onClick={cancel}
             type="button"
           >

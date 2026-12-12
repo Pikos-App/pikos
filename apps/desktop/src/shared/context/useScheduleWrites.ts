@@ -1,9 +1,9 @@
 // The one-off schedule block on a page. Writes run on the page's mutation queue, because a drop
 // and a debounced field write for the same page must not interleave.
 //
-// The same gesture also moves a RECURRING series' anchor, so scheduleOnce resolves the move
-// through the rule first (core: resolveAnchorMove), patches page and rule together, then adopts
-// the head the backend recompute derives: the local snap cannot see set-excluded dates.
+// An edit of a RECURRING head's date also moves the series' anchor, so scheduleOnce resolves the
+// move through the rule first (core: resolveAnchorMove), patches page and rule together, then
+// adopts the head the backend recompute derives: the local snap cannot see set-excluded dates.
 
 import type { PageRecurrenceRule, PageSummary, StorageAdapter } from "@pikos/core";
 import {
@@ -41,7 +41,7 @@ export function useScheduleWrites({
   async function scheduleOnce(pageId: string, start: string, end?: string): Promise<void> {
     const snapshot = pagesRef.current.find((p) => p.id === pageId);
     // Recurring head: capture the rule snapshot so the rule's anchor shifts in lockstep with the
-    // head's denorm. Otherwise dragging the head from Mon to Wed leaves rule.scheduledStart at
+    // head's denorm. Otherwise moving the head from Mon to Wed leaves rule.scheduledStart at
     // Mon, and the calendar keeps emitting Mon-based virtuals.
     const ruleSnapshot = recurrenceRulesRef.current.find((r) => r.pageId === pageId);
     // Where the drop lands once the rule has had its say (weekly BYDAY realigned, an off-pattern date

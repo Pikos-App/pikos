@@ -1,6 +1,6 @@
 import type { PageSchedule, PageSummary } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { act, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useRecurringGapDialog } from "@/shared/context/RecurringGapDialogContext";
@@ -16,6 +16,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(NOW));
 });
 afterEach(() => {
+  cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -275,6 +276,56 @@ describe("completing through the dialog", () => {
         "2099-01-09",
       ])
     );
+  });
+});
+
+describe("announcing the next date", () => {
+  // qa: A11Y-07:3
+  it("a tick with no backlog says the date the page comes back on", async () => {
+    vi.setSystemTime(new Date("2099-01-01T12:00:00"));
+    const { hook, pageId } = await setup();
+
+    await act(async () => {
+      hook.result.current.dialog.requestComplete(head(hook, pageId));
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByText("Done. Next: Tue, Jan 6")).toHaveAttribute(
+      "aria-live",
+      "polite"
+    );
+  });
+
+  // qa: A11Y-07:3
+  it("just this one says the next open day", async () => {
+    const { hook, pageId } = await setup();
+    act(() => {
+      hook.result.current.dialog.requestComplete(head(hook, pageId));
+    });
+    await waitFor(() => expect(hook.result.current.dialog.pending).not.toBeNull());
+
+    await act(async () => {
+      hook.result.current.dialog.confirm("one");
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByText("Done. Next: Tue, Jan 6")).toBeInTheDocument();
+  });
+
+  // qa: A11Y-07:3
+  it("everything before today says the day the sweep lands on", async () => {
+    const { hook, pageId } = await setup();
+    act(() => {
+      hook.result.current.dialog.requestComplete(head(hook, pageId));
+    });
+    await waitFor(() => expect(hook.result.current.dialog.pending).not.toBeNull());
+
+    await act(async () => {
+      hook.result.current.dialog.confirm("all");
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByText("Done. Next: Sat, Jan 10")).toBeInTheDocument();
   });
 });
 

@@ -38,14 +38,18 @@ export function useReloadOnEvent({
       viewCache?.doorbell();
       if (suppressed?.()) return;
       log.info(logMessage);
-      void reloadRef.current();
+      const started = performance.now();
+      void reloadRef.current().then(() => {
+        log.info(`reloaded in ${Math.round(performance.now() - started)} ms`);
+      });
     })
       .then((un) => {
         if (cancelled) un();
         else unlisten = un;
       })
-      .catch(() => {
-        /* listener failed to attach; non-fatal */
+      .catch((e: unknown) => {
+        // Changes from outside then show only after the next reload.
+        log.warn(`listening for ${event} failed`, e);
       });
 
     return () => {

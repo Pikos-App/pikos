@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import {
   test as appTest,
+  centreInView,
   expect,
   gutterLabel,
   hourLineY,
@@ -26,16 +27,16 @@ appTest("a date-only page sits in the all-day strip", { tag: ["@SCHED-01"] }, as
     await app.getByRole("button", { name: "Calendar view" }).click();
     const calendar = app.getByRole("region", { name: "Week calendar" });
 
-    // A timed block's name carries its time; an all-day chip's is the title alone.
-    const chip = calendar.getByRole("button", { exact: true, name: "Pay rent" });
-    await expect(chip).toBeVisible();
-
     const today = await app.evaluate(() => {
       const now = new Date();
       const part = (options: Intl.DateTimeFormatOptions) =>
         now.toLocaleDateString("en-US", options);
       return `${part({ weekday: "long" })} ${part({ month: "long" })} ${part({ day: "numeric" })}`;
     });
+    const chip = calendar.getByRole("button", { exact: true, name: `Pay rent, all day, ${today}` });
+    await expect(chip).toBeVisible();
+    await expect(calendar.getByRole("group", { exact: true, name: today })).toBeVisible();
+
     const strip = await calendar.getByLabel(`All-day events, ${today}`).boundingBox();
     const placed = await chip.boundingBox();
     if (!strip || !placed) throw new Error("today's all-day cell or the chip has no box");
@@ -56,7 +57,8 @@ appTest(
     await quickAdd(app, "workshop today 3pm to 5pm");
     await openCalendarMode(app);
     const calendar = app.getByRole("region", { name: "Week calendar" });
-    await gutterLabel(app, 17).scrollIntoViewIfNeeded();
+    // Centred between the first and last lines the checks read, 2 PM and 5 PM.
+    await centreInView(gutterLabel(app, 16));
     const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(4);
 
     await appTest.step("SCHED-02 a start-only page's block starts at its time", async () => {
@@ -127,7 +129,7 @@ appTest(
       if ((await column.count()) === 0) {
         await app.getByRole("button", { exact: true, name: "Next week" }).click();
       }
-      await gutterLabel(app, 15).scrollIntoViewIfNeeded();
+      await centreInView(gutterLabel(app, 15));
       const block = calendar.getByRole("button", { name: /^dentist, 3/ });
       await expect(block).toHaveCount(1);
       const blockBox = await block.boundingBox();

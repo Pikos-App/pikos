@@ -21,8 +21,10 @@ import type {
   PageUpdate,
   RecurrenceRuleUpdate,
 } from "@pikos/core";
+import { dateKey, storageErrorUserMessage, toStorageError } from "@pikos/core";
 import { createContext, type ReactNode, useContext } from "react";
 
+import { postNotice } from "@/shared/events/noticeBus";
 import { recordOpen } from "@/shared/lib/recentOpens";
 import { createLogger } from "@/shared/logger";
 
@@ -74,6 +76,9 @@ export interface PagesContextValue {
   setPagesStatus: (ids: string[], status: PageStatus, completedAt: string | null) => Promise<void>;
   reorderFolders: (orderedIds: string[]) => Promise<void>;
   scheduleOnce: (pageId: string, start: string, end?: string) => Promise<void>;
+  /** A repeating page moves only the head's date, and the series goes on from its next one; a
+   *  plain page goes to scheduleOnce. A person's move asks first, through useSeriesMove. */
+  moveToDate: (pageId: string, start: string, end?: string) => Promise<void>;
   clearSchedule: (pageId: string) => Promise<void>;
   createRecurrence: (data: NewRecurrenceRule) => Promise<PageRecurrenceRule>;
   updateRecurrence: (ruleId: string, updates: RecurrenceRuleUpdate) => Promise<PageRecurrenceRule>;
@@ -111,8 +116,14 @@ export interface PagesContextValue {
     scheduledStart: string;
     scheduledEnd?: string;
   }) => Promise<CompleteRecurringResult | null>;
-  completeRecurringToToday: (pageId: string, opts?: GapRunOptions) => Promise<void>;
+  completeRecurringToToday: (
+    pageId: string,
+    opts?: GapRunOptions
+  ) => Promise<PageSummary | undefined>;
   skipOccurrences: (pageId: string, dates: string[]) => Promise<() => void>;
+  /** This and following: the series ends before `originalDate`, and a copy of its page repeats
+   *  from the moved date. A failure is posted as a notice. */
+  splitSeries: (ruleId: string, originalDate: string, start: string, end?: string) => Promise<void>;
   /**
    * Uncomplete a recurring done clone (native or synced) rather than flip its status, which a
    * recompute would revert. Returns true when handled; the caller must not fall through.
@@ -166,11 +177,14 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   function recordPageOpened(id: string): void {
     const at = recordOpen(id);
     // A lost open time costs a recent-pages entry, never data, so it isn't worth a notice.
-    enqueue(id, () => adapter.updatePage(id, { lastOpenedAt: at })).catch(() => undefined);
+    enqueue(id, () => adapter.updatePage(id, { lastOpenedAt: at })).catch((e: unknown) => {
+      log.warn(`recording page ${id} opened failed`, e);
+    });
   }
 
   const recurring = useRecurringWrites({
     adapter,
+    adoptCreated: (page) => viewCache.adoptCreated(page),
     enqueue,
     pagesRef,
     recurrenceRulesRef,
@@ -255,8 +269,52 @@ export function PagesProvider({ children }: { children: ReactNode }) {
         })
       );
     } catch (err) {
-      // A neighbour that moved since the list loaded; the refresh after every write redraws it.
-      log.warn("move refused", err);
+      const error = toStorageError(err);
+      // A neighbour that moved or went since the list loaded: the refresh after every write
+      // redraws the list as it is, which says enough. Anything else, the move didn't happen.
+      const isStaleList = error.kind === "Conflict" || error.kind === "NotFound";
+      log.warn(isStaleList ? "move refused" : "move failed", error);
+      if (!isStaleList) postNotice(storageErrorUserMessage(error, "moving pages"));
+    }
+  }
+
+  async function moveToDate(pageId: string, start: string, end?: string): Promise<void> {
+    const rule = recurrenceRulesRef.current.find((r) => r.pageId === pageId);
+    const headStart = pagesRef.current.find((p) => p.id === pageId)?.scheduledStart;
+    if (!rule || !headStart) return scheduleOnce(pageId, start, end);
+
+    try {
+      await enqueue(pageId, async () => {
+        await recurring.rescheduleVirtualOccurrence(rule.id, dateKey(headStart), start, end);
+        await recurring.patchRecomputedHead(pageId);
+      });
+    } catch (err) {
+      const error = toStorageError(err);
+      log.error(`moving one date of page ${pageId} failed`, error);
+      postNotice(storageErrorUserMessage(error, "moving this date"));
+    }
+  }
+
+  async function splitSeries(
+    ruleId: string,
+    originalDate: string,
+    start: string,
+    end?: string
+  ): Promise<void> {
+    const pageId = recurrenceRulesRef.current.find((r) => r.id === ruleId)?.pageId;
+
+    if (!pageId) {
+      log.error(`splitting the series of rule ${ruleId} failed: the rule isn't loaded`);
+      postNotice("Couldn't move this and the following dates, since the series isn't loaded.");
+      return;
+    }
+
+    try {
+      await enqueue(pageId, () => recurring.splitSeries(ruleId, originalDate, start, end));
+    } catch (err) {
+      const error = toStorageError(err);
+      log.error(`splitting the series of rule ${ruleId} at ${originalDate} failed`, error);
+      postNotice(storageErrorUserMessage(error, "moving this and the following dates"));
     }
   }
 
@@ -303,6 +361,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     maybeUncompleteRecurringClone,
     mergePages,
     movePages,
+    moveToDate,
     overridesVersion,
     pageErrors,
     patchFolderColor,
@@ -320,6 +379,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     skipOccurrences,
     softDeleteFolder,
     softDeletePage,
+    splitSeries,
     tags,
     uncompleteRecurringHead,
     uncompleteRecurringOrFlip,

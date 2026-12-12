@@ -108,9 +108,9 @@ describe("MetadataHeader — locked title", () => {
   });
 });
 
-// The other half of the lock, which nothing else asserts: a synced page is first-class apart from
-// its title and schedule, so the byline keeps every control the calendar doesn't own. Widening the
-// lock to the whole header is the easy regression, and the read-only tests above would still pass.
+// The other half of the lock: a synced page is first-class apart from its title and schedule, so the
+// byline keeps every control the calendar does not own. Widening the lock to the whole header is the
+// easy regression, and the read-only tests above would keep passing while the page goes inert.
 describe("MetadataHeader — a locked mirror keeps what the calendar doesn't own", () => {
   const mirror = () => makePage({ scheduleLocked: true, syncState: "active", tags: ["work"] });
 
@@ -126,13 +126,13 @@ describe("MetadataHeader — a locked mirror keeps what the calendar doesn't own
 
   it("offers the status toggle", async () => {
     await renderHeader(mirror());
-    expect(screen.getByRole("button", { name: "Mark done" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Complete" })).toBeEnabled();
   });
 });
 
-// The notice splits on whether the detach can be undone, not on its cause, since that is what the
-// reader can act on. Both arms name a calendar: the folder carries the same name, and "Removed from
-// Work" alone reads as contradicting the folder chip beside it.
+// The notice splits on whether the detach can be undone, not on its cause: that is the only part the
+// reader can act on. Both arms name the thing as a calendar, since the folder carries the same name and
+// a notice saying only "Removed from Work" reads as contradicting the folder chip beside it.
 describe("MetadataHeader — pages linking here", () => {
   const linker = (id: string) => makePage({ id, title: `Linker ${id}` });
 
@@ -155,7 +155,9 @@ describe("MetadataHeader — pages linking here", () => {
 
     const tags = screen.getByRole("button", { name: /^Tags:/ });
     expect(screen.queryByRole("button", { name: /^Linked from/ })).not.toBeInTheDocument();
-    expect(tags.closest(".flex-wrap")?.lastElementChild).toContainElement(tags);
+    expect(
+      screen.getByRole("group", { name: "Page properties" }).lastElementChild
+    ).toContainElement(tags);
   });
 });
 
@@ -289,6 +291,8 @@ describe("MetadataHeader — calendar description-changed notice", () => {
     expect(append).not.toHaveBeenCalled();
   });
 
+  // No replace action, deliberately: the notice only fires because the user
+  // edited the body, so replacing destroys what raised it.
   it("offers no action that overwrites the body", async () => {
     await renderHeader(
       makePage({
@@ -350,7 +354,7 @@ describe("MetadataHeader — why a locked field can't be edited", () => {
     );
   });
 
-  // The lock is the one tooltip trigger; resting on a locked field must not pop a second one.
+  // The lock is the one trigger: a tooltip on a locked field would park over whatever sits below it.
   it("leaves the locked title and schedule themselves silent", async () => {
     await renderHeader(makePage({ scheduleLocked: true, syncState: "active" }));
 
@@ -371,8 +375,8 @@ describe("MetadataHeader — why a locked field can't be edited", () => {
   });
 });
 
-// The caret is placed once, when the field swaps from its div to its textarea; re-placing it on
-// every value change threw each keystroke's caret back to the end.
+// The caret is placed once, when the field swaps from its div to its textarea; re-placing it on every
+// value change threw it to the end on each keystroke.
 describe("MetadataHeader — the caret stays where you put it", () => {
   async function focusField(name: string) {
     await renderHeader(makePage({ scheduleLocked: false, subtitle: "Weekly", syncState: null }));
@@ -408,9 +412,46 @@ describe("MetadataHeader — the caret stays where you put it", () => {
   });
 });
 
-// The 800ms auto-save debounce must flush on blur. The only flush listened on `window`'s blur,
-// which fires when the whole app loses focus, not when focus moves between elements inside it, so
-// moving from title to body left the rename unwritten for anything reading storage in that window.
+describe.each([
+  { field: "title", label: "Page title" },
+  { field: "subtitle", label: "Page description" },
+] as const)("MetadataHeader — a $field synced in while its field is open", ({ field, label }) => {
+  const page = makePage({ scheduleLocked: false, subtitle: "Weekly", syncState: null });
+
+  async function openField() {
+    const { rerender } = await renderHeader(page);
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    return (synced: string) =>
+      rerender(
+        <Harness onApi={vi.fn()} onAppendToBody={vi.fn()} page={{ ...page, [field]: synced }} />
+      );
+  }
+
+  it("shows the synced value in the open field", async () => {
+    const syncIn = await openField();
+
+    syncIn("changed on the phone");
+
+    expect(screen.getByRole("textbox", { name: label })).toHaveValue("changed on the phone");
+  });
+
+  it("keeps what is typed when the store has not caught up with it", async () => {
+    vi.spyOn(MockStorageAdapter.prototype, "updatePage").mockImplementation((id, patch) =>
+      Promise.resolve(makePage({ id, ...patch }))
+    );
+    const syncIn = await openField();
+    fireEvent.change(screen.getByRole("textbox", { name: label }), {
+      target: { value: "typed on the Mac" },
+    });
+
+    syncIn("changed on the phone");
+
+    expect(screen.getByRole("textbox", { name: label })).toHaveValue("typed on the Mac");
+  });
+});
+
+// The 800ms auto-save debounce flushes when focus moves between elements inside the app, not only on
+// window blur.
 describe("MetadataHeader — leaving a field commits it", () => {
   async function editField(label: string, value: string) {
     // The harness renders a page object without seeding it into the adapter, so
@@ -471,5 +512,43 @@ describe("MetadataHeader — leaving a field commits it", () => {
       "p1",
       expect.objectContaining({ title: "zenith proposal" })
     );
+  });
+});
+
+describe("MetadataHeader — properties as chips", () => {
+  it("shows a set property's value on its chip", async () => {
+    await renderHeader(makePage({ priority: 1, tags: ["work", "home"] }));
+
+    expect(screen.getByRole("button", { name: /^Scheduled:/ })).toHaveTextContent(/\S/);
+    expect(screen.getByRole("button", { name: "Priority: Urgent" })).toHaveTextContent("Urgent");
+    expect(screen.getByRole("button", { name: "Folder: Inbox" })).toHaveTextContent("Inbox");
+    expect(screen.getAllByTestId("tag-chip").map((chip) => chip.textContent)).toEqual([
+      "#work",
+      "#home",
+    ]);
+  });
+
+  it("gives a coloured folder its swatch", async () => {
+    const { pagesApi, rerender } = await renderHeader(makePage({}));
+    let folderId = "";
+    await act(async () => {
+      folderId = (await pagesApi().createFolder({ color: "#3b82f6", name: "Work" })).id;
+    });
+    rerender(
+      <Harness onApi={vi.fn()} onAppendToBody={vi.fn(() => true)} page={makePage({ folderId })} />
+    );
+
+    const folder = await screen.findByRole("button", { name: "Folder: Work" });
+    expect(folder.querySelector("[data-testid='folder-chip-swatch']")).toBeInTheDocument();
+  });
+
+  it("shows only the icon of a property that isn't set, keeping its name", async () => {
+    await renderHeader(makePage({ scheduledEnd: null, scheduledStart: null }));
+
+    for (const name of ["Set schedule", "Priority: No priority", "Tags: none", "Set recurrence"]) {
+      const chip = screen.getByRole("button", { name });
+      expect(chip).toHaveTextContent(/^$/);
+      expect(chip.querySelector("svg")).toBeInTheDocument();
+    }
   });
 });

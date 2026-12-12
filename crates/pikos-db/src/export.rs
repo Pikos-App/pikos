@@ -1,21 +1,24 @@
 //! Getting a workspace's contents out of Pikos.
 //!
-//! The exports are not a desktop feature: they answer "what happens to my writing if I
-//! stop using this", so a phone must be able to produce them. Anything that touches a
-//! filesystem stays with the caller, so each export returns content. CSV and `.ics` are one
-//! string each; Markdown is a plan the caller writes (see [`plan_markdown_export`]).
+//! Shared by desktop, CLI and phone, because the exports answer "what happens to my writing if
+//! I stop using this". Where a file goes is the caller's question, so each export returns
+//! content: CSV and `.ics` are one string each, and Markdown is a plan the caller writes (see
+//! [`plan_markdown_export`]). [`write_markdown_export`] is that writing for a caller with the
+//! workspace's images on disk beside it, which every caller is.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use sqlx::Row;
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
+use crate::pool::AtStep;
 
 /// The pages a user-facing export ships.
 ///
-/// An un-actioned mirror is the calendar's copy of an event, not the user's work, so it
-/// stays out unless `include_synced` asks; anything the user completed, edited or detached
-/// exports either way. Shared so the exports can't drift on what counts as the user's own.
+/// An un-actioned mirror is the calendar's copy of an event and none of the user's work, so
+/// it stays out unless `include_synced` asks for it. Shared by every export so they agree on
+/// what counts as the user's own.
 pub async fn fetch_export_pages(
     pool: &sqlx::SqlitePool,
     columns: &str,
@@ -30,11 +33,13 @@ pub async fn fetch_export_pages(
         "SELECT {columns} FROM pages p \
          WHERE p.deleted_at IS NULL{exclude_mirrors} ORDER BY p.sort_order"
     );
-    Ok(sqlx::query(&sql).fetch_all(pool).await?)
+    Ok(sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .fetch_all(pool)
+        .await?)
 }
 
-/// The stored path of an image node's file: `data-asset-path` where the editor set it, else
-/// a `src` that is a path rather than a URL, which is all Markdown import writes.
+/// The stored path of an image node's file: `data-asset-path` where the editor set it, else a
+/// `src` that is a path rather than a URL, which is all Markdown import writes.
 fn stored_image_path(node: &serde_json::Value) -> Option<&str> {
     let attrs = node.get("attrs")?;
     let path = attrs
@@ -61,20 +66,49 @@ pub fn collect_asset_paths(node: &serde_json::Value, paths: &mut Vec<String>) {
     }
 }
 
+/// A page row's column, or an error naming the page and the column. A value that fails to
+/// decode would otherwise go into the person's file as a blank, a page that seems to have no
+/// title or no date.
+pub(crate) fn column<'r, T>(
+    row: &'r sqlx::sqlite::SqliteRow,
+    page_id: &str,
+    name: &str,
+) -> AppResult<T>
+where
+    T: sqlx::Decode<'r, sqlx::Sqlite> + sqlx::Type<sqlx::Sqlite>,
+{
+    row.try_get(name).map_err(|e| {
+        let source = match e {
+            sqlx::Error::ColumnDecode { source, .. } => source,
+            other => Box::new(other),
+        };
+        AppError::Db(sqlx::Error::ColumnDecode {
+            index: format!("{name} of page {page_id}"),
+            source,
+        })
+    })
+}
+
+/// The page id that names every other column's error. It names its own by the row's place in
+/// the export, as there is nothing else to go by.
+pub(crate) fn page_id(row: &sqlx::sqlite::SqliteRow, position: usize) -> AppResult<String> {
+    column(row, &format!("#{} in export order", position + 1), "id")
+}
+
 /// A nullable text column, read as the `None` it actually is.
 ///
-/// `row.try_get::<String, _>(col).ok()` doesn't do this: sqlx decodes a SQLite NULL into
-/// `Ok("")`, so every absent value arrives as `Some("")`.
-fn nullable(row: &sqlx::sqlite::SqliteRow, column: &str) -> Option<String> {
-    row.try_get::<Option<String>, _>(column)
-        .ok()
-        .flatten()
-        .filter(|value| !value.is_empty())
+/// `row.try_get::<String, _>(col).ok()` looks like it does this and does not: sqlx decodes a
+/// NULL into `Ok("")`, so every absent value arrives as `Some("")`, and an unfiled page lands
+/// in `Uncategorized/` or an unscheduled one gets `scheduled_start: ""`.
+fn nullable(row: &sqlx::sqlite::SqliteRow, page_id: &str, name: &str) -> AppResult<Option<String>> {
+    Ok(column::<Option<String>>(row, page_id, name)?.filter(|value| !value.is_empty()))
 }
 
 /// One page, ready to be written once its assets are resolved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkdownPage {
+    /// The page's id, which names it in a log line where its title can't go.
+    pub id: String,
     /// Path relative to the export root, including the `.md` — `"Work/Notes.md"`
     /// for a filed page, `"Notes.md"` for one in the inbox.
     pub path: String,
@@ -89,8 +123,8 @@ pub struct MarkdownPage {
 
 /// Every page a Markdown export writes, in export order.
 ///
-/// A plan, not finished files, because copying an asset out of the workspace belongs to the
-/// platform and can fail (source deleted, disk full, sandbox). A page whose asset didn't
+/// A plan rather than finished files because copying an asset out of the workspace belongs to
+/// the platform and can fail (source deleted, disk full, sandbox). A page whose asset didn't
 /// arrive must keep its original reference, and only the caller knows which happened.
 ///
 /// Call [`render_markdown_page`] with whatever was actually copied.
@@ -103,82 +137,121 @@ pub async fn plan_markdown_export(
     let folder_names: HashMap<String, String> =
         sqlx::query_as::<_, (String, String)>("SELECT id, name FROM folders ORDER BY sort_order")
             .fetch_all(pool)
-            .await?
+            .await
+            .at_step("reading the folders")?
             .into_iter()
             .collect();
 
-    let rows = fetch_export_pages(pool, MARKDOWN_COLUMNS, include_synced).await?;
+    let rows = fetch_export_pages(pool, &markdown_columns(), include_synced)
+        .await
+        .at_step("reading the pages")?;
 
-    let titles: HashMap<String, String> = rows
-        .iter()
-        .map(|row| {
-            let id: String = row.try_get("id").unwrap_or_default();
-            let title: String = row.try_get("title").unwrap_or_default();
-            (id, title)
-        })
-        .collect();
+    let mut titles: HashMap<String, String> = HashMap::new();
+    for (position, row) in rows.iter().enumerate() {
+        let id = page_id(row, position)?;
+        let title: String = column(row, &id, "title")?;
+        titles.insert(id, title);
+    }
 
-    Ok(rows
-        .iter()
-        .map(|row| {
-            // A dangling folder id mustn't fail the export; the page still has to land somewhere findable.
-            let directory = nullable(row, "folder_id").map(|id| {
-                folder_names
-                    .get(&id)
-                    .map(|n| sanitize_filename(n))
-                    .unwrap_or_else(|| "Uncategorized".to_string())
-            });
-            markdown_page(row, directory, &titles)
-        })
-        .collect())
+    let mut claimed = HashSet::new();
+    let mut plan = Vec::with_capacity(rows.len());
+    for (position, row) in rows.iter().enumerate() {
+        let id = page_id(row, position)?;
+        // A folder id with no folder behind it is not an error worth failing an
+        // export over; the page still has to land somewhere a person can find.
+        let directory = nullable(row, &id, "folder_id")?.map(|folder| {
+            folder_names
+                .get(&folder)
+                .map(|n| sanitize_filename(n))
+                .unwrap_or_else(|| "Uncategorized".to_string())
+        });
+        let mut page = markdown_page(row, &id, directory, &titles)?;
+        page.path = unclaimed_path(&page.path, &mut claimed);
+        plan.push(page);
+    }
+    Ok(plan)
+}
+
+/// `path`, or `<stem> 2.md` and up when an earlier page took it, as the one-page export names a
+/// file that is already there.
+///
+/// A repeating page's done copies, untitled pages and imported duplicates share a title, and
+/// without this each was written over the last. `claimed` holds lowercased paths because the
+/// macOS and iOS file systems ignore case, so `Notes.md` and `notes.md` are one file there.
+fn unclaimed_path(path: &str, claimed: &mut HashSet<String>) -> String {
+    let stem = path.strip_suffix(".md").unwrap_or(path);
+    let free = std::iter::once(path.to_string())
+        .chain((2..).map(|n| format!("{stem} {n}.md")))
+        .find(|candidate| !claimed.contains(&candidate.to_lowercase()))
+        .expect("an unbounded range always finds a free name");
+
+    claimed.insert(free.to_lowercase());
+    free
 }
 
 /// One page as a Markdown file of its own, at the root of wherever it is written.
 ///
-/// A page shared alone carries no folder directory. Any page not in the trash exports,
-/// mirrors included: asking for one by name is the explicit action the workspace filter
-/// stands in for.
+/// A folder is the workspace export's directory, so a page shared alone carries none. Any page
+/// not in the trash exports, mirrors included, since asking for one page by name is explicit.
 pub async fn plan_markdown_page(
     pool: &sqlx::SqlitePool,
     page_id: &str,
 ) -> AppResult<Option<MarkdownPage>> {
-    let sql =
-        format!("SELECT {MARKDOWN_COLUMNS} FROM pages p WHERE p.id = ? AND p.deleted_at IS NULL");
-    let Some(row) = sqlx::query(&sql).bind(page_id).fetch_optional(pool).await? else {
+    let columns = markdown_columns();
+    let sql = format!("SELECT {columns} FROM pages p WHERE p.id = ? AND p.deleted_at IS NULL");
+    let Some(row) = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .bind(page_id)
+        .fetch_optional(pool)
+        .await
+        .at_step("reading the page")?
+    else {
         return Ok(None);
     };
 
-    let content: String = row.try_get("content").unwrap_or_default();
+    let content: String = column(&row, page_id, "body")?;
+    // An unparseable body is logged once, by `markdown_page`.
     let titles = match serde_json::from_str::<serde_json::Value>(&content) {
-        Ok(doc) => crate::page_links::target_titles(pool, &doc).await?,
+        Ok(doc) => crate::page_links::target_titles(pool, &doc)
+            .await
+            .at_step("reading the titles of the pages it links to")?,
         Err(_) => HashMap::new(),
     };
 
-    Ok(Some(markdown_page(&row, None, &titles)))
+    Ok(Some(markdown_page(&row, page_id, None, &titles)?))
 }
 
-const MARKDOWN_COLUMNS: &str = "id, folder_id, title, content, status, priority, tags, \
-     scheduled_start, scheduled_end, created_at, updated_at";
+fn markdown_columns() -> String {
+    let body = crate::page_chunks::body_sql("p.id");
+    format!(
+        "id, folder_id, title, {body} AS body, status, priority, tags, \
+         scheduled_start, scheduled_end, created_at, updated_at"
+    )
+}
 
 fn markdown_page(
     row: &sqlx::sqlite::SqliteRow,
+    id: &str,
     directory: Option<String>,
     titles: &HashMap<String, String>,
-) -> MarkdownPage {
-    let title: String = row.try_get("title").unwrap_or_default();
-    let content: String = row.try_get("content").unwrap_or_default();
-    let status: String = row.try_get("status").unwrap_or_default();
-    let priority: i64 = row.try_get("priority").unwrap_or(0);
-    let tags: String = row.try_get("tags").unwrap_or_else(|_| "[]".to_string());
-    let scheduled_start = nullable(row, "scheduled_start");
-    let scheduled_end = nullable(row, "scheduled_end");
-    let created_at: String = row.try_get("created_at").unwrap_or_default();
-    let updated_at: String = row.try_get("updated_at").unwrap_or_default();
+) -> AppResult<MarkdownPage> {
+    let title: String = column(row, id, "title")?;
+    let content: String = column(row, id, "body")?;
+    let status: String = column(row, id, "status")?;
+    let priority: i64 = column(row, id, "priority")?;
+    let tags: String = column(row, id, "tags")?;
+    let scheduled_start = nullable(row, id, "scheduled_start")?;
+    let scheduled_end = nullable(row, id, "scheduled_end")?;
+    let created_at: String = column(row, id, "created_at")?;
+    let updated_at: String = column(row, id, "updated_at")?;
 
     let mut assets = Vec::new();
     if !content.is_empty() && content != "{}" {
-        if let Ok(doc) = serde_json::from_str::<serde_json::Value>(&content) {
-            collect_asset_paths(&doc, &mut assets);
+        match serde_json::from_str::<serde_json::Value>(&content) {
+            Ok(doc) => collect_asset_paths(&doc, &mut assets),
+            Err(e) => log::warn!(
+                "export_markdown_body_unparseable page={id} {}: the page exports with its frontmatter only",
+                AppError::from(e).log_summary()
+            ),
         }
     }
 
@@ -199,7 +272,8 @@ fn markdown_page(
         &updated_at,
     );
 
-    MarkdownPage {
+    Ok(MarkdownPage {
+        id: id.to_string(),
         path: match &directory {
             Some(dir) => format!("{dir}/{filename}.md"),
             None => format!("{filename}.md"),
@@ -207,18 +281,19 @@ fn markdown_page(
         in_folder: directory.is_some(),
         contents: format!("{frontmatter}{}", markdown_body(&content, titles)),
         assets,
-    }
+    })
 }
 
 /// A page's final text, with every asset that was actually copied pointed at its
 /// place in the export.
 ///
-/// `copied` maps a stored asset path to its path relative to the export root. An asset
-/// missing from it keeps its stored reference, better than a link that goes nowhere. Only a
-/// link target is rewritten, so a path also appearing in a page's text is left as written.
+/// `copied` maps a stored asset path to its path relative to the export root
+/// (`"assets/1234.png"`). An asset missing from the map keeps its stored reference. Only a
+/// link target is rewritten, so a path that also appears in a page's text is left as written.
 pub fn render_markdown_page(page: &MarkdownPage, copied: &HashMap<String, String>) -> String {
     let mut body = page.contents.clone();
     for (source, relative) in copied {
+        // A page inside a folder directory is one level down from `assets/`.
         let reference = if page.in_folder {
             format!("../{relative}")
         } else {
@@ -227,6 +302,84 @@ pub fn render_markdown_page(page: &MarkdownPage, copied: &HashMap<String, String
         body = body.replace(&format!("]({source})"), &format!("]({reference})"));
     }
     body
+}
+
+/// The Markdown export written into `base_dir`, with images copied from `assets_dir`.
+/// Returns how many pages and image files it wrote.
+pub async fn write_markdown_export(
+    pool: &sqlx::SqlitePool,
+    base_dir: &Path,
+    assets_dir: &Path,
+    include_synced: bool,
+) -> AppResult<(usize, usize)> {
+    let plan = plan_markdown_export(pool, include_synced).await?;
+    std::fs::create_dir_all(base_dir)
+        .map_err(|e| AppError::io_at("creating the export folder", base_dir, e))?;
+
+    let mut copied = HashMap::new();
+    for page in &plan {
+        copy_page_assets(page, assets_dir, base_dir, &mut copied)?;
+
+        // The file and its folder are named after the page and its folder, so the error names the
+        // export folder and the page's id instead.
+        let destination = base_dir.join(&page.path);
+        if let Some(parent) = destination.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| {
+                let doing = format!("creating the folder for page {} in", page.id);
+                AppError::io_at(&doing, base_dir, e)
+            })?;
+        }
+        std::fs::write(&destination, render_markdown_page(page, &copied))
+            .map_err(|e| AppError::io_at(&format!("writing page {} into", page.id), base_dir, e))?;
+    }
+
+    Ok((plan.len(), copied.len()))
+}
+
+/// Copies a page's images into `base_dir/assets/`, recording each that arrived in `copied` as
+/// stored path to path relative to `base_dir`.
+pub fn copy_page_assets(
+    page: &MarkdownPage,
+    assets_dir: &Path,
+    base_dir: &Path,
+    copied: &mut HashMap<String, String>,
+) -> AppResult<()> {
+    for stored in &page.assets {
+        if copied.contains_key(stored) {
+            continue;
+        }
+
+        // Only a name Pikos gave the file is logged; any other stored path is the person's.
+        let image = crate::assets::pikos_file_name(stored).unwrap_or("(not a Pikos image)");
+        let source = crate::assets::resolve_asset_path(assets_dir, stored);
+        if !source.exists() {
+            log::warn!(
+                "export_markdown_image_missing page={} image={image}: the page keeps its reference",
+                page.id
+            );
+            continue;
+        }
+
+        let assets_out = base_dir.join("assets");
+        std::fs::create_dir_all(&assets_out)
+            .map_err(|e| AppError::io_at("creating the export's images folder", &assets_out, e))?;
+        let filename = source
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("asset.bin")
+            .to_string();
+        if let Err(e) = std::fs::copy(&source, assets_out.join(&filename)) {
+            log::warn!(
+                "export_markdown_copy_asset_failed page={} image={image} kind={:?}: the page keeps its reference",
+                page.id,
+                e.kind()
+            );
+            continue;
+        }
+        copied.insert(stored.clone(), format!("assets/{filename}"));
+    }
+
+    Ok(())
 }
 
 pub fn sanitize_filename(name: &str) -> String {
@@ -240,8 +393,10 @@ pub fn sanitize_filename(name: &str) -> String {
         .to_string()
 }
 
-/// A Markdown page's YAML frontmatter. Default status and zero priority are omitted. Always
-/// ends with the `---\n\n` separator so the caller can concatenate the body.
+/// Build a Markdown page's YAML frontmatter block. Default status
+/// (`not_started`) and zero priority are omitted; tags come from a JSON array
+/// string; `"` is escaped in quoted values. Always ends with the `---\n\n`
+/// separator so the caller can concatenate the body directly.
 #[allow(clippy::too_many_arguments)]
 pub fn build_frontmatter(
     title: &str,
@@ -281,9 +436,10 @@ pub fn build_frontmatter(
     frontmatter
 }
 
-/// A page's stored ProseMirror JSON as a Markdown body, naming each linked page by its title
-/// in `titles` where it has one. Empty, `"{}"` and unparseable content yield an empty string,
-/// so a page always produces a valid file.
+/// Convert a page's stored ProseMirror JSON `content` to a Markdown body, naming each linked
+/// page by its title in `titles` where it has one.
+/// Empty (`""`), empty-doc (`"{}"`), and unparseable content all yield an
+/// empty string so a page always produces a valid (frontmatter-only) file.
 pub fn markdown_body(content: &str, titles: &HashMap<String, String>) -> String {
     if content.is_empty() || content == "{}" {
         return String::new();
@@ -298,8 +454,8 @@ pub fn markdown_body(content: &str, titles: &HashMap<String, String>) -> String 
 }
 
 /// One reminder offset in the ISO-8601 duration form the importer's `parseDurationToMinutes`
-/// reads: a leading `-` means "before the start" (the importer strips the sign), and `PT0S`
-/// is at-start. Only minutes are emitted, the unit `page_reminders` stores, so nothing rounds.
+/// reads: a leading `-` means "before the start", and `PT0S` is at-start. Minutes are the only
+/// unit emitted, matching `page_reminders`, so no hour or day rounding loses anything.
 fn reminder_duration(minutes_before: i64) -> String {
     if minutes_before == 0 {
         "PT0S".to_string()
@@ -318,13 +474,14 @@ fn csv_field(s: &str) -> String {
 
 /// The CSV body: header plus one row per non-deleted page.
 ///
-/// Column names match the importer's header heuristics so the output round-trips through
-/// import, including `Repeat` and `Reminder`.
+/// Column names match the importer's header heuristics so the output round-trips, `Repeat` and
+/// `Reminder` included.
 pub async fn build_export_csv(pool: &sqlx::SqlitePool, include_synced: bool) -> AppResult<String> {
     let folder_names: HashMap<String, String> =
         sqlx::query_as::<_, (String, String)>("SELECT id, name FROM folders ORDER BY sort_order")
             .fetch_all(pool)
-            .await?
+            .await
+            .at_step("reading the folders")?
             .into_iter()
             .collect();
 
@@ -332,19 +489,21 @@ pub async fn build_export_csv(pool: &sqlx::SqlitePool, include_synced: bool) -> 
     let rrules: HashMap<String, String> =
         sqlx::query_as::<_, (String, String)>("SELECT page_id, rrule FROM page_recurrence_rules")
             .fetch_all(pool)
-            .await?
+            .await
+            .at_step("reading the repeat rules")?
             .into_iter()
             .collect();
 
-    // The `-1` sentinel ("no reminders") has no ISO-8601 spelling, so it is left out; the empty
-    // cell reads on import as the global default, the nearest honest match.
+    // The `-1` sentinel means "no reminders", which no ISO-8601 duration can say. The empty
+    // cell reads on import as the global default, the nearest match.
     let mut reminders: HashMap<String, Vec<i64>> = HashMap::new();
     for (page_id, minutes_before) in sqlx::query_as::<_, (String, i64)>(
         "SELECT page_id, minutes_before FROM page_reminders \
          WHERE minutes_before >= 0 ORDER BY minutes_before ASC",
     )
     .fetch_all(pool)
-    .await?
+    .await
+    .at_step("reading the reminders")?
     {
         reminders.entry(page_id).or_default().push(minutes_before);
     }
@@ -355,24 +514,25 @@ pub async fn build_export_csv(pool: &sqlx::SqlitePool, include_synced: bool) -> 
          scheduled_start, scheduled_end, created_at, updated_at, completed_at",
         include_synced,
     )
-    .await?;
+    .await
+    .at_step("reading the pages")?;
 
     let mut out = String::new();
     out.push_str("Title,Content,Folder,Status,Priority,Tags,Start Date,End Date,Repeat,Reminder,Created At,Updated At,Completed At\n");
 
-    for row in &pages {
-        let id: String = row.try_get("id").unwrap_or_default();
-        let title: String = row.try_get("title").unwrap_or_default();
-        let content_text: String = row.try_get("content_text").unwrap_or_default();
-        let status: String = row.try_get("status").unwrap_or_default();
-        let priority: i64 = row.try_get("priority").unwrap_or(0);
-        let tags: String = row.try_get("tags").unwrap_or_else(|_| "[]".to_string());
-        let scheduled_start = nullable(row, "scheduled_start");
-        let scheduled_end = nullable(row, "scheduled_end");
-        let created_at: String = row.try_get("created_at").unwrap_or_default();
-        let updated_at: String = row.try_get("updated_at").unwrap_or_default();
-        let completed_at = nullable(row, "completed_at");
-        let folder_id = nullable(row, "folder_id");
+    for (position, row) in pages.iter().enumerate() {
+        let id = page_id(row, position)?;
+        let title: String = column(row, &id, "title")?;
+        let content_text: String = column(row, &id, "content_text")?;
+        let status: String = column(row, &id, "status")?;
+        let priority: i64 = column(row, &id, "priority")?;
+        let tags: String = column(row, &id, "tags")?;
+        let scheduled_start = nullable(row, &id, "scheduled_start")?;
+        let scheduled_end = nullable(row, &id, "scheduled_end")?;
+        let created_at: String = column(row, &id, "created_at")?;
+        let updated_at: String = column(row, &id, "updated_at")?;
+        let completed_at = nullable(row, &id, "completed_at")?;
+        let folder_id = nullable(row, &id, "folder_id")?;
 
         let folder_name = folder_id
             .as_deref()
@@ -384,9 +544,9 @@ pub async fn build_export_csv(pool: &sqlx::SqlitePool, include_synced: bool) -> 
             .map(|list| list.join(", "))
             .unwrap_or_default();
 
-        // Stored as the importer wants it, bare, so it goes out verbatim.
+        // Stored bare, as the importer wants it, so it goes out verbatim.
         let repeat = rrules.get(&id).cloned().unwrap_or_default();
-        // `;`, not `,`, keeps a multi-reminder cell out of the quoting path.
+        // `;` not `,`: the importer splits on either, and it keeps the cell out of the quoting path.
         let reminder = reminders
             .get(&id)
             .map(|mins| {
@@ -421,14 +581,18 @@ pub async fn build_export_csv(pool: &sqlx::SqlitePool, include_synced: bool) -> 
 
 /// Copy the whole database to `destination`, consistently.
 ///
-/// `VACUUM INTO`, not a file copy: in WAL mode a byte copy of the main file can miss recent
-/// commits or fail to open. The copy carries everything, trash and sync bookkeeping
-/// included; credentials live in the OS keychain and are not in it.
+/// `VACUUM INTO` rather than a file copy: in WAL mode a byte copy of the main file can miss
+/// recent commits or refuse to open. This takes a read lock and writes one file.
+///
+/// The copy carries everything, trash and sync bookkeeping included. Credentials live in the
+/// OS keychain and are not in it.
 pub async fn backup_to(pool: &sqlx::SqlitePool, destination: &str) -> AppResult<()> {
-    // `VACUUM INTO` takes no bound parameter, so the path goes in as a literal with the quote
-    // doubled; refusing a quote would fail a name legal on every platform.
+    // SQLite rejects a bound parameter for the target, so the path goes in as a literal with
+    // the quote doubled; refusing such a path would fail on a name every platform allows.
     let sql = format!("VACUUM INTO '{}'", destination.replace('\'', "''")); // sql-ok: quote-escaped literal; VACUUM INTO takes no bound parameter
-    sqlx::query(&sql).execute(pool).await?;
+    sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .execute(pool)
+        .await?;
     Ok(())
 }
 
@@ -438,11 +602,11 @@ pub async fn backup_to(pool: &sqlx::SqlitePool, destination: &str) -> AppResult<
 /// Ordered rather than relying on cascades, so a caller's logged counts are each table's own
 /// and a later foreign key can't change what a reset means.
 ///
-/// `sync_account` goes last, taking `sync_calendar` and `page_sync` with it: a disconnect
+/// `sync_account` goes last and takes `sync_calendar` and `page_sync` with it: a disconnect
 /// keeps those dormant to re-link pages, but a reset has deleted the pages.
 ///
-/// The keychain is untouched. A caller wanting credentials gone disconnects the accounts
-/// first, kept separate so one that can't reach the server can still wipe local data.
+/// The keychain is untouched. A caller that wants credentials gone disconnects the accounts
+/// first; the two stay separate so one that can't reach the server can still wipe local data.
 pub async fn reset_workspace(pool: &sqlx::SqlitePool) -> AppResult<()> {
     // Captured, these deletes would wipe every device the workspace syncs to.
     crate::replica::forget(pool).await?;
@@ -454,7 +618,7 @@ pub async fn reset_workspace(pool: &sqlx::SqlitePool) -> AppResult<()> {
         "folders",
         "sync_account",
     ] {
-        sqlx::query(&format!("DELETE FROM {table}")) // sql-ok: table is a literal from the list above
+        sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}"))) // sql-ok: table is a literal from the list above
             .execute(pool)
             .await?;
     }

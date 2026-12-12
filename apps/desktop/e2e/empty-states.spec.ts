@@ -24,7 +24,7 @@ appTest(
     await quickAdd(app, "archive item");
 
     const archive = app.locator("[data-page-list-item]").filter({ hasText: "archive item" });
-    await archive.getByRole("checkbox", { name: "Mark done" }).click();
+    await archive.getByRole("checkbox", { name: /^Complete / }).click();
     await expect(archive).not.toBeVisible();
 
     await app.keyboard.press(mod("Mod+k"));
@@ -43,7 +43,7 @@ appTest(
 
     await showCompletedBtn.click();
     await expect(palette.getByText("archive item")).toBeVisible();
-    await expect(palette.getByRole("button", { name: "Hide completed" })).toBeVisible();
+    await expect(palette.getByRole("button", { name: "Hide completed (1)" })).toBeVisible();
   }
 );
 

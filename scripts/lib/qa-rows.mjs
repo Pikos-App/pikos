@@ -32,6 +32,9 @@ const HUBS = [
 /** Rows that check the signed artifact, which is new every release whatever the code did. */
 export const RELEASE_BUILD_ROWS = ["INST-02", "UPD-02", "UPD-03", "CLI-01"];
 
+/** A manual row that runs on a bundled build, so a change to the shipped policy reaches it. */
+const BUILT_APP_REASON = /· 🧑 \((packaged app|release build)\)/;
+
 /** The rows each library underlies, keyed by row or whole section. A library that moved and
  *  matches nothing here is listed on the copy for a person to judge, not swept onto every row. */
 export const LIBRARIES = [
@@ -94,8 +97,11 @@ export const NO_BEHAVIOUR = [
   "**/*.{test,testHelpers}.{ts,tsx}",
   "**/*_tests.rs",
   "**/tests/**",
+  "apps/{ios,apple}/*/Tests/**",
+  "apps/ios/PikosUITests/**",
   "apps/desktop/{e2e,seeds,bridge}/**",
   "apps/desktop/playwright.*",
+  "packages/editor-mobile/{e2e/**,playwright.*}",
   "apps/desktop/src/test/**",
   "packages/core/src/adapters/{MockStorage,Noop,mockViews}*",
   "apps/desktop/src/shared/adapters/{inMemoryStorage,mockStorageChunk}*",
@@ -109,6 +115,12 @@ export const NO_BEHAVIOUR = [
 
 export function git(...args) {
   return execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }).trim();
+}
+
+/** pnpm through `sh`: until its native binary replaces it, an installed pnpm is a shebang-less
+ *  script, which a shell runs and a direct spawn refuses with ENOEXEC. */
+export function pnpm(args, options) {
+  return execFileSync("sh", ["-c", 'exec pnpm "$@"', "pnpm", ...args], options);
 }
 
 /**
@@ -140,13 +152,13 @@ export function readMaster() {
     const lastRow = section.rows.at(-1);
     const isRowPaths = line.startsWith("  paths: ") && lastRow?.line === i - 1;
     if (isRowPaths) lastRow.paths = [...line.matchAll(/`([^`]+)`/g)].map((m) => rowPath(m[1]));
-    const row = /^- \[[ x]\] \*\*([A-Z]+-\d+)\*\*/.exec(line);
+    const row = /^- \[[ x]\] \*\*([A-Z][A-Z0-9]*-\d+)\*\*/.exec(line);
     if (row) {
       section.rows.push({
         id: row[1],
         line: i,
         manualForGood: line.includes("· 🧑"),
-        packagedApp: line.includes("· 🧑 (packaged app)"),
+        builtApp: BUILT_APP_REASON.test(line),
         paths: null,
       });
     }
@@ -165,8 +177,7 @@ export function automatedRows() {
 }
 
 export function importGraph() {
-  const out = execFileSync(
-    "pnpm",
+  const out = pnpm(
     [
       "exec",
       "depcruise",
@@ -390,7 +401,7 @@ export function touches({ automated, graph, range, sections }) {
     changed.includes(TAURI_CONF) &&
     changedLines(TAURI_CONF, range).some((l) => POLICY_LINE.test(l));
   if (policyChanged) {
-    for (const id of [...rows.filter((r) => r.packagedApp).map((r) => r.id), ...rowsOf("PROD")]) {
+    for (const id of [...rows.filter((r) => r.builtApp).map((r) => r.id), ...rowsOf("PROD")]) {
       touch(id, "the shipped policy changed");
     }
   }
@@ -398,7 +409,7 @@ export function touches({ automated, graph, range, sections }) {
   const testsByFile = new Map();
   for (const [row, tests] of Object.entries(automated)) {
     for (const test of tests) {
-      const file = `apps/desktop/e2e/${test.split(":")[0]}`;
+      const file = test.split(":")[0];
       (testsByFile.get(file) ?? testsByFile.set(file, new Set()).get(file)).add(row);
     }
   }
@@ -452,7 +463,7 @@ export function readCopy(path) {
   const sha = /at `([0-9a-f]+)`/.exec(text)?.[1] ?? null;
   const rows = new Map();
   for (const line of text.split("\n")) {
-    const row = /^- \[([ x])\] \*\*([A-Z]+-\d+)\*\*/.exec(line);
+    const row = /^- \[([ x])\] \*\*([A-Z][A-Z0-9]*-\d+)\*\*/.exec(line);
     if (!row) continue;
     const mark = MARK.exec(line);
     rows.set(row[2], {

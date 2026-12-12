@@ -4,8 +4,8 @@ set -euo pipefail
 # Usage: scripts/release.sh <major|minor|patch> [--hotfix]
 # Bumps version in all manifest files, commits, tags, and pushes.
 #
-# Every gate bypass is written into the release record after the tag, so skipping a gate is never
-# invisible.
+# Every bypass a release takes is written into its release record after the tag, beside
+# the QA counts, so skipping a gate is possible and never invisible.
 
 BUMP="${1:-}"
 HOTFIX="${2:-}"
@@ -26,8 +26,8 @@ CARGO_TOML="$ROOT/apps/desktop/src-tauri/Cargo.toml"
 
 CURRENT=$(grep -o '"version": "[^"]*"' "$TAURI_CONF" | head -1 | cut -d'"' -f4)
 
-# A prerelease left by release-beta.sh breaks the arithmetic silently: from 0.4.0-beta.1 a `minor`
-# bump yields 0.5.0, skipping the release the beta was for. Refuse instead.
+# A prerelease left in the manifests by scripts/release-beta.sh breaks the arithmetic below, and
+# silently: from a beta of 0.4.0 a `minor` bump yields 0.5.0, skipping the release the beta was for.
 if [[ "$CURRENT" == *-* ]]; then
   echo "Error: $TAURI_CONF is at $CURRENT, which is a prerelease."
   echo "Reset tauri.conf.json, apps/desktop/package.json and src-tauri/Cargo.toml"
@@ -58,8 +58,9 @@ fi
 # The notes are dated the day they ship, whatever the draft said.
 TODAY=$(date +%Y-%m-%d)
 
-# The competitor comparison is dated, and a release republishes its claims. Past three months,
-# re-check it rather than republish it unread. SKIP_COMPARISON_CHECK=1 lets an urgent hotfix through.
+# The competitor comparison is dated, and a release is the moment its claims go
+# out again. Past three months, re-check it rather than republish it unread.
+# SKIP_COMPARISON_CHECK=1 lets an urgent hotfix through.
 COMPARISON="$ROOT/apps/marketing/src/content/comparison.ts"
 CHECKED=$(grep -o 'COMPARISON_CHECKED = "[0-9-]*"' "$COMPARISON" | cut -d'"' -f2) || {
   echo "Error: no COMPARISON_CHECKED date found in $COMPARISON."
@@ -95,9 +96,10 @@ else
   RECORD+=("$SCREEN_LINE")
 fi
 
-# The app's own log from the QA pass: a warning the app emits about itself is a defect or a line
-# that shouldn't be there, and both want a decision before a tag. The pass runs on Pikos Staging,
-# so its log is the one that judges this build. SKIP_LOG_CHECK="<why>" records why.
+# The app's own log, from the day the QA pass ran: a warning the app emits about itself
+# is a defect or a line that shouldn't be there, and both want a decision before a tag.
+# The QA pass runs on Pikos Staging, so its log is the one that judges this build.
+# SKIP_LOG_CHECK="<why>" lets a release through and records why.
 if [ -n "${SKIP_LOG_CHECK:-}" ]; then
   RECORD+=("Bypass: SKIP_LOG_CHECK, the app log wasn't checked: ${SKIP_LOG_CHECK}")
 elif [ -n "${SKIP_QA:-}" ]; then
@@ -118,13 +120,44 @@ else
   bash "$ROOT/scripts/check-marketing-build.sh" || exit 1
 fi
 
-# The formal benchmark /speed publishes has to pass and have measured this code.
+# The formal benchmark /speed publishes has to pass its gate and have measured this code.
 # SKIP_SPEED="<why>" lets a release that changes no product code through and records why.
 if [ -n "${SKIP_SPEED:-}" ]; then
   RECORD+=("Bypass: SKIP_SPEED, the published benchmark wasn't checked: ${SKIP_SPEED}")
 else
   SPEED_LINE=$(node "$ROOT/scripts/check-speed-gate.mjs") || exit 1
   RECORD+=("$SPEED_LINE")
+fi
+
+# The app reaches no host through a full session with no account connected.
+# SKIP_EGRESS="<why>" lets a release through and records why.
+if [ -n "${SKIP_EGRESS:-}" ]; then
+  RECORD+=("Bypass: SKIP_EGRESS, the no-account egress check didn't run: ${SKIP_EGRESS}")
+else
+  node "$ROOT/scripts/check-egress.mjs" || exit 1
+  RECORD+=("Egress: the app reached no host through a full session with no account connected.")
+fi
+
+# Each calendar provider's recording, which the sync replay tests answer from, is newer than the
+# last release. SKIP_SYNC_RECORDINGS="<why>" lets a release through and records why.
+if [ -n "${SKIP_SYNC_RECORDINGS:-}" ]; then
+  RECORD+=("Bypass: SKIP_SYNC_RECORDINGS, the provider recordings weren't checked: ${SKIP_SYNC_RECORDINGS}")
+else
+  SYNC_LINE=$(node "$ROOT/scripts/check-sync-recordings.mjs") || exit 1
+  RECORD+=("$SYNC_LINE")
+fi
+
+# The QA rows Pikos Verify drives, which the release copy marks automated from each script's qa:
+# line. SKIP_VERIFY_ROWS="<why>" lets a release through and records why.
+if [ -n "${SKIP_VERIFY_ROWS:-}" ]; then
+  RECORD+=("Bypass: SKIP_VERIFY_ROWS, the rows Pikos Verify drives weren't driven: ${SKIP_VERIFY_ROWS}")
+else
+  node "$ROOT/scripts/verify-restart-rows.mjs" || exit 1
+  node "$ROOT/scripts/verify-window-rows.mjs" || exit 1
+  node "$ROOT/scripts/verify-relaunch-rows.mjs" || exit 1
+  node "$ROOT/scripts/verify-outside-write-rows.mjs" || exit 1
+  node "$ROOT/scripts/verify-menu-rows.mjs" || exit 1
+  RECORD+=("Pikos Verify drove the rows that restart the app, those about its process and window, those that quit and relaunch it, the CLI writing while it's open, and the menu bar, the log and Google sign-in, and they passed.")
 fi
 
 # One agent reads the release's diff for what no gate checks: sync and data loss, behaviour without
@@ -138,7 +171,7 @@ else
   RECORD+=("Release diff reviewed by an agent: $DIFF_REVIEW")
 fi
 
-# Tagging triggers the publish pipeline and is irreversible, so a human reviews the notes first.
+# Tagging triggers the publish pipeline and is irreversible, so a person signs off the notes first.
 echo "Bumping $CURRENT → $NEW, with the notes dated $TODAY"
 echo ""
 echo "Release notes. The site shows all of it; the update dialog and GitHub show what's above"
@@ -153,8 +186,8 @@ if [[ ! "$CONFIRM" =~ ^[yY]$ ]]; then
   exit 0
 fi
 
-# The version's notes file is exempt from the clean-tree check: it may be written right before
-# cutting, and the version-bump commit below includes it.
+# The version's notes file is exempt from the uncommitted-changes check: the bump commit below
+# commits it, so a separate commit and CI run would add nothing.
 NOTES_REL="${NOTES_FILE#"$ROOT"/}"
 if ! git diff --quiet -- . ":(exclude)$NOTES_REL" \
   || ! git diff --cached --quiet -- . ":(exclude)$NOTES_REL"; then
@@ -162,10 +195,10 @@ if ! git diff --quiet -- . ":(exclude)$NOTES_REL" \
   exit 1
 fi
 
-# Require a green ci.yml run for HEAD: CI on `main` is the one gate, and the release pipeline
-# does not re-validate. The version-bump commit touches only version strings, Cargo.lock and the
-# notes file, so it skips the hooks (--no-verify). SKIP_CI_CHECK=1 bypasses the gate and keeps
-# the hooks on as a fallback.
+# Require a green ci.yml run for HEAD: CI on `main` is the one authoritative gate, and the
+# release pipeline doesn't re-validate. The bump commit only touches version strings, Cargo.lock
+# and the notes file and re-enters CI when pushed, hence --no-verify. SKIP_CI_CHECK=1 bypasses
+# the gate and keeps the hooks on as a fallback.
 HOOK_FLAG="--no-verify"
 bash "$ROOT/scripts/require-green-ci.sh" || exit 1
 if [ "${SKIP_CI_CHECK:-}" = "1" ]; then
@@ -183,9 +216,9 @@ else
   sed -i "s/^version = \"$CURRENT\"/version = \"$NEW\"/" "$CARGO_TOML"
 fi
 
-# Pick up the version bump in Cargo.lock with `cargo metadata`, not `cargo generate-lockfile`,
-# which re-resolves the whole graph (364 versions moved on one tree) so the release would build
-# against an untested dependency set. The diff should be a single version line.
+# Pick up the bump in Cargo.lock with `cargo metadata`, not `cargo generate-lockfile`, which
+# re-resolves the whole graph (hundreds of versions moved) and would build the release against
+# dependencies nothing had tested. The diff should be a single version line.
 (cd "$ROOT/apps/desktop/src-tauri" && cargo metadata --format-version 1 >/dev/null 2>&1 || true)
 
 awk -v today="$TODAY" 'NR==1 && /^---$/ {fm=1; print; next} fm && /^---$/ {fm=0} fm && /^date:/ {$0 = "date: " today} {print}' \
@@ -213,9 +246,16 @@ fi
 echo ""
 echo "Created tag $TAG"
 echo ""
+if [ -n "${HOTFIX:-}" ]; then
+  echo "Owed after the tag, in the QA copy's after-the-tag block (PKOS-0209):"
+  echo "  before publishing, the draft's signed download opens past Gatekeeper;"
+  echo "  after publishing, the previous release's updater offers $NEW and applies it."
+  echo ""
+fi
 
 git push --atomic $HOOK_FLAG origin "$RELEASE_BRANCH" "$TAG"
 
+# The run takes a moment to register.
 sleep 3
 RUN_URL=$(gh run list --workflow=release.yml --limit=1 --json url --jq '.[0].url' 2>/dev/null || true)
 if [ -n "$RUN_URL" ]; then

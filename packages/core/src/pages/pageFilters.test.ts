@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { pinViewerZone } from "../test/pinViewerZone";
 import type { PageSummary } from "../types";
 import {
   belongsToView,
@@ -51,20 +52,35 @@ describe("sortPages", () => {
     expect(sorted.map((p) => p.title)).toEqual(["Has date", "No date"]);
   });
 
-  it("date mode — all-day today sorts at 'now'", () => {
-    const today = "2026-03-27";
+  it("date mode — all-day today sorts after today's timed pages, whatever the time", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 2, 27, 12, 0, 0));
 
     const pages = [
-      makePage({ scheduledStart: "2026-03-27T08:00:00", title: "Overdue timed" }),
-      makePage({ scheduledStart: today, title: "All-day today" }),
-      makePage({ scheduledStart: "2026-03-27T15:00:00", title: "Future timed" }),
+      makePage({ scheduledStart: "2026-03-28T00:00:00", title: "Tomorrow midnight" }),
+      makePage({ scheduledStart: "2026-03-27", title: "All-day today" }),
+      makePage({ scheduledStart: "2026-03-27T23:59:59", title: "Late" }),
+      makePage({ scheduledStart: "2026-03-27T08:00:00", title: "Morning" }),
     ];
     const sorted = sortPages(pages, "date");
-    expect(sorted.map((p) => p.title)).toEqual(["Overdue timed", "All-day today", "Future timed"]);
+    expect(sorted.map((p) => p.title)).toEqual([
+      "Morning",
+      "Late",
+      "All-day today",
+      "Tomorrow midnight",
+    ]);
 
     vi.useRealTimers();
+  });
+
+  it("date mode — an all-day page on another day sorts after that day's timed pages", () => {
+    const pages = [
+      makePage({ scheduledStart: "2026-04-02", title: "All-day" }),
+      makePage({ scheduledStart: "2026-04-02T18:00:00", title: "Evening" }),
+      makePage({ scheduledStart: "2026-04-01T18:00:00", title: "Day before" }),
+    ];
+    const sorted = sortPages(pages, "date");
+    expect(sorted.map((p) => p.title)).toEqual(["Day before", "Evening", "All-day"]);
   });
 
   it("title mode — alphabetical", () => {
@@ -191,7 +207,6 @@ describe("smart view helpers", () => {
   it("isDateGroupedView marks the views whose order is derived", () => {
     expect(isDateGroupedView("today")).toBe(true);
     expect(isDateGroupedView("upcoming")).toBe(true);
-    // Inbox is a plain list, so the user's sort still means something there.
     expect(isDateGroupedView("inbox")).toBe(false);
     expect(isDateGroupedView("f1")).toBe(false);
   });
@@ -251,11 +266,11 @@ describe("groupTodayPages", () => {
     vi.setSystemTime(new Date(2026, 2, 27, 14, 0, 0));
 
     const pages = [
-      makePage({ scheduledStart: "2026-03-27T09:00:00", title: "Timed" }),
       makePage({ scheduledStart: "2026-03-27", title: "All-day" }),
+      makePage({ scheduledStart: "2026-03-27T16:00:00", title: "Timed" }),
     ];
     const { overdue, today } = groupTodayPages(pages);
-    expect(today.map((p) => p.title).sort()).toEqual(["All-day", "Timed"]);
+    expect(today.map((p) => p.title)).toEqual(["Timed", "All-day"]);
     expect(overdue).toHaveLength(0);
 
     vi.useRealTimers();
@@ -340,8 +355,8 @@ describe("getCompletedViewPages", () => {
   });
 });
 
-// Today is origin-blind, agreeing with the daily summary's `overdue_count`: a locked mirror can't
-// be rescheduled, so ticking is the only resolution.
+// Today is origin-blind, agreeing with the daily summary's `overdue_count`: a
+// locked mirror can't be rescheduled, so ticking is the only resolution there is.
 describe("belongsToView — past synced events", () => {
   const TODAY = "2026-08-04";
   const synced = (o: Partial<PageSummary> = {}) =>
@@ -384,10 +399,12 @@ describe("belongsToView — past synced events", () => {
   });
 });
 
-// Which day and time a synced event falls on depends on who is looking: reading the source
-// calendar's wall clock directly files a Tokyo morning under tomorrow. Vitest pins TZ=UTC, so the
-// offsets below are relative to UTC.
+// A synced event's stored wall-clock is the source calendar's, so reading it directly files a
+// Tokyo morning under tomorrow. The offsets below are for a viewer in UTC.
 describe("viewer-zone bucketing", () => {
+  pinViewerZone("UTC");
+
+  // 21:00 the previous day in UTC.
   const tokyoMorning = makePage({
     detachIsReversible: false,
     id: "tokyo",
@@ -397,6 +414,7 @@ describe("viewer-zone bucketing", () => {
     timezone: "Asia/Tokyo",
   });
 
+  // 03:00 the next day in UTC.
   const laEvening = makePage({
     detachIsReversible: false,
     id: "la",
@@ -436,7 +454,8 @@ describe("viewer-zone bucketing", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-08T12:00:00Z"));
 
-    // Taking the stored wall clock as local puts both on the opposite day.
+    // Each lands on the opposite day if the stored wall-clock is taken as local: Tokyo's 08:00
+    // on the 8th is 23:00 UTC on the 7th, and Los Angeles's 18:00 on the 7th is 01:00 UTC on the 8th.
     const tokyoEarly = makePage({
       detachIsReversible: false,
       id: "tokyo-early",

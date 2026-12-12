@@ -227,13 +227,29 @@
     "Delete everything on this device?" : {
 
     },
+    "Delete this date" : {
+
+    },
     "Deleted %@" : {
 
     },
     "Deleted %lld pages" : {
 
     },
+    "Deleted %lld days of “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Deleted %1$lld days of “%2$@”"
+          }
+        }
+      }
+    },
     "Deleted 1 page" : {
+
+    },
+    "Deleted one day of “%@”" : {
 
     },
     "Deleted pages appear here for %lld days." : {
@@ -267,6 +283,9 @@
 
     },
     "Every page, folder and calendar connection. This cannot be undone." : {
+
+    },
+    "Every page, folder and calendar connection. This cannot be undone. The copy in iCloud stays, and iCloud sync turns off on this device until you turn it on again." : {
 
     },
     "Everything Pikos knows is one database on this device, with your images beside it. A backup is a copy of both, in Pikos › Backups in the Files app, where you can keep it, move it or send it anywhere. Nothing leaves the phone unless you move it." : {
@@ -337,9 +356,6 @@
 
     },
     "High" : {
-
-    },
-    "How it appears in Pikos. Reconnecting later matches on this name, so pick something you will use again." : {
 
     },
     "https://caldav.example.com" : {
@@ -435,9 +451,6 @@
       }
     },
     "Name" : {
-
-    },
-    "Name this account" : {
 
     },
     "Name this page" : {
@@ -629,6 +642,9 @@
     "Reminders" : {
 
     },
+    "Remove this date from Pikos" : {
+
+    },
     "Removes every page, folder and calendar connection from this device. There is no trash to recover from — export first if you want a copy." : {
 
     },
@@ -712,22 +728,6 @@
     },
     "Show more" : {
 
-    },
-    "Skip this one" : {
-
-    },
-    "Skipped %@" : {
-
-    },
-    "Skipped %lld days of %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Skipped %1$lld days of %2$@"
-          }
-        }
-      }
     },
     "Something went wrong" : {
 

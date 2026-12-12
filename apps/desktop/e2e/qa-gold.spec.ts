@@ -1,4 +1,4 @@
-import { test as appTest, expect, quickAdd } from "./fixtures";
+import { test as appTest, centreInView, expect, quickAdd } from "./fixtures";
 
 // The golden flow is one journey, so it is one test with a step per row:
 // each row starts from the state the one before it left.
@@ -39,7 +39,7 @@ appTest(
       await app.getByRole("button", { name: "Set schedule" }).click();
       const picker = app.getByRole("dialog", { name: "Schedule picker" });
       await picker.getByRole("button", { exact: true, name: "Today" }).click();
-      await picker.getByPlaceholder("or type a time…").fill("2pm");
+      await picker.getByRole("textbox", { name: "Type a date" }).fill("2pm");
       await app.keyboard.press("Enter");
       await app.keyboard.press("Escape");
       await expect(schedule).toBeVisible();
@@ -50,9 +50,9 @@ appTest(
       const calendar = app.getByRole("region", { name: "Week calendar" });
       const block = calendar.getByRole("button", {
         // A page with no end reads as its start alone; one with an end, as a range.
-        name: new RegExp(`^${TITLE}, 2(–\\d{1,2}(:\\d{2})?)? PM$`),
+        name: new RegExp(`^${TITLE}, 2(–\\d{1,2}(:\\d{2})?)? PM, `),
       });
-      await block.scrollIntoViewIfNeeded();
+      await centreInView(block);
       await expect(block).toBeVisible();
 
       // Under today's column header, read the way the header labels itself.
@@ -71,10 +71,10 @@ appTest(
 
     await appTest.step("GOLD-04 completing it moves it to Completed and out of Today", async () => {
       await app.getByRole("button", { name: /^Today/ }).click();
-      await row.getByRole("checkbox", { name: "Mark done" }).click();
+      await row.getByRole("checkbox", { name: /^Complete / }).click();
       await expect(row).not.toBeVisible();
       await app.getByRole("button", { name: /^Completed/ }).click();
-      await expect(row.getByRole("checkbox", { name: /Mark not done/i })).toBeVisible();
+      await expect(row.getByRole("checkbox", { name: /^Reopen / })).toBeVisible();
     });
 
     await appTest.step(
@@ -86,7 +86,7 @@ appTest(
         await app.getByRole("button", { name: /^Today/ }).click();
         await expect(row).not.toBeVisible();
         await app.getByRole("button", { name: /^Completed/ }).click();
-        await expect(row.getByRole("checkbox", { name: /Mark not done/i })).toBeVisible();
+        await expect(row.getByRole("checkbox", { name: /^Reopen / })).toBeVisible();
 
         await row.click();
         await expect(body.locator("p")).toHaveText(BODY);

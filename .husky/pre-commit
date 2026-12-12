@@ -3,5 +3,25 @@
 # cached pass misses, and a commit right after a passing verify reruns all of it.
 unset GIT_DIR
 
-pnpm verify
+# Pre-push checks the whole tree's formatting, but an unpushed commit sits on the branch
+# unformatted until then, and the runner never pushes. Every crate is edition 2021, which
+# rustfmt can't read from Cargo.toml when handed files.
+staged_rust=$(git diff --cached --name-only --diff-filter=ACMR -- '*.rs')
+if [ -n "$staged_rust" ] && command -v rustfmt >/dev/null 2>&1; then
+  # Paths hold no spaces, so word splitting is safe here, as in pre-push.
+  # shellcheck disable=SC2086
+  rustfmt --check --edition 2021 $staged_rust || {
+    echo "Staged Rust files aren't formatted. Run cargo fmt --all, stage the result, and commit again."
+    exit 1
+  }
+fi
+
+# Formats what is staged and stages the result, so the commit holds what verify then checks.
+pnpm exec lint-staged
+
+# Everything but the unit suite: type checks, lint and the repo's own checks, all quick. The
+# suite runs where it gates something that leaves: pre-push, CI, and the full gate each runner
+# run starts with. Run here, it re-ran whole for every commit, about three hours of one runner
+# day on items that changed a menu label. While building, run the tests a change touches by path.
+SKIP_UNIT_TESTS=1 pnpm verify
 SOURCE_AUDIT_STAGED=1 pnpm audit:source

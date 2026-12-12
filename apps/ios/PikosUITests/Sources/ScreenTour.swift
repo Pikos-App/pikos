@@ -3,9 +3,12 @@ import XCTest
 /// Every screen, sheet, dialog, menu and popover, screenshotted for design review.
 ///
 /// Not part of the tier-1 gate: run it on its own with `-only-testing:PikosUITests/ScreenTour`
-/// and export the attachments. Each screenshot is named `section|order|title`, which the PDF
-/// script sorts and captions by. A surface the tour cannot reach goes in a `missed` attachment
-/// instead of failing the run.
+/// and export the attachments. Each screenshot is named `section|order|title`, which is what the
+/// PDF script sorts and captions by. A surface the tour cannot reach is recorded in a `missed`
+/// attachment and fails the run at the end, so one moved label does not cost the other sixty shots
+/// but does not pass either. Each surface also gets the system accessibility audit, its findings
+/// in an `accessibility` attachment and reported rather than failing: the touch-target and contrast
+/// findings are mostly the widget gallery and glass surfaces, too noisy to gate on.
 final class ScreenTour: PikosUITestCase {
     override class var launchEnvironment: [String: String] { ["PIKOS_DEMO": "1"] }
 
@@ -16,6 +19,7 @@ final class ScreenTour: PikosUITestCase {
     ]
 
     private var missed: [String] = []
+    private var accessibility: [String] = []
 
     override func setUp() async throws {
         try await super.setUp()
@@ -25,11 +29,18 @@ final class ScreenTour: PikosUITestCase {
     }
 
     override func tearDown() async throws {
+        if !accessibility.isEmpty {
+            let report = XCTAttachment(string: accessibility.joined(separator: "\n"))
+            report.name = "accessibility"
+            report.lifetime = .keepAlways
+            add(report)
+        }
         if !missed.isEmpty {
             let note = XCTAttachment(string: missed.joined(separator: "\n"))
             note.name = "missed"
             note.lifetime = .keepAlways
             add(note)
+            XCTFail("surfaces the tour couldn't reach: \(missed.joined(separator: "; "))")
         }
         try await super.tearDown()
     }
@@ -66,10 +77,10 @@ final class ScreenTour: PikosUITestCase {
         if selectTwo(), tap(app.buttons["When"].firstMatch, "selection when") {
             shot(section, 10, "Select mode: When")
         }
-        if selectTwo(), tap(app.buttons["Move"].firstMatch, "selection move") {
+        if selectTwo(), tap(app.buttons["Move to folder"].firstMatch, "selection move") {
             shot(section, 11, "Select mode: Move")
         }
-        if selectTwo(), tap(app.buttons["Delete"].firstMatch, "selection delete") {
+        if selectTwo(), tap(app.buttons["Delete 2 pages"].firstMatch, "selection delete") {
             shot(section, 12, "Select mode: Delete, with Undo and no confirmation")
         }
 
@@ -92,34 +103,34 @@ final class ScreenTour: PikosUITestCase {
         relaunch()
         if longPressRow("Order FlexiSpot E7 frame") {
             shot(section, 16, "Page menu (hold a row)")
-            if tap(app.buttons["When"].firstMatch, "when submenu") {
+            if tapMenuItem(app.buttons["When"].firstMatch, "when submenu") {
                 shot(section, 17, "Page menu: When")
             }
         }
         relaunch()
-        if longPressRow("Order FlexiSpot E7 frame"), tap(app.buttons["Move to folder"].firstMatch, "move submenu") {
+        if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["Move to folder"].firstMatch, "move submenu") {
             shot(section, 18, "Page menu: Move to folder")
         }
         relaunch()
-        if longPressRow("Order FlexiSpot E7 frame"), tap(app.buttons["Rename"].firstMatch, "rename") {
+        if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["Rename"].firstMatch, "rename") {
             shot(section, 19, "Rename page")
         }
         relaunch()
-        if longPressRow("Order FlexiSpot E7 frame"), tap(app.buttons["Tags…"].firstMatch, "tags") {
+        if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["Tags…"].firstMatch, "tags") {
             shot(section, 20, "Tags")
         }
         relaunch()
-        if longPressRow("Order FlexiSpot E7 frame"), tap(app.buttons["When"].firstMatch, "when submenu"),
-            tap(app.buttons["Pick a date…"].firstMatch, "pick a date")
+        if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["When"].firstMatch, "when submenu"),
+            tapMenuItem(app.buttons["Pick a date…"].firstMatch, "pick a date")
         {
             shot(section, 21, "When sheet")
         }
         relaunch()
-        if longPressRow("Order FlexiSpot E7 frame"), tap(app.buttons["Repeat…"].firstMatch, "repeat") {
+        if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["Repeat…"].firstMatch, "repeat") {
             shot(section, 22, "Repeat")
         }
         relaunch()
-        if longPressRow("Water the plants"), tap(app.buttons["Repeat…"].firstMatch, "repeat on a repeating page") {
+        if longPressRow("Water the plants"), tapMenuItem(app.buttons["Repeat…"].firstMatch, "repeat on a repeating page") {
             app.swipeUp()
             shot(section, 23, "Repeat, on a page that repeats, with Ends")
         }
@@ -194,13 +205,13 @@ final class ScreenTour: PikosUITestCase {
         relaunch(["PIKOS_DEMO_PANE": "week"])
         if longPressBlock("Water the plants") {
             shot(section, 8, "Repeating block menu")
-            if tap(app.buttons["Skip this one"].firstMatch, "skip") {
+            if tapMenuItem(app.buttons["Delete this date"].firstMatch, "delete date") {
                 settle(1)
-                shot(section, 9, "Skip, with days behind it")
+                shot(section, 9, "Delete a date, with days behind it")
             }
         }
         relaunch(["PIKOS_DEMO_PANE": "week"])
-        if longPressBlock("Water the plants"), tap(app.buttons["Move this one…"].firstMatch, "move one") {
+        if longPressBlock("Water the plants"), tapMenuItem(app.buttons["Move…"].firstMatch, "move one") {
             shot(section, 10, "Move one occurrence")
         }
     }
@@ -283,37 +294,48 @@ final class ScreenTour: PikosUITestCase {
         let section = "6 Settings"
         relaunch(["PIKOS_DEMO_SETTINGS": "1"])
         shot(section, 1, "Settings")
-        app.collectionViews.firstMatch.swipeUp()
-        settle(0.5)
-        shot(section, 2, "Settings, further down")
-        app.collectionViews.firstMatch.swipeUp()
-        settle(0.5)
-        shot(section, 3, "Settings, the end")
-        if tap(scrolledTo(button("Reset preferences")), "reset") {
-            shot(section, 4, "Reset preferences")
-        }
-        relaunch(["PIKOS_DEMO_SETTINGS": "1"])
-        if tap(scrolledTo(button("Delete all data")), "delete all") {
-            shot(section, 5, "Delete all data")
+        if tap(button("Reset preferences"), "reset") {
+            shot(section, 2, "Reset preferences")
         }
 
-        relaunch(["PIKOS_DEMO_SETTINGS": "1"])
-        if tap(buttonStarting("Theme"), "theme picker") {
-            shot(section, 6, "A settings picker")
-        }
-        relaunch(["PIKOS_DEMO_SETTINGS": "1"])
-        if tap(scrolledTo(buttonStarting("Calendars")), "calendars") {
-            settle(1)
-            shot(section, 7, "Calendars")
-            if tap(button("Add CalDAV account"), "add account") {
-                shot(section, 8, "Add a CalDAV account")
+        // iCloud has no row here: the debug build the tour runs has no sync.
+        for (number, page) in [(3, "Appearance"), (4, "Calendar"), (5, "Reminders"), (6, "New pages"), (7, "About")] {
+            relaunch(["PIKOS_DEMO_SETTINGS": "1"])
+            // In the list, since the calendar tab behind the sheet is also a button named Calendar.
+            if tap(app.collectionViews.buttons[page].firstMatch, page) {
+                shot(section, number, page)
             }
         }
 
         relaunch(["PIKOS_DEMO_SETTINGS": "1"])
-        if tap(scrolledTo(buttonStarting("Markdown")), "export markdown") {
+        if tap(button("Appearance"), "appearance"), tap(buttonStarting("Theme"), "theme picker") {
+            shot(section, 8, "A settings picker")
+        }
+
+        relaunch(["PIKOS_DEMO_SETTINGS": "1"])
+        if tap(button("Your data"), "your data") {
+            shot(section, 10, "Your data")
+            app.collectionViews.firstMatch.swipeUp()
+            settle(0.5)
+            shot(section, 11, "Your data, the end")
+            if tap(scrolledTo(button("Delete all data")), "delete all") {
+                shot(section, 12, "Delete all data")
+            }
+        }
+
+        relaunch(["PIKOS_DEMO_SETTINGS": "1"])
+        if tap(buttonStarting("Calendar accounts"), "calendars") {
+            settle(1)
+            shot(section, 13, "Calendar accounts")
+            if tap(button("Add CalDAV account"), "add account") {
+                shot(section, 14, "Add a CalDAV account")
+            }
+        }
+
+        relaunch(["PIKOS_DEMO_SETTINGS": "1"])
+        if tap(button("Your data"), "your data"), tap(scrolledTo(buttonStarting("Markdown")), "export markdown") {
             settle(3)
-            shot(section, 9, "Export share sheet")
+            shot(section, 15, "Export share sheet")
         }
     }
 
@@ -323,9 +345,12 @@ final class ScreenTour: PikosUITestCase {
         if tap(button("Edit"), "edit folders") {
             settle(1)
             shot(section, 1, "Folders")
-            if tap(button("Colour of Work"), "colour menu") {
-                shot(section, 2, "Folder colour")
-            }
+        }
+        relaunch(["PIKOS_DEMO_SWITCHER": "1"])
+        if tap(button("Edit"), "edit folders"), tap(button("More for Work"), "folder menu"),
+            tap(app.buttons["Color"].firstMatch, "color menu")
+        {
+            shot(section, 2, "Folder color")
         }
         relaunch(["PIKOS_DEMO_SWITCHER": "1"])
         if tap(button("Edit"), "edit folders"), tap(button("More for Work"), "folder menu") {
@@ -340,7 +365,7 @@ final class ScreenTour: PikosUITestCase {
 
         relaunch()
         if longPressRow("Get 3 contractor quotes — kitchen") {
-            if tap(app.buttons["Delete"].firstMatch, "menu delete") {
+            if tapMenuItem(app.buttons["Delete"].firstMatch, "menu delete") {
                 settle(1)
                 relaunch(["PIKOS_DEMO_SWITCHER": "1"])
                 if tap(button("Trash"), "trash") {
@@ -349,6 +374,9 @@ final class ScreenTour: PikosUITestCase {
                     if let trashed = cell("Get 3 contractor quotes — kitchen") {
                         trashed.swipeRight()
                         shot(section, 7, "Trash: swipe to restore")
+                        trashed.swipeLeft()
+                        trashed.swipeLeft()
+                        shot(section, 8, "Trash: swipe to delete forever")
                     }
                 }
             }
@@ -396,7 +424,8 @@ final class ScreenTour: PikosUITestCase {
         relaunch(["PIKOS_DEMO_SWITCHER": "1"])
         shot(section, 4, "Sideways: the view switcher")
         relaunch()
-        if tap(app.collectionViews.staticTexts["Order FlexiSpot E7 frame"].firstMatch, "row") {
+        // The sideways list is a few rows tall, so the row is one that sorts first: overdue.
+        if tap(app.collectionViews.staticTexts["Water the plants"].firstMatch, "row") {
             settle(1.5)
             shot(section, 5, "Sideways: a page open")
         }
@@ -554,7 +583,7 @@ final class ScreenTour: PikosUITestCase {
         }
 
         relaunch()
-        if longPressRow("Order FlexiSpot E7 frame"), tap(app.buttons["Rename"].firstMatch, "rename") {
+        if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["Rename"].firstMatch, "rename") {
             settle(1)
             shot(section, 5, "Rename")
             let field = app.alerts.textFields.firstMatch
@@ -584,6 +613,39 @@ final class ScreenTour: PikosUITestCase {
         attachment.name = "\(section)|\(String(format: "%02d", order))|\(title)"
         attachment.lifetime = .keepAlways
         add(attachment)
+        audit(title)
+    }
+
+    /// Text size and clipping are left to the large-text tour a person reads, since the audit's own
+    /// check of them resizes text in place and reports every fixed-size calendar label.
+    private static let auditTypes = XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .textClipped])
+
+    /// Notes what the system audit finds on the surface on screen, without failing on it. An alert
+    /// or action sheet is skipped: the audit resizes its text whatever types it is given, and on an
+    /// alert that crashes UIKit itself (an index out of range in the alert's flow layout), taking
+    /// the rest of the tour with it. Both are the system's own views.
+    private func audit(_ surface: String) {
+        let isSystemDialog = app.alerts.firstMatch.exists || app.sheets.firstMatch.exists
+        guard !isSystemDialog else { return }
+
+        try? app.performAccessibilityAudit(for: Self.auditTypes) { issue in
+            let element = issue.element.map(Self.describe) ?? "?"
+            self.accessibility.append("\(surface): \(issue.compactDescription) [\(element)]")
+            return true
+        }
+    }
+
+    /// An element's label, or, for one with neither label nor identifier, its type and frame so it
+    /// can be found at all. Read from one snapshot, which may find nothing: a notice can time out
+    /// between the audit finding it and this describing it, and reading a property of a gone element
+    /// fails the test.
+    private static func describe(_ element: XCUIElement) -> String {
+        guard let found = try? element.snapshot() else { return "an element that has since gone" }
+        let name = found.label.isEmpty ? found.identifier : found.label
+        guard name.isEmpty else { return name }
+
+        let frame = found.frame
+        return "\(found.elementType.rawValue) at \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))×\(Int(frame.height))"
     }
 
     private func settle(_ seconds: TimeInterval) {
@@ -607,6 +669,17 @@ final class ScreenTour: PikosUITestCase {
             return false
         }
         element.tap()
+        settle(0.8)
+        return true
+    }
+
+    /// `tap` for an item in a menu that `longPressRow` or `longPressBlock` opened.
+    @discardableResult
+    private func tapMenuItem(_ item: XCUIElement, _ what: String) -> Bool {
+        guard tapInMenu(item, timeout: 8) else {
+            missed.append("\(name): \(what)")
+            return false
+        }
         settle(0.8)
         return true
     }
@@ -638,7 +711,7 @@ final class ScreenTour: PikosUITestCase {
             missed.append("\(name): hold row \(title)")
             return false
         }
-        text.press(forDuration: 1.0)
+        holdForMenu(text)
         settle(0.8)
         return true
     }
@@ -651,13 +724,18 @@ final class ScreenTour: PikosUITestCase {
             missed.append("\(name): block \(title)")
             return false
         }
-        block.press(forDuration: 1.0)
+        // The hold doesn't scroll, so a block above or below the hours on screen is brought into view.
+        let grid = app.scrollViews.firstMatch
+        for _ in 0..<6 where !block.isHittable {
+            if block.frame.midY < grid.frame.midY { grid.swipeDown(velocity: .slow) } else { grid.swipeUp(velocity: .slow) }
+        }
+        holdForMenu(block)
         settle(0.8)
         return true
     }
 
     /// A fresh Today with two rows selected. Each selection verb starts from here, since closing a
-    /// menu by tapping elsewhere is not reliable and once chose one of its items.
+    /// menu by tapping elsewhere is not reliable and can choose one of its items.
     private func selectTwo() -> Bool {
         relaunch()
         guard tap(button("Select"), "select") else {

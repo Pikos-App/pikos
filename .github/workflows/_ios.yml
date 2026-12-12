@@ -29,12 +29,14 @@ env:
   NODE_VERSION: 24
   PNPM_VERSION: 10.30.3
   SIMULATOR: iPhone 16
+  # Saved by pushes to a branch and by the schedule only, as in _validate.yml, which says why.
+  SAVE_CACHE: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && startsWith(github.ref, 'refs/heads/') }}
 
 jobs:
   ios:
     name: Build + test
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     # Pinned, so a runner image rolling its default Xcode is a deliberate bump here. The image's
     # default is 16.4, whose Swift 6.1 rejects concurrency the 26 SDKs mark Sendable; 26.3 is the
     # newest it carries.
@@ -47,7 +49,7 @@ jobs:
         run: |
           xcodebuild -version
           swift --version
-          ls /Applications | grep -i '^Xcode' || true
+          ls -d /Applications/Xcode* 2>/dev/null || true
 
       - uses: pnpm/action-setup@v5
         with:
@@ -71,17 +73,20 @@ jobs:
       # The framework is a release build of the Rust core, so a run that changed no Rust takes it
       # from here. Skipping the build also skips its regeneration of the Swift bindings, so the
       # committed ones stand in, and the workspace job proves those are current. This file is in
-      # the key because the slices and the Xcode it builds with are set here.
+      # the key because the slices and the Xcode it builds with are set here. The crates are the ones
+      # pikos-ffi is built from, less their tests and docs; scripts/rust-affected.test.mjs fails
+      # when that list drifts from the crate graph.
       - name: Restore PikosFFI.xcframework
         id: ffi
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: apps/ios/PikosCore/Frameworks/PikosFFI.xcframework
-          key: ios-ffi-v1-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'crates/**', 'scripts/build-ios-framework.sh', 'scripts/gen-swift-bindings.sh', '.github/workflows/_ios.yml') }}
+          key: ios-ffi-v2-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'crates/pikos-ffi/**', 'crates/pikos-calendar-sync/**', 'crates/pikos-core/**', 'crates/pikos-db/**', 'crates/pikos-recurrence/**', 'crates/pikos-replica/**', '!crates/*/tests/**', '!crates/**/*.md', 'scripts/build-ios-framework.sh', 'scripts/gen-swift-bindings.sh', '.github/workflows/_ios.yml') }}
 
-      - name: Cache cargo
+      - name: Restore cargo
+        id: cargo
         if: steps.ffi.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.cargo/registry
@@ -90,8 +95,46 @@ jobs:
           key: ios-cargo-${{ hashFiles('Cargo.lock') }}
           restore-keys: ios-cargo-
 
+      # The CLI that seeds the count test's workspace. Its release build takes the runner's cores
+      # from xcodebuild for about three minutes, so a run that changed none of the crates it is
+      # built from takes it from here. The workspace itself is seeded fresh every run.
+      - name: Restore the seeding CLI
+        id: cli
+        uses: actions/cache/restore@v5
+        with:
+          path: ios-cli
+          key: ios-cli-v1-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'crates/**') }}
+
+      # The count test's 20,000-page workspace, started now and collected just before that test, so
+      # the CLI's build and the seeding (about one minute) overlap the package suites and the app's
+      # build instead of following them. Its own target directory, so neither it nor the framework
+      # build waits on the other's lock on `target/`.
+      - name: Start seeding the 20,000-page workspace
+        run: |
+          (
+            status=0
+            if [ ! -x ios-cli/pikos ]; then
+              CARGO_TARGET_DIR="$RUNNER_TEMP/seed-target" cargo build --release --quiet -p pikos-cli || status=$?
+            fi
+            if [ "$status" = 0 ] && [ ! -x ios-cli/pikos ]; then
+              mkdir -p ios-cli
+              cp "$RUNNER_TEMP/seed-target/release/pikos" ios-cli/ || status=$?
+            fi
+            if [ "$status" = 0 ]; then
+              ios-cli/pikos --db "$RUNNER_TEMP/pikos-large.sqlite" \
+                stress seed --pages 20000 --large-pages 0 --shape mixed --json || status=$?
+            fi
+            echo "$status" > "$RUNNER_TEMP/seed.status"
+          ) < /dev/null > "$RUNNER_TEMP/seed.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/seed.pid"
+
+      # Only what the runner image lacks: brew warns on a tool already there,
+      # and the no-new-warnings job fails the run on that warning.
       - name: Install the build tools
-        run: brew install xcodegen xcbeautify
+        run: |
+          for tool in xcodegen xcbeautify; do
+            command -v "$tool" >/dev/null || brew install "$tool"
+          done
 
       # ── The two artifacts the Xcode project cannot build for itself ────────
       #
@@ -112,6 +155,23 @@ jobs:
         env:
           PIKOS_IOS_TARGETS: aarch64-apple-ios-sim aarch64-apple-darwin
         run: bash scripts/build-ios-framework.sh
+
+      - name: Save PikosFFI.xcframework
+        if: steps.ffi.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: apps/ios/PikosCore/Frameworks/PikosFFI.xcframework
+          key: ${{ steps.ffi.outputs.cache-primary-key }}
+
+      - name: Save cargo
+        if: steps.ffi.outputs.cache-hit != 'true' && steps.cargo.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
 
       # ── The fast tests ────────────────────────────────────────────────────
       #
@@ -162,13 +222,56 @@ jobs:
           xcrun simctl list devices available | grep "$id"
           echo "SIM_ID=$id" >> "$GITHUB_ENV"
 
+      # A cold simulator takes minutes to come up. Booting it now lets that happen while the app
+      # builds, rather than inside the count test's step.
+      - name: Start booting the simulator
+        run: xcrun simctl boot "$SIM_ID" < /dev/null > "$RUNNER_TEMP/boot.log" 2>&1 &
+
+      # The UI tests are built here too, so the steps that run them only run them.
       - name: Build the app
         run: |
           set -o pipefail
-          xcodebuild build \
+          xcodebuild build-for-testing \
             -project apps/ios/Pikos/Pikos.xcodeproj \
             -scheme Pikos \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcbeautify
+
+      # On every push, unlike the flows below: the phone's half of the desktop's count gate, reads
+      # and rows rather than time. One test, on the 20,000-page template the desktop's `@large`
+      # tests use, seeded in the background since "Start seeding the 20,000-page workspace".
+      - name: Wait for the 20,000-page workspace
+        timeout-minutes: 15
+        run: |
+          pid=$(cat "$RUNNER_TEMP/seed.pid")
+          while [ ! -f "$RUNNER_TEMP/seed.status" ] && kill -0 "$pid" 2>/dev/null; do sleep 2; done
+          cat "$RUNNER_TEMP/seed.log"
+          status=$(cat "$RUNNER_TEMP/seed.status" 2>/dev/null || echo "none")
+          if [ "$status" != 0 ]; then
+            echo "::error::Seeding the 20,000-page workspace failed (exit status: $status). Its output is above; rerun the seed command from 'Start seeding the 20,000-page workspace' locally to reproduce."
+            exit 1
+          fi
+
+      - name: Save the seeding CLI
+        if: steps.cli.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ios-cli
+          key: ${{ steps.cli.outputs.cache-primary-key }}
+
+      - name: Read counts at 20,000 pages
+        env:
+          TEST_RUNNER_PIKOS_LARGE_TEMPLATE: ${{ runner.temp }}/pikos-large.sqlite
+        run: |
+          set -o pipefail
+          cat "$RUNNER_TEMP/boot.log"
+          xcrun simctl bootstatus "$SIM_ID" -b
+          xcodebuild test-without-building \
+            -project apps/ios/Pikos/Pikos.xcodeproj \
+            -scheme Pikos \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -only-testing:PikosUITests/CountTests \
             CODE_SIGNING_ALLOWED=NO \
             | xcbeautify
 
@@ -176,7 +279,7 @@ jobs:
         if: inputs.run-ui-tests
         run: |
           set -o pipefail
-          xcodebuild test \
+          xcodebuild test-without-building \
             -project apps/ios/Pikos/Pikos.xcodeproj \
             -scheme Pikos \
             -destination "platform=iOS Simulator,id=$SIM_ID" \

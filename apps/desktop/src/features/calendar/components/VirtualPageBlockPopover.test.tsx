@@ -113,20 +113,36 @@ describe("VirtualPageBlockPopover — completion", () => {
   it("offers a status toggle on a synced-origin occurrence", () => {
     renderPopover(makeOccurrence({ scheduleLocked: true, syncState: "active" }));
 
-    expect(screen.getByRole("button", { name: "Mark done" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Complete" })).toBeInTheDocument();
   });
 
   it("offers none on a native occurrence — those funnel to the head", () => {
     renderPopover(makeOccurrence({}));
 
-    expect(screen.queryByRole("button", { name: "Mark done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Complete" })).not.toBeInTheDocument();
   });
 
   it("names the dismissal local-only on an active mirror", () => {
     renderPopover(makeOccurrence({ scheduleLocked: true, syncState: "active" }));
 
-    expect(
-      screen.getByRole("button", { name: "Remove this occurrence from Pikos" })
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove this date from Pikos" })).toBeInTheDocument();
+  });
+
+  it("offers a synced-origin date Complete this one", () => {
+    renderPopover(makeOccurrence({ scheduleLocked: true, syncState: "active" }));
+
+    expect(screen.getByRole("button", { name: "Complete this one" })).toBeInTheDocument();
+  });
+
+  it("offers a native date no Complete this one, since its tick funnels to the head", () => {
+    renderPopover(makeOccurrence({}));
+
+    expect(screen.queryByRole("button", { name: "Complete this one" })).not.toBeInTheDocument();
+  });
+
+  it("names a native date's delete for the date alone", () => {
+    renderPopover(makeOccurrence({}));
+
+    expect(screen.getByRole("button", { name: "Delete this date" })).toBeInTheDocument();
   });
 });

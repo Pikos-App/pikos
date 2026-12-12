@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
  * the tailwind-merge and silently pins the box while the calendar's text size moves around it.
  */
 const SIZE_CLASS = {
+  /** A list row's box, the polish's 14pt. */
+  lg: "h-[calc(14px*var(--ui-text-scale,1))] w-[calc(14px*var(--ui-text-scale,1))]",
   md: "h-[calc(1rem*var(--ui-text-scale,1))] w-[calc(1rem*var(--ui-text-scale,1))]",
   sm: "h-[calc(0.875rem*var(--ui-text-scale,1))] w-[calc(0.875rem*var(--ui-text-scale,1))]",
   /** Month chips, and any row too short for the default. */
@@ -28,6 +30,9 @@ interface TaskCheckboxProps {
    *  tracks the type until it runs out of room. */
   maxPx?: number | undefined;
   className?: string | undefined;
+  /** Names the page in the button's label, so Voice Control and VoiceOver can tell one row's box
+   *  from the next. A span has no label: its interactive parent names the page. */
+  pageTitle?: string;
 }
 
 export function TaskCheckbox({
@@ -37,17 +42,21 @@ export function TaskCheckbox({
   className,
   maxPx,
   onChange,
+  pageTitle,
   size = "md",
 }: TaskCheckboxProps) {
   // Rendered as a `<span>` the box is nested in an interactive parent (a calendar block <button>),
   // and role="checkbox" there trips axe-core's nested-interactive rule.
   const isSpan = Tag === "span";
+  const verb = checked ? "Reopen" : "Complete";
+  const label = pageTitle ? `${verb} ${pageTitle}` : verb;
+
   return (
     <Tag
       aria-checked={isSpan ? undefined : checked}
-      aria-label={isSpan ? undefined : checked ? "Mark not done" : "Mark done"}
+      aria-label={isSpan ? undefined : label}
       className={cn(
-        "task-checkbox flex shrink-0 items-center justify-center rounded-sm border-[1.5px] transition-[background-color,border-color] duration-(--transition-fast)",
+        "task-checkbox flex shrink-0 items-center justify-center rounded-sm border-[1.5px] [transition:background-color_var(--transition-fast),border-color_var(--transition-fast)]",
         SIZE_CLASS[size],
         checked && "border-muted-foreground/40 bg-muted-foreground/40",
         !checked && !borderColor && "border-border-control",
@@ -65,7 +74,16 @@ export function TaskCheckbox({
       }}
       tabIndex={isSpan ? undefined : -1}
     >
-      {checked && <Check className="text-white" size={9} strokeWidth={2} />}
+      {/* Always mounted, so the tick draws in when it is checked and not on every
+          row that scrolls into view already done. */}
+      <Check
+        className={cn(
+          "text-white [transition:opacity_var(--transition-fast),scale_var(--transition-fast)]",
+          checked ? "scale-100 opacity-100" : "scale-50 opacity-0"
+        )}
+        size={9}
+        strokeWidth={2}
+      />
     </Tag>
   );
 }

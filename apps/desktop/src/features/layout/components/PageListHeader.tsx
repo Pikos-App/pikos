@@ -7,6 +7,7 @@ import {
   ArrowUpDown,
   CalendarDays,
   CaseSensitive,
+  Check,
   Flag,
   GripVertical,
   Plus,
@@ -22,12 +23,23 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { FolderSwitcher } from "@/features/folders";
+import { cn } from "@/lib/utils";
 import { IconToolbar } from "@/shared/components/IconToolbar";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
+import {
+  TITLE_BAR_ROW,
+  useWindowButtonsOverlay,
+  WINDOW_BUTTONS_INSET,
+} from "@/shared/hooks/useWindowButtonsOverlay";
+
+import { useLeftNavToggle } from "../hooks/useLeftNavToggle";
+import { SidebarToggleButton } from "./SidebarToggleButton";
 
 interface PageListHeaderProps {
   activeViewId: string;
   folders: Folder[];
+  /** The list's view title has scrolled out of sight, so the header names the view instead. */
+  isTitleScrolledAway: boolean;
   sidebarHidden: boolean;
   sortMode: SortMode;
   setSortMode: (viewId: string, mode: SortMode) => void;
@@ -36,23 +48,28 @@ interface PageListHeaderProps {
   onOpenDialog: (dialog: "search" | "quick-add") => void;
 }
 
+/** Manual leads, as on the phone. */
 const SORT_OPTIONS: { value: SortMode; label: string; icon: React.ReactNode }[] = [
+  { icon: <GripVertical size={13} />, label: "Manual", value: "manual" },
   { icon: <CalendarDays size={13} />, label: "Date", value: "date" },
   { icon: <CaseSensitive size={13} />, label: "Title", value: "title" },
   { icon: <Flag size={13} />, label: "Priority", value: "priority" },
-  { icon: <GripVertical size={13} />, label: "Manual", value: "manual" },
 ];
 
 function viewName(activeViewId: string, folders: Folder[]): string {
   if (activeViewId === "today") return "Today";
   if (activeViewId === "upcoming") return "Upcoming";
   if (activeViewId === "inbox") return "Inbox";
-  return folders.find((f) => f.id === activeViewId)?.name ?? "Pages";
+  const folder = folders.find((f) => f.id === activeViewId);
+  if (!folder) return "Pages";
+
+  return folder.name || "Untitled";
 }
 
 export function PageListHeader({
   activeViewId,
   folders,
+  isTitleScrolledAway,
   onOpenDialog,
   openSortMenu,
   setOpenSortMenu,
@@ -60,15 +77,40 @@ export function PageListHeader({
   sidebarHidden,
   sortMode,
 }: PageListHeaderProps) {
+  const windowButtonsOverlay = useWindowButtonsOverlay();
+  const clearsWindowButtons = windowButtonsOverlay && sidebarHidden;
+  const showsToggle = useLeftNavToggle().host === "pageList";
+
   return (
-    <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-3">
-      {sidebarHidden ? (
-        <FolderSwitcher />
-      ) : (
-        <span className="type-ui min-w-0 truncate text-foreground">
-          {viewName(activeViewId, folders)}
-        </span>
+    <div
+      className={cn(
+        TITLE_BAR_ROW,
+        "flex shrink-0 items-center justify-between gap-2 border-b px-3",
+        // The rule shows only once the list's title has scrolled under the header, as in Mail;
+        // with the title in view the header and the list read as one surface, like the page's.
+        isTitleScrolledAway ? "border-border" : "border-transparent",
+        clearsWindowButtons && WINDOW_BUTTONS_INSET
       )}
+      data-tauri-drag-region={windowButtonsOverlay || undefined}
+    >
+      <div
+        className="flex min-w-0 items-center gap-1"
+        data-tauri-drag-region={windowButtonsOverlay || undefined}
+      >
+        {showsToggle && <SidebarToggleButton />}
+        {sidebarHidden ? (
+          <FolderSwitcher />
+        ) : (
+          isTitleScrolledAway && (
+            <span
+              className="type-ui min-w-0 truncate font-semibold! text-foreground"
+              data-tauri-drag-region={windowButtonsOverlay || undefined}
+            >
+              {viewName(activeViewId, folders)}
+            </span>
+          )
+        )}
+      </div>
       <IconToolbar aria-label="Page actions" className="flex items-center gap-0.5">
         <TooltipIconButton
           icon={<Search size={13} />}
@@ -87,7 +129,7 @@ export function PageListHeader({
                 <DropdownMenuTrigger asChild>
                   <button
                     aria-label={`Sort: ${sortMode}`}
-                    className="rounded p-1 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover hover:text-text-secondary"
+                    className="rounded p-1 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-content-hover hover:text-text-secondary"
                     tabIndex={0}
                   >
                     <ArrowUpDown size={13} />
@@ -105,7 +147,14 @@ export function PageListHeader({
                 >
                   {icon}
                   {label}
-                  {sortMode === value && <span className="ml-auto text-action">✓</span>}
+                  {sortMode === value && (
+                    <Check
+                      aria-hidden
+                      className="ml-auto shrink-0 text-foreground"
+                      size={12}
+                      strokeWidth={2.5}
+                    />
+                  )}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -115,7 +164,7 @@ export function PageListHeader({
         {!folders.find((f) => f.id === activeViewId)?.isExternalCalendar && (
           <TooltipIconButton
             icon={<Plus size={15} />}
-            label="New Page"
+            label="New page"
             onClick={() => onOpenDialog("quick-add")}
             shortcut="mod+n"
             tabIndex={isDateGroupedView(activeViewId) ? 0 : -1}

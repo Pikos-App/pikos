@@ -1,6 +1,8 @@
 import type { AccountWithCalendars, SyncCalendar } from "@pikos/core";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { STILL_GOING_AFTER_MS } from "@/shared/hooks/useStillGoing";
 
 import { SyncAccountCard } from "./SyncAccountCard";
 
@@ -88,6 +90,18 @@ describe("SyncAccountCard", () => {
     expect(screen.queryByText("CalDAV · Connected")).not.toBeInTheDocument();
   });
 
+  // qa: SYNC-40
+  it("says the account is still syncing once a sync runs past a few seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      render_({ busy: true });
+      await act(() => vi.advanceTimersByTime(STILL_GOING_AFTER_MS));
+      expect(screen.getByText("CalDAV · Still syncing…")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // qa: SYNC-09:5
   it("offers a full refresh alongside the incremental resync", async () => {
     const onRefresh = vi.fn();
@@ -125,5 +139,27 @@ describe("SyncAccountCard", () => {
   it("handles an account with no discovered calendars", () => {
     render_({ account: account([]) });
     expect(screen.getByText("No calendars discovered.")).toBeInTheDocument();
+    expect(screen.queryByText(/Every calendar here is off/)).not.toBeInTheDocument();
+  });
+
+  // qa: SYNC-35:2
+  it("says every calendar is off and how to turn one on, with no dot beside an off switch", () => {
+    render_({
+      account: account([
+        cal({ enabled: false }),
+        cal({ displayName: "Work", enabled: false, id: "c2" }),
+      ]),
+    });
+    expect(
+      screen.getByText("Every calendar here is off. Turn one on to bring its events into Pikos.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Personal: Off" })).not.toBeInTheDocument();
+  });
+
+  // qa: SYNC-35:2
+  it("drops the off hint once a calendar is on, and names the on calendar's dot", () => {
+    render_({ account: account([cal(), cal({ displayName: "Work", enabled: false, id: "c2" })]) });
+    expect(screen.queryByText(/Every calendar here is off/)).not.toBeInTheDocument();
+    expect(screen.getByTitle("Personal: Stale")).toBeInTheDocument();
   });
 });

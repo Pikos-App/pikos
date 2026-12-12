@@ -5,14 +5,12 @@ import TipKit
 
 /// The list pane: the view being shown, the rest of today under it, and every verb a row has.
 /// The day under it is left out wherever the calendar is on screen beside it.
-///
-/// The title is the switcher, as on the desktop when the sidebar is hidden. Search lives in
-/// the bottom bar, in reach from either pane.
 struct PageListScreen: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(Route.self) private var route
     @Environment(SettingsStore.self) private var settings
     @Environment(PageDragSession.self) private var drag
+    @Environment(DeviceSync.self) private var deviceSync
 
     @State private var actions = PageActionState()
     @State private var isMovingOverdue = false
@@ -24,12 +22,12 @@ struct PageListScreen: View {
     private let swipeTip = SwipeRowTip()
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.shellLayout) private var layout
 
     var body: some View {
         VStack(spacing: 0) {
             header
+            NotSyncingBannerView()
             VStack(spacing: 0) {
                 content
                     .frame(maxHeight: .infinity)
@@ -38,13 +36,6 @@ struct PageListScreen: View {
                 } else {
                     DayPeek()
                         .transition(.move(edge: .bottom))
-                }
-            }
-            // An overlay, so the switcher's height never sets the pane's: as a stacked sibling, a
-            // keyboard raised to name a folder made the pane overflow and push the header under the clock.
-            .overlay(alignment: .top) {
-                if route.isSwitcherPresented {
-                    switcherLayer
                 }
             }
         }
@@ -61,7 +52,6 @@ struct PageListScreen: View {
             SchedulePageSheet(pages: batch.pages) { leaveSelection() }
         }
         .animation(reduceMotion ? nil : .pkQuick, value: isSelecting)
-        .animation(reduceMotion ? nil : .pkQuick, value: route.isSwitcherPresented)
         .onChange(of: store.scope) { _, _ in leaveSelection() }
         .onChange(of: isSelecting) { _, selecting in route.isSelectingPages = selecting }
         .task {
@@ -83,7 +73,10 @@ struct PageListScreen: View {
                         selection = []
                     } else {
                         Task {
-                            await store.loadAllRows()
+                            guard await store.loadAllRows() else {
+                                store.errorMessage = String(localized: "Couldn't read the whole list, so nothing was selected.")
+                                return
+                            }
                             selection = Set(selectable.map(\.id))
                         }
                     }
@@ -114,47 +107,39 @@ struct PageListScreen: View {
                         .font(.pkUI)
                         .foregroundStyle(.textAction)
                         .frame(minWidth: 44, minHeight: 44)
+                        .padding(.trailing, 8)
                 } else {
                     // Its room is kept, so the tools beside it stay put when the first page arrives.
                     Text("Select")
                         .font(.pkUI)
                         .frame(minWidth: 44, minHeight: 44)
+                        .padding(.trailing, 8)
                         .hidden()
                 }
-                Button {
-                    route.isSettingsPresented = true
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 16, weight: .regular))
-                        .foregroundStyle(.textSecondary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Settings")
             }
         }
     }
 
-    /// Spring-loaded, so a page carried onto the title and held there opens the folders to drop it on.
+    /// The menu button and the title are one control, spring-loaded, so a page carried onto either
+    /// and held there opens the folders to drop it on.
     private var switcherButton: some View {
         Button {
-            route.isSwitcherPresented = drag.page != nil || !route.isSwitcherPresented
+            route.isSwitcherPresented = true
         } label: {
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
+            HStack(spacing: 12) {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 18, weight: .regular))
+                    .foregroundStyle(.textSecondary)
+                VStack(alignment: .leading, spacing: 1) {
                     Text(store.scope.title)
                         .font(.pkScreenTitle)
                         .foregroundStyle(.textPrimary)
                         .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 13, weight: .semibold))
+                    Text(subline)
+                        .font(.pkUISm)
                         .foregroundStyle(.textTertiary)
-                        .rotationEffect(.degrees(route.isSwitcherPresented ? 180 : 0))
+                        .lineLimit(1)
                 }
-                Text(subline)
-                    .font(.pkUISm)
-                    .foregroundStyle(.textTertiary)
-                    .lineLimit(1)
             }
             .contentShape(Rectangle())
         }
@@ -168,13 +153,15 @@ struct PageListScreen: View {
     private var subline: String {
         let open = store.pages.count
         let count = open == 0 ? String(localized: "Nothing open") : String(localized: "\(open) open")
+        let note = deviceSync.syncingNote
+        let syncing = note.isShown ? " · " + note.progress.text : ""
         switch store.scope {
         case .today:
-            return Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + count
+            return Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) + " · " + count + syncing
         case .upcoming:
-            return String(localized: "Next seven days") + " · " + count
+            return String(localized: "Next seven days") + " · " + count + syncing
         case .inbox, .folder:
-            return count
+            return count + syncing
         }
     }
 
@@ -191,6 +178,9 @@ struct PageListScreen: View {
                     Divider()
                     Text("Last read in \(Int(read / .milliseconds(1))) ms")
                 }
+                if let count = store.readCount {
+                    Text("Reads so far: \(count.calls) calls, \(count.rows) rows")
+                }
             #endif
         } label: {
             Image(systemName: "arrow.up.arrow.down")
@@ -200,26 +190,6 @@ struct PageListScreen: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel("Sort")
-    }
-
-    /// Capped by the pane as well as by 560 points: a phone on its side has about 300 under the
-    /// header, and the trash at the switcher's foot has to stay above the bar.
-    private var switcherLayer: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .top) {
-                Color.black.opacity(colorScheme == .dark ? 0.5 : 0.16)
-                    .ignoresSafeArea(edges: .bottom)
-                    .onTapGesture { route.isSwitcherPresented = false }
-                    .accessibilityHidden(true)
-                    .transition(.opacity)
-                ScopeSwitcher()
-                    .frame(maxHeight: min(560, geometry.size.height - ShellBar.clearance))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 10)
-                    .padding(.top, 6)
-                    .transition(.opacity)
-            }
-        }
     }
 
     // MARK: - Content
@@ -238,8 +208,8 @@ struct PageListScreen: View {
     }
 
     private var list: some View {
-        // Nil unless selecting: a row in a List carrying any selection binding selects instead of opening.
-        List(selection: isSelecting ? $selection : nil) {
+        // No selection binding: select mode's circle is the row's own, so edit mode only adds handles.
+        List {
             // Only while the tip is live: an invalidated TipView still leaves an empty row behind.
             if !isSelecting && isSwipeTipAvailable {
                 TipView(swipeTip)
@@ -291,45 +261,46 @@ struct PageListScreen: View {
     private func row(_ page: PageSummary) -> some View {
         let done = page.status == "done"
         let facts = PageFacts(page)
-        let separatorLeading: CGFloat = isSelecting ? 0 : 44
+        let isSelected = selection.contains(page.id)
         // The checkbox sits beside the link, not inside it: a Button in a link's label loses its tap.
         return HStack(alignment: .top, spacing: 0) {
-            if !isSelecting {
+            if isSelecting {
+                SelectionMark(isSelected: isSelected)
+            } else {
                 CompletionToggle(isDone: done, priority: PagePriority(stored: page.priority)) { done in
                     Task { await store.setStatus(pageId: page.id, done: done) }
                 }
             }
-            PageRow(page: page, showsFolder: store.scope.isDateGrouped)
-                .padding(.leading, isSelecting ? 4 : 0)
+            PageRow(page: page, showsFolder: store.scope.isDateGrouped, dateActions: isSelecting ? nil : $actions)
+                .accessibilityAddTraits(isSelecting && isSelected ? .isSelected : [])
         }
         .contentShape(Rectangle())
         .modifier(OpensPage(id: page.id, isEnabled: !isSelecting))
-        .tag(page.id)
+        .modifier(SelectsOnTap(isEnabled: isSelecting) { toggleSelection(page.id) })
         .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 16))
         .listRowBackground(
             drag.page?.id == page.id || (layout == .split && route.openPageId == page.id)
                 ? Color.surfaceSelected : Color.surfacePrimary)
         .listRowSeparatorTint(.borderSecondary)
-        .alignmentGuide(.listRowSeparatorLeading) { _ in separatorLeading }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 44 }
         // The likeliest day, any other day, and a folder. The checkbox completes, so nothing is on
-        // the other side.
-        .swipeActions(edge: .trailing) {
+        // the other side. A full swipe never reaches Delete, so a calendar's page, with nothing else
+        // here, takes no full swipe.
+        .swipeActions(edge: .trailing, allowsFullSwipe: !page.scheduleLocked) {
             if !page.scheduleLocked {
-                if !done && !page.isRecurring {
-                    let day = Self.swipeDay(for: page.scheduledStart)
-                    Button {
-                        Task { await store.send(facts, to: day) }
-                    } label: {
-                        Label(day.label, systemImage: day.systemImage)
-                    }
-                    .tint(.interactiveFill)
-                    Button {
-                        actions.sheet = .schedule(facts)
-                    } label: {
-                        Label("When", systemImage: "calendar")
-                    }
-                    .tint(.interactiveFillNeutral)
+                let day = Self.swipeDay(for: page.scheduledStart)
+                Button {
+                    Task { await store.send(facts, to: day) }
+                } label: {
+                    Label(day.label, systemImage: day.systemImage)
                 }
+                .tint(.interactiveFill)
+                Button {
+                    actions.sheet = .schedule(facts)
+                } label: {
+                    Label("When", systemImage: "calendar")
+                }
+                .tint(.interactiveFillNeutral)
                 Button {
                     actions.sheet = .folder(facts)
                 } label: {
@@ -337,14 +308,14 @@ struct PageListScreen: View {
                 }
                 .tint(.interactiveFillNeutral)
             }
+            Button(role: .destructive) {
+                actions.delete(facts, in: store)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
         }
         .contextMenu { PageActionsMenu(page: facts, state: $actions) }
-        .modifier(SchedulableRow(page: facts, isEnabled: !isSelecting && canDragToSchedule(page)))
-    }
-
-    /// A repeating page's date belongs to its rule and a calendar's page to the calendar.
-    private func canDragToSchedule(_ page: PageSummary) -> Bool {
-        page.status != "done" && !page.isRecurring && !page.scheduleLocked
+        .modifier(SchedulableRow(page: facts, isEnabled: !isSelecting && facts.canSendToDay))
     }
 
     private func sectionHeader(_ title: String, section: WorkspaceStore.Section) -> some View {
@@ -383,13 +354,10 @@ struct PageListScreen: View {
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.surfacePrimary)
         .listRowSeparator(.hidden)
-        .selectionDisabled()
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityAddTraits(.isHeader)
     }
 
-    /// The day a page is likeliest to go to next: today for anything not yet due by today, and
-    /// tomorrow for what is.
     private static func swipeDay(for scheduledStart: String?) -> WhenChoice {
         guard let scheduledStart else { return .today }
         return String(scheduledStart.prefix(10)) <= DayLabel.today() ? .tomorrow : .today
@@ -465,8 +433,6 @@ struct PageListScreen: View {
         orderedSections.filter { !$0.pages.isEmpty }
     }
 
-    /// Date views arrive in schedule order, and a folder or the Inbox in the reader's chosen order,
-    /// read that way a window at a time.
     private var orderedSections: [WorkspaceStore.Section] { store.sections }
 
     /// Only a manual order can be arranged by hand, as on the desktop, and a date view is always in
@@ -584,7 +550,6 @@ struct PageListScreen: View {
 
     // MARK: - Selecting several
 
-    /// Finish, date, file, delete: one store call each and one notice, whose Undo covers a delete.
     private var selectionBar: some View {
         HStack(spacing: 0) {
             verb("Complete", systemImage: "checkmark.circle") {
@@ -598,7 +563,7 @@ struct PageListScreen: View {
             // disabled verb in its place.
             if selection.isEmpty {
                 verb("When", systemImage: "calendar") {}
-                verb("Move", systemImage: "folder") {}
+                verb("Move to folder", short: "Move", systemImage: "folder") {}
             } else {
                 Menu {
                     WhenMenuItems(
@@ -614,14 +579,29 @@ struct PageListScreen: View {
                     }
                     .pickerStyle(.inline)
                 } label: {
-                    verbLabel("Move", systemImage: "folder")
+                    verbLabel("Move to folder", short: "Move", systemImage: "folder")
                 }
             }
-            verb("Delete", systemImage: "trash", role: .destructive) {
+            verb(deleteSelectionTitle, short: "Delete", systemImage: "trash", role: .destructive) {
                 let ids = orderedSelection.map(\.id)
                 Task {
                     await store.trashPages(ids: ids)
                     leaveSelection()
+                }
+            }
+            if selection.isEmpty {
+                verb("More", systemImage: "ellipsis.circle") {}
+            } else {
+                Menu {
+                    // Nothing ticked: the selected pages can each have a different priority.
+                    Picker(selection: Binding(get: { Int64(-1) }, set: { setPriority($0) })) {
+                        PriorityChoices()
+                    } label: {
+                        Label("Priority", systemImage: "flag")
+                    }
+                    .pickerStyle(.menu)
+                } label: {
+                    verbLabel("More", systemImage: "ellipsis.circle")
                 }
             }
         }
@@ -634,27 +614,40 @@ struct PageListScreen: View {
     }
 
     private func verb(
-        _ title: LocalizedStringKey, systemImage: String, role: ButtonRole? = nil,
-        action: @escaping () -> Void
+        _ title: LocalizedStringKey, short: LocalizedStringKey? = nil, systemImage: String,
+        role: ButtonRole? = nil, action: @escaping () -> Void
     ) -> some View {
         Button(role: role, action: action) {
-            verbLabel(title, systemImage: systemImage, isDestructive: role == .destructive)
+            verbLabel(title, short: short, systemImage: systemImage, isDestructive: role == .destructive)
         }
         .buttonStyle(.plain)
         .disabled(selection.isEmpty)
     }
 
-    private func verbLabel(_ title: LocalizedStringKey, systemImage: String, isDestructive: Bool = false)
-        -> some View
-    {
+    /// `short` is drawn in place of `title` when two lines of it don't fit, as at the largest text
+    /// sizes; VoiceOver always reads `title`.
+    private func verbLabel(
+        _ title: LocalizedStringKey, short: LocalizedStringKey? = nil, systemImage: String,
+        isDestructive: Bool = false
+    ) -> some View {
         VStack(spacing: 3) {
             // One height for every symbol, or a taller one pushes its label below the others.
             Image(systemName: systemImage)
                 .font(.system(size: 17, weight: .regular))
                 .frame(height: 22)
-            Text(title)
-                .font(.system(.caption2, weight: .medium))
+            ViewThatFits(in: .vertical) {
+                Text(title)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(short ?? title)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .font(.system(.caption2, weight: .medium))
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
         .foregroundStyle(
             selection.isEmpty
                 ? Color.textDisabled : (isDestructive ? Color.statusOverdue : Color.textSecondary)
@@ -685,10 +678,30 @@ struct PageListScreen: View {
         selection = []
     }
 
+    private func toggleSelection(_ id: String) {
+        selection.formSymmetricDifference([id])
+    }
+
     private func schedule(to day: String?) {
         let pages = orderedSelection
         Task {
             await store.schedulePages(pages, to: day)
+            leaveSelection()
+        }
+    }
+
+    private var deleteSelectionTitle: LocalizedStringKey {
+        switch selection.count {
+        case 0: return "Delete"
+        case 1: return "Delete 1 page"
+        default: return "Delete \(selection.count) pages"
+        }
+    }
+
+    private func setPriority(_ stored: Int64) {
+        let ids = orderedSelection.map(\.id)
+        Task {
+            await store.setPriority(ids: ids, stored: stored)
             leaveSelection()
         }
     }
@@ -729,7 +742,21 @@ private struct OpensPage: ViewModifier {
     }
 }
 
-/// Lifting a row carries the page to the day under the list.
+/// In select mode a tap anywhere on a row selects it. Absent otherwise: even a simultaneous tap kept
+/// a row in the three panels from opening its page.
+private struct SelectsOnTap: ViewModifier {
+    let isEnabled: Bool
+    let onToggle: () -> Void
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.onTapGesture(perform: onToggle)
+        } else {
+            content
+        }
+    }
+}
+
 private struct SchedulableRow: ViewModifier {
     let page: PageFacts
     let isEnabled: Bool
@@ -741,7 +768,7 @@ private struct SchedulableRow: ViewModifier {
             content.onDrag {
                 drag.itemProvider(for: page)
             } preview: {
-                PageDragPreview(title: page.title)
+                PageDragPreview(title: page.title, isDone: page.isDone)
             }
         } else {
             content

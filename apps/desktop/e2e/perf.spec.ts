@@ -26,7 +26,7 @@ appTest("page list renders under 50ms on folder switch @perf", async ({ app }) =
   // Folder creation activates the new folder, so the Inbox click below is a real 0 -> 20 transition.
   await app
     .getByRole("toolbar", { name: "Folder actions" })
-    .getByRole("button", { name: "New Folder" })
+    .getByRole("button", { name: "New folder" })
     .click();
   await app.keyboard.press("Enter");
 

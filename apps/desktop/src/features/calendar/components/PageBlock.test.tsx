@@ -1,7 +1,6 @@
 // A detached synced timed block stays a real, editable page: it shows the broken-sync glyph
-// but is not dimmed-as-done. Only a `done` status applies the done treatment (opacity-50, no
-// line-through), so "not done" is asserted as the absence of that class, the only handle since
-// done state isn't otherwise exposed accessibly inside the block.
+// but is not dimmed-as-done. Only a `done` status fades a block, so "not done" is asserted as the
+// absence of that class.
 
 import type { CalendarBlock, PageSummary } from "@pikos/core";
 import { cleanup, screen } from "@testing-library/react";
@@ -10,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
+import { DONE_BLOCK_CLASS } from "../utils/calendarColors";
 import { PageBlock } from "./PageBlock";
 
 // globals: false in vitest config → @testing-library's auto-cleanup never runs.
@@ -50,10 +50,15 @@ function makeBlock(page: PageSummary): CalendarBlock {
   };
 }
 
-function renderBlock(page: PageSummary) {
+function renderBlock(page: PageSummary, hasRoomForTitle = true) {
   return renderWithProviders(
     <CalendarSettingsProvider>
-      <PageBlock block={makeBlock(page)} folderColor={undefined} onDoubleClick={vi.fn()} />
+      <PageBlock
+        block={makeBlock(page)}
+        folderColor={undefined}
+        hasRoomForTitle={hasRoomForTitle}
+        onDoubleClick={vi.fn()}
+      />
     </CalendarSettingsProvider>
   );
 }
@@ -64,7 +69,7 @@ describe("PageBlock — detached synced rendering", () => {
     expect(screen.getByLabelText("Not synced with a calendar")).toBeInTheDocument();
     expect(screen.getByText("Standup")).toBeInTheDocument();
     const block = screen.getByRole("button", { name: /Standup/ });
-    expect(block.className).not.toContain("opacity-50");
+    expect(block.className).not.toContain(DONE_BLOCK_CLASS);
   });
 
   it("is drawn at full strength, the same as a native page", () => {
@@ -81,6 +86,102 @@ describe("PageBlock — detached synced rendering", () => {
   it("applies the done treatment when the page is done", () => {
     renderBlock(makePage({ status: "done", syncState: "detached" }));
     const block = screen.getByRole("button", { name: /Standup/ });
-    expect(block.className).toContain("opacity-50");
+    expect(block.className).toContain(DONE_BLOCK_CLASS);
+    expect(screen.getByText("Standup").className).not.toContain("line-through");
+  });
+});
+
+describe("PageBlock — past and short blocks", () => {
+  // A past page that isn't done is still to do, so it reads at the same strength as one ahead.
+  it("draws a block that has ended, not done, the same as one still to come", () => {
+    renderBlock(makePage({ syncState: null }));
+    const upcomingClasses = screen.getByRole("button", { name: /Standup/ }).className;
+    cleanup();
+
+    renderWithProviders(
+      <CalendarSettingsProvider>
+        <PageBlock
+          block={{
+            ...makeBlock(makePage({ syncState: null })),
+            endDate: new Date("2020-01-06T10:00:00"),
+            startDate: new Date("2020-01-06T09:00:00"),
+          }}
+          folderColor={undefined}
+          hasRoomForTitle
+          onDoubleClick={vi.fn()}
+        />
+      </CalendarSettingsProvider>
+    );
+
+    const block = screen.getByRole("button", { name: /Standup/ });
+    expect(block.className).not.toContain(DONE_BLOCK_CLASS);
+    expect(block.className).toBe(upcomingClasses);
+  });
+
+  it("puts a 15-minute block's time on the title's line, after it", () => {
+    renderWithProviders(
+      <CalendarSettingsProvider>
+        <PageBlock
+          block={{
+            ...makeBlock(makePage({ syncState: null })),
+            endDate: new Date("2099-01-05T09:15:00"),
+          }}
+          folderColor={undefined}
+          onDoubleClick={vi.fn()}
+        />
+      </CalendarSettingsProvider>
+    );
+
+    const title = screen.getByText("Standup");
+    const start = screen.getByText("9");
+    const rest = screen.getByText(/^–9:15/);
+    const line = title.parentElement!;
+
+    expect([start.parentElement, rest.parentElement]).toEqual([line, line]);
+    expect(title.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(start.compareDocumentPosition(rest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // What doesn't fit wraps onto a clipped second line: the end time first, then the start, so a
+    // narrow block keeps its title.
+    expect(line.className).toMatch(/\bflex-wrap\b/);
+    expect(line.className).toMatch(/\boverflow-hidden\b/);
+    expect(line.className).toMatch(/h-\[1lh\]/);
+  });
+});
+
+describe("PageBlock — accessible name", () => {
+  it("says its time and its day", () => {
+    renderBlock(makePage({ syncState: null }));
+
+    expect(
+      screen.getByRole("button", { name: "Standup, 9–10 AM, Monday January 5" })
+    ).toBeInTheDocument();
+  });
+
+  it("says done when the page is done", () => {
+    renderBlock(makePage({ status: "done", syncState: null }));
+
+    expect(
+      screen.getByRole("button", { name: "Standup, 9–10 AM, Monday January 5, done" })
+    ).toBeInTheDocument();
+  });
+});
+
+describe("PageBlock — its checkbox", () => {
+  it("is drawn beside the title before any hover, so completing from the calendar is visible", () => {
+    const { container } = renderBlock(makePage({ syncState: null }));
+
+    const checkbox = container.querySelector(".task-checkbox");
+    expect(checkbox).not.toBeNull();
+    expect(checkbox!.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+  });
+});
+
+describe("PageBlock — too narrow for its title", () => {
+  it("shows its checkbox alone and still names the page", () => {
+    renderBlock(makePage({ syncState: null }), false);
+
+    expect(screen.queryByText("Standup")).not.toBeInTheDocument();
+    expect(screen.queryByText(/AM/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Standup/ })).toBeInTheDocument();
   });
 });

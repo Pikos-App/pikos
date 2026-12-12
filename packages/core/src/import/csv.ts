@@ -1,7 +1,13 @@
-import { addMinutes } from "date-fns";
+import { addDays, addMinutes, isValid } from "date-fns";
 
 import type { PagePriority, PageStatus } from "../types";
-import { isAllDayIso, isTimedIso } from "../utils/dates";
+import {
+  formatDateOnly,
+  formatLocalISO,
+  isAllDayIso,
+  isTimedIso,
+  parseLocalISO,
+} from "../utils/dates";
 import { isDone } from "../utils/page";
 import { parseRrule } from "../utils/recurrence";
 import type {
@@ -25,15 +31,16 @@ function toLocalISO(date: Date): string {
   return `${y}-${m}-${d}T${h}:${min}:${s}`;
 }
 
-/** A CSV date as 'YYYY-MM-DD' (date-only), 'YYYY-MM-DDTHH:MM:SS' (datetime, converted to local
- * time), or null if unparseable. */
+/**
+ * Parse a date/datetime string from CSV. Returns 'YYYY-MM-DD' for date-only values,
+ * 'YYYY-MM-DDTHH:MM:SS' (local time) for datetimes, or null if unparseable.
+ */
 function parseDateValue(raw: string): string | null {
   const s = raw.trim();
   if (!s) return null;
 
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
 
-  // Full ISO datetime, possibly with an offset like +0000.
   const isoMatch = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s);
   if (isoMatch) {
     const d = new Date(s);
@@ -51,9 +58,9 @@ function parseDateValue(raw: string): string | null {
 }
 
 /**
- * A date as date-only. For rows with an "Is All Day" flag: TickTick exports those as midnight-UTC
- * timestamps, and going through `new Date()` shifts the date in non-UTC zones, so the calendar
- * date is taken from the leading YYYY-MM-DD with no timezone math.
+ * Parse a date value as date-only (YYYY-MM-DD) for rows flagged all-day. TickTick exports
+ * those as midnight-UTC timestamps, and converting through `new Date()` shifts the date in
+ * non-UTC timezones, so the leading date is taken as is.
  */
 function parseAllDayDate(raw: string): string | null {
   const s = raw.trim();
@@ -62,6 +69,7 @@ function parseAllDayDate(raw: string): string | null {
   return match ? match[1]! : null;
 }
 
+/** Handles quoted fields containing commas/newlines. */
 export function parseCSV(text: string): Record<string, string>[] {
   const rows: Record<string, string>[] = [];
   const lines = splitCSVLines(text);
@@ -83,6 +91,7 @@ export function parseCSV(text: string): Record<string, string>[] {
   return rows;
 }
 
+/** Splits on newlines outside quotes, so a quoted field can span lines. */
 function splitCSVLines(text: string): string[] {
   const lines: string[] = [];
   let current = "";
@@ -132,7 +141,7 @@ function parseCSVRow(line: string): string[] {
   return fields;
 }
 
-/** TickTick backups put metadata lines before the CSV headers. */
+/** Strip TickTick backup preamble (metadata lines before the actual CSV headers). */
 function stripTickTickPreamble(text: string): string {
   const headerPattern = /^"?Folder Name"?|^"?List Name"?/m;
   const match = headerPattern.exec(text);
@@ -140,13 +149,14 @@ function stripTickTickPreamble(text: string): string {
   return text;
 }
 
-/** An ISO 8601 duration offset (TickTick: `PT0S` on time, `-PT5M` five minutes before) as
- * minutes_before (>= 0), or null if unparseable. */
+/**
+ * Parse an ISO 8601 duration offset to minutes before (>= 0), or null if unparseable.
+ * TickTick writes reminders as `PT0S` (on time) or negative offsets like `-PT5M`, `-P1D`.
+ */
 export function parseDurationToMinutes(duration: string): number | null {
   const trimmed = duration.trim();
   if (!trimmed) return null;
 
-  // TickTick writes "before" as a negative duration.
   const normalized = trimmed.startsWith("-") ? trimmed.slice(1) : trimmed;
 
   const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(normalized);
@@ -155,20 +165,19 @@ export function parseDurationToMinutes(duration: string): number | null {
   const days = Number(match[1] ?? 0);
   const hours = Number(match[2] ?? 0);
   const minutes = Number(match[3] ?? 0);
-  // Seconds round to the nearest minute.
   const seconds = Number(match[4] ?? 0);
 
   return days * 1440 + hours * 60 + minutes + Math.round(seconds / 60);
 }
 
-/** Columns `preprocessTodoistRows` adds, named so the generic header heuristics map them to the
- *  source ID and the parent the import nests under. */
+/** Columns `preprocessTodoistRows` adds, named so the header heuristics map them to the
+ *  source ID and parent. */
 const TODOIST_ID_HEADERS = ["taskId", "parentId"];
 
 /**
- * Merges TYPE="note" rows into the previous task, skips meta, section and empty rows, and gives
- * each task an ID and its parent's. A Todoist export carries nesting only as INDENT, so without
- * this every subtask imported flat.
+ * Merges TYPE="note" rows into the previous task, drops meta, section and empty rows, and
+ * gives each task an ID and its parent's ID. An export carries nesting only as INDENT, so
+ * without this every subtask imported flat.
  */
 function preprocessTodoistRows(rows: Record<string, string>[]): Record<string, string>[] {
   const result: Record<string, string>[] = [];
@@ -228,6 +237,7 @@ export function prepareCSVRows(text: string): PreparedCSV {
   return { headers, rows };
 }
 
+/** Header name → suggested Pikos field (case-insensitive lookup). */
 const HEADER_HEURISTICS: Record<string, PikosFieldKey> = {
   body: "body",
   category: "folder",
@@ -312,7 +322,7 @@ export function suggestColumnMappings(
       else if (normalized === "indent") suggested = "skip";
       else if (normalized === "deadline") suggested = "scheduledEnd";
     } else if (detectedSource === "TickTick") {
-      // TickTick's "Folder Name" is always empty; "List Name" holds the folder.
+      // "Folder Name" is always empty in TickTick; "List Name" has the folder.
       if (normalized === "folder name") suggested = "skip";
       else if (normalized === "list name") suggested = "folder";
       else if (normalized === "start date") suggested = "scheduledStart";
@@ -363,7 +373,7 @@ export function suggestValueMappings(
         let target = "not_started";
 
         if (detectedSource === "TickTick") {
-          // TickTick: 0 normal, 1 completed, 2 archived, -1 completed recurring.
+          // 0=Normal, 1=Completed, 2=Archived, -1=completed recurring
           if (v === "1" || v === "2" || v === "-1") target = "done";
         } else {
           const lower = v.toLowerCase();
@@ -389,7 +399,7 @@ export function suggestValueMappings(
 
   return {
     entries: uniqueValues.map((v) => {
-      let target = "0";
+      let target = "0"; // none
 
       if (detectedSource === "TickTick") {
         const map: Record<string, string> = { "0": "0", "1": "4", "3": "3", "5": "2" };
@@ -422,7 +432,7 @@ export function suggestValueMappings(
   };
 }
 
-/** Why known columns are safe to skip, by lowercase header. */
+/** Why a known column is safe to skip, keyed by source then lowercase header. */
 const KNOWN_SKIP_REASONS: Record<string, Record<string, string>> = {
   TickTick: {
     "column name": "TickTick Kanban column — no equivalent in Pikos",
@@ -441,8 +451,8 @@ const KNOWN_SKIP_REASONS: Record<string, Record<string, string>> = {
     author: "task author — not tracked in Pikos",
     date_lang: "date language hint — handled automatically",
     deadline_lang: "deadline language hint — handled automatically",
-    duration: "duration computed from scheduled start + end instead",
-    duration_unit: "duration computed from scheduled start + end instead",
+    duration: "read automatically — sets the end from the start and its unit",
+    duration_unit: "read automatically — minutes set an end time, days a multi-day span",
     indent: "subtask nesting level — map manually via Parent ID if needed",
     is_collapsed: "section collapse state — not applicable",
     responsible: "task assignee — not tracked in Pikos",
@@ -451,8 +461,7 @@ const KNOWN_SKIP_REASONS: Record<string, Record<string, string>> = {
   },
 };
 
-/** A raw-row value by case-insensitive header, for auxiliary columns like DURATION that map to
- * no Pikos field. */
+/** First non-empty value among columns matching `names` (case-insensitive), for columns not mapped to a Pikos field. */
 function findColumnValue(
   row: Record<string, string>,
   headers: string[],
@@ -542,8 +551,8 @@ export function applyMappings(
           .filter(Boolean)
       : [];
 
-    // An unparseable scheduledStart (Todoist natural language) falls back to scheduledEnd
-    // (DEADLINE). All-day rows parse date-only, so the calendar uses the all-day row and not a
+    // An unparseable start (Todoist natural language) falls back to the end (DEADLINE). An
+    // all-day flag parses as date-only so the event lands in the all-day row, not as a
     // zero-duration timed block.
     const isAllDayFlag =
       (findColumnValue(row, headers, ["is all day", "is_all_day"]) ?? "").toLowerCase() === "true";
@@ -556,15 +565,19 @@ export function applyMappings(
       scheduledEnd = null;
     }
 
-    // Duration gives scheduledEnd (Todoist DURATION=30, DURATION_UNIT=minute); not for all-day.
+    // Todoist's DURATION counts DURATION_UNIT, "minute" or "day". A span in days on a
+    // dated task is all-day, and its stored end is the last day, so 3 days ends 2 later.
     if (!isAllDayFlag && scheduledStart && !scheduledEnd) {
       const durationStr = findColumnValue(row, headers, ["duration"]);
       if (durationStr) {
-        const durationMinutes = Number(durationStr);
-        if (!isNaN(durationMinutes) && durationMinutes > 0) {
+        const duration = Number(durationStr);
+        const isInDays =
+          (findColumnValue(row, headers, ["duration_unit"]) ?? "").toLowerCase() === "day";
+
+        if (!isNaN(duration) && duration > 0) {
           let timedStart = scheduledStart;
 
-          // A date-only start may hide a time in the raw field ("today at 11:00").
+          // A date-only start may still carry a time in the raw text ("today at 11:00").
           if (isAllDayIso(timedStart)) {
             const rawDateField = get(row, "scheduledStart");
             const timeMatch = /(\d{1,2}):(\d{2})/.exec(rawDateField);
@@ -573,17 +586,20 @@ export function applyMappings(
               const m = timeMatch[2]!;
               timedStart = `${scheduledStart}T${h}:${m}:00`;
             } else {
-              // No time info: an all-day block, no duration.
               timedStart = "";
             }
           }
 
           if (timedStart && isTimedIso(timedStart)) {
-            const startDate = new Date(timedStart);
-            if (!isNaN(startDate.getTime())) {
+            const startDate = parseLocalISO(timedStart);
+            if (isValid(startDate)) {
               scheduledStart = timedStart;
-              scheduledEnd = toLocalISO(addMinutes(startDate, durationMinutes));
+              scheduledEnd = formatLocalISO(
+                isInDays ? addDays(startDate, duration) : addMinutes(startDate, duration)
+              );
             }
+          } else if (isInDays && duration > 1) {
+            scheduledEnd = formatDateOnly(addDays(parseLocalISO(scheduledStart), duration - 1));
           }
         }
       }
@@ -595,7 +611,7 @@ export function applyMappings(
     const sourceId = get(row, "sourceId") || null;
     const sourceParentId = get(row, "sourceParentId") || null;
 
-    // TickTick reminders are ISO 8601 durations, comma- or semicolon-separated.
+    // Several reminders may be comma- or semicolon-separated.
     const rawReminder = get(row, "reminder");
     const reminderMinutes: number[] = [];
     if (rawReminder) {
@@ -608,9 +624,8 @@ export function applyMappings(
     const effectiveCompletedAt =
       status === "done" ? (completedAt ?? new Date().toISOString()) : completedAt;
 
-    // TickTick's "Repeat" column is an iCal RRULE. A completed row is a historical occurrence, so
-    // its rule is dropped and the page stays a one-off record; the active template imports as a
-    // separate row with the same rule.
+    // A completed row is a past occurrence: drop its rule silently so it stays a one-off
+    // record. The active template imports as its own row with the same rule.
     let rrule: string | null = null;
     const rawRepeat = get(row, "repeat");
     if (rawRepeat && status !== "done") {

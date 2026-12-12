@@ -104,7 +104,7 @@ describe("accountsNotSyncing", () => {
     };
   }
 
-  // qa: SYNC-37:1
+  // qa: SYNC-37:5
   it("names an account that needs reconnecting, before any pass has run", () => {
     const found = accountsNotSyncing([account([cal(true, ago(3 * HOUR))], true)], null, NOW);
     expect(found.map((f) => f.reason)).toEqual(["reconnectNeeded"]);
@@ -115,13 +115,29 @@ describe("accountsNotSyncing", () => {
     expect(accountsNotSyncing([account([cal(false, ago(3 * HOUR))], true)], null, NOW)).toEqual([]);
   });
 
-  // qa: SYNC-38:1
+  // qa: SYNC-38:5
   it("names an account a pass failed to update for over an hour", () => {
     const found = accountsNotSyncing([account([cal(true, ago(HOUR + 60_000))])], NOW, NOW);
     expect(found.map((f) => f.reason)).toEqual(["unreachable"]);
   });
 
-  // qa: SYNC-38:2
+  // qa: SYNC-38:5
+  it("names an account as failing, not unreachable, when the pass reported it failed", () => {
+    const stale = [account([cal(true, ago(HOUR + 60_000))])];
+    expect(accountsNotSyncing(stale, NOW, NOW, new Set(["a"])).map((f) => f.reason)).toEqual([
+      "failing",
+    ]);
+    expect(accountsNotSyncing(stale, NOW, NOW, new Set(["other"])).map((f) => f.reason)).toEqual([
+      "unreachable",
+    ]);
+  });
+
+  it("says nothing within the hour for an account the pass reported failed", () => {
+    const fresh = [account([cal(true, ago(HOUR - 60_000))])];
+    expect(accountsNotSyncing(fresh, NOW, NOW, new Set(["a"]))).toEqual([]);
+  });
+
+  // qa: SYNC-38:5
   it("says nothing after the Mac wakes until a pass has failed", () => {
     // The last pass ended when the last sync did, hours ago, before the Mac slept.
     const slept = ago(8 * HOUR);

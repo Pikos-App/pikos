@@ -4,33 +4,43 @@ import {
   buildPageListRows,
   groupTodayPages,
   groupUpcomingPages,
+  isDone,
+  nextDueTodayId,
   nowLocalISO,
   occurrenceDateOf,
+  pageActions,
   partitionToggleSelection,
   shouldHideSidebar,
+  viewerStart,
 } from "@pikos/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 
-import { useLayoutMode } from "@/features/layout/breakpoints";
 import { useScrollAnchor } from "@/features/layout/hooks/useScrollAnchor";
 import { PageListItem, useMoveOverdueToToday, usePageListContext } from "@/features/pages";
 import { useActiveSortMode } from "@/features/pages/hooks/useActiveSortMode";
+import { type Step, useStepPage } from "@/features/pages/hooks/useStepPage";
 import { cn } from "@/lib/utils";
+import { FolderChip } from "@/shared/components/FolderChip";
 import { InsertionLine } from "@/shared/components/InsertionLine";
+import { ViewTitle } from "@/shared/components/ViewTitle";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useSelection } from "@/shared/context/SelectionContext";
 import { useUI } from "@/shared/context/UIContext";
+import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useInsertionLine } from "@/shared/hooks/useInsertionLine";
+import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
 import { useNow } from "@/shared/hooks/useNow";
+import { type SendDay, usePageRowActions } from "@/shared/hooks/usePageRowActions";
 import { isArrowKeyConsumer, isInteractiveTarget } from "@/shared/keyboard/isInteractiveTarget";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
+import { registerScreenMenu, setPageListMenuEnabled } from "@/shared/menu/screenMenu";
 
 import { PageListEmptyState } from "./PageListEmptyState";
 import { PageListHeader, viewName } from "./PageListHeader";
@@ -40,15 +50,36 @@ const PRELOAD_ROWS = 30;
 
 /** A row not loaded yet takes a subtitle row's height, the taller kind, so loading it shrinks the
  *  list below the screen rather than pushing what's on screen down. */
+/** A section header is a line of text 26pt tall with 10pt above it, its chevron in line with the
+ *  rows' checkboxes. Padding rather than margin, so the virtualizer measures the gap. */
+const SECTION_HEADER =
+  "flex w-full items-center pt-[calc(10px*var(--ui-text-scale,1))] px-[calc(18px*var(--ui-text-scale,1))]";
+const SECTION_LABEL =
+  "flex min-h-[calc(26px*var(--ui-text-scale,1))] items-center gap-1.5 text-sm font-semibold text-text-secondary";
+const SECTION_COUNT = "ml-1 font-normal text-text-tertiary tabular-nums";
+
 function placeholderHeight(density: string): number {
   if (density === "compact") return 44;
-  return density === "spacious" ? 76 : 68;
+  return density === "spacious" ? 76 : 72;
+}
+
+/** "Tuesday, September 15". */
+function todaySubtitle(now: Date): string {
+  return now.toLocaleDateString(undefined, { day: "numeric", month: "long", weekday: "long" });
 }
 
 interface PageListPanelProps {
   width: number;
   onResizeStart: (e: React.MouseEvent) => void;
 }
+
+function sharedFolderId(pages: PageSummary[]): string | null | undefined {
+  const folderIds = new Set(pages.map((p) => p.folderId ?? null));
+  return folderIds.size === 1 ? [...folderIds][0] : undefined;
+}
+
+const canMoveToFolder = (page: PageSummary) =>
+  pageActions(page).some((a) => a.id === "move-to-folder" && a.offered);
 
 export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const {
@@ -57,8 +88,6 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     completedHasMore,
     completedPages,
     folders,
-    handleMoveToFolder,
-    handlePriorityChange,
     handleRenameCancel,
     handleRenameChange,
     handleRenameCommit,
@@ -72,7 +101,6 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     visiblePages,
   } = usePageListContext();
   const {
-    clearSchedule,
     completeRecurringPage,
     completeSyncedOccurrence,
     recurrenceRules,
@@ -98,10 +126,12 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   } = useSelection();
   const { isDraggingOverCalendar } = useCalendarDnD();
   const { moveOverdueToToday } = useMoveOverdueToToday();
+  const { clearDates, moveToFolder, sendToDay, setPriority, stopRepeating } = usePageRowActions();
+  const { requestUndoableAction } = useUndoDelete();
   const sortMode = useActiveSortMode();
+  const { canStep, stepPage } = useStepPage(cached?.single ?? null);
   const sidebarHidden = shouldHideSidebar(useLayoutMode());
   const { density } = useInterfaceSettings();
-  const [showRelative, setShowRelative] = useLocalStorage(STORAGE_KEYS.showRelativeDates, false);
   const [overdueCollapsed, setOverdueCollapsed] = useLocalStorage(
     STORAGE_KEYS.overdueCollapsed,
     true
@@ -120,9 +150,6 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     if (willExpand) void onExpandCompleted();
   }
 
-  function toggleDateFormat() {
-    setShowRelative((v) => !v);
-  }
   function toggleOverdue() {
     setOverdueCollapsed((v) => !v);
   }
@@ -135,6 +162,10 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     isDraggingOverCalendar || sortMode !== "manual" ? undefined : insertBeforeIdRaw;
 
   const listRef = useRef<HTMLDivElement>(null);
+  /** Where the menu bar's Move to Folder… opens its picker: under the header, since the pages it
+   *  moves may be off screen or not in this list at all. */
+  const [folderPickerAnchor, setFolderPickerAnchor] = useState<HTMLDivElement | null>(null);
+  const [folderPickerPages, setFolderPickerPages] = useState<PageSummary[] | null>(null);
   const navRafRef = useRef<number | null>(null);
 
   const isTodayView = activeViewId === "today";
@@ -144,6 +175,13 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     ? groupTodayPages(visiblePages, now)
     : { overdue: [], today: [] };
   const daySections = isUpcomingView ? groupUpcomingPages(visiblePages) : [];
+  const nextDueId = nextDueTodayId(
+    visiblePages.flatMap((p) => {
+      const start = viewerStart(p);
+      return start ? [{ id: p.id, isDone: isDone(p), start }] : [];
+    }),
+    now
+  );
 
   const { pageToRowIndex, rows } = buildPageListRows({
     completedCollapsed,
@@ -167,6 +205,24 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       : {}),
   });
 
+  const isEmptyView = rows[0]?.type === "empty-state";
+  useEffect(() => {
+    if (isEmptyView) void onExpandCompleted();
+  }, [isEmptyView, activeViewId]);
+
+  /** The view title scrolls with the rows above them, so the rows start this far down the list. */
+  const titleRef = useRef<HTMLDivElement>(null);
+  const [titleHeight, setTitleHeight] = useState(0);
+  useLayoutEffect(() => {
+    const title = titleRef.current;
+    if (!title) return;
+
+    const observer = new ResizeObserver(() => setTitleHeight(title.offsetHeight));
+    observer.observe(title);
+    setTitleHeight(title.offsetHeight);
+    return () => observer.disconnect();
+  }, []);
+
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual + React Compiler known issue
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -188,14 +244,15 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
           return row.count * placeholderHeight(density);
         case "page": {
           if (density === "compact") return 44;
-          const base = row.page.subtitle ? 68 : 52;
-          return density === "spacious" ? base + 8 : base;
+          const base = row.page.subtitle ? 72 : 56;
+          return density === "spacious" ? base + 4 : base;
         }
       }
     },
     getItemKey: (index) => rows[index]?.key ?? String(index),
     getScrollElement: () => listRef.current,
     overscan: 15,
+    scrollMargin: titleHeight,
   });
 
   // A cached list loads what scrolls into view, and a little past it, section by section.
@@ -205,6 +262,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const scrollTop = virtualizer.scrollOffset ?? 0;
   // Coarse, so scrolling inside one tail block re-checks every few rows rather than every pixel.
   const scrolledRows = Math.floor(scrollTop / placeholderHeight(density));
+  const isTitleScrolledAway = titleHeight > 0 && scrollTop >= titleHeight;
   useEffect(() => {
     if (!cached) return;
     const spans = new Map<string, { first: number; last: number }>();
@@ -324,7 +382,15 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   // Registered globally so Space works after Cmd+A whichever non-editable element holds focus; the
   // `when` gate keeps it inert outside the page-list context.
   async function toggleSelected() {
+    await flipStatuses(cached ? await selectedPages() : loadedSelection());
+  }
+
+  async function completeSelected() {
     const selected = cached ? await selectedPages() : loadedSelection();
+    await flipStatuses(selected.filter((p) => !isDone(p)));
+  }
+
+  async function flipStatuses(selected: PageSummary[]) {
     const { recurring, toComplete, toUncomplete } = partitionToggleSelection(selected, (id) =>
       recurrenceRules.some((r) => r.pageId === id)
     );
@@ -332,6 +398,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     // Plain flips are ONE transactional write per status group, awaited so nothing else writes concurrently.
     if (toComplete.length > 0) await setPagesStatus(toComplete, "done", nowLocalISO());
     if (toUncomplete.length > 0) await setPagesStatus(toUncomplete, "not_started", null);
+    offerFlipUndo(toComplete, toUncomplete);
     // Recurring completion clones and advances the head, so it can't be a plain flip. Done one at a
     // time to avoid racing the WAL pool, and never through the gap dialog (its single pending slot
     // would drop all but the last), so a bulk tick completes one occurrence each.
@@ -352,6 +419,32 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       } else await completeRecurringPage(p.id);
     }
   }
+
+  /** Undo flips the plain pages back; a page it reopened is done again as of now, since the list
+   *  doesn't hold when it was first done. A repeating page's tick made a done copy and moved the
+   *  series on, which no write takes back, so it has no Undo. */
+  function offerFlipUndo(completed: string[], reopened: string[]) {
+    const isNothingFlipped = completed.length === 0 && reopened.length === 0;
+    if (isNothingFlipped) return;
+
+    const count = (ids: string[]) => (ids.length === 1 ? "" : ` ${ids.length}`);
+    const label =
+      reopened.length === 0
+        ? `Marked${count(completed)} done`
+        : completed.length === 0
+          ? `Marked${count(reopened)} not done`
+          : `Marked ${completed.length} done, ${reopened.length} not done`;
+    requestUndoableAction(
+      `flip-status:${crypto.randomUUID()}`,
+      label,
+      () => void undoFlip(completed, reopened)
+    );
+  }
+
+  async function undoFlip(completed: string[], reopened: string[]) {
+    if (completed.length > 0) await setPagesStatus(completed, "not_started", null);
+    if (reopened.length > 0) await setPagesStatus(reopened, "done", nowLocalISO());
+  }
   useKeyboardShortcut(
     "Space",
     () => {
@@ -364,7 +457,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     },
     {
       group: "Page list",
-      label: "Toggle completion",
+      label: "Complete or reopen",
       preventDefault: true,
       when: () =>
         !renamingId &&
@@ -407,6 +500,34 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     preventDefault: true,
     repeat: true,
     when: canNavigatePages,
+  });
+
+  /** The keys move the open page, and stand down while a selection is up, since the menu's Move Up
+   *  moves one page and the keys would otherwise pick which one. */
+  function canStepOpenPage(step: Step) {
+    const isListFocused = !renamingId && !isInteractiveTarget(document.activeElement);
+
+    return (
+      isListFocused &&
+      selectedPageIds.size === 0 &&
+      activePage !== null &&
+      canStep(activePage.id, step)
+    );
+  }
+  function stepOpenPage(step: Step) {
+    if (activePage) stepPage(activePage.id, step);
+  }
+  useKeyboardShortcut("Mod+Alt+ArrowUp", () => stepOpenPage(-1), {
+    group: "Page list",
+    label: "Move page up",
+    preventDefault: true,
+    when: () => canStepOpenPage(-1),
+  });
+  useKeyboardShortcut("Mod+Alt+ArrowDown", () => stepOpenPage(1), {
+    group: "Page list",
+    label: "Move page down",
+    preventDefault: true,
+    when: () => canStepOpenPage(1),
   });
 
   function handlePageClick(page: (typeof visiblePages)[0], e: React.MouseEvent) {
@@ -458,31 +579,130 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     });
   }
 
-  function batchAction(page: PageSummary, action: (p: PageSummary) => void) {
-    onMenuTargets(page, (pages) => {
-      for (const p of pages) action(p);
+  /** The menu bar's Page items act on the selection, or on the open page when nothing is selected,
+   *  as the row menu acts on the selection its row is in. */
+  const hasMenuTarget = selectedPageIds.size > 0 || activePage !== null;
+  useEffect(() => {
+    setPageListMenuEnabled(hasMenuTarget);
+  }, [hasMenuTarget]);
+  useEffect(() => () => setPageListMenuEnabled(false), []);
+
+  const menuCommandsRef = useRef({
+    completeFromMenu,
+    moveToFolderFromMenu,
+    renameFromMenu,
+    sendFromMenu,
+  });
+  menuCommandsRef.current = {
+    completeFromMenu,
+    moveToFolderFromMenu,
+    renameFromMenu,
+    sendFromMenu,
+  };
+  useEffect(() => {
+    const unregister = [
+      registerScreenMenu("page_complete", () => menuCommandsRef.current.completeFromMenu()),
+      registerScreenMenu("page_today", () => menuCommandsRef.current.sendFromMenu("send-today")),
+      registerScreenMenu("page_tomorrow", () =>
+        menuCommandsRef.current.sendFromMenu("send-tomorrow")
+      ),
+      registerScreenMenu("page_move_to_folder", () =>
+        menuCommandsRef.current.moveToFolderFromMenu()
+      ),
+      registerScreenMenu("page_rename", () => menuCommandsRef.current.renameFromMenu()),
+    ];
+    return () => {
+      for (const off of unregister) off();
+    };
+  }, []);
+
+  /** Complete only finishes, never reopens, since the item's name says so. */
+  function completeFromMenu() {
+    if (selectedPageIds.size > 0) {
+      void completeSelected();
+      return;
+    }
+
+    if (activePage && !isDone(activePage)) handleToggleStatus(activePage.id, activePage.status);
+  }
+
+  function sendFromMenu(day: SendDay) {
+    if (selectedPageIds.size === 0) {
+      if (activePage) sendToDay([activePage], day);
+      return;
+    }
+
+    void selectedPages().then((pages) => {
+      sendToDay(pages, day);
+      clearSelection();
     });
   }
 
+  /** A calendar's pages stay in its folder, so they're left out, as the row menu leaves them. */
+  function moveToFolderFromMenu() {
+    const openMovable = (pages: PageSummary[]) => {
+      const movable = pages.filter(canMoveToFolder);
+      if (movable.length > 0) setFolderPickerPages(movable);
+    };
+
+    if (selectedPageIds.size === 0) {
+      if (activePage) openMovable([activePage]);
+      return;
+    }
+
+    void selectedPages().then(openMovable);
+  }
+
+  function moveFolderPickerPages(folderId: string | null) {
+    moveToFolder(folderPickerPages ?? [], folderId);
+
+    if (selectedPageIds.size > 0) clearSelection();
+  }
+
+  /** Renames in the row, so only a page this list shows, and only one. */
+  function renameFromMenu() {
+    const isSeveral = selectedPageIds.size > 1;
+    if (isSeveral) return;
+
+    const page = selectedPageIds.size === 1 ? loadedSelection()[0] : activePage;
+    if (!page) return;
+
+    const rowIndex = pageToRowIndex.get(page.id);
+    const canRename = pageActions(page).some((a) => a.id === "rename" && a.offered);
+    if (rowIndex === undefined || !canRename) return;
+
+    virtualizer.scrollToIndex(rowIndex, { align: "auto" });
+    setRenamingId(page.id);
+  }
+
   function renderPageItem(page: (typeof visiblePages)[0]) {
+    const isOnePage = menuActsOn(page.id) === 1;
+    const canMoveUp = isOnePage && canStep(page.id, -1);
+    const canMoveDown = isOnePage && canStep(page.id, 1);
+
     return (
       <PageListItem
         folders={folders}
         isActive={activePage?.id === page.id}
+        isNextDue={page.id === nextDueId}
         isRenaming={renamingId === page.id}
         isSelected={selectedPageIds.has(page.id)}
         key={page.id}
         menuActsOn={menuActsOn(page.id)}
-        onClearDate={() => batchAction(page, (p) => void clearSchedule(p.id))}
+        onClearDate={() => onMenuTargets(page, clearDates)}
+        onCompleteSelection={() => void completeSelected()}
         onDelete={() => onMenuTargets(page, (ps) => requestDeleteMany(ps, menuActsOn(page.id)))}
-        onMoveToFolder={(folderId) => batchAction(page, (p) => handleMoveToFolder(p.id, folderId))}
-        onPriorityChange={(priority) => handlePriorityChange(page.id, priority)}
+        onMoveDown={canMoveDown ? () => stepPage(page.id, 1) : undefined}
+        onMoveToFolder={(folderId) => onMenuTargets(page, (ps) => moveToFolder(ps, folderId))}
+        onMoveUp={canMoveUp ? () => stepPage(page.id, -1) : undefined}
+        onPriorityChange={(priority) => onMenuTargets(page, (ps) => setPriority(ps, priority))}
         onRenameCancel={handleRenameCancel}
         onRenameChange={(title) => handleRenameChange(page.id, title)}
         onRenameCommit={(title) => handleRenameCommit(page.id, title)}
         onRenameStart={() => setRenamingId(page.id)}
         onSelect={(e) => handlePageClick(page, e)}
-        onToggleDateFormat={toggleDateFormat}
+        onSendToDay={(day) => onMenuTargets(page, (pages) => sendToDay(pages, day))}
+        onStopRepeating={() => void stopRepeating(page)}
         onToggleStatus={() => {
           // A multi-select status toggle routes through toggleSelected, which serializes its writes; N
           // concurrent writes hit the WAL race. Single rows flip directly.
@@ -490,7 +710,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
           else handleToggleStatus(page.id, page.status);
         }}
         page={page}
-        showRelative={showRelative}
+        showsFolder={isTodayView || isUpcomingView}
       />
     );
   }
@@ -509,25 +729,29 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
 
       case "section-header": {
         // Overdue's header also carries an action, so it can't be a single button (a button inside a
-        // button is invalid); the collapse toggle stays the row-wide target.
+        // button is invalid); the collapse toggle stays the row-wide target. The action sits outside
+        // the heading so VoiceOver's heading list reads only the section's name and count.
         const isOverdueHeader = row.key === "overdue-header";
+        const count = <span className={SECTION_COUNT}>· {row.count}</span>;
         return row.collapsible ? (
-          <div className="flex w-full items-center border-b border-border pr-2 text-muted-foreground">
-            <button
-              aria-expanded={!row.collapsed}
-              className="type-ui-sm flex min-w-0 flex-1 items-center gap-1.5 px-3 py-1.5 text-left hover:text-foreground"
-              onClick={isOverdueHeader ? toggleOverdue : undefined}
-            >
-              <ChevronRight
-                className={cn("transition-transform", !row.collapsed && "rotate-90")}
-                size={12}
-              />
-              {row.label}
-              <span className="ml-1 tabular-nums">· {row.count}</span>
-            </button>
+          <div className={SECTION_HEADER}>
+            <h2 className="flex min-w-0 flex-1">
+              <button
+                aria-expanded={!row.collapsed}
+                className={cn(SECTION_LABEL, "min-w-0 flex-1 text-left hover:text-foreground")}
+                onClick={isOverdueHeader ? toggleOverdue : undefined}
+              >
+                <ChevronRight
+                  className={cn("transition-transform", !row.collapsed && "rotate-90")}
+                  size={12}
+                />
+                {row.label}
+                {count}
+              </button>
+            </h2>
             {isOverdueHeader && (
               <button
-                className="type-ui-sm shrink-0 rounded px-1.5 py-0.5 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover hover:text-text-secondary"
+                className="shrink-0 text-sm text-action transition-opacity duration-[var(--transition-fast)] hover:opacity-80"
                 onClick={() =>
                   cached
                     ? void cached.sectionPages("overdue").then(moveOverdueToToday)
@@ -539,10 +763,11 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
             )}
           </div>
         ) : (
-          <div className="type-ui-sm border-b border-border px-3 py-1.5 text-muted-foreground">
-            {row.label}
-            <span className="ml-1 tabular-nums">· {row.count}</span>
-          </div>
+          <h2 className={SECTION_HEADER}>
+            <span className={SECTION_LABEL}>
+              {row.label} {count}
+            </span>
+          </h2>
         );
       }
 
@@ -555,7 +780,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
           insertBeforeId === row.page.id &&
           pageIds.includes(row.page.id);
         return (
-          <div className="relative">
+          <div className="relative px-[calc(8px*var(--ui-text-scale,1))] pb-[calc(2px*var(--ui-text-scale,1))]">
             {showLine && (
               <div className="absolute top-0 right-0 left-0 z-10 -translate-y-1/2">
                 <InsertionLine />
@@ -574,17 +799,19 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
                 <InsertionLine />
               </div>
             )}
-            <button
-              aria-expanded={!completedCollapsed}
-              className="type-ui-sm flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-muted-foreground hover:bg-accent/50"
-              onClick={toggleCompletedCollapsed}
-            >
-              <ChevronRight
-                className={cn("transition-transform", !completedCollapsed && "rotate-90")}
-                size={12}
-              />
-              Completed
-            </button>
+            <div className={SECTION_HEADER}>
+              <button
+                aria-expanded={!completedCollapsed}
+                className={cn(SECTION_LABEL, "flex-1 text-left hover:text-foreground")}
+                onClick={toggleCompletedCollapsed}
+              >
+                <ChevronRight
+                  className={cn("transition-transform", !completedCollapsed && "rotate-90")}
+                  size={12}
+                />
+                Completed
+              </button>
+            </div>
           </div>
         );
 
@@ -613,12 +840,13 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
 
   return (
     <div
-      className="relative flex h-full shrink-0 flex-col border-r border-border-secondary bg-surface-secondary"
+      className="relative flex h-full shrink-0 flex-col border-r border-border-hairline bg-surface-content"
       style={{ width }}
     >
       <PageListHeader
         activeViewId={activeViewId}
         folders={folders}
+        isTitleScrolledAway={isTitleScrolledAway}
         onOpenDialog={setOpenDialog}
         openSortMenu={openSortMenu}
         setOpenSortMenu={setOpenSortMenu}
@@ -627,16 +855,34 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         sortMode={sortMode}
       />
 
-      {}
+      <div aria-hidden className="mx-3 h-0" ref={setFolderPickerAnchor} />
+      {folderPickerPages && folderPickerAnchor && (
+        <FolderChip
+          anchored={{
+            anchor: folderPickerAnchor,
+            onClose: () => setFolderPickerPages(null),
+          }}
+          folders={folders}
+          onChange={moveFolderPickerPages}
+          value={sharedFolderId(folderPickerPages)}
+        />
+      )}
       <div
         aria-busy={cached?.loading ?? false}
         aria-label={viewName(activeViewId, folders)}
+        // eslint-disable-next-line pikos/no-bare-outline-none -- the list shows keyboard focus on its active row, not around the whole list
         className="flex flex-col overflow-y-auto focus-visible:outline-none"
         onPointerMove={(e) => e.currentTarget.removeAttribute("data-keyboard-nav")}
         ref={listRef}
         role="group"
         tabIndex={0}
       >
+        <div ref={titleRef}>
+          <ViewTitle
+            subtitle={isTodayView ? todaySubtitle(now) : undefined}
+            title={viewName(activeViewId, folders)}
+          />
+        </div>
         <SortableContext items={pageIds} strategy={() => null}>
           <div
             style={{
@@ -657,7 +903,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
                     left: 0,
                     position: "absolute",
                     top: 0,
-                    transform: `translateY(${virtualItem.start}px)`,
+                    transform: `translateY(${virtualItem.start - titleHeight}px)`,
                     width: "100%",
                   }}
                 >
@@ -683,7 +929,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       <div
         aria-label="Resize page list"
         aria-orientation="vertical"
-        className="absolute top-0 right-0 h-full w-px cursor-col-resize border-r border-border-secondary transition-[width,background-color,border-color] duration-[var(--transition-fast)] hover:w-[3px] hover:border-r-0 hover:bg-border/40 data-[dragging]:w-[3px] data-[dragging]:border-r-0 data-[dragging]:bg-border/60"
+        className="absolute top-0 right-0 h-full w-px cursor-col-resize border-r border-border-hairline transition-[width,background-color,border-color] duration-[var(--transition-fast)] hover:w-[3px] hover:border-r-0 hover:bg-border/40 data-[dragging]:w-[3px] data-[dragging]:border-r-0 data-[dragging]:bg-border/60"
         onMouseDown={onResizeStart}
         role="separator"
       />

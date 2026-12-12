@@ -25,6 +25,7 @@ const EXTERNAL_SHORTCUTS: ShortcutDoc[] = [
   { combo: "/", group: "Editor", label: "Slash menu" },
   { combo: "Mod+B", group: "Editor", label: "Bold" },
   { combo: "Mod+I", group: "Editor", label: "Italic" },
+  { combo: "Mod+U", group: "Editor", label: "Underline" },
   { combo: "Mod+Shift+S", group: "Editor", label: "Strikethrough" },
   { combo: "Mod+E", group: "Editor", label: "Inline code" },
   { combo: "Tab", group: "Editor", label: "Indent" },
@@ -83,7 +84,7 @@ export function ShortcutsSettings() {
 
   return (
     <div className="max-w-settings">
-      <h2 className="mb-1 text-base font-semibold">Keyboard Shortcuts</h2>
+      <h2 className="mb-1 text-base font-semibold">Keyboard shortcuts</h2>
       <p className="mb-6 text-sm text-muted-foreground">
         {IS_MACOS ? "⌘ is Cmd, ⇧ is Shift, ⌥ is Option." : "Ctrl replaces Cmd on this platform."}
       </p>
@@ -91,9 +92,7 @@ export function ShortcutsSettings() {
       <div className="space-y-6">
         {groups.map((group) => (
           <div key={group.label}>
-            <p className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              {group.label}
-            </p>
+            <h3 className="mb-2 text-sm font-semibold">{group.label}</h3>
             <ul
               aria-label={group.label}
               className="divide-y divide-border rounded-lg border border-border bg-card"

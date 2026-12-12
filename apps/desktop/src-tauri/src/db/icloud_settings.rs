@@ -15,6 +15,13 @@ pub struct ICloudSyncState {
     pub on: bool,
     pub text: String,
     pub action: String,
+    /// A fetch or send is under way.
+    pub syncing: bool,
+    /// What the sidebar says while syncing: how far a big send or fetch has got, or just that one is under way.
+    pub progress: String,
+    /// Sync can't go on until something changes, such as signing in, room in iCloud, or the
+    /// person choosing what to do.
+    pub stopped: bool,
 }
 
 #[cfg(not(all(target_os = "macos", feature = "icloud-sync")))]
@@ -40,6 +47,17 @@ pub async fn icloud_sync_set(state: State<'_, DbState>, on: bool) -> AppResult<(
     #[cfg(not(all(target_os = "macos", feature = "icloud-sync")))]
     {
         let _ = (state, on);
+        Err(unavailable())
+    }
+}
+
+#[tauri::command]
+pub async fn icloud_sync_report(state: State<'_, DbState>) -> AppResult<String> {
+    #[cfg(all(target_os = "macos", feature = "icloud-sync"))]
+    return super::icloud::report(&state.get_pool().await?).await;
+    #[cfg(not(all(target_os = "macos", feature = "icloud-sync")))]
+    {
+        let _ = state;
         Err(unavailable())
     }
 }

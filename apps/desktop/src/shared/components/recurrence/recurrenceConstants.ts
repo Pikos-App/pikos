@@ -1,4 +1,9 @@
-import type { RecurrenceFreq, RecurrenceOptions, RecurrenceWeekday } from "@pikos/core";
+import {
+  buildRrule,
+  type RecurrenceFreq,
+  type RecurrenceOptions,
+  type RecurrenceWeekday,
+} from "@pikos/core";
 import { getDaysInMonth } from "date-fns";
 
 export const FREQ_UNIT_LABELS: Record<RecurrenceFreq, { singular: string; plural: string }> = {
@@ -48,7 +53,7 @@ function jsDayToRrule(jsDay: number): RecurrenceWeekday {
  * An anchor in the final seven days of its month takes `-1` rather than its cardinal position:
  * that late it almost always means "month end", and a 5th-position rule would skip every month
  * holding only four of that weekday. The cost is a genuine "4th Monday" that is also the last,
- * which the preset can't author; its detail text says which reading it took.
+ * which the preset can't author; its label says which reading it took.
  */
 function byweekdayOrdinal(anchor: Date): number {
   const dayOfMonth = anchor.getDate();
@@ -71,9 +76,7 @@ function ordinalSuffix(n: number): string {
 export interface Preset {
   id: string;
   label: string;
-  detail?: string;
   options: RecurrenceOptions;
-  startsGroup?: boolean;
 }
 
 /** Every pattern term, normalised for comparison. WKST defaults to Monday so an imported rule that
@@ -93,43 +96,59 @@ function shapeKey(o: RecurrenceOptions): string {
 
 /**
  * Shape-compare two RecurrenceOptions, ignoring end conditions. Every pattern term is compared: a
- * partial compare would let a richer rule ("monthly on the last day") light up the plain Monthly
+ * partial compare would let a richer rule ("monthly on the last day") light up the plain monthly
  * preset as active, and clicking it would flatten the rule.
  */
 export function shapesMatch(a: RecurrenceOptions, b: RecurrenceOptions): boolean {
   return shapeKey(a) === shapeKey(b);
 }
 
+/**
+ * The rule picking `preset` writes: its pattern, keeping the end `current` has. Null when
+ * `current` already has the preset's pattern, since rewriting an identical rule makes the backend
+ * recompute the series for nothing.
+ */
+export function presetRrule(preset: Preset, current: RecurrenceOptions | null): string | null {
+  if (current && shapesMatch(current, preset.options)) return null;
+
+  const next: RecurrenceOptions = { ...preset.options };
+  if (current?.count != null) next.count = current.count;
+  else if (current?.until) next.until = current.until;
+  return buildRrule(next);
+}
+
+/** The phone's presets, named and ordered as its repeat menu names them. */
 export function computePresets(anchor: Date): Preset[] {
   const weekday = jsDayToRrule(anchor.getDay());
-  const weekdayAbbr = WEEKDAYS[weekday]!.abbr;
+  const weekdayName = WEEKDAYS[weekday]!.full;
   const dayOfMonth = anchor.getDate();
   const position = byweekdayOrdinal(anchor);
   const monthName = MONTH_NAMES_SHORT[anchor.getMonth()]!;
   return [
-    { id: "daily", label: "Daily", options: { freq: "DAILY", interval: 1 } },
+    { id: "daily", label: "Every day", options: { freq: "DAILY", interval: 1 } },
     {
-      detail: `${weekdayAbbr}`,
+      id: "weekdays",
+      label: "Every weekday",
+      options: { byweekday: [0, 1, 2, 3, 4], freq: "WEEKLY", interval: 1 },
+    },
+    {
       id: "weekly",
-      label: "Weekly",
+      label: `Every week on ${weekdayName}`,
       options: { byweekday: [weekday], freq: "WEEKLY", interval: 1 },
     },
     {
-      detail: `${weekdayAbbr}`,
       id: "biweekly",
-      label: "Every 2 weeks",
+      label: `Every 2 weeks on ${weekdayName}`,
       options: { byweekday: [weekday], freq: "WEEKLY", interval: 2 },
     },
     {
-      detail: `${dayOfMonth}${ordinalSuffix(dayOfMonth)}`,
       id: "monthly",
-      label: "Monthly",
+      label: `Every month on the ${dayOfMonth}${ordinalSuffix(dayOfMonth)}`,
       options: { freq: "MONTHLY", interval: 1 },
     },
     {
-      detail: `${positionLabel(position)} ${weekdayAbbr}`,
       id: "monthly-weekday",
-      label: "Monthly",
+      label: `Every month on the ${positionLabel(position)} ${weekdayName}`,
       options: {
         byweekday: [weekday],
         byweekdayOrdinals: [position],
@@ -138,17 +157,9 @@ export function computePresets(anchor: Date): Preset[] {
       },
     },
     {
-      detail: `${monthName} ${dayOfMonth}`,
       id: "yearly",
-      label: "Yearly",
+      label: `Every year on ${monthName} ${dayOfMonth}`,
       options: { freq: "YEARLY", interval: 1 },
-    },
-    {
-      detail: "Mon – Fri",
-      id: "weekdays",
-      label: "Every weekday",
-      options: { byweekday: [0, 1, 2, 3, 4], freq: "WEEKLY", interval: 1 },
-      startsGroup: true,
     },
   ];
 }

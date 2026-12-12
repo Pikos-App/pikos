@@ -19,9 +19,9 @@ appTest(
       (window as unknown as Record<string, unknown>)["__PIKOS_TEST_VAULT__"] = vault;
     }, VAULT);
     await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Data" }).click();
-    await app.getByRole("button", { name: /Select Folder/ }).click();
-    await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
+    await app.getByRole("button", { name: /Select folder/ }).click();
+    await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
 
     await appTest.step("IMP-06 it shows the page count", async () => {
       await expect(app.getByText(/3 pages in 2 folders/)).toBeVisible();
@@ -55,9 +55,9 @@ async function importVault(app: Page, files: VaultFile[]) {
     { files, path: "/tmp/pikos-e2e-vault" }
   );
   await app.getByRole("button", { name: "Open settings" }).click();
-  await app.getByRole("button", { exact: true, name: "Data" }).click();
-  await app.getByRole("button", { name: /Select Folder/ }).click();
-  await expect(app.getByRole("heading", { name: "Import Preview" })).toBeVisible();
+  await app.getByRole("button", { exact: true, name: "Your data" }).click();
+  await app.getByRole("button", { name: /Select folder/ }).click();
+  await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
 }
 
 async function importCsv(app: Page, csv: string) {
@@ -65,16 +65,16 @@ async function importCsv(app: Page, csv: string) {
     (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = text;
   }, csv);
   await app.getByRole("button", { name: "Open settings" }).click();
-  await app.getByRole("button", { exact: true, name: "Data" }).click();
-  await app.getByRole("button", { name: /Select File/ }).click();
-  await expect(app.getByRole("heading", { name: "Map CSV Columns" })).toBeVisible();
+  await app.getByRole("button", { exact: true, name: "Your data" }).click();
+  await app.getByRole("button", { name: /Select file/ }).click();
+  await expect(app.getByRole("heading", { name: "Map CSV columns" })).toBeVisible();
 }
 
 /** Settings closes itself once an import lands, sometimes a beat after the preview
  *  goes, so wait for it to be shut before a test opens it again. */
 async function commitImport(app: Page, pages: number) {
   await app.getByRole("button", { name: new RegExp(`^Import ${pages} pages?`) }).click();
-  await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible();
+  await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible();
   const settings = app.getByRole("region", { name: "Settings" });
   await expect(async () => {
     if (await settings.isVisible()) await app.keyboard.press("Escape");
@@ -124,7 +124,7 @@ appTest(
       await expect(rowOf(app, "Mortgage")).toHaveCount(0);
       await app.getByRole("button", { exact: true, name: "Completed" }).click();
       await expect(
-        rowOf(app, "Mortgage").getByRole("checkbox", { name: "Mark not done" })
+        rowOf(app, "Mortgage").getByRole("checkbox", { name: /^Reopen / })
       ).toBeVisible();
     });
 
@@ -319,7 +319,7 @@ appTest(
       async () => {
         await importVault(app, [{ content: "Hello.", path: "Note.md" }]);
         await app.getByRole("button", { exact: true, name: "Cancel" }).click();
-        await expect(app.getByRole("heading", { name: "Import Preview" })).not.toBeVisible();
+        await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible();
         await expect(snapshot).toHaveCount(0);
       }
     );
@@ -329,7 +329,7 @@ appTest(
       await importVault(app, [{ content: "Hello.", path: "Note.md" }]);
       await commitImport(app, 1);
       await app.getByRole("button", { name: "Open settings" }).click();
-      await app.getByRole("button", { exact: true, name: "Data" }).click();
+      await app.getByRole("button", { exact: true, name: "Your data" }).click();
       await expect(snapshot).toBeVisible();
     });
   }
@@ -351,7 +351,7 @@ appTest(
 
     await appTest.step("IMP-08 Undo import takes every imported page", async () => {
       await app.getByRole("button", { name: "Open settings" }).click();
-      await app.getByRole("button", { exact: true, name: "Data" }).click();
+      await app.getByRole("button", { exact: true, name: "Your data" }).click();
       await app.getByRole("button", { name: "Undo import" }).click();
       await app.keyboard.press("Escape");
       await expect(folderRow(app, "Batch")).toHaveCount(0);

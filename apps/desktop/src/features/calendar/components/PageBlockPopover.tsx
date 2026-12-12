@@ -1,15 +1,13 @@
 import type { PagePriority, PageSummary } from "@pikos/core";
 import {
-  computeScheduleTransition,
   getLocalTimezone,
   isDone,
   isTimedIso,
-  normalizeEndInput,
   rruleToLabel,
   snapAnchorToRule,
   syncedScheduleLabel,
 } from "@pikos/core";
-import { CalendarOff, CalendarX, ExternalLink, Trash2 } from "lucide-react";
+import { CalendarOff, CalendarX, Check, ExternalLink, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
@@ -18,10 +16,10 @@ import { SyncedLockHint } from "@/shared/components/SyncedLockHint";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
+import { usePageDateChange } from "@/shared/hooks/usePageDateChange";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
 import { useKeyboardScope } from "@/shared/keyboard/useKeyboard";
 
-import { useBlockDeleteShortcut } from "../hooks/useBlockDeleteShortcut";
 import { blockTitleEdit } from "../utils/blockTitleEdit";
 import { occurrenceDeleteLabel } from "../utils/occurrenceDeleteLabel";
 interface PageBlockPopoverProps {
@@ -34,7 +32,6 @@ interface PageBlockPopoverProps {
 /** Opens on single click without setting activePageId, so calendar context is preserved. */
 export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: PageBlockPopoverProps) {
   const {
-    clearSchedule,
     createRecurrence,
     deleteRecurrence,
     folders,
@@ -43,11 +40,11 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
     updatePage,
     updateRecurrence,
   } = usePages();
+  const { onChange: handleDateChange, onEndChange: handleEndChange } = usePageDateChange(page);
   const togglePageStatus = useRecurringStatusToggle();
   const { openPage } = useUI();
 
   useKeyboardScope("modal");
-  useBlockDeleteShortcut(() => onDelete?.());
 
   const [titleValue, setTitleValue] = useState(page.title);
   const [openingTitle] = useState(page.title);
@@ -111,24 +108,6 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
     updatePage(page.id, { folderId });
   }
 
-  function handleDateChange(iso: string | null) {
-    if (!iso) {
-      void clearSchedule(page.id);
-      return;
-    }
-    const { end, start } = computeScheduleTransition(
-      { end: page.scheduledEnd, start: page.scheduledStart },
-      iso
-    );
-    void scheduleOnce(page.id, start, end);
-  }
-
-  function handleEndChange(endIso: string | null) {
-    if (!page.scheduledStart) return;
-    const next = normalizeEndInput(page.scheduledStart, endIso);
-    void scheduleOnce(page.id, page.scheduledStart, next);
-  }
-
   async function handleRecurrenceChange(rrule: string | null) {
     const existing = recurrenceRules.find((r) => r.pageId === page.id);
     if (!rrule) {
@@ -172,6 +151,9 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
   const calendarName = folders.find((f) => f.id === page.folderId)?.name ?? "Calendar";
   // A moved occurrence is shaped from its series page, but deleting it dismisses one date.
   const isOccurrence = "originalDate" in page;
+  // A one-off page completes from its Status row, which is named Complete; a repeating page's
+  // date says it completes this date alone, as the phone's menu does.
+  const completesThisOne = !done && (isOccurrence || !!recurrenceRule);
 
   function handleOpenPage(e: React.MouseEvent) {
     e.stopPropagation();
@@ -329,7 +311,7 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
 
       <div className="flex items-center justify-between border-t border-border/40 pt-1">
         <button
-          className="inline-flex items-center gap-1.5 text-xs text-subtle transition-colors hover:text-foreground focus:outline-none"
+          className="inline-flex items-center gap-1.5 text-xs text-subtle transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           onClick={handleOpenPage}
         >
           <ExternalLink size={11} />
@@ -338,20 +320,28 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
         <div className="flex items-center gap-2">
           {onRemoveDate && page.scheduledStart && !locked && (
             <TooltipIconButton
-              className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-foreground focus:outline-none"
+              className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               icon={<CalendarX size={11} />}
-              label="Remove date"
+              label="No date"
               onClick={() => {
-                void clearSchedule(page.id);
+                handleDateChange(null);
                 onRemoveDate();
               }}
             />
           )}
+          {completesThisOne && (
+            <TooltipIconButton
+              className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              icon={<Check size={11} />}
+              label="Complete this one"
+              onClick={handleStatusToggle}
+            />
+          )}
           {onDelete && (
             <TooltipIconButton
-              className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-destructive focus:outline-none"
+              className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               icon={isOccurrence ? <CalendarX size={11} /> : <Trash2 size={11} />}
-              label={isOccurrence ? occurrenceDeleteLabel(locked) : "Delete page"}
+              label={isOccurrence ? occurrenceDeleteLabel(locked) : "Delete"}
               onClick={onDelete}
               shortcut="mod+backspace"
             />

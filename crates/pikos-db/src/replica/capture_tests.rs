@@ -65,7 +65,10 @@ fn all_fields(entity_kind: Entity) -> i64 {
 }
 
 async fn exec(pool: &SqlitePool, sql: &str) {
-    sqlx::query(sql).execute(pool).await.unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(sql))
+        .execute(pool)
+        .await
+        .unwrap();
 }
 
 async fn started_pool() -> SqlitePool {
@@ -234,11 +237,9 @@ async fn a_body_edit_is_its_own_record() {
         .unwrap();
     clear_ops(&pool).await;
 
-    exec(
-        &pool,
-        r#"UPDATE pages SET content = '{"type":"doc"}' WHERE id = 'p1'"#,
-    )
-    .await;
+    crate::page_chunks::write_body(&pool, "p1", crate::page_chunks::EMPTY_BODY)
+        .await
+        .unwrap();
 
     assert_eq!(op(&pool, Entity::Page, "p1").await, None);
     assert_eq!(

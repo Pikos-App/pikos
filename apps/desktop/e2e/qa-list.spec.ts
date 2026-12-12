@@ -1,25 +1,32 @@
 import { execFileSync } from "node:child_process";
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { pikosCli } from "./cli";
 import {
+  answerMove,
   test as appTest,
   bridgeCall,
+  centreInView,
   createFolder,
   dayFrom,
   expect,
+  flushWrites,
   mod,
   openCalendarMode,
   quickAdd,
   ringDoorbell,
   seedSynced,
   stamp,
-  WRITE_QUEUE_DEBOUNCE_MS,
 } from "./fixtures";
 
 /** Schedule a page by clicking a day in its date picker: Quick Add has no past dates. */
-async function scheduleOnPickerDay(app: Page, title: string, offset: number) {
+async function scheduleOnPickerDay(
+  app: Page,
+  title: string,
+  offset: number,
+  answer?: "This date" | "All dates"
+) {
   const { picker: day } = await dayFrom(app, offset);
   await app.locator("[data-page-list-item]").filter({ hasText: title }).click();
   await app.getByRole("button", { name: /^(Set schedule|Scheduled: )/ }).click();
@@ -28,7 +35,8 @@ async function scheduleOnPickerDay(app: Page, title: string, offset: number) {
   if (!(await cell.isVisible()))
     await dialog.getByRole("button", { name: "Previous month" }).click();
   await cell.click();
-  await app.keyboard.press("Escape");
+  if (answer) await answerMove(app, answer);
+  if (await dialog.isVisible()) await app.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
 }
 
@@ -116,13 +124,15 @@ appTest(
       await app.getByRole("button", { name: /^Completed/ }).click();
       for (const title of ["plain one", "plain two"]) {
         await expect(
-          list.filter({ hasText: title }).getByRole("checkbox", { name: /Mark not done/i })
+          list.filter({ hasText: title }).getByRole("checkbox", { name: /^Reopen / })
         ).toBeVisible();
       }
     });
 
     await appTest.step("LIST-10 the recurring page advances exactly one occurrence", async () => {
-      const head = standup.filter({ has: app.getByRole("checkbox", { name: /^Mark done/i }) });
+      const head = standup.filter({
+        has: app.getByRole("checkbox", { name: /^Complete / }),
+      });
       await expect(head).toHaveCount(1);
       await head.click();
       await expect(schedule("Tomorrow")).toBeVisible();
@@ -204,7 +214,43 @@ appTest(
 );
 
 appTest(
-  "Overdue holds only earlier days, and Move to today moves plain pages and names what it leaves",
+  "Today and Upcoming mark each filed page with its folder's colour on the date's line",
+  { tag: ["@LIST-22"] },
+  async ({ app }) => {
+    await createFolder(app, "Bills");
+    await quickAdd(app, "pay rent @today ~Bills");
+    const items = app.locator("[data-page-list-item]");
+    const rent = items.filter({ hasText: "pay rent" });
+    const mark = rent.getByRole("img", { name: "In Bills" });
+
+    await appTest.step("LIST-22 a folder's own list shows no mark", async () => {
+      await expect(rent).toBeVisible();
+      await expect(mark).toHaveCount(0);
+    });
+
+    await app.getByRole("button", { name: /^Today/ }).click();
+    await quickAdd(app, "water the plants @today");
+
+    for (const view of ["Today", "Upcoming"]) {
+      await appTest.step(`LIST-22 ${view} marks the filed page beside its date`, async () => {
+        await app.getByRole("button", { name: new RegExp(`^${view}`) }).click();
+        await expect(mark).toBeVisible();
+        const markBox = await mark.boundingBox();
+        const dateBox = await rent.getByRole("button", { name: /^Date:/ }).boundingBox();
+        if (!markBox || !dateBox) throw new Error("the row's date or mark has no box");
+        const markMiddle = markBox.y + markBox.height / 2;
+        expect(markMiddle).toBeGreaterThan(dateBox.y);
+        expect(markMiddle).toBeLessThan(dateBox.y + dateBox.height);
+        await expect(
+          items.filter({ hasText: "water the plants" }).getByRole("img", { name: /^In / })
+        ).toHaveCount(0);
+      });
+    }
+  }
+);
+
+appTest(
+  "Overdue holds only earlier days, and Move to today moves plain and repeating pages and names what it leaves",
   { tag: ["@LIST-04"] },
   async ({ app }) => {
     await seedSynced(app);
@@ -213,11 +259,21 @@ appTest(
     // On yesterday's weekday, so yesterday is one of its dates: a daily series would
     // also have today's, and a head moved off its rule snaps forward.
     await quickAdd(app, `water the plants every ${(await dayFrom(app, -1)).weekday}`);
-    await scheduleOnPickerDay(app, "water the plants", -1);
+    await scheduleOnPickerDay(app, "water the plants", -1, "All dates");
     await quickAdd(app, "early sync @today at 12:05am");
     const items = app.locator("[data-page-list-item]");
     await app.getByRole("button", { name: /^Today/ }).click();
     const overdue = await expandOverdue(app);
+
+    await appTest.step(
+      "LIST-04 Overdue and Today are headings, with Move to today beside Overdue's, not in it",
+      async () => {
+        const overdueHeading = app.getByRole("heading", { level: 2, name: /^Overdue · \d+$/ });
+        await expect(overdueHeading.getByRole("button", { name: /^Overdue/ })).toBeVisible();
+        await expect(overdueHeading.getByRole("button", { name: "Move to today" })).toHaveCount(0);
+        await expect(app.getByRole("heading", { level: 2, name: /^Today · \d+$/ })).toBeVisible();
+      }
+    );
 
     await appTest.step("LIST-04 Overdue holds the earlier days and not today's page", async () => {
       for (const title of ["call the landlord", "water the plants", "Budget sign-off"]) {
@@ -233,19 +289,253 @@ appTest(
     });
 
     await appTest.step(
-      "LIST-04 Move to today moves the plain page and names the rest",
+      "LIST-04 Move to today moves the plain page and the repeating page's date, and names the rest",
       async () => {
         await app.getByRole("button", { name: "Move to today" }).click();
         await expect(
-          app.getByRole("alert", { name: /^Moved 1 · 1 recurring, \d+ synced left$/ })
+          app.getByRole("alert", {
+            name: /^Moved 2 pages to today\. Left \d+ pages? set by a synced calendar$/,
+          })
         ).toBeVisible();
         await overdue.click();
         await expect(overdue).toHaveAttribute("aria-expanded", "false");
         await expect(items.filter({ hasText: "call the landlord" })).toBeVisible();
-        await expect(items.filter({ hasText: "water the plants" })).toHaveCount(0);
+        await expect(items.filter({ hasText: "water the plants" })).toBeVisible();
         await expect(items.filter({ hasText: "Budget sign-off" })).toHaveCount(0);
       }
     );
+  }
+);
+
+for (const scale of [1, 2]) {
+  appTest(
+    `at ${scale * 100}% interface text every sidebar row is one height with its label at one x`,
+    { tag: ["@LIST-24:2"] },
+    async ({ app }) => {
+      // Wide enough that 200% text keeps the sidebar rather than folding it away.
+      await app.setViewportSize({ height: 900, width: 2400 });
+      if (scale !== 1) {
+        await app.evaluate(
+          (value) => localStorage.setItem("pikos:interfaceTextScale", String(value)),
+          scale
+        );
+        await app.reload();
+      }
+      await seedSynced(app);
+      await createFolder(app, "Errands");
+      const sidebar = app.getByRole("group", { name: "Views and folders" });
+      const labelX = async (row: Locator, name: string) => {
+        const box = await row.getByText(name, { exact: true }).boundingBox();
+        if (!box) throw new Error(`the sidebar's ${name} label has no box`);
+        return Math.round(box.x);
+      };
+
+      const rowHeight = async (row: Locator) => {
+        const box = await row.boundingBox();
+        if (!box) throw new Error("a sidebar row has no box");
+        return Math.round(box.height);
+      };
+      const todayRow = app.locator("#nav-today");
+      const folderRow = sidebar.getByRole("button", { exact: true, name: "Errands" });
+      const calendarRow = sidebar.locator(
+        '[aria-label="Personal"]:not([aria-roledescription="sortable"])'
+      );
+
+      const today = await labelX(todayRow, "Today");
+      const folder = await labelX(folderRow, "Errands");
+      const calendar = await labelX(calendarRow, "Personal");
+      const trash = await labelX(app.locator("#nav-trash"), "Trash");
+      const settings = await labelX(app.getByRole("button", { name: "Open settings" }), "Settings");
+
+      expect({ calendar, folder, settings, trash }).toEqual({
+        calendar: today,
+        folder: today,
+        settings: today,
+        trash: today,
+      });
+      const todayHeight = await rowHeight(todayRow);
+      expect({
+        calendar: await rowHeight(calendarRow),
+        folder: await rowHeight(folderRow),
+      }).toEqual({ calendar: todayHeight, folder: todayHeight });
+      await expect(sidebar.getByText("Folders", { exact: true })).toHaveCSS(
+        "text-transform",
+        "none"
+      );
+    }
+  );
+}
+
+appTest(
+  "each list opens with its view title, Today's dated, and the header names the view once it scrolls away",
+  { tag: ["@LIST-25:2"] },
+  async ({ app }) => {
+    await app.setViewportSize({ height: 600, width: 1440 });
+    await seedSynced(app);
+    await createFolder(app, "Errands");
+    const sidebar = app.getByRole("group", { name: "Views and folders" });
+    const title = (name: string) => app.getByRole("heading", { exact: true, level: 1, name });
+    const header = app.getByRole("toolbar", { name: "Page actions" }).locator("..");
+
+    await appTest.step("LIST-25 Today's title has the date under it", async () => {
+      await app.getByRole("button", { name: /^Today/ }).click();
+      await expect(title("Today")).toBeVisible();
+      const longDate = await app.evaluate(() =>
+        new Date().toLocaleDateString(undefined, {
+          day: "numeric",
+          month: "long",
+          weekday: "long",
+        })
+      );
+      await expect(app.getByText(longDate, { exact: true })).toBeVisible();
+    });
+
+    await appTest.step("LIST-25 Inbox, a folder, a calendar and Trash open titled", async () => {
+      await app.getByRole("button", { name: /^Inbox/ }).click();
+      await expect(title("Inbox")).toBeVisible();
+      await expect(header).not.toContainText("Inbox");
+      await sidebar.getByRole("button", { exact: true, name: "Errands" }).click();
+      await expect(title("Errands")).toBeVisible();
+      await sidebar
+        .locator('[aria-label="Personal"]:not([aria-roledescription="sortable"])')
+        .click();
+      await expect(title("Personal")).toBeVisible();
+      await app.locator("#nav-trash").click();
+      await expect(title("Trash")).toBeVisible();
+    });
+
+    await appTest.step("LIST-25 a scrolled list names its view in the header", async () => {
+      await app.getByRole("button", { name: /^Inbox/ }).click();
+      for (let n = 1; n <= 12; n++) await quickAdd(app, `inbox page ${n}`);
+      const list = app.getByRole("group", { exact: true, name: "Inbox" });
+      await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+      await expect(title("Inbox")).not.toBeInViewport();
+      await expect(header).toContainText("Inbox");
+      await list.evaluate((el) => el.scrollTo({ top: 0 }));
+      await expect(header).not.toContainText("Inbox");
+    });
+  }
+);
+
+appTest(
+  "at 200% interface text a list's title and its header's actions both fit",
+  { tag: ["@LIST-25:2"] },
+  async ({ app }) => {
+    // Wide enough that 200% text keeps the list beside the page rather than folding it away.
+    await app.setViewportSize({ height: 900, width: 2000 });
+    await app.evaluate(() => localStorage.setItem("pikos:interfaceTextScale", "2"));
+    await app.reload();
+    const list = app.getByRole("group", { exact: true, name: "Inbox" });
+    const listBox = await list.boundingBox();
+    const titleBox = await app
+      .getByRole("heading", { exact: true, level: 1, name: "Inbox" })
+      .boundingBox();
+    if (!listBox || !titleBox) throw new Error("the list or its title has no box");
+
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(listBox.x + listBox.width);
+    for (const name of ["Search", "New page"]) {
+      await expect(
+        app.getByRole("toolbar", { name: "Page actions" }).getByRole("button", { name })
+      ).toBeInViewport({ ratio: 1 });
+    }
+  }
+);
+
+appTest(
+  "list rows are rounded tiles inset from the pane with no rules, selected by a tint alone",
+  { tag: ["@LIST-26"] },
+  async ({ app }) => {
+    await quickAdd(app, "first tile");
+    await quickAdd(app, "second tile");
+    const list = app.getByRole("group", { exact: true, name: "Inbox" });
+    const first = app.locator("[data-page-list-item]").filter({ hasText: "first tile" });
+    const second = app.locator("[data-page-list-item]").filter({ hasText: "second tile" });
+    const background = (row: Locator) => row.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    await appTest.step("LIST-26 no rule or bar, and each row is inset with a gap", async () => {
+      await first.click();
+      for (const row of [first, second]) {
+        await expect(row).toHaveCSS("border-bottom-width", "0px");
+        await expect(row).toHaveCSS("border-left-width", "0px");
+        await expect(row).toHaveCSS("border-radius", "8px");
+      }
+      const listBox = await list.boundingBox();
+      const boxes = await Promise.all([first.boundingBox(), second.boundingBox()]);
+      if (!listBox || !boxes[0] || !boxes[1]) throw new Error("the list or a row has no box");
+      const [top, bottom] = [...boxes].sort((a, b) => a!.y - b!.y);
+
+      expect(Math.round(top!.x - listBox.x)).toBe(8);
+      expect(Math.round(bottom!.y - (top!.y + top!.height))).toBe(2);
+    });
+
+    await appTest.step(
+      "LIST-26 a multi-selected row has a lighter tint than the active one",
+      async () => {
+        await second.click({ modifiers: ["ControlOrMeta"] });
+        await expect(second).toHaveAttribute("data-selected", "true");
+        const tints = [await background(first), await background(second)];
+
+        expect(tints).not.toContain("rgba(0, 0, 0, 0)");
+        expect(tints[0]).not.toBe(tints[1]);
+      }
+    );
+
+    await appTest.step("LIST-26 the selection turns grey in a background window", async () => {
+      const focused = await background(second);
+      await app.evaluate(() => document.documentElement.setAttribute("data-window-inactive", ""));
+      await expect.poll(() => background(second)).not.toBe(focused);
+    });
+  }
+);
+
+appTest(
+  "a list's section headers are lines of text with no band, and Move to today is a teal link",
+  { tag: ["@LIST-27"] },
+  async ({ app }) => {
+    await quickAdd(app, "call the landlord");
+    await scheduleOnPickerDay(app, "call the landlord", -1);
+    await quickAdd(app, "water the plants today");
+    await app.getByRole("button", { name: /^Today/ }).click();
+    const overdue = app.getByRole("heading", { level: 2, name: /^Overdue · \d+$/ });
+    const today = app.getByRole("heading", { level: 2, name: /^Today · \d+$/ });
+    const band = (heading: Locator) =>
+      heading.locator("xpath=..").evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          background: style.backgroundColor,
+          bottom: style.borderBottomWidth,
+          top: style.borderTopWidth,
+        };
+      });
+
+    await appTest.step("LIST-27 no rule or fill around Overdue or Today", async () => {
+      const none = { background: "rgba(0, 0, 0, 0)", bottom: "0px", top: "0px" };
+
+      expect(await band(overdue)).toEqual(none);
+      await expect(today).toHaveCSS("border-bottom-width", "0px");
+      await expect(today).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    });
+
+    await appTest.step("LIST-27 a header is 26pt of text with 10pt above it", async () => {
+      const box = await today.boundingBox();
+      if (!box) throw new Error("the Today heading has no box");
+
+      expect(Math.round(box.height)).toBe(36);
+    });
+
+    await appTest.step("LIST-27 Move to today reads in the action colour", async () => {
+      const move = app.getByRole("button", { name: "Move to today" });
+      const actionColour = await app.evaluate(() => {
+        const probe = document.createElement("span");
+        probe.className = "text-action";
+        document.body.append(probe);
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+      });
+
+      await expect(move).toHaveCSS("color", actionColour);
+    });
   }
 );
 
@@ -263,8 +553,18 @@ appTest(
       return names;
     };
 
+    await appTest.step("LIST-06 a folder being named reads Untitled over its list", async () => {
+      await app
+        .getByRole("toolbar", { name: "Folder actions" })
+        .getByRole("button", { name: "New folder" })
+        .click();
+      await expect(sidebar.getByRole("textbox")).toBeFocused();
+      await expect(app.getByRole("group", { name: "Untitled" })).toBeVisible();
+      await app.keyboard.type("Errands");
+      await app.keyboard.press("Enter");
+    });
+
     await appTest.step("LIST-06 a folder is created inline", async () => {
-      await createFolder(app, "Errands");
       await expect(folder("Errands")).toHaveAttribute("aria-current", "true");
     });
 
@@ -282,11 +582,17 @@ appTest(
     await appTest.step("LIST-06 it is recolored from its menu", async () => {
       await folder("Chores").click({ button: "right" });
       await app.getByRole("menuitem", { name: "Color" }).hover();
-      await app.getByRole("menuitem", { name: "Red" }).click();
+      await app.getByRole("menuitemradio", { name: "Red" }).click();
       await expect(folder("Chores").getByTestId("folder-color")).toHaveCSS(
         "background-color",
         "rgb(217, 87, 122)"
       );
+
+      await folder("Chores").click({ button: "right" });
+      await app.getByRole("menuitem", { name: "Color" }).hover();
+      await expect(app.getByRole("menuitemradio", { checked: true })).toHaveAccessibleName("Red");
+      await app.keyboard.press("Escape");
+      await app.keyboard.press("Escape");
     });
 
     await createFolder(app, "Admin");
@@ -380,7 +686,7 @@ appTest(
     });
 
     await appTest.step("LIST-07 both choices survive a relaunch", async () => {
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await inbox.click();
@@ -413,7 +719,7 @@ appTest(
     await app.keyboard.press(mod("Mod+a"));
     await app.keyboard.press("Space");
     await expect(app.locator("[data-page-list-item]")).toHaveCount(0);
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     await app.reload();
     await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
 
@@ -426,8 +732,25 @@ appTest(
       await expect(app.locator("[data-page-list-item]").first()).toContainText("done item");
     });
 
+    await appTest.step("LIST-11 a completed page's title takes the faintest text ink", async () => {
+      const title = app
+        .locator("[data-page-list-item]")
+        .first()
+        .getByText(/^done item/);
+      const tertiaryInk = await title.evaluate((el) => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--text-tertiary)";
+        el.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      });
+
+      await expect(title).toHaveCSS("color", tertiaryInk);
+    });
+
     await appTest.step("LIST-11 Show more completed loads the rest", async () => {
-      await showMore.scrollIntoViewIfNeeded();
+      await centreInView(showMore);
       await showMore.click();
       await expect(showMore).toHaveCount(0);
     });
@@ -438,35 +761,63 @@ appTest(
       await expect(completed).toHaveAttribute("aria-expanded", "false");
       await expect(app.locator("[data-page-list-item]")).toHaveCount(0);
     });
+
+    await appTest.step("LIST-11 an empty folder has no Completed row", async () => {
+      await createFolder(app, "Nothing yet");
+      await expect(app.getByText("No pages in this folder")).toBeVisible();
+      await expect(completed).toHaveCount(0);
+
+      await app.getByRole("button", { name: /^Inbox/ }).click();
+      await expect(completed).toBeVisible();
+    });
   }
 );
 
 appTest(
-  "a page's menu offers Rename, Move to folder, No date and Delete, and counts a selection",
-  { tag: ["@LIST-12"] },
+  "a page's menu puts Complete, Today and Tomorrow first, clears a date, and counts a selection",
+  { tag: ["@LIST-12:3"] },
   async ({ app }) => {
     await quickAdd(app, "dated page @tomorrow");
     await quickAdd(app, "other page");
     const items = app.locator("[data-page-list-item]");
     const dated = items.filter({ hasText: "dated page" });
+    const other = items.filter({ hasText: "other page" });
+    const when = app.getByRole("menuitem", { exact: true, name: "When…" });
+    const picker = app.getByRole("dialog", { name: "Schedule picker" });
+    const noDate = picker.getByRole("button", { exact: true, name: "No date" });
 
-    await appTest.step("LIST-12 one scheduled page offers all four", async () => {
+    await appTest.step("LIST-12 one scheduled page offers the phone's menu", async () => {
       await dated.click({ button: "right" });
-      for (const name of ["Rename", "Move to folder", "No date", "Delete"]) {
+      const names = ["Complete", "Today", "Tomorrow", "Priority", "When…", "Move to folder"];
+      for (const name of [...names, "Repeat", "Rename", "Delete"]) {
         await expect(app.getByRole("menuitem", { exact: true, name })).toBeVisible();
       }
     });
 
-    await appTest.step("LIST-12 No date clears the date", async () => {
-      await app.getByRole("menuitem", { exact: true, name: "No date" }).click();
-      await dated.click({ button: "right" });
-      await expect(app.getByRole("menuitem", { exact: true, name: "No date" })).toHaveCount(0);
-      await app.keyboard.press("Escape");
+    await appTest.step(
+      "LIST-12 When… opens the picker, whose No date clears the date",
+      async () => {
+        await when.click();
+        await noDate.click();
+        await expect(picker).not.toBeVisible();
+        await dated.click({ button: "right" });
+        await when.click();
+        await expect(picker).toBeVisible();
+        await expect(noDate).toHaveCount(0);
+        await app.keyboard.press("Escape");
+      }
+    );
+
+    await appTest.step("LIST-12 Tomorrow moves an undated page to tomorrow", async () => {
+      await other.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "Tomorrow" }).click();
+      const { monthDay } = await dayFrom(app, 1);
+      await expect(other.getByRole("button", { name: `Date: ${monthDay}` })).toBeVisible();
     });
 
     await appTest.step("LIST-12 with two selected it reads and does Delete 2 pages", async () => {
       await dated.click();
-      await items.filter({ hasText: "other page" }).click({ modifiers: ["ControlOrMeta"] });
+      await other.click({ modifiers: ["ControlOrMeta"] });
       await expect(app.locator("[data-page-list-item][data-selected=true]")).toHaveCount(2);
       await dated.click({ button: "right" });
       const deleteBoth = app.getByRole("menuitem", { exact: true, name: "Delete 2 pages" });
@@ -474,6 +825,256 @@ appTest(
       await expect(app.getByRole("menuitem", { name: "Rename" })).toHaveCount(0);
       await deleteBoth.click();
       await expect(items).toHaveCount(0);
+    });
+  }
+);
+
+appTest(
+  "a selection's menu Complete finishes its open pages and leaves a done one done",
+  { tag: ["@LIST-12:3"] },
+  async ({ app }) => {
+    await quickAdd(app, "first open");
+    await quickAdd(app, "second open");
+    await quickAdd(app, "already done");
+    const list = app.locator("[data-page-list-item]");
+    const done = list.filter({ hasText: "already done" });
+    await done.getByRole("checkbox", { name: /^Complete / }).click();
+    await app.getByRole("button", { name: /^Completed/ }).click();
+
+    await appTest.step("LIST-12 with three selected, Complete finishes the open two", async () => {
+      await list.filter({ hasText: "first open" }).click();
+      await list.filter({ hasText: "second open" }).click({ modifiers: ["ControlOrMeta"] });
+      await done.click({ modifiers: ["ControlOrMeta"] });
+      await expect(app.locator("[data-page-list-item][data-selected=true]")).toHaveCount(3);
+      await done.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "Complete" }).click();
+
+      for (const title of ["first open", "second open", "already done"]) {
+        await expect(
+          list.filter({ hasText: title }).getByRole("checkbox", { name: /^Reopen / })
+        ).toBeVisible();
+      }
+    });
+  }
+);
+
+appTest(
+  "the row menu's folder move, No date and a selection's Complete each offer Undo",
+  { tag: ["@LIST-23:3"] },
+  async ({ app }) => {
+    await createFolder(app, "Work");
+    await app.getByRole("button", { name: /^Inbox/ }).click();
+    await quickAdd(app, "filed page");
+    await quickAdd(app, "dated page @tomorrow");
+    const list = app.locator("[data-page-list-item]");
+    const filed = list.filter({ hasText: "filed page" });
+    const dated = list.filter({ hasText: "dated page" });
+    const undoOn = (name: string) =>
+      app.getByRole("alert", { name }).getByRole("button", { name: "Undo" });
+
+    await appTest.step("LIST-23 Undo puts a page moved to a folder back in the Inbox", async () => {
+      await filed.click({ button: "right" });
+      await app.getByRole("menuitem", { name: "Move to folder" }).click();
+      await app.getByRole("menuitem", { name: /Work/ }).click();
+      await expect(filed).toHaveCount(0);
+      await undoOn("Moved to Work").click();
+      await expect(filed).toHaveCount(1);
+    });
+
+    await appTest.step("LIST-23 Undo gives a cleared date back", async () => {
+      const { monthDay } = await dayFrom(app, 1);
+      const date = dated.getByRole("button", { name: `Date: ${monthDay}` });
+      await expect(date).toBeVisible();
+      await dated.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "When…" }).click();
+      await app
+        .getByRole("dialog", { name: "Schedule picker" })
+        .getByRole("button", { exact: true, name: "No date" })
+        .click();
+      await expect(date).toHaveCount(0);
+      await undoOn("Cleared the date").click();
+      await expect(date).toBeVisible();
+    });
+
+    await appTest.step(
+      "LIST-23 Undo reopens the pages a selection's Complete finished",
+      async () => {
+        await filed.click();
+        await dated.click({ modifiers: ["ControlOrMeta"] });
+        await filed.click({ button: "right" });
+        await app.getByRole("menuitem", { exact: true, name: "Complete" }).click();
+        await expect(list.getByRole("checkbox", { name: /^Complete / })).toHaveCount(0);
+        await undoOn("Marked 2 done").click();
+        await expect(list.getByRole("checkbox", { name: /^Complete / })).toHaveCount(2);
+      }
+    );
+  }
+);
+
+appTest(
+  "the menu bar's Page items act on the open page, or on the selection when there is one",
+  { tag: ["@WIN-13:4"] },
+  async ({ app }) => {
+    await quickAdd(app, "open page");
+    await quickAdd(app, "second page");
+    const list = app.locator("[data-page-list-item]");
+    const open = list.filter({ hasText: "open page" });
+    const second = list.filter({ hasText: "second page" });
+    const menu = (id: string) =>
+      app.evaluate((item) => {
+        const shell = window as unknown as { __onMenuEvent?: (menuId: string) => void };
+        shell.__onMenuEvent?.(item);
+      }, id);
+
+    await appTest.step("WIN-13 Page › Tomorrow moves the open page", async () => {
+      await open.click();
+      await menu("page_tomorrow");
+      const { monthDay } = await dayFrom(app, 1);
+      await expect(open.getByRole("button", { name: `Date: ${monthDay}` })).toBeVisible();
+    });
+
+    await appTest.step("WIN-13 Page › Rename renames the open page in its row", async () => {
+      await menu("page_rename");
+      await expect(open.getByRole("textbox")).toBeFocused();
+      await app.keyboard.press("Escape");
+    });
+
+    await appTest.step("WIN-13 Page › Today moves both selected pages", async () => {
+      await second.click({ modifiers: ["ControlOrMeta"] });
+      await expect(app.locator("[data-page-list-item][data-selected=true]")).toHaveCount(2);
+      await menu("page_today");
+      for (const row of [open, second]) {
+        await expect(row.getByRole("button", { name: "Date: Today" })).toBeVisible();
+      }
+    });
+
+    await appTest.step(
+      "WIN-13 Page › Complete finishes the open page and never reopens it",
+      async () => {
+        await second.click();
+        await menu("page_complete");
+        await app.getByRole("button", { name: /^Completed/ }).click();
+        const doneBox = second.getByRole("checkbox", { name: /^Reopen / });
+        await expect(doneBox).toBeVisible();
+        await menu("page_complete");
+        await expect(doneBox).toBeVisible();
+      }
+    );
+  }
+);
+
+appTest(
+  "the menu bar's Move to Folder… under Page files the open page or the selection, and can create the folder",
+  { tag: ["@WIN-13:4"] },
+  async ({ app }) => {
+    await createFolder(app, "Work");
+    await app.getByRole("button", { name: /Inbox/ }).click();
+    await quickAdd(app, "open page");
+    await quickAdd(app, "second page");
+    const list = app.locator("[data-page-list-item]");
+    const open = list.filter({ hasText: "open page" });
+    const second = list.filter({ hasText: "second page" });
+    const search = app.getByPlaceholder("Search or create…");
+    const menu = (id: string) =>
+      app.evaluate((item) => {
+        const shell = window as unknown as { __onMenuEvent?: (menuId: string) => void };
+        shell.__onMenuEvent?.(item);
+      }, id);
+
+    await appTest.step("WIN-13 Page › Move to Folder… files the open page", async () => {
+      await open.click();
+      await menu("page_move_to_folder");
+      await expect(search).toBeFocused();
+      await app.getByRole("dialog").getByRole("button", { name: "Work" }).click();
+      await expect(open).toHaveCount(0);
+      await expect(search).toHaveCount(0);
+    });
+
+    await appTest.step(
+      "WIN-13 Page › Move to Folder… files the selection in a folder it creates",
+      async () => {
+        await quickAdd(app, "third page");
+        const third = list.filter({ hasText: "third page" });
+        await second.click();
+        await third.click({ modifiers: ["ControlOrMeta"] });
+        await menu("page_move_to_folder");
+        await search.fill("Errands");
+        await search.press("Enter");
+        await expect(list).toHaveCount(0);
+
+        await app.getByRole("button", { exact: true, name: "Errands" }).click();
+        await expect(second).toBeVisible();
+        await expect(third).toBeVisible();
+      }
+    );
+  }
+);
+
+appTest(
+  "a page's menu opens its day, tag and repeat pickers beside the row, and each writes",
+  { tag: ["@LIST-12:3"] },
+  async ({ app }) => {
+    await quickAdd(app, "picked page");
+    const row = app.locator("[data-page-list-item]").filter({ hasText: "picked page" });
+
+    await appTest.step("LIST-12 When… sets the day from the picker", async () => {
+      await row.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "When…" }).click();
+      const picker = app.getByRole("dialog", { name: "Schedule picker" });
+      await picker.getByRole("button", { exact: true, name: "Tomorrow" }).click();
+      await app.keyboard.press("Escape");
+      await expect(picker).not.toBeVisible();
+      const { monthDay } = await dayFrom(app, 1);
+      await expect(row.getByRole("button", { name: `Date: ${monthDay}` })).toBeVisible();
+    });
+
+    await appTest.step("LIST-12 clicking the row's date opens the same picker", async () => {
+      await row.getByRole("button", { name: /^Date: / }).click();
+      const picker = app.getByRole("dialog", { name: "Schedule picker" });
+      await picker.getByRole("button", { exact: true, name: "Today" }).click();
+      await app.keyboard.press("Escape");
+      await expect(picker).not.toBeVisible();
+      await expect(row.getByRole("button", { name: "Date: Today" })).toBeVisible();
+      await expect(row).not.toHaveAttribute("aria-current", "true");
+    });
+
+    await appTest.step("LIST-12 Tags… creates and adds a tag", async () => {
+      await row.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "Tags…" }).click();
+      await app.getByPlaceholder("Add a tag").fill("errand");
+      await app.keyboard.press("Enter");
+      await app.keyboard.press("Escape");
+      await expect(app.getByPlaceholder("Add a tag")).not.toBeVisible();
+    });
+
+    await appTest.step("LIST-12 Repeat › Every day makes the page repeat", async () => {
+      await row.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "Repeat" }).click();
+      await app.getByRole("menuitem", { exact: true, name: "Every day" }).click();
+      await expect(app.getByRole("menu")).toHaveCount(0);
+    });
+
+    await appTest.step("LIST-12 the page's byline shows the tag and the repeat", async () => {
+      await row.click();
+      await expect(app.getByRole("button", { name: "Tags: errand" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Recurrence: every day" })).toBeVisible();
+    });
+
+    await appTest.step("LIST-12 Repeat › Custom… opens the repeat picker", async () => {
+      await row.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "Repeat" }).click();
+      await app.getByRole("menuitem", { exact: true, name: "Custom…" }).click();
+      const everyDay = app.getByRole("button", { exact: true, name: "Every day" });
+      await expect(everyDay).toBeVisible();
+      await app.keyboard.press("Escape");
+      await expect(everyDay).not.toBeVisible();
+    });
+
+    await appTest.step("LIST-12 Repeat › Does not repeat stops it", async () => {
+      await row.click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "Repeat" }).click();
+      await app.getByRole("menuitem", { exact: true, name: "Does not repeat" }).click();
+      await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
     });
   }
 );
@@ -504,24 +1105,61 @@ appTest(
     );
 
     await appTest.step("LIST-13 Cmd+\\ hides the sidebar and brings it back", async () => {
+      await expect(nav.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
       await app.keyboard.press(mod("Mod+\\"));
       await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
       await app.keyboard.press(mod("Mod+\\"));
-      await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+      await expect(nav.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
     });
 
     await appTest.step(
-      "LIST-13 a window too narrow for the sidebar gets the switcher",
+      "LIST-13 a window too narrow for the sidebar gets the switcher, with the toggle before it",
       async () => {
         const switcher = app.getByRole("button", { name: "Switch view" });
         await expect(switcher).toHaveCount(0);
         await app.setViewportSize({ height: 720, width: 900 });
+        await expect(switcher).toBeVisible();
+        // Polled, since the switcher shows while the toggle is still where the wide layout put
+        // it: measured once, on a slow runner, the toggle read as after the switcher.
+        const toggle = app.getByRole("button", { name: "Collapse sidebar" });
+        await expect
+          .poll(
+            async () => {
+              const t = await toggle.boundingBox();
+              const s = await switcher.boundingBox();
+              if (!t || !s) return "toggle or switcher not on screen";
+              const before = t.x < s.x;
+              const sameRow = Math.abs(t.y + t.height / 2 - (s.y + s.height / 2)) < 0.5;
+              return before && sameRow
+                ? "toggle before the switcher, on its row"
+                : `toggle at ${t.x},${t.y}; switcher at ${s.x},${s.y}`;
+            },
+            { message: "the sidebar toggle sits before the switcher, centred on its row" }
+          )
+          .toBe("toggle before the switcher, on its row");
         await switcher.click();
         await app
           .getByRole("dialog")
           .getByRole("button", { name: /^Today/ })
           .click();
         await expect(switcher).toContainText("Today");
+      }
+    );
+
+    await appTest.step(
+      "LIST-13 at 200% interface text the sidebar and list fold away and the page takes the window",
+      async () => {
+        const windowWidth = 1100;
+        const emptyPage = app.getByText("Select a page to start editing");
+        const emptyPageCentre = async () => {
+          const box = await emptyPage.boundingBox();
+          return box ? box.x + box.width / 2 : 0;
+        };
+        await app.setViewportSize({ height: 720, width: windowWidth });
+        await app.evaluate(() => localStorage.setItem("pikos:interfaceTextScale", "2"));
+        await app.reload();
+        await expect(emptyPage).toBeVisible();
+        await expect.poll(emptyPageCentre).toBeCloseTo(windowWidth / 2, -2);
       }
     );
   }
@@ -589,7 +1227,7 @@ appTest(
 );
 
 appTest(
-  "deleting a repeating page from its menu asks to skip the date or delete every date",
+  "deleting a repeating page from its menu asks to delete this date or every date",
   { tag: ["@LIST-15"] },
   async ({ app }) => {
     await quickAdd(app, "buy stamps");
@@ -616,9 +1254,7 @@ appTest(
       await deleteFromMenu(series);
       await expect(question).toBeVisible();
       await expect(
-        question.getByText(
-          "It repeats. Skip just this date, or delete it and every date it has left."
-        )
+        question.getByText("It repeats. Delete just this date, or every date it has left.")
       ).toBeVisible();
       await question.getByRole("button", { name: "Cancel" }).click();
       await expect(question).toHaveCount(0);
@@ -627,10 +1263,10 @@ appTest(
     });
 
     await appTest.step(
-      "LIST-15 Skip This Date moves the page to its next date, and Undo gives it back",
+      "LIST-15 Delete this date moves the page to its next date, and Undo gives it back",
       async () => {
         await deleteFromMenu(series);
-        await question.getByRole("button", { name: "Skip This Date" }).click();
+        await question.getByRole("button", { name: "Delete this date" }).click();
         await expect(question).toHaveCount(0);
         await expect(schedule("Tomorrow")).toBeVisible();
         const toast = app.getByRole("alert", { name: /Deleted one day of “water plants”/ });
@@ -639,9 +1275,9 @@ appTest(
       }
     );
 
-    await appTest.step("LIST-15 Delete All Dates deletes the page, with Undo", async () => {
+    await appTest.step("LIST-15 Delete all dates deletes the page, with Undo", async () => {
       await deleteFromMenu(series);
-      await question.getByRole("button", { name: "Delete All Dates" }).click();
+      await question.getByRole("button", { name: "Delete all dates" }).click();
       await expect(question).toHaveCount(0);
       await expect(series).toHaveCount(0);
       const toast = app.getByRole("alert", { name: "Deleted “water plants”" });
@@ -655,7 +1291,7 @@ appTest(
       await series.focus();
       await app.keyboard.press(mod("Mod+Backspace"));
       await expect(question).toBeVisible();
-      await question.getByRole("button", { name: "Skip This Date" }).click();
+      await question.getByRole("button", { name: "Delete this date" }).click();
       await expect(question).toHaveCount(0);
       await expect(schedule("Tomorrow")).toBeVisible();
     });
@@ -794,28 +1430,103 @@ appTest(
   }
 );
 
+/** The computed colour of a list row's date, by the row's title. */
+function rowDateColour(app: Page, title: string) {
+  return app
+    .locator("[data-page-list-item]")
+    .filter({ hasText: title })
+    .getByRole("button", { name: /^Date: / })
+    .evaluate((el) => getComputedStyle(el).color);
+}
+
+/** Quick Add's words for a clock time: 9:00am, 3:30pm. */
+function quickAddTime(hour: number, minutes: "00" | "30") {
+  return `${hour % 12 || 12}:${minutes}${hour < 12 ? "am" : "pm"}`;
+}
+
 appTest(
-  "an all-day page due today reads Today in the due-soon colour",
+  "only the next page due today is amber, an earlier day red, and every other date grey",
   { tag: ["@LIST-19"] },
   async ({ app }) => {
+    const hour = await app.evaluate(() => new Date().getHours());
+    const hasHoursEitherSide = hour >= 1 && hour <= 22;
+    appTest.skip(
+      !hasHoursEitherSide,
+      "the real writer reads the machine's clock, and in the first and last hour of the day there is no earlier or later hour today"
+    );
+
+    await quickAdd(app, "file the report");
+    await scheduleOnPickerDay(app, "file the report", -1);
+    await quickAdd(app, `morning standup today at ${quickAddTime(hour - 1, "00")}`);
+    await quickAdd(app, `lunch walk today at ${quickAddTime(hour + 1, "00")}`);
+    await quickAdd(app, `evening call today at ${quickAddTime(hour + 1, "30")}`);
     await quickAdd(app, "renew the permit today");
-    await quickAdd(app, "return the books in 2 days");
+    await quickAdd(app, "design review tomorrow");
     await quickAdd(app, "book the venue in 10 days");
-    const date = (title: string) =>
-      app
-        .locator("[data-page-list-item]")
-        .filter({ hasText: title })
-        .getByRole("button", { name: /^Toggle date format: / });
-    const colour = (title: string) => date(title).evaluate((el) => getComputedStyle(el).color);
+    const colours = async () =>
+      Object.fromEntries(
+        await Promise.all(
+          [
+            "file the report",
+            "morning standup",
+            "lunch walk",
+            "evening call",
+            "renew the permit",
+            "design review",
+            "book the venue",
+          ].map(async (title) => [title, await rowDateColour(app, title)] as const)
+        )
+      );
 
-    await appTest.step("LIST-19 its date reads Today", async () => {
-      await expect(date("renew the permit")).toHaveText("Today");
+    await appTest.step("LIST-19 the next time today is amber and yesterday red", async () => {
+      const seen = await colours();
+      const grey = seen["design review"];
+
+      expect(new Set([seen["file the report"], seen["lunch walk"], grey]).size).toBe(3);
+      for (const title of [
+        "morning standup",
+        "evening call",
+        "renew the permit",
+        "book the venue",
+      ]) {
+        expect(seen[title], title).toBe(grey);
+      }
     });
 
-    await appTest.step("LIST-19 in the colour of a page due in the next few days", async () => {
-      expect(await colour("renew the permit")).toBe(await colour("return the books"));
-      expect(await colour("renew the permit")).not.toBe(await colour("book the venue"));
-    });
+    await appTest.step(
+      "LIST-19 an open page's date chip is red only for an earlier day, and never amber",
+      async () => {
+        const chipColour = async (title: string) => {
+          await app.locator("[data-page-list-item]").filter({ hasText: title }).click();
+          await expect(app.getByLabel("Page title")).toHaveText(title);
+          return app
+            .getByRole("button", { name: /^Scheduled: / })
+            .evaluate((el) => getComputedStyle(el).color);
+        };
+        const red = await chipColour("file the report");
+        const earlierToday = await chipColour("morning standup");
+
+        expect(red).toBe((await colours())["file the report"]);
+        expect(earlierToday).not.toBe(red);
+        expect(await chipColour("lunch walk")).toBe(earlierToday);
+      }
+    );
+
+    await appTest.step(
+      "LIST-19 once the timed pages are done, the all-day page's Today is amber",
+      async () => {
+        const amber = (await colours())["lunch walk"];
+        for (const title of ["lunch walk", "evening call"]) {
+          await app
+            .locator("[data-page-list-item]")
+            .filter({ hasText: title })
+            .getByRole("checkbox")
+            .click();
+        }
+
+        await expect.poll(() => rowDateColour(app, "renew the permit")).toBe(amber);
+      }
+    );
   }
 );
 
@@ -830,10 +1541,10 @@ appTest(
     await expandOverdue(app);
     const items = app.locator("[data-page-list-item]");
     const date = (title: string) =>
-      items.filter({ hasText: title }).getByRole("button", { name: /^Toggle date format: / });
+      items.filter({ hasText: title }).getByRole("button", { name: /^Date: / });
 
     await app.getByRole("button", { name: "Move to today" }).click();
-    await expect(app.getByRole("alert", { name: /^Moved 1 · / })).toBeVisible();
+    await expect(app.getByRole("alert", { name: /^Moved 1 page to today\. Left / })).toBeVisible();
 
     await appTest.step("LIST-20 the calendar page's date tooltip ends with why", async () => {
       await date("Budget sign-off").hover();
@@ -881,7 +1592,7 @@ appTest(
         await app.keyboard.press(mod("Mod+a"));
         await app.keyboard.type("Plans for spring");
         await app.keyboard.press("Enter");
-        await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+        await flushWrites(app);
         expect(cli("read", id)).toContain("See [[Plans for spring]]");
       }
     );

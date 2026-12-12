@@ -1,5 +1,5 @@
 import { Bell, BellOff, Check } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import {
   DropdownMenu,
@@ -14,16 +14,22 @@ import {
   usePageReminders,
 } from "@/features/editor/hooks/usePageReminders";
 import { cn } from "@/lib/utils";
+import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import type { ReminderLeadTime } from "@/shared/context/AppSettingsContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { createLogger } from "@/shared/logger";
+import { getPlatform } from "@/shared/platform";
 
-const LEAD_TIME_OPTIONS: { id: ReminderLeadTime; label: string }[] = [
-  { id: 0, label: "At time of event" },
-  { id: 5, label: "5 min before" },
-  { id: 10, label: "10 min before" },
-  { id: 15, label: "15 min before" },
-  { id: 30, label: "30 min before" },
+const log = createLogger("ReminderDropdown");
+
+/** Spelled out, as the phone writes them; Settings' default reminder offers the same list. */
+export const LEAD_TIME_OPTIONS: { id: ReminderLeadTime; label: string }[] = [
+  { id: 0, label: "At the time" },
+  { id: 5, label: "5 minutes before" },
+  { id: 10, label: "10 minutes before" },
+  { id: 15, label: "15 minutes before" },
+  { id: 30, label: "30 minutes before" },
   { id: 60, label: "1 hour before" },
   { id: 120, label: "2 hours before" },
   { id: 1440, label: "1 day before" },
@@ -45,6 +51,8 @@ export interface ReminderDropdownProps {
 export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: ReminderDropdownProps) {
   const { defaultReminderMinutes, notificationsEnabled } = useAppSettings();
   const { storage } = useWorkspace();
+  const [systemBlocked, setSystemBlocked] = useState(false);
+  const asChip = useIsPropertyChip();
 
   const {
     activeReminders,
@@ -61,6 +69,35 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
     void load();
   }, [storage, pageId]);
 
+  // Asked again on each return to the window, since the block is lifted in System Settings.
+  useEffect(() => {
+    function recheck() {
+      void getPlatform()
+        .checkNotificationPermission()
+        .then((granted) => setSystemBlocked(granted === false));
+    }
+
+    recheck();
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
+  }, []);
+
+  /** The same request Settings › Reminders makes: on macOS, with Pikos blocked, it opens Pikos's
+   *  page in System Settings rather than asking. */
+  async function handleOpenSystemSettings() {
+    try {
+      const granted = await getPlatform().requestNotificationPermission();
+      setSystemBlocked(!granted);
+    } catch (e) {
+      log.error("requestNotificationPermission failed", e);
+    }
+  }
+
+  const wontRingReason = !notificationsEnabled
+    ? "Notifications off globally"
+    : systemBlocked
+      ? "Notifications blocked by your system"
+      : null;
   const options = allDay ? ALL_DAY_OPTIONS : LEAD_TIME_OPTIONS;
 
   function handleToggle(minutes: PageReminderChoice) {
@@ -78,9 +115,12 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
         <button
           aria-label="Page reminders"
           className={cn(
-            "inline-flex items-center rounded transition-colors hover:text-muted-foreground focus:outline-none",
-            (!notificationsEnabled || isNone) && "opacity-40"
+            asChip
+              ? propertyChipClass(!isNone)
+              : "inline-flex items-center rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            (wontRingReason || (isNone && !asChip)) && "opacity-40"
           )}
+          title={wontRingReason ? `Won't ring: ${wontRingReason.toLowerCase()}` : undefined}
         >
           {isNone ? (
             <BellOff style={{ height: iconSize, width: iconSize }} />
@@ -92,8 +132,16 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-52">
-        {!notificationsEnabled && (
-          <div className="px-2 py-1.5 text-xs text-amber-500">Notifications off globally</div>
+        {wontRingReason && (
+          <div className="px-2 py-1.5 text-xs text-amber-500">{wontRingReason}</div>
+        )}
+        {notificationsEnabled && systemBlocked && (
+          <DropdownMenuItem
+            className="text-muted-foreground"
+            onClick={() => void handleOpenSystemSettings()}
+          >
+            Open System Settings
+          </DropdownMenuItem>
         )}
 
         <DropdownMenuItem

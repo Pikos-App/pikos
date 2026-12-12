@@ -17,8 +17,8 @@ enum CalendarSpan: String, CaseIterable, Identifiable, Hashable {
 
     var label: String {
         switch self {
-        case .day: return String(localized: "Day")
-        case .threeDays: return String(localized: "3 Days")
+        case .day: return String(localized: "One day")
+        case .threeDays: return String(localized: "Three days")
         case .week: return String(localized: "Week")
         case .month: return String(localized: "Month")
         }
@@ -57,6 +57,20 @@ enum CalendarSpan: String, CaseIterable, Identifiable, Hashable {
         return (0..<count).compactMap {
             calendar.date(byAdding: .day, value: $0, to: start)
         }
+    }
+
+    /// The day a page added from the bar lands on: in 3 Days, today while it's one of the columns,
+    /// as on the Mac, rather than the first column. Week and Month keep the anchor because their
+    /// days depend on the reader's week start, which the bar's add doesn't have.
+    func addingDay(anchoredOn anchor: Date) -> Date {
+        guard self == .threeDays else { return anchor }
+
+        let today = Date()
+        let showsToday = days(anchoredOn: anchor).contains {
+            Calendar.current.isDate($0, inSameDayAs: today)
+        }
+
+        return showsToday ? today : anchor
     }
 
     /// Move the anchor one span forwards or backwards.

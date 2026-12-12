@@ -98,7 +98,7 @@ function TypedConfirmBody({
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            className="h-9 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-subtle disabled:cursor-not-allowed"
+            className="h-[calc(2.25rem*var(--ui-text-scale,1))] w-full bg-transparent text-sm text-foreground outline-none placeholder:text-subtle disabled:cursor-not-allowed"
             disabled={busy}
             id={inputId}
             onChange={(e) => setTyped(e.target.value)}

@@ -19,10 +19,10 @@ use crate::error::{AppError, AppResult};
 pub async fn pending(pool: &SqlitePool, limit: i64) -> AppResult<Vec<RecordName>> {
     let rows: Vec<(String, String)> =
         // sql-ok: apply_rank is built from entity prefixes, which are constants
-        sqlx::query_as(&format!(
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT entity, key FROM replica_ops ORDER BY clock, {}, key LIMIT ?",
             apply_rank()
-        ))
+        )))
             .bind(limit)
             .fetch_all(pool)
             .await?;
@@ -115,9 +115,11 @@ pub async fn build(pool: &SqlitePool, names: &[RecordName]) -> AppResult<Vec<Bui
                     name: name.clone(),
                     row,
                 };
+                let mut fields = codec::encode(&record, &shape(entity));
+                super::oversize::set_aside(name, op_clock, &mut fields)?;
                 built.push(Built {
                     name: name.clone(),
-                    fields: codec::encode(&record, &shape(entity)),
+                    fields,
                     clock: op_clock,
                     system_fields: system_fields(pool, name).await?,
                 });
@@ -152,12 +154,7 @@ pub(crate) async fn read(
     key: &str,
     deleted: bool,
 ) -> AppResult<Read> {
-    let columns: String = entity
-        .fields
-        .iter()
-        .flat_map(|f| f.columns.iter())
-        .map(|c| format!(", quote(t.{c})"))
-        .collect();
+    let columns = super::manifest::quoted_values(entity);
     let covers = entity.covers.unwrap_or("1");
     let sql = format!(
         "SELECT {} AS in_scope{columns} FROM {} AS t WHERE ({covers}) AND {} = ?",
@@ -166,7 +163,7 @@ pub(crate) async fn read(
         entity.key
     )
     .replace("{row}", "t");
-    let row = sqlx::query(&sql)
+    let row = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(key)
         .fetch_optional(&mut *conn)
         .await?;
@@ -193,15 +190,14 @@ pub(crate) async fn read(
             )
         }
     };
-    let slots: Vec<Hlc> = packed
-        .as_bytes()
-        .chunks(20)
-        .filter_map(|c| std::str::from_utf8(c).ok()?.parse().ok())
-        .collect();
+    let whose = super::apply::shown(entity.entity, key);
+    let slots = super::apply::unpack_clocks(&whose, &packed)?;
     let Some((&born, field_clocks)) = slots.split_first() else {
         return Ok(Read::Missing);
     };
-    let tomb: Option<Hlc> = tomb.and_then(|t| t.parse().ok());
+    let tomb = tomb
+        .map(|t| super::apply::stored_clock(&whose, &t))
+        .transpose()?;
     let clock_of = |i: usize| field_clocks.get(i).copied().unwrap_or(born);
 
     let fields: Vec<FieldState> = match &row {
@@ -316,6 +312,7 @@ pub async fn save_system_fields(
 pub async fn sent(pool: &SqlitePool, records: &[(RecordName, Hlc)]) -> AppResult<Vec<RecordName>> {
     let mut still_pending = Vec::new();
     for (name, built_at) in records {
+        super::oversize::sent(name, *built_at);
         let removed =
             sqlx::query("DELETE FROM replica_ops WHERE entity = ? AND key = ? AND clock <= ?")
                 .bind(name.entity.prefix())
@@ -337,6 +334,14 @@ pub async fn sent(pool: &SqlitePool, records: &[(RecordName, Hlc)]) -> AppResult
             }
         }
     }
+
+    if !records.is_empty() {
+        sqlx::query("UPDATE replica_meta SET last_sent_at = ? WHERE id = 1")
+            .bind(crate::pool::now_iso())
+            .execute(pool)
+            .await?;
+    }
+
     Ok(still_pending)
 }
 

@@ -715,6 +715,7 @@ async fn tag_variants_collapse_to_one_lowercase_tag() {
 
 pub(crate) fn new_page(title: &str) -> NewPage {
     NewPage {
+        id: None,
         folder_id: None,
         title: title.into(),
         subtitle: None,
@@ -765,6 +766,29 @@ async fn create_page_persists_fields_and_assigns_sort_order() {
         "each new page lands a full gap after the last, leaving room to move pages between"
     );
     assert_eq!(count_pages(&pool).await, 2);
+}
+
+#[tokio::test]
+async fn create_page_takes_the_id_it_is_given() {
+    let pool = test_pool().await;
+
+    let page = create_page_impl(
+        &pool,
+        NewPage {
+            id: Some("named-before-writing".into()),
+            ..new_page("Named")
+        },
+    )
+    .await
+    .unwrap();
+
+    let stored = get_page(&pool, "named-before-writing")
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(page.id, "named-before-writing");
+    assert_eq!(stored.title, "Named");
 }
 
 #[tokio::test]
@@ -897,9 +921,9 @@ async fn the_database_refuses_an_unknown_status_from_a_writer_that_skips_the_che
     let page = create_page_impl(&pool, new_page("Open")).await.unwrap();
 
     let raw_insert = sqlx::query(
-        "INSERT INTO pages (id, title, content, content_text, status, priority, tags, sort_order,
+        "INSERT INTO pages (id, title, content_text, status, priority, tags, sort_order,
          created_at, updated_at)
-         VALUES ('raw', 'Raw', '{}', '', 'Done', 0, '[]', 0, '2026-01-01', '2026-01-01')",
+         VALUES ('raw', 'Raw', '', 'Done', 0, '[]', 0, '2026-01-01', '2026-01-01')",
     )
     .execute(&pool)
     .await;
@@ -1494,9 +1518,9 @@ async fn list_pages_today_excludes_a_series_whose_next_occurrence_is_ahead() {
 async fn insert_completed_page(pool: &sqlx::SqlitePool, id: &str, completed_at: &str) {
     sqlx::query(
         "INSERT INTO pages
-         (id, folder_id, title, subtitle, content, content_text, status, priority, tags,
+         (id, folder_id, title, subtitle, content_text, status, priority, tags,
           sort_order, completed_at, created_at, updated_at)
-         VALUES (?, NULL, ?, NULL, '{}', '', 'done', 0, '[]', 0, ?, ?, ?)",
+         VALUES (?, NULL, ?, NULL, '', 'done', 0, '[]', 0, ?, ?, ?)",
     )
     .bind(id)
     .bind(id)
@@ -1589,8 +1613,8 @@ async fn list_completed_pages_filters_by_folder() {
         .unwrap();
     insert_completed_page(&pool, "inbox-done", "2026-05-21T09:00:00").await;
     sqlx::query(
-        "INSERT INTO pages (id, folder_id, title, subtitle, content, content_text, status, priority, tags, sort_order, completed_at, created_at, updated_at)
-         VALUES ('work-done', 'work', 'Work done', NULL, '{}', '', 'done', 0, '[]', 0, '2026-05-21T09:00:00', '2026-05-21T09:00:00', '2026-05-21T09:00:00')",
+        "INSERT INTO pages (id, folder_id, title, subtitle, content_text, status, priority, tags, sort_order, completed_at, created_at, updated_at)
+         VALUES ('work-done', 'work', 'Work done', NULL, '', 'done', 0, '[]', 0, '2026-05-21T09:00:00', '2026-05-21T09:00:00', '2026-05-21T09:00:00')",
     )
     .execute(&pool)
     .await
@@ -2591,13 +2615,13 @@ async fn writing_a_page_its_own_body_with_keys_reordered_changes_nothing() {
     insert_test_page(&pool, TestPage::new("p", "Event"))
         .await
         .unwrap();
-    sqlx::query(
-        r#"UPDATE pages SET content = '{"type":"doc","content":[{"type":"paragraph"}]}',
-           content_schema_version = 1 WHERE id = 'p'"#,
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
+    sqlx::query("UPDATE pages SET content_schema_version = 1 WHERE id = 'p'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    crate::page_chunks::write_body(&pool, "p", crate::page_chunks::EMPTY_BODY)
+        .await
+        .unwrap();
     mark_synced(&pool, "p", "active").await;
     crate::replica::start(&pool).await.unwrap();
     let body_clock = || {
@@ -2637,11 +2661,8 @@ async fn sectioned_page(pool: &sqlx::SqlitePool) {
     insert_test_page(pool, TestPage::new("p", "Plans"))
         .await
         .unwrap();
-    sqlx::query("UPDATE pages SET content = ? WHERE id = 'p'")
-        .bind(format!(
-            r#"{{"type":"doc","content":[{SECTIONED_BEFORE},{SECTIONED_AFTER}]}}"#
-        ))
-        .execute(pool)
+    let body = format!(r#"{{"type":"doc","content":[{SECTIONED_BEFORE},{SECTIONED_AFTER}]}}"#);
+    crate::page_chunks::write_body(pool, "p", &body)
         .await
         .unwrap();
 }
@@ -2715,10 +2736,12 @@ async fn typing_over_a_body_the_cli_changed_since_it_loaded_merges_and_keeps_its
         serde_json::json!({ "type": "pageLink", "attrs": { "pageId": "trip", "title": "Trip" } }),
     );
     let from_cli = doc(vec![text("one"), text("two"), link.clone()]);
+    sqlx::query("UPDATE pages SET content_schema_version = 1 WHERE id = 'p'")
+        .execute(&pool)
+        .await
+        .unwrap();
     for body in [&loaded, &from_cli] {
-        sqlx::query("UPDATE pages SET content = ?, content_schema_version = 1 WHERE id = 'p'")
-            .bind(body)
-            .execute(&pool)
+        crate::page_chunks::write_body(&pool, "p", body)
             .await
             .unwrap();
     }
@@ -2735,8 +2758,12 @@ async fn typing_over_a_body_the_cli_changed_since_it_loaded_merges_and_keeps_its
     .await
     .unwrap();
 
-    assert_eq!(saved.content, doc(vec![text("ONE"), text("two"), link]));
-    assert_eq!(saved.content_text.as_deref(), Some("ONE\ntwo"));
+    let merged = doc(vec![text("ONE"), text("two"), link]);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&saved.content).unwrap(),
+        serde_json::from_str::<serde_json::Value>(&merged).unwrap()
+    );
+    assert_eq!(saved.content_text.as_deref(), Some("ONE\ntwo\nTrip"));
     assert_eq!(saved.links, vec!["trip"]);
     assert_eq!(saved.content_schema_version, crate::CONTENT_SCHEMA_VERSION);
 }
@@ -3173,6 +3200,7 @@ async fn creating_a_page_in_an_external_folder_is_rejected() {
     let err = create_page_impl(
         &pool,
         crate::NewPage {
+            id: None,
             folder_id: Some("ext".into()),
             title: "Sneaky".into(),
             subtitle: None,
@@ -4302,6 +4330,43 @@ async fn the_sweep_leaves_a_mirror_in_the_trash_rather_than_resurrecting_it() {
 }
 
 #[tokio::test]
+async fn the_sweep_destroys_a_detached_page_like_a_native_one_and_keeps_only_the_mirror() {
+    let pool = test_pool().await;
+    insert_test_page(&pool, TestPage::new("native", "My note"))
+        .await
+        .unwrap();
+    insert_test_page(&pool, TestPage::new("mirror", "Standup"))
+        .await
+        .unwrap();
+    mark_synced(&pool, "mirror", "active").await;
+    insert_test_page(&pool, TestPage::new("detached", "Severed standup"))
+        .await
+        .unwrap();
+    mark_synced(&pool, "detached", "detached").await;
+    for id in ["native", "mirror", "detached"] {
+        trash_at(&pool, id, &days_ago(90)).await;
+    }
+
+    let flagged: Vec<(String, bool)> = list_trashed_pages_impl(&pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|t| (t.id, t.is_synced))
+        .collect();
+    assert!(flagged.contains(&("detached".to_string(), false)));
+    assert!(flagged.contains(&("mirror".to_string(), true)));
+
+    let purged = purge_trashed_pages_older_than(&pool, TRASH_RETENTION_DAYS)
+        .await
+        .unwrap();
+
+    assert_eq!(purged, 2);
+    assert!(!page_exists(&pool, "native").await);
+    assert!(!page_exists(&pool, "detached").await);
+    assert!(page_exists(&pool, "mirror").await);
+}
+
+#[tokio::test]
 async fn emptying_the_trash_is_the_same_sweep_at_zero_days() {
     let pool = test_pool().await;
     insert_test_page(&pool, TestPage::new("a", "Just deleted"))
@@ -4490,4 +4555,31 @@ async fn completing_a_head_from_a_newer_build_keeps_the_clone_at_its_version() {
 
     let clone = fetch_page(&pool, &result.clone.id).await.unwrap();
     assert_eq!(clone.content_schema_version, 99);
+}
+
+#[test]
+fn a_null_from_the_app_reads_as_a_clear_and_a_missing_field_as_no_change() {
+    use serde_json::{json, Value};
+
+    let cleared: crate::folders::FolderUpdate =
+        serde_json::from_value(json!({ "parentId": null, "color": null, "icon": null })).unwrap();
+    assert_eq!(cleared.parent_id, Some(Value::Null));
+    assert_eq!(cleared.color, Some(Value::Null));
+    assert_eq!(cleared.icon, Some(Value::Null));
+    let untouched: crate::folders::FolderUpdate =
+        serde_json::from_value(json!({ "name": "Work" })).unwrap();
+    assert_eq!(untouched.color, None);
+
+    let rule: crate::schedules::RecurrenceRuleUpdate =
+        serde_json::from_value(json!({ "scheduledEnd": null })).unwrap();
+    assert_eq!(rule.scheduled_end, Some(Value::Null));
+
+    let inbox: PageFilter = serde_json::from_value(json!({ "folderId": null })).unwrap();
+    assert_eq!(inbox.folder_id, Some(Value::Null));
+    let everywhere: PageFilter = serde_json::from_value(json!({})).unwrap();
+    assert_eq!(everywhere.folder_id, None);
+
+    let completed: CompletedPagesFilter =
+        serde_json::from_value(json!({ "folderId": null, "limit": 10, "offset": 0 })).unwrap();
+    assert_eq!(completed.folder_id, Some(Value::Null));
 }

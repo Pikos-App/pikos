@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { ReleaseNotes } from "@/shared/components/ReleaseNotes";
 import type { AutoUpdater } from "@/shared/hooks/useAutoUpdater";
+import { useStillGoing } from "@/shared/hooks/useStillGoing";
 
 interface UpdateDialogProps {
   updater: AutoUpdater;
@@ -18,6 +19,7 @@ interface UpdateDialogProps {
 
 export function UpdateDialog({ updater }: UpdateDialogProps) {
   const { status } = updater;
+  const stillDownloading = useStillGoing(status.state === "downloading");
 
   if (status.state === "available") {
     return (
@@ -62,7 +64,11 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
         <DialogContent showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>Installing update…</DialogTitle>
-            <DialogDescription>Pikos will restart automatically.</DialogDescription>
+            <DialogDescription role="status">
+              {stillDownloading
+                ? "Still downloading. A slow connection takes a while, and Pikos restarts once it's in."
+                : "Downloading the update. Pikos will restart automatically."}
+            </DialogDescription>
           </DialogHeader>
           <div className="flex items-center justify-center py-4">
             <Loader2 className="size-6 animate-spin text-muted-foreground" />

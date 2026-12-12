@@ -6,6 +6,7 @@ import {
   test as appTest,
   bridgeCall,
   expect,
+  flushWrites,
   mod,
   openEditorForPage,
   quickAdd,
@@ -117,7 +118,7 @@ appTest(
       await clearBody(app);
       await app.keyboard.type("/");
       await expect(menu).toBeVisible();
-      await menu.getByRole("option", { name: new RegExp(`^\\S+ ${title} `) }).click();
+      await menu.getByRole("option", { name: new RegExp(`^${title} `) }).click();
       await expect(menu).not.toBeVisible();
     }
 
@@ -130,35 +131,46 @@ appTest(
     });
 
     await appTest.step("EDIT-03 bullet, ordered and task lists", async () => {
-      await insert("Bullet List");
+      await insert("Bullet list");
       await app.keyboard.type("A bullet");
       await expect(body.locator("ul:not([data-type])")).toContainText("A bullet");
-      await insert("Ordered List");
+      await insert("Numbered list");
       await app.keyboard.type("A step");
       await expect(body.locator("ol")).toContainText("A step");
-      await insert("Task List");
+      await insert("Task list");
       await app.keyboard.type("A task");
       await expect(body.getByRole("checkbox")).toHaveCount(1);
     });
 
     await appTest.step("EDIT-03 code block, blockquote, rule and table", async () => {
-      await insert("Code Block");
+      await insert("Code block");
       await app.keyboard.type("run()");
       await expect(body.getByRole("code")).toHaveText("run()");
-      await insert("Blockquote");
+      await insert("Quote");
       await app.keyboard.type("Said once");
       await expect(body.getByRole("blockquote")).toHaveText("Said once");
-      await insert("Horizontal Rule");
+      await insert("Horizontal rule");
       await expect(body.getByRole("separator")).toHaveCount(1);
       await insert("Table");
       await expect(body.getByRole("table")).toBeVisible();
       await expect(body.getByRole("columnheader")).toHaveCount(3);
     });
 
+    await appTest.step("EDIT-03 a table typed into an empty bullet takes its place", async () => {
+      await insert("Bullet list");
+      await app.keyboard.type("A bullet");
+      await app.keyboard.press("Enter");
+      await app.keyboard.type("/");
+      await menu.getByRole("option", { name: /^Table / }).click();
+      await expect(body.getByRole("table")).toBeVisible();
+      await expect(body.getByRole("listitem")).toHaveCount(1);
+      await expect(body.getByRole("listitem").getByRole("table")).toHaveCount(0);
+    });
+
     await appTest.step("EDIT-03 Image is offered (its file picker is EDIT-15's)", async () => {
       await clearBody(app);
       await app.keyboard.type("/");
-      await expect(menu.getByRole("option", { name: /^\S+ Image / })).toBeVisible();
+      await expect(menu.getByRole("option", { name: /^Image / })).toBeVisible();
       await app.keyboard.press("Escape");
     });
 
@@ -214,9 +226,34 @@ appTest(
     await appTest.step("EDIT-04 bullet and ordered lists", async () => {
       await formatWith("Bullet list");
       await expect(body.locator("ul")).toHaveText("styled");
-      await formatWith("Ordered list");
+      await formatWith("Numbered list");
       await expect(body.locator("ol")).toHaveText("styled");
     });
+
+    await appTest.step(
+      "EDIT-04 on the first line, the toolbar and link box open above it",
+      async () => {
+        await clearBody(app);
+        await app.keyboard.type("styled");
+        await app.keyboard.press("Enter");
+        await app.keyboard.type("the line after");
+        await app.keyboard.press("ArrowUp");
+        await app.keyboard.press("End");
+        await app.keyboard.press("Shift+Home");
+        const firstLine = await body.getByRole("paragraph").first().boundingBox();
+
+        await expect(toolbar).toBeVisible();
+        const toolbarBox = await toolbar.boundingBox();
+        expect(toolbarBox!.y + toolbarBox!.height).toBeLessThanOrEqual(firstLine!.y);
+
+        await toolbar.getByRole("button", { exact: true, name: "Link" }).click();
+        const url = app.getByPlaceholder("Paste or type a URL…");
+        await expect(url).toBeVisible();
+        const urlBox = await url.boundingBox();
+        expect(urlBox!.y + urlBox!.height).toBeLessThanOrEqual(firstLine!.y);
+        await app.keyboard.press("Escape");
+      }
+    );
 
     await appTest.step("EDIT-04 link", async () => {
       await formatWith("Link");
@@ -292,8 +329,8 @@ appTest(
     await app.keyboard.type("Alpha beta gamma");
     await app.keyboard.press("Enter");
     await app.keyboard.type("delta");
-    await app.getByRole("button", { name: "Mark done" }).click();
-    await expect(app.getByRole("button", { name: "Mark not done" })).toBeVisible();
+    await app.getByRole("button", { exact: true, name: "Complete" }).click();
+    await expect(app.getByRole("button", { exact: true, name: "Reopen" })).toBeVisible();
 
     const info = app.getByRole("button", { name: "Page info" });
     const popover = app.getByRole("dialog");
@@ -336,7 +373,7 @@ appTest(
     const list = app.locator("[data-page-list-item]");
 
     await app.keyboard.type("Rained all morning");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
 
     await appTest.step("EDIT-12 the content is there after switching away and back", async () => {
       await list.filter({ hasText: "Elsewhere" }).click();
@@ -462,7 +499,7 @@ appTest(
     await app.keyboard.press("Enter");
     const link = (title: string) => body.getByRole("button", { exact: true, name: title });
     await expect(link("Plans")).toBeVisible();
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     const items = app.locator("[data-page-list-item]");
     const backlinks = app.getByRole("button", { name: "Linked from 1 page" });
 
@@ -496,6 +533,60 @@ appTest(
 
     await appTest.step("EDIT-26 it is absent when nothing links to the page", async () => {
       await expect(app.getByRole("button", { name: /^Linked from / })).toHaveCount(0);
+    });
+  }
+);
+
+appTest(
+  "a page link shows text of its own through a rename, until it is set back to the title",
+  { tag: ["@EDIT-29"] },
+  async ({ app }) => {
+    await quickAdd(app, "Plans");
+    await quickAdd(app, "Garden journal");
+    const body = await openEditorForPage(app, "Garden journal");
+    await app.keyboard.type("See [[Plans");
+    await expect(app.getByRole("option", { name: "Plans" })).toBeVisible();
+    await app.keyboard.press("Enter");
+    const link = (text: string) => body.getByRole("button", { exact: true, name: text });
+    const editText = async (from: string, typed: string, key: "Enter" | "Escape") => {
+      await link(from).click({ button: "right" });
+      await app.getByRole("menuitem", { name: "Edit link text" }).click();
+      await app.getByRole("textbox", { name: "Link text" }).fill(typed);
+      await app.keyboard.press(key);
+    };
+    const items = app.locator("[data-page-list-item]");
+
+    await appTest.step("EDIT-29 the link shows the text typed", async () => {
+      await editText("Plans", "the plan", "Enter");
+      await expect(link("the plan")).toBeVisible();
+    });
+
+    await appTest.step("EDIT-29 Escape leaves the link as it was", async () => {
+      await editText("the plan", "something else", "Escape");
+      await expect(link("the plan")).toBeVisible();
+    });
+
+    await appTest.step("EDIT-29 the text stays through a rename of the page", async () => {
+      await flushWrites(app);
+      await items.filter({ hasText: "Plans" }).click();
+      await app.getByLabel("Page title").click();
+      await app.keyboard.press(mod("Mod+a"));
+      await app.keyboard.type("Plans for spring");
+      await app.keyboard.press("Enter");
+      await items.filter({ hasText: "Garden journal" }).click();
+      await expect(link("the plan")).toBeVisible();
+    });
+
+    await appTest.step("EDIT-29 Show page title puts the current title back", async () => {
+      await link("the plan").click({ button: "right" });
+      await app.getByRole("menuitem", { name: "Show page title" }).click();
+      await expect(link("Plans for spring")).toBeVisible();
+    });
+
+    await appTest.step("EDIT-29 clearing the text puts the title back", async () => {
+      await editText("Plans for spring", "for now", "Enter");
+      await editText("for now", "", "Enter");
+      await expect(link("Plans for spring")).toBeVisible();
     });
   }
 );
@@ -630,11 +721,111 @@ appTest(
       sql("DROP TRIGGER refuse_writes;");
       await notSaved.click();
       await expect(notSaved).toHaveCount(0);
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await app.locator("[data-page-list-item]").filter({ hasText: "Ledger" }).click();
       await expect(body).toHaveText("first line and a second");
     });
+  }
+);
+
+function lineCount(row: Locator) {
+  return row.evaluate(
+    (el) =>
+      new Set([...el.children].map((child) => Math.round(child.getBoundingClientRect().top))).size
+  );
+}
+
+appTest(
+  "at editor text 28 the properties chips wrap with no dots, and an empty field is its icon alone",
+  { tag: ["@EDIT-30"] },
+  async ({ app }) => {
+    await app.evaluate(() => localStorage.setItem("pikos:editorFontSize", "28"));
+    await app.reload();
+    await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
+    await quickAdd(app, "Order the desk frame today at 9am !high #home #desk");
+    await quickAdd(app, "Loose thought");
+    const row = app.getByRole("group", { name: "Page properties" });
+
+    await appTest.step("EDIT-30 a wrapped row has no separator dots", async () => {
+      await openEditorForPage(app, "Order the desk frame");
+      await expect.poll(() => lineCount(row)).toBeGreaterThan(1);
+      await expect(row.getByText("·", { exact: true })).toHaveCount(0);
+    });
+
+    await appTest.step("EDIT-30 a set priority and each tag show their value", async () => {
+      await expect(row.getByRole("button", { name: "Priority: High" })).toHaveText("High");
+      await expect(row.getByTestId("tag-chip")).toHaveText(["#home", "#desk"]);
+    });
+
+    await appTest.step(
+      "EDIT-30 an empty date, priority and tags show only their icon",
+      async () => {
+        await openEditorForPage(app, "Loose thought");
+        for (const name of ["Set schedule", "Priority: No priority", "Tags: none"]) {
+          const chip = row.getByRole("button", { name });
+          await expect(chip).toHaveText("");
+          await expect(chip.locator("svg")).toBeVisible();
+        }
+      }
+    );
+  }
+);
+
+function fontPx(target: Locator) {
+  return target.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+}
+
+appTest(
+  "a page's title, properties and body follow the editor text size, not the interface's",
+  { tag: ["@EDIT-31"] },
+  async ({ app }) => {
+    // Wide enough that 200% text keeps the page list open rather than folding it away.
+    await app.setViewportSize({ height: 900, width: 1600 });
+    await app.evaluate(() => {
+      localStorage.setItem("pikos:interfaceTextScale", "2");
+      localStorage.setItem("pikos:editorFontSize", "14");
+    });
+    await app.reload();
+    await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
+    await quickAdd(app, "Order the desk frame !high");
+    await openEditorForPage(app, "Order the desk frame");
+    await app.keyboard.type("Measure the alcove");
+    const body = app.getByRole("textbox", { name: "Page content" }).getByText("Measure the alcove");
+    const title = app.getByLabel("Page title");
+    const priority = app
+      .getByRole("group", { name: "Page properties" })
+      .getByRole("button", { name: "Priority: High" });
+    const sizes = async () => ({
+      body: await fontPx(body),
+      priority: await fontPx(priority),
+      title: await fontPx(title),
+    });
+    const atDefault = await appTest.step(
+      "EDIT-31 at interface 200% the page keeps the editor's size",
+      async () => {
+        const measured = await sizes();
+        expect(measured.body).toBe(14);
+        expect(measured.title).toBeLessThan(2 * measured.body);
+        expect(measured.priority).toBeLessThanOrEqual(measured.body);
+
+        return measured;
+      }
+    );
+
+    await appTest.step(
+      "EDIT-31 at editor text 28 title, properties and body double together",
+      async () => {
+        const stepsFrom14To28 = 7;
+        for (let step = 0; step < stepsFrom14To28; step++) await app.keyboard.press(mod("Mod+="));
+
+        await expect.poll(() => fontPx(body)).toBe(28);
+        const atLargest = await sizes();
+        expect(atLargest.body).toBe(2 * atDefault.body);
+        expect(atLargest.title).toBeCloseTo(2 * atDefault.title, 0);
+        expect(atLargest.priority).toBeCloseTo(2 * atDefault.priority, 0);
+      }
+    );
   }
 );

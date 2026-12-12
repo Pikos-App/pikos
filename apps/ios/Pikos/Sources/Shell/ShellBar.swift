@@ -9,6 +9,8 @@ struct ShellBar: View {
     /// Nil when the list and the calendar are both on screen, which leaves search and capture.
     let pane: Binding<Route.Pane>?
     /// Only while the panes take turns: side by side, the bar already holds just search and capture.
+    /// Shrinking folds the pane switch into one button and keeps search, so search is never more
+    /// than a tap away.
     var isMinimized = false
     let onSearch: () -> Void
     let onCapture: () -> Void
@@ -26,14 +28,12 @@ struct ShellBar: View {
         HStack(spacing: 4) {
             if isMinimized, let pane {
                 expandButton(pane.wrappedValue)
-            } else {
-                if let pane {
-                    segment(.list, title: "List", systemImage: "list.bullet", pane: pane)
-                    segment(.week, title: "Calendar", systemImage: "calendar", pane: pane)
-                }
-                searchButton
-                    .padding(.leading, 2)
+            } else if let pane {
+                segment(.list, title: "List", systemImage: "list.bullet", pane: pane)
+                segment(.week, title: "Calendar", systemImage: "calendar", pane: pane)
             }
+            searchButton
+                .padding(.leading, 2)
             captureButton
                 .padding(.leading, 2)
         }
@@ -50,6 +50,19 @@ struct ShellBar: View {
     ) -> some View {
         let isSelected = pane.wrappedValue == value
         return Button {
+            // A second tap on Calendar goes to today, as a second tap on a tab scrolls to the top.
+            let isRetapOnCalendar = isSelected && value == .week && route.path.isEmpty
+            if isRetapOnCalendar {
+                route.showWeek(on: Date())
+                route.calendarTopHour = nil
+                return
+            }
+            // The first tap lands there too, wherever the calendar was left.
+            if value == .week {
+                route.calendarAnchor = Date()
+                route.calendarTopHour = nil
+            }
+
             // A segment always lands on its pane itself, never on a page left open over it.
             if !route.path.isEmpty {
                 withTransaction(\.disablesAnimations, true) { route.path = [] }

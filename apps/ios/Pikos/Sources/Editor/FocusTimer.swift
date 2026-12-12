@@ -5,91 +5,103 @@ import SwiftUI
 
 /// Timing how long you actually sat with a page.
 ///
-/// Two limits so the number stays something its owner can account for: nothing is persisted
-/// while a session runs, since a session whose end the app never saw is a guess, and a session
-/// under the floor is discarded, since opening a page and tapping play is not focus time. The
-/// floor and the wording are `pikos-core`'s, shared with the desktop.
+/// Nothing is persisted while a session runs, since a session whose end the app never saw is a
+/// guess, and a session under the floor is discarded rather than written. Neither the floor nor
+/// the wording lives here: both are `pikos-core`'s, shared with the desktop.
 ///
-/// The elapsed count is recomputed from the start instant on every tick, not incremented: the
-/// timer stops firing in the background, and a counter would come back minutes light. While a
-/// session runs it is also a Live Activity, counted by the system from the same start instant,
-/// and it ends with the session by whichever route.
-struct FocusTimer: View {
+/// Elapsed time is recomputed from the start instant on every tick rather than incremented: the
+/// timer stops firing in the background, and a counter would come back light.
+///
+/// A running session is also a Live Activity, counted by the system from the same start instant
+/// and ended with the session by whichever route.
+///
+/// A modifier on the page rather than a toolbar view: a toolbar item's `onAppear` never fires and
+/// an alert attached there never shows.
+struct FocusTimer: ViewModifier {
     let pageId: String
     /// The page's title, for the island. Read once at the start of a session.
     let title: String
+    /// Held by the page, which hides its header while a session runs.
+    @Binding var startedAt: Date?
 
     @Environment(WorkspaceStore.self) private var store
     @Environment(Route.self) private var route
     @Environment(\.scenePhase) private var scenePhase
 
-    @State private var startedAt: Date?
     @State private var elapsed = 0
     @State private var notice: String?
-    /// Held by id: `Activity` is not `Sendable` and ending one leaves the main actor, so a string
-    /// crosses cleanly and the object is found again on the side that ends it.
+    /// The running session's Live Activity, held by id: `Activity` is not `Sendable` and ending
+    /// one leaves the main actor, so a string crosses cleanly and the object is found again there.
     @State private var activityID: String?
 
-    var body: some View {
-        Group {
-            if let startedAt {
-                HStack(spacing: 6) {
-                    Text(store.focusElapsedLabel(seconds: elapsed))
-                        .font(.pkUISm)
-                        .monospacedDigit()
-                        .foregroundStyle(.textAction)
-                    Button {
-                        Task { await stop(began: startedAt) }
-                    } label: {
-                        Image(systemName: "stop.circle.fill")
-                            .foregroundStyle(.textAction)
-                    }
-                    .accessibilityLabel("Stop timing")
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { control }
+            }
+            // Ticks only while a session runs. Keyed on the start instant, so starting cancels
+            // nothing and stopping cancels the loop, rather than waking every second on every
+            // open page.
+            .task(id: startedAt) {
+                guard let startedAt else { return }
+                while !Task.isCancelled {
+                    elapsed = Int(Date().timeIntervalSince(startedAt))
+                    try? await Task.sleep(for: .seconds(1))
                 }
-            } else {
+            }
+            .onAppear {
+                guard route.focusPageId == pageId else { return }
+                route.focusPageId = nil
+                if startedAt == nil { start() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                // Coming back from the background: the ticks stopped, the clock did
+                // not. Catch up before the next second would.
+                if phase == .active, let startedAt {
+                    elapsed = Int(Date().timeIntervalSince(startedAt))
+                }
+            }
+            // Leaving the page banks the session where it is. `onDisappear` is the only hook that
+            // fires for a back-swipe, and the work is detached because a Task tied to a view that
+            // is going away may not finish.
+            .onDisappear {
+                guard let began = startedAt else { return }
+                startedAt = nil
+                endActivity()
+                let id = pageId
+                Task { await store.recordFocusSession(pageId: id, from: began, to: Date()) }
+            }
+            .alert(
+                "Focus", isPresented: hasNotice,
+                actions: { Button("OK", role: .cancel) { notice = nil } },
+                message: { Text(notice ?? "") })
+    }
+
+    @ViewBuilder
+    private var control: some View {
+        if let startedAt {
+            HStack(spacing: 6) {
+                Text(store.focusElapsedLabel(seconds: elapsed))
+                    .font(.pkUISm)
+                    .monospacedDigit()
+                    .foregroundStyle(.textAction)
                 Button {
-                    start()
+                    Task { await stop(began: startedAt) }
                 } label: {
-                    Image(systemName: "timer")
-                        .foregroundStyle(.textSecondary)
+                    Image(systemName: "stop.circle.fill")
+                        .foregroundStyle(.textAction)
                 }
-                .accessibilityLabel("Start timing this page")
+                .accessibilityLabel("Stop timing")
             }
-        }
-        // Ticks only while a session runs: keyed on the start instant, so stopping cancels the loop.
-        // A publisher firing every second would wake the app for a clock showing nothing.
-        .task(id: startedAt) {
-            guard let startedAt else { return }
-            while !Task.isCancelled {
-                elapsed = Int(Date().timeIntervalSince(startedAt))
-                try? await Task.sleep(for: .seconds(1))
+        } else {
+            Button {
+                start()
+            } label: {
+                Image(systemName: "timer")
+                    .foregroundStyle(.textSecondary)
             }
+            .accessibilityLabel("Start timing this page")
         }
-        .onAppear {
-            guard route.focusPageId == pageId else { return }
-            route.focusPageId = nil
-            if startedAt == nil { start() }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            // Coming back from the background: the ticks stopped, the clock did
-            // not. Catch up before the next second would.
-            if phase == .active, let startedAt {
-                elapsed = Int(Date().timeIntervalSince(startedAt))
-            }
-        }
-        // Leaving the page banks the session where it is. `onDisappear` is the only hook that fires
-        // for a back-swipe, and the work is detached because a Task tied to a leaving view may not finish.
-        .onDisappear {
-            guard let began = startedAt else { return }
-            startedAt = nil
-            endActivity()
-            let id = pageId
-            Task { await store.recordFocusSession(pageId: id, from: began, to: Date()) }
-        }
-        .alert(
-            "Focus", isPresented: hasNotice,
-            actions: { Button("OK", role: .cancel) { notice = nil } },
-            message: { Text(notice ?? "") })
     }
 
     private var hasNotice: Binding<Bool> {
@@ -107,15 +119,13 @@ struct FocusTimer: View {
         startedAt = nil
         elapsed = 0
         endActivity()
-        // Both outcomes are worth a sentence: stopping is otherwise invisible, and a silent discard
-        // below the floor reads like a silent success.
+        // Stopping is otherwise invisible, and a silent discard below the floor reads like a
+        // silent success.
         notice = await store.recordFocusSession(pageId: pageId, from: began, to: Date())
     }
 
-    // MARK: - The Live Activity
-
-    /// Put the session in the Dynamic Island. Best-effort: Live Activities can be switched off, or
-    /// refused when the system has too many, and neither is a reason to refuse to time the page.
+    /// Put the session in the Dynamic Island. Best-effort: Live Activities can be switched off or
+    /// refused by the system, and neither is a reason to refuse to time the page.
     private func startActivity(from began: Date) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let attributes = FocusActivityAttributes(

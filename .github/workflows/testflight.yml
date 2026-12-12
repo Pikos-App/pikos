@@ -3,17 +3,48 @@ name: TestFlight
 # The iPhone app, archived, signed and uploaded to TestFlight, so a phone with automatic updates
 # on picks it up without the laptop building anything.
 #
-# Started by hand, from the Actions tab or `gh workflow run testflight.yml --ref <branch>`. On
-# every push it would be a build nobody installs for most commits, at about half an hour of
-# runner time each.
+# Started by hand, from the Actions tab or `gh workflow run testflight.yml --ref <branch>`, with
+# `-f app=staging` for the staging app. On every push it would be a build nobody installs for most
+# commits, at about half an hour of runner time each.
+#
+# Both apps take their build number from this workflow's run number, which only rises, so each
+# app's numbers rise too, with gaps where the other app took one.
 #
 # Signing is Apple's cloud signing: with an App Store Connect API key, `-allowProvisioningUpdates`
 # creates and renews the distribution certificate and profiles itself, so no certificate is kept
 # in the repo's secrets. The key needs the Admin role for that. The Developer role that
 # notarizing the Mac app needs is not enough.
+#
+# The archive still has Xcode make an Apple Development certificate on each runner, so the run
+# revokes it at the end (scripts/ci-development-certificates.py) and runs go one at a time, so one
+# run never revokes a certificate another is still signing with.
+#
+# Before the upload, Sync Bench checks that iCloud's Production has every type, field and index the
+# app's schema file names, that the archive is signed for Production, and that the project's iCloud
+# setup is complete. It needs a CloudKit management token for the team, kept as
+# CLOUDKIT_MANAGEMENT_TOKEN. Apple's tokens expire, by default a year after they're made.
 
 on:
   workflow_dispatch:
+    inputs:
+      app:
+        description: Which app to upload
+        type: choice
+        options: [production, staging]
+        default: production
+      skip-ci-check:
+        description: Why to upload a commit CI hasn't passed (leave empty to require a green run)
+        type: string
+        default: ''
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+# Read-only: the token only asks whether CI passed on the commit.
+permissions:
+  actions: read
+  contents: read
 
 env:
   NODE_VERSION: 24
@@ -21,11 +52,27 @@ env:
 
 jobs:
   upload:
-    name: Archive and upload
+    name: Archive and upload ${{ inputs.app }}
     runs-on: macos-15
     timeout-minutes: 60
+    env:
+      CONFIGURATION: ${{ inputs.app == 'staging' && 'Staging' || 'Release' }}
+      # The same pin as _ios.yml. App Store Connect also refuses an upload built on an SDK before 26.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
+
+      # A phone gets only a commit CI has passed, the rule a desktop release already follows.
+      - name: Require a green CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKIP_REASON: ${{ inputs.skip-ci-check }}
+        run: |
+          if [ -n "$SKIP_REASON" ]; then
+            echo "::warning::Uploading without a green CI run: $SKIP_REASON"
+          else
+            bash scripts/require-green-ci.sh "$GITHUB_SHA"
+          fi
 
       - name: Require the signing settings
         env:
@@ -33,12 +80,14 @@ jobs:
           KEY: ${{ secrets.APPLE_API_KEY }}
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          CLOUDKIT_TOKEN: ${{ secrets.CLOUDKIT_MANAGEMENT_TOKEN }}
         run: |
           missing=""
           [ -n "$TEAM_ID" ] || missing="$missing APPLE_TEAM_ID (variable)"
           [ -n "$KEY" ] || missing="$missing APPLE_API_KEY"
           [ -n "$KEY_ID" ] || missing="$missing APPLE_API_KEY_ID"
           [ -n "$ISSUER_ID" ] || missing="$missing APPLE_API_ISSUER_ID"
+          [ -n "$CLOUDKIT_TOKEN" ] || missing="$missing CLOUDKIT_MANAGEMENT_TOKEN"
           if [ -n "$missing" ]; then
             echo "::error::Missing:$missing"
             exit 1
@@ -53,8 +102,9 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
 
-      - name: Cache cargo
-        uses: actions/cache@v4
+      # Restored, never saved: a release build's cache is read by no later run.
+      - name: Restore cargo
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.cargo/registry
@@ -65,8 +115,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Only what the runner image lacks: brew warns on a tool already there.
       - name: Install the build tools
-        run: brew install xcodegen xcbeautify
+        run: |
+          for tool in xcodegen xcbeautify; do
+            command -v "$tool" >/dev/null || brew install "$tool"
+          done
 
       - name: Build the editor bundle
         run: bash scripts/build-editor-bundle.sh
@@ -89,6 +143,16 @@ jobs:
           KEY: ${{ secrets.APPLE_API_KEY }}
         run: printf '%s' "$KEY" > "$RUNNER_TEMP/api-key.p8"
 
+      - name: Note the development certificates
+        env:
+          APPLE_API_KEY_PATH: ${{ runner.temp }}/api-key.p8
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/asc"
+          "$RUNNER_TEMP/asc/bin/pip" install --quiet "pyjwt[crypto]"
+          "$RUNNER_TEMP/asc/bin/python" scripts/ci-development-certificates.py snapshot "$RUNNER_TEMP/certificates-before"
+
       - name: Archive
         env:
           TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
@@ -99,7 +163,7 @@ jobs:
           xcodebuild archive \
             -project apps/ios/Pikos/Pikos.xcodeproj \
             -scheme Pikos \
-            -configuration Release \
+            -configuration "$CONFIGURATION" \
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/Pikos.xcarchive" \
             -allowProvisioningUpdates \
@@ -110,6 +174,16 @@ jobs:
             CODE_SIGN_STYLE=Automatic \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             | xcbeautify
+
+      - name: Check iCloud sync
+        uses: sync-bench/schema-check@v1
+        with:
+          path: apps/ios/Pikos
+          container: iCloud.app.pikos
+          team: ${{ vars.APPLE_TEAM_ID }}
+          token: ${{ secrets.CLOUDKIT_MANAGEMENT_TOKEN }}
+          app: apps/apple/PikosSync/cloudkit-schema.ckdb
+          build: ${{ runner.temp }}/Pikos.xcarchive
 
       - name: Upload to TestFlight
         env:
@@ -139,6 +213,17 @@ jobs:
             -authenticationKeyID "$KEY_ID" \
             -authenticationKeyIssuerID "$ISSUER_ID" \
             | xcbeautify
+
+      - name: Revoke the development certificate this run made
+        if: always()
+        continue-on-error: true
+        env:
+          APPLE_API_KEY_PATH: ${{ runner.temp }}/api-key.p8
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          [ -f "$RUNNER_TEMP/certificates-before" ] || exit 0
+          "$RUNNER_TEMP/asc/bin/python" scripts/ci-development-certificates.py revoke-new "$RUNNER_TEMP/certificates-before"
 
       - name: Remove the API key
         if: always()

@@ -38,7 +38,7 @@ export function SettingChoice<T extends string | number>({
             key={String(opt.id)}
             onClick={() => onChange(opt.id)}
           >
-            {opt.label}
+            <span className="label-lift">{opt.label}</span>
           </button>
         ))}
       </div>

@@ -14,13 +14,20 @@ import { ReconnectAccountDialog } from "./ReconnectAccountDialog";
  *  calendar had stopped syncing. Hiding it lasts until the app next opens, and covers only
  *  what it said then, so another account, or the same one failing another way, still shows. */
 export function CalendarNotSyncingBanner() {
-  const { accounts, busyAccountId, lastPassAt, reconnect, reconnectGoogle, resync } =
-    useCalendarSync();
+  const {
+    accounts,
+    busyAccountId,
+    failedAccountIds,
+    lastPassAt,
+    reconnect,
+    reconnectGoogle,
+    resync,
+  } = useCalendarSync();
   const now = useNow();
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [reconnectingId, setReconnectingId] = useState<string | null>(null);
 
-  const found = accountsNotSyncing(accounts, lastPassAt, now).filter(
+  const found = accountsNotSyncing(accounts, lastPassAt, now, failedAccountIds).filter(
     (f) => !hidden.has(hideKey(f))
   );
   const reconnecting = accounts.find((a) => a.id === reconnectingId);
@@ -93,7 +100,13 @@ function message(f: AccountNotSyncing, now: Date): string {
   const since = f.lastSyncedAt
     ? ` Last synced ${formatDistance(new Date(f.lastSyncedAt), now, { addSuffix: true })}.`
     : "";
-  return f.reason === "reconnectNeeded"
-    ? `${name} needs you to sign in again, so its events and reminders may be out of date.${since}`
-    : `Pikos can't reach ${name}, so its events and reminders may be out of date.${since}`;
+  const outOfDate = `its events and reminders may be out of date.${since}`;
+  switch (f.reason) {
+    case "reconnectNeeded":
+      return `${name} needs you to sign in again, so ${outOfDate}`;
+    case "failing":
+      return `Syncing ${name} keeps failing, so ${outOfDate}`;
+    case "unreachable":
+      return `Pikos can't reach ${name}, so ${outOfDate}`;
+  }
 }

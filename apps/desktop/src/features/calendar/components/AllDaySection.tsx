@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 
-import { chipFolderStyle } from "../utils/calendarColors";
+import { BAR_EDGE_CLASSES, chipFolderStyle, WEEKEND_TINT_CLASS } from "../utils/calendarColors";
 import { CALENDAR_GUTTER_WIDTH } from "../utils/gutterWidth";
 import { AllDayBar } from "./AllDayBar";
 
@@ -119,7 +119,7 @@ export function AllDaySection({
   }
 
   return (
-    <div className="relative shrink-0 border-b border-border/50" style={{ height }}>
+    <div className="relative shrink-0 border-b border-border-grid" style={{ height }}>
       {/* Scrolls rather than clips past the user-set height; `min-h-full` keeps weekend bg and dividers to the bottom edge. */}
       <div
         aria-label="All-day events"
@@ -142,8 +142,8 @@ export function AllDaySection({
                     // The same divider the time grid draws, not a look-alike: a pseudo-element at another opacity
                     // antialiased differently on a fractional column edge and sat a pixel off. Unlike the grid, the
                     // first column keeps its border: the gutter beside it is empty here, so the line closes the row.
-                    "relative min-w-0 flex-1 cursor-cell border-l border-border/50",
-                    weekend && "bg-white/[0.012]",
+                    "relative min-w-0 flex-1 cursor-cell border-l border-border-grid",
+                    weekend && WEEKEND_TINT_CLASS,
                     (isAllDayTarget || isTimedTarget) && "bg-accent/30"
                   )}
                   data-day-index={dayIndex}
@@ -185,7 +185,7 @@ export function AllDaySection({
             {previewBounds && (
               <div
                 aria-hidden
-                className="pointer-events-none absolute rounded-sm border-l-[2px]"
+                className={cn("pointer-events-none absolute", BAR_EDGE_CLASSES)}
                 style={{
                   ...chipFolderStyle(),
                   height: metrics.allDayBarHeight,

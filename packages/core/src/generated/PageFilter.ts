@@ -2,7 +2,7 @@
 
 export type PageFilter = {
   /**
-   * `None` is no folder filter, `Null` is the Inbox, a string is that folder.
+   * None = no folder filter; Value::Null = inbox (folder_id IS NULL); Value::String = specific folder
    */
   folderId?: string | null;
   status?: "not_started" | "done";
@@ -12,14 +12,16 @@ export type PageFilter = {
   scheduledAfter?: string | null;
   scheduledBefore?: string | null;
   /**
-   * When `Some(true)`, only pages with a `scheduled_start`.
+   * When Some(true), restrict to rows where scheduled_start IS NOT NULL, so the calendar
+   * can pull completed scheduled pages without the unscheduled ones.
    */
   hasSchedule?: boolean | null;
   /**
-   * When `Some(true)`, only pages that are not finished: the SQL form of `isOpen`.
+   * When Some(true), restrict to pages that are not finished — the SQL form
+   * of `isOpen`.
    *
-   * A negation rather than `status = 'not_started'`, so a status added later
-   * joins the open list instead of silently dropping every page carrying it.
+   * A negation rather than `status = 'not_started'`, so a new status widens the list of open
+   * work instead of silently dropping every page carrying it.
    */
   openOnly?: boolean | null;
 };

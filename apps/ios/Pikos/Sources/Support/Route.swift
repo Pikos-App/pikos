@@ -48,6 +48,13 @@ final class Route {
     /// How long the page runs from that time, when the slot was dragged out rather than pressed.
     var quickAddPrefillMinutes: Int?
 
+    struct QuickAddDraft {
+        var line = ""
+        var subtitle = ""
+        /// The editor's Tiptap JSON, nil until something is written in it.
+        var document: String?
+    }
+
     /// The view quick add was opened from, which a line that says nothing else lands in, so the page
     /// added is in the view it was added from.
     struct QuickAddContext {
@@ -67,10 +74,12 @@ final class Route {
             self.filing = filing
         }
 
-        /// Upcoming begins today, so a page added there is dated today to be in it.
-        init(scope: WorkspaceStore.Scope, day: String? = nil) {
+        /// Upcoming begins today, so a page added there is dated today to be in it. With the
+        /// calendar on screen beside the list, Today and Upcoming date it to the calendar's day
+        /// instead, the day being looked at; the Inbox and a folder leave it undated.
+        init(scope: WorkspaceStore.Scope, day: String? = nil, calendarDay: String? = nil) {
             switch scope {
-            case .today, .upcoming: self.init(day: day ?? DayLabel.today())
+            case .today, .upcoming: self.init(day: day ?? calendarDay ?? DayLabel.today())
             case .inbox: self.init(day: day, filing: .inbox)
             case .folder(let id, _): self.init(day: day, filing: .folder(id))
             }
@@ -79,16 +88,18 @@ final class Route {
 
     var quickAddContext = QuickAddContext()
 
-    /// A line swiped away before it was added, offered again when quick add next opens empty.
-    var quickAddDraft = ""
+    /// A new page swiped away before it was added, offered again when quick add next opens empty.
+    var quickAddDraft = QuickAddDraft()
 
     /// Quick add from the bar, landing where the reader is looking: `pane` is the one the bar sits
     /// under, which is the list whenever both are on screen.
-    func presentQuickAdd(from store: WorkspaceStore, under pane: Pane) {
+    func presentQuickAdd(from store: WorkspaceStore, under pane: Pane, besideCalendar: Bool = false) {
         quickAddPrefill = ""
         quickAddPrefillDate = nil
         quickAddPrefillMinutes = nil
-        quickAddContext = QuickAddContext(scope: store.scope, day: pane == .week ? calendarDay : nil)
+        quickAddContext = QuickAddContext(
+            scope: store.scope, day: pane == .week ? calendarDay : nil,
+            calendarDay: besideCalendar ? calendarDay : nil)
         isQuickAddPresented = true
     }
 
@@ -132,13 +143,15 @@ final class Route {
     /// what it was showing.
     var calendarAnchor = Date()
     var calendarSpan: CalendarSpan?
-    /// The hour at the top of the calendar's grid when it was last scrolled, so coming back from
-    /// another view finds the hours where they were left. Nil until then, and after Today, both of
-    /// which open on the hour before now.
+    /// The hour at the top of the calendar's grid when it was last scrolled, so paging to another
+    /// day keeps the hours being read. Nil until then, and after Today or the bar's Calendar, all
+    /// of which open on the hour before now.
     var calendarTopHour: Int?
 
-    /// The `YYYY-MM-DD` the calendar pane is on, so a page added from there lands on that day.
-    var calendarDay: String { WallClockDay.string(from: calendarAnchor) }
+    /// The `YYYY-MM-DD` a page added from the calendar pane lands on.
+    var calendarDay: String {
+        WallClockDay.string(from: (calendarSpan ?? .day).addingDay(anchoredOn: calendarAnchor))
+    }
 
     /// The page open on top of the workspace, if any.
     var openPageId: String? {
@@ -152,6 +165,26 @@ final class Route {
         quickAddPrefillDate = date
         quickAddPrefillMinutes = minutes
         quickAddContext = QuickAddContext(scope: store.scope, day: WallClockDay.string(from: date))
+        isQuickAddPresented = true
+    }
+
+    /// Quick add from a link, with a day its words name already chosen rather than typed, so the
+    /// widgets' "today" opens on today with an empty line. "today at 3pm" opens on that time, as a
+    /// pressed calendar slot does.
+    private func presentQuickAdd(linked words: String) {
+        let parsed = ParsedLine(line: words, reference: Date())
+        quickAddPrefill = words
+        quickAddPrefillDate = nil
+        quickAddPrefillMinutes = nil
+
+        if let start = parsed.scheduledStart, let rest = parsed.removingWhen(from: words) {
+            quickAddPrefill = rest
+            if start.contains("T") {
+                quickAddPrefillDate = QuickAddSheet.wallClock(start)
+            } else {
+                quickAddContext = QuickAddContext(day: start)
+            }
+        }
         isQuickAddPresented = true
     }
 
@@ -224,10 +257,7 @@ final class Route {
             showWeek(on: Date())
 
         case .quickAdd(let prefill):
-            quickAddPrefill = prefill
-            quickAddPrefillDate = nil
-            quickAddPrefillMinutes = nil
-            isQuickAddPresented = true
+            presentQuickAdd(linked: prefill)
 
         case .search(let prefill):
             searchPrefill = prefill

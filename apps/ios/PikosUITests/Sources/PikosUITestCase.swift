@@ -1,11 +1,14 @@
 import SQLite3
 import XCTest
 
-/// Shared setup for every UI test: a freshly launched app over an empty workspace in its own
-/// directory, passed through `WorkspaceLocation.workspaceOverrideKey`. No test inherits what the
-/// last left behind, and CI needs no App Group provisioning.
+/// Shared setup for every UI test: a freshly launched app over an empty workspace.
 ///
-/// `@MainActor` on the class because every `XCUIApplication` member is, so subclasses inherit it.
+/// Each test gets its own directory, handed to the app through `WorkspaceLocation.workspaceOverrideKey`,
+/// the one seam `XCUIApplication` has. A test that inherits the last one's state fails in an
+/// order-dependent way, and without the override the app would open the App Group container, whose
+/// entitlement an unsigned simulator build may not honour.
+///
+/// `@MainActor` because every `XCUIApplication` member is; subclasses inherit it.
 @MainActor
 class PikosUITestCase: XCTestCase {
     private(set) var app: XCUIApplication!
@@ -18,10 +21,15 @@ class PikosUITestCase: XCTestCase {
     /// Added to every launch, before the workspace is first opened.
     class var launchEnvironment: [String: String] { [:] }
 
-    // The async pair: an override may add main-actor isolation only to an `async` method.
+    /// A workspace file to start from instead of an empty one, copied in before the first launch.
+    class var startingWorkspace: URL? { nil }
+
+    // The async pair rather than `setUpWithError`/`tearDownWithError`: an
+    // override may add main-actor isolation only to an `async` method, and
+    // everything below — the app handle included — is main-actor bound.
     override func setUp() async throws {
         try await super.setUp()
-        // A failed assertion stops the test where it failed, not at the fifth symptom.
+        // A failed assertion stops the test where it failed, rather than reporting later symptoms.
         continueAfterFailure = false
 
         workspaceDirectory = FileManager.default.temporaryDirectory
@@ -29,9 +37,17 @@ class PikosUITestCase: XCTestCase {
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(
             at: workspaceDirectory, withIntermediateDirectories: true)
+        if let template = Self.startingWorkspace {
+            try FileManager.default.copyItem(
+                at: template, to: workspaceDirectory.appendingPathComponent("pikos.sqlite"))
+        }
 
         app = XCUIApplication()
         app.launchEnvironment["PIKOS_WORKSPACE_DIRECTORY"] = workspaceDirectory.path
+        // Tests that read the clock are tried at another hour by moving both processes to a time
+        // zone where it is that hour: `TEST_RUNNER_TZ=Asia/Tokyo xcodebuild test …` sets the
+        // runner's, and the app is handed the same one.
+        if let zone = ProcessInfo.processInfo.environment["TZ"] { app.launchEnvironment["TZ"] = zone }
         for (key, value) in Self.launchEnvironment { app.launchEnvironment[key] = value }
         app.launch()
     }
@@ -39,23 +55,24 @@ class PikosUITestCase: XCTestCase {
     override func tearDown() async throws {
         app = nil
         if let workspaceDirectory {
-            // Best-effort: a simulator that won't give the directory up must not fail a passing test.
+            // Best-effort: a simulator that will not give the directory up must
+            // not fail a test that already passed.
             try? FileManager.default.removeItem(at: workspaceDirectory)
         }
         workspaceDirectory = nil
         try await super.tearDown()
     }
 
-    // MARK: - Shared steps
-
-    /// Create a page through quick add, as a person would: a page appearing in the list proves the
-    /// parse, the write and the refresh all happened.
+    /// Create a page through quick add, the way a person would. It goes through the real sheet,
+    /// because a page in the list proves the parse, the write and the refresh all happened.
     func quickAdd(_ line: String) {
         app.buttons["New page"].firstMatch.tap()
 
         let field = app.textViews["What needs doing?"].firstMatch
         let plain = app.textFields["What needs doing?"].firstMatch
-        // Either a text view or a text field, depending on the iOS version; one query covers both.
+        // The field is `TextField(axis: .vertical)`, which UIKit backs with a
+        // text view on some versions and a text field on others. Asking for
+        // both costs one query and survives the difference.
         let input = field.waitForExistence(timeout: 2) ? field : plain
         XCTAssertTrue(
             input.waitForExistence(timeout: Self.timeout), "quick add's field should be there")
@@ -71,8 +88,9 @@ class PikosUITestCase: XCTestCase {
         app.buttons["Add"].firstMatch.tap()
     }
 
-    /// The row for a page, by its title. `containing` rather than an exact label: the row is one
-    /// accessibility element combining the title with its date and tags.
+    /// The row for a page, by its title.
+    ///
+    /// `containing` rather than an exact label: the row is one accessibility element combining title, date and tags.
     func row(titled title: String) -> XCUIElement {
         app.cells.containing(.staticText, identifier: title).firstMatch
     }
@@ -104,13 +122,39 @@ class PikosUITestCase: XCTestCase {
 
     /// A page's id, read from the test's own workspace file, for tests that open a link to it.
     func pageId(titled title: String) -> String? {
+        pageColumn("id", titled: title)
+    }
+
+    /// The day or time a page is scheduled for, read from the test's own workspace file.
+    func scheduledStart(titled title: String) -> String? {
+        pageColumn("scheduled_start", titled: title)
+    }
+
+    /// A page's stored priority, 0 for none, read from the test's own workspace file.
+    func storedPriority(titled title: String) -> String? {
+        pageColumn("priority", titled: title)
+    }
+
+    func storedRule(titled title: String) -> String? {
+        pageColumn("(SELECT rrule FROM page_recurrence_rules r WHERE r.page_id = pages.id)", titled: title)
+    }
+
+    /// A page's tag names, comma-joined in no set order.
+    func storedTags(titled title: String) -> String? {
+        pageColumn(
+            "(SELECT group_concat(t.name) FROM page_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.page_id = pages.id)",
+            titled: title)
+    }
+
+    func pageColumn(_ column: String, titled title: String) -> String? {
         var db: OpaquePointer?
         let path = workspaceDirectory.appendingPathComponent("pikos.sqlite").path
         guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_close(db) }
+
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, "SELECT id FROM pages WHERE title = ?1 LIMIT 1", -1, &statement, nil) == SQLITE_OK
-        else { return nil }
+        let sql = "SELECT \(column) FROM pages WHERE title = ?1 LIMIT 1"
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(statement) }
         sqlite3_bind_text(statement, 1, title, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
         guard sqlite3_step(statement) == SQLITE_ROW, let text = sqlite3_column_text(statement, 0) else { return nil }
@@ -124,6 +168,49 @@ class PikosUITestCase: XCTestCase {
         XCTAssertEqual(sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE, nil), SQLITE_OK)
         defer { sqlite3_close(db) }
         XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK, String(cString: sqlite3_errmsg(db)))
+    }
+
+    /// Take the first-run welcome page off Today, for a test whose drag is aimed at the first row.
+    /// Late in the evening it is already on tomorrow.
+    func tickTheWelcomePageOffToday() {
+        let welcome = app.staticTexts["Welcome to Pikos"].firstMatch
+        guard welcome.waitForExistence(timeout: Self.timeout) else { return }
+
+        row(titled: "Welcome to Pikos").buttons["Mark as done"].firstMatch.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: welcome)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: Self.timeout), .completed, "the welcome page leaves Today")
+    }
+
+    /// Hold an element until its menu opens, as `press(forDuration:)` does, but without XCTest's wait
+    /// for the app to go idle.
+    ///
+    /// While the menu of a row or block that can also be dragged is open, XCTest never hears that the
+    /// app's animations are done, though nothing on screen moves and the app does no work: the menu
+    /// keeps the lift ready to become a drag. A row with no drag doesn't do it. So every action taken
+    /// while such a menu was up sat out XCTest's 60-second idle timeout first. These two go to the
+    /// event synthesizer directly, which doesn't wait, and the caller waits on the element it expects.
+    ///
+    /// Unlike `press`, nothing is scrolled into view first: the element has to be on screen already,
+    /// or the touch would land on whatever is at its point instead.
+    func holdForMenu(
+        _ element: XCUIElement, duration: TimeInterval = 1.0, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        guard element.isHittable else {
+            XCTFail("\(element) isn't on screen to be held", file: file, line: line)
+            return
+        }
+        let frame = element.frame
+        TouchPath(stops: [.init(point: CGPoint(x: frame.midX, y: frame.midY), hold: duration)]).perform()
+    }
+
+    /// Tap an item in a menu that `holdForMenu` opened. False, having tapped nothing, if the item never
+    /// appeared.
+    @discardableResult
+    func tapInMenu(_ item: XCUIElement, timeout: TimeInterval = PikosUITestCase.timeout) -> Bool {
+        guard item.waitForExistence(timeout: timeout) else { return false }
+        let frame = item.frame
+        TouchPath(stops: [.init(point: CGPoint(x: frame.midX, y: frame.midY), hold: 0.05)]).perform()
+        return true
     }
 
     /// The field or text view a vertical-axis `TextField` became, by its label.

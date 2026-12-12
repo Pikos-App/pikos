@@ -5,6 +5,8 @@
 //! "reconnect needed" signal — an absent/revoked credential means stop polling
 //! and re-auth; a `Backend` error is transient and retried, not a logout.
 
+use std::sync::Arc;
+
 use keyring::Entry;
 
 const SERVICE: &str = "app.pikos.desktop.sync";
@@ -30,11 +32,11 @@ impl KeychainError {
     pub fn user_message(&self) -> String {
         if cfg!(target_os = "linux") {
             format!(
-                "Pikos couldn't reach your system keyring, so the password was not saved. \
+                "Pikos couldn't reach your system keyring, so your sign-in was not saved. \
                  Calendar sync needs GNOME Keyring, KWallet or KeePassXC running. ({self})"
             )
         } else {
-            format!("Pikos couldn't reach your system keychain, so the password was not saved. ({self})")
+            format!("Pikos couldn't reach your system keychain, so your sign-in was not saved. ({self})")
         }
     }
 }
@@ -44,6 +46,8 @@ pub(crate) trait CredentialStore: Send + Sync {
     fn set(&self, key: &str, secret: &str) -> Result<(), KeychainError>;
     fn get(&self, key: &str) -> Result<String, KeychainError>;
     fn delete(&self, key: &str) -> Result<(), KeychainError>;
+    /// Every credential under the service, including ones no account row names any more.
+    fn delete_all(&self) -> Result<(), KeychainError>;
 }
 
 struct KeyringStore;
@@ -64,6 +68,32 @@ impl CredentialStore for KeyringStore {
             Err(e) => Err(map_err(e)),
         }
     }
+
+    /// Repeated until nothing matches, since a legacy macOS keychain's `SecItemDelete` may remove
+    /// only the first match.
+    #[cfg(target_os = "macos")]
+    fn delete_all(&self) -> Result<(), KeychainError> {
+        use security_framework::item::{ItemClass, ItemSearchOptions};
+
+        const ERR_SEC_ITEM_NOT_FOUND: i32 = -25300;
+
+        let mut query = ItemSearchOptions::new();
+        query.class(ItemClass::generic_password()).service(SERVICE);
+
+        loop {
+            match query.delete() {
+                Ok(()) => continue,
+                Err(e) if e.code() == ERR_SEC_ITEM_NOT_FOUND => return Ok(()),
+                Err(e) => return Err(KeychainError::Backend(e.to_string())),
+            }
+        }
+    }
+
+    /// Elsewhere keyring offers no search by service, so the per-account deletes are all there is.
+    #[cfg(not(target_os = "macos"))]
+    fn delete_all(&self) -> Result<(), KeychainError> {
+        Ok(())
+    }
 }
 
 fn entry(key: &str) -> Result<Entry, KeychainError> {
@@ -77,20 +107,29 @@ fn map_err(e: keyring::Error) -> KeychainError {
     }
 }
 
+#[derive(Clone)]
 pub struct Keychain {
-    store: Box<dyn CredentialStore>,
+    store: Arc<dyn CredentialStore>,
+}
+
+impl std::fmt::Debug for Keychain {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Keychain").finish_non_exhaustive()
+    }
 }
 
 impl Keychain {
     pub fn system() -> Self {
         Self {
-            store: Box::new(KeyringStore),
+            store: Arc::new(KeyringStore),
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn with_store(store: Box<dyn CredentialStore>) -> Self {
-        Self { store }
+        Self {
+            store: Arc::from(store),
+        }
     }
 
     pub fn store(&self, account_id: &str, secret: &str) -> Result<(), KeychainError> {
@@ -103,6 +142,10 @@ impl Keychain {
 
     pub fn delete(&self, account_id: &str) -> Result<(), KeychainError> {
         self.store.delete(account_id)
+    }
+
+    pub fn delete_all(&self) -> Result<(), KeychainError> {
+        self.store.delete_all()
     }
 }
 

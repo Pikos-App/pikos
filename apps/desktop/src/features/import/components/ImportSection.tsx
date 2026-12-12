@@ -1,10 +1,16 @@
 import { AlertTriangle, ExternalLink, FileSpreadsheet, FolderOpen, Loader2 } from "lucide-react";
 
+import { useStillGoing } from "@/shared/hooks/useStillGoing";
 import { getPlatform } from "@/shared/platform";
 
 import type { ImportState } from "../hooks/useImport";
 
+/** The two buttons that start an import. */
+export type ImportButton = "markdown" | "csv";
+
 interface ImportSectionProps {
+  /** True once for the button whose import was just backed out of, which then takes focus. */
+  claimReturnFocus: (button: ImportButton) => boolean;
   state: ImportState;
   parseMarkdownDir: (dirPath: string) => Promise<void>;
   parseCSVFile: (content: string) => void;
@@ -12,6 +18,7 @@ interface ImportSectionProps {
 }
 
 export function ImportSection({
+  claimReturnFocus,
   parseCSVFile,
   parseMarkdownDir,
   reset,
@@ -25,7 +32,7 @@ export function ImportSection({
             ?.path
         : null;
     const selected =
-      testPath ?? (await getPlatform().pickDirectory("Select Markdown / Obsidian Vault folder"));
+      testPath ?? (await getPlatform().pickDirectory("Select a Markdown or Obsidian vault folder"));
     if (!selected) return;
     await parseMarkdownDir(selected);
   }
@@ -64,9 +71,12 @@ export function ImportSection({
             className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
             disabled={state.step !== "idle" && state.step !== "done" && state.step !== "error"}
             onClick={() => void handleMarkdownImport()}
+            ref={(el) => {
+              if (el && claimReturnFocus("markdown")) el.focus();
+            }}
           >
             <FolderOpen className="h-3.5 w-3.5" />
-            Select Folder
+            Select folder
           </button>
         </div>
 
@@ -81,9 +91,12 @@ export function ImportSection({
             className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
             disabled={state.step !== "idle" && state.step !== "done" && state.step !== "error"}
             onClick={() => void handleCSVImport()}
+            ref={(el) => {
+              if (el && claimReturnFocus("csv")) el.focus();
+            }}
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
-            Select File
+            Select file
           </button>
         </div>
       </div>
@@ -106,7 +119,10 @@ function ImportSupportNote() {
 }
 
 function ImportStatusBar({ onReset, state }: { state: ImportState; onReset: () => void }) {
-  if (state.step === "parsing") {
+  const parsing = state.step === "parsing";
+  const stillParsing = useStillGoing(parsing);
+
+  if (parsing) {
     return (
       <div
         aria-live="polite"
@@ -114,7 +130,7 @@ function ImportStatusBar({ onReset, state }: { state: ImportState; onReset: () =
         role="status"
       >
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        Reading files...
+        {stillParsing ? "Still reading files. A large folder takes a while." : "Reading files…"}
       </div>
     );
   }
@@ -137,28 +153,46 @@ function ImportStatusBar({ onReset, state }: { state: ImportState; onReset: () =
     );
   }
 
-  if (state.step === "done" && state.missingImages.length > 0) {
-    const count = state.missingImages.length;
-    return (
-      <div
-        aria-live="polite"
-        className="mt-2 rounded-md border border-yellow-500/20 bg-yellow-500/5 px-3 py-2"
-        role="status"
-      >
-        <div className="flex items-start justify-between gap-2">
-          <p className="flex items-center gap-1.5 text-sm text-yellow-700 dark:text-yellow-400">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            {count === 1
-              ? "1 image wasn't in the folder, so it was left out"
-              : `${count} images weren't in the folder, so they were left out`}
-          </p>
-          <button
-            className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            onClick={onReset}
-          >
-            Dismiss
-          </button>
+  if (state.step !== "done") return null;
+
+  const count = state.missingImages.length;
+  const links = state.unlinkedLinks;
+  const hasShortfall = count > 0 || links > 0;
+  if (!hasShortfall) return null;
+
+  return (
+    <div
+      aria-live="polite"
+      className="mt-2 rounded-md border border-yellow-500/20 bg-yellow-500/5 px-3 py-2"
+      role="status"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="space-y-0.5 text-sm text-yellow-700 dark:text-yellow-400">
+          {links > 0 && (
+            <p className="flex items-center gap-1.5">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              {links === 1
+                ? "1 [[link]] matched no page, or more than one, so it stayed as text"
+                : `${links} [[links]] matched no page, or more than one, so they stayed as text`}
+            </p>
+          )}
+          {count > 0 && (
+            <p className="flex items-center gap-1.5">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              {count === 1
+                ? "1 image wasn't in the folder, so it was left out"
+                : `${count} images weren't in the folder, so they were left out`}
+            </p>
+          )}
         </div>
+        <button
+          className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          onClick={onReset}
+        >
+          Dismiss
+        </button>
+      </div>
+      {count > 0 && (
         <ul className="mt-1 max-h-40 space-y-0.5 overflow-y-auto">
           {state.missingImages.map((m, i) => (
             <li className="text-xs text-muted-foreground" key={i}>
@@ -166,9 +200,7 @@ function ImportStatusBar({ onReset, state }: { state: ImportState; onReset: () =
             </li>
           ))}
         </ul>
-      </div>
-    );
-  }
-
-  return null;
+      )}
+    </div>
+  );
 }

@@ -1,10 +1,10 @@
-// The trash: a place you go and look through, in the page-list column rather than a dialog, since
-// restoring several pages one at a time is the normal case.
+// It occupies the page-list column rather than a dialog: the trash is a place you look through, and
+// restoring several pages one at a time is the normal case, which a modal turns into repeated reopenings.
 //
-// A page whose calendar still owns it can't be destroyed here: its row carries the tombstone that
-// stops the next sync re-creating the event, so "Delete Forever" is disabled and the row says why.
-// Restoring such a page hands it back to the calendar, which takes back its title, time and folder
-// (as turning a calendar back on does), so that one asks first.
+// A page whose calendar still owns it can't be destroyed here: its row carries the tombstone that stops
+// the next sync pass re-creating the event, so "Delete forever" is offered but disabled, and the row says
+// why. Restoring it hands it back to the calendar, which takes back its title, time and folder (the
+// bargain the Calendar Sync panel names when a calendar is turned back on), so that one asks first.
 
 import type { TrashedPage } from "@pikos/core";
 import { RotateCcw, Trash2 } from "lucide-react";
@@ -12,7 +12,11 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { cn } from "@/lib/utils";
 import { EmptyState } from "@/shared/components/EmptyState";
+import { ViewTitle } from "@/shared/components/ViewTitle";
+import { useNow } from "@/shared/hooks/useNow";
+import { TITLE_BAR_ROW, useWindowButtonsOverlay } from "@/shared/hooks/useWindowButtonsOverlay";
 
 import { TRASH_RETENTION_DAYS } from "../constants";
 import { useTrash } from "../hooks/useTrash";
@@ -25,26 +29,29 @@ const SYNCED_CANNOT_DESTROY =
 
 function TrashRow({
   entry,
+  now,
   onDeleteForever,
   onRestore,
 }: {
   entry: TrashedPage;
+  now: Date;
   onRestore: () => void;
   onDeleteForever: () => void;
 }) {
   const title = entry.title || "Untitled";
   return (
-    <li className="border-b border-border-subtle px-3 py-2 last:border-b-0">
+    <li className="border-b border-border-subtle px-[18px] py-2 last:border-b-0">
       <p className="type-body-sm truncate text-foreground">{title}</p>
       <p className="type-ui-sm flex flex-wrap items-center gap-x-1.5 text-subtle">
         <span>{entry.folderName ?? "Inbox"}</span>
         <span aria-hidden>·</span>
-        <span>{deletedAgoLabel(entry.deletedAt)}</span>
+        <span>{deletedAgoLabel(entry.deletedAt, now)}</span>
         {entry.isSynced && (
           <span className="rounded-sm bg-surface-hover px-1 text-text-tertiary">Synced</span>
         )}
       </p>
-      {/* Under the row, not beside it: the column is narrow and resizable, and side-by-side buttons crowd the title out. */}
+      {/* Under the row rather than beside it: the column is narrow and
+          user-resizable, and side-by-side buttons crowd the title out first. */}
       <div className="mt-1.5 flex gap-1">
         <Button aria-label={`Restore ${title}`} onClick={onRestore} size="xs" variant="outline">
           <RotateCcw />
@@ -59,7 +66,7 @@ function TrashRow({
           variant="ghost"
         >
           <Trash2 />
-          Delete Forever
+          Delete forever
         </Button>
       </div>
     </li>
@@ -74,9 +81,10 @@ export function TrashPanel({
   width: number;
 }) {
   const { deleteForever, emptyTrash, entries, error, loading, restore } = useTrash(true);
+  const now = useNow();
+  const windowButtonsOverlay = useWindowButtonsOverlay();
 
-  // Each pending confirmation holds the row it was raised for, so the panel
-  // can name it — and so dismissing one can't act on a different row.
+  // Each pending confirmation holds the row it was raised for, so the panel can name it and dismissing one can't act on another.
   const [pendingDelete, setPendingDelete] = useState<TrashedPage | null>(null);
   const [pendingRestore, setPendingRestore] = useState<TrashedPage | null>(null);
   const [emptyOpen, setEmptyOpen] = useState(false);
@@ -98,14 +106,13 @@ export function TrashPanel({
 
   return (
     <div
-      className="relative flex h-full shrink-0 flex-col border-r border-border-secondary bg-surface-secondary"
+      className="relative flex h-full shrink-0 flex-col border-r border-border-hairline bg-surface-content"
       style={{ width }}
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
-        <div className="min-w-0">
-          <h2 className="type-ui truncate font-semibold text-foreground">Trash</h2>
-          <p className="type-ui-sm text-subtle">Kept for {TRASH_RETENTION_DAYS} days</p>
-        </div>
+      <div
+        className={cn(TITLE_BAR_ROW, "flex shrink-0 items-center justify-end px-3")}
+        data-tauri-drag-region={windowButtonsOverlay || undefined}
+      >
         <Button
           disabled={entries.length === 0 || busy}
           onClick={() => setEmptyOpen(true)}
@@ -115,6 +122,10 @@ export function TrashPanel({
           Empty trash
         </Button>
       </div>
+      <ViewTitle
+        subtitle={`Pages are removed permanently after ${TRASH_RETENTION_DAYS} days.`}
+        title="Trash"
+      />
 
       {error !== null && (
         <p className="type-body-sm px-3 pb-2 text-destructive" role="alert">
@@ -123,13 +134,20 @@ export function TrashPanel({
       )}
 
       {entries.length === 0 ? (
-        <EmptyState icon={Trash2} message={loading ? "Loading…" : "The trash is empty."} />
+        <EmptyState icon={Trash2} message={loading ? "Loading…" : "Nothing deleted"}>
+          {!loading && (
+            <p className="type-ui-sm mt-1 text-subtle">
+              Deleted pages appear here for {TRASH_RETENTION_DAYS} days.
+            </p>
+          )}
+        </EmptyState>
       ) : (
         <ul aria-label="Deleted pages" className="flex flex-col overflow-y-auto">
           {entries.map((entry) => (
             <TrashRow
               entry={entry}
               key={entry.id}
+              now={now}
               onDeleteForever={() => setPendingDelete(entry)}
               onRestore={() => onRestore(entry)}
             />
@@ -141,7 +159,7 @@ export function TrashPanel({
       <div
         aria-label="Resize page list"
         aria-orientation="vertical"
-        className="absolute top-0 right-0 h-full w-px cursor-col-resize border-r border-border-secondary transition-[width,background-color,border-color] duration-[var(--transition-fast)] hover:w-[3px] hover:border-r-0 hover:bg-border/40 data-[dragging]:w-[3px] data-[dragging]:border-r-0 data-[dragging]:bg-border/60"
+        className="absolute top-0 right-0 h-full w-px cursor-col-resize border-r border-border-hairline transition-[width,background-color,border-color] duration-[var(--transition-fast)] hover:w-[3px] hover:border-r-0 hover:bg-border/40 data-[dragging]:w-[3px] data-[dragging]:border-r-0 data-[dragging]:bg-border/60"
         onMouseDown={onResizeStart}
         role="separator"
       />

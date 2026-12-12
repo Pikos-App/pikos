@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PikosCore
 import PikosSupport
+import os
 
 /// Produces a file for the share sheet.
 ///
@@ -32,11 +33,11 @@ public final class ExportStore {
         public var detail: String {
             switch self {
             case .markdown:
-                return String(localized: "One file per page, in folders. Readable anywhere.")
+                return String(localized: "Markdown files with YAML frontmatter. Obsidian-compatible.")
             case .csv:
-                return String(localized: "A spreadsheet of every page. Imports back into Pikos.")
+                return String(localized: "Spreadsheet of all pages with metadata. Re-importable.")
             case .ics:
-                return String(localized: "Your scheduled pages as calendar events.")
+                return String(localized: "Scheduled pages as an .ics file. Opens in any calendar app.")
             case .backup:
                 return String(localized: "The whole workspace as one file, trash included.")
             }
@@ -56,6 +57,7 @@ public final class ExportStore {
     }
 
     private let workspace: @MainActor () -> Workspace?
+    private static let log = Logger(subsystem: "app.pikos", category: "export")
 
     public init(workspace: @escaping @MainActor () -> Workspace?) {
         self.workspace = workspace
@@ -70,27 +72,45 @@ public final class ExportStore {
 
     public private(set) var isBackingUp = false
 
+    /// The backups in Files that Restore offers, newest first.
+    public private(set) var backups: [WorkspaceFiles.Backup] = []
+
     /// Cheap, so the settings screen calls it on every appearance.
     public func refreshDataFacts() {
-        if let database = try? WorkspaceLocation.databaseURL() {
-            workspaceSize = WorkspaceFiles.size(
-                database: database, assets: try? WorkspaceLocation.assetsURL())
+        do {
+            let database = try WorkspaceLocation.databaseURL()
+            var assets: URL?
+            do {
+                assets = try WorkspaceLocation.assetsURL()
+            } catch {
+                Self.log.error("the images folder is unreachable, so the size leaves it out: \(FailureText.kind(error), privacy: .public)")
+            }
+            workspaceSize = WorkspaceFiles.size(database: database, assets: assets)
+        } catch {
+            Self.log.error("measuring the workspace failed: \(FailureText.kind(error), privacy: .public)")
         }
-        lastBackup = (try? Self.backupsDirectory()).flatMap { WorkspaceFiles.latestBackup(in: $0) }
+        do {
+            let directory = try Self.backupsDirectory()
+            lastBackup = WorkspaceFiles.latestBackup(in: directory)
+            backups = WorkspaceFiles.backups(in: directory)
+        } catch {
+            Self.log.error("finding the last backup failed: \(FailureText.kind(error), privacy: .public)")
+        }
     }
 
     /// Copies the workspace into Files: a folder per backup under `Documents/Backups`, holding a
     /// `VACUUM INTO` snapshot and the images beside it. `Documents` is the one directory Files can
     /// show, and the live database stays out of it because a SQLite file a person can copy or
     /// delete while the app has it open risks corruption. Unlike `.backup`, the copy stays.
-    public func backUpToFiles() async {
-        guard let workspace = workspace(), !isBackingUp else { return }
+    /// Returns whether the backup was made, so a restore can refuse to go on without one.
+    @discardableResult
+    public func backUpToFiles() async -> Bool {
+        guard let workspace = workspace(), !isBackingUp else { return false }
         isBackingUp = true
         defer { isBackingUp = false }
 
         do {
-            let folder = try Self.backupsDirectory()
-                .appendingPathComponent(WorkspaceFiles.backupName(), isDirectory: true)
+            let folder = WorkspaceFiles.newBackupFolder(in: try Self.backupsDirectory())
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try await workspace.backupDatabase(
                 destination: folder.appendingPathComponent(WorkspaceFiles.backupDatabaseName).path)
@@ -100,8 +120,11 @@ public final class ExportStore {
                     at: assets, to: folder.appendingPathComponent(WorkspaceFiles.backupAssetsName))
             }
             refreshDataFacts()
+            return true
         } catch {
-            errorMessage = error.localizedDescription
+            Self.log.error("backing up to Files failed: \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)")
+            errorMessage = FailureText.message(error)
+            return false
         }
     }
 
@@ -124,7 +147,10 @@ public final class ExportStore {
             let url = try await write(format, from: workspace, includeSynced: includeSynced)
             ready = Ready(url: url, format: format)
         } catch {
-            errorMessage = error.localizedDescription
+            Self.log.error(
+                "exporting \(format.rawValue, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(FailureText.message(error), privacy: .private)"
+            )
+            errorMessage = FailureText.message(error)
         }
     }
 
@@ -159,14 +185,10 @@ public final class ExportStore {
 
         case .markdown:
             let directory = root.appendingPathComponent("pikos-markdown-\(stamp)", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            for file in try await workspace.exportMarkdown(includeSynced: includeSynced) {
-                let destination = directory.appendingPathComponent(file.path)
-                try FileManager.default.createDirectory(
-                    at: destination.deletingLastPathComponent(),
-                    withIntermediateDirectories: true)
-                try file.contents.write(to: destination, atomically: true, encoding: .utf8)
-            }
+            try await workspace.exportMarkdown(
+                destination: directory.path,
+                assetsDir: WorkspaceLocation.assetsURL().path,
+                includeSynced: includeSynced)
             return try Self.zip(directory)
         }
     }

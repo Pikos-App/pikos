@@ -1,4 +1,4 @@
-import type { ViewKey } from "@pikos/core";
+import type { PageSummary, ViewKey } from "@pikos/core";
 import { watchWrites } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { afterEach, describe, expect, it } from "vitest";
@@ -324,6 +324,45 @@ describe("ViewCacheController range races", () => {
     await settle();
     expect(controller.rangePages(start, end).map((p) => p.id)).toContain(added.id);
   });
+
+  it("keeps a page made by a click while its date is still on the way to the database", async () => {
+    const { adapter, controller } = await setup(0);
+    const start = "2026-06-01T00:00:00Z";
+    const end = "2026-06-08T00:00:00Z";
+    controller.showRange(start, end);
+    await settle();
+
+    const made = await adapter.createPage(newPage("Lunch"));
+    controller.adoptCreated(made);
+    controller.mirror.capture(() =>
+      controller.mirror.patch(made.id, { scheduledStart: "2026-06-03T12:00:00" })
+    );
+    await settle();
+
+    expect(controller.rangePages(start, end).map((p) => p.id)).toContain(made.id);
+  });
+
+  it("keeps a page in the range when a load that a write overlapped lands without it", async () => {
+    const { adapter, controller, raw } = await setup(0);
+    const start = "2026-06-01T00:00:00Z";
+    const end = "2026-06-08T00:00:00Z";
+    const lunch = await adapter.createPage({
+      ...newPage("Lunch"),
+      scheduledStart: "2026-06-03T12:00:00",
+    });
+    controller.showRange(start, end);
+    await settle();
+    const held: Array<(rows: PageSummary[]) => void> = [];
+    raw.listRange = () => new Promise((resolve) => held.push(resolve));
+
+    await adapter.createPage(newPage("Starts a load"));
+    await settle();
+    await adapter.createPage(newPage("Overlaps it"));
+    held[0]?.([]);
+    await settle();
+
+    expect(controller.rangePages(start, end).map((p) => p.id)).toContain(lunch.id);
+  });
 });
 
 describe("ViewCacheController after its own writes", () => {
@@ -455,6 +494,23 @@ describe("ViewCacheController bodies", () => {
     expect(reads.full).toBe(2);
     await controller.body(ids[2]!);
     expect(reads.full).toBe(2);
+  });
+
+  it("rejects a read that failed rather than calling the page gone", async () => {
+    const { controller, ids, raw } = await withPages(1);
+    raw.getPage = () => Promise.reject(new Error("database is locked"));
+
+    await expect(controller.body(ids[0]!)).rejects.toThrow("database is locked");
+  });
+
+  it("reads again after a failed read, rather than holding the failure", async () => {
+    const { controller, ids, raw } = await withPages(1);
+    const getPage = raw.getPage.bind(raw);
+    raw.getPage = () => Promise.reject(new Error("database is locked"));
+    await controller.body(ids[0]!).catch(() => undefined);
+    raw.getPage = getPage;
+
+    expect((await controller.body(ids[0]!))?.id).toBe(ids[0]);
   });
 
   it("keeps a held body current with what the app saved to it", async () => {

@@ -24,7 +24,7 @@ use block2::{DynBlock, RcBlock};
 use objc2::rc::Retained;
 use objc2::runtime::{Bool, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, msg_send, AllocAnyThread};
-use objc2_foundation::{NSBundle, NSError, NSString};
+use objc2_foundation::{NSArray, NSBundle, NSError, NSString};
 use objc2_user_notifications::{
     UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent, UNNotification,
     UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse,
@@ -125,6 +125,9 @@ fn auth_status_str(status: UNAuthorizationStatus) -> &'static str {
 
 /// Call once at startup on the main thread. `false` on an unbundled dev binary, where the
 /// caller relies on the plugin fallback.
+///
+/// It doesn't ask for permission: a prompt at launch lands before the person has any
+/// reminder, so the ask waits for a reason (`notifications_off_asking_first`).
 pub fn setup(app: &AppHandle) -> bool {
     if !is_bundled() {
         log::warn!("un_setup_unavailable (unbundled build) — using plugin fallback");
@@ -140,21 +143,6 @@ pub fn setup(app: &AppHandle) -> bool {
         center.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
         std::mem::forget(delegate);
 
-        let options = UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound;
-        let handler = RcBlock::new(move |granted: Bool, error: *mut NSError| {
-            // A non-null error means the request itself failed (e.g. a code-signature mismatch),
-            // distinct from a user "Don't Allow"; name the cause rather than guess.
-            match unsafe { error.as_ref() } {
-                Some(err) => log::warn!(
-                    "un_authorization granted={} error={}",
-                    granted.as_bool(),
-                    err.localizedDescription()
-                ),
-                None => log::info!("un_authorization granted={}", granted.as_bool()),
-            }
-        });
-        center.requestAuthorizationWithOptions_completionHandler(options, &handler);
-
         // Delivery depends on this value, and it can disagree with System Settings when the request
         // errored: Denied/NotDetermined there means this binary isn't the one usernoted authorized.
         let settings_handler = RcBlock::new(move |settings: NonNull<UNNotificationSettings>| {
@@ -167,11 +155,15 @@ pub fn setup(app: &AppHandle) -> bool {
         });
         center.getNotificationSettingsWithCompletionHandler(&settings_handler);
     }))
-    .map_err(|_| log::warn!("un_setup_unavailable (unbundled build?) — using plugin fallback"))
+    .map_err(|e| {
+        log::warn!(
+            "un_setup_unavailable exception={e:?} (unbundled build?) — using plugin fallback"
+        )
+    })
     .is_ok()
 }
 
-const AUTHORIZATION_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+const CENTER_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Whether the system has notifications turned off for Pikos, read fresh so a
 /// change in System Settings counts from the next tick. Only an explicit denial
@@ -180,12 +172,29 @@ const AUTHORIZATION_READ_TIMEOUT: std::time::Duration = std::time::Duration::fro
 /// alert style set to None is not a denial either, since macOS still lists the
 /// notification in Notification Center.
 pub async fn notifications_off() -> bool {
+    authorization_status().await == Some(UNAuthorizationStatus::Denied)
+}
+
+/// As `notifications_off`, but a person who hasn't yet answered is asked first, and the
+/// answer waits for them. For a moment Pikos has a reason to ask: a notification about to
+/// go out, or a switch turned on in Settings.
+pub async fn notifications_off_asking_first() -> bool {
+    match authorization_status().await {
+        Some(UNAuthorizationStatus::NotDetermined) => !request_authorization().await,
+        Some(UNAuthorizationStatus::Denied) => true,
+        _ => false,
+    }
+}
+
+/// `None` on an unbundled build and when the read fails or times out.
+async fn authorization_status() -> Option<UNAuthorizationStatus> {
     if !is_bundled() {
-        return false;
+        return None;
     }
 
     let (tx, rx) = tokio::sync::oneshot::channel();
     let tx = std::sync::Mutex::new(Some(tx));
+    // Reduced to text before the await: the exception object isn't `Send`.
     let read_failed = objc2::exception::catch(AssertUnwindSafe(|| {
         let handler = RcBlock::new(move |settings: NonNull<UNNotificationSettings>| {
             let status = unsafe { settings.as_ref() }.authorizationStatus();
@@ -196,15 +205,125 @@ pub async fn notifications_off() -> bool {
         UNUserNotificationCenter::currentNotificationCenter()
             .getNotificationSettingsWithCompletionHandler(&handler);
     }))
-    .is_err();
-    if read_failed {
+    .err()
+    .map(|e| format!("exception={e:?}"));
+    if let Some(why) = read_failed {
+        note_settings_unread(&why);
+        return None;
+    }
+
+    match tokio::time::timeout(CENTER_READ_TIMEOUT, rx).await {
+        Ok(Ok(status)) => Some(status),
+        Ok(Err(_)) => {
+            note_settings_unread("the handler was dropped without answering");
+            None
+        }
+        Err(_) => {
+            note_settings_unread("no answer within the timeout");
+            None
+        }
+    }
+}
+
+/// Shows the system's prompt and waits, with no timeout, since the answer is the person's.
+/// `true` when they allowed notifications.
+async fn request_authorization() -> bool {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let tx = std::sync::Mutex::new(Some(tx));
+    let request_failed = objc2::exception::catch(AssertUnwindSafe(|| {
+        let handler = RcBlock::new(move |granted: Bool, error: *mut NSError| {
+            // A non-null error means the request itself failed (e.g. a code-signature mismatch),
+            // distinct from a user "Don't Allow"; name the cause rather than guess.
+            match unsafe { error.as_ref() } {
+                Some(err) => log::warn!(
+                    "un_authorization granted={} error={}",
+                    granted.as_bool(),
+                    err.localizedDescription()
+                ),
+                None => log::info!("un_authorization granted={}", granted.as_bool()),
+            }
+            if let Some(tx) = tx.lock().ok().and_then(|mut tx| tx.take()) {
+                let _ = tx.send(granted.as_bool());
+            }
+        });
+        UNUserNotificationCenter::currentNotificationCenter()
+            .requestAuthorizationWithOptions_completionHandler(
+                UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound,
+                &handler,
+            );
+    }))
+    .err()
+    .map(|e| format!("exception={e:?}"));
+    if let Some(why) = request_failed {
+        log::warn!("un_authorization_request_failed {why}");
         return false;
     }
 
-    matches!(
-        tokio::time::timeout(AUTHORIZATION_READ_TIMEOUT, rx).await,
-        Ok(Ok(status)) if status == UNAuthorizationStatus::Denied
-    )
+    rx.await.unwrap_or_else(|_| {
+        log::warn!("un_authorization_request_failed the handler was dropped without answering");
+        false
+    })
+}
+
+/// The read runs every tick, so a failure that persists is logged once per launch rather than
+/// every minute. Delivery goes ahead either way.
+fn note_settings_unread(why: &str) {
+    static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        log::warn!("un_settings_unread {why}; delivering as if notifications are on");
+    }
+}
+
+/// The identifiers of Pikos's notifications still in Notification Center, each a
+/// `notification_log` row id. `None` on an unbundled build or when the read fails or goes
+/// unanswered, which the caller takes as nothing to tidy.
+pub async fn delivered_ids() -> Option<Vec<String>> {
+    if !is_bundled() {
+        return None;
+    }
+
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let tx = std::sync::Mutex::new(Some(tx));
+    let read_failed = objc2::exception::catch(AssertUnwindSafe(|| {
+        let handler = RcBlock::new(move |delivered: NonNull<NSArray<UNNotification>>| {
+            let ids: Vec<String> = unsafe { delivered.as_ref() }
+                .to_vec()
+                .iter()
+                .map(|notification| notification.request().identifier().to_string())
+                .collect();
+            if let Some(tx) = tx.lock().ok().and_then(|mut tx| tx.take()) {
+                let _ = tx.send(ids);
+            }
+        });
+        UNUserNotificationCenter::currentNotificationCenter()
+            .getDeliveredNotificationsWithCompletionHandler(&handler);
+    }))
+    .err()
+    .map(|e| format!("exception={e:?}"));
+    if let Some(why) = read_failed {
+        log::warn!("un_delivered_unread {why}; leaving delivered reminders up");
+        return None;
+    }
+
+    match tokio::time::timeout(CENTER_READ_TIMEOUT, rx).await {
+        Ok(Ok(ids)) => Some(ids),
+        Ok(Err(_)) | Err(_) => {
+            log::warn!("un_delivered_unread no answer; leaving delivered reminders up");
+            None
+        }
+    }
+}
+
+/// Takes the named notifications out of Notification Center.
+pub fn withdraw(ids: &[String]) {
+    let ids: Vec<Retained<NSString>> = ids.iter().map(|id| NSString::from_str(id)).collect();
+    let removed = objc2::exception::catch(AssertUnwindSafe(|| {
+        UNUserNotificationCenter::currentNotificationCenter()
+            .removeDeliveredNotificationsWithIdentifiers(&NSArray::from_retained_slice(&ids));
+    }));
+    if let Err(e) = removed {
+        log::warn!("un_withdraw_exception count={} exception={e:?}", ids.len());
+    }
 }
 
 /// `false` (e.g. unbundled dev binary) means the caller should fall back to the plugin.
@@ -213,6 +332,7 @@ pub fn deliver(title: &str, body: &str, identifier: &str) -> bool {
     if !is_bundled() {
         return false;
     }
+    let logged_id = identifier.to_string();
     objc2::exception::catch(AssertUnwindSafe(|| {
         let center = UNUserNotificationCenter::currentNotificationCenter();
 
@@ -232,10 +352,16 @@ pub fn deliver(title: &str, body: &str, identifier: &str) -> bool {
         // `notification_fired` while macOS drops the banner.
         let completion = RcBlock::new(move |error: *mut NSError| {
             if let Some(err) = unsafe { error.as_ref() } {
-                log::warn!("un_deliver_failed error={}", err.localizedDescription());
+                log::warn!(
+                    "un_deliver_failed log_id={logged_id} domain={} code={} error={}",
+                    err.domain(),
+                    err.code(),
+                    err.localizedDescription()
+                );
             }
         });
         center.addNotificationRequest_withCompletionHandler(&request, Some(&completion));
     }))
+    .map_err(|e| log::warn!("un_deliver_exception exception={e:?}; using plugin fallback"))
     .is_ok()
 }

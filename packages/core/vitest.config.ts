@@ -1,7 +1,9 @@
 import { defineConfig } from "vitest/config";
 
-// Pinned so wall-clock logic expands identically across machines and CI.
-process.env["TZ"] = "UTC";
+// Pinned so wall-clock logic expands identically across machines and CI. CI's second pass sets
+// PIKOS_TEST_TZ to UTC+14, where a week boundary or a day cutoff computed in UTC lands on the
+// wrong day.
+process.env["TZ"] = process.env["PIKOS_TEST_TZ"] ?? "UTC";
 
 export default defineConfig({
   test: {

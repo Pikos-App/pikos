@@ -11,35 +11,37 @@ const log = createLogger("useCompletedPages");
 const PAGE_SIZE = 20;
 
 interface PaginationState {
+  viewId: string;
   total: number;
   offset: number;
-  /** IDs loaded by this view's paginated fetches. The list shows these OR pages completed this session,
-   *  so a toggle surfaces instantly while unrelated completed pages in `pages` stay hidden. */
+  /** Pages this view's paginated fetches loaded. The list shows these plus pages completed this session,
+   * so unrelated completed pages that happen to be in `pages` (e.g. from the calendar's range fetch) stay hidden. */
   loadedIds: Set<string>;
 }
 
-/** Lazy-loads completed pages, PAGE_SIZE at a time, into the WorkspaceContext pages array. */
+/**
+ * Lazy-loads completed pages, PAGE_SIZE at a time, into the WorkspaceContext pages array so optimistic
+ * updates apply to them.
+ */
 export function useCompletedPages(activeViewId: string) {
   const { listCompletedPages, mergePages } = usePages();
   const held = useHeldPages();
 
-  const [paginationMap, setPaginationMap] = useState<Map<string, PaginationState>>(new Map());
-  const fetchedViewsRef = useRef<Set<string>>(new Set());
-  // Pages completed after this were completed this session and show before pagination fetches them.
-  // Floored to the second: `completedAt` has no ms, so a toggle within this mount's second would parse
-  // below sessionStartMs. useState's initializer runs outside the render path react-hooks/purity polices.
+  const [paginationState, setPaginationState] = useState<PaginationState | null>(null);
+  const fetchingViewRef = useRef<string | null>(null);
+  // Captured on mount: pages completed after it count as completed this session even if pagination never
+  // fetched them. Floored to the second because `completedAt` has no ms, so a toggle within the same
+  // second would parse as earlier. The initializer keeps Date.now out of the render path that
+  // react-hooks/purity polices.
   const [sessionStartMs] = useState(() => Math.floor(Date.now() / 1000) * 1000);
 
-  const pagination = paginationMap.get(activeViewId);
+  const pagination = paginationState?.viewId === activeViewId ? paginationState : undefined;
 
   function mergeLoadedIds(viewId: string, incoming: string[], total: number, offset: number) {
-    setPaginationMap((prev) => {
-      const next = new Map(prev);
-      const existing = next.get(viewId);
-      const merged = new Set(existing?.loadedIds ?? []);
+    setPaginationState((prev) => {
+      const merged = new Set(prev?.viewId === viewId ? prev.loadedIds : []);
       for (const id of incoming) merged.add(id);
-      next.set(viewId, { loadedIds: merged, offset, total });
-      return next;
+      return { loadedIds: merged, offset, total, viewId };
     });
   }
 
@@ -60,22 +62,28 @@ export function useCompletedPages(activeViewId: string) {
     };
   }
 
+  /** Fetches the first batch afresh every time, never reusing an earlier one: showing another
+   *  view evicts every page no list holds, completed pages included, and a write since (an import,
+   *  a sync) can have added completed pages the earlier batch didn't see. */
   async function onExpand() {
-    if (fetchedViewsRef.current.has(activeViewId)) return;
-    fetchedViewsRef.current.add(activeViewId);
+    const isFetching = fetchingViewRef.current === activeViewId;
+    if (isFetching) return;
+
+    const viewId = activeViewId;
+    fetchingViewRef.current = viewId;
     try {
       const result = await listCompletedPages(buildFilter(0));
       mergePages(result.pages);
-      mergeLoadedIds(
-        activeViewId,
-        result.pages.map((p) => p.id),
-        result.total,
-        result.pages.length
-      );
+      setPaginationState({
+        loadedIds: new Set(result.pages.map((p) => p.id)),
+        offset: result.pages.length,
+        total: result.total,
+        viewId,
+      });
     } catch (err) {
-      // Drop the fetched-marker so the next mount can retry; the logged error persists if it keeps failing.
       log.error(`fetchCompletedPages(${activeViewId}) failed`, err);
-      fetchedViewsRef.current.delete(activeViewId);
+    } finally {
+      fetchingViewRef.current = null;
     }
   }
 
@@ -91,15 +99,16 @@ export function useCompletedPages(activeViewId: string) {
     );
   }
 
-  // Derived from the context's pages array, the source of optimistic updates: folder matches and the
-  // page was loaded by this view's pagination OR completed this session, which covers "Load more" and
-  // "I just marked this done" without surfacing ambient completed pages.
+  // Derived from the context's pages array so optimistic updates show. Included: folder matches and the page
+  // was loaded by this view's pagination or completed this session, which keeps ambient completed pages
+  // from other code paths out.
   const loadedIds = pagination?.loadedIds;
   const today = localToday();
   const completedPages = (held ?? [])
     .filter((p) => {
       if (isOpen(p)) return false;
       if (isDateView) {
+        // A date view shows every page completed today; the date check is the session gate.
         return p.completedAt?.slice(0, 10) === today;
       }
       if (activeViewId === "inbox") {

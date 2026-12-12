@@ -10,6 +10,7 @@ import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 import { subscribeNotices } from "@/shared/events/noticeBus";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
+import { quoteTitle } from "@/shared/utils/quoteTitle";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
 export interface UndoDeleteContextValue {
@@ -98,9 +99,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     // exists in any list.
     if (activePageId && ids.includes(activePageId)) setActivePage(null);
     setHiddenPageIds((prev) => new Set([...prev, ...ids]));
-    const label = isSingle
-      ? `Deleted “${first.title || "Untitled"}”`
-      : `${ids.length} pages moved to Trash`;
+    const label = isSingle ? `Deleted ${quoteTitle(first.title)}` : `Deleted ${ids.length} pages`;
     setToastItems((prev) => [
       ...prev,
       { action: { label: "Undo", onClick: () => undoPages(toastId) }, id: toastId, label },
@@ -128,7 +127,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
         action: { label: "Undo", onClick: () => undoFolder(undoId) },
         duration: 16000,
         id: undoId,
-        label: `Deleted “${folder.name}”${suffix}`,
+        label: `Deleted ${quoteTitle(folder.name)}${suffix}`,
       },
     ]);
     void softDeleteFolder(folder.id);

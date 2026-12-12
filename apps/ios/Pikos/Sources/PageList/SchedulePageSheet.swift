@@ -9,8 +9,9 @@ import SwiftUI
 /// closes, and the time, end and typed date save when the sheet closes, however it closes. A
 /// date is easy to change back, and the notice carries Undo.
 ///
-/// A repeating page is offered no "No date", and a calendar's page never reaches here; the
-/// workspace refuses both anyway, because a list row can be a second old when a sheet opens.
+/// No date on a repeating page ends its repeat too. A calendar's page never reaches
+/// here, and the workspace refuses it anyway, because a list row can be a second old when a sheet
+/// opens.
 struct SchedulePageSheet: View {
     enum Target {
         case page(PageFacts)
@@ -58,11 +59,6 @@ struct SchedulePageSheet: View {
     private var isBatch: Bool {
         if case .pages = target { return true }
         return false
-    }
-
-    private var allowsNoDate: Bool {
-        if case .page(let page) = target { return !page.isRecurring }
-        return true
     }
 
     var body: some View {
@@ -191,16 +187,14 @@ struct SchedulePageSheet: View {
                 }
                 .buttonStyle(.plain)
             }
-            if allowsNoDate {
-                Button {
-                    hasDate = false
-                    understood = nil
-                    saveAndClose()
-                } label: {
-                    Pill(title: String(localized: "No date"), systemImage: "calendar.badge.minus", isOn: !hasDate)
-                }
-                .buttonStyle(.plain)
+            Button {
+                hasDate = false
+                understood = nil
+                saveAndClose()
+            } label: {
+                Pill(title: String(localized: "No date"), systemImage: "calendar.badge.minus", isOn: !hasDate)
             }
+            .buttonStyle(.plain)
         }
     }
 
@@ -224,6 +218,7 @@ struct SchedulePageSheet: View {
         VStack(spacing: 12) {
             if isTimed {
                 DatePicker("Starts at", selection: Binding(get: { start }, set: { moveStart(to: $0) }), displayedComponents: .hourAndMinute)
+                DurationPills(start: start, hasEnd: $hasEnd, end: $end)
             }
             Toggle(isTimed ? "Set an end time" : "Ends on a later day", isOn: $hasEnd)
                 .tint(.interactiveFill)
@@ -253,8 +248,15 @@ struct SchedulePageSheet: View {
         start = new
     }
 
-    /// Read before dismissing: the sheet's state is not there to read once it has gone.
+    /// Read before dismissing: the sheet's state is not there to read once it has gone. One page
+    /// is saved as the sheet disappears instead, since a repeating page's move asks This Date or
+    /// All Dates from the root, which can't present while this sheet is still up.
     private func saveAndClose() {
+        if case .page = target {
+            dismiss()
+            return
+        }
+
         isSaved = true
         let choice = chosen
         dismiss()
@@ -281,16 +283,9 @@ struct SchedulePageSheet: View {
             await store.schedulePages(pages, to: chosen.map { String($0.start.prefix(10)) })
         case .page(let page):
             if let chosen {
-                if page.isRecurring {
-                    await store.setSchedule(pageId: page.id, start: chosen.start, end: chosen.end)
-                } else {
-                    await store.schedule(
-                        pageId: page.id, title: page.title, start: chosen.start, end: chosen.end,
-                        previousStart: page.scheduledStart, previousEnd: page.scheduledEnd,
-                        saying: spoken(chosen.start))
-                }
+                await store.move(page, to: chosen.start, end: chosen.end, saying: spoken(chosen.start))
             } else if page.scheduledStart != nil {
-                await store.clearDate(pageId: page.id)
+                await store.clearDate(page)
             }
         }
         onDone()

@@ -1,16 +1,18 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
   test as appTest,
+  bridgeCall,
   createFolder,
   expect,
+  flushWrites,
   gutterLabel,
   hourLineY,
   mod,
   openCalendarMode,
   openEditorForPage,
   quickAdd,
-  WRITE_QUEUE_DEBOUNCE_MS,
+  stamp,
 } from "./fixtures";
 
 appTest("every settings panel opens without an error", { tag: ["@SET-01"] }, async ({ app }) => {
@@ -20,10 +22,11 @@ appTest("every settings panel opens without an error", { tag: ["@SET-01"] }, asy
 
   const panels: [string, string][] = [
     ["General", "About"],
-    ["Notifications", "Notifications"],
-    ["Calendar sync", "Calendar sync"],
-    ["Data", "Your Workspace"],
-    ["Shortcuts", "Keyboard Shortcuts"],
+    ["Calendar", "Calendar"],
+    ["Reminders", "Reminders"],
+    ["Calendar accounts", "Calendar accounts"],
+    ["Your data", "Your workspace"],
+    ["Shortcuts", "Keyboard shortcuts"],
   ];
   for (const [tab, heading] of panels) {
     await appTest.step(`SET-01 ${tab} opens`, async () => {
@@ -39,8 +42,9 @@ function settingsOf(app: Page) {
   return app.getByRole("region", { name: "Settings" });
 }
 
+/** By Cmd+, since the sidebar's settings button folds away at large interface text. */
 async function openSettings(app: Page, tab = "General") {
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.keyboard.press(mod("Mod+,"));
   await settingsOf(app).getByRole("button", { exact: true, name: tab }).click();
   return settingsOf(app);
 }
@@ -63,6 +67,12 @@ async function pickIn(app: Page, setting: string, option: string) {
   await expect(
     settingsOf(app).getByRole("button", { name: `${setting}: ${option}` })
   ).toBeVisible();
+}
+
+/** By the list's switcher, since the sidebar folds away at large interface text. */
+async function switchView(app: Page, view: RegExp) {
+  await app.getByRole("button", { name: "Switch view" }).click();
+  await app.getByRole("dialog").getByRole("button", { name: view }).click();
 }
 
 appTest(
@@ -141,7 +151,7 @@ appTest(
     await appTest.step("SET-02 interface text size and density apply", async () => {
       await pickIn(app, "Interface text size", "130%");
       await expect.poll(measure.textScale).toBe("1.3");
-      await chooseIn(app, "Interface density", "Spacious");
+      await chooseIn(app, "List density", "Spacious");
     });
 
     await appTest.step("SET-02 editor text size and line width apply", async () => {
@@ -152,10 +162,12 @@ appTest(
     await appTest.step(
       "SET-02 calendar text size, density, days and week start apply",
       async () => {
+        await settingsOf(app).getByRole("button", { exact: true, name: "Calendar" }).click();
         await pickIn(app, "Calendar text size", "16");
-        await chooseIn(app, "Calendar density", "5");
+        await pickIn(app, "Calendar density", "Roomy");
         await chooseIn(app, "Calendar days shown", "3");
-        await chooseIn(app, "Week starts on", "Sunday");
+        await chooseIn(app, "Week starts on", "Monday");
+        await settingsOf(app).getByRole("button", { exact: true, name: "General" }).click();
       }
     );
 
@@ -172,7 +184,13 @@ appTest(
       await expect(
         settingsOf(app).getByRole("button", { name: "Default folder for new pages: Errands" })
       ).toBeVisible();
+      const picker = app
+        .getByRole("dialog")
+        .filter({ has: app.getByPlaceholder("Search folders…") });
       await app.keyboard.press("Escape");
+      await expect(picker).toHaveCount(0);
+      await app.keyboard.press("Escape");
+      await expect(settingsOf(app)).toHaveCount(0);
     });
 
     const applied = {
@@ -191,19 +209,16 @@ appTest(
       expect(applied.editorWidth).toBeLessThan(before.editorWidth);
       expect(applied.hourPitch).toBeGreaterThan(before.hourPitch);
       expect(applied.rowHeight).toBeGreaterThan(before.rowHeight);
-      await app.getByRole("button", { name: /^Today/ }).click();
+      await switchView(app, /^Today/);
       await quickAdd(app, "sort the post");
-      await app
-        .getByRole("group", { name: "Views and folders" })
-        .getByRole("button", { exact: true, name: "Errands" })
-        .click();
+      await switchView(app, /^Errands/);
       await expect(
         app.locator("[data-page-list-item]").filter({ hasText: "sort the post" })
       ).toBeVisible();
     });
 
     await appTest.step("SET-02 each survives a relaunch", async () => {
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await expect(html).not.toHaveClass(/\bdark\b/);
@@ -220,12 +235,13 @@ appTest(
       await expect(
         settingsOf(app).getByRole("button", { name: "Default folder for new pages: Errands" })
       ).toBeVisible();
+      await settingsOf(app).getByRole("button", { exact: true, name: "Calendar" }).click();
       const weekStart = settingsOf(app).getByRole("group", { name: "Week starts on" });
-      await expect(weekStart.getByRole("button", { name: "Sunday" })).toHaveAttribute(
+      await expect(weekStart.getByRole("button", { name: "Monday" })).toHaveAttribute(
         "aria-pressed",
         "true"
       );
-      await expect(weekStart.getByRole("button", { name: "Monday" })).toHaveAttribute(
+      await expect(weekStart.getByRole("button", { name: "Sunday" })).toHaveAttribute(
         "aria-pressed",
         "false"
       );
@@ -272,7 +288,7 @@ appTest(
       }
       // The one deliberate split: link with a selection, palette without. Why is in
       // scripts/check-shortcut-conflicts.mjs (ALLOWED_SHADOWING).
-      const split = ["Insert / edit link", "Run a command"];
+      const split = ["Link selected text", "Run a command"];
       const doubled = [...byCombo].filter(
         ([, labels]) => labels.length > 1 && [...labels].sort().join() !== split.join()
       );
@@ -345,7 +361,7 @@ appTest(
     const card = (name: string) => settingsOf(app).getByRole("group", { exact: true, name });
 
     await appTest.step("SET-11 an empty workspace lights nothing", async () => {
-      await openSettings(app, "Data");
+      await openSettings(app, "Your data");
       for (const feature of [
         "Notes",
         "Tasks",
@@ -367,14 +383,14 @@ appTest(
     await openEditorForPage(app, "draft report");
     await app.keyboard.type("three little words");
     const taxes = app.locator("[data-page-list-item]").filter({ hasText: "file taxes" });
-    await taxes.getByRole("checkbox", { name: "Mark done" }).click();
+    await taxes.getByRole("checkbox", { name: /^Complete / }).click();
     await expect(taxes).toHaveCount(0);
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
 
     await appTest.step(
       "SET-11 the figures read right, counting pages not schedule rows",
       async () => {
-        await openSettings(app, "Data");
+        await openSettings(app, "Your data");
         await expect(card("Pages")).toContainText("3");
         await expect(card("Words")).toContainText("3");
         await expect(card("Completed")).toContainText("1");
@@ -391,5 +407,89 @@ appTest(
       await expect(chip("Focus", "not used")).toBeVisible();
       await expect(chip("Calendar sync", "not used")).toBeVisible();
     });
+  }
+);
+
+appTest(
+  "the Focus panel's week bars show when the work was done, the newest reading This week",
+  { tag: ["@SET-12"] },
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "SET-12 writes past sessions the timer can't");
+    await quickAdd(app, "deep work");
+    const [page] = await bridgeCall<{ id: string }[]>(app, "list_pages");
+    const session = async (daysAgo: number, minutes: number) => {
+      const startedAt = await stamp(app, -daysAgo, "00:01");
+      await bridgeCall(app, "create_focus_session", {
+        durationS: minutes * 60,
+        endedAt: startedAt,
+        pageId: page?.id,
+        startedAt,
+      });
+    };
+    await session(0, 25);
+    await session(21, 50);
+
+    await openSettings(app, "Your data");
+    const bars = settingsOf(app).locator('[title$="m"]');
+    await expect(bars).toHaveCount(12);
+    const titles = await bars.evaluateAll((els) => els.map((el) => el.getAttribute("title")));
+    const heights = await bars.evaluateAll((els) => els.map((el) => el.clientHeight));
+
+    expect(titles[11]).toBe("This week: 25m");
+    expect(titles[8]).toMatch(/: 50m$/);
+    expect(titles.filter((t) => !t?.endsWith(": 0m"))).toHaveLength(2);
+    expect(heights[8]).toBe(2 * (heights[11] ?? 0));
+  }
+);
+
+function overflows(target: Locator) {
+  return target.evaluate(
+    (el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight
+  );
+}
+
+appTest(
+  "at 200% interface text the date picker and the Undo notice grow with their text",
+  { tag: ["@SET-14"] },
+  async ({ app }) => {
+    await app.setViewportSize({ height: 1200, width: 2600 });
+    await app.evaluate(() => localStorage.setItem("pikos:interfaceTextScale", "2"));
+    await app.reload();
+    await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
+    await quickAdd(app, "Call the plumber today");
+    await openEditorForPage(app, "Call the plumber");
+
+    await appTest.step("SET-14 the date picker's days hold their numbers", async () => {
+      await app.getByRole("button", { name: /^Scheduled: / }).click();
+      const picker = app.getByRole("dialog", { name: "Schedule picker" });
+      await expect(picker).toBeVisible();
+      const days = picker.getByRole("button", { name: /^\w+ \d+, \d{4}$/ });
+      const lastDay = await days.last().boundingBox();
+      const typedDate = await picker.getByLabel("Type a date").boundingBox();
+
+      expect(await overflows(days.first().locator("span").first())).toBe(false);
+      expect((lastDay?.y ?? Infinity) + (lastDay?.height ?? 0)).toBeLessThanOrEqual(
+        typedDate?.y ?? 0
+      );
+      await app.keyboard.press("Escape");
+    });
+
+    await appTest.step(
+      "SET-14 the Undo notice wraps its message rather than cutting it",
+      async () => {
+        const title =
+          "Ask the landlord about the radiator in the back bedroom before winter sets in";
+        await quickAdd(app, title);
+        await app
+          .locator("[data-page-list-item]")
+          .filter({ hasText: title })
+          .click({ button: "right" });
+        await app.getByRole("menuitem", { name: "Delete" }).click();
+        const notice = app.getByRole("alert", { name: /Ask the landlord/ });
+        await expect(notice).toBeVisible();
+
+        expect(await overflows(notice.getByText(/Ask the landlord/))).toBe(false);
+      }
+    );
   }
 );

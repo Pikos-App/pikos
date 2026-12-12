@@ -21,7 +21,7 @@ export function OverflowPill({ onOpen, pagesById, pill }: OverflowPillProps) {
         <button
           aria-label={`${pill.pageIds.length} more events`}
           className={cn(
-            "absolute z-30 flex cursor-pointer items-center justify-center overflow-hidden select-none",
+            "absolute z-30 flex items-center justify-center overflow-hidden select-none",
             "type-ui-sm border border-dashed border-border/60 bg-background px-1.5 pb-px leading-none whitespace-nowrap text-subtle",
             "transition-colors hover:border-border/80 hover:bg-accent hover:text-foreground",
             "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -66,7 +66,7 @@ export function OverflowPill({ onOpen, pagesById, pill }: OverflowPillProps) {
                 }}
                 onMouseDown={(e) => e.stopPropagation()}
               >
-                <span className="type-body-sm min-w-0 truncate font-medium text-foreground">
+                <span className="type-body-sm min-w-0 truncate font-medium! text-foreground">
                   {p.title || "Untitled"}
                 </span>
                 <span className="type-ui-sm shrink-0 text-subtle">{time}</span>

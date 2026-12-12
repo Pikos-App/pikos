@@ -164,6 +164,47 @@ appTest(
 );
 
 appTest(
+  "a search result's right-click menu moves the page to a day or a folder",
+  { tag: ["@SRCH-08"] },
+  async ({ app }) => {
+    await createFolder(app, "Kilns");
+    await app.getByRole("button", { name: /^Inbox/ }).click();
+    await quickAdd(app, "glaze order");
+
+    await appTest.step("SRCH-08 Tomorrow moves the page to tomorrow", async () => {
+      await search(app, "glaze");
+      await result(app, "glaze order").click({ button: "right" });
+      await app.getByRole("menuitem", { name: "Tomorrow" }).click();
+      await expect(paletteOf(app)).not.toBeVisible();
+      await app.getByRole("button", { name: /^Upcoming/ }).click();
+      await expect(app.getByRole("link", { name: /^glaze order,/ })).toBeVisible();
+    });
+
+    await appTest.step("SRCH-08 When… moves the page to the day picked", async () => {
+      await search(app, "glaze");
+      await result(app, "glaze order").click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "When…" }).click();
+      await app
+        .getByRole("dialog", { name: "Schedule picker" })
+        .getByRole("button", { name: "Today" })
+        .click();
+      await expect(paletteOf(app)).not.toBeVisible();
+      await app.getByRole("button", { name: /^Today/ }).click();
+      await expect(app.getByRole("link", { name: /^glaze order,/ })).toBeVisible();
+    });
+
+    await appTest.step("SRCH-08 Move to folder files the page there", async () => {
+      await search(app, "glaze");
+      await result(app, "glaze order").click({ button: "right" });
+      await app.getByRole("menuitem", { name: "Move to folder" }).click();
+      await app.getByRole("menuitem", { name: "Kilns" }).click();
+      await app.getByRole("button", { name: /^Kilns/ }).click();
+      await expect(app.getByRole("link", { name: /^glaze order,/ })).toBeVisible();
+    });
+  }
+);
+
+appTest(
   "every command the palette lists does what its label says",
   { tag: ["@SRCH-05"] },
   async ({ app }) => {
@@ -229,7 +270,7 @@ appTest(
       "Clear the selection, leave the editor, or go to the calendar": async () => {
         await run("Clear the selection, leave the editor, or go to the calendar");
         await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
-        await run("Toggle calendar / editor");
+        await run("Hide calendar");
         await expect(editor).toBeVisible();
       },
       "Close page": async () => {
@@ -237,10 +278,16 @@ appTest(
         await expect(title).toHaveCount(0);
         await openAlpha();
       },
+      "Complete or reopen": async () => {
+        await run("Complete or reopen");
+        await expect(app.getByRole("button", { exact: true, name: "Reopen" })).toBeVisible();
+        await run("Complete or reopen");
+        await expect(app.getByRole("button", { exact: true, name: "Complete" })).toBeVisible();
+      },
       "Decrease text size": async () => {
         await run("Increase text size");
         await run("Decrease text size");
-        await expect.poll(fontSize).toBe("14px");
+        await expect.poll(fontSize).toBe("15px");
       },
       "Delete page": async () => {
         await run("Delete page");
@@ -264,6 +311,12 @@ appTest(
         await expect(title).not.toHaveText(before ?? "");
         await run("Back to the previous page");
       },
+      "Hide sidebar": async () => {
+        await run("Hide sidebar");
+        await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+        await run("Show sidebar");
+        await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+      },
       "Increase text size": async () => {
         await run("Increase text size");
         await expect.poll(fontSize).toBe("16px");
@@ -271,8 +324,14 @@ appTest(
       },
       "Keyboard shortcuts": async () => {
         await run("Keyboard shortcuts");
-        await expect(app.getByRole("heading", { name: "Keyboard Shortcuts" })).toBeVisible();
+        await expect(app.getByRole("heading", { name: "Keyboard shortcuts" })).toBeVisible();
         await app.keyboard.press("Escape");
+      },
+      "Move page down": async () => {
+        await run("Move page down");
+        await expect(rows.first()).not.toContainText("alpha page");
+        await run("Move page up");
+        await expect(rows.first()).toContainText("alpha page");
       },
       "New page": async () => {
         await run("New page");
@@ -287,7 +346,7 @@ appTest(
       "Reset text size": async () => {
         await run("Increase text size");
         await run("Reset text size");
-        await expect.poll(fontSize).toBe("14px");
+        await expect.poll(fontSize).toBe("15px");
       },
       "Select all open pages in folder": async () => {
         await run("Select all open pages in folder");
@@ -318,27 +377,15 @@ appTest(
         const { after, before } = await calendarHoursAfter("Shorter calendar hours");
         expect(after).toBeLessThan(before);
       },
+      "Show calendar": async () => {
+        await run("Show calendar");
+        await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
+        await run("Hide calendar");
+        await expect(editor).toBeVisible();
+      },
       "Taller calendar hours": async () => {
         const { after, before } = await calendarHoursAfter("Taller calendar hours");
         expect(after).toBeGreaterThan(before);
-      },
-      "Toggle calendar / editor": async () => {
-        await run("Toggle calendar / editor");
-        await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
-        await run("Toggle calendar / editor");
-        await expect(editor).toBeVisible();
-      },
-      "Toggle completion": async () => {
-        await run("Toggle completion");
-        await expect(app.getByRole("button", { name: "Mark not done" })).toBeVisible();
-        await run("Toggle completion");
-        await expect(app.getByRole("button", { name: "Mark done" })).toBeVisible();
-      },
-      "Toggle sidebar": async () => {
-        await run("Toggle sidebar");
-        await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
-        await run("Toggle sidebar");
-        await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
       },
       // Runs after "Delete page", which leaves it something to undo; listed only then (SRCH-07).
       "Undo delete": async () => {

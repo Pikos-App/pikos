@@ -1,0 +1,22 @@
+[
+  {
+    "pattern": "\\[DEP0169\\] DeprecationWarning: `url\\.parse\\(\\)`",
+    "why": "pnpm/action-setup's self-installer prints it before any of the repo's code runs."
+  },
+  {
+    "pattern": "^\\s*Warning:\\s+(unmaintained|unsound|yanked)",
+    "why": "cargo audit lists each advisory .cargo/audit.toml accepts, with the reason there, on every run."
+  },
+  {
+    "pattern": "^warning: \\d+ allowed warnings? found",
+    "why": "cargo audit's count of those accepted advisories."
+  },
+  {
+    "pattern": "\\[DEP0005\\] DeprecationWarning: Buffer\\(\\) is deprecated",
+    "why": "actions/download-artifact prints it while fetching an artifact, in the E2E shards and the report job; v8.0.2, its newest release, still does."
+  },
+  {
+    "pattern": "xcodebuild: WARNING: Using the first of multiple matching destinations",
+    "why": "The runner image has several simulators matching the iPhone named in _ios.yml, and any of them runs the tests the same."
+  }
+]

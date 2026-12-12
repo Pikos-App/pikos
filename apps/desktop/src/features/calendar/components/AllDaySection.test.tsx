@@ -60,13 +60,13 @@ describe("AllDaySection", () => {
       Array.from({ length: 60 }, (_, i) => allDayPage(i)),
       60
     );
-    expect(screen.getByRole("button", { name: "Event 0" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Event 59" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Event 0, all day/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Event 59, all day/ })).toBeNull();
 
     const strip = screen.getByRole("group", { name: "All-day events" });
     fireEvent.scroll(strip, { target: { scrollTop: 58 * DEFAULT_METRICS.allDayRowHeight } });
 
-    expect(screen.getByRole("button", { name: "Event 59" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Event 0" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Event 59, all day/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Event 0, all day/ })).toBeNull();
   });
 });

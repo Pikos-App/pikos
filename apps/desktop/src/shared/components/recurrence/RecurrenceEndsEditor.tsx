@@ -86,7 +86,7 @@ export function RecurrenceEndsEditor({
         <Popover onOpenChange={setUntilCalendarOpen} open={untilCalendarOpen}>
           <PopoverTrigger asChild>
             <button
-              className="inline-flex items-center gap-1.5 rounded border border-border/60 px-2 py-1 text-xs text-foreground transition-colors hover:border-primary/60 focus:outline-none"
+              className="inline-flex items-center gap-1.5 rounded border border-border/60 px-2 py-1 text-xs text-foreground transition-colors hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               type="button"
             >
               <CalendarDays aria-hidden="true" size={11} />
@@ -124,7 +124,7 @@ export function RecurrenceEndsEditor({
         <div className="flex items-center gap-1.5 text-xs text-foreground/80">
           <span>after</span>
           <input
-            aria-label="Occurrence count"
+            aria-label="Number of times"
             className="w-12 rounded border border-border/60 bg-transparent py-0.5 text-center text-xs text-foreground transition-colors outline-none placeholder:text-subtle focus:border-primary/60"
             inputMode="numeric"
             onBlur={onCountCommit}

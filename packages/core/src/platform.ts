@@ -63,10 +63,10 @@ export interface PlatformAdapter {
   /** No-op where there are none. */
   openNotificationSettings(): Promise<void>;
   applyNotificationSettings(settings: PlatformNotificationSettings): Promise<void>;
-  /** Tell the host the app can be navigated now. It holds a notification clicked while the app
-   *  was closed until this call, so calling it late delays the page and calling it twice does
-   *  nothing. */
-  replayPendingNotificationClicks(): Promise<void>;
+  /** Tell the host the app can be navigated now. It holds a link that launched the app, and a
+   *  notification clicked while the app was closed, until this call, so calling it late delays
+   *  the page and calling it twice does nothing. */
+  replayHeldOpens(): Promise<void>;
 
   /** `null` when the user cancels. */
   pickDirectory(title: string): Promise<string | null>;
@@ -87,4 +87,26 @@ export interface PlatformAdapter {
 
   setWindowDecorations(enabled: boolean): Promise<void>;
   windowAction(action: PlatformWindowAction): Promise<void>;
+  /** Dims or restores the menu bar's items that act on the open page. No-op where there is no
+   *  menu bar. */
+  setPageMenuEnabled(enabled: boolean): Promise<void>;
+  /** Dims or restores the menu bar's items that act on the open or selected pages in the list.
+   *  No-op where there is no menu bar. */
+  setPageListMenuEnabled(enabled: boolean): Promise<void>;
+  /** Names the menu bar's sidebar and calendar items for what they will do now. No-op where there
+   *  is no menu bar. */
+  setViewMenuTitles(panes: ViewMenuPanes): Promise<void>;
+  /** Lights or dims the menu bar's focus timer item and names it for what it will do now. No-op
+   *  where there is no menu bar. */
+  setFocusMenuItem(item: FocusMenuItem): Promise<void>;
+}
+
+export interface ViewMenuPanes {
+  sidebarShown: boolean;
+  calendarShown: boolean;
+}
+
+export interface FocusMenuItem {
+  enabled: boolean;
+  running: boolean;
 }

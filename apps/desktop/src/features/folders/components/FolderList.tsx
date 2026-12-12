@@ -1,19 +1,21 @@
 import { useDndMonitor, useDroppable } from "@dnd-kit/core";
 import { SortableContext } from "@dnd-kit/sortable";
+import { shouldHideSidebar } from "@pikos/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowUpDown,
-  CalendarDays,
   CalendarRange,
+  Check,
   ChevronRight,
   FolderPlus,
   Hash,
   Inbox,
   Plus,
+  Sun,
   Text,
   Trash2,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type React from "react";
 
 import {
@@ -26,12 +28,15 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { IconToolbar } from "@/shared/components/IconToolbar";
 import { InsertionLine } from "@/shared/components/InsertionLine";
+import { SIDEBAR_ROW_HEIGHT } from "@/shared/components/sidebarRow";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useInsertionLine } from "@/shared/hooks/useInsertionLine";
+import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
+import { registerScreenMenu } from "@/shared/menu/screenMenu";
 
 import { useCalendarAccountGroups } from "../hooks/useCalendarAccountGroups";
 import { useFolderList } from "../hooks/useFolderList";
@@ -40,12 +45,15 @@ import { ExternalCalendarItem } from "./ExternalCalendarItem";
 import { FolderItem } from "./FolderItem";
 import { SmartViewEntry } from "./SmartViewEntry";
 
+const SIDEBAR_SECTION_LABEL = "text-xs font-semibold text-subtle";
+
 export function FolderList() {
   const scrollElementRef = useRef<HTMLDivElement | null>(null);
   const {
     activeViewId,
     externalFolders,
     folders,
+    folderStep,
     handleColorChange,
     handleCreateFolder,
     handleDeleteRequest,
@@ -61,9 +69,20 @@ export function FolderList() {
     upcomingCount,
   } = useFolderList();
   const calendarGroups = useCalendarAccountGroups(externalFolders);
-  const { openSortMenu, setOpenSortMenu } = useUI();
+  const { openSortMenu, setOpenSortMenu, setSidebarCollapsed } = useUI();
+  const sidebarHidden = shouldHideSidebar(useLayoutMode());
+
+  // A narrow window draws no sidebar to name the folder in, so the menu's New Folder waits for one.
+  const newFolderRef = useRef(() => {});
+  newFolderRef.current = () => {
+    if (sidebarHidden) return;
+
+    setSidebarCollapsed(false);
+    void handleCreateFolder();
+  };
+  useEffect(() => registerScreenMenu("new_folder", () => newFolderRef.current()), []);
   const { density } = useInterfaceSettings();
-  const folderRowHeight = density === "compact" ? 28 : density === "spacious" ? 38 : 32;
+  const folderRowHeight = SIDEBAR_ROW_HEIGHT[density];
   const [calendarsCollapsed, setCalendarsCollapsed] = useLocalStorage(
     STORAGE_KEYS.calendarsCollapsed,
     false
@@ -119,7 +138,7 @@ export function FolderList() {
         <SmartViewEntry
           badge={todayCount}
           dragRef={todayDropRef}
-          icon={<CalendarDays size={16} />}
+          icon={<Sun className="text-icon-today" size={16} />}
           id="nav-today"
           isActive={activeViewId === "today"}
           isDragOver={isPageOverToday}
@@ -131,7 +150,7 @@ export function FolderList() {
             "upcoming" is a range of days, not a date a dropped page could take. */}
         <SmartViewEntry
           badge={upcomingCount}
-          icon={<CalendarRange size={16} />}
+          icon={<CalendarRange className="text-icon-upcoming" size={16} />}
           id="nav-upcoming"
           isActive={activeViewId === "upcoming"}
           label="Upcoming"
@@ -140,7 +159,7 @@ export function FolderList() {
         <SmartViewEntry
           badge={inboxCount}
           dragRef={inboxDropRef}
-          icon={<Inbox size={16} />}
+          icon={<Inbox className="text-icon-inbox" size={16} />}
           id="nav-inbox"
           isActive={activeViewId === "inbox"}
           isDragOver={isPageOverInbox}
@@ -148,8 +167,8 @@ export function FolderList() {
           onSelect={() => setActiveViewId("inbox")}
         />
 
-        <div className="mt-4 mb-1 flex items-center justify-between pr-1 pl-2">
-          <span className="type-ui-sm tracking-wide text-subtle uppercase">Folders</span>
+        <div className="mt-4 mb-1 flex items-center justify-between pr-1 pl-[calc(8px*var(--ui-text-scale,1))]">
+          <span className={SIDEBAR_SECTION_LABEL}>Folders</span>
           <IconToolbar
             aria-label="Folder actions"
             className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
@@ -163,7 +182,7 @@ export function FolderList() {
                   <DropdownMenuTrigger asChild>
                     <button
                       aria-label="Sort folders"
-                      className="rounded p-1 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover hover:text-text-secondary"
+                      className="rounded p-1 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover-fill hover:text-text-secondary"
                       tabIndex={-1}
                     >
                       <ArrowUpDown size={13} />
@@ -182,14 +201,21 @@ export function FolderList() {
                   >
                     {opt.icon}
                     {opt.label}
-                    {sortOrder === opt.value && <span className="ml-auto text-action">✓</span>}
+                    {sortOrder === opt.value && (
+                      <Check
+                        aria-hidden
+                        className="ml-auto shrink-0 text-foreground"
+                        size={12}
+                        strokeWidth={2.5}
+                      />
+                    )}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
             <TooltipIconButton
               icon={<Plus size={15} />}
-              label="New Folder"
+              label="New folder"
               onClick={() => void handleCreateFolder()}
               side="right"
               tabIndex={-1}
@@ -235,6 +261,8 @@ export function FolderList() {
                       isRenaming={renamingId === folder.id}
                       onColorChange={(color) => handleColorChange(folder.id, color)}
                       onDelete={() => handleDeleteRequest(folder)}
+                      onMoveDown={folderStep(folder.id, 1) ?? undefined}
+                      onMoveUp={folderStep(folder.id, -1) ?? undefined}
                       onRenameCancel={() => setRenamingId(null)}
                       onRenameCommit={(name) => handleRenameCommit(folder.id, name)}
                       onRenameStart={() => setRenamingId(folder.id)}
@@ -251,7 +279,7 @@ export function FolderList() {
 
         {folders.length === 0 && (
           <button
-            className="type-body-sm mx-2 mt-1 flex w-[calc(100%-16px)] items-center gap-2 rounded-md px-2 py-2 text-left text-subtle hover:bg-surface-hover hover:text-foreground"
+            className="type-body-sm mx-2 mt-1 flex w-[calc(100%-16px)] items-center gap-2 rounded-md px-2 py-2 text-left text-subtle hover:bg-surface-hover-fill hover:text-foreground"
             onClick={() => void handleCreateFolder()}
           >
             <FolderPlus size={14} strokeWidth={1.5} />
@@ -273,7 +301,7 @@ export function FolderList() {
                 )}
                 size={11}
               />
-              <span className="type-ui-sm tracking-wide text-subtle uppercase">Calendars</span>
+              <span className={SIDEBAR_SECTION_LABEL}>Calendars</span>
             </button>
             {!calendarsCollapsed &&
               calendarGroups.map((group) => {
@@ -311,9 +339,9 @@ export function FolderList() {
         )}
       </div>
 
-      {/* Under everything, behind the same hairline the sidebar puts above Settings. It reads as a smart
-          view but isn't somewhere pages live or can be dropped, so it stays out of the scrolling list. */}
-      <div className="shrink-0 border-t border-border-subtle px-1 py-2">
+      {/* At the foot, beside Settings. It reads as a smart view but isn't somewhere pages live or can
+          be dropped, so it stays out of the scrolling list. */}
+      <div className="shrink-0 px-1 pt-2">
         <SmartViewEntry
           icon={<Trash2 size={16} />}
           id="nav-trash"

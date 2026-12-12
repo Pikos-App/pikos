@@ -11,6 +11,7 @@ import {
   Link,
   List,
   ListOrdered,
+  ListTodo,
   Strikethrough,
   Underline,
 } from "lucide-react";
@@ -21,6 +22,10 @@ import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 interface FormatToolbarProps {
   editor: Editor;
   onAddLink?: () => void;
+  /** The body's scroll container. The toolbar mounts on its parent, outside the
+   *  scroll clip, so it can sit above the body's first line over the page header
+   *  instead of flipping below the selection and covering the next lines. */
+  scroller: HTMLElement;
 }
 
 interface ToolbarButton {
@@ -35,7 +40,7 @@ interface ButtonGroup {
   buttons: ToolbarButton[];
 }
 
-export function FormatToolbar({ editor, onAddLink }: FormatToolbarProps) {
+export function FormatToolbar({ editor, onAddLink, scroller }: FormatToolbarProps) {
   const {
     isBold,
     isBullet,
@@ -47,6 +52,7 @@ export function FormatToolbar({ editor, onAddLink }: FormatToolbarProps) {
     isLink,
     isOrdered,
     isStrike,
+    isTask,
     isUnderline,
   } = useEditorState({
     editor,
@@ -61,6 +67,7 @@ export function FormatToolbar({ editor, onAddLink }: FormatToolbarProps) {
       isLink: ctx.editor.isActive("link"),
       isOrdered: ctx.editor.isActive("orderedList"),
       isStrike: ctx.editor.isActive("strike"),
+      isTask: ctx.editor.isActive("taskList"),
       isUnderline: ctx.editor.isActive("underline"),
     }),
   });
@@ -143,7 +150,13 @@ export function FormatToolbar({ editor, onAddLink }: FormatToolbarProps) {
           command: () => editor.chain().focus().toggleOrderedList().run(),
           icon: <ListOrdered size={14} strokeWidth={2.5} />,
           isActive: isOrdered,
-          title: "Ordered list",
+          title: "Numbered list",
+        },
+        {
+          command: () => editor.chain().focus().toggleTaskList().run(),
+          icon: <ListTodo size={14} strokeWidth={2.5} />,
+          isActive: isTask,
+          title: "Task list",
         },
       ],
     },
@@ -172,8 +185,10 @@ export function FormatToolbar({ editor, onAddLink }: FormatToolbarProps) {
 
   return (
     <BubbleMenu
+      appendTo={scroller.parentElement ?? scroller}
+      className="z-50"
       editor={editor}
-      options={{ placement: "top" }}
+      options={{ hide: { boundary: scroller }, placement: "top", scrollTarget: scroller }}
       shouldShow={({ editor: ed, state }) =>
         ed.isFocused && !state.selection.empty && !ed.isActive("image") && !ed.isActive("table")
       }

@@ -1,10 +1,4 @@
-import {
-  test as appTest,
-  expect,
-  openCalendarMode,
-  quickAdd,
-  WRITE_QUEUE_DEBOUNCE_MS,
-} from "./fixtures";
+import { test as appTest, expect, flushWrites, openCalendarMode, quickAdd } from "./fixtures";
 
 appTest(
   "tags added and removed in the tag picker update the chip and persist",
@@ -17,7 +11,7 @@ appTest(
     await quickAdd(app, "Field research");
     const row = app.locator("[data-page-list-item]").filter({ hasText: "Field research" });
     await row.click();
-    const search = app.getByPlaceholder("Search or create…");
+    const search = app.getByPlaceholder("Add a tag");
 
     await appTest.step("TASK-03 adding two tags shows both on the chip", async () => {
       await app.getByRole("button", { name: "Tags: none" }).click();
@@ -39,7 +33,7 @@ appTest(
     });
 
     await appTest.step("TASK-03 the tags persist across a relaunch", async () => {
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await row.click();
@@ -61,29 +55,29 @@ appTest(
     const completed = app.getByRole("button", { exact: true, name: "Completed" });
     await row.click();
 
-    await appTest.step("TASK-01 Mark done completes the page", async () => {
-      await app.getByRole("button", { name: "Mark done" }).click();
-      await expect(app.getByRole("button", { name: "Mark not done" })).toBeVisible();
+    await appTest.step("TASK-01 Complete finishes the page", async () => {
+      await app.getByRole("button", { exact: true, name: "Complete" }).click();
+      await expect(app.getByRole("button", { exact: true, name: "Reopen" })).toBeVisible();
       await expect(row).toHaveCount(0);
     });
 
     await appTest.step("TASK-01 the status persists across a relaunch", async () => {
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await expect(row).toHaveCount(0);
       await completed.click();
-      await expect(row.getByRole("checkbox", { name: "Mark not done" })).toBeVisible();
+      await expect(row.getByRole("checkbox", { name: /^Reopen / })).toBeVisible();
     });
 
-    await appTest.step("TASK-01 Mark not done reopens it, and that persists too", async () => {
+    await appTest.step("TASK-01 Reopen reopens it, and that persists too", async () => {
       await row.click();
-      await app.getByRole("button", { name: "Mark not done" }).click();
-      await expect(app.getByRole("button", { name: "Mark done" })).toBeVisible();
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await app.getByRole("button", { exact: true, name: "Reopen" }).click();
+      await expect(app.getByRole("button", { exact: true, name: "Complete" })).toBeVisible();
+      await flushWrites(app);
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
-      await expect(row.getByRole("checkbox", { name: "Mark done" })).toBeVisible();
+      await expect(row.getByRole("checkbox", { name: /^Complete / })).toBeVisible();
     });
   }
 );
@@ -94,18 +88,23 @@ appTest(
   async ({ app }) => {
     await quickAdd(app, "Quarterly plan today at 3pm");
     const row = app.locator("[data-page-list-item]").filter({ hasText: "Quarterly plan" });
-    const checkbox = row.getByRole("checkbox", { name: "Mark done" });
+    const checkbox = row.getByRole("checkbox", { name: /^Complete / });
     const border = () => checkbox.evaluate((el) => getComputedStyle(el).borderColor);
     await row.click();
     const plain = await border();
     const borders: Record<string, string> = {};
+    const labels: Record<string, string> = {};
 
     for (const level of ["Urgent", "High", "Medium", "Low"] as const) {
       await appTest.step(`TASK-02 ${level} shows in the header, list and calendar`, async () => {
         await app.getByRole("button", { name: /^Priority: / }).click();
         await app.getByRole("menuitem", { name: new RegExp(level) }).click();
-        await expect(app.getByRole("button", { name: `Priority: ${level}` })).toBeVisible();
+        const chip = app.getByRole("button", { name: `Priority: ${level}` });
+        await expect(chip).toBeVisible();
         borders[level] = await border();
+        labels[level] = await chip
+          .getByText(level, { exact: true })
+          .evaluate((el) => getComputedStyle(el).color);
 
         await openCalendarMode(app);
         await app
@@ -126,6 +125,11 @@ appTest(
       expect(borders["Urgent"]).not.toBe(borders["High"]);
       expect(borders["Medium"]).toBe(plain);
       expect(borders["Low"]).toBe(plain);
+    });
+
+    await appTest.step("TASK-02 the header names Urgent in its own colour", () => {
+      expect(labels["Urgent"]).toBe(borders["Urgent"]);
+      expect(labels["Urgent"]).not.toBe(labels["Medium"]);
     });
   }
 );

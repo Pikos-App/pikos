@@ -283,6 +283,22 @@ export const Keyboard = {
     store.set(binding.id, { ...binding, parsed, scope });
   },
 
+  /** Runs the active command of this label as its key would, for a menu bar item that stands for
+   *  it, so the item can't drift from the key. Stands down under a dialog as the key does. */
+  runCommand(label: string): void {
+    const isDialogOpen = isBlockingDialogOpen();
+    const binding = Keyboard.listActiveBindings().find(
+      (b) => b.label === label && !(isDialogOpen && !b.allowInInputs) && (b.when?.() ?? true)
+    );
+    if (!binding) return;
+
+    try {
+      binding.handler(new KeyboardEvent("keydown"));
+    } catch (err) {
+      log.error(`Handler failed for ${binding.id}`, err);
+    }
+  },
+
   setActiveScopes(scopes: string[]): void {
     activeScopes = scopes.length ? [...scopes] : ["global"];
   },

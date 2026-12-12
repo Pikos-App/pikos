@@ -121,7 +121,7 @@ async fn skip(pool: &SqlitePool, id: &str, date: &str) {
 }
 
 async fn dates(pool: &SqlitePool, sql: &str, page: &str) -> Vec<String> {
-    sqlx::query_scalar(sql)
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(page)
         .fetch_all(pool)
         .await
@@ -147,7 +147,30 @@ async fn skipped_dates(pool: &SqlitePool, page: &str) -> Vec<String> {
 }
 
 async fn count(pool: &SqlitePool, sql: &str) -> i64 {
-    sqlx::query_scalar(sql).fetch_one(pool).await.unwrap()
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// What a device plans to fire over the day from 07:00 UTC on 2030-01-10, at its own default lead.
+async fn planned(pool: &SqlitePool, default_minutes: i64) -> Vec<(String, String)> {
+    let now = chrono::NaiveDateTime::parse_from_str("2030-01-10T07:00:00", "%Y-%m-%dT%H:%M:%S")
+        .unwrap()
+        .and_utc();
+
+    upcoming_reminders(
+        pool,
+        now,
+        chrono_tz::UTC,
+        chrono::Duration::days(1),
+        default_minutes,
+    )
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|r| (r.page_id, r.fire_at))
+    .collect()
 }
 
 // qa: CLOUD-03
@@ -451,6 +474,25 @@ async fn reminders_set_changed_and_removed_reach_the_other_device() {
     assert_eq!(leads(&phone, &id).await, vec![15]);
 }
 
+// qa: CLOUD-21
+#[tokio::test]
+async fn a_page_with_no_lead_of_its_own_fires_at_each_devices_own_default() {
+    let (mac, phone) = (device().await, device().await);
+    let id = created(&mac, new_page("Standup")).await;
+    schedule(&mac, &id, "2030-01-10T09:00:00", None).await;
+    converge(&mac, &phone).await;
+
+    assert_eq!(
+        planned(&mac, 10).await,
+        vec![(id.clone(), "2030-01-10T08:50:00".to_owned())]
+    );
+    assert_eq!(
+        planned(&phone, 30).await,
+        vec![(id.clone(), "2030-01-10T08:30:00".to_owned())]
+    );
+    assert!(leads(&phone, &id).await.is_empty());
+}
+
 // qa: CLOUD-24
 #[tokio::test]
 async fn a_floating_time_reads_the_same_on_the_other_device() {
@@ -574,6 +616,20 @@ async fn an_all_day_pages_reminder_and_its_day_before_lead_reach_the_other_devic
     converge(&mac, &phone).await;
 
     assert_eq!(leads(&phone, &id).await, vec![0, 24 * 60]);
+}
+
+// qa: CLOUD-34
+#[tokio::test]
+async fn an_all_day_page_for_today_is_counted_in_the_other_devices_daily_summary() {
+    let (mac, phone) = (device().await, device().await);
+    let id = created(&mac, new_page("Passport renewal")).await;
+    schedule(&mac, &id, "2030-01-10", None).await;
+    converge(&mac, &phone).await;
+
+    assert_eq!(
+        today_scheduled_count(&phone, "2030-01-10").await.unwrap(),
+        1
+    );
 }
 
 // qa: CLOUD-35, CLOUD-75
@@ -932,6 +988,227 @@ async fn a_done_copy_moved_and_deleted_follows_on_the_other_device() {
     assert_converged(&mac, &phone).await;
 }
 
+// qa: CLOUD-132
+#[tokio::test]
+async fn an_occurrences_reminder_is_planned_for_the_same_time_on_both_devices() {
+    let (mac, phone) = (device().await, device().await);
+    let (id, _) = repeating(&mac, "Pills", "2030-01-08", "FREQ=DAILY").await;
+    create_page_reminder(&mac, &id, 15).await.unwrap();
+    converge(&mac, &phone).await;
+
+    let expected = vec![(id, "2030-01-10T08:45:00".to_owned())];
+    assert_eq!(planned(&mac, 10).await, expected);
+    assert_eq!(planned(&phone, 30).await, expected);
+}
+
+/// A calendar's daily series that detaches from it, after the provider pinned `pins` (an
+/// occurrence date and the time it was moved to) while it was still a mirror.
+async fn detached_series(
+    pool: &SqlitePool,
+    title: &str,
+    first: &str,
+    pins: &[(&str, &str)],
+) -> (String, String) {
+    let (id, rule) = repeating(pool, title, first, "FREQ=DAILY").await;
+    insert_test_page_sync(pool, &id, "active").await.unwrap();
+    for (date, start) in pins {
+        sqlx::query(
+            "INSERT INTO page_schedules
+             (id, page_id, scheduled_start, scheduled_end, timezone, rule_id, original_date, status, created_at)
+             VALUES (?, ?, ?, NULL, 'UTC', ?, ?, 'not_started', ?)",
+        )
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(&id)
+        .bind(start)
+        .bind(&rule)
+        .bind(format!("{date}T09:00:00"))
+        .bind(now_iso())
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+    link_state(pool, &id, "detached").await;
+    (id, rule)
+}
+
+/// Where the occurrence of `date` is pinned, one start per override row.
+async fn pinned_at(pool: &SqlitePool, page: &str, date: &str) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT scheduled_start FROM page_schedules
+         WHERE page_id = ? AND rule_id IS NOT NULL AND substr(original_date, 1, 10) = ?",
+    )
+    .bind(page)
+    .bind(date)
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+async fn complete_occurrence(pool: &SqlitePool, id: &str, date: &str, start: &str) -> String {
+    complete_recurring_page_impl(
+        pool,
+        CompleteRecurringInput {
+            page_id: id.to_owned(),
+            occurrence_date: Some(date.to_owned()),
+            scheduled_start: Some(start.to_owned()),
+            scheduled_end: None,
+            expected_occurrence_date: None,
+        },
+    )
+    .await
+    .unwrap()
+    .clone
+    .id
+}
+
+async fn move_occurrence(pool: &SqlitePool, rule: &str, date: &str, start: &str) {
+    reschedule_virtual_occurrence_impl(
+        pool,
+        RescheduleVirtualInput {
+            rule_id: rule.to_owned(),
+            original_date: date.to_owned(),
+            scheduled_start: start.to_owned(),
+            scheduled_end: None,
+            timezone: "UTC".into(),
+        },
+    )
+    .await
+    .unwrap();
+}
+
+// qa: CLOUD-57
+#[tokio::test]
+async fn an_occurrence_completed_in_a_detached_series_is_done_on_the_other_device() {
+    let (mac, phone) = (device().await, device().await);
+    let (id, _) = detached_series(&mac, "Standup", "2030-01-07", &[]).await;
+    converge(&mac, &phone).await;
+
+    let clone = complete_occurrence(&mac, &id, "2030-01-09", "2030-01-09T09:00:00").await;
+    converge(&mac, &phone).await;
+
+    assert_eq!(done_dates(&phone, &id).await, vec!["2030-01-09"]);
+    let done = page(&phone, &clone).await;
+    assert_eq!(
+        (done.status.as_str(), done.scheduled_start.as_deref()),
+        ("done", Some("2030-01-09T09:00:00"))
+    );
+    assert_converged(&mac, &phone).await;
+}
+
+// qa: CLOUD-58
+#[tokio::test]
+async fn ticking_a_detached_series_with_a_backlog_shows_the_same_ticks_on_the_other_device() {
+    let (mac, phone) = (device().await, device().await);
+    let (id, _) = detached_series(&mac, "Journal", &day(-3), &[]).await;
+    converge(&mac, &phone).await;
+
+    complete_head(&mac, &id).await;
+    complete_head(&mac, &id).await;
+    converge(&mac, &phone).await;
+
+    assert_eq!(done_dates(&phone, &id).await, vec![day(-3), day(-2)]);
+    assert_eq!(
+        page(&phone, &id).await.scheduled_start,
+        page(&mac, &id).await.scheduled_start
+    );
+    assert_converged(&mac, &phone).await;
+}
+
+// qa: CLOUD-59
+#[tokio::test]
+async fn a_detached_series_arrives_with_its_pinned_occurrence_where_it_was_pinned() {
+    let (mac, phone) = (device().await, device().await);
+    let pins = [("2030-01-09", "2030-01-09T15:00:00")];
+    let (id, _) = detached_series(&mac, "Review", "2030-01-07", &pins).await;
+    converge(&mac, &phone).await;
+
+    assert_eq!(
+        pinned_at(&phone, &id, "2030-01-09").await,
+        vec!["2030-01-09T15:00:00"]
+    );
+    assert_eq!(
+        page(&phone, &id).await.scheduled_start,
+        page(&mac, &id).await.scheduled_start
+    );
+    assert_converged(&mac, &phone).await;
+}
+
+// qa: CLOUD-60
+#[tokio::test]
+async fn a_moved_pinned_occurrence_is_at_its_new_time_on_the_other_device() {
+    let (mac, phone) = (device().await, device().await);
+    let pins = [("2030-01-09", "2030-01-09T15:00:00")];
+    let (id, rule) = detached_series(&mac, "Review", "2030-01-07", &pins).await;
+    converge(&mac, &phone).await;
+
+    move_occurrence(&mac, &rule, "2030-01-09", "2030-01-10T08:00:00").await;
+    converge(&mac, &phone).await;
+
+    assert_eq!(
+        pinned_at(&phone, &id, "2030-01-09").await,
+        vec!["2030-01-10T08:00:00"]
+    );
+    assert_converged(&mac, &phone).await;
+}
+
+// qa: CLOUD-61
+#[tokio::test]
+async fn a_deleted_pinned_occurrence_is_gone_on_the_other_device() {
+    let (mac, phone) = (device().await, device().await);
+    let pins = [("2030-01-09", "2030-01-09T15:00:00")];
+    let (id, _) = detached_series(&mac, "Review", "2030-01-07", &pins).await;
+    converge(&mac, &phone).await;
+
+    skip(&mac, &id, "2030-01-09").await;
+    converge(&mac, &phone).await;
+
+    assert_eq!(skipped_dates(&phone, &id).await, vec!["2030-01-09"]);
+    assert_converged(&mac, &phone).await;
+}
+
+// qa: CLOUD-62
+#[tokio::test]
+async fn a_completed_pinned_occurrence_is_done_on_the_other_device() {
+    let (mac, phone) = (device().await, device().await);
+    let pins = [("2030-01-09", "2030-01-09T15:00:00")];
+    let (id, _) = detached_series(&mac, "Review", "2030-01-07", &pins).await;
+    converge(&mac, &phone).await;
+
+    let clone = complete_occurrence(&mac, &id, "2030-01-09", "2030-01-09T15:00:00").await;
+    converge(&mac, &phone).await;
+
+    assert_eq!(done_dates(&phone, &id).await, vec!["2030-01-09"]);
+    let done = page(&phone, &clone).await;
+    assert_eq!(
+        (done.status.as_str(), done.scheduled_start.as_deref()),
+        ("done", Some("2030-01-09T15:00:00"))
+    );
+    assert_converged(&mac, &phone).await;
+}
+
+// qa: CLOUD-63
+#[tokio::test]
+async fn a_detached_series_relinked_after_a_move_leaves_the_other_device() {
+    let (mac, phone) = (device().await, device().await);
+    let (id, rule) = detached_series(&mac, "Planning", "2030-01-07", &[]).await;
+    move_occurrence(&mac, &rule, "2030-01-09", "2030-01-09T17:00:00").await;
+    converge(&mac, &phone).await;
+    let arrived = pinned_at(&phone, &id, "2030-01-09").await;
+
+    link_state(&mac, &id, "active").await;
+    converge(&mac, &phone).await;
+
+    assert_eq!(arrived, vec!["2030-01-09T17:00:00"]);
+    assert!(get_page(&phone, &id).await.unwrap().is_none());
+    let left_behind = count(
+        &phone,
+        &format!("SELECT COUNT(*) FROM page_schedules WHERE page_id = '{id}'"),
+    )
+    .await;
+    assert_eq!(left_behind, 0);
+    assert!(get_page(&mac, &id).await.unwrap().is_some());
+}
+
 async fn folder_name_and_color(pool: &SqlitePool, id: &str) -> (Option<String>, Option<String>) {
     sqlx::query_as("SELECT name, color FROM folders WHERE id = ?")
         .bind(id)
@@ -1239,6 +1516,81 @@ async fn notifications_fired_on_one_device_arent_in_the_other_devices_history() 
     );
 }
 
+// qa: CLOUD-133
+#[tokio::test]
+async fn an_arriving_page_is_handed_to_the_other_devices_system_search_and_a_trashed_one_taken_out()
+{
+    let (mac, phone) = (device().await, device().await);
+    let old = created(&mac, new_page("Old flat")).await;
+    converge(&mac, &phone).await;
+    let indexed = crate::changes::change_state(&phone).await.unwrap().seq;
+
+    let new = created(&mac, new_page("Dentist")).await;
+    soft_delete_page_impl(&mac, &old).await.unwrap();
+    converge(&mac, &phone).await;
+    let (written, trashed) = crate::reads::pages_changed_since(&phone, indexed)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        written.into_iter().map(|p| p.id).collect::<Vec<_>>(),
+        vec![new]
+    );
+    assert_eq!(trashed, vec![old]);
+}
+
+// qa: CLOUD-80
+#[tokio::test]
+async fn a_reminder_fired_on_one_device_fires_once_on_the_other_and_not_again_on_the_first() {
+    let (mac, phone) = (device().await, device().await);
+    let id = created(&mac, new_page("Pills")).await;
+    schedule(&mac, &id, "2030-01-10T09:00:00", None).await;
+    create_page_reminder(&mac, &id, 15).await.unwrap();
+    converge(&mac, &phone).await;
+    let fire =
+        chrono::NaiveDateTime::parse_from_str("2030-01-10T08:45:30", "%Y-%m-%dT%H:%M:%S").unwrap();
+    let tick = ReminderWindow::for_test(fire, fire.and_utc());
+
+    let fired = due_explicit_reminders(&mac, &tick).await.unwrap();
+    for reminder in &fired {
+        log_reminder_fired(&mac, &id, &reminder.schedule_id, "2030-01-10T08:45:00")
+            .await
+            .unwrap();
+    }
+    edit(
+        &phone,
+        &id,
+        PageUpdate {
+            title: Some("Pills, with food".into()),
+            ..Default::default()
+        },
+    )
+    .await;
+    converge(&mac, &phone).await;
+
+    let planned = upcoming_reminders(
+        &phone,
+        (fire - chrono::Duration::hours(1)).and_utc(),
+        chrono_tz::UTC,
+        chrono::Duration::days(1),
+        10,
+    )
+    .await
+    .unwrap();
+    assert_eq!(fired.len(), 1);
+    assert!(due_explicit_reminders(&mac, &tick)
+        .await
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        planned
+            .iter()
+            .map(|r| (r.page_id.as_str(), r.fire_at.as_str()))
+            .collect::<Vec<_>>(),
+        vec![(id.as_str(), "2030-01-10T08:45:00")]
+    );
+}
+
 // qa: CLOUD-93
 #[tokio::test]
 async fn a_finished_focus_session_reaches_the_other_device() {
@@ -1280,13 +1632,17 @@ async fn a_calendars_edits_to_a_live_mirror_are_never_sent() {
     for upstream in [
         "UPDATE pages SET title = 'Team sync, moved', subtitle = 'Room 4' WHERE id = 'mirror'",
         "UPDATE pages SET scheduled_start = '2030-01-10T15:00:00' WHERE id = 'mirror'",
-        "UPDATE pages SET content = '{\"type\":\"doc\"}' WHERE id = 'mirror'",
     ] {
         sqlx::query(upstream).execute(&mac).await.unwrap();
         let queued = pending(&mac, 10).await.unwrap();
         let built = build(&mac, &queued).await.unwrap();
         assert!(built.is_empty(), "{upstream}");
     }
+    crate::page_chunks::write_body(&mac, "mirror", crate::page_chunks::EMPTY_BODY)
+        .await
+        .unwrap();
+    let queued = pending(&mac, 10).await.unwrap();
+    assert!(build(&mac, &queued).await.unwrap().is_empty(), "the body");
     converge(&mac, &phone).await;
 
     assert!(get_page(&phone, "mirror").await.unwrap().is_none());
@@ -1407,8 +1763,8 @@ async fn a_device_back_after_the_retention_window_sends_back_what_it_kept() {
     .unwrap();
     let past_retention = chrono::Utc::now().timestamp_millis()
         - (crate::replica::RETENTION_DAYS + 5) * 24 * 60 * 60 * 1000;
-    sqlx::query("UPDATE replica_clocks SET tomb = ? WHERE tomb IS NOT NULL")
-        .bind(pikos_replica::Hlc::new(past_retention as u64, 0).to_string())
+    sqlx::query("UPDATE replica_clocks SET tomb_at = ? WHERE tomb IS NOT NULL")
+        .bind(past_retention)
         .execute(&mac)
         .await
         .unwrap();
@@ -1420,4 +1776,43 @@ async fn a_device_back_after_the_retention_window_sends_back_what_it_kept() {
 
     assert_converged(&mac, &phone).await;
     assert!(get_page(&mac, &id).await.unwrap().is_some());
+}
+
+#[tokio::test]
+async fn a_device_back_after_the_retention_window_forgets_the_transports_copies() {
+    let phone = device().await;
+    created(&phone, new_page("Old notes")).await;
+    let names = pending(&phone, 100).await.unwrap();
+    let built = build(&phone, &names).await.unwrap();
+    crate::replica::build::save_system_fields(
+        &phone,
+        &built
+            .iter()
+            .map(|b| (b.name.clone(), b"change tag".to_vec()))
+            .collect::<Vec<_>>(),
+    )
+    .await
+    .unwrap();
+    let long_ago = (chrono::Utc::now()
+        - chrono::Duration::days(crate::replica::RETENTION_DAYS + 10))
+    .format("%Y-%m-%dT%H:%M:%S%.3fZ")
+    .to_string();
+    sqlx::query("UPDATE replica_meta SET last_fetch_at = ? WHERE id = 1")
+        .bind(&long_ago)
+        .execute(&phone)
+        .await
+        .unwrap();
+    let zone =
+        pikos_replica::zone::zone_name(&crate::replica::meta(&phone).await.unwrap().workspace_id);
+
+    crate::replica::join(&phone, &[zone]).await.unwrap();
+
+    assert_eq!(
+        count(
+            &phone,
+            "SELECT COUNT(*) FROM replica_clocks WHERE system_fields IS NOT NULL"
+        )
+        .await,
+        0
+    );
 }

@@ -5,6 +5,7 @@ import {
   test as appTest,
   bridgeCall,
   createFolder,
+  flushWrites,
   mod,
   openEditorForPage,
   quickAdd,
@@ -21,7 +22,7 @@ appTest("open page and edit content @smoke", async ({ app }) => {
     "my test page"
   );
 
-  // The title is a div unfocused and a textarea focused: click the div, then select all and retype.
+  // The title renders as a div when unfocused and a textarea when focused.
   const titleDisplay = app.getByLabel("Page title");
   await expect(titleDisplay).toHaveText("my test page");
   await titleDisplay.click();
@@ -53,8 +54,8 @@ appTest("open page and edit content @smoke", async ({ app }) => {
   await expect(editor).toContainText("Hello world");
 });
 
-// Two characters, not one: a caret re-placed after the state round-trip sends every character
-// after the first to the end ("abcXdefY" instead of "abcXYdef").
+// Two characters, not one: a caret re-placed after the state round-trip lands the first correctly and
+// sends every later one to the end ("abcXdefY" instead of "abcXYdef").
 appTest("typing into the middle of a title or description stays there @smoke", async ({ app }) => {
   await quickAdd(app, "abcdef");
 
@@ -85,7 +86,7 @@ appTest("complete a page via status toggle @smoke", async ({ app }) => {
   const pageItem = app.locator("[data-page-list-item]").filter({ hasText: "task to complete" });
   await expect(pageItem).toBeVisible();
 
-  await pageItem.getByRole("checkbox", { name: "Mark done" }).click();
+  await pageItem.getByRole("checkbox", { name: /^Complete / }).click();
 
   await expect(pageItem).not.toBeVisible();
 
@@ -111,15 +112,48 @@ appTest("delete a page and undo @smoke", { tag: ["@TRASH-02:3"] }, async ({ app 
   const toast = app.getByRole("alert", { name: /page to delete/ });
   await expect(toast).toBeVisible();
 
-  // The toast's action button is labelled "Undo", not "Undo delete".
+  // The toast's action button is labelled "Undo" (UndoDeleteContext.requestDeletePage), not "Undo delete".
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(pageItem).toBeVisible();
 });
 
-appTest("move page to folder via context menu @smoke", { tag: ["@LIST-05"] }, async ({ app }) => {
+const UNDO_NOTICE_MS = 8000;
+
+appTest(
+  "the undo notice stays while focus is on it and goes once focus leaves",
+  { tag: ["@A11Y-06"] },
+  async ({ app }) => {
+    await quickAdd(app, "page to delete");
+    const pageItem = app.locator("[data-page-list-item]").filter({ hasText: "page to delete" });
+
+    async function deleteAndFocusUndo() {
+      await pageItem.click({ button: "right" });
+      await app.getByRole("menuitem", { name: "Delete" }).click();
+      await expect(pageItem).not.toBeVisible();
+      const undo = app
+        .getByRole("alert", { name: /page to delete/ })
+        .getByRole("button", { name: "Undo" });
+      await undo.focus();
+      return undo;
+    }
+
+    const undo = await deleteAndFocusUndo();
+    await app.waitForTimeout(UNDO_NOTICE_MS + 1000);
+    await expect(undo).toBeVisible();
+    await app.keyboard.press("Enter");
+    await expect(pageItem).toBeVisible();
+
+    const nextUndo = await deleteAndFocusUndo();
+    await nextUndo.blur();
+    await expect(nextUndo).not.toBeVisible({ timeout: UNDO_NOTICE_MS + 2000 });
+    await expect(pageItem).not.toBeVisible();
+  }
+);
+
+appTest("move page to folder via context menu @smoke", { tag: ["@LIST-05:2"] }, async ({ app }) => {
   await createFolder(app, "Work");
 
-  // From Inbox: quickAdd lands pages in the active view's folder.
+  // Create the page from Inbox: quickAdd lands pages in the active view's folder.
   await app.getByRole("button", { name: /Inbox/ }).click();
   await quickAdd(app, "movable page");
 
@@ -138,22 +172,27 @@ appTest("move page to folder via context menu @smoke", { tag: ["@LIST-05"] }, as
   ).toBeVisible();
 });
 
+// Reorder commits only in manual sort mode (the default sort is by date), so the test switches first.
+// Guards the SortableContext wiring over the page-list rows (useThreePanelDnD's page branch), which
+// could fail silently while folders still rearrange.
+
 appTest("drag a page above another reorders the page list", async ({ app }) => {
   await quickAdd(app, "alpha task");
   await quickAdd(app, "bravo task");
   await quickAdd(app, "charlie task");
 
-  // Reorder commits only in manual sort mode; the default sorts by date.
+  // Reorder is a no-op in the automatic sort modes.
   await app.getByRole("button", { name: /^Sort:/ }).click();
   await app.getByRole("menuitem", { name: "Manual" }).click();
   await expect(app.getByRole("button", { name: "Sort: manual" })).toBeVisible();
 
-  // Manual sort's initial order varies by build; the dragged order must differ either way.
+  // Manual sort defaults to creation order, newest or oldest first by build; either way the post-drag order must differ.
   const items = app.locator("[data-page-list-item]");
   await expect(items).toHaveCount(3);
   const before = await items.allInnerTexts();
 
-  // dnd-kit's PointerSensor needs 8 px of motion before activation: nudge before targeting.
+  // Drag the last visible item onto the first item. dnd-kit's PointerSensor
+  // needs ≥8 px of motion before activation, so nudge before targeting.
   const source = items.last();
   const target = items.first();
   const sourceBox = await source.boundingBox();
@@ -212,6 +251,28 @@ appTest(
   }
 );
 
+appTest(
+  "an edit waiting to save on a page deleted outside the app is dropped without an error",
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "needs the bridge to delete outside the app");
+    const errors: string[] = [];
+    app.on("pageerror", (e) => errors.push(e.message));
+    await quickAdd(app, "goes while saving");
+    const row = app.locator("[data-page-list-item]").filter({ hasText: "goes while saving" });
+    const id = await row.getAttribute("data-page-id");
+    await row.click();
+
+    await app.getByLabel("Page title").click();
+    await app.keyboard.type(" edited");
+    await bridgeCall(app, "delete_page", { id });
+    await app.getByRole("textbox", { name: "Page content" }).click();
+    await app.waitForTimeout(WRITE_QUEUE_DEBOUNCE_MS * 2);
+
+    await expect(app.getByText("Not found")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  }
+);
+
 function paragraphDoc(text: string): string {
   return JSON.stringify({
     content: [{ content: [{ text, type: "text" }], type: "paragraph" }],
@@ -247,7 +308,7 @@ appTest(
     await quickAdd(app, "Elsewhere");
     const body = await openEditorForPage(app, "Agent notes");
     await app.keyboard.type("typed in the app");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     const id = (await body.getAttribute("data-page-id")) ?? "";
 
     await writeBodyOutside(app, id, "written by an agent");
@@ -261,7 +322,7 @@ appTest(
     await app.locator("[data-page-list-item]").getByText("Elsewhere").click();
     await app.locator("[data-page-list-item]").getByText("Agent notes").click();
     await expect(body).toContainText("written by an agent");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     expect(await storedBody(app, id)).toBe("written by an agent");
   }
 );
@@ -275,12 +336,12 @@ appTest(
     await quickAdd(app, "Elsewhere");
     const body = await openEditorForPage(app, "Agent notes");
     await app.keyboard.type("typed in the app");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     const id = (await body.getAttribute("data-page-id")) ?? "";
 
     await writeBodyOutside(app, id, "written by an agent");
     await app.locator("[data-page-list-item]").getByText("Elsewhere").click();
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
 
     expect(await storedBody(app, id)).toBe("written by an agent");
   }
@@ -301,7 +362,7 @@ appTest(
     await expect(app.getByRole("status").getByText(/edited in a newer version/)).toBeVisible();
     await expect(body).toHaveAttribute("contenteditable", "false");
     await app.keyboard.type("typed anyway");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     expect(await storedBody(app, id)).toBe("written by a newer Pikos");
 
     await expect(writeBodyOutside(app, id, "from the CLI")).rejects.toThrow(/newer version/);
@@ -404,7 +465,7 @@ appTest.describe("with lists loaded a window at a time", () => {
       await expect(app.getByLabel("Page title")).toHaveText("first opened");
       await rows.filter({ hasText: "second opened" }).click();
       await expect(app.getByLabel("Page title")).toHaveText("second opened");
-      await app.waitForTimeout(WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       // An empty folder on screen, so after the reload no list holds the pages.
       await createFolder(app, "Elsewhere");
       await app.reload();

@@ -176,7 +176,7 @@
       "blocks": [{ "type": "blockquote", "text": "Quoted" }]
     },
     {
-      "name": "one blank line between paragraphs stays one blank line",
+      "name": "an empty line between paragraphs is a second blank line",
       "doc": {
         "type": "doc",
         "content": [
@@ -185,7 +185,7 @@
           { "type": "paragraph", "content": [{ "type": "text", "text": "b" }] }
         ]
       },
-      "markdown": "a\n\nb\n",
+      "markdown": "a\n\n\nb\n",
       "blocks": [
         { "type": "paragraph", "text": "a" },
         { "type": "paragraph", "text": "b" }

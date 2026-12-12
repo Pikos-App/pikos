@@ -4,12 +4,14 @@ import SwiftUI
 
 /// The desktop's page header on a phone: title, subtitle, and the byline under them.
 ///
-/// Title and subtitle are edited in place and saved when the field lets go. A page a calendar
-/// owns keeps its title read-only, as the desktop does; its subtitle, status, priority and tags
-/// stay the reader's.
+/// Title and subtitle are edited in place, saved as they're typed so iCloud carries them while the
+/// field still has the keyboard, and committed when it lets go, which refreshes the list. A page a
+/// calendar owns keeps its title read-only, as the desktop does; its subtitle, status, priority and
+/// tags stay the reader's.
 struct EditorHeader: View {
     let page: Page
     @Binding var actions: PageActionState
+    @Binding var reminders: PageReminders
     var focus: FocusState<Field?>.Binding
 
     enum Field: Hashable {
@@ -24,24 +26,50 @@ struct EditorHeader: View {
 
     @State private var title = ""
     @State private var subtitle = ""
+    /// What the workspace holds: `page` until a save as typed, which `page` only catches up with
+    /// at the next refresh.
+    @State private var storedTitle = ""
+    @State private var storedSubtitle = ""
     @State private var isBylineOpen = false
 
+    /// The desktop editor's shortest save delay.
+    private static let typedSaveDelay: Duration = .milliseconds(800)
+
+    /// The tick as the box was last set here, ahead of the page being read again. The list holds
+    /// a ticked row for a beat before it re-reads, and the page waited on that re-read, so the box
+    /// took about a second to fill. Cleared when the stored status changes, so a change from sync
+    /// still shows.
+    @State private var tickedTo: Bool?
+
+    /// Where the 26-point box sits to be centred on the title's first line, at the reader's text size.
+    private static var checkboxTop: CGFloat {
+        max(0, (UIFont.preferredFont(forTextStyle: .title1).lineHeight - 26) / 2)
+    }
+
     private var facts: PageFacts { PageFacts(page) }
+    private var isDone: Bool { tickedTo ?? facts.isDone }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             // The list's checkbox, beside the title as it is beside a row's.
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                CompletionToggle(isDone: facts.isDone, priority: PagePriority(stored: page.priority)) { done in
-                    Task { await store.setStatus(pageId: page.id, done: done) }
+            // Top-aligned with the box centred on the first line, not on a shared baseline: an empty
+            // field has no baseline of its own, so "Untitled" fell below the box.
+            HStack(alignment: .top, spacing: 10) {
+                CompletionToggle(isDone: isDone, priority: PagePriority(stored: page.priority)) { done in
+                    // A repeating page advances instead of finishing, so it waits for the write.
+                    if !facts.isRecurring { tickedTo = done }
+                    Task {
+                        await store.setStatus(pageId: page.id, done: done)
+                        tickedTo = await store.page(id: page.id).map { $0.status == "done" }
+                    }
                 }
                 .frame(width: 26, height: 26)
-                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 7 }
+                .padding(.top, Self.checkboxTop)
                 .padding(.leading, -4)
                 TextField("Untitled", text: $title, axis: .vertical)
                     .font(.pkDisplay)
                     .tracking(-0.4)
-                    .foregroundStyle(facts.isDone ? Color.textTertiary : Color.textPrimary)
+                    .foregroundStyle(isDone ? Color.textTertiary : Color.textPrimary)
                     .lineLimit(1...4)
                     .focused(focus, equals: .title)
                     .submitLabel(.next)
@@ -70,12 +98,28 @@ struct EditorHeader: View {
         .onAppear {
             title = page.title
             subtitle = page.subtitle ?? ""
+            storedTitle = title
+            storedSubtitle = subtitle
         }
+        .onChange(of: page.status) { _, _ in tickedTo = nil }
         .onChange(of: page.title) { _, new in
+            storedTitle = new
             if focus.wrappedValue != .title { title = new }
         }
         .onChange(of: page.subtitle) { _, new in
+            storedSubtitle = new ?? ""
             if focus.wrappedValue != .subtitle { subtitle = new ?? "" }
+        }
+        // Debounced by cancellation: each keystroke cancels the previous run.
+        .task(id: title) {
+            try? await Task.sleep(for: Self.typedSaveDelay)
+            guard !Task.isCancelled, focus.wrappedValue == .title else { return }
+            await saveTypedTitle()
+        }
+        .task(id: subtitle) {
+            try? await Task.sleep(for: Self.typedSaveDelay)
+            guard !Task.isCancelled, focus.wrappedValue == .subtitle else { return }
+            await saveTypedSubtitle()
         }
         .onChange(of: focus.wrappedValue) { old, _ in
             switch old {
@@ -114,7 +158,10 @@ struct EditorHeader: View {
             } else {
                 if let start = page.scheduledStart {
                     dateChip(start)
-                    ReminderChip(pageId: page.id, isAllDay: CalendarGeometry.isAllDay(start))
+                    ReminderChip(
+                        pageId: page.id, isAllDay: CalendarGeometry.isAllDay(start), reminders: $reminders)
+                } else {
+                    scheduleChip
                 }
                 if let priority = PagePriority(stored: page.priority) {
                     priorityChip(priority)
@@ -144,14 +191,12 @@ struct EditorHeader: View {
         if page.scheduleLocked {
             label
         } else {
-            Menu {
-                Picker("Folder", selection: Binding(get: { page.folderId }, set: { move(to: $0) })) {
-                    FolderChoices(folders: store.fileableFolders)
-                }
-                .pickerStyle(.inline)
+            Button {
+                actions.sheet = .folder(facts)
             } label: {
                 label
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Folder: \(folder?.name ?? String(localized: "Inbox"))")
         }
     }
@@ -163,16 +208,38 @@ struct EditorHeader: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: page.isRecurring ? "repeat" : "calendar")
-                ScheduleLabel(iso: start, end: page.scheduledEnd, isDone: facts.isDone)
+                ScheduleLabel(iso: start, end: page.scheduledEnd, isDone: isDone)
             }
             .touchTarget()
         }
         .buttonStyle(.plain)
     }
 
+    private var scheduleChip: some View {
+        Button {
+            actions.sheet = .schedule(facts)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "calendar")
+                Text("Schedule")
+            }
+            .touchTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Set schedule")
+    }
+
     private func priorityChip(_ priority: PagePriority) -> some View {
         Menu {
-            PriorityPalette(stored: page.priority) { setPriority($0) }
+            Picker(
+                "Priority",
+                selection: Binding(
+                    get: { priority.stored },
+                    set: { setPriority(PagePriority(stored: $0)?.value) })
+            ) {
+                PriorityChoices()
+            }
+            .pickerStyle(.inline)
         } label: {
             HStack(spacing: 4) {
                 Text(priority.mark).fontWeight(.heavy)
@@ -190,8 +257,11 @@ struct EditorHeader: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "tag")
-                Text(page.tags.isEmpty ? String(localized: "Add tags") : page.tags.map { "#\($0)" }.joined(separator: " "))
-                    .foregroundStyle(.textTertiary)
+
+                if !page.tags.isEmpty {
+                    Text(page.tags.map { "#\($0)" }.joined(separator: " "))
+                        .foregroundStyle(.textTertiary)
+                }
             }
             .touchTarget()
         }
@@ -201,24 +271,49 @@ struct EditorHeader: View {
 
     // MARK: - Writes
 
+    /// An empty title isn't saved as typed, so clearing the field to retype it doesn't name the
+    /// page nothing on the other devices meanwhile.
+    private func saveTypedTitle() async {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !page.scheduleLocked, !trimmed.isEmpty, trimmed != storedTitle else { return }
+
+        storedTitle = trimmed
+        await store.saveTypedHeader(pageId: page.id, edit: PageEdit(title: trimmed))
+    }
+
+    private func saveTypedSubtitle() async {
+        let trimmed = subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != storedSubtitle else { return }
+
+        storedSubtitle = trimmed
+        await store.saveTypedHeader(pageId: page.id, edit: PageEdit(subtitle: trimmed))
+    }
+
+    /// A title already saved as typed is only refreshed, not written again: a rewrite of the same
+    /// title still stamps its sync clock, and could beat a newer one from another device.
     private func commitTitle() {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !page.scheduleLocked, !trimmed.isEmpty, trimmed != page.title else {
-            if trimmed.isEmpty { title = page.title }
+        guard !page.scheduleLocked, !trimmed.isEmpty else {
+            if trimmed.isEmpty { title = storedTitle }
             return
         }
-        Task { await store.renamePage(id: page.id, to: trimmed) }
+
+        let isSavedAsTyped = trimmed == storedTitle
+        if !isSavedAsTyped {
+            Task { await store.renamePage(id: page.id, to: trimmed) }
+        } else if trimmed != page.title {
+            Task { await store.refresh() }
+        }
     }
 
     private func commitSubtitle() {
         let trimmed = subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed != (page.subtitle ?? "") else { return }
-        Task { await store.setSubtitle(pageId: page.id, to: trimmed) }
-    }
-
-    private func move(to folderId: String?) {
-        guard page.folderId != folderId else { return }
-        Task { await store.movePage(id: page.id, toFolder: folderId) }
+        let isSavedAsTyped = trimmed == storedSubtitle
+        if !isSavedAsTyped {
+            Task { await store.setSubtitle(pageId: page.id, to: trimmed) }
+        } else if trimmed != (page.subtitle ?? "") {
+            Task { await store.refresh() }
+        }
     }
 
     private func setPriority(_ priority: Priority?) {

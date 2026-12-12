@@ -63,7 +63,7 @@ pub(crate) fn parse_resource(
         > 1
     {
         log::warn!(
-            "caldav ics: resource {href} carries multiple VEVENTs without RECURRENCE-ID (malformed shared UID); keeping the first, dropping the rest"
+            "caldav ics: a resource carries multiple VEVENTs without RECURRENCE-ID (malformed shared UID); keeping the first, dropping the rest"
         );
     }
 

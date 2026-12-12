@@ -52,6 +52,7 @@ jobs:
             label: macos-universal
 
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v5
@@ -83,6 +84,8 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri -> target
           key: ${{ matrix.target }}
+          # A tag's cache is read by no later run, so a release saves none.
+          save-if: false
 
       # Linux system deps
       - name: Install Linux dependencies
@@ -150,8 +153,14 @@ jobs:
             exit 1
           fi
 
+      # Tauri's run of actool fails on the Icon Composer icon unless actool's own standard input
+      # is /dev/null, which the shim gives it; see scripts/actool-shim/actool.
+      - name: Run actool through its shim
+        if: runner.os == 'macOS'
+        run: echo "$GITHUB_WORKSPACE/scripts/actool-shim" >> "$GITHUB_PATH"
+
       - name: Build Tauri app
-        run: pnpm tauri build --target ${{ matrix.target }}
+        run: pnpm tauri build --target ${{ matrix.target }} </dev/null
         working-directory: apps/desktop
         env:
           # Updater signing key — generates .sig files for auto-updater when set
@@ -274,18 +283,10 @@ jobs:
             label: macos-x86_64
 
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v5
-
-      - uses: pnpm/action-setup@v5
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
 
       # The compiler comes from rust-toolchain.toml; the targets go onto that same toolchain.
       - name: Install the pinned Rust toolchain and its targets
@@ -303,13 +304,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: cli-${{ matrix.target }}
-
-      - run: pnpm install --frozen-lockfile
-
-      # The NLP parser stays single-sourced in the TS core, so `pikos add` shells
-      # to this bundle. It ships inside the tarball; everything else is pure Rust.
-      - name: Build the parser bridge
-        run: pnpm --filter @pikos/bridge build
+          save-if: false
 
       # `pikos --version` is clap reading CARGO_PKG_VERSION, and the crate carries
       # its own number that no release script bumps — so a published binary would
@@ -330,17 +325,13 @@ jobs:
       - name: The binary names no build-machine paths
         run: bash scripts/no-build-paths-check.sh target/${{ matrix.target }}/release/pikos
 
-      # Layout matches what the binary looks for: `../bridge/bridge.mjs` relative
-      # to itself. The Homebrew formula also pins PIKOS_BRIDGE_JS, so an install
-      # that resolves the binary through a symlink still finds it.
       - name: Package
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
           STAGE="pikos-cli-${VERSION}-${{ matrix.target }}"
-          mkdir -p "$STAGE/bin" "$STAGE/bridge"
+          mkdir -p "$STAGE/bin"
           cp "target/${{ matrix.target }}/release/pikos" "$STAGE/bin/pikos"
-          cp packages/pikos-bridge/dist/bridge.mjs "$STAGE/bridge/bridge.mjs"
           cp crates/pikos-cli/README.md "$STAGE/README.md"
           cp LICENSE "$STAGE/LICENSE"
           tar -czf "${STAGE}.tar.gz" "$STAGE"
@@ -358,6 +349,7 @@ jobs:
     name: Create Release
     needs: [validate, bundle, build, cli]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
@@ -473,8 +465,6 @@ jobs:
           MAC_URL=""
           LINUX_SIG=""
           LINUX_URL=""
-          WIN_SIG=""
-          WIN_URL=""
 
           # macOS .tar.gz + .sig
           for f in artifacts/**/*.app.tar.gz; do

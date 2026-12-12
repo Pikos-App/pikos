@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { pinViewerZone } from "../test/pinViewerZone";
 import { makePage } from "./calendar.testHelpers";
 import {
   CASCADE_OFFSET_PCT,
@@ -10,6 +11,7 @@ import {
   HOUR_HEIGHT,
   MAX_VISIBLE_CASCADE_DEPTH,
   OVERFLOW_MIN_WIDTH_PX,
+  TITLE_MIN_WIDTH_PX,
 } from "./calendarConstants";
 import {
   buildCollapseGeometry,
@@ -21,8 +23,10 @@ import {
   buildDayBlocks,
   collapseUnderWidth,
   remapBlocksForCollapse,
+  setUnplaceablePageReporter,
   timedPagesByDay,
   timedPagesInRange,
+  warmBlockInstants,
 } from "./calendarLayout";
 import { CALENDAR_DENSITY_STEPS, type CalendarDensity } from "./dayCount";
 
@@ -168,11 +172,75 @@ describe("collapseUnderWidth", () => {
     ]);
   });
 
+  // qa: CAL-29
+  it("counts a block whose title the pill would cover into the pill", () => {
+    // Three pages at one time: the second and third share the right half, and the third, past the
+    // depth cap, folds into a pill drawn over the second's title.
+    const blocks = [
+      makeBlock("first", 0, 50, 100, 60, 0),
+      makeBlock("second", 50, 50, 100, 60, 1),
+      makeBlock("third", 50, 50, 100, 60, 2),
+    ];
+    const { pills, visible } = collapseUnderWidth(blocks, 200);
+    expect(visible.map((b) => b.page.id)).toEqual(["first"]);
+    expect(pills.map((p) => p.pageIds)).toEqual([["second", "third"]]);
+  });
+
+  it("leaves a cascaded block whose title stays clear of the pill", () => {
+    const blocks = [
+      makeBlock("host", 0, 100, 0, 300, 0),
+      makeBlock("guest", 12, 88, 50, 200, 1),
+      makeBlock("deep", 24, 76, 150, 60, 2),
+    ];
+    const { pills, visible } = collapseUnderWidth(blocks, 300);
+    expect(visible.map((b) => b.page.id)).toEqual(["host", "guest"]);
+    expect(pills.map((p) => p.pageIds)).toEqual([["deep"]]);
+  });
+
   it("keeps a cluster's first event when every block in it is too narrow", () => {
     const blocks = [makeBlock("left", 0, 50, 100), makeBlock("right", 50, 50, 100)];
     const { pills, visible } = collapseUnderWidth(blocks, 110);
     expect(visible.map((b) => b.page.id)).toEqual(["left"]);
     expect(pills.map((p) => p.pageIds)).toEqual([["right"]]);
+  });
+
+  // qa: CAL-30
+  it("keeps the title of a page overlapped half an hour in at a large text size", () => {
+    const pages = [
+      makePage({
+        id: "tax",
+        scheduledEnd: "2026-03-15T10:00:00",
+        scheduledStart: "2026-03-15T09:00:00",
+      }),
+      makePage({
+        id: "standup",
+        scheduledEnd: "2026-03-15T10:00:00",
+        scheduledStart: "2026-03-15T09:30:00",
+      }),
+    ];
+    const textSizeAndColumn = [
+      [20, 120],
+      [28, 140],
+    ] as const;
+
+    for (const [textSize, column] of textSizeAndColumn) {
+      const zoom = textSize / 14;
+      const metrics = computeCalendarMetrics(64, zoom);
+      const blocks = buildDayBlocks(pages, new Date(2026, 2, 15), metrics);
+
+      const { pills, visible } = collapseUnderWidth(
+        blocks,
+        column,
+        metrics.compactBlockHeight,
+        zoom
+      );
+
+      expect(visible.map((b) => b.page.id)).toEqual(["tax"]);
+      expect((visible[0]!.widthPct / 100) * column).toBeGreaterThanOrEqual(
+        TITLE_MIN_WIDTH_PX * zoom
+      );
+      expect(pills.map((p) => p.pageIds)).toEqual([["standup"]]);
+    }
   });
 
   it('widens the pill with the text, and drops the "more" past half the column', () => {
@@ -207,29 +275,34 @@ describe("buildDayBlocks", () => {
     expect(b.isCompact).toBe(false);
   });
 
-  it("synced (locked) timed event renders absolute in the viewer zone; native floats", () => {
-    // A native 3pm event floats; a synced one is absolute, so with a UTC viewer 15:00 PDT sits
-    // at 22:00. The shift is gated on scheduleLocked.
-    const native = makePage({
-      id: "native",
-      scheduledStart: "2026-03-15T15:00:00",
-      timezone: "America/Los_Angeles",
-      title: "Native 3pm",
+  describe("for a viewer in UTC", () => {
+    pinViewerZone("UTC");
+
+    it("synced (locked) timed event renders absolute in the viewer zone; native floats", () => {
+      // A native 3pm event floats; a synced one is absolute, so with a UTC viewer 15:00 PDT sits
+      // at 22:00. The shift is gated on scheduleLocked.
+      const day = new Date(2026, 2, 15);
+      const native = makePage({
+        id: "native",
+        scheduledStart: "2026-03-15T15:00:00",
+        timezone: "America/Los_Angeles",
+        title: "Native 3pm",
+      });
+      const synced = makePage({
+        detachIsReversible: false,
+        id: "synced",
+        scheduledStart: "2026-03-15T15:00:00",
+        scheduleLocked: true,
+        timezone: "America/Los_Angeles",
+        title: "Synced 3pm PT",
+      });
+      const blocks = buildDayBlocks([native, synced], day);
+      const n = blocks.find((b) => b.page.id === "native")!;
+      const s = blocks.find((b) => b.page.id === "synced")!;
+      expect(n.top).toBe((15 - GRID_START_HOUR) * HOUR_HEIGHT);
+      expect(s.top).toBe((22 - GRID_START_HOUR) * HOUR_HEIGHT);
+      expect(s.startDate.getUTCHours()).toBe(22);
     });
-    const synced = makePage({
-      detachIsReversible: false,
-      id: "synced",
-      scheduledStart: "2026-03-15T15:00:00",
-      scheduleLocked: true,
-      timezone: "America/Los_Angeles",
-      title: "Synced 3pm PT",
-    });
-    const blocks = buildDayBlocks([native, synced], day);
-    const n = blocks.find((b) => b.page.id === "native")!;
-    const s = blocks.find((b) => b.page.id === "synced")!;
-    expect(n.top).toBe((15 - GRID_START_HOUR) * HOUR_HEIGHT);
-    expect(s.top).toBe((22 - GRID_START_HOUR) * HOUR_HEIGHT);
-    expect(s.startDate.getUTCHours()).toBe(22);
   });
 
   it("all-day synced event never shifts", () => {
@@ -1286,5 +1359,31 @@ describe("timedPagesByDay", () => {
     expect(timedPagesByDay([midnight], days)).toEqual([[], [midnight], []]);
     expect(timedPagesInRange([midnight], days[1]!, days[2]!)).toEqual([midnight]);
     expect(timedPagesInRange([midnight], days[0]!, days[1]!)).toEqual([]);
+  });
+});
+
+describe("a page whose zone can't be resolved", () => {
+  it("is left off the calendar and reported once, with its id and zone", () => {
+    const reports: Array<{ cause: unknown; pageId: string; zone: string | null }> = [];
+    setUnplaceablePageReporter((pageId, zone, cause) => reports.push({ cause, pageId, zone }));
+    const day = new Date(2026, 2, 15);
+    const unknown = makePage({
+      detachIsReversible: false,
+      id: "unknown-zone",
+      scheduledStart: "2026-03-15T09:00:00",
+      scheduleLocked: true,
+      timezone: "Mars/Olympus_Mons",
+    });
+    const native = makePage({ id: "native", scheduledStart: "2026-03-15T10:00:00" });
+
+    const blocks = buildDayBlocks([unknown, native], day);
+    timedPagesByDay([unknown, native], [day]);
+    warmBlockInstants([unknown]);
+
+    expect(blocks.map((b) => b.page.id)).toEqual(["native"]);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ pageId: "unknown-zone", zone: "Mars/Olympus_Mons" });
+    expect(reports[0]!.cause).toBeInstanceOf(RangeError);
+    setUnplaceablePageReporter(() => {});
   });
 });

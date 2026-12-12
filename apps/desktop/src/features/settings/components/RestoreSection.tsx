@@ -2,7 +2,8 @@
 // when something has gone wrong.
 
 import type { BackupEntry, BackupKind, StorageAdapter } from "@pikos/core";
-import { storageErrorUserMessage, toStorageError } from "@pikos/core";
+import { formatClockTime, storageErrorUserMessage, toStorageError } from "@pikos/core";
+import { format } from "date-fns";
 import { RotateCcw } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
@@ -29,12 +30,7 @@ function formatSize(bytes: number): string {
 function formatWhen(iso: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
-  return at.toLocaleString(undefined, {
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    month: "short",
-  });
+  return `${format(at, "MMM d")}, ${formatClockTime(at.getHours(), at.getMinutes())}`;
 }
 
 type Load =
@@ -142,7 +138,7 @@ export function RestoreSection({ storage }: { storage: StorageAdapter | null }) 
         confirmLabel="Restore and restart"
         description={
           chosen
-            ? `Pikos will close, put this backup in place, and open again. Everything you have now is kept as a backup of its own, so you can come straight back.`
+            ? `Pikos will close, put this backup in place, and open again. If this workspace syncs with iCloud, the backup replaces it on every device that syncs it, not just this Mac. Everything you have now is kept as a backup of its own, so you can come straight back.`
             : ""
         }
         onConfirm={() => void confirmRestore()}

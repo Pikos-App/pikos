@@ -5,9 +5,11 @@
 
     /// The workspace as the Mac app's Rust serves it, one JSON call per operation.
     struct RustReplicaStore: ReplicaStore {
+        /// Names the operation, since one message such as "database is locked" could come from any.
         struct Failure: LocalizedError {
+            let op: String
             let message: String
-            var errorDescription: String? { message }
+            var errorDescription: String? { "\(message) (\(op))" }
         }
 
         func pendingRecords(limit: Int) async throws -> [RecordAddress] {
@@ -43,9 +45,34 @@
             let _: Empty? = try call("set_engine_state", ["state": [UInt8](state)])
         }
 
+        func fetchFinished() async throws {
+            let _: Empty? = try call("fetch_finished", [String: Int]())
+        }
+
+        func heldFor() async throws -> String? {
+            try call("held_for", [String: Int]())
+        }
+
+        func hold(_ reason: String) async throws {
+            let _: Empty? = try call("hold", ["reason": reason])
+        }
+
+        func accountUser() async throws -> String? {
+            try call("account_user", [String: Int]())
+        }
+
+        func setAccountUser(_ user: String) async throws {
+            let _: Empty? = try call("set_account_user", ["user": user])
+        }
+
         func expire() async throws -> [RecordAddress] {
             let addresses: [WireAddress] = try call("expire", [String: Int]())
             return addresses.map(\.address)
+        }
+
+        func retryHeld() async throws -> [RecordAddress] {
+            let applied: WireApplied = try call("retry_held", [String: Int]())
+            return applied.refetch.map(\.address)
         }
 
         func saveSystemFields(_ fields: [(name: String, data: Data)]) async throws {
@@ -58,46 +85,65 @@
         }
 
         /// What waits on this device, for the status line.
-        func summary() async throws -> (pending: Int, needsUpdate: Bool, lastFetch: Date?) {
+        func summary() async throws -> (
+            pending: Int, needsUpdate: Bool, lastFetch: Date?, lastSent: Date?, lastReceived: Date?
+        ) {
             let summary: WireSummary = try call("summary", [String: Int]())
             let formatter = ISO8601DateFormatter()
             formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             return (
                 summary.pending, summary.needsUpdate,
-                summary.lastFetchAt.flatMap(formatter.date(from:))
+                summary.lastFetchAt.flatMap(formatter.date(from:)),
+                summary.lastSentAt.flatMap(formatter.date(from:)),
+                summary.lastReceivedAt.flatMap(formatter.date(from:))
             )
         }
 
-        /// Hands the line Settings shows to the app.
-        func report(_ line: SyncStatusLine) async throws {
+        /// Hands the line Settings shows to the app, with whether a fetch or send is under way and how far it
+        /// has got, which the sidebar shows, and whether sync has stopped, which the banner over the editor shows.
+        func report(_ line: SyncStatusLine, status: SyncStatus, progress: SyncProgress) async throws {
             let action =
                 switch line.action {
                 case .none: "none"
                 case .useThisAccount: "useThisAccount"
                 case .uploadAgain: "uploadAgain"
                 }
-            let _: Empty? = try call("status", ["text": line.text, "action": action])
+            let isSyncing = if case .syncing = status { true } else { false }
+            let wire = WireStatus(
+                text: line.text, action: action, syncing: isSyncing, progress: progress.text, stopped: status.isStopped)
+            let _: Empty? = try call("status", wire)
         }
 
         private func call<Input: Encodable, Output: Decodable>(_ op: String, _ input: Input) throws
             -> Output
         {
-            let body = try JSONEncoder().encode(input)
+            let body: Data
+            do {
+                body = try JSONEncoder().encode(input)
+            } catch {
+                throw Failure(op: op, message: "the request didn't encode: \(error.localizedDescription)")
+            }
             var length = 0
             let pointer = body.withUnsafeBytes { bytes in
                 pikos_replica_call(
                     op, bytes.bindMemory(to: UInt8.self).baseAddress, body.count, &length)
             }
-            guard let pointer else { throw Failure(message: "\(op) returned nothing") }
+            guard let pointer else { throw Failure(op: op, message: "the workspace returned nothing") }
             defer { pikos_replica_free(pointer, length) }
 
-            let reply = try JSONDecoder().decode(
-                Reply<Output>.self, from: Data(bytes: pointer, count: length))
-            if let message = reply.err { throw Failure(message: message) }
-            guard let ok = reply.ok else {
-                return try JSONDecoder().decode(Output.self, from: Data("null".utf8))
+            do {
+                let reply = try JSONDecoder().decode(
+                    Reply<Output>.self, from: Data(bytes: pointer, count: length))
+                if let message = reply.err { throw Failure(op: op, message: message) }
+                guard let ok = reply.ok else {
+                    return try JSONDecoder().decode(Output.self, from: Data("null".utf8))
+                }
+                return ok
+            } catch let failure as Failure {
+                throw failure
+            } catch {
+                throw Failure(op: op, message: "the reply didn't read: \(error.localizedDescription)")
             }
-            return ok
         }
     }
 
@@ -210,20 +256,33 @@
         let data: [UInt8]
     }
 
+    private struct WireStatus: Encodable {
+        let text: String
+        let action: String
+        let syncing: Bool
+        let progress: String
+        let stopped: Bool
+    }
+
     private struct WireSummary: Decodable {
         let pending: Int
         let needsUpdate: Bool
         let lastFetchAt: String?
+        let lastSentAt: String?
+        let lastReceivedAt: String?
 
         enum CodingKeys: String, CodingKey {
             case pending
             case needsUpdate = "needs_update"
             case lastFetchAt = "last_fetch_at"
+            case lastSentAt = "last_sent_at"
+            case lastReceivedAt = "last_received_at"
         }
     }
 
     private struct WireApplied: Decodable {
         let changed: Int
         let held: Int
+        let refetch: [WireAddress]
     }
 #endif

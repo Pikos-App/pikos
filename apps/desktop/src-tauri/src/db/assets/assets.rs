@@ -1,9 +1,11 @@
-//! Assets live in `{appDataDir}/assets/{uuid}.{ext}`, never as BLOBs in SQLite. Pages store
-//! `assets/<uuid>.<ext>`, and [`resolve_asset_path`] turns that back into a file here.
+//! Asset storage commands: save files to the workspace assets directory.
+//! Assets live in {appDataDir}/assets/{uuid}.{ext} — never as BLOBs in SQLite.
+//! Pages store the path relative to the app data dir (`assets/<uuid>.<ext>`), and
+//! [`resolve_asset_path`] turns a stored path back into a file on this machine.
 
 use std::collections::HashSet;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use sqlx::SqlitePool;
@@ -15,36 +17,7 @@ const ALLOWED_IMAGE_EXTENSIONS: [&str; 9] = [
     "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico", "avif",
 ];
 
-pub(crate) use pikos_db::assets::{is_pikos_asset_name, ASSET_DIR};
-
-/// The file a page's stored image path names, inside this machine's `assets_dir`.
-///
-/// Pages store `assets/<file>`, so a workspace copied to another Mac, another user or
-/// another build still finds its images. A stored full path from the machine that saved
-/// it, ending in an assets folder and a name Pikos generated, is read as that file here
-/// without rewriting the page. Any other path is not one Pikos saved and comes back
-/// unchanged.
-///
-/// `resolveAssetPath` in `@pikos/core` runs the same rule against the same table,
-/// `asset-paths.json`.
-pub(crate) fn resolve_asset_path(assets_dir: &Path, stored: &str) -> PathBuf {
-    let parts: Vec<&str> = stored.split(['/', '\\']).collect();
-    let name = parts.last().copied().unwrap_or("");
-    if parts.len() == 2 && parts[0] == ASSET_DIR {
-        return assets_dir.join(name);
-    }
-    let bytes = stored.as_bytes();
-    let absolute = stored.starts_with('/')
-        || (bytes.len() > 2
-            && bytes[0].is_ascii_alphabetic()
-            && bytes[1] == b':'
-            && (bytes[2] == b'/' || bytes[2] == b'\\'));
-    let in_asset_dir = parts.len() >= 2 && parts[parts.len() - 2] == ASSET_DIR;
-    if absolute && in_asset_dir && is_pikos_asset_name(name) {
-        return assets_dir.join(name);
-    }
-    PathBuf::from(stored)
-}
+pub(crate) use pikos_db::assets::{is_pikos_asset_name, resolve_asset_path, ASSET_DIR};
 
 fn validate_image_ext(ext: &str) -> AppResult<String> {
     let ext = ext.to_lowercase();
@@ -63,15 +36,16 @@ fn ext_from_path(path: &Path) -> String {
         .to_lowercase()
 }
 
-async fn spawn_blocking_io<F, T>(f: F) -> AppResult<T>
+async fn spawn_blocking_io<F, T, E>(f: F) -> AppResult<T>
 where
-    F: FnOnce() -> std::io::Result<T> + Send + 'static,
+    F: FnOnce() -> Result<T, E> + Send + 'static,
     T: Send + 'static,
+    E: Into<AppError> + Send + 'static,
 {
     tokio::task::spawn_blocking(f)
         .await
         .map_err(|e| AppError::Internal(format!("blocking task panicked: {e}")))?
-        .map_err(AppError::from)
+        .map_err(Into::into)
 }
 
 #[tauri::command]
@@ -81,10 +55,13 @@ pub async fn init_assets_dir(app: tauri::AppHandle) -> AppResult<String> {
         .app_data_dir()
         .map_err(|e| AppError::Internal(format!("Failed to get app data dir: {e}")))?;
     let assets_dir = app_data.join(ASSET_DIR);
-    std::fs::create_dir_all(&assets_dir)?;
+    std::fs::create_dir_all(&assets_dir)
+        .map_err(|e| AppError::io_at("creating the images folder", &assets_dir, e))?;
     Ok(assets_dir.to_string_lossy().to_string())
 }
 
+/// Copy a file into the workspace assets directory with a UUID-based filename.
+/// Returns the stored path, `assets/<uuid>.<ext>`.
 #[tauri::command]
 pub async fn save_asset(app: tauri::AppHandle, source_path: String) -> AppResult<String> {
     let app_data = app
@@ -94,8 +71,8 @@ pub async fn save_asset(app: tauri::AppHandle, source_path: String) -> AppResult
     save_asset_into_dir(&app_data.join(ASSET_DIR), &source_path).await
 }
 
-/// [`save_asset`] without the `AppHandle` plumbing, so it runs against a temp directory.
-/// Validates the source exists and is an allowed image type; returns the stored path.
+/// [`save_asset`] against any directory, so it runs without a Tauri runtime. Fails unless the
+/// source exists and is an allowed image type.
 async fn save_asset_into_dir(assets_dir: &Path, source_path: &str) -> AppResult<String> {
     let source = Path::new(source_path);
 
@@ -107,18 +84,27 @@ async fn save_asset_into_dir(assets_dir: &Path, source_path: &str) -> AppResult<
 
     let ext = validate_image_ext(&ext_from_path(source))?;
 
-    std::fs::create_dir_all(assets_dir)?;
+    std::fs::create_dir_all(assets_dir)
+        .map_err(|e| AppError::io_at("creating the images folder", assets_dir, e))?;
 
     let id = uuid::Uuid::new_v4().to_string();
     let filename = format!("{id}.{ext}");
     let dest = assets_dir.join(&filename);
 
+    // Named by where it was going: the source is the person's own file.
     let source = source.to_path_buf();
-    spawn_blocking_io(move || std::fs::copy(&source, &dest).map(|_| ())).await?;
+    spawn_blocking_io(move || {
+        std::fs::copy(&source, &dest)
+            .map(|_| ())
+            .map_err(|e| AppError::io_at("copying the chosen image to", &dest, e))
+    })
+    .await?;
 
     Ok(format!("{ASSET_DIR}/{filename}"))
 }
 
+/// Copy raw bytes into the workspace assets directory (for paste from clipboard).
+/// Returns the stored path, `assets/<uuid>.<ext>`.
 #[tauri::command]
 pub async fn save_asset_bytes(
     app: tauri::AppHandle,
@@ -132,13 +118,19 @@ pub async fn save_asset_bytes(
     save_bytes_into_dir(&app_data.join(ASSET_DIR), data, &ext).await
 }
 
+/// [`save_asset_bytes`] against any directory.
 async fn save_bytes_into_dir(assets_dir: &Path, data: Vec<u8>, ext: &str) -> AppResult<String> {
     let ext = validate_image_ext(ext)?;
-    std::fs::create_dir_all(assets_dir)?;
+    std::fs::create_dir_all(assets_dir)
+        .map_err(|e| AppError::io_at("creating the images folder", assets_dir, e))?;
 
     let filename = format!("{}.{ext}", uuid::Uuid::new_v4());
     let dest = assets_dir.join(&filename);
-    spawn_blocking_io(move || std::fs::write(&dest, &data)).await?;
+    spawn_blocking_io(move || {
+        std::fs::write(&dest, &data)
+            .map_err(|e| AppError::io_at("writing the pasted image to", &dest, e))
+    })
+    .await?;
 
     Ok(format!("{ASSET_DIR}/{filename}"))
 }
@@ -172,18 +164,21 @@ pub(crate) fn collect_after_launch(
         match collect_unreferenced(&pool, &workspace_path, &assets_dir, SystemTime::now()).await {
             Ok(0) => {}
             Ok(removed) => log::info!("assets: removed {removed} image(s) no page refers to"),
-            Err(e) => log::warn!("assets: collecting unreferenced images failed: {e}"),
+            Err(e) => log::warn!(
+                "assets: collecting unreferenced images failed: {}",
+                e.log_summary()
+            ),
         }
     });
 }
 
-/// Removes the images no page, trashed page or backup of the workspace refers to, and
-/// returns how many went. Only files named as [`save_asset`] names them are touched, and
-/// none written within [`UNREFERENCED_GRACE`].
+/// Removes the images in `assets_dir` that no page, trashed page or backup of the workspace
+/// refers to, and returns how many went. Only files named as [`save_asset`] names them are
+/// touched, and none written within [`UNREFERENCED_GRACE`].
 ///
-/// The one place an image is deleted. With iCloud sync it may run only after synced content
-/// has converged, since a page on another device can still refer to an image no page here
-/// does, and it never deletes the cloud copy.
+/// The one place an image is deleted. Once iCloud sync exists it may run only after synced
+/// content has converged, since a page held on another device can still refer to an image no page
+/// here does, and it never deletes the cloud copy.
 pub(crate) async fn collect_unreferenced(
     pool: &SqlitePool,
     workspace_path: &str,

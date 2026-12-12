@@ -1,6 +1,15 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-import { test as appTest, createFolder, expect, mod, openCalendarMode, quickAdd } from "./fixtures";
+import {
+  test as appTest,
+  centreInView,
+  clickBlockCheckbox,
+  createFolder,
+  expect,
+  mod,
+  openCalendarMode,
+  quickAdd,
+} from "./fixtures";
 
 /** The last visible all-day column, always >= today within the current week, so the page's
  * denormalised scheduledStart isn't stripped by the "next upcoming" filter on past schedules. */
@@ -213,7 +222,7 @@ appTest("drag bottom edge of a timed block resizes without moving it", async ({ 
   await expect(block).toBeVisible();
   // The grid opens scrolled to an hour before now, so a fixed 10am block sits above the viewport for most
   // of the day and the press lands at a negative y; toBeVisible() doesn't catch that.
-  await block.scrollIntoViewIfNeeded();
+  await centreInView(block);
   const before = await block.boundingBox();
   if (!before) throw new Error("block missing");
 
@@ -569,6 +578,29 @@ appTest("a block's open popover goes when a double-click opens its page", async 
   await expect(app.getByRole("dialog")).toHaveCount(0);
 });
 
+appTest(
+  "delete in a block's popover opened from another's deletes the open one",
+  async ({ app }) => {
+    await quickAdd(app, "Review today 2pm");
+    await quickAdd(app, "Retro today 4pm");
+    await openCalendarMode(app);
+    const calendar = calendarRegion(app);
+
+    await calendar.getByRole("button", { name: /^Review/ }).click();
+    await expect(app.getByRole("dialog")).toBeVisible();
+    await calendar.getByRole("button", { name: /^Retro/ }).click();
+    // The open popover, not any: Review's stays mounted, marked closed, through its close
+    // animation, and on a slow runner Retro's mounts beside it, so a bare dialog locator matched
+    // two and failed strict mode. Deleting while Review's is still closing is the case under test.
+    const openPopover = app.locator('[role="dialog"][data-state="open"]');
+    await expect(openPopover.getByPlaceholder("Untitled")).toHaveValue("Retro");
+    await app.keyboard.press(mod("Mod+Shift+Backspace"));
+
+    await expect(calendar.getByRole("button", { name: /^Retro/ })).toHaveCount(0);
+    await expect(calendar.getByRole("button", { name: /^Review/ })).toBeVisible();
+  }
+);
+
 appTest("the current-time line moves as time passes @mock-only", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-06-08T10:00:00") });
   await page.clock.resume();
@@ -583,7 +615,7 @@ appTest("the current-time line moves as time passes @mock-only", async ({ page }
 });
 
 appTest(
-  "right-clicking a block opens its popover at once",
+  "right-clicking a block opens the page's menu, as a list row's does",
   { tag: ["@CAL-20"] },
   async ({ app }) => {
     await quickAdd(app, "Review today 2pm");
@@ -591,22 +623,49 @@ appTest(
     await quickAdd(app, "Standup every day at 10am");
     await openCalendarMode(app);
     const calendar = calendarRegion(app);
-    const popover = app.getByRole("dialog");
+    const menu = app.getByRole("menu");
+    const item = (name: string) => menu.getByRole("menuitem", { exact: true, name });
 
     for (const title of ["Review", "Offsite"]) {
       await appTest.step(`a ${title === "Review" ? "timed" : "all-day"} block`, async () => {
         await calendar.getByRole("button", { name: title }).first().click({ button: "right" });
-        await expect(popover).toBeVisible();
+        await expect(item("Complete")).toBeVisible();
+        await expect(item("Rename")).toBeVisible();
+        await expect(app.getByRole("dialog")).toHaveCount(0);
         await app.keyboard.press("Escape");
-        await expect(popover).not.toBeVisible();
+        await expect(menu).toHaveCount(0);
       });
     }
 
-    await appTest.step("a later occurrence of a repeating page", async () => {
-      await app.locator('button[aria-label="Next week"]').click();
-      await calendar.getByRole("button", { name: "Standup" }).first().click({ button: "right" });
-      await expect(popover).toBeVisible();
+    await appTest.step("Rename opens the block's popover on its title", async () => {
+      await calendar.getByRole("button", { name: /^Review/ }).click({ button: "right" });
+      await item("Rename").click();
+      const title = app.getByRole("dialog").getByPlaceholder("Untitled");
+      await expect(title).toBeFocused();
+      await expect(title).toHaveValue("Review");
+      await app.keyboard.press("Escape");
     });
+
+    await appTest.step("Delete takes the page off the calendar", async () => {
+      await calendar.getByRole("button", { name: "Offsite" }).first().click({ button: "right" });
+      await item("Delete").click();
+      await expect(calendar.getByRole("button", { name: "Offsite" })).toHaveCount(0);
+    });
+
+    await appTest.step(
+      "a later date of a repeating page offers only the series' edits",
+      async () => {
+        await app.locator('button[aria-label="Next week"]').click();
+        // The week's last day: added after 10am on a week's last day, the series starts on next
+        // week's first, and that first block is the page itself, with its full menu.
+        await calendar.getByRole("button", { name: "Standup" }).last().click({ button: "right" });
+        await expect(item("Stop repeating")).toBeVisible();
+        await expect(item("Complete")).toHaveCount(0);
+        await expect(item("Rename")).toHaveCount(0);
+        await expect(item("When…")).toHaveCount(0);
+        await expect(item("Repeat")).toHaveCount(0);
+      }
+    );
   }
 );
 
@@ -658,6 +717,159 @@ appTest("Escape in the editor unfocuses it first", { tag: ["@CAL-21:2"] }, async
     await expect(calendar).toBeVisible();
   });
 });
+
+/** What one painted frame showed of a block: whether the element marked before the tick is the one
+ *  in its slot, where it sits, and how it draws. */
+interface BlockFrame {
+  box: string;
+  element: "kept" | "replaced" | "gone";
+  label: string;
+  opacity: string;
+}
+
+/**
+ * Marks the two blocks' elements, ticks the first, and records both on every animation frame
+ * until `settleMs` after the tick. An assertion on where things end up passes over a block that
+ * vanished, moved or was replaced for a frame or two; the frames show it.
+ */
+async function tickAndWatchFrames(
+  app: Page,
+  ticked: Locator,
+  neighbour: Locator,
+  title: string,
+  settleMs = 1500
+): Promise<{ ticked: BlockFrame[]; neighbour: BlockFrame[] }> {
+  await ticked.evaluate(
+    (el) => ((window as unknown as { __tickedBlock: Element }).__tickedBlock = el)
+  );
+  await neighbour.evaluate(
+    (el) => ((window as unknown as { __neighbourBlock: Element }).__neighbourBlock = el)
+  );
+  await app.evaluate((ms) => {
+    type Probe = { done: Promise<unknown>; start: () => void };
+    const w = window as unknown as {
+      __tickedBlock: HTMLElement;
+      __neighbourBlock: HTMLElement;
+      __framesProbe: Probe;
+    };
+    const column = w.__tickedBlock.closest('[role="group"]')!;
+    // The slot is what's at the marked element's place in the column: the element itself, or
+    // whatever took over its title there.
+    const watch = (marked: HTMLElement) => {
+      const name = (marked.getAttribute("aria-label") ?? "").split(",")[0]!;
+      return () => {
+        const inSlot =
+          [...column.querySelectorAll<HTMLElement>("[data-cal-page-id]")].find(
+            (el) => (el.getAttribute("aria-label") ?? "").split(",")[0] === name
+          ) ?? null;
+        const el = marked.isConnected ? marked : inSlot;
+        const r = el?.getBoundingClientRect();
+        return {
+          box: r ? `${r.x},${r.y},${r.width},${r.height}` : "none",
+          element: marked.isConnected ? "kept" : inSlot ? "replaced" : "gone",
+          label: el?.getAttribute("aria-label") ?? "",
+          opacity: el ? getComputedStyle(el).opacity : "",
+        };
+      };
+    };
+    const readTicked = watch(w.__tickedBlock);
+    const readNeighbour = watch(w.__neighbourBlock);
+    const frames = { neighbour: [] as unknown[], ticked: [] as unknown[] };
+    let resolve: (v: unknown) => void = () => {};
+    const done = new Promise((r) => (resolve = r));
+    w.__framesProbe = {
+      done,
+      start: () => {
+        const until = performance.now() + ms;
+        // The first entry is the block as it stood before the tick.
+        frames.ticked.push(readTicked());
+        frames.neighbour.push(readNeighbour());
+        const frame = () => {
+          frames.ticked.push(readTicked());
+          frames.neighbour.push(readNeighbour());
+          if (performance.now() < until) requestAnimationFrame(frame);
+          else resolve(frames);
+        };
+        requestAnimationFrame(frame);
+      },
+    };
+  }, settleMs);
+
+  await ticked.hover();
+  await app.evaluate(() =>
+    (window as unknown as { __framesProbe: { start: () => void } }).__framesProbe.start()
+  );
+  await clickBlockCheckbox(ticked, title);
+  return app.evaluate(
+    () =>
+      (window as unknown as { __framesProbe: { done: Promise<unknown> } }).__framesProbe
+        .done as Promise<{ ticked: BlockFrame[]; neighbour: BlockFrame[] }>
+  );
+}
+
+/** Each run of frames that looked the same, once: a steady block is one entry, a flash is three. */
+function runs(frames: BlockFrame[], look: (f: BlockFrame) => string): string[] {
+  return frames.map(look).filter((seen, i, all) => i === 0 || seen !== all[i - 1]);
+}
+
+for (const repeating of [true, false]) {
+  appTest(
+    `ticking a ${repeating ? "repeating" : "plain"} page beside another redraws it in place and moves nothing`,
+    { tag: ["@CAL-36:2"] },
+    async ({ app }) => {
+      // Wide enough that a half column keeps its title rather than folding into "+1".
+      await app.setViewportSize({ height: 900, width: 2000 });
+      await quickAdd(app, "Standup today 10am");
+      await quickAdd(app, "Review today 10am");
+      await openCalendarMode(app);
+      const calendar = calendarRegion(app);
+      const standup = calendar
+        .getByRole("button", { name: /^Standup, / })
+        .filter({ hasNot: app.getByLabel("Recurring") });
+      const review = calendar.getByRole("button", { name: /^Review, / });
+      await centreInView(review);
+
+      if (repeating) {
+        await standup.click();
+        await app.getByRole("button", { name: "Set recurrence" }).click();
+        await app.getByRole("button", { name: /^Every day/ }).click();
+        await expect(
+          app.getByRole("button", { name: /Recurrence: every day/i }).first()
+        ).toBeVisible();
+        await expect(async () => {
+          await app.keyboard.press("Escape");
+          await expect(app.getByRole("dialog")).toHaveCount(0, { timeout: 500 });
+        }).toPass();
+      }
+      // Side by side: each takes half the column.
+      const before = { review: await review.boundingBox(), standup: await standup.boundingBox() };
+      expect(before.standup?.y).toBe(before.review?.y);
+      expect(before.standup?.width).toBeCloseTo(before.review?.width ?? 0, 0);
+      await app.mouse.move(0, 0);
+
+      const frames = await tickAndWatchFrames(app, standup.first(), review, "Standup");
+
+      await appTest.step("the ticked block keeps its element and its box", () => {
+        expect
+          .soft(runs(frames.ticked, (f) => `${f.element} at ${f.box}`))
+          .toEqual([`kept at ${frames.ticked[0]!.box}`]);
+      });
+
+      await appTest.step("it ends ticked and at half strength", () => {
+        const last = frames.ticked[frames.ticked.length - 1]!;
+        expect.soft(last.label).toMatch(/, done$/);
+        expect.soft(last.opacity).toBe("0.5");
+      });
+
+      await appTest.step("the page beside it keeps its element, its box and its look", () => {
+        const first = frames.neighbour[0]!;
+        expect(runs(frames.neighbour, (f) => `${f.element} at ${f.box}, ${f.opacity}`)).toEqual([
+          `kept at ${first.box}, ${first.opacity}`,
+        ]);
+      });
+    }
+  );
+}
 
 appTest(
   "after Escape unfocuses the editor, Space completes the open page and the arrows move",

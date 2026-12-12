@@ -94,7 +94,7 @@ fn summary_fires_after_quiet_hours_end_when_summary_time_passed() {
     ));
 }
 
-// qa: NOTIF-05:6
+// qa: NOTIF-05:5
 #[test]
 fn summary_fires_at_configured_time_when_quiet_hours_off() {
     let mut s = settings_with_quiet("22:00", "08:00");
@@ -158,7 +158,7 @@ fn summary_deferred_when_summary_time_inside_late_quiet_hours() {
     ));
 }
 
-// qa: NOTIF-05:6
+// qa: NOTIF-05:5
 #[test]
 fn summary_does_not_refire_same_day() {
     let s = settings_with_quiet("22:00", "08:00");
@@ -505,8 +505,11 @@ async fn run_tick_with(
         settings,
         runtime,
         now,
-        notifications_off,
-        &mut |title, body, id| shown.push((title.into(), body.into(), id.into())),
+        async || notifications_off,
+        &mut |title, body, id| {
+            shown.push((title.into(), body.into(), id.into()));
+            true
+        },
     )
     .await
     .unwrap();
@@ -645,6 +648,55 @@ async fn quiet_hours_name_a_reminder_they_silence_even_with_notifications_off() 
 
     assert_eq!(logged(&pool, "suppressed").await.len(), 5);
     assert!(logged(&pool, "refused").await.is_empty());
+}
+
+async fn asks_for_permission(
+    pool: &SqlitePool,
+    settings: &NotificationSettings,
+    now: chrono::DateTime<chrono::Local>,
+) -> bool {
+    let mut asked = false;
+    tick(
+        pool,
+        settings,
+        &mut SchedulerRuntime::default(),
+        now,
+        async || {
+            asked = true;
+            false
+        },
+        &mut |_, _, _| true,
+    )
+    .await
+    .unwrap();
+    asked
+}
+
+#[tokio::test]
+async fn a_tick_with_nothing_to_show_never_asks_for_notification_permission() {
+    let pool = test_pool().await;
+    let mut settings = settings_with_quiet("22:00", "08:00");
+    settings.quiet_hours_enabled = false;
+
+    assert!(!asks_for_permission(&pool, &settings, local_at(2026, 5, 25, 9, 0)).await);
+}
+
+#[tokio::test]
+async fn a_quiet_tick_never_asks_for_notification_permission() {
+    let pool = test_pool().await;
+    let now = local_at(2026, 5, 25, 9, 0);
+    seed_every_due_class(&pool, &now).await;
+
+    assert!(!asks_for_permission(&pool, &settings_with_quiet("08:00", "10:00"), now).await);
+}
+
+#[tokio::test]
+async fn a_tick_asks_for_notification_permission_once_a_reminder_is_due() {
+    let pool = test_pool().await;
+    let now = local_at(2026, 5, 25, 9, 0);
+    seed_every_due_class(&pool, &now).await;
+
+    assert!(asks_for_permission(&pool, &reminders_only(), now).await);
 }
 
 #[test]
@@ -1005,35 +1057,78 @@ fn summary_title_format() {
     assert_eq!(t, "Today — Sat, Apr 18");
 }
 
-// qa: NOTIF-05:6
+// qa: NOTIF-05:5
 #[test]
 fn summary_body_both_counts() {
-    assert_eq!(
-        format_summary_body(3, 2),
-        "3 scheduled · 2 overdue\nOpen Pikos to review."
-    );
+    assert_eq!(format_summary_body(3, 2), "3 scheduled · 2 overdue");
 }
 
-// qa: NOTIF-05:6
+// qa: NOTIF-05:5
 #[test]
 fn summary_body_today_only() {
-    assert_eq!(
-        format_summary_body(3, 0),
-        "3 scheduled\nOpen Pikos to review."
-    );
+    assert_eq!(format_summary_body(3, 0), "3 scheduled");
 }
 
-// qa: NOTIF-05:6
+// qa: NOTIF-05:5
 #[test]
 fn summary_body_overdue_only() {
-    assert_eq!(
-        format_summary_body(0, 2),
-        "2 overdue\nOpen Pikos to review."
-    );
+    assert_eq!(format_summary_body(0, 2), "2 overdue");
 }
 
-// qa: NOTIF-05:6
-#[test]
-fn summary_body_empty() {
-    assert_eq!(format_summary_body(0, 0), "Open Pikos to review.");
+struct Capture(std::sync::Mutex<Vec<String>>);
+
+impl log::Log for Capture {
+    fn enabled(&self, _: &log::Metadata) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record) {
+        self.0.lock().unwrap().push(record.args().to_string());
+    }
+
+    fn flush(&self) {}
+}
+
+static CAPTURE: Capture = Capture(std::sync::Mutex::new(Vec::new()));
+
+#[tokio::test]
+async fn a_reminder_the_system_would_not_show_is_not_logged_as_fired() {
+    let _ = log::set_logger(&CAPTURE);
+    log::set_max_level(log::LevelFilter::Info);
+    let pool = test_pool().await;
+    let now = local_at(2026, 5, 25, 9, 0);
+    insert_test_page(&pool, TestPage::new("refused", "Dentist"))
+        .await
+        .unwrap();
+    insert_schedule(&pool, "s-refused", "refused", &local_wall(&now, 15), None).await;
+    insert_reminder(&pool, "refused", 15).await;
+    let mut settings = settings_with_quiet("22:00", "08:00");
+    settings.quiet_hours_enabled = false;
+    settings.overdue_alerts = false;
+    let mut handed: Vec<String> = Vec::new();
+
+    tick(
+        &pool,
+        &settings,
+        &mut SchedulerRuntime::default(),
+        now,
+        async || false,
+        &mut |_, _, log_id| {
+            handed.push(log_id.to_string());
+            false
+        },
+    )
+    .await
+    .unwrap();
+
+    let [log_id] = handed.as_slice() else {
+        panic!("expected one reminder handed over, got {handed:?}");
+    };
+    let fired = CAPTURE
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|line| line.starts_with("notification_fired") && line.contains(log_id.as_str()));
+    assert!(!fired, "log_id {log_id} was logged as fired");
 }

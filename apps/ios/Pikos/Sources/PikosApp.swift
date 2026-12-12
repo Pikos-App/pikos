@@ -9,29 +9,29 @@ import WidgetKit
 
 @main
 struct PikosApp: App {
-    // No defaults: `store` and `sync` are built together in `init`, and a default
-    // would construct a `WorkspaceStore` that is thrown away.
+    // No default values: `store` and `sync` are built together in `init` so the second can read
+    // the first, and a default would construct a `WorkspaceStore` that is thrown away.
     @State private var store: WorkspaceStore
     @State private var settings = SettingsStore()
     @State private var sync: CalendarSyncStore
     @State private var exports: ExportStore
     @State private var reminders: ReminderScheduler
     @State private var route = Route.shared
-    /// Not in the environment: only the shell talks to it.
+    /// The home screen's search, kept in step with the workspace. Only the shell talks to it.
     @State private var spotlight: SpotlightIndexer
     @State private var deviceSync: DeviceSync
 
-    /// Held for the app's life: the notification center keeps its delegate weakly, and a
-    /// dropped one makes a reminder tap open the app wherever it last was.
+    /// Held for the life of the app: the notification center keeps only a weak reference to its
+    /// delegate, and a dropped one would leave a reminder's tap opening the app wherever it was.
     private let notificationDelegate: ReminderNotificationDelegate
 
     init() {
-        // App Intents reach the router through `@Dependency`. Register before any intent can
-        // run, since an intent may be what launched the app.
+        // App Intents run in this process and reach the router through `@Dependency`. Registered
+        // here because an intent may be what launched the app.
         AppDependencyManager.shared.add { Route.shared }
 
-        // Sync reads the workspace through a closure: `start()` opens it asynchronously, so
-        // capturing nil here would leave sync unable to do anything.
+        // The sync store reads the workspace through a closure: `WorkspaceStore.start()` opens it
+        // asynchronously, so capturing nil once would leave sync permanently unable to do anything.
         let pages = WorkspaceStore()
         _store = State(initialValue: pages)
         let calendars = CalendarSyncStore(workspace: { pages.handle })
@@ -40,8 +40,15 @@ struct PikosApp: App {
         let scheduler = ReminderScheduler(workspace: { pages.handle })
         _reminders = State(initialValue: scheduler)
         _spotlight = State(initialValue: SpotlightIndexer(workspace: { pages.handle }))
-        _deviceSync = State(
-            initialValue: DeviceSync(workspace: { pages.handle }, onApplied: { await pages.refresh() }))
+        let device = DeviceSync(workspace: { pages.handle }, onApplied: { await pages.refresh() })
+        _deviceSync = State(initialValue: device)
+
+        // Here rather than in the first screen's task: a push can launch the app in the background,
+        // where no screen appears, and Apple's sync engine takes the push only once it exists.
+        Task { @MainActor in
+            await pages.ensureStarted()
+            await device.resume()
+        }
 
         PikosTips.configure()
 
@@ -52,7 +59,8 @@ struct PikosApp: App {
             }
         #endif
 
-        // A tap and "Complete" reuse the widget link and the checkbox's store method.
+        // The delegate routes a tap through the same link a widget uses, and "Complete" through the
+        // same store method as the checkbox, so a notification is not a second code path.
         let delegate = ReminderNotificationDelegate(
             onOpen: { pageId in
                 if let url = URL(string: "pikos://page/\(pageId)") {
@@ -67,15 +75,17 @@ struct PikosApp: App {
         UNUserNotificationCenter.current().delegate = delegate
         ReminderScheduler.registerCategories()
 
-        // Registered before launch finishes, which in SwiftUI means here. The order matters: a
-        // meeting that landed in the calendar sync gets its reminder planned in the same wake.
-        // The workspace may not be open in a background launch, so it is opened on demand.
+        // Registered before launch finishes. The handler pulls the connected calendars, then
+        // re-plans the reminder horizon over what arrived, then asks for the next refresh, so a
+        // meeting that just synced gets its reminder in the same wake. The workspace may not be
+        // open in a background launch, so it is opened on demand.
         // The main queue: the handler is main-actor code, and on the scheduler's own queue the
         // isolation check stopped the app every time a refresh ran.
         BGTaskScheduler.shared.register(
             forTaskWithIdentifier: ReminderScheduler.refreshTaskIdentifier, using: .main
         ) { task in
-            // `BGTask` is not Sendable: it crosses into the main actor in a box, completed once there.
+            // The task object is not Sendable; it crosses into the main actor in a box, is
+            // completed exactly once there, and is never shared beyond that.
             let handle = BackgroundTaskHandle(task: task)
             let work = Task { @MainActor in
                 await pages.ensureStarted()
@@ -88,7 +98,7 @@ struct PikosApp: App {
         }
     }
 
-    /// Boxes the non-Sendable `BGTask` for the hop to the main actor.
+    /// See the comment at the registration above.
     private struct BackgroundTaskHandle: @unchecked Sendable {
         let task: BGTask
     }
@@ -119,24 +129,40 @@ struct PikosApp: App {
             .onChange(of: store.dataVersion) {
                 Task { await deviceSync.localChangesHappened() }
             }
+            .onChange(of: store.typedSaves) {
+                Task { await deviceSync.localChangesHappened() }
+            }
             .onReceive(
                 NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             ) { _ in
                 Task { await deviceSync.fetchNow() }
             }
-            // Opening runs migrations, so it happens once, in the app process. A widget must never
-            // be the process that migrates.
+            .onReceive(
+                NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+            ) { _ in
+                Task { await deviceSync.localChangesHappened() }
+            }
+            // Opening the workspace runs migrations, so it happens once, in the app process: a
+            // widget must never be the one that migrates.
             .task {
-                await store.start()
-                await deviceSync.resume()
-                // An intent or link may have arrived while the workspace was opening.
+                await store.ensureStarted()
+                // An intent or deep link may have arrived while the workspace was opening.
                 route.applyPending(to: store)
                 #if DEBUG
                     await DemoWorkspace.applyScreen(route: route, store: store)
                 #endif
                 await reminders.sync()
+                // The launch's own `.active` arrives while the workspace is still opening, so
+                // the foreground sync skips it; this is that sync for a cold launch.
+                let before = sync.lastAutomaticSyncAt
+                await sync.syncIfStale()
+                if sync.lastAutomaticSyncAt != before {
+                    await store.refresh()
+                }
             }
             .onOpenURL { url in route.handle(url, store: store) }
+            // A page chosen from the home screen's search goes through the same link a widget tap
+            // uses, so Spotlight is not a second code path.
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
                 guard let pageId = SpotlightIndexer.pageId(from: activity),
                     let url = URL(string: "pikos://page/\(pageId)")
@@ -170,11 +196,16 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.verticalSizeClass) private var heightClass
 
-    /// The page open when the app was last put away, and when.
-    ///
-    /// Scene storage because it is this window's state, forgotten with the scene.
+    /// The page that was open when the app was last put away, and when. Scene storage rather
+    /// than a preference: it is this window's state, one of several on iPad, and is forgotten with
+    /// the scene. See `restoreOpenPage`.
     @SceneStorage("pikos.openPage") private var openPage = ""
     @SceneStorage("pikos.openPageAt") private var openPageAt: Double = 0
+
+    private var seriesMoveTitle: String {
+        let title = store.seriesMove.map { $0.page.title.isEmpty ? String(localized: "Untitled") : $0.page.title }
+        return String(localized: "Move “\(title ?? "")”?")
+    }
 
     var body: some View {
         @Bindable var route = route
@@ -205,28 +236,61 @@ struct RootView: View {
         .sheet(isPresented: $route.isSettingsPresented) { SettingsScreen() }
         .sheet(isPresented: $route.isTrashPresented) { TrashSheet() }
         .sheet(isPresented: $route.isFolderManagerPresented) { FolderManagerSheet() }
-        // One sheet for every quick-add entry, so the prefill is read and cleared in one place.
+        // One sheet for quick add, wherever it was asked for, so the prefill is read and cleared
+        // in one place.
         .sheet(
             isPresented: $route.isQuickAddPresented,
-            // Otherwise the next manual open inherits the last prefill. `onDismiss` is declared
-            // before `content`, so it can't be a second trailing closure.
+            // Otherwise the next manual open would inherit the last link's text or calendar slot.
+            // `onDismiss` is declared before `content`, so it cannot be a second trailing closure.
             onDismiss: { route.clearQuickAddPrefill() }
         ) {
             QuickAddSheet(
-                prefill: route.quickAddPrefill.isEmpty ? route.quickAddDraft : route.quickAddPrefill,
+                draft: route.quickAddPrefill.isEmpty
+                    ? route.quickAddDraft : Route.QuickAddDraft(line: route.quickAddPrefill),
                 prefillDate: route.quickAddPrefillDate,
                 prefillMinutes: route.quickAddPrefillMinutes,
                 context: route.quickAddContext)
         }
-        // Above every tab and sheet, so a failed calendar write isn't an alert waiting on the list.
+        // Errors surface above every tab and sheet, so a failed write on the calendar is not an
+        // alert waiting on the page list.
         .alert(
-            "Something went wrong",
+            store.failure?.title ?? "",
             isPresented: Binding(
-                get: { store.errorMessage != nil },
-                set: { if !$0 { store.errorMessage = nil } }
+                get: { store.failure != nil },
+                set: { if !$0 { store.failure = nil } }
             ),
             actions: { Button("OK", role: .cancel) {} },
-            message: { Text(store.errorMessage ?? "") }
+            message: { Text(store.failure?.message ?? "") }
+        )
+        // An alert rather than an action sheet: on an iPad a sheet asked from the root has no
+        // control to point at.
+        .alert(
+            seriesMoveTitle,
+            isPresented: Binding(
+                get: { store.seriesMove != nil },
+                set: { if !$0 { store.seriesMove = nil } }
+            ),
+            presenting: store.seriesMove,
+            actions: { move in
+                Button("This Date") {
+                    Task { await store.moveDate(of: move.page, to: move.start, end: move.end, saying: move.day) }
+                }
+                if move.canSplit {
+                    Button("This and Following") {
+                        Task { await store.splitSeries(move) }
+                    }
+                }
+                Button("All Dates") {
+                    Task { await store.moveSeries(move) }
+                }
+                Button("Cancel", role: .cancel) {}
+            },
+            message: { move in
+                Text(
+                    move.canSplit
+                        ? "It repeats. Move just this date, this and the dates after it, or every date it has."
+                        : "It repeats. Move just this date, or every date it has.")
+            }
         )
         .alert(
             "Started a new workspace",
@@ -237,14 +301,15 @@ struct RootView: View {
             actions: { Button("OK", role: .cancel) {} },
             message: { Text(store.startupNote ?? "") }
         )
-        // A page added by Siri, a widget or a Shortcut lands while suspended, so re-read on
-        // foreground.
+        // A page added by Siri, a widget or a Shortcut lands while the app is suspended, so coming
+        // back to the foreground re-reads the workspace.
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
                 guard !store.isLoading else { return }
-                // The list first so what is here shows at once, then stale calendars, then the list
-                // again if they brought anything: that bump re-plans the reminders.
+                // The list first so what is here shows at once, then the calendars if it has been a
+                // while, then the list again if they brought anything: that second refresh bumps the
+                // version, which re-plans the reminders.
                 Task {
                     await store.refresh()
                     let before = calendars.lastAutomaticSyncAt
@@ -254,15 +319,17 @@ struct RootView: View {
                     }
                 }
             case .background:
-                // Leaving is the last sure run: re-plan the horizon and ask to be woken to extend it.
+                // Leaving is the last moment this process is sure to run for a while: re-plan the
+                // horizon and ask to be woken to extend it.
                 Task { await reminders.sync() }
                 ReminderScheduler.scheduleBackgroundRefresh()
             default:
                 break
             }
         }
-        // Every write can move a reminder or change a widget, so both follow the version
-        // rather than guess which writes matter. Cancelling the sleep debounces a burst to one plan.
+        // Every write can move, add or remove a reminder and change what a widget shows, so both
+        // follow the version rather than guessing which writes matter. Debounced by cancellation:
+        // a bulk move plans once, after the last write.
         .task(id: store.dataVersion) {
             guard store.dataVersion > 0 else { return }
             try? await Task.sleep(for: .seconds(1))
@@ -283,8 +350,8 @@ struct RootView: View {
         .onChange(of: settings.defaultReminderMinutes) { _, _ in
             Task { await reminders.sync() }
         }
-        // An intent can ask for a scope after launch. `showToday()` has no store, so it records
-        // the request and this applies it.
+        // An App Intent can ask for a scope at any time. `Route.showToday()` has no store to move
+        // (it runs from `perform()`, which has no view), so it records the request and this applies it.
         .onChange(of: route.pendingScope) { _, pending in
             guard pending != nil else { return }
             route.applyPending(to: store)
@@ -301,8 +368,13 @@ struct RootView: View {
         .environment(\.calendar, settings.calendar)
     }
 
-    /// Reopens the page that was open when the app was put away, within `restoreWindow`.
-    /// A link or intent that already pushed a page wins, and a trashed page is not restored.
+    /// Land back on the page that was open, if the app was only just put away.
+    ///
+    /// iOS ends a suspended app without telling it, so the page is restored, but only within a few
+    /// hours: the app opens on Today, and a note from three days ago over the morning's list breaks
+    /// that. A link or intent that arrived during launch has already pushed a page and wins, so a
+    /// non-empty path is left alone. A page trashed since, here or on another device, is not brought
+    /// back.
     private func restoreOpenPage() async {
         guard route.path.isEmpty, !openPage.isEmpty, let workspace = store.handle else { return }
         let saved = Date(timeIntervalSince1970: openPageAt)
@@ -320,7 +392,5 @@ struct RootView: View {
         route.path = [.page(openPage)]
     }
 
-    /// The app opens on Today, so a note from days ago must not appear over the morning's
-    /// list. This window separates an interruption from starting a day.
     private static let restoreWindow: TimeInterval = 4 * 60 * 60
 }

@@ -1,5 +1,5 @@
-// Each label pairs a short string with the full date as a tooltip, and reports whether the
-// schedule has passed so the caller can colour it. Locale is left to the system, as elsewhere.
+// Date chip labels for the page list. Locale is left to the system so these read the way the
+// rest of the app does.
 
 import { addDays, endOfDay, startOfDay } from "date-fns";
 
@@ -12,11 +12,12 @@ export interface PageDateLabel {
   tooltip: string;
 }
 
+/** Always-minutes format: 2:00p, 2:30p, 10:00a, 12:15p. */
 export function formatCompactTime(date: Date): string {
   return formatClockTime(date.getHours(), date.getMinutes());
 }
 
-/** "Monday, March 23, 2026". */
+/** Full-word date for a tooltip: "Monday, March 23, 2026". */
 export function formatLongDate(date: Date): string {
   return date.toLocaleDateString(undefined, {
     day: "numeric",
@@ -40,13 +41,60 @@ function tooltipFor(iso: string): string {
       });
 }
 
-/** An all-day date is due for its whole day, so it counts from that day's start, not now. */
+/** An all-day date is due for the whole of its day, so it counts from that day's start, not from now. */
 export function isDueSoon(iso: string, now: Date = new Date()): boolean {
   const date = parseLocalISO(iso);
   const windowStart = isAllDayIso(iso) ? startOfDay(now) : now;
   const windowEnd = endOfDay(addDays(now, 3));
 
   return date >= windowStart && date <= windowEnd;
+}
+
+/** How a list row's date is coloured: red, amber, or the tertiary grey every other date takes. */
+export type RowDateTone = "overdue" | "next" | "quiet";
+
+export interface DatedRow {
+  id: string;
+  start: string;
+  isDone: boolean;
+}
+
+/**
+ * The one row in a list whose date is amber: the earliest open timed page still ahead today, or,
+ * once no timed page is left ahead, the first open all-day page today in the list's order. Amber
+ * on every page due within days coloured nearly every row by late morning.
+ */
+export function nextDueTodayId(rows: readonly DatedRow[], now: Date): string | undefined {
+  const todayEnd = endOfDay(now);
+  const openToday = rows.filter((row) => {
+    const date = parseLocalISO(row.start);
+    return !row.isDone && date >= startOfDay(now) && date <= todayEnd;
+  });
+  const timedAhead = openToday.filter(
+    (row) => !isAllDayIso(row.start) && parseLocalISO(row.start) >= now
+  );
+
+  if (timedAhead.length > 0) {
+    return timedAhead.reduce((a, b) => (parseLocalISO(b.start) < parseLocalISO(a.start) ? b : a))
+      .id;
+  }
+
+  return openToday.find((row) => isAllDayIso(row.start))?.id;
+}
+
+/** Red only for an open page from an earlier day, so a time already past today stays grey. */
+export function rowDateTone(
+  start: string,
+  isDone: boolean,
+  isNextDue: boolean,
+  now: Date
+): RowDateTone {
+  const isEarlierDay = parseLocalISO(start) < startOfDay(now);
+
+  if (isDone) return "quiet";
+  if (isEarlierDay) return "overdue";
+
+  return isNextDue ? "next" : "quiet";
 }
 
 export function formatPageDate(iso: string, now: Date = new Date()): PageDateLabel {
@@ -59,8 +107,7 @@ export function formatPageDate(iso: string, now: Date = new Date()): PageDateLab
 
   const tooltip = tooltipFor(iso);
 
-  // Timed events today always show the time, keeping them distinct from an all-day event on the
-  // same date.
+  // A timed event today shows its time, which keeps it distinct from an all-day event that day.
   if (!isAllDay && isToday) {
     return { isPast, label: formatCompactTime(date), tooltip };
   }
@@ -75,35 +122,6 @@ export function formatPageDate(iso: string, now: Date = new Date()): PageDateLab
     ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
   });
 
-  // Timed non-today shows the date only; the time is in the tooltip.
   const label = dateLabel;
   return { isPast, label, tooltip };
-}
-
-export function formatPageRelativeTime(iso: string, now: Date = new Date()): PageDateLabel {
-  const isAllDay = isAllDayIso(iso);
-  const tooltip = tooltipFor(iso);
-
-  if (isAllDay) {
-    const date = parseLocalISO(iso);
-    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const diffDays = Math.round((date.getTime() - todayMidnight.getTime()) / 86400000);
-    if (diffDays === 0) return { isPast: false, label: "today", tooltip };
-    if (diffDays < 0) return { isPast: true, label: `${Math.abs(diffDays)}d`, tooltip };
-    return { isPast: false, label: `${diffDays}d`, tooltip };
-  }
-
-  const date = parseLocalISO(iso);
-  const diffMs = date.getTime() - now.getTime();
-  const isPast = diffMs < 0;
-  const abs = Math.abs(diffMs);
-  const absMins = Math.round(abs / 60000);
-
-  // Within the hour or the day, the relative label alone is already time-informative.
-  if (absMins < 60)
-    return { isPast: isPast && absMins > 0, label: absMins === 0 ? "now" : `${absMins}m`, tooltip };
-  const absHours = Math.round(abs / 3600000);
-  if (absHours < 24) return { isPast, label: `${absHours}hr`, tooltip };
-  const days = Math.round(abs / 86400000);
-  return { isPast, label: `${days}d`, tooltip };
 }

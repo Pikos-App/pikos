@@ -15,14 +15,14 @@ function view(
     method = "GET",
     status = 200,
     type = "text/html; charset=utf-8",
-  }: { agent?: string; method?: string; status?: number; type?: string } = {},
+  }: { agent?: string; method?: string; status?: number; type?: string } = {}
 ) {
   const headers = new Headers({ "user-agent": agent });
   if (referer) headers.set("referer", referer);
   return referrerToCount(
     new Request("https://pikos.app/download", { headers, method }),
     new Response(null, { headers: { "content-type": type }, status }),
-    NOW,
+    NOW
   );
 }
 
@@ -53,6 +53,8 @@ describe("referrerToCount", () => {
 
   it("does not count bots or scripts", () => {
     expect(view("https://example.com/", { agent: "curl/8.7.1" })).toBeNull();
-    expect(view("https://example.com/", { agent: "Mozilla/5.0 (compatible; Googlebot/2.1)" })).toBeNull();
+    expect(
+      view("https://example.com/", { agent: "Mozilla/5.0 (compatible; Googlebot/2.1)" })
+    ).toBeNull();
   });
 });

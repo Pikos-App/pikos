@@ -48,7 +48,6 @@ pub fn answer(action: PageAction, page: PageFacts) -> &'static str {
 
     match action {
         PageAction::Rename if page.acts_on > 1 => "several-pages",
-        PageAction::ClearDate if page.is_recurring => "repeats",
         PageAction::ClearDate if !page.has_date => "no-date",
         _ => "offered",
     }

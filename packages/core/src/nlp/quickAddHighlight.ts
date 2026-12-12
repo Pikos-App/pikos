@@ -42,9 +42,21 @@ export function quickAddHighlightTokens(line: string, title: string): QuickAddHi
   const lineWords = considered.map((word) => normalised(line.slice(word.start, word.end)));
   const kept = commonSubsequence(lineWords, titleWords);
 
+  let previousWhen: QuickAddHighlightToken | undefined;
   considered.forEach((word, index) => {
-    if (kept.has(index)) return;
-    tokens.push({ ...word, kind: kindOf(line.slice(word.start, word.end)) });
+    if (kept.has(index)) {
+      previousWhen = undefined;
+      return;
+    }
+    const kind = kindOf(line.slice(word.start, word.end));
+    // A run of when-words, like "tomorrow at 3pm", is one phrase, so it reads as one pill.
+    if (kind === "when" && previousWhen) {
+      previousWhen.end = word.end;
+      return;
+    }
+    const token = { ...word, kind };
+    tokens.push(token);
+    previousWhen = kind === "when" ? token : undefined;
   });
 
   return tokens.sort((a, b) => a.start - b.start);

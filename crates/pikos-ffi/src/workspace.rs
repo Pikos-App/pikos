@@ -1,10 +1,18 @@
-//! The database, as Swift sees it: a thin async wrapper over `pikos-db`, the single writer behind
-//! the desktop app and CLI. Nothing here reimplements storage logic.
+//! The database, as Swift sees it.
 //!
-//! [`Workspace::open`] takes a path because the App Group container's identifier is a provisioning
-//! concern, not a data-layer one. [`ReadOnlyWorkspace`] makes the one-writer rule a type, so a widget
-//! can only get hold of the read side. WAL comes from `pikos_db::open_pool`.
+//! A thin async wrapper over `pikos-db`, the single writer behind the desktop app and the CLI.
+//! Nothing here reimplements storage logic: a second writer is how two clients end up
+//! disagreeing about what a page is.
+//!
+//! [`Workspace::open`] takes a path, because where the file lives is the caller's business. On
+//! iOS it is inside the App Group container so widget extensions can read the same database,
+//! but that identifier is a provisioning concern and putting it here would bake a build
+//! setting into a Rust crate.
+//!
+//! One writer in the app process, extensions read-only, WAL mode: [`ReadOnlyWorkspace`]
+//! enforces that by type, and WAL comes from `pikos_db::open_pool`.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use pikos_core::calendar::occurrences::{
@@ -17,7 +25,6 @@ use crate::{CalendarEntry, Occurrence, RecurringCompletion};
 use pikos_db::{
     AppError, NewPage as DbNewPage, PageFilter as DbPageFilter, PageUpdate as DbPageUpdate,
 };
-
 /// What can go wrong, in terms Swift can act on.
 ///
 /// Deliberately coarse. Swift's realistic responses are "tell the user",
@@ -104,9 +111,11 @@ impl WorkspaceError {
 impl From<AppError> for WorkspaceError {
     fn from(error: AppError) -> Self {
         match error {
-            // A sentence written for a user, passed through rather than wrapped as a failure.
+            // The data layer's conflicts carry a sentence written for a user, so it passes
+            // through rather than being wrapped in a failure message.
             AppError::Conflict(message) => WorkspaceError::Refused { message },
-            // Only sync produces one: "server unreachable" must not read as "notes damaged".
+            // Only sync produces one, and it separates "your calendar server is unreachable"
+            // from "your notes are damaged".
             AppError::Network(message) => WorkspaceError::Network { message },
             other => WorkspaceError::Database {
                 message: other.to_string(),
@@ -114,7 +123,6 @@ impl From<AppError> for WorkspaceError {
         }
     }
 }
-
 /// A page without its content, for list and calendar screens.
 ///
 /// Content is excluded on purpose: a list of several hundred pages would
@@ -329,10 +337,17 @@ pub enum CompletedScope {
     /// Everything ever completed in one folder.
     Folder { id: String },
 }
-
-// Manual by construction. No Google grant: it waits on a loopback listener that dies when iOS
-// suspends the app, and wants `ASWebAuthenticationSession`. No background polling: iOS suspends
-// the sync loop's timer.
+//
+// CalDAV account management and a manual sync are plain async functions over the pool and the
+// OS keychain, so they port unchanged. Two things structurally don't:
+//
+//   - Google. The grant waits on a loopback TCP listener inside the app process, and leaving
+//     for the browser starts iOS suspending that process. It needs
+//     `ASWebAuthenticationSession`; the PKCE half is transport-agnostic.
+//   - Background polling. `run_sync_loop` is an in-process timer, which iOS suspends within
+//     seconds of backgrounding.
+//
+// So every sync here is one the user asked for, by hand, with the app open.
 
 /// One connected calendar account.
 #[derive(Debug, uniffi::Record)]
@@ -440,7 +455,6 @@ impl From<pikos_calendar_sync::CalendarSyncResult> for CalendarSyncResult {
         }
     }
 }
-
 /// How often a page repeats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum RepeatFreq {
@@ -627,16 +641,6 @@ pub enum FocusOutcome {
     TooShort { label: String },
 }
 
-/// One file of an export, ready to be written.
-#[derive(Debug, uniffi::Record)]
-pub struct ExportFile {
-    /// Path relative to the export's root, `/` separated — `"Work/Notes.md"`.
-    /// Never absolute and never above the root; the caller joins it to whatever
-    /// directory it is writing into.
-    pub path: String,
-    pub contents: String,
-}
-
 /// One colour a folder can be.
 #[derive(Debug, uniffi::Record)]
 pub struct PaletteColor {
@@ -654,11 +658,10 @@ pub struct OverdueMoveResult {
     /// this is the only place they are told that something stayed behind.
     pub label: String,
     /// Every page that moved, with the date it came from. Hand this straight
-    /// back to `undo_overdue_move`.
+    /// back to `undo_overdue_move`. A repeating page's date moved to today is
+    /// not in it: that date became a page of its own, which putting back would
+    /// delete.
     pub moved: Vec<MovedPage>,
-    /// Left where they were because the series has a gap, and closing it is a
-    /// decision rather than a drag.
-    pub recurring_kept: u32,
     /// Left where they were because a calendar owns the schedule.
     pub synced_kept: u32,
 }
@@ -708,6 +711,8 @@ pub struct PageQuery {
 impl From<PageQuery> for DbPageFilter {
     fn from(q: PageQuery) -> Self {
         DbPageFilter {
+            // The data layer's tri-state: absent for any, JSON null for the inbox, a string for
+            // a folder.
             folder_id: match q.folder {
                 None | Some(FolderScope::Any) => None,
                 Some(FolderScope::Inbox) => Some(serde_json::Value::Null),
@@ -796,10 +801,14 @@ pub struct SearchHit {
     pub status: String,
     pub subtitle: Option<String>,
     pub scheduled_start: Option<String>,
+    pub scheduled_end: Option<String>,
+    pub folder_id: Option<String>,
     pub priority: i64,
     pub tags: Vec<String>,
     /// The start of the body, for a title match with nothing else to show.
     pub content_preview: String,
+    pub is_recurring: bool,
+    pub schedule_locked: bool,
 }
 
 #[derive(Debug, uniffi::Record)]
@@ -834,9 +843,13 @@ impl From<pikos_db::SearchResult> for SearchHit {
             status: r.status,
             subtitle: r.subtitle,
             scheduled_start: r.scheduled_date,
+            scheduled_end: r.scheduled_end,
+            folder_id: r.folder_id,
             priority: i64::from(r.priority),
             tags: r.tags,
             content_preview: r.content_preview,
+            is_recurring: r.is_recurring,
+            schedule_locked: r.schedule_locked,
         }
     }
 }
@@ -850,7 +863,8 @@ async fn create_quick_add_page(
     schedule: bool,
 ) -> Result<Page, WorkspaceError> {
     let priority = quick_add_priority(&input.priority);
-    // The body typed after "//" becomes the document; `create_page` derives the searchable text.
+    // The body typed after "//", written as the page's document. `create_page` derives the
+    // searchable text from it.
     let content = input.content.as_deref().map(pikos_db::build_tiptap_doc);
     let page = workspace
         .create_page(NewPage {
@@ -868,11 +882,14 @@ async fn create_quick_add_page(
         })
         .await?;
 
+    // Reminder leads are rows of their own, written once the page exists. The parser has
+    // resolved them against the schedule's shape, as the desktop does.
     for minutes_before in input.reminder_minutes.iter().flatten() {
         pikos_db::create_page_reminder(&workspace.pool, &page.id, *minutes_before).await?;
     }
 
-    // Priority is not a `NewPage` field. Unchanged on a new page already means the default.
+    // Priority is not a `NewPage` field, so it takes a second write, only when the line said
+    // something: "unchanged" on a new page already is the default.
     let Some(priority) = priority else {
         return Ok(page);
     };
@@ -903,10 +920,10 @@ fn quick_add_priority(
         Some(P::High) => 2,
         Some(P::Medium) => 3,
         Some(P::Low) => 4,
+        // `!0` is an explicit clear, already the default on a new page.
         None => 0,
     })
 }
-
 /// A read-write handle on a Pikos workspace.
 ///
 /// Exactly one of these should exist per process. SQLite in WAL mode tolerates
@@ -915,6 +932,33 @@ fn quick_add_priority(
 #[derive(Debug, uniffi::Object)]
 pub struct Workspace {
     pub(crate) pool: sqlx::SqlitePool,
+    reads: crate::tally::ReadTally,
+    keychain: pikos_calendar_sync::Keychain,
+}
+
+impl Workspace {
+    async fn open_with(
+        path: &str,
+        keychain: pikos_calendar_sync::Keychain,
+    ) -> Result<Arc<Self>, WorkspaceError> {
+        let pool = pikos_db::open_pool(path)
+            .await
+            .map_err(WorkspaceError::opening)?;
+        Ok(Arc::new(Workspace {
+            pool,
+            reads: Default::default(),
+            keychain,
+        }))
+    }
+
+    /// The app's own open, with a keychain a test can read back and hand to the next launch.
+    #[cfg(test)]
+    pub(crate) async fn open_with_keychain(
+        path: &str,
+        keychain: pikos_calendar_sync::Keychain,
+    ) -> Result<Arc<Self>, WorkspaceError> {
+        Self::open_with(path, keychain).await
+    }
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -927,10 +971,7 @@ impl Workspace {
     /// process that migrates the database.
     #[uniffi::constructor]
     pub async fn open(path: String) -> Result<Arc<Self>, WorkspaceError> {
-        let pool = pikos_db::open_pool(&path)
-            .await
-            .map_err(WorkspaceError::opening)?;
-        Ok(Arc::new(Workspace { pool }))
+        Self::open_with(&path, pikos_calendar_sync::Keychain::system()).await
     }
 
     /// The editor schema this build writes. A page whose
@@ -941,7 +982,8 @@ impl Workspace {
 
     pub async fn list_pages(&self, query: PageQuery) -> Result<Vec<PageSummary>, WorkspaceError> {
         let pages = pikos_db::list_pages_impl(&self.pool, Some(query.into())).await?;
-        Ok(pages.into_iter().map(Into::into).collect())
+        let pages: Vec<PageSummary> = pages.into_iter().map(Into::into).collect();
+        Ok(self.reads.noted(pages, Vec::len))
     }
 
     /// Hand-arrange a folder, or the Inbox when `folder_id` is `None`, in the order given.
@@ -1005,9 +1047,10 @@ impl Workspace {
             &self.pool,
             Some(pikos_db::PageFilter {
                 scheduled_after: Some(today.clone()),
-                // The window's last day plus a time at the end of it: the column mixes `YYYY-MM-DD` and
-                // `YYYY-MM-DDTHH:MM:SS` and compares lexicographically, so a bare date bound would drop
-                // every timed row on the last day.
+                // The last day plus a time at its end: the column holds `YYYY-MM-DD` for all-day
+                // and `YYYY-MM-DDTHH:MM:SS` for timed, compared lexicographically, so a bare
+                // date bound would drop every timed row on the last day
+                // (`"2026-09-19T14:00:00" > "2026-09-19"`).
                 scheduled_before: Some(format!("{end}T23:59:59")),
                 open_only: Some(true),
                 ..Default::default()
@@ -1018,17 +1061,17 @@ impl Workspace {
         .map(Into::into)
         .collect();
 
-        Ok(
-            pikos_core::views::group_upcoming(pages, &today, &now, |page| {
-                page.scheduled_start.as_deref()
-            })
-            .into_iter()
-            .map(|day| UpcomingDay {
-                date: day.date,
-                pages: day.pages,
-            })
-            .collect(),
-        )
+        let days: Vec<UpcomingDay> =
+            pikos_core::views::group_upcoming(pages, &now, |page| page.scheduled_start.as_deref())
+                .into_iter()
+                .map(|day| UpcomingDay {
+                    date: day.date,
+                    pages: day.pages,
+                })
+                .collect();
+        Ok(self
+            .reads
+            .noted(days, |days| days.iter().map(|day| day.pages.len()).sum()))
     }
 
     /// The next window of the Inbox's or a folder's open pages, in the order `sort` puts them.
@@ -1056,7 +1099,8 @@ impl Workspace {
             zone: pikos_db::device_zone().name().to_string(),
             dates: None,
         };
-        window_of(&self.pool, &key, after, limit).await
+        let window = window_of(&self.pool, &key, after, limit).await?;
+        Ok(self.reads.noted(window, |w| w.pages.len()))
     }
 
     /// Today a window at a time: what slipped from earlier days, oldest first, read like a list,
@@ -1081,11 +1125,12 @@ impl Workspace {
         let first = after.is_none();
         let earlier = window_of(&self.pool, &key, after, limit).await?;
         if !first {
-            return Ok(TodayWindow {
+            let window = TodayWindow {
                 earlier,
                 slipped_today: Vec::new(),
                 today: Vec::new(),
-            });
+            };
+            return Ok(self.reads.noted(window, |w| w.earlier.pages.len()));
         }
         let todays: Vec<PageSummary> = pikos_db::list_pages_impl(
             &self.pool,
@@ -1103,11 +1148,14 @@ impl Workspace {
         let groups = pikos_core::views::group_today(todays, &today, &now, |page| {
             page.scheduled_start.as_deref()
         });
-        Ok(TodayWindow {
+        let window = TodayWindow {
             earlier,
             slipped_today: groups.overdue,
             today: groups.today,
-        })
+        };
+        Ok(self.reads.noted(window, |w| {
+            w.earlier.pages.len() + w.slipped_today.len() + w.today.len()
+        }))
     }
 
     /// Move `ids`, in that order, to land after `after` and before `before` in their folder's
@@ -1182,12 +1230,13 @@ impl Workspace {
         let today = chrono::Local::now().date_naive();
         let counts =
             pikos_db::reads::count_views(&self.pool, pikos_db::device_zone().name(), today).await?;
-        Ok(ViewCounts {
+        let counts = ViewCounts {
             today: counts.today,
             upcoming: counts.upcoming,
             inbox: counts.inbox,
             folders: counts.folders.into_iter().collect(),
-        })
+        };
+        Ok(self.reads.noted(counts, |_| 0))
     }
 
     /// Finished pages for one view, newest first.
@@ -1208,7 +1257,8 @@ impl Workspace {
         offset: u32,
     ) -> Result<CompletedPages, WorkspaceError> {
         let (folder_id, completed_since) = match scope {
-            // `today_local()`, as `list_today` uses, so both halves of the screen agree on the day.
+            // `today_local()`, as `list_today` uses, so the two halves of the screen agree on the
+            // day.
             CompletedScope::Today => (None, Some(pikos_db::today_local())),
             CompletedScope::Inbox => (Some(serde_json::Value::Null), None),
             CompletedScope::Folder { id } => (Some(serde_json::Value::String(id)), None),
@@ -1223,17 +1273,19 @@ impl Workspace {
             },
         )
         .await?;
-        Ok(CompletedPages {
+        let completed = CompletedPages {
             pages: response.pages.into_iter().map(Into::into).collect(),
-            // Saturate rather than cast: a huge count must not wrap to near zero and claim there is nothing more.
+            // COUNT(*) is signed but never negative; saturating rather than casting keeps an
+            // oversized count from wrapping to near zero and claiming nothing more to load.
             total: u32::try_from(response.total).unwrap_or(u32::MAX),
-        })
+        };
+        Ok(self.reads.noted(completed, |c| c.pages.len()))
     }
 
     pub async fn get_page(&self, id: String) -> Result<Page, WorkspaceError> {
-        // A widget or deep link can hold a since-deleted id: NotFound, not a failure.
+        // Not a failure: a widget or deep link can hold an id deleted since.
         match pikos_db::get_page(&self.pool, &id).await? {
-            Some(page) => Ok(page.into()),
+            Some(page) => Ok(self.reads.noted(page.into(), |_| 1)),
             None => Err(WorkspaceError::NotFound {
                 entity: "page".into(),
                 id,
@@ -1255,6 +1307,7 @@ impl Workspace {
         let created = pikos_db::create_page_impl(
             &self.pool,
             DbNewPage {
+                id: None,
                 folder_id: page.folder_id,
                 title: page.title,
                 subtitle: page.subtitle.filter(|s| !s.trim().is_empty()),
@@ -1383,7 +1436,7 @@ impl Workspace {
                 self.complete_recurring_occurrence(page_id, None).await?;
                 return Ok(());
             }
-            // A series with nothing completed has no occurrence to reopen; the head flips like any page.
+            // With nothing completed, the head itself is what is ticked.
             if self
                 .uncomplete_latest_recurring_occurrence(page_id.clone())
                 .await?
@@ -1393,9 +1446,13 @@ impl Workspace {
         }
 
         let status = if done { "done" } else { "not_started" };
-        // Stamped here because nothing else on this path sets `completed_at`, and a done page without
-        // one is invisible to the date views' Completed section. Local wall clock, not UTC: that
-        // section compares the first ten characters against the local day.
+        // Stamped here because `update_page_impl` writes `completed_at` only when a caller
+        // supplies it, and the Completed section selects on `date(completed_at)`: a page ticked
+        // without one is finished and invisible in every view, on the desktop too.
+        //
+        // Local wall clock, not UTC `now_iso()`: the view compares the first ten characters
+        // against the local day, and a UTC stamp hides a just-ticked page whenever the dates
+        // differ.
         let completed_at = if done {
             serde_json::Value::String(pikos_db::now_local_iso())
         } else {
@@ -1475,15 +1532,16 @@ impl Workspace {
         let Some(page) = pikos_db::get_page(&self.pool, &page_id).await? else {
             return Ok(false);
         };
-        // A calendar owns a locked page's schedule. `is_recurring` is redundant with the check below,
-        // which refuses a page with no completions map.
+        // `schedule_locked` does the work: a calendar owns that schedule, so walking its head
+        // back isn't ours to do. `is_recurring` is belt and braces, since the check below
+        // refuses a page with no completions map anyway.
         if !page.is_recurring || page.schedule_locked {
             return Ok(false);
         }
         let Some(completed) = page.completed_occurrences else {
             return Ok(false);
         };
-        // Dates are zero-padded ISO, so the lexical maximum is the calendar maximum.
+        // Zero-padded ISO dates, so the lexical maximum is the calendar maximum.
         let Some(newest) = completed.keys().max().cloned() else {
             return Ok(false);
         };
@@ -1589,7 +1647,96 @@ impl Workspace {
             },
         )
         .await?;
-        // Merged exclusions are not returned: the phone re-reads the visible range after every write.
+        // The result's merged exclusions are for a caller holding rules in memory. The phone
+        // re-reads the visible range after every write, so passing them on would be a second
+        // source of truth.
+        Ok(())
+    }
+
+    /// Move one date of a repeating page, leaving the rest of the series where it is.
+    ///
+    /// `move_occurrence` keyed by the page, because the date most often moved is the head's
+    /// own, whose block is a real row and carries no rule id. Moving the head's date this way
+    /// takes it out of the series like any other date, so the head goes on from the series'
+    /// next date rather than snapping the whole series to the day picked.
+    pub async fn move_page_date(
+        &self,
+        page_id: String,
+        original_date: String,
+        scheduled_start: String,
+        scheduled_end: Option<String>,
+        timezone: String,
+    ) -> Result<(), WorkspaceError> {
+        let rule = pikos_db::get_recurrence_rule_impl(&self.pool, &page_id)
+            .await?
+            .ok_or_else(|| WorkspaceError::NotFound {
+                entity: "repeat rule of page".to_string(),
+                id: page_id.clone(),
+            })?;
+
+        self.move_occurrence(
+            rule.id,
+            original_date,
+            scheduled_start,
+            scheduled_end,
+            timezone,
+        )
+        .await
+    }
+
+    /// Whether moving `original_date` to `scheduled_start` can be answered This and following:
+    /// a series made in Pikos, moved from and to a day after its first. The Mac's move prompt
+    /// asks the same, so both apps offer the split in the same places.
+    pub async fn can_split_page_series(
+        &self,
+        page_id: String,
+        original_date: String,
+        scheduled_start: String,
+    ) -> Result<bool, WorkspaceError> {
+        let Some(page) = pikos_db::get_page(&self.pool, &page_id).await? else {
+            return Ok(false);
+        };
+        let Some(rule) = pikos_db::get_recurrence_rule_impl(&self.pool, &page_id).await? else {
+            return Ok(false);
+        };
+
+        let day_key = |iso: &str| iso.get(..10).unwrap_or(iso).to_string();
+        let first_day = day_key(&rule.scheduled_start);
+        let is_native = page.sync_state.is_none();
+        let is_after_first =
+            day_key(&original_date) > first_day && day_key(&scheduled_start) > first_day;
+
+        Ok(is_native && is_after_first)
+    }
+
+    /// This and following, keyed by the page as `move_page_date` is: the series ends before
+    /// the moved date and a copy of its page repeats on from where that date went.
+    pub async fn split_page_series(
+        &self,
+        page_id: String,
+        original_date: String,
+        scheduled_start: String,
+        scheduled_end: Option<String>,
+        timezone: String,
+    ) -> Result<(), WorkspaceError> {
+        let rule = pikos_db::get_recurrence_rule_impl(&self.pool, &page_id)
+            .await?
+            .ok_or_else(|| WorkspaceError::NotFound {
+                entity: "repeat rule of page".to_string(),
+                id: page_id.clone(),
+            })?;
+
+        pikos_db::split_series_impl(
+            &self.pool,
+            pikos_db::SplitSeriesInput {
+                rule_id: rule.id,
+                original_date,
+                scheduled_start,
+                scheduled_end,
+                timezone,
+            },
+        )
+        .await?;
         Ok(())
     }
 
@@ -1640,11 +1787,11 @@ impl Workspace {
         if today_start <= head_day {
             return Ok(Vec::new());
         }
-        // A millisecond before the head's midnight: the window is exclusive at both ends and the head
-        // is part of the backlog when the gesture pointed elsewhere.
+        // A millisecond before the head's midnight: the window is exclusive at both ends and the
+        // head is itself part of the backlog when the gesture pointed elsewhere.
         let from = head_day - chrono::Duration::milliseconds(1);
 
-        // Day-keyed: a synced timed exdate is stored as a full wall clock but occurrences match on the day.
+        // Day-keyed: a synced timed exdate is a full wall clock, occurrences match on the day.
         let mut excluded: Vec<String> = rule
             .rrule_exdates
             .iter()
@@ -1764,7 +1911,8 @@ impl Workspace {
                 .await?;
             completed += 1;
 
-            // A completion that leaves the head in place would loop forever against a rule the engine cannot advance.
+            // A completion that left the head in place would loop forever on a rule the engine
+            // can't advance.
             let moved = pikos_db::get_page(&self.pool, &page_id)
                 .await?
                 .and_then(|p| p.scheduled_start)
@@ -1876,7 +2024,8 @@ impl Workspace {
                 Ok(pages)
             }
             QuickAddParse::Recurring { input, rrule } => {
-                // The rule owns the date: a non-rule schedule row would linger at the anchor and fight it.
+                // The rule owns the date: a non-rule schedule row would linger at the anchor and
+                // fight it for the head.
                 let anchor = input
                     .scheduled_start
                     .clone()
@@ -1888,26 +2037,31 @@ impl Workspace {
                     .set_recurrence(page.id.clone(), rrule, anchor, scheduled_end, timezone)
                     .await
                 {
-                    // A page with no rule would pass for an ordinary one-off. Take it back.
-                    let _ = self.trash_page(page.id.clone()).await;
+                    // A page with no rule would pass as an ordinary one-off. Take it back.
+                    if let Err(trash_error) = self.trash_page(page.id.clone()).await {
+                        log::warn!(
+                            "quick add: could not take back page {} after its repeat failed: {trash_error}",
+                            page.id
+                        );
+                    }
                     return Err(error);
                 }
                 Ok(vec![self.get_page(page.id).await?])
             }
         }
     }
-
     /// What a page repeats as, and whether this editor may change it.
     pub async fn page_repeat(&self, page_id: String) -> Result<PageRepeat, WorkspaceError> {
         let Some(rule) = pikos_db::get_recurrence_rule_impl(&self.pool, &page_id).await? else {
             return Ok(PageRepeat::Never);
         };
-        // Labels any rule, including ones the picker cannot hold.
+        // Labels any rule, including ones the picker can't hold, so a reader who can't change a
+        // repeat is still told what it is.
         let label =
             pikos_recurrence::rrule_to_label(&rule.rrule).unwrap_or_else(|| "Repeats".to_string());
 
-        // Two locks: the guard covers what the picker cannot express, the sync lock what is not ours to
-        // express. `schedule_locked` comes from the summary query, so reading it costs nothing extra.
+        // Two reasons to lock, both checked: the guard covers what the picker can't express,
+        // the sync lock what isn't ours to express. `schedule_locked` comes with the summary.
         let locked = pikos_db::get_page(&self.pool, &page_id)
             .await?
             .is_some_and(|page| page.schedule_locked);
@@ -1939,7 +2093,7 @@ impl Workspace {
     pub async fn set_page_repeat(
         &self,
         page_id: String,
-        // Not `repeat`, a Swift keyword that would need back-quoting at every call site.
+        // `pattern`, not `repeat`, which is a Swift keyword needing back-quotes at every call.
         pattern: Repeat,
     ) -> Result<(), WorkspaceError> {
         let page = pikos_db::get_page(&self.pool, &page_id)
@@ -2002,8 +2156,8 @@ impl Workspace {
             }),
             interval: pattern.interval,
             byweekday: match (pattern.freq, pattern.month_week) {
-                // Bare weekdays are rejected by the engine on a monthly or yearly rule, so a weekly-to-monthly
-                // switch drops them.
+                // The engine rejects bare weekdays on a monthly or yearly rule, so they are dropped
+                // and a weekly-to-monthly switch can't produce a rule that fails to enumerate.
                 (RepeatFreq::Weekly, _) if !pattern.weekdays.is_empty() => {
                     Some(pattern.weekdays.iter().map(|d| *d as u8).collect())
                 }
@@ -2042,7 +2196,8 @@ impl Workspace {
                     options.wkst = stored.wkst;
                 }
                 let rrule = pikos_recurrence::build_rrule(&options);
-                // The anchor follows the rule, or the derivation drags the head back on the next recompute.
+                // The anchor moves with the rule, or the derivation drags the head back on the
+                // next recompute.
                 let (start, end) = pikos_recurrence::snap_schedule_to_rule(
                     &rrule,
                     &anchor,
@@ -2170,8 +2325,8 @@ impl Workspace {
             None => (scheduled_start, scheduled_end, None),
         };
 
-        // Clear first, then write, in separate transactions as on the desktop: a failure between them
-        // leaves no date, which the user can see and redo, rather than two.
+        // Clear first, then write. Each is its own transaction, as on the desktop, but this
+        // order is safe: a failure between leaves the page with no date, not two.
         self.clear_page_schedule(page_id.clone()).await?;
         self.schedule_page(
             page_id.clone(),
@@ -2179,8 +2334,8 @@ impl Workspace {
             scheduled_end.clone(),
         )
         .await?;
-        // The rule update recomputes the head, which is what settles a date the snap
-        // could not see was skipped or completed.
+        // The rule update recomputes the head, settling a date the snap couldn't see was
+        // skipped or completed.
         if let Some(rule) = rule {
             pikos_db::update_recurrence_rule_impl(
                 &self.pool,
@@ -2232,29 +2387,30 @@ impl Workspace {
         Ok(cleared)
     }
 
-    /// Move a page to the trash. Recoverable — see `restore_page`.
     /// Move everything overdue onto today.
     ///
     /// The one-tap answer to a Today view whose Overdue section has grown past
     /// reading. Every page keeps its wall-clock shape — a 9:00–10:00 from last
     /// week is 9:00–10:00 today, a two-day all-day span is still two days —
-    /// because what slipped is the day, not the appointment.
+    /// because what slipped is the day, not the appointment. A repeating page
+    /// moves its overdue date alone, as `move_page_date` does, written in
+    /// `timezone`, the phone's own.
     ///
-    /// Two kinds of page are left alone and *counted*, never silently skipped.
-    /// A recurring one, because an overdue occurrence means the series has a
-    /// gap and dragging the anchor forward erases it rather than resolving it.
-    /// And one a calendar owns, because that schedule is not ours. The result's
-    /// `label` says so in a sentence; the counts are there for a caller that
-    /// wants to say it differently.
+    /// A page a calendar owns is left alone and *counted*, never silently
+    /// skipped, because that schedule is not ours. The result's `label` says so
+    /// in a sentence.
     ///
     /// Which pages are overdue is decided here rather than taken from the
     /// caller. A list on screen is as old as the last refresh, and a bulk write
     /// keyed on a stale list moves pages the user can no longer see.
     ///
     /// Writes run one at a time, and one refusal does not strand the rest: each
-    /// goes through the same schedule write a single date edit does, so a page
-    /// that has become locked since the plan was made fails alone.
-    pub async fn move_overdue_to_today(&self) -> Result<OverdueMoveResult, WorkspaceError> {
+    /// goes through the same write a single date edit does, so a page that has
+    /// become locked since the plan was made fails alone.
+    pub async fn move_overdue_to_today(
+        &self,
+        timezone: String,
+    ) -> Result<OverdueMoveResult, WorkspaceError> {
         let (today, _) = pikos_db::now_local_parts();
         let open = pikos_db::list_pages_impl(
             &self.pool,
@@ -2266,7 +2422,7 @@ impl Workspace {
         )
         .await?;
 
-        // Same predicate as Today's overdue section, so the button acts on the set shown above it.
+        // Today's overdue predicate, so the button acts on the set shown above it.
         let overdue: Vec<&pikos_db::PageSummary> = open
             .iter()
             .filter(|p| {
@@ -2291,8 +2447,27 @@ impl Workspace {
 
         let mut moved = Vec::with_capacity(plan.moves.len());
         for m in &plan.moves {
-            // Serial: concurrent readers of the schedule rows cause the WAL contention the desktop's bulk
-            // toggle serialises away.
+            // Serial: each write reads the schedule rows back, and concurrent readers are the
+            // WAL contention the desktop's bulk toggle serialises away.
+            if m.is_recurring {
+                let written = self
+                    .move_page_date(
+                        m.page_id.clone(),
+                        pikos_core::views::day_key(&m.previous_start).to_string(),
+                        m.start.clone(),
+                        m.end.clone(),
+                        timezone.clone(),
+                    )
+                    .await;
+                if let Err(error) = written {
+                    log::warn!(
+                        "move_overdue_to_today: moving one date of page {} failed: {error}",
+                        m.page_id
+                    );
+                }
+                continue;
+            }
+
             match self
                 .set_page_schedule(m.page_id.clone(), m.start.clone(), m.end.clone())
                 .await
@@ -2302,7 +2477,7 @@ impl Workspace {
                     previous_start: m.previous_start.clone(),
                     previous_end: m.previous_end.clone(),
                 }),
-                // One page that became unwritable since the plan was made must not strand the rest.
+                // One page unwritable since the plan was made must not strand the rest.
                 Err(_) => continue,
             }
         }
@@ -2310,7 +2485,6 @@ impl Workspace {
         Ok(OverdueMoveResult {
             label,
             moved,
-            recurring_kept: plan.recurring_kept,
             synced_kept: plan.synced_kept,
         })
     }
@@ -2354,9 +2528,12 @@ impl Workspace {
         horizon_days: u32,
         default_minutes: i64,
     ) -> Result<Vec<UpcomingReminder>, WorkspaceError> {
-        let zone: chrono_tz::Tz = timezone.parse().map_err(|_| WorkspaceError::InvalidInput {
-            message: format!("not an IANA time zone: {timezone}"),
-        })?;
+        let zone: chrono_tz::Tz =
+            timezone
+                .parse()
+                .map_err(|_not_a_zone| WorkspaceError::InvalidInput {
+                    message: format!("not an IANA time zone: {timezone}"),
+                })?;
         let reminders = pikos_db::upcoming_reminders(
             &self.pool,
             chrono::Utc::now(),
@@ -2391,13 +2568,14 @@ impl Workspace {
         page_id: String,
     ) -> Result<Vec<PageReminder>, WorkspaceError> {
         let rows = pikos_db::list_page_reminders(&self.pool, &page_id).await?;
-        Ok(rows
+        let reminders: Vec<PageReminder> = rows
             .into_iter()
             .map(|r| PageReminder {
                 id: r.id,
                 minutes_before: r.minutes_before,
             })
-            .collect())
+            .collect();
+        Ok(self.reads.noted(reminders, Vec::len))
     }
 
     pub async fn delete_page_reminder(&self, id: String) -> Result<(), WorkspaceError> {
@@ -2423,7 +2601,7 @@ impl Workspace {
     /// one device most likely to produce one.
     pub async fn list_trashed_pages(&self) -> Result<Vec<TrashedPage>, WorkspaceError> {
         let rows = pikos_db::list_trashed_pages_impl(&self.pool).await?;
-        Ok(rows
+        let trashed: Vec<TrashedPage> = rows
             .into_iter()
             .map(|t| TrashedPage {
                 id: t.id,
@@ -2432,7 +2610,8 @@ impl Workspace {
                 deleted_at: t.deleted_at,
                 is_synced: t.is_synced,
             })
-            .collect())
+            .collect();
+        Ok(self.reads.noted(trashed, Vec::len))
     }
 
     /// How long the trash keeps a page before purging it.
@@ -2448,6 +2627,20 @@ impl Workspace {
         pikos_db::restore_page_impl(&self.pool, &id).await?;
         Ok(())
     }
+
+    /// Destroys one trashed page, the Mac trash's Delete forever. A calendar's page stays in the
+    /// trash, as [`pikos_db::delete_page_impl`] decides.
+    pub async fn delete_trashed_page(&self, id: String) -> Result<(), WorkspaceError> {
+        pikos_db::delete_page_impl(&self.pool, &id).await?;
+        Ok(())
+    }
+
+    /// Destroys every trashed page a calendar doesn't hold, returning how many went.
+    pub async fn empty_trash(&self) -> Result<i64, WorkspaceError> {
+        Ok(pikos_db::purge_trashed_pages_older_than(&self.pool, 0).await?)
+    }
+    //
+    // Manual by construction; see the note above `SyncAccount`.
 
     /// Every connected account with its calendars, dormant ones included.
     ///
@@ -2476,15 +2669,13 @@ impl Workspace {
         base_url: String,
         username: String,
         password: String,
-        display_name: String,
     ) -> Result<SyncAccountWithCalendars, WorkspaceError> {
         let account = pikos_calendar_sync::connect_caldav(
             &self.pool,
-            pikos_calendar_sync::Keychain::system(),
+            self.keychain.clone(),
             base_url,
             username,
             password,
-            display_name,
         )
         .await?;
         Ok(account.into())
@@ -2503,7 +2694,7 @@ impl Workspace {
     ) -> Result<SyncAccountWithCalendars, WorkspaceError> {
         let account = pikos_calendar_sync::reconnect_caldav(
             &self.pool,
-            pikos_calendar_sync::Keychain::system(),
+            self.keychain.clone(),
             &account_id,
             password,
         )
@@ -2517,12 +2708,8 @@ impl Workspace {
     /// reconnect re-links the pages this account mirrored rather than creating
     /// a second copy of every one of them.
     pub async fn disconnect_sync_account(&self, account_id: String) -> Result<(), WorkspaceError> {
-        pikos_calendar_sync::disconnect_account(
-            &self.pool,
-            pikos_calendar_sync::Keychain::system(),
-            &account_id,
-        )
-        .await?;
+        pikos_calendar_sync::disconnect_account(&self.pool, self.keychain.clone(), &account_id)
+            .await?;
         Ok(())
     }
 
@@ -2554,7 +2741,7 @@ impl Workspace {
     ) -> Result<Vec<CalendarSyncResult>, WorkspaceError> {
         let results = pikos_calendar_sync::resync_account_auto(
             &self.pool,
-            pikos_calendar_sync::Keychain::system(),
+            self.keychain.clone(),
             &account_id,
         )
         .await?;
@@ -2574,7 +2761,7 @@ impl Workspace {
     ) -> Result<Vec<CalendarSyncResult>, WorkspaceError> {
         let results = pikos_calendar_sync::refresh_account_auto(
             &self.pool,
-            pikos_calendar_sync::Keychain::system(),
+            self.keychain.clone(),
             &account_id,
         )
         .await?;
@@ -2591,7 +2778,13 @@ impl Workspace {
         include_completed: bool,
         limit: u32,
     ) -> Result<SearchResults, WorkspaceError> {
-        search_in(&self.pool, query, include_completed, limit).await
+        let results = search_in(&self.pool, query, include_completed, limit).await?;
+        Ok(self.reads.noted(results, |r| r.hits.len()))
+    }
+
+    /// Every read since the workspace opened, for the phone's count check.
+    pub fn read_count(&self) -> crate::tally::ReadCount {
+        self.reads.count()
     }
 
     /// Note that a page was opened, which is what orders [`Workspace::recent_pages`].
@@ -2702,8 +2895,8 @@ impl Workspace {
         match pikos_core::finish_session((end - start).num_seconds()) {
             pikos_core::FocusOutcome::TooShort { label } => Ok(FocusOutcome::TooShort { label }),
             pikos_core::FocusOutcome::Recorded { duration_s, label } => {
-                // Checked here because the data layer reports a missing page as a generic failure, and a
-                // since-deleted page is routine on a phone.
+                // The data layer would report a generic failure, and "the workspace could not be
+                // read" is wrong for a page deleted since a widget, deep link or stale list.
                 if pikos_db::get_page(&self.pool, &page_id).await?.is_none() {
                     return Err(WorkspaceError::NotFound {
                         entity: "page".into(),
@@ -2755,32 +2948,24 @@ impl Workspace {
         Ok(pikos_db::export_ics::build_export_ics(&self.pool, include_synced).await?)
     }
 
-    /// The workspace as a tree of Markdown files.
-    ///
-    /// Returned rather than written, because where they go is the platform's
-    /// question — a Downloads folder on a desktop, a temporary directory on the
-    /// way to a share sheet on a phone. `path` is relative to wherever the
-    /// caller decides the root is.
-    ///
-    /// Image references are left as the absolute paths they are stored as. The
-    /// desktop copies those files into an `assets/` directory and rewrites them;
-    /// nothing on iOS writes such an asset today, so there is nothing to copy
-    /// and nothing to rewrite. When that changes, `render_markdown_page` is the
-    /// function to call with whatever was copied — this method deliberately does
-    /// not decide.
+    /// The workspace as a tree of Markdown files written into `destination`, with
+    /// the images its pages show copied from `assets_dir` into `assets/` beside
+    /// them, as the desktop exports.
     pub async fn export_markdown(
         &self,
+        destination: String,
+        assets_dir: String,
         include_synced: bool,
-    ) -> Result<Vec<ExportFile>, WorkspaceError> {
-        let plan = pikos_db::export::plan_markdown_export(&self.pool, include_synced).await?;
-        let nothing_copied = std::collections::HashMap::new();
-        Ok(plan
-            .iter()
-            .map(|page| ExportFile {
-                path: page.path.clone(),
-                contents: pikos_db::export::render_markdown_page(page, &nothing_copied),
-            })
-            .collect())
+    ) -> Result<(), WorkspaceError> {
+        pikos_db::export::write_markdown_export(
+            &self.pool,
+            Path::new(&destination),
+            Path::new(&assets_dir),
+            include_synced,
+        )
+        .await?;
+
+        Ok(())
     }
 
     /// Copy the whole database to `destination`.
@@ -2794,6 +2979,27 @@ impl Workspace {
     /// are not: those live in the keychain and never reach the database.
     pub async fn backup_database(&self, destination: String) -> Result<(), WorkspaceError> {
         Ok(pikos_db::export::backup_to(&self.pool, &destination).await?)
+    }
+
+    /// Put the database at `backup` back as this workspace, through the Mac's restore: what is
+    /// there is snapshotted first, and with device sync started every restored row goes out as a
+    /// new write and what the backup lacks is deleted on every device.
+    ///
+    /// This handle is closed when it returns, whether the restore worked or not, since the file
+    /// under it may have changed: open the workspace again before anything else.
+    pub async fn restore_backup(&self, backup: String) -> Result<(), WorkspaceError> {
+        let workspace_path = self
+            .pool
+            .connect_options()
+            .get_filename()
+            .to_string_lossy()
+            .to_string();
+        pikos_db::close_pool(&self.pool).await;
+
+        pikos_db::backups::restore_file_reporting(&workspace_path, std::path::Path::new(&backup))
+            .await
+            .map_err(|failed| failed.error)?;
+        Ok(())
     }
 
     /// Note what a new workspace's first-run pages are, right after seeding them, so turning on
@@ -2816,11 +3022,8 @@ impl Workspace {
     /// wiping their own device, so a failure there is logged past rather than
     /// returned. The local rows go either way.
     pub async fn delete_all_data(&self) -> Result<(), WorkspaceError> {
-        if let Err(error) = pikos_calendar_sync::disconnect_all_accounts(
-            &self.pool,
-            pikos_calendar_sync::Keychain::system(),
-        )
-        .await
+        if let Err(error) =
+            pikos_calendar_sync::disconnect_all_accounts(&self.pool, self.keychain.clone()).await
         {
             log::warn!("delete_all_data: could not disconnect the sync accounts: {error}");
         }
@@ -2871,7 +3074,8 @@ impl Workspace {
             &self.pool,
             id,
             pikos_db::FolderUpdate {
-                // Absent leaves the column alone, null clears it; collapsing them would make "no colour" unreachable.
+                // Tri-state: absent leaves the column, null clears it, a string sets it.
+                // Collapsing the last two would make "no colour" unreachable.
                 color: Some(match color {
                     Some(value) => serde_json::Value::String(value),
                     None => serde_json::Value::Null,
@@ -2912,7 +3116,8 @@ impl Workspace {
 
     pub async fn list_folders(&self) -> Result<Vec<Folder>, WorkspaceError> {
         let folders = pikos_db::list_folders_impl(&self.pool).await?;
-        Ok(folders.into_iter().map(folder_of).collect())
+        let folders: Vec<Folder> = folders.into_iter().map(folder_of).collect();
+        Ok(self.reads.noted(folders, Vec::len))
     }
 
     /// Everything to draw for a visible range, in one call.
@@ -2964,7 +3169,7 @@ async fn window_of(
     let after = after
         .map(|text| serde_json::from_str(&text))
         .transpose()
-        .map_err(|_| WorkspaceError::InvalidInput {
+        .map_err(|_not_a_cursor| WorkspaceError::InvalidInput {
             message: "not a cursor this list gave out".to_string(),
         })?;
     let window = pikos_db::views::list_view(pool, key, after.as_ref(), limit as usize).await?;
@@ -2983,9 +3188,9 @@ async fn search_in(
     include_completed: bool,
     limit: u32,
 ) -> Result<SearchResults, WorkspaceError> {
-    // A plain query is full-text. One with an operator (`tag:`, `folder:`, `is:`, `priority:`, `due:`)
-    // becomes a structured query over columns, with full-text applied to the leftover words, which
-    // FTS5 cannot express.
+    // A plain query is full-text search. One carrying an operator (`tag:`, `folder:`, `is:`,
+    // `priority:`, `due:`) becomes a structured query with full-text search on the leftover
+    // words, which FTS5 can't express since the operators are questions about columns.
     let (_, now) = pikos_db::now_local_parts();
     let parsed = pikos_core::parse_search_query(&query, now);
     let asked_for_completed = parsed.status == Some(pikos_core::SearchStatus::Done);
@@ -3011,8 +3216,8 @@ async fn search_in(
         let completed = usize::try_from(response.completed_count).unwrap_or(0);
         (response.results, completed)
     };
-    // The data layer has no limit parameter and returns its own capped set, so a larger limit here
-    // gains nothing; lifting the cap belongs in search_pages_impl.
+    // The data layer returns its own capped set, so the cap is applied here. A larger limit
+    // won't get more results; that fix belongs in `search_pages_impl`.
     Ok(SearchResults {
         hits: results
             .into_iter()
@@ -3115,7 +3320,6 @@ impl ReadOnlyWorkspace {
         Ok(folders.into_iter().map(folder_of).collect())
     }
 }
-
 /// Shared by both handles. A free function rather than a trait: it needs the
 /// pool and nothing else, and two one-line forwarding methods are cheaper to
 /// read than a trait with two implementors.
@@ -3127,8 +3331,9 @@ async fn calendar_range_impl(
     let drawn = pikos_db::list_pages_overlapping_impl(pool, start, end).await?;
     let rules = pikos_db::list_recurrence_rules_impl(pool).await?;
 
-    // Rule heads gathered below are inputs to the expansion, not blocks, or a weekly standup
-    // anchored in March would draw itself in March as well as project onto June.
+    // Everything the range query returned is drawn. The rule heads gathered below are inputs
+    // to the expansion, not blocks: a standup anchored in March must not draw itself there when
+    // projecting onto June.
     let mut heads: Vec<pikos_db::PageSummary> = Vec::new();
     for rule in &rules {
         let known = drawn
@@ -3138,14 +3343,14 @@ async fn calendar_range_impl(
         if known {
             continue;
         }
-        // Sequential `get_page`: rule counts are in the tens.
+        // Sequential `get_page`: rule counts are in the tens, and a variadic IN costs more code.
         if let Some(page) = pikos_db::get_page(pool, &rule.page_id).await? {
             heads.push(page_summary_of(page));
         }
     }
 
-    // By rule, never by date range: an override moved out of the visible week must still suppress
-    // its original slot, which a range query on the new date misses.
+    // By rule, never by date range: an override moved out of the visible week must still
+    // suppress its original slot, which a range query on where it moved to misses.
     let rule_ids: Vec<String> = rules.iter().map(|r| r.id.clone()).collect();
     let overrides = pikos_db::list_page_schedules_for_rules_impl(pool, &rule_ids).await?;
 
@@ -3187,8 +3392,7 @@ async fn calendar_range_impl(
         })
         .collect();
 
-    // The engine takes a half-open interval and `end` is the last day shown, so extend by a day or
-    // the final column never shows a recurrence.
+    // One day past the last visible, since the engine takes a half-open interval.
     let (Some(_), Some(to)) = (parse_local_iso(start), parse_local_iso(end).map(next_day)) else {
         return Err(WorkspaceError::InvalidInput {
             message: format!("calendar range needs two YYYY-MM-DD dates, got {start} and {end}"),
@@ -3321,7 +3525,8 @@ async fn filtered_search(
             None if name.eq_ignore_ascii_case("inbox") => {
                 filter.folder_id = Some(serde_json::Value::Null)
             }
-            // A name nothing matches narrows to nothing, not to the unfiltered set.
+            // A name nothing matches narrows to nothing; the unfiltered set answers another
+            // question.
             None => return Ok(Vec::new()),
         }
     }
@@ -3335,7 +3540,8 @@ async fn filtered_search(
     }
     filter.scheduled_after = parsed.due_from.clone();
     filter.scheduled_before = parsed.due_to.clone();
-    // Asking for a schedule outright stops unscheduled rows surviving the NULL comparison.
+    // A date bound needs a scheduled page; requiring one stops unscheduled rows surviving the
+    // NULL comparison.
     if parsed.scheduled || parsed.due_from.is_some() || parsed.due_to.is_some() {
         filter.has_schedule = Some(true);
     }
@@ -3390,10 +3596,14 @@ fn summary_as_hit(page: pikos_db::PageSummary) -> pikos_db::SearchResult {
         match_source: "title".to_string(),
         status: page.status,
         scheduled_date: page.scheduled_start,
+        scheduled_end: page.scheduled_end,
+        folder_id: page.folder_id,
         priority: i32::try_from(page.priority).unwrap_or(0),
         tags: page.tags,
-        // A summary carries only one of `subtitle` and `content_preview`, and there is no body excerpt,
-        // so the subtitle stands in for both.
+        is_recurring: page.is_recurring,
+        schedule_locked: page.schedule_locked,
+        // The subtitle fills both fields: a summary carries only one, and with no body excerpt
+        // to give, the subtitle is the nearest true thing for `content_preview`.
         content_preview: page.subtitle.clone().unwrap_or_default(),
         subtitle: page.subtitle,
     }
@@ -3540,3 +3750,7 @@ fn page_summary_of(page: pikos_db::Page) -> pikos_db::PageSummary {
         series_id: page.series_id,
     }
 }
+
+#[cfg(test)]
+#[path = "workspace_calendar_sync_tests.rs"]
+mod calendar_sync_tests;

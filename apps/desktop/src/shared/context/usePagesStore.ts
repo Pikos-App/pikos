@@ -41,6 +41,16 @@ export interface PagesStore {
   tags: Tag[];
 }
 
+/** `next`, keeping each row of `prev` it equals, and `prev` itself when every row does: a reload
+ *  that finds nothing changed then re-renders nothing, and one that finds a change re-renders
+ *  only what reads the rows that changed. */
+function keepUnchanged<T>(prev: T[], next: T[]): T[] {
+  const held = new Map(prev.map((row) => [JSON.stringify(row), row]));
+  const kept = next.map((row) => held.get(JSON.stringify(row)) ?? row);
+  const isSame = kept.length === prev.length && kept.every((row, i) => row === prev[i]);
+  return isSame ? prev : kept;
+}
+
 export function usePagesStore({
   adapter,
   registerDataLoader,
@@ -91,8 +101,8 @@ export function usePagesStore({
       adapter.listFolders(),
       adapter.listRecurrenceRules(),
     ]);
-    setFolders(loadedFolders.map(withCurrentColor));
-    setRecurrenceRules(loadedRules);
+    setFolders((prev) => keepUnchanged(prev, loadedFolders.map(withCurrentColor)));
+    setRecurrenceRules((prev) => keepUnchanged(prev, loadedRules));
   }
 
   // The registered closure reaches the latest adapter through the ref.

@@ -8,7 +8,8 @@ const MOD = process.platform === "darwin" ? "Meta" : "Control";
 
 /** The page write queue's debounce (see `PagesContext`). An edit reaches the writer
  *  only after it, and a reload inside it loses the edit: a known gap, not a row's.
- *  A person relaunching takes longer than twice this. */
+ *  A test that only needs the edit stored calls `flushWrites`; sleeping past this is for
+ *  tests whose subject is the debounce itself. */
 export const WRITE_QUEUE_DEBOUNCE_MS = 800;
 
 /** Which writer a lane runs the specs against. The bridge lane sets it in its config. */
@@ -113,7 +114,7 @@ export function mod(combo: string): string {
 export async function createFolder(page: Page, name: string) {
   await page
     .getByRole("toolbar", { name: "Folder actions" })
-    .getByRole("button", { name: "New Folder" })
+    .getByRole("button", { name: "New folder" })
     .click();
   await expect(
     page.getByRole("group", { name: "Views and folders" }).getByRole("textbox")
@@ -136,6 +137,17 @@ export async function openCalendarMode(page: Page) {
   await expect(page.getByRole("region", { name: "Week calendar" })).toBeVisible();
 }
 
+/** Close Settings with Escape, once any list or dialog over it has finished leaving: one still
+ *  fading out takes the Escape for itself, and Settings stays open. */
+export async function closeSettings(page: Page) {
+  const layerOverSettings = page.locator(
+    '[data-radix-popper-content-wrapper], [role="dialog"], [role="alertdialog"]'
+  );
+  await expect(layerOverSettings).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "Settings" })).toHaveCount(0);
+}
+
 function hourLabel(hour: number) {
   return `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
 }
@@ -155,6 +167,20 @@ export async function hourLineY(page: Page, hour: number) {
   return box.y + box.height / 2;
 }
 
+/** Scroll a target to the middle of whatever scrolls it, before a test aims the mouse at it.
+ *  Playwright's scrollIntoViewIfNeeded stops as soon as the target shows, at whichever edge it
+ *  came in from: a block left at the time grid's top edge sits under the all-day row, and a drag
+ *  from there leaves the grid. Centred, there is room to drag or resize either way. Lint
+ *  refuses scrollIntoViewIfNeeded in e2e for this reason. */
+export async function centreInView(target: Locator) {
+  await target.waitFor();
+  // Typed by hand, as this file is also read without the DOM library, like the calls below.
+  await target.evaluate(
+    (el: { scrollIntoView(options: { block: "center"; inline: "nearest" }): void }) =>
+      el.scrollIntoView({ block: "center", inline: "nearest" })
+  );
+}
+
 /** Click the checkbox left of a calendar block's title. The box has no role inside the block's
  *  button, so the click goes through the block at an offset: a page-coordinate click on a block
  *  still settling landed on the grid and created an untitled page, where this one waits for the
@@ -171,6 +197,16 @@ export async function clickBlockCheckbox(block: Locator, title: string) {
       y: titleBox.y - blockBox.y + titleBox.height / 2,
     },
   });
+}
+
+/** Answer the question moving a repeating page's date or time asks. */
+export async function answerMove(
+  page: Page,
+  answer: "This date" | "This and following" | "All dates"
+) {
+  const prompt = page.getByRole("alertdialog", { name: /^Move / });
+  await prompt.getByRole("button", { exact: true, name: answer }).click();
+  await expect(prompt).toHaveCount(0);
 }
 
 /** Open a page from the list and put the caret in its body. */
@@ -199,6 +235,15 @@ export async function bridgeCall<T>(
   const payload = (await response.json()) as { error?: unknown; value?: T };
   if (payload.error !== undefined) throw new Error(`${command}: ${JSON.stringify(payload.error)}`);
   return payload.value as T;
+}
+
+/** Commit every edit waiting in the editor and the write queue, and wait for it to land. */
+export async function flushWrites(page: Page) {
+  await page.evaluate(() =>
+    (
+      globalThis as unknown as { __PIKOS_E2E_FLUSH_WRITES__: () => Promise<void> }
+    ).__PIKOS_E2E_FLUSH_WRITES__()
+  );
 }
 
 /** Quit the app: leave the page, and have the writer close this test's database as the

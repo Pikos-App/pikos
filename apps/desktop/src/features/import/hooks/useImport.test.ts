@@ -38,45 +38,29 @@ function textOf(node: JSONContent): string {
 describe("insertBlankLineParagraphs", () => {
   it("returns unchanged when fewer than 2 nodes", () => {
     const json = doc(p("only one"));
-    expect(insertBlankLineParagraphs("only one", json)).toEqual(json);
+    expect(insertBlankLineParagraphs(json, [])).toEqual(json);
   });
 
-  it("inserts one empty paragraph for standard \\n\\n separator", () => {
-    const md = "Hello\n\nWorld";
-    const json = doc(p("Hello"), p("World"));
-    const result = insertBlankLineParagraphs(md, json);
-    expect(result.content).toEqual([p("Hello"), emptyP, p("World")]);
-  });
-
-  it("inserts two empty paragraphs for \\n\\n\\n (extra blank line)", () => {
-    const md = "Hello\n\n\nWorld";
-    const json = doc(p("Hello"), p("World"));
-    const result = insertBlankLineParagraphs(md, json);
-    expect(result.content).toEqual([p("Hello"), emptyP, emptyP, p("World")]);
-  });
-
-  it("handles multiple separators with varying blank lines", () => {
-    const md = "A\n\nB\n\n\n\nC";
+  it("inserts each gap's empty paragraphs after its block", () => {
     const json = doc(p("A"), p("B"), p("C"));
-    const result = insertBlankLineParagraphs(md, json);
-    expect(result.content).toEqual([p("A"), emptyP, p("B"), emptyP, emptyP, emptyP, p("C")]);
+    const result = insertBlankLineParagraphs(json, [0, 2]);
+    expect(result.content).toEqual([p("A"), p("B"), emptyP, emptyP, p("C")]);
   });
 
   it("returns unchanged for empty doc", () => {
     const json: JSONContent = { content: [], type: "doc" };
-    expect(insertBlankLineParagraphs("", json)).toEqual(json);
+    expect(insertBlankLineParagraphs(json, [])).toEqual(json);
   });
 
   it("returns unchanged when content is undefined", () => {
     const json: JSONContent = { type: "doc" };
-    expect(insertBlankLineParagraphs("", json)).toEqual(json);
+    expect(insertBlankLineParagraphs(json, [])).toEqual(json);
   });
 
-  it("defaults to 1 blank line when separator count falls short", () => {
-    const md = "A\n\nB";
+  it("inserts nothing where the counts fall short", () => {
     const json = doc(p("A"), p("B"), p("C"));
-    const result = insertBlankLineParagraphs(md, json);
-    expect(result.content).toEqual([p("A"), emptyP, p("B"), emptyP, p("C")]);
+    const result = insertBlankLineParagraphs(json, [1]);
+    expect(result.content).toEqual([p("A"), emptyP, p("B"), p("C")]);
   });
 });
 
@@ -100,20 +84,36 @@ describe("convertMarkdownToTiptap", () => {
     expect(types).toContain("hardBreak");
   });
 
-  it("converts \\n\\n to separate paragraphs with empty paragraph between", () => {
+  it("converts \\n\\n to two paragraphs with nothing between", () => {
     const json = convert("Paragraph one\n\nParagraph two");
-    const nonEmpty = json.content!.filter((n) => !isEmptyParagraph(n));
-    const empty = json.content!.filter(isEmptyParagraph);
-    expect(nonEmpty).toHaveLength(2);
-    expect(empty).toHaveLength(1);
-    expect(textOf(nonEmpty[0]!)).toBe("Paragraph one");
-    expect(textOf(nonEmpty[1]!)).toBe("Paragraph two");
+    expect(json.content!.filter(isEmptyParagraph)).toHaveLength(0);
+    expect(json.content!.map(textOf)).toEqual(["Paragraph one", "Paragraph two"]);
   });
 
-  it("preserves extra blank lines as additional empty paragraphs", () => {
+  it("keeps each blank line past the first as an empty paragraph", () => {
     const json = convert("A\n\n\n\nB");
-    const empty = json.content!.filter(isEmptyParagraph);
-    expect(empty.length).toBeGreaterThanOrEqual(3);
+    expect(json.content!.map(textOf)).toEqual(["A", "", "", "B"]);
+  });
+
+  it("leaves a blank line inside a loose list to the list, not the next gap", () => {
+    const json = convert("- one\n\n- two\n\nA\n\n\nB");
+    expect(nodeTypes(json)).toEqual(["bulletList", "paragraph", "paragraph", "paragraph"]);
+    expect(json.content!.slice(1).map(textOf)).toEqual(["A", "", "B"]);
+  });
+
+  it("leaves blank lines inside a code block to the code block", () => {
+    const json = convert("```\nx\n\n\n\ny\n```\n\nA\n\nB");
+    expect(json.content!.slice(1).map(textOf)).toEqual(["A", "B"]);
+  });
+
+  it("counts the blank lines after a list that ends the gap", () => {
+    const json = convert("- one\n- two\n\n\n\nA");
+    expect(json.content!.slice(1).map(textOf)).toEqual(["", "", "A"]);
+  });
+
+  it("reads a line of spaces as a blank line", () => {
+    const json = convert("A\n\n   \nB");
+    expect(json.content!.map(textOf)).toEqual(["A", "", "B"]);
   });
 
   it("converts headings", () => {
@@ -152,8 +152,7 @@ describe("convertMarkdownToTiptap", () => {
     const md = "# Notes\n\nFirst paragraph\n\nSecond paragraph\n\n- bullet one\n- bullet two";
     const json = convert(md);
     const types = nodeTypes(json);
-    expect(types).toContain("heading");
-    expect(types).toContain("bulletList");
-    expect(types.filter((t) => t === "paragraph").length).toBeGreaterThanOrEqual(4); // 2 content + 3 empty separators
+    expect(types).toEqual(["heading", "paragraph", "paragraph", "bulletList", "paragraph"]);
+    expect(json.content!.filter(isEmptyParagraph)).toHaveLength(1);
   });
 });

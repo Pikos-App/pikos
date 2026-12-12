@@ -95,37 +95,21 @@ async fn a_pasted_image_is_stored_without_the_machines_path() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// The cross-language fixture directory; `assetPath.conformance.test.ts` reads the same file.
-const ASSET_PATHS: &str =
-    include_str!("../../../../../../crates/pikos-db/tests/fixtures/asset-paths.json");
+#[tokio::test]
+async fn an_images_folder_that_cannot_be_made_names_the_step_and_the_folder() {
+    let dir = unique_tmp_dir();
+    let blocker = dir.join("not-a-folder");
+    std::fs::write(&blocker, b"a file where the folder should be").unwrap();
 
-// qa: PRIV-04:4
-#[test]
-fn every_stored_path_resolves_as_the_shared_table_says() {
-    #[derive(serde::Deserialize)]
-    #[serde(deny_unknown_fields, rename_all = "camelCase")]
-    struct Table {
-        assets_dir: String,
-        cases: Vec<Case>,
-    }
-    #[derive(serde::Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Case {
-        name: String,
-        stored: String,
-        resolved: String,
-    }
+    let err = save_bytes_into_dir(&blocker.join("assets"), b"GIF89a".to_vec(), "gif")
+        .await
+        .unwrap_err();
 
-    let table: Table = serde_json::from_str(ASSET_PATHS).expect("parse asset-paths.json");
-    assert!(!table.cases.is_empty());
-    for case in &table.cases {
-        assert_eq!(
-            resolve_asset_path(Path::new(&table.assets_dir), &case.stored),
-            PathBuf::from(&case.resolved),
-            "{}",
-            case.name
-        );
-    }
+    assert_eq!(err.kind(), "Io", "{err}");
+    let message = err.to_string();
+    assert!(message.contains("creating the images folder"), "{message}");
+    assert!(message.contains("not-a-folder"), "{message}");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]
@@ -173,6 +157,7 @@ async fn page_showing(pool: &SqlitePool, title: &str, src: &str) -> String {
     let page = pikos_db::create_page_impl(
         pool,
         pikos_db::NewPage {
+            id: None,
             folder_id: None,
             title: title.into(),
             subtitle: None,

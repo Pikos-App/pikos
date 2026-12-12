@@ -24,7 +24,8 @@ cd apps/ios/Pikos && xcodegen generate
 ```
 
 Then set `DEVELOPMENT_TEAM` in Xcode (blank in `project.yml` because it is a local setting) and
-enable the **App Groups** capability with `group.app.pikos` on every target.
+enable the **App Groups** capability on every target, with the group `project.yml` names for the
+configuration being built. Each configuration is its own app with its own group.
 
 ## Rules
 

@@ -1,9 +1,11 @@
 import { isTimedIso } from "../utils/dates";
 
-/** Strips markdown formatting from titles before storing or previewing. */
+const MARKDOWN_LINK = /\[([^\]]+)\]\([^)]+\)/g;
+
+/** Strips markdown formatting from a title. */
 export function cleanTitle(title: string): string {
   return title
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(MARKDOWN_LINK, "$1")
     .replace(/\*\*(.+?)\*\*/g, "$1")
     .replace(/\*(.+?)\*/g, "$1")
     .replace(/__(.+?)__/g, "$1")
@@ -11,6 +13,15 @@ export function cleanTitle(title: string): string {
     .trim();
 }
 
+/** The body with the title's links set above it, one paragraph each, since `cleanTitle` keeps only a link's text. */
+export function bodyWithTitleLinks(title: string, body: string): string {
+  const links = title.match(MARKDOWN_LINK) ?? [];
+  if (links.length === 0) return body;
+
+  return [...links, body].filter(Boolean).join("\n\n");
+}
+
+/** Format a scheduled date for compact display: "Apr 8" or "Apr 8, 2pm" */
 export function formatSchedule(scheduledStart: string): string {
   const hasTime = isTimedIso(scheduledStart);
   const d = new Date(hasTime ? scheduledStart : `${scheduledStart}T00:00:00`);
@@ -27,6 +38,7 @@ export function formatSchedule(scheduledStart: string): string {
   return `${month} ${day}, ${time}`;
 }
 
+/** Format an ISO timestamp as a relative time string (e.g. "just now", "5m ago", "2h ago"). */
 export function formatTimeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60_000);

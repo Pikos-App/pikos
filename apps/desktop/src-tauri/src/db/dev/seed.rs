@@ -1,18 +1,22 @@
 //! Mock calendar-sync seed (dev only).
 //!
-//! Writes the rows a finished sync would leave, without touching the network or keychain.
+//! Writes the rows a finished sync would leave — external folders, page_sync
+//! links, mixed timed/all-day/recurring/detached pages — without touching the
+//! network or keychain, so the synced UI can be spot-checked on demand.
 //! Re-running replaces only its own mock account.
 
 use chrono::Datelike;
 
 use crate::error::AppResult;
 
-// A doc node needs at least one block child (ProseMirror `block+`) or the editor crashes on open.
+// A ProseMirror doc needs at least one block child (`block+`); an empty content array crashes the editor.
 const EMPTY_DOC: &str = r#"{"type":"doc","content":[{"type":"paragraph"}]}"#;
 const MOCK_ACCOUNT_NAME: &str = "Mock Calendar (dev)";
+/// What an all-day series' rule row carries — see the reconciler's `SENTINEL_TZ`.
 const ZONELESS_RULE_TZ: &str = "UTC";
 
-/// `pending_description` drives the "calendar description changed" notice.
+/// Read-only mirror layer for a seeded synced page. `pending_description` drives the
+/// "calendar description changed" notice.
 #[derive(Default)]
 struct SyncedMirror<'a> {
     location: Option<&'a str>,
@@ -21,14 +25,13 @@ struct SyncedMirror<'a> {
     body: Option<&'a str>, // Tiptap JSON; the user's own notes on the event
 }
 
-/// Detaching **spends** the stamp (`float_wall_clock`): wall-clocks are rewritten into the
-/// device zone, `page_schedules.timezone` goes NULL and the rule keeps the device zone.
-/// Seeding the source zone onto a detached row describes a state the product cannot reach,
-/// and every later conversion would shift it by the offset. Seed times are already
-/// device-local, so applying the outcome is just this pair of stamps.
+/// What a seeded row's stored zone must be, given the source zone the event came with.
+/// Detaching spends the stamp (`float_wall_clock`): `page_schedules.timezone` goes NULL and the
+/// rule keeps the device zone. Seeding the source zone onto a detached row describes a state
+/// the product can't reach, and every later conversion of the row would shift by the offset.
 ///
-/// An all-day series is the exception: date-only has nothing to convert, so
-/// `float_wall_clock` returns early and the rule's zone-less sentinel stands.
+/// An all-day series is exempt: date-only has nothing to convert, so the rule's zone-less
+/// sentinel stands.
 fn schedule_row_zone<'a>(source: Option<&'a str>, sync_state: &str) -> Option<&'a str> {
     match sync_state {
         "detached" => None,
@@ -36,6 +39,7 @@ fn schedule_row_zone<'a>(source: Option<&'a str>, sync_state: &str) -> Option<&'
     }
 }
 
+/// The rule row's half of the pairing [`schedule_row_zone`] documents.
 fn rule_row_zone<'a>(source: Option<&'a str>, sync_state: &str) -> &'a str {
     match (source, sync_state) {
         (None, _) => ZONELESS_RULE_TZ,
@@ -60,18 +64,17 @@ async fn insert_synced_page(
     now: &str,
 ) -> AppResult<()> {
     let page_id = uuid::Uuid::new_v4().to_string();
-    // Projected as every real writer does: search reads `content_text`, not `content`, so an
-    // empty projection beside a non-empty body leaves the notes unfindable.
+    // Project the body to plain text as real writers do: search reads `content_text`, so an
+    // empty one beside a non-empty body leaves the notes unfindable.
     let body = mirror.body.unwrap_or(EMPTY_DOC);
     sqlx::query(
-        "INSERT INTO pages (id, folder_id, title, content, content_text, status, priority, tags,
+        "INSERT INTO pages (id, folder_id, title, content_text, status, priority, tags,
             sort_order, scheduled_start, scheduled_end, links, mirror_search_text, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 'not_started', 0, '[]', ?, ?, ?, '[]', ?, ?, ?)",
+         VALUES (?, ?, ?, ?, 'not_started', 0, '[]', ?, ?, ?, '[]', ?, ?, ?)",
     )
     .bind(&page_id)
     .bind(folder_id)
     .bind(title)
-    .bind(body)
     .bind(pikos_db::extract_text_from_tiptap(body))
     .bind(sort_order)
     .bind(scheduled_start)
@@ -84,6 +87,7 @@ async fn insert_synced_page(
     .bind(now)
     .execute(&mut **tx)
     .await?;
+    pikos_db::page_chunks::write_body(&mut **tx, &page_id, body).await?;
 
     sqlx::query(
         "INSERT INTO page_schedules (id, page_id, scheduled_start, scheduled_end, timezone, status, created_at)
@@ -99,8 +103,8 @@ async fn insert_synced_page(
     .await?;
 
     let ext = uuid::Uuid::new_v4().to_string();
-    // A parked description means the user edited the body: the one state in which the
-    // reconciler withholds an upstream change.
+    // The reconciler withholds an upstream change only from an owned page, so a parked
+    // description needs the page marked owned.
     let user_modified = mirror.pending_description.is_some();
     sqlx::query(
         "INSERT INTO page_sync (id, page_id, account_id, provider, calendar_id, external_id,
@@ -125,19 +129,25 @@ async fn insert_synced_page(
     Ok(())
 }
 
+/// A provider-moved instance of a seeded series: the occurrence's own start (in
+/// the source-zone wall-clock basis a `RECURRENCE-ID` carries) and where the
+/// provider put it.
 struct MovedInstance<'a> {
     original: &'a str,
     start: &'a str,
     end: &'a str,
 }
 
-/// Defaults to a live series with no exceptions.
+/// The occurrence deltas and lifecycle state of a seeded recurring series. Defaults to a live
+/// series with no exceptions.
 struct SyncedSeries<'a> {
     sync_state: &'a str,
+    /// Cancelled occurrences, in the same basis as [`MovedInstance::original`].
     exdates: &'a [&'a str],
     moved: Option<MovedInstance<'a>>,
-    /// `page_sync.created_at` when the series must read as connected before the seed run; the
-    /// head floor and the render floor key on it. `None` stamps the run's own timestamp.
+    /// `page_sync.created_at` when the series must read as connected before the
+    /// seed run — the anchor both the head floor and the render floor key on.
+    /// `None` stamps the run's own timestamp, as a fresh connect would.
     connected_at: Option<&'a str>,
 }
 
@@ -168,18 +178,17 @@ async fn insert_synced_recurring(
     now: &str,
 ) -> AppResult<()> {
     let page_id = uuid::Uuid::new_v4().to_string();
-    // The head must be what `recompute_recurring_schedule` would write, and the engine gives an
-    // all-day occurrence no end; a stamped base end would be cleared by the first recompute.
+    // The head must match what `recompute_recurring_schedule` writes, and an all-day
+    // occurrence gets no end (`timed_duration` is None for a date-only anchor).
     let head_end = base_start.contains('T').then_some(base_end);
     sqlx::query(
-        "INSERT INTO pages (id, folder_id, title, content, content_text, status, priority, tags,
+        "INSERT INTO pages (id, folder_id, title, content_text, status, priority, tags,
             sort_order, scheduled_start, scheduled_end, links, created_at, updated_at)
-         VALUES (?, ?, ?, ?, '', 'not_started', 0, '[]', ?, ?, ?, '[]', ?, ?)",
+         VALUES (?, ?, ?, '', 'not_started', 0, '[]', ?, ?, ?, '[]', ?, ?)",
     )
     .bind(&page_id)
     .bind(folder_id)
     .bind(title)
-    .bind(EMPTY_DOC)
     .bind(sort_order)
     .bind(base_start)
     .bind(head_end)
@@ -187,6 +196,7 @@ async fn insert_synced_recurring(
     .bind(now)
     .execute(&mut **tx)
     .await?;
+    pikos_db::page_chunks::write_body(&mut **tx, &page_id, EMPTY_DOC).await?;
 
     let rule_id = uuid::Uuid::new_v4().to_string();
     sqlx::query(
@@ -322,8 +332,10 @@ pub async fn dev_seed_synced_calendar_impl(pool: &sqlx::SqlitePool) -> AppResult
     let (personal, personal_cal) = &folder_ids[0];
     let (work, work_cal) = &folder_ids[1];
 
-    // Times and shapes mirror the TS seed (`apps/desktop/seeds/syncedCalendar.ts`), which
-    // records what each shape is here to make reachable.
+    // "Team standup" carries the full read-only mirror surface: location, attendees,
+    // a user-edited body, and a withheld upstream description → shows the notice.
+    //
+    // Times and shapes mirror the TS seed (`apps/desktop/seeds/syncedCalendar.ts`).
     let standup_body = r#"{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"My prep: land the calendar-sync PR before we demo."}]}]}"#;
     insert_synced_page(
         &mut tx,
@@ -411,8 +423,8 @@ pub async fn dev_seed_synced_calendar_impl(pool: &sqlx::SqlitePool) -> AppResult
         &now,
     )
     .await?;
-    // Both deltas are stored as full wall-clock: a date-only fixture passes whether or not the
-    // render layer day-keys exclusions.
+    // Both deltas a provider can send: a cancelled instance (timed EXDATE) and one moved weeks
+    // out. Full wall-clock, because a date-only fixture passes whether or not render day-keys.
     insert_synced_recurring(
         &mut tx,
         personal,
@@ -518,8 +530,8 @@ pub async fn dev_seed_synced_calendar_impl(pool: &sqlx::SqlitePool) -> AppResult
         &now,
     )
     .await?;
-    // Occurrences stay in-series as override rows rather than cloning out, so the moved
-    // block is unlocked and a re-link can reclaim the slot.
+    // Occurrences stay in-series as override rows, so the moved block is unlocked and a
+    // re-link can reclaim the slot.
     insert_synced_recurring(
         &mut tx,
         work,
@@ -543,6 +555,7 @@ pub async fn dev_seed_synced_calendar_impl(pool: &sqlx::SqlitePool) -> AppResult
         &now,
     )
     .await?;
+    // Backdated: its passed occurrences read as missed, so the head is overdue.
     let connected_five_days_ago = (chrono::Utc::now() - chrono::Duration::days(5))
         .format("%Y-%m-%dT%H:%M:%S%.3fZ")
         .to_string();

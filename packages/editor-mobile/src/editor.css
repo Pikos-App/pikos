@@ -5,7 +5,7 @@
   --pikos-accent: #117a60;
   --pikos-bg: #ffffff;
   --pikos-fg: #161613;
-  --pikos-muted: #6f6e6a;
+  --pikos-muted: #666561;
   --pikos-rule: #e6e5e2;
   --pikos-inset: #eae9e6;
   --pikos-check: #d5d4d0;
@@ -111,18 +111,23 @@ body {
   margin: 0.25em 0 0.5em;
 }
 
+/* Nothing in a list item gets a render layer of its own: no position other than static, no
+   transform or translate, no opacity below 1. WebKit visits every layer on the page each frame,
+   on screen or not, so a page with thousands of items paid for all of them on every keystroke.
+   The bullet dot is a float and the checkbox is offset by its margins for that reason, and a test
+   in e2e/editor.spec.ts holds it. */
+
 .ProseMirror ul:not([data-type="taskList"]) > li {
   list-style: none;
-  position: relative;
 }
 
+/* A float whose margin box is zero wide: it sits 17px left of the text and moves nothing. */
 .ProseMirror ul:not([data-type="taskList"]) > li::before {
   content: "";
-  position: absolute;
-  left: -17px;
-  top: 0.68em;
+  float: left;
   width: 5px;
   height: 5px;
+  margin: 0.68em 12px 0 -17px;
   border-radius: 50%;
   background: var(--pikos-muted);
 }
@@ -154,34 +159,37 @@ body {
 .ProseMirror ul[data-type="taskList"] li > label {
   flex-shrink: 0;
   line-height: 1;
-  translate: 0 0.15em;
   padding: 10px;
   margin: -10px;
 }
 
+/* TipTap puts the checkbox's name in an absolutely positioned, visually hidden span. The input's
+   aria-label already carries the same name, and each span cost a render layer, so it goes. */
+.ProseMirror ul[data-type="taskList"] li > label > span {
+  display: none;
+}
+
+/* The margins nudge the box 0.15em down onto the text baseline without moving the label's own
+   baseline. The font size is the text's, since WebKit gives an input a smaller one of its own. */
 .ProseMirror ul[data-type="taskList"] li > label input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
-  position: relative;
   width: 16px;
   height: 16px;
-  margin: 0;
+  font-size: inherit;
+  margin: 0.15em 0 -0.15em;
   border: 1.5px solid var(--pikos-check);
   border-radius: 4px;
   background: transparent;
 }
 
+/* The checkmark is a background image over the fill, so no pseudo-element needs positioning. */
 .ProseMirror ul[data-type="taskList"] li > label input[type="checkbox"]:checked {
-  background: color-mix(in srgb, var(--pikos-muted) 55%, transparent);
+  background:
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 10 10' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2 5.5 L4.5 8 L8 3' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 11px no-repeat,
+    color-mix(in srgb, var(--pikos-muted) 55%, transparent);
   border-color: transparent;
-}
-
-.ProseMirror ul[data-type="taskList"] li > label input[type="checkbox"]:checked::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 10 10' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2 5.5 L4.5 8 L8 3' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    center / 11px no-repeat;
 }
 
 .ProseMirror ul[data-type="taskList"] li > div {

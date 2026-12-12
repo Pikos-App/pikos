@@ -26,6 +26,12 @@ public enum EditorBridge {
         public init() {}
     }
 
+    /// Send typing still inside the docChanged debounce now, before the host stores
+    /// the body.
+    public struct OutgoingFlushPayload: Codable, Equatable {
+        public init() {}
+    }
+
     /// Put the caret in the editor and raise the keyboard.
     public struct OutgoingFocusPayload: Codable, Equatable {
         public init() {}
@@ -53,6 +59,23 @@ public enum EditorBridge {
         }
     }
 
+    /// Show a newer body of the open page in place, keeping the caret in the text
+    /// it was in. `changesSeen` is how many docChanged the host has had since the
+    /// page loaded. The editor refuses the body while it holds typing the host
+    /// hasn't had, which the body would wipe from the screen, and answers with
+    /// reloadResult either way.
+    public struct OutgoingReloadPayload: Codable, Equatable {
+        public let changesSeen: Int
+        public let doc: String
+        public let pageId: String
+
+        public init(changesSeen: Int, doc: String, pageId: String) {
+            self.changesSeen = changesSeen
+            self.doc = doc
+            self.pageId = pageId
+        }
+    }
+
     /// Make the document read-only or editable. The host sends false for a page
     /// written by a newer schema than it can save, so the surface refuses input
     /// instead of accepting keystrokes it will never persist.
@@ -61,6 +84,18 @@ public enum EditorBridge {
 
         public init(editable: Bool) {
             self.editable = editable
+        }
+    }
+
+    /// Link the selection, or the whole link under the caret, to `href`; an empty
+    /// `href` removes that link. With nothing selected and no link under the caret,
+    /// the address goes in as its own linked text. An address with no scheme gets
+    /// https://, as on the desktop.
+    public struct OutgoingSetLinkPayload: Codable, Equatable {
+        public let href: String
+
+        public init(href: String) {
+            self.href = href
         }
     }
 
@@ -104,10 +139,13 @@ public enum EditorBridge {
     /// Encodes to `{ "v": 1, "type": "...", "payload": { ... } }`.
     public enum Outgoing {
         case blur(OutgoingBlurPayload)
+        case flush(OutgoingFlushPayload)
         case focus(OutgoingFocusPayload)
         case insertImage(OutgoingInsertImagePayload)
         case load(OutgoingLoadPayload)
+        case reload(OutgoingReloadPayload)
         case setEditable(OutgoingSetEditablePayload)
+        case setLink(OutgoingSetLinkPayload)
         case setTheme(OutgoingSetThemePayload)
         case toggleBlock(OutgoingToggleBlockPayload)
         case toggleMark(OutgoingToggleMarkPayload)
@@ -115,10 +153,13 @@ public enum EditorBridge {
         var messageType: String {
             switch self {
             case .blur: return "blur"
+            case .flush: return "flush"
             case .focus: return "focus"
             case .insertImage: return "insertImage"
             case .load: return "load"
+            case .reload: return "reload"
             case .setEditable: return "setEditable"
+            case .setLink: return "setLink"
             case .setTheme: return "setTheme"
             case .toggleBlock: return "toggleBlock"
             case .toggleMark: return "toggleMark"
@@ -135,10 +176,13 @@ public enum EditorBridge {
             let payloadData: Data
             switch self {
             case .blur(let p): payloadData = try encoder.encode(p)
+            case .flush(let p): payloadData = try encoder.encode(p)
             case .focus(let p): payloadData = try encoder.encode(p)
             case .insertImage(let p): payloadData = try encoder.encode(p)
             case .load(let p): payloadData = try encoder.encode(p)
+            case .reload(let p): payloadData = try encoder.encode(p)
             case .setEditable(let p): payloadData = try encoder.encode(p)
+            case .setLink(let p): payloadData = try encoder.encode(p)
             case .setTheme(let p): payloadData = try encoder.encode(p)
             case .toggleBlock(let p): payloadData = try encoder.encode(p)
             case .toggleMark(let p): payloadData = try encoder.encode(p)
@@ -213,6 +257,18 @@ public enum EditorBridge {
         }
     }
 
+    /// Whether the editor showed the body a reload sent. One for every reload, in
+    /// order, so the host knows which body later typing was typed over.
+    public struct IncomingReloadResultPayload: Codable, Equatable {
+        public let applied: Bool
+        public let pageId: String
+
+        public init(applied: Bool, pageId: String) {
+            self.applied = applied
+            self.pageId = pageId
+        }
+    }
+
     /// The user asked to insert an image. The host presents a picker and replies
     /// with insertImage.
     public struct IncomingRequestImagePickerPayload: Codable, Equatable {
@@ -220,16 +276,31 @@ public enum EditorBridge {
     }
 
     /// The selection moved. Drives the native formatting toolbar, so it fires on
-    /// every selection change and must stay cheap.
+    /// every selection change and must stay cheap. `headingLevel` is 0 outside a
+    /// heading; `linkHref` is empty outside a link.
     public struct IncomingSelectionChangedPayload: Codable, Equatable {
+        public let headingLevel: Int
         public let isEmpty: Bool
+        public let linkHref: String
         public let marks: [String]
         public let nodeType: String
 
-        public init(isEmpty: Bool, marks: [String], nodeType: String) {
+        public init(headingLevel: Int, isEmpty: Bool, linkHref: String, marks: [String], nodeType: String) {
+            self.headingLevel = headingLevel
             self.isEmpty = isEmpty
+            self.linkHref = linkHref
             self.marks = marks
             self.nodeType = nodeType
+        }
+    }
+
+    /// How many words the open page holds, counted as the desktop counts them. Sent
+    /// when a page loads or a newer body is shown, and with each docChanged.
+    public struct IncomingWordCountPayload: Codable, Equatable {
+        public let words: Int
+
+        public init(words: Int) {
+            self.words = words
         }
     }
 
@@ -240,8 +311,10 @@ public enum EditorBridge {
         case inputTiming(IncomingInputTimingPayload)
         case linkTapped(IncomingLinkTappedPayload)
         case ready(IncomingReadyPayload)
+        case reloadResult(IncomingReloadResultPayload)
         case requestImagePicker(IncomingRequestImagePickerPayload)
         case selectionChanged(IncomingSelectionChangedPayload)
+        case wordCount(IncomingWordCountPayload)
 
         private enum CodingKeys: String, CodingKey {
             case v, type, payload
@@ -274,10 +347,14 @@ public enum EditorBridge {
                 self = .linkTapped(try container.decode(IncomingLinkTappedPayload.self, forKey: .payload))
             case "ready":
                 self = .ready(try container.decode(IncomingReadyPayload.self, forKey: .payload))
+            case "reloadResult":
+                self = .reloadResult(try container.decode(IncomingReloadResultPayload.self, forKey: .payload))
             case "requestImagePicker":
                 self = .requestImagePicker(try container.decode(IncomingRequestImagePickerPayload.self, forKey: .payload))
             case "selectionChanged":
                 self = .selectionChanged(try container.decode(IncomingSelectionChangedPayload.self, forKey: .payload))
+            case "wordCount":
+                self = .wordCount(try container.decode(IncomingWordCountPayload.self, forKey: .payload))
             default:
                 throw DecodingFailure.unknownType(type)
             }

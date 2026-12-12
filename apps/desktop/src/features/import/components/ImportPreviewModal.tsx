@@ -87,13 +87,14 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
       <div className="flex shrink-0 items-center gap-3 border-b border-border px-8 py-4">
         <button
           aria-label="Cancel import"
+          autoFocus
           className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           onClick={onCancel}
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold">Import Preview</h2>
+          <h2 className="text-lg font-semibold">Import preview</h2>
           <p className="text-sm text-muted-foreground">
             {sourceLabel}: {plan.pages.length} pages in {plan.folders.length} folder
             {plan.folders.length !== 1 ? "s" : ""}
@@ -131,10 +132,10 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
         </div>
 
         {completedCount > 0 && (
-          <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm text-muted-foreground select-none">
+          <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground select-none">
             <input
               checked={skipCompleted}
-              className="h-3.5 w-3.5 cursor-pointer rounded border-border accent-primary"
+              className="h-3.5 w-3.5 rounded border-border accent-primary"
               onChange={(e) => setSkipCompleted(e.target.checked)}
               type="checkbox"
             />

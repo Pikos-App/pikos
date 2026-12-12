@@ -4,16 +4,20 @@
 
 import { Fragment, type ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+
 import { BylineSeparator } from "./BylineSeparator";
 import { DateTimePicker, type DateTimePickerProps } from "./DateTimePicker";
 import { FolderChip, type FolderChipProps } from "./FolderChip";
 import { PriorityDropdown, type PriorityDropdownProps } from "./PriorityDropdown";
+import { propertyChipClass, PropertyChipContext } from "./propertyChip";
 import { RecurrencePopover, type RecurrencePopoverProps } from "./RecurrencePopover";
 import { ReminderDropdown, type ReminderDropdownProps } from "./ReminderDropdown";
 import { TagsPopover, type TagsPopoverProps } from "./TagsPopover";
 import { TaskCheckbox } from "./TaskCheckbox";
 
-export type MetadataChipLayout = "byline" | "rows";
+/** `chips` is the page's properties row: each picker draws as a chip, with no separators. */
+export type MetadataChipLayout = "byline" | "chips" | "rows";
 
 export interface StatusChipProps {
   checked: boolean;
@@ -56,11 +60,13 @@ function StatusChip({
   const label = checked ? "Done" : "Open";
   return (
     <button
-      aria-label={checked ? "Mark not done" : "Mark done"}
+      aria-label={checked ? "Reopen" : "Complete"}
       className={
-        layout === "byline"
-          ? "group/status inline-flex items-center gap-ui-sm rounded transition-colors hover:text-muted-foreground focus:outline-none"
-          : "group/status inline-flex items-center gap-ui-sm rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus:outline-none"
+        layout === "chips"
+          ? cn("group/status", propertyChipClass(true))
+          : layout === "byline"
+            ? "group/status inline-flex items-center gap-ui-sm rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            : "group/status inline-flex items-center gap-ui-sm rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       }
       onClick={onToggle}
     >
@@ -70,13 +76,14 @@ function StatusChip({
         className={!checked ? "group-hover/status:border-foreground/60" : undefined}
         onChange={onToggle}
       />
-      {layout === "byline" ? (
-        // Scales with the interface like every size token: a `rem` is relative to the root, which the
-        // text scale does not touch, so at 200% the label would outgrow its box.
-        <span className="inline-block w-[calc(2.5rem*var(--ui-text-scale,1))]">{label}</span>
-      ) : (
-        <span>{label}</span>
-      )}
+      {/* The other word sits unseen in the same grid cell, so the chip is as wide as the wider
+          one and toggling moves nothing beside it. */}
+      <span
+        className="inline-grid text-left after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-other)]"
+        data-other={checked ? "Open" : "Done"}
+      >
+        <span className="col-start-1 row-start-1">{label}</span>
+      </span>
     </button>
   );
 }
@@ -88,7 +95,8 @@ function chipKey(chip: MetadataChip): string {
 function renderChip(chip: MetadataChip, layout: MetadataChipLayout): ReactNode {
   switch (chip.kind) {
     case "date":
-      return <DateTimePicker {...chip.props} />;
+      // In the calendar's labelled rows the picker opens beside them, not over the rows below.
+      return <DateTimePicker side={layout === "rows" ? "right" : "bottom"} {...chip.props} />;
     case "folder":
       return <FolderChip {...chip.props} />;
     case "node":
@@ -115,7 +123,7 @@ export function PageMetadataChips({ groups, layout }: PageMetadataChipsProps) {
     const chips = group.chips.map((chip) => (
       <Fragment key={chipKey(chip)}>{renderChip(chip, layout)}</Fragment>
     ));
-    if (!group.boxed) return chips;
+    if (!group.boxed || layout === "chips") return chips;
     return (
       <div
         className={
@@ -144,6 +152,16 @@ export function PageMetadataChips({ groups, layout }: PageMetadataChipsProps) {
           </div>
         ))}
       </>
+    );
+  }
+
+  if (layout === "chips") {
+    return (
+      <PropertyChipContext.Provider value>
+        {visible.map((group) => (
+          <Fragment key={group.key}>{renderChips(group)}</Fragment>
+        ))}
+      </PropertyChipContext.Provider>
     );
   }
 

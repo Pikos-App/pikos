@@ -88,7 +88,7 @@ pub(crate) async fn discover_calendars<T: DavTransport>(
             _ => {
                 nameless += 1;
                 log::warn!(
-                    "caldav: {calendar_url} enumerated with {}; falling back to its URL segment",
+                    "caldav: a calendar enumerated with {}; falling back to its URL segment",
                     if raw.display_name_seen {
                         "an empty displayname element"
                     } else {
@@ -193,8 +193,14 @@ async fn propfind_follow<T: DavTransport>(
                 refuse_offsite(base, &next)?;
                 current = next;
             }
-            401 | 403 => return Err(CaldavError::Unauthorized),
-            other => return Err(CaldavError::UnexpectedStatus(other)),
+            401 => return Err(CaldavError::Unauthorized),
+            403 => return Err(CaldavError::Forbidden),
+            other => {
+                return Err(CaldavError::UnexpectedStatus {
+                    op: "discovery PROPFIND",
+                    status: other,
+                })
+            }
         }
     }
     Err(CaldavError::Protocol(

@@ -27,7 +27,7 @@ required-features = ["e2e-bridge"]
 
 [features]
 # iCloud sync on the Mac: links the Swift transport (apps/apple/PikosSync) in through build.rs.
-# Staging builds only, until sync ships.
+# Staging and Pikos Beta only; the public release builds without it.
 icloud-sync = ["dep:pikos-replica"]
 # The in-app benchmark: opens a scratch workspace from the environment, times real interactions
 # and quits. No release carries it.
@@ -38,6 +38,29 @@ e2e-bridge = [
   "dep:hyper-util",
   "tokio/net",
   "tokio/rt-multi-thread",
+]
+# The agent's driver: a socket in Pikos Verify's own data folder that runs script in the window
+# and snapshots it (src/verify_driver.rs). Debug builds only, which the module enforces at compile
+# time, and only scripts/verify-desktop.mjs turns it on; scripts/check-verify-driver.mjs keeps
+# every release path clear of it.
+verify-driver = [
+  "dep:base64",
+  "objc2-app-kit/NSImage",
+  "objc2-app-kit/NSImageRep",
+  "objc2-app-kit/NSBitmapImageRep",
+  "objc2-app-kit/NSApplication",
+  "objc2-app-kit/NSMenu",
+  "objc2-app-kit/NSMenuItem",
+  "objc2-app-kit/NSView",
+  "objc2-app-kit/NSControl",
+  "objc2-app-kit/NSTextField",
+  "objc2-app-kit/NSGraphicsContext",
+  "objc2-app-kit/objc2-core-graphics",
+  "dep:objc2-core-graphics",
+  "objc2-foundation/NSGeometry",
+  "dep:objc2-web-kit",
+  "objc2-foundation/NSData",
+  "objc2-foundation/NSDictionary",
 ]
 
 [build-dependencies]
@@ -56,7 +79,7 @@ tauri-plugin-deep-link = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sqlx = { version = "0.8", features = ["sqlite", "runtime-tokio", "migrate"] }
+sqlx = { version = "0.9", features = ["sqlite", "runtime-tokio", "migrate"] }
 pikos-db = { path = "../../../crates/pikos-db" }
 pikos-replica = { path = "../../../crates/pikos-replica", optional = true }
 pikos-core = { path = "../../../crates/pikos-core" }
@@ -72,6 +95,7 @@ thiserror = "2"
 http-body-util = { version = "0.1", optional = true }
 hyper = { version = "1", features = ["http1", "server"], optional = true }
 hyper-util = { version = "0.1", features = ["tokio"], optional = true }
+base64 = { version = "0.22", optional = true }
 
 # macOS foreground notifications. tauri-plugin-notification delivers via the
 # deprecated NSUserNotification API, which macOS suppresses while the app is
@@ -79,9 +103,15 @@ hyper-util = { version = "0.1", features = ["tokio"], optional = true }
 # (see notifications/macos.rs) so reminders show even while editing.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.6", features = ["exception"] }
-objc2-foundation = { version = "0.3", features = ["NSString", "NSError", "NSBundle"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSString", "NSError", "NSBundle"] }
 objc2-user-notifications = "0.3"
 block2 = "0.6"
+# The mouse's side buttons (src/side_buttons.rs), and the verify driver's window snapshot. Already
+# in the tree through tao.
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSEvent", "NSResponder", "NSWindow"] }
+# The verify driver's mouse buttons past the right one, already in the tree.
+objc2-core-graphics = { version = "0.3", optional = true, default-features = false, features = ["std", "CGEvent", "CGEventTypes"] }
+objc2-web-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "block2", "objc2-app-kit", "WKWebView", "WKSnapshotConfiguration"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }
@@ -101,3 +131,13 @@ tauri = { version = "2", features = ["test"] }
 # one rebuild of SQLite.
 [profile.dev.package.libsqlite3-sys]
 opt-level = 3
+
+# The workspace's rule, repeated: this crate sits outside the workspace.
+[lints.clippy]
+map_err_ignore = "warn"
+let_underscore_must_use = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+cast_possible_truncation = "warn"
+await_holding_lock = "warn"
+large_futures = "warn"

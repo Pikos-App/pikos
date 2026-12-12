@@ -497,6 +497,22 @@ fileprivate struct FfiConverterInt32: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
+    typealias FfiType = UInt64
+    typealias SwiftType = UInt64
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt64 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterInt64: FfiConverterPrimitive {
     typealias FfiType = Int64
     typealias SwiftType = Int64
@@ -941,10 +957,14 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      */
     func expireSync() async throws  -> [RecordAddress]
     
+    func fetchFinished() async throws 
+    
     /**
      * Forget sync on this device: it joins again as a new one.
      */
     func forgetSync() async throws 
+    
+    func holdSync(reason: String) async throws 
     
     /**
      * The zone to sync in, given every zone the account holds; moves this workspace into it when
@@ -977,6 +997,8 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     
     func setEngineState(state: Data) async throws 
     
+    func setSyncAccountUser(user: String) async throws 
+    
     /**
      * Where this device keeps the workspace's images, so sync can send and receive them. Set it at
      * every launch, before sync starts.
@@ -990,6 +1012,10 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * device only, straight away: `claim_device` reads it back.
      */
     func startSync() async throws  -> SyncState
+    
+    func syncAccountUser() async throws  -> String?
+    
+    func syncHeldFor() async throws  -> String?
     
     func syncState() async throws  -> SyncState
     
@@ -1040,6 +1066,13 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * from its row, rather than twice.
      */
     func calendarRange(start: String, end: String) async throws  -> [CalendarEntry]
+    
+    /**
+     * Whether moving `original_date` to `scheduled_start` can be answered This and following:
+     * a series made in Pikos, moved from and to a day after its first. The Mac's move prompt
+     * asks the same, so both apps offer the split in the same places.
+     */
+    func canSplitPageSeries(pageId: String, originalDate: String, scheduledStart: String) async throws  -> Bool
     
     /**
      * Remove every reminder row from a page, returning it to the default.
@@ -1124,7 +1157,7 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * reconnecting safe: a second row would re-sync every event a second time
      * and leave the first row's mirrors orphaned.
      */
-    func connectCaldav(baseUrl: String, username: String, password: String, displayName: String) async throws  -> SyncAccountWithCalendars
+    func connectCaldav(baseUrl: String, username: String, password: String) async throws  -> SyncAccountWithCalendars
     
     /**
      * The editor schema this build writes. A page whose
@@ -1191,6 +1224,12 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func deletePageReminder(id: String) async throws 
     
     /**
+     * Destroys one trashed page, the Mac trash's Delete forever. A calendar's page stays in the
+     * trash, as [`pikos_db::delete_page_impl`] decides.
+     */
+    func deleteTrashedPage(id: String) async throws 
+    
+    /**
      * Disconnect an account: release its credential and stop syncing it.
      *
      * Dormancy, not deletion. The row and its calendars stay so a later
@@ -1198,6 +1237,11 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * a second copy of every one of them.
      */
     func disconnectSyncAccount(accountId: String) async throws 
+    
+    /**
+     * Destroys every trashed page a calendar doesn't hold, returning how many went.
+     */
+    func emptyTrash() async throws  -> Int64
     
     /**
      * The workspace as one CSV.
@@ -1220,21 +1264,11 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func exportIcs(includeSynced: Bool) async throws  -> String
     
     /**
-     * The workspace as a tree of Markdown files.
-     *
-     * Returned rather than written, because where they go is the platform's
-     * question — a Downloads folder on a desktop, a temporary directory on the
-     * way to a share sheet on a phone. `path` is relative to wherever the
-     * caller decides the root is.
-     *
-     * Image references are left as the absolute paths they are stored as. The
-     * desktop copies those files into an `assets/` directory and rewrites them;
-     * nothing on iOS writes such an asset today, so there is nothing to copy
-     * and nothing to rewrite. When that changes, `render_markdown_page` is the
-     * function to call with whatever was copied — this method deliberately does
-     * not decide.
+     * The workspace as a tree of Markdown files written into `destination`, with
+     * the images its pages show copied from `assets_dir` into `assets/` beside
+     * them, as the desktop exports.
      */
-    func exportMarkdown(includeSynced: Bool) async throws  -> [ExportFile]
+    func exportMarkdown(destination: String, assetsDir: String, includeSynced: Bool) async throws 
     
     /**
      * `M:SS`, or `H:MM:SS` past an hour — the ticking label beside a running
@@ -1373,30 +1407,38 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func moveOccurrence(ruleId: String, originalDate: String, scheduledStart: String, scheduledEnd: String?, timezone: String) async throws 
     
     /**
-     * Move a page to the trash. Recoverable — see `restore_page`.
      * Move everything overdue onto today.
      *
      * The one-tap answer to a Today view whose Overdue section has grown past
      * reading. Every page keeps its wall-clock shape — a 9:00–10:00 from last
      * week is 9:00–10:00 today, a two-day all-day span is still two days —
-     * because what slipped is the day, not the appointment.
+     * because what slipped is the day, not the appointment. A repeating page
+     * moves its overdue date alone, as `move_page_date` does, written in
+     * `timezone`, the phone's own.
      *
-     * Two kinds of page are left alone and *counted*, never silently skipped.
-     * A recurring one, because an overdue occurrence means the series has a
-     * gap and dragging the anchor forward erases it rather than resolving it.
-     * And one a calendar owns, because that schedule is not ours. The result's
-     * `label` says so in a sentence; the counts are there for a caller that
-     * wants to say it differently.
+     * A page a calendar owns is left alone and *counted*, never silently
+     * skipped, because that schedule is not ours. The result's `label` says so
+     * in a sentence.
      *
      * Which pages are overdue is decided here rather than taken from the
      * caller. A list on screen is as old as the last refresh, and a bulk write
      * keyed on a stale list moves pages the user can no longer see.
      *
      * Writes run one at a time, and one refusal does not strand the rest: each
-     * goes through the same schedule write a single date edit does, so a page
-     * that has become locked since the plan was made fails alone.
+     * goes through the same write a single date edit does, so a page that has
+     * become locked since the plan was made fails alone.
      */
-    func moveOverdueToToday() async throws  -> OverdueMoveResult
+    func moveOverdueToToday(timezone: String) async throws  -> OverdueMoveResult
+    
+    /**
+     * Move one date of a repeating page, leaving the rest of the series where it is.
+     *
+     * `move_occurrence` keyed by the page, because the date most often moved is the head's
+     * own, whose block is a real row and carries no rule id. Moving the head's date this way
+     * takes it out of the series like any other date, so the head goes on from the series'
+     * next date rather than snapping the whole series to the day picked.
+     */
+    func movePageDate(pageId: String, originalDate: String, scheduledStart: String, scheduledEnd: String?, timezone: String) async throws 
     
     /**
      * Move `ids`, in that order, to land after `after` and before `before` in their folder's
@@ -1449,6 +1491,11 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * chose to colour. A picker that reorders them loses that.
      */
     func paletteColors()  -> [PaletteColor]
+    
+    /**
+     * Every read since the workspace opened, for the phone's count check.
+     */
+    func readCount()  -> ReadCount
     
     /**
      * A read-only handle onto the same workspace, for passing to code that
@@ -1525,6 +1572,16 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * synced page, as the desktop's reorder does not.
      */
     func reorderPages(folderId: String?, orderedIds: [String]) async throws 
+    
+    /**
+     * Put the database at `backup` back as this workspace, through the Mac's restore: what is
+     * there is snapshotted first, and with device sync started every restored row goes out as a
+     * new write and what the backup lacks is deleted on every device.
+     *
+     * This handle is closed when it returns, whether the restore worked or not, since the file
+     * under it may have changed: open the workspace again before anything else.
+     */
+    func restoreBackup(backup: String) async throws 
     
     /**
      * Bring a trashed folder and its pages back.
@@ -1694,6 +1751,12 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * exactly those back.
      */
     func skipOccurrences(pageId: String, dates: [String]) async throws  -> [String]
+    
+    /**
+     * This and following, keyed by the page as `move_page_date` is: the series ends before
+     * the moved date and a copy of its page repeats on from where that date went.
+     */
+    func splitPageSeries(pageId: String, originalDate: String, scheduledStart: String, scheduledEnd: String?, timezone: String) async throws 
     
     /**
      * Sync one account now, from where each calendar left off.
@@ -2014,6 +2077,22 @@ open func expireSync()async throws  -> [RecordAddress]  {
         )
 }
     
+open func fetchFinished()async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_fetch_finished(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
     /**
      * Forget sync on this device: it joins again as a new one.
      */
@@ -2023,6 +2102,22 @@ open func forgetSync()async throws   {
             rustFutureFunc: {
                 uniffi_pikos_ffi_fn_method_workspace_forget_sync(
                         self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+open func holdSync(reason: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_hold_sync(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(reason)
                 )
             },
             pollFunc: ffi_pikos_ffi_rust_future_poll_void,
@@ -2162,6 +2257,22 @@ open func setEngineState(state: Data)async throws   {
         )
 }
     
+open func setSyncAccountUser(user: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_set_sync_account_user(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(user)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
     /**
      * Where this device keeps the workspace's images, so sync can send and receive them. Set it at
      * every launch, before sync starts.
@@ -2214,6 +2325,38 @@ open func startSync()async throws  -> SyncState  {
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypeSyncState_lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+open func syncAccountUser()async throws  -> String?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_sync_account_user(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionString.lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+open func syncHeldFor()async throws  -> String?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_sync_held_for(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionString.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -2334,6 +2477,27 @@ open func calendarRange(start: String, end: String)async throws  -> [CalendarEnt
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceTypeCalendarEntry.lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Whether moving `original_date` to `scheduled_start` can be answered This and following:
+     * a series made in Pikos, moved from and to a day after its first. The Mac's move prompt
+     * asks the same, so both apps offer the split in the same places.
+     */
+open func canSplitPageSeries(pageId: String, originalDate: String, scheduledStart: String)async throws  -> Bool  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_can_split_page_series(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterString.lower(originalDate),FfiConverterString.lower(scheduledStart)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_i8,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_i8,
+            freeFunc: ffi_pikos_ffi_rust_future_free_i8,
+            liftFunc: FfiConverterBool.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -2477,12 +2641,12 @@ open func completeRecurringOccurrence(pageId: String, occurrence: Occurrence?)as
      * reconnecting safe: a second row would re-sync every event a second time
      * and leave the first row's mirrors orphaned.
      */
-open func connectCaldav(baseUrl: String, username: String, password: String, displayName: String)async throws  -> SyncAccountWithCalendars  {
+open func connectCaldav(baseUrl: String, username: String, password: String)async throws  -> SyncAccountWithCalendars  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_pikos_ffi_fn_method_workspace_connect_caldav(
-                        self.uniffiCloneHandle(),FfiConverterString.lower(baseUrl),FfiConverterString.lower(username),FfiConverterString.lower(password),FfiConverterString.lower(displayName)
+                        self.uniffiCloneHandle(),FfiConverterString.lower(baseUrl),FfiConverterString.lower(username),FfiConverterString.lower(password)
                 )
             },
             pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
@@ -2635,6 +2799,26 @@ open func deletePageReminder(id: String)async throws   {
 }
     
     /**
+     * Destroys one trashed page, the Mac trash's Delete forever. A calendar's page stays in the
+     * trash, as [`pikos_db::delete_page_impl`] decides.
+     */
+open func deleteTrashedPage(id: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_delete_trashed_page(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(id)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
      * Disconnect an account: release its credential and stop syncing it.
      *
      * Dormancy, not deletion. The row and its calendars stay so a later
@@ -2653,6 +2837,25 @@ open func disconnectSyncAccount(accountId: String)async throws   {
             completeFunc: ffi_pikos_ffi_rust_future_complete_void,
             freeFunc: ffi_pikos_ffi_rust_future_free_void,
             liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Destroys every trashed page a calendar doesn't hold, returning how many went.
+     */
+open func emptyTrash()async throws  -> Int64  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_empty_trash(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_i64,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_i64,
+            freeFunc: ffi_pikos_ffi_rust_future_free_i64,
+            liftFunc: FfiConverterInt64.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -2706,32 +2909,22 @@ open func exportIcs(includeSynced: Bool)async throws  -> String  {
 }
     
     /**
-     * The workspace as a tree of Markdown files.
-     *
-     * Returned rather than written, because where they go is the platform's
-     * question — a Downloads folder on a desktop, a temporary directory on the
-     * way to a share sheet on a phone. `path` is relative to wherever the
-     * caller decides the root is.
-     *
-     * Image references are left as the absolute paths they are stored as. The
-     * desktop copies those files into an `assets/` directory and rewrites them;
-     * nothing on iOS writes such an asset today, so there is nothing to copy
-     * and nothing to rewrite. When that changes, `render_markdown_page` is the
-     * function to call with whatever was copied — this method deliberately does
-     * not decide.
+     * The workspace as a tree of Markdown files written into `destination`, with
+     * the images its pages show copied from `assets_dir` into `assets/` beside
+     * them, as the desktop exports.
      */
-open func exportMarkdown(includeSynced: Bool)async throws  -> [ExportFile]  {
+open func exportMarkdown(destination: String, assetsDir: String, includeSynced: Bool)async throws   {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_pikos_ffi_fn_method_workspace_export_markdown(
-                        self.uniffiCloneHandle(),FfiConverterBool.lower(includeSynced)
+                        self.uniffiCloneHandle(),FfiConverterString.lower(destination),FfiConverterString.lower(assetsDir),FfiConverterBool.lower(includeSynced)
                 )
             },
-            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
-            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
-            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterSequenceTypeExportFile.lift,
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -3077,41 +3270,63 @@ open func moveOccurrence(ruleId: String, originalDate: String, scheduledStart: S
 }
     
     /**
-     * Move a page to the trash. Recoverable — see `restore_page`.
      * Move everything overdue onto today.
      *
      * The one-tap answer to a Today view whose Overdue section has grown past
      * reading. Every page keeps its wall-clock shape — a 9:00–10:00 from last
      * week is 9:00–10:00 today, a two-day all-day span is still two days —
-     * because what slipped is the day, not the appointment.
+     * because what slipped is the day, not the appointment. A repeating page
+     * moves its overdue date alone, as `move_page_date` does, written in
+     * `timezone`, the phone's own.
      *
-     * Two kinds of page are left alone and *counted*, never silently skipped.
-     * A recurring one, because an overdue occurrence means the series has a
-     * gap and dragging the anchor forward erases it rather than resolving it.
-     * And one a calendar owns, because that schedule is not ours. The result's
-     * `label` says so in a sentence; the counts are there for a caller that
-     * wants to say it differently.
+     * A page a calendar owns is left alone and *counted*, never silently
+     * skipped, because that schedule is not ours. The result's `label` says so
+     * in a sentence.
      *
      * Which pages are overdue is decided here rather than taken from the
      * caller. A list on screen is as old as the last refresh, and a bulk write
      * keyed on a stale list moves pages the user can no longer see.
      *
      * Writes run one at a time, and one refusal does not strand the rest: each
-     * goes through the same schedule write a single date edit does, so a page
-     * that has become locked since the plan was made fails alone.
+     * goes through the same write a single date edit does, so a page that has
+     * become locked since the plan was made fails alone.
      */
-open func moveOverdueToToday()async throws  -> OverdueMoveResult  {
+open func moveOverdueToToday(timezone: String)async throws  -> OverdueMoveResult  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_pikos_ffi_fn_method_workspace_move_overdue_to_today(
-                        self.uniffiCloneHandle()
+                        self.uniffiCloneHandle(),FfiConverterString.lower(timezone)
                 )
             },
             pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypeOverdueMoveResult_lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Move one date of a repeating page, leaving the rest of the series where it is.
+     *
+     * `move_occurrence` keyed by the page, because the date most often moved is the head's
+     * own, whose block is a real row and carries no rule id. Moving the head's date this way
+     * takes it out of the series like any other date, so the head goes on from the series'
+     * next date rather than snapping the whole series to the day picked.
+     */
+open func movePageDate(pageId: String, originalDate: String, scheduledStart: String, scheduledEnd: String?, timezone: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_move_page_date(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterString.lower(originalDate),FfiConverterString.lower(scheduledStart),FfiConverterOptionString.lower(scheduledEnd),FfiConverterString.lower(timezone)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -3212,6 +3427,18 @@ open func paletteColors() -> [PaletteColor]  {
     return try!  FfiConverterSequenceTypePaletteColor.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_pikos_ffi_fn_method_workspace_palette_colors(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Every read since the workspace opened, for the phone's count check.
+     */
+open func readCount() -> ReadCount  {
+    return try!  FfiConverterTypeReadCount_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_pikos_ffi_fn_method_workspace_read_count(
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
@@ -3402,6 +3629,30 @@ open func reorderPages(folderId: String?, orderedIds: [String])async throws   {
             rustFutureFunc: {
                 uniffi_pikos_ffi_fn_method_workspace_reorder_pages(
                         self.uniffiCloneHandle(),FfiConverterOptionString.lower(folderId),FfiConverterSequenceString.lower(orderedIds)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Put the database at `backup` back as this workspace, through the Mac's restore: what is
+     * there is snapshotted first, and with device sync started every restored row goes out as a
+     * new write and what the backup lacks is deleted on every device.
+     *
+     * This handle is closed when it returns, whether the restore worked or not, since the file
+     * under it may have changed: open the workspace again before anything else.
+     */
+open func restoreBackup(backup: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_restore_backup(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(backup)
                 )
             },
             pollFunc: ffi_pikos_ffi_rust_future_poll_void,
@@ -3759,6 +4010,26 @@ open func skipOccurrences(pageId: String, dates: [String])async throws  -> [Stri
             completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceString.lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * This and following, keyed by the page as `move_page_date` is: the series ends before
+     * the moved date and a copy of its page repeats on from where that date went.
+     */
+open func splitPageSeries(pageId: String, originalDate: String, scheduledStart: String, scheduledEnd: String?, timezone: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_split_page_series(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(pageId),FfiConverterString.lower(originalDate),FfiConverterString.lower(scheduledStart),FfiConverterOptionString.lower(scheduledEnd),FfiConverterString.lower(timezone)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_void,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_void,
+            freeFunc: ffi_pikos_ffi_rust_future_free_void,
+            liftFunc: { $0 },
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -4672,73 +4943,6 @@ public func FfiConverterTypeDroppedSchedule_lower(_ value: DroppedSchedule) -> R
 }
 
 
-/**
- * One file of an export, ready to be written.
- */
-public struct ExportFile: Equatable, Hashable {
-    /**
-     * Path relative to the export's root, `/` separated — `"Work/Notes.md"`.
-     * Never absolute and never above the root; the caller joins it to whatever
-     * directory it is writing into.
-     */
-    public var path: String
-    public var contents: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * Path relative to the export's root, `/` separated — `"Work/Notes.md"`.
-         * Never absolute and never above the root; the caller joins it to whatever
-         * directory it is writing into.
-         */path: String, contents: String) {
-        self.path = path
-        self.contents = contents
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ExportFile: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeExportFile: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ExportFile {
-        return
-            try ExportFile(
-                path: FfiConverterString.read(from: &buf), 
-                contents: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ExportFile, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.path, into: &buf)
-        FfiConverterString.write(value.contents, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeExportFile_lift(_ buf: RustBuffer) throws -> ExportFile {
-    return try FfiConverterTypeExportFile.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeExportFile_lower(_ value: ExportFile) -> RustBuffer {
-    return FfiConverterTypeExportFile.lower(value)
-}
-
-
 public struct Folder: Equatable, Hashable {
     public var id: String
     public var name: String
@@ -5250,15 +5454,27 @@ public func FfiConverterTypeNewPage_lower(_ value: NewPage) -> RustBuffer {
 
 
 public struct NowAnswer: Equatable, Hashable {
-    public var current: String?
-    public var next: String?
+    /**
+     * Where in the items passed the span in progress is.
+     */
+    public var current: UInt32?
+    /**
+     * Where in the items passed the next timed page to start is.
+     */
+    public var next: UInt32?
     public var freeUntil: Int64?
     public var suggestion: NowSuggestion?
     public var changes: [Int64]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(current: String?, next: String?, freeUntil: Int64?, suggestion: NowSuggestion?, changes: [Int64]) {
+    public init(
+        /**
+         * Where in the items passed the span in progress is.
+         */current: UInt32?, 
+        /**
+         * Where in the items passed the next timed page to start is.
+         */next: UInt32?, freeUntil: Int64?, suggestion: NowSuggestion?, changes: [Int64]) {
         self.current = current
         self.next = next
         self.freeUntil = freeUntil
@@ -5282,8 +5498,8 @@ public struct FfiConverterTypeNowAnswer: FfiConverterRustBuffer {
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> NowAnswer {
         return
             try NowAnswer(
-                current: FfiConverterOptionString.read(from: &buf), 
-                next: FfiConverterOptionString.read(from: &buf), 
+                current: FfiConverterOptionUInt32.read(from: &buf), 
+                next: FfiConverterOptionUInt32.read(from: &buf), 
                 freeUntil: FfiConverterOptionInt64.read(from: &buf), 
                 suggestion: FfiConverterOptionTypeNowSuggestion.read(from: &buf), 
                 changes: FfiConverterSequenceInt64.read(from: &buf)
@@ -5291,8 +5507,8 @@ public struct FfiConverterTypeNowAnswer: FfiConverterRustBuffer {
     }
 
     public static func write(_ value: NowAnswer, into buf: inout [UInt8]) {
-        FfiConverterOptionString.write(value.current, into: &buf)
-        FfiConverterOptionString.write(value.next, into: &buf)
+        FfiConverterOptionUInt32.write(value.current, into: &buf)
+        FfiConverterOptionUInt32.write(value.next, into: &buf)
         FfiConverterOptionInt64.write(value.freeUntil, into: &buf)
         FfiConverterOptionTypeNowSuggestion.write(value.suggestion, into: &buf)
         FfiConverterSequenceInt64.write(value.changes, into: &buf)
@@ -5517,14 +5733,11 @@ public struct OverdueMoveResult: Equatable, Hashable {
     public var label: String
     /**
      * Every page that moved, with the date it came from. Hand this straight
-     * back to `undo_overdue_move`.
+     * back to `undo_overdue_move`. A repeating page's date moved to today is
+     * not in it: that date became a page of its own, which putting back would
+     * delete.
      */
     public var moved: [MovedPage]
-    /**
-     * Left where they were because the series has a gap, and closing it is a
-     * decision rather than a drag.
-     */
-    public var recurringKept: UInt32
     /**
      * Left where they were because a calendar owns the schedule.
      */
@@ -5539,18 +5752,15 @@ public struct OverdueMoveResult: Equatable, Hashable {
          */label: String, 
         /**
          * Every page that moved, with the date it came from. Hand this straight
-         * back to `undo_overdue_move`.
+         * back to `undo_overdue_move`. A repeating page's date moved to today is
+         * not in it: that date became a page of its own, which putting back would
+         * delete.
          */moved: [MovedPage], 
-        /**
-         * Left where they were because the series has a gap, and closing it is a
-         * decision rather than a drag.
-         */recurringKept: UInt32, 
         /**
          * Left where they were because a calendar owns the schedule.
          */syncedKept: UInt32) {
         self.label = label
         self.moved = moved
-        self.recurringKept = recurringKept
         self.syncedKept = syncedKept
     }
 
@@ -5572,7 +5782,6 @@ public struct FfiConverterTypeOverdueMoveResult: FfiConverterRustBuffer {
             try OverdueMoveResult(
                 label: FfiConverterString.read(from: &buf), 
                 moved: FfiConverterSequenceTypeMovedPage.read(from: &buf), 
-                recurringKept: FfiConverterUInt32.read(from: &buf), 
                 syncedKept: FfiConverterUInt32.read(from: &buf)
         )
     }
@@ -5580,7 +5789,6 @@ public struct FfiConverterTypeOverdueMoveResult: FfiConverterRustBuffer {
     public static func write(_ value: OverdueMoveResult, into buf: inout [UInt8]) {
         FfiConverterString.write(value.label, into: &buf)
         FfiConverterSequenceTypeMovedPage.write(value.moved, into: &buf)
-        FfiConverterUInt32.write(value.recurringKept, into: &buf)
         FfiConverterUInt32.write(value.syncedKept, into: &buf)
     }
 }
@@ -6463,6 +6671,63 @@ public func FfiConverterTypeQuickAddInput_lower(_ value: QuickAddInput) -> RustB
 
 
 /**
+ * Every read since the workspace opened.
+ */
+public struct ReadCount: Equatable, Hashable {
+    public var calls: UInt64
+    public var rows: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(calls: UInt64, rows: UInt64) {
+        self.calls = calls
+        self.rows = rows
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ReadCount: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeReadCount: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ReadCount {
+        return
+            try ReadCount(
+                calls: FfiConverterUInt64.read(from: &buf), 
+                rows: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ReadCount, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.calls, into: &buf)
+        FfiConverterUInt64.write(value.rows, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReadCount_lift(_ buf: RustBuffer) throws -> ReadCount {
+    return try FfiConverterTypeReadCount.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReadCount_lower(_ value: ReadCount) -> RustBuffer {
+    return FfiConverterTypeReadCount.lower(value)
+}
+
+
+/**
  * A record's name and the name it's stored under in CloudKit, which takes only ASCII and up to
  * 255 characters. The record carries its real name, so the stored one never has to be reversed.
  */
@@ -6862,12 +7127,16 @@ public struct SearchHit: Equatable, Hashable {
     public var status: String
     public var subtitle: String?
     public var scheduledStart: String?
+    public var scheduledEnd: String?
+    public var folderId: String?
     public var priority: Int64
     public var tags: [String]
     /**
      * The start of the body, for a title match with nothing else to show.
      */
     public var contentPreview: String
+    public var isRecurring: Bool
+    public var scheduleLocked: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -6879,10 +7148,10 @@ public struct SearchHit: Equatable, Hashable {
          * Which column matched: `"title"`, `"subtitle"`, `"content"` or `"both"`.
          * Decides the second line, as on the desktop: the subtitle for a subtitle
          * match, the excerpt for a body match, the page's facts otherwise.
-         */matchSource: String, status: String, subtitle: String?, scheduledStart: String?, priority: Int64, tags: [String], 
+         */matchSource: String, status: String, subtitle: String?, scheduledStart: String?, scheduledEnd: String?, folderId: String?, priority: Int64, tags: [String], 
         /**
          * The start of the body, for a title match with nothing else to show.
-         */contentPreview: String) {
+         */contentPreview: String, isRecurring: Bool, scheduleLocked: Bool) {
         self.pageId = pageId
         self.title = title
         self.excerpt = excerpt
@@ -6890,9 +7159,13 @@ public struct SearchHit: Equatable, Hashable {
         self.status = status
         self.subtitle = subtitle
         self.scheduledStart = scheduledStart
+        self.scheduledEnd = scheduledEnd
+        self.folderId = folderId
         self.priority = priority
         self.tags = tags
         self.contentPreview = contentPreview
+        self.isRecurring = isRecurring
+        self.scheduleLocked = scheduleLocked
     }
 
     
@@ -6918,9 +7191,13 @@ public struct FfiConverterTypeSearchHit: FfiConverterRustBuffer {
                 status: FfiConverterString.read(from: &buf), 
                 subtitle: FfiConverterOptionString.read(from: &buf), 
                 scheduledStart: FfiConverterOptionString.read(from: &buf), 
+                scheduledEnd: FfiConverterOptionString.read(from: &buf), 
+                folderId: FfiConverterOptionString.read(from: &buf), 
                 priority: FfiConverterInt64.read(from: &buf), 
                 tags: FfiConverterSequenceString.read(from: &buf), 
-                contentPreview: FfiConverterString.read(from: &buf)
+                contentPreview: FfiConverterString.read(from: &buf), 
+                isRecurring: FfiConverterBool.read(from: &buf), 
+                scheduleLocked: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -6932,9 +7209,13 @@ public struct FfiConverterTypeSearchHit: FfiConverterRustBuffer {
         FfiConverterString.write(value.status, into: &buf)
         FfiConverterOptionString.write(value.subtitle, into: &buf)
         FfiConverterOptionString.write(value.scheduledStart, into: &buf)
+        FfiConverterOptionString.write(value.scheduledEnd, into: &buf)
+        FfiConverterOptionString.write(value.folderId, into: &buf)
         FfiConverterInt64.write(value.priority, into: &buf)
         FfiConverterSequenceString.write(value.tags, into: &buf)
         FfiConverterString.write(value.contentPreview, into: &buf)
+        FfiConverterBool.write(value.isRecurring, into: &buf)
+        FfiConverterBool.write(value.scheduleLocked, into: &buf)
     }
 }
 
@@ -7265,6 +7546,10 @@ public struct SyncApplied: Equatable, Hashable {
      * Records waiting for a parent or a newer Pikos.
      */
     public var held: UInt32
+    /**
+     * Held images to fetch again, since only a fresh download can land them.
+     */
+    public var refetch: [RecordAddress]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -7274,9 +7559,13 @@ public struct SyncApplied: Equatable, Hashable {
          */changed: UInt32, 
         /**
          * Records waiting for a parent or a newer Pikos.
-         */held: UInt32) {
+         */held: UInt32, 
+        /**
+         * Held images to fetch again, since only a fresh download can land them.
+         */refetch: [RecordAddress]) {
         self.changed = changed
         self.held = held
+        self.refetch = refetch
     }
 
     
@@ -7296,13 +7585,15 @@ public struct FfiConverterTypeSyncApplied: FfiConverterRustBuffer {
         return
             try SyncApplied(
                 changed: FfiConverterUInt32.read(from: &buf), 
-                held: FfiConverterUInt32.read(from: &buf)
+                held: FfiConverterUInt32.read(from: &buf), 
+                refetch: FfiConverterSequenceTypeRecordAddress.read(from: &buf)
         )
     }
 
     public static func write(_ value: SyncApplied, into buf: inout [UInt8]) {
         FfiConverterUInt32.write(value.changed, into: &buf)
         FfiConverterUInt32.write(value.held, into: &buf)
+        FfiConverterSequenceTypeRecordAddress.write(value.refetch, into: &buf)
     }
 }
 
@@ -7575,6 +7866,8 @@ public struct SyncSummary: Equatable, Hashable {
      */
     public var needsUpdate: Bool
     public var lastFetchAt: String?
+    public var lastSentAt: String?
+    public var lastReceivedAt: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -7587,13 +7880,15 @@ public struct SyncSummary: Equatable, Hashable {
          */held: Int64, 
         /**
          * A newer Pikos wrote some of what arrived: the status line says to update.
-         */needsUpdate: Bool, lastFetchAt: String?) {
+         */needsUpdate: Bool, lastFetchAt: String?, lastSentAt: String?, lastReceivedAt: String?) {
         self.started = started
         self.paused = paused
         self.pending = pending
         self.held = held
         self.needsUpdate = needsUpdate
         self.lastFetchAt = lastFetchAt
+        self.lastSentAt = lastSentAt
+        self.lastReceivedAt = lastReceivedAt
     }
 
     
@@ -7617,7 +7912,9 @@ public struct FfiConverterTypeSyncSummary: FfiConverterRustBuffer {
                 pending: FfiConverterInt64.read(from: &buf), 
                 held: FfiConverterInt64.read(from: &buf), 
                 needsUpdate: FfiConverterBool.read(from: &buf), 
-                lastFetchAt: FfiConverterOptionString.read(from: &buf)
+                lastFetchAt: FfiConverterOptionString.read(from: &buf), 
+                lastSentAt: FfiConverterOptionString.read(from: &buf), 
+                lastReceivedAt: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -7628,6 +7925,8 @@ public struct FfiConverterTypeSyncSummary: FfiConverterRustBuffer {
         FfiConverterInt64.write(value.held, into: &buf)
         FfiConverterBool.write(value.needsUpdate, into: &buf)
         FfiConverterOptionString.write(value.lastFetchAt, into: &buf)
+        FfiConverterOptionString.write(value.lastSentAt, into: &buf)
+        FfiConverterOptionString.write(value.lastReceivedAt, into: &buf)
     }
 }
 
@@ -10061,6 +10360,30 @@ public func FfiConverterTypeWorkspaceError_lower(_ value: WorkspaceError) -> Rus
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
+    typealias SwiftType = UInt32?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterUInt32.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterUInt32.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionInt32: FfiConverterRustBuffer {
     typealias SwiftType = Int32?
 
@@ -10564,31 +10887,6 @@ fileprivate struct FfiConverterSequenceTypeCalendarSyncResult: FfiConverterRustB
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeCalendarSyncResult.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeExportFile: FfiConverterRustBuffer {
-    typealias SwiftType = [ExportFile]
-
-    public static func write(_ value: [ExportFile], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeExportFile.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ExportFile] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [ExportFile]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeExportFile.read(from: &buf))
         }
         return seq
     }
@@ -11411,6 +11709,19 @@ public func plainTextToDocument(text: String) -> String  {
 })
 }
 /**
+ * The schedule a page dropped on the all-day strip of `day` (a `YYYY-MM-DD`) takes.
+ */
+public func dropAllDay(day: String, previousStart: String?, previousEnd: String?) -> DroppedSchedule  {
+    return try!  FfiConverterTypeDroppedSchedule_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_pikos_ffi_fn_func_drop_all_day(
+        FfiConverterString.lower(day),
+        FfiConverterOptionString.lower(previousStart),
+        FfiConverterOptionString.lower(previousEnd),uniffiCallStatus
+    )
+})
+}
+/**
  * The schedule a page dropped at `minute` of `day` (a `YYYY-MM-DD`) takes.
  */
 public func dropSchedule(day: String, minute: Int32, previousStart: String?, previousEnd: String?) -> DroppedSchedule  {
@@ -11532,6 +11843,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_func_plain_text_to_document() != 16292) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_pikos_ffi_checksum_func_drop_all_day() != 58256) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_pikos_ffi_checksum_func_drop_schedule() != 19000) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -11586,7 +11900,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_expire_sync() != 39385) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_pikos_ffi_checksum_method_workspace_fetch_finished() != 57264) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_pikos_ffi_checksum_method_workspace_forget_sync() != 48135) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_hold_sync() != 27147) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_join_sync() != 64877) {
@@ -11610,6 +11930,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_set_engine_state() != 7982) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_pikos_ffi_checksum_method_workspace_set_sync_account_user() != 23621) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_pikos_ffi_checksum_method_workspace_set_sync_assets_dir() != 43184) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -11617,6 +11940,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_start_sync() != 9428) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_sync_account_user() != 56865) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_sync_held_for() != 63771) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_sync_state() != 41248) {
@@ -11634,6 +11963,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_calendar_range() != 23142) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_pikos_ffi_checksum_method_workspace_can_split_page_series() != 53864) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_pikos_ffi_checksum_method_workspace_clear_page_reminders() != 9077) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -11646,7 +11978,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_complete_recurring_occurrence() != 65429) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_connect_caldav() != 61641) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_connect_caldav() != 47571) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_content_schema_version() != 7147) {
@@ -11667,7 +11999,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_delete_page_reminder() != 46272) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_pikos_ffi_checksum_method_workspace_delete_trashed_page() != 9084) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_pikos_ffi_checksum_method_workspace_disconnect_sync_account() != 11852) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_empty_trash() != 35852) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_export_csv() != 47268) {
@@ -11676,7 +12014,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_export_ics() != 1251) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_export_markdown() != 3908) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_export_markdown() != 42407) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_focus_elapsed_label() != 53112) {
@@ -11724,7 +12062,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_move_occurrence() != 25049) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_move_overdue_to_today() != 5053) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_move_overdue_to_today() != 5831) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_move_page_date() != 45651) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_move_pages() != 15170) {
@@ -11737,6 +12078,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_palette_colors() != 35084) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_read_count() != 55488) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_read_only() != 39832) {
@@ -11764,6 +12108,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_reorder_pages() != 54361) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_restore_backup() != 41114) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_restore_folder() != 50398) {
@@ -11803,6 +12150,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_skip_occurrences() != 32713) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_split_page_series() != 17360) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_sync_account_now() != 48127) {

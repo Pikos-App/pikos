@@ -6,6 +6,7 @@ import { formatCombo } from "./formatCombo";
 
 const MOD = IS_MACOS ? "⌘" : "Ctrl";
 const ALT = IS_MACOS ? "⌥" : "Alt";
+const BACKSPACE = IS_MACOS ? "⌫" : "Backspace";
 
 describe("formatCombo", () => {
   it("splits a combo into one token per key", () => {
@@ -23,6 +24,7 @@ describe("formatCombo", () => {
     expect(formatCombo("Tab")).toEqual(["⇥"]);
     expect(formatCombo("Escape")).toEqual(["Esc"]);
     expect(formatCombo("Space")).toEqual(["Space"]);
+    expect(formatCombo("Mod+Backspace")).toEqual([MOD, BACKSPACE]);
     expect(formatCombo("ArrowUp")).toEqual(["↑"]);
     expect(formatCombo("ArrowDown")).toEqual(["↓"]);
     expect(formatCombo("ArrowLeft")).toEqual(["←"]);

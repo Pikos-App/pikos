@@ -25,6 +25,7 @@ export type DialogId = "quick-add" | "search" | null;
 /** Settings overlay sections. Kept here so external triggers (menu / shortcuts) can deep-link. */
 export type SettingsSection =
   | "general"
+  | "calendar"
   | "notifications"
   | "calendar-sync"
   | "icloud"

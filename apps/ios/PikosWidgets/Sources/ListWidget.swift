@@ -5,12 +5,18 @@ import SwiftUI
 import WidgetKit
 
 /// One list of pages, chosen in the widget's settings: Today, Upcoming, the Inbox or a folder.
-/// Every row completes and moves to tomorrow in place, and the header adds a page to the list it
-/// shows. It keeps the Today widget's kind, so one already on a home screen becomes this one.
 ///
-/// It reads the workspace directly through `ReadOnlyWorkspace`, not a snapshot the app writes: a
-/// widget waiting on the app to refresh a cache is stale exactly when the app hasn't been opened.
-/// Its two writes are taps; see `CompletePageIntent` for why a write from this process is safe.
+/// One widget rather than one per list, since each would show little and earn no home-screen slot.
+/// Every row completes in place, and the header adds a page to the list it shows, so a list can be
+/// worked without opening the app.
+///
+/// It keeps the Today widget's kind, so a Today widget already on a home screen becomes this one,
+/// set to Today.
+///
+/// Reads the workspace directly through `ReadOnlyWorkspace` rather than a snapshot the app writes:
+/// a widget that waits on the app to refresh a cache is stale exactly when the app hasn't been
+/// opened, which is when a widget is most useful. Its two writes are taps, not refreshes; see
+/// `CompletePageIntent` for why a write from this process is safe.
 struct ListWidget: Widget {
     static let kind = "app.pikos.widget.today"
 
@@ -21,7 +27,7 @@ struct ListWidget: Widget {
                 .containerBackground(WidgetGround.style, for: .widget)
         }
         .configurationDisplayName("List")
-        .description("Today, Upcoming, your Inbox or a folder. Tick pages off or move them to tomorrow.")
+        .description("Today, Upcoming, your Inbox or a folder. Tick pages off without opening Pikos.")
         .supportedFamilies([
             .systemSmall, .systemMedium, .systemLarge,
             .accessoryInline, .accessoryCircular, .accessoryRectangular,
@@ -62,8 +68,15 @@ struct ListChoice: AppEntity {
         ListChoice(id: folderPrefix + folder.id, name: folder.name)
     }
 
-    var folderId: String? {
-        id.hasPrefix(Self.folderPrefix) ? String(id.dropFirst(Self.folderPrefix.count)) : nil
+    var source: WidgetList? {
+        switch id {
+        case Self.today.id: return .today
+        case Self.upcoming.id: return .upcoming
+        case Self.inbox.id: return .inbox
+        default:
+            guard id.hasPrefix(Self.folderPrefix) else { return nil }
+            return .folder(id: String(id.dropFirst(Self.folderPrefix.count)))
+        }
     }
 
     /// Quick add, holding the words that file a page into this list, or nil when no words can.
@@ -122,17 +135,15 @@ struct ListChoiceQuery: EntityQuery {
 struct ListEntry: TimelineEntry {
     let date: Date
     let list: ListChoice
+    /// Open pages only.
     let pages: [PageSummary]
     let today: String
-    /// Set when the workspace could not be read, so the widget says so; see `WidgetNote`.
+    /// Set when the workspace could not be read. Shown rather than swallowed: an empty widget and
+    /// a broken one look identical otherwise, and the usual cause is an App Group not configured.
     let failure: String?
 
     static let placeholder = ListEntry(
         date: .now, list: .today, pages: [], today: DayLabel.today(), failure: nil)
-
-    var open: [PageSummary] {
-        pages.filter { $0.status != "done" }
-    }
 }
 
 struct ListProvider: AppIntentTimelineProvider {
@@ -153,29 +164,10 @@ struct ListProvider: AppIntentTimelineProvider {
         let today = DayLabel.today()
         do {
             let workspace = try await WidgetWorkspace.open()
-            return ListEntry(date: .now, list: list, pages: try await pages(list, in: workspace), today: today, failure: nil)
+            let pages = try await list.source?.openPages(in: workspace) ?? []
+            return ListEntry(date: .now, list: list, pages: pages, today: today, failure: nil)
         } catch {
             return ListEntry(date: .now, list: list, pages: [], today: today, failure: error.localizedDescription)
-        }
-    }
-
-    /// The same reads the app's views make. Upcoming is the next seven days in time order; its
-    /// bounds are inclusive strings, so the upper one is the day after the last day wanted.
-    private func pages(_ list: ListChoice, in workspace: ReadOnlyWorkspace) async throws -> [PageSummary] {
-        switch list.id {
-        case ListChoice.today.id:
-            return try await workspace.listToday()
-        case ListChoice.upcoming.id:
-            let pages = try await workspace.listPages(
-                query: PageQuery(
-                    scheduledAfter: WidgetClock.day(offset: 1), scheduledBefore: WidgetClock.day(offset: 8),
-                    hasSchedule: true, openOnly: true))
-            return pages.sorted { ($0.scheduledStart ?? "") < ($1.scheduledStart ?? "") }
-        case ListChoice.inbox.id:
-            return try await workspace.listPages(query: PageQuery(folder: .inbox, openOnly: true))
-        default:
-            guard let id = list.folderId else { return [] }
-            return try await workspace.listPages(query: PageQuery(folder: .folder(id: id), openOnly: true))
         }
     }
 }
@@ -208,26 +200,33 @@ private struct HomeScreenView: View {
     let entry: ListEntry
     let family: WidgetFamily
 
-    /// Trimmed to what fits, since a widget can't scroll.
+    /// Trimmed to what fits, since a widget can't scroll. One line a row, so the small size fits
+    /// as many as the medium; the count in the header says how many more there are.
     private var visible: [PageSummary] {
         let limit: Int
         switch family {
-        case .systemSmall: limit = 2
-        case .systemMedium: limit = 4
-        default: limit = 9
+        case .systemSmall, .systemMedium: limit = 4
+        default: limit = 10
         }
-        return Array(entry.open.prefix(limit))
+        return Array(entry.pages.prefix(limit))
+    }
+
+    /// "Today" beside a page with no time says nothing in the Today list.
+    private func detail(_ page: PageSummary) -> String? {
+        let isTodayList = entry.list.id == ListChoice.today.id
+        if family == .systemSmall || (isTodayList && timeOfDay(page) == nil) { return nil }
+        return dueLabel(page, today: entry.today)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
                 Text(entry.list.name)
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                if !entry.open.isEmpty {
-                    Text("\(entry.open.count)")
-                        .font(.caption.weight(.semibold).monospacedDigit())
+                if !entry.pages.isEmpty {
+                    Text("\(entry.pages.count)")
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
                         .foregroundStyle(WidgetInk.secondary)
                 }
                 Spacer(minLength: 4)
@@ -243,29 +242,18 @@ private struct HomeScreenView: View {
 
             if entry.failure != nil {
                 WidgetNote(text: "Can't read your pages")
-            } else if entry.open.isEmpty {
+            } else if entry.pages.isEmpty {
                 WidgetNote(text: "Nothing open")
             } else {
                 ForEach(visible, id: \.id) { page in
-                    HStack(spacing: 4) {
-                        WidgetPageRow(
-                            page: page,
-                            linksToPage: family != .systemSmall,
-                            detail: family == .systemSmall ? nil : dueLabel(page, today: entry.today),
-                            lineLimit: family == .systemMedium ? 1 : 2)
-                        if family != .systemSmall, SendToTomorrowIntent.canMove(page) {
-                            Button(intent: SendToTomorrowIntent(pageId: page.id)) {
-                                Image(systemName: "arrow.turn.down.right")
-                                    .font(.caption2)
-                                    .foregroundStyle(WidgetInk.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Move \(displayTitle(page)) to tomorrow")
-                        }
-                    }
+                    WidgetPageRow(
+                        page: page,
+                        linksToPage: family != .systemSmall,
+                        detail: detail(page),
+                        size: .list)
                 }
-                if entry.open.count > visible.count {
-                    Text("+\(entry.open.count - visible.count) more")
+                if family == .systemLarge, entry.pages.count > visible.count {
+                    Text("+\(entry.pages.count - visible.count) more")
                         .font(.caption2)
                         .foregroundStyle(WidgetInk.secondary)
                 }
@@ -284,7 +272,7 @@ private struct InlineView: View {
     let entry: ListEntry
 
     var body: some View {
-        if let next = entry.open.first {
+        if let next = entry.pages.first {
             if let time = timeOfDay(next) {
                 Text("\(displayTitle(next)) · \(ClockTime.string(time))")
             } else {
@@ -304,7 +292,7 @@ private struct CircularView: View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: -2) {
-                Text("\(entry.open.count)")
+                Text("\(entry.pages.count)")
                     .font(.title2.weight(.semibold).monospacedDigit())
                 Text(entry.list.name)
                     .font(.caption2)
@@ -314,7 +302,7 @@ private struct CircularView: View {
             }
         }
         .widgetURL(entry.list.link)
-        .accessibilityLabel("\(entry.open.count) pages open in \(entry.list.name)")
+        .accessibilityLabel("\(entry.pages.count) pages open in \(entry.list.name)")
     }
 }
 
@@ -327,8 +315,8 @@ private struct RectangularView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
                 Text(entry.list.name)
-                if !entry.open.isEmpty {
-                    Text("\(entry.open.count)")
+                if !entry.pages.isEmpty {
+                    Text("\(entry.pages.count)")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -336,10 +324,10 @@ private struct RectangularView: View {
 
             if entry.failure != nil {
                 Text("Can't read your pages").font(.caption2).foregroundStyle(.secondary)
-            } else if entry.open.isEmpty {
+            } else if entry.pages.isEmpty {
                 Text("Nothing open").font(.caption2).foregroundStyle(.secondary)
             } else {
-                ForEach(entry.open.prefix(2), id: \.id) { page in
+                ForEach(entry.pages.prefix(2), id: \.id) { page in
                     HStack(spacing: 4) {
                         if let time = timeOfDay(page) {
                             Text(ClockTime.string(time))

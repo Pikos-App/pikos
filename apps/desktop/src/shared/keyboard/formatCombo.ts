@@ -5,6 +5,7 @@ import { IS_MACOS } from "@/shared/constants/platform";
 const MOD = IS_MACOS ? "⌘" : "Ctrl";
 const SHIFT = "⇧";
 const ALT = IS_MACOS ? "⌥" : "Alt";
+const BACKSPACE = IS_MACOS ? "⌫" : "Backspace";
 
 export function formatCombo(combo: string): string[] {
   return combo.split("+").map((part) => {
@@ -34,6 +35,8 @@ export function formatCombo(combo: string): string[] {
         return "Space";
       case "Escape":
         return "Esc";
+      case "Backspace":
+        return BACKSPACE;
       default:
         return part.trim().toUpperCase();
     }

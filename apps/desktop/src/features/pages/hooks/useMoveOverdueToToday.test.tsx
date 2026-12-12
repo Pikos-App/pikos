@@ -105,36 +105,69 @@ describe("useMoveOverdueToToday", () => {
     });
     expect(pageById(hook, locked.id)?.scheduledStart).toBe("2026-06-10T11:00:00");
     expect(hook.result.current.undo.toastItems.map((t) => t.label)).toEqual([
-      "Moved 1 · 1 synced left",
+      "Moved 1 page to today. Left 1 page set by a synced calendar",
     ]);
   });
 
-  it("leaves recurring occurrences to the gap dialog", async () => {
+  it("moves a repeating page's overdue date alone to today, and its undo leaves that date", async () => {
     const hook = setup();
     await init(hook);
-    const page = await scheduled(hook, "Weekly review", "2026-06-10T09:00:00");
+    const series = await scheduled(hook, "Weekly review", "2026-06-16T09:00:00");
     await act(async () => {
       await hook.result.current.pages.createRecurrence({
-        pageId: page.id,
-        rrule: "FREQ=WEEKLY;BYDAY=WE",
-        scheduledStart: "2026-06-10T09:00:00",
+        pageId: series.id,
+        rrule: "FREQ=WEEKLY;BYDAY=TU",
+        scheduledStart: "2026-06-16T09:00:00",
         timezone: "UTC",
       });
     });
-    const before = pageById(hook, page.id)?.scheduledStart;
+    const plain = await scheduled(hook, "Tax return", "2026-06-12");
 
     act(() =>
-      hook.result.current.move.moveOverdueToToday([
-        { ...pageById(hook, page.id)!, isRecurring: true },
-      ])
+      hook.result.current.move.moveOverdueToToday(overduePages(hook, [series.id, plain.id]))
     );
 
     await waitFor(() => {
-      expect(hook.result.current.undo.toastItems.map((t) => t.label)).toEqual([
-        "Nothing to move · 1 recurring left",
-      ]);
+      expect(pageById(hook, series.id)?.scheduledStart).toBe("2026-06-23T09:00:00");
     });
-    expect(pageById(hook, page.id)?.scheduledStart).toBe(before);
+    const reviews = () =>
+      hook.result.current.pages.pages.filter((p) => p.title === "Weekly review");
+    await waitFor(() => {
+      expect(reviews().map((p) => p.scheduledStart)).toContain(`${TODAY}T09:00:00`);
+    });
+    const toasts = hook.result.current.undo.toastItems;
+    expect(toasts.map((t) => t.label)).toEqual(["Moved 2 pages to today"]);
+
+    act(() => toasts[0]?.action?.onClick());
+
+    await waitFor(() => {
+      expect(pageById(hook, plain.id)?.scheduledStart).toBe("2026-06-12");
+    });
+    expect(pageById(hook, series.id)?.scheduledStart).toBe("2026-06-23T09:00:00");
+    expect(reviews().map((p) => p.scheduledStart)).toContain(`${TODAY}T09:00:00`);
+  });
+
+  it("offers no undo when every page moved was a repeating one", async () => {
+    const hook = setup();
+    await init(hook);
+    const series = await scheduled(hook, "Weekly review", "2026-06-16T09:00:00");
+    await act(async () => {
+      await hook.result.current.pages.createRecurrence({
+        pageId: series.id,
+        rrule: "FREQ=WEEKLY;BYDAY=TU",
+        scheduledStart: "2026-06-16T09:00:00",
+        timezone: "UTC",
+      });
+    });
+
+    act(() => hook.result.current.move.moveOverdueToToday(overduePages(hook, [series.id])));
+
+    await waitFor(() => {
+      expect(pageById(hook, series.id)?.scheduledStart).toBe("2026-06-23T09:00:00");
+    });
+    expect(hook.result.current.undo.toastItems).toHaveLength(1);
+    expect(hook.result.current.undo.toastItems[0]?.label).toBe("Moved 1 page to today");
+    expect(hook.result.current.undo.toastItems[0]?.action).toBeUndefined();
   });
 
   it("offers one undo for the whole batch that restores every original schedule", async () => {
@@ -150,7 +183,7 @@ describe("useMoveOverdueToToday", () => {
     });
     const toasts = hook.result.current.undo.toastItems;
     expect(toasts).toHaveLength(1);
-    expect(toasts[0]?.label).toBe("Moved 2 to today");
+    expect(toasts[0]?.label).toBe("Moved 2 pages to today");
 
     act(() => toasts[0]?.action?.onClick());
 

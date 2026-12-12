@@ -7,12 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { TypedConfirmDialog } from "@/components/ui/typed-confirm-dialog";
 import { ImportSection } from "@/features/import";
-import type { ImportState, LastImportResult } from "@/features/import";
+import type { ImportButton, ImportState, LastImportResult } from "@/features/import";
 import { deleteAllData } from "@/lib/data/deleteAllData";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { useStillGoing } from "@/shared/hooks/useStillGoing";
 import { createLogger } from "@/shared/logger";
 import { getPlatform } from "@/shared/platform";
 
@@ -22,6 +23,10 @@ import { UsageStats } from "./UsageStats";
 import type { UsageStatsData } from "./UsageStats";
 
 const log = createLogger("DataSettings");
+
+/** Worded as the phone's, so the two apps warn the same way. */
+const DELETE_ALL_WARNING =
+  "Deletes every page, folder, tag, setting and calendar connection on this device for good, so back up first if you want a copy.";
 
 type ExportState =
   | { status: "idle" }
@@ -44,12 +49,19 @@ function ExportRow({
 }) {
   const saving = state.status === "saving";
   const done = state.status === "done";
+  const stillSaving = useStillGoing(saving);
 
   return (
     <div className="flex items-center justify-between gap-6 border-b border-border py-3 last:border-0">
       <div className="min-w-0">
         <p className="text-sm font-medium">{label}</p>
-        {done ? (
+        {saving ? (
+          <p className="mt-0.5 text-xs text-muted-foreground" role="status">
+            {stillSaving
+              ? "Still saving to Downloads. A large workspace takes a while."
+              : "Saving to Downloads…"}
+          </p>
+        ) : done ? (
           <p className="mt-0.5 truncate text-xs text-muted-foreground">Saved to Downloads</p>
         ) : state.status === "error" ? (
           <p className="mt-0.5 text-xs text-destructive">{state.message}</p>
@@ -81,6 +93,7 @@ function ExportRow({
 }
 
 interface DataSettingsProps {
+  claimImportReturnFocus: (button: ImportButton) => boolean;
   importState: ImportState;
   lastImportResult: LastImportResult | null;
   onClearImport: () => void;
@@ -92,6 +105,7 @@ interface DataSettingsProps {
 }
 
 export function DataSettings({
+  claimImportReturnFocus,
   importState,
   lastImportResult,
   onClearImport,
@@ -124,6 +138,7 @@ export function DataSettings({
     await new Promise((r) => setTimeout(r, 800));
     try {
       await deleteAllData(storage);
+      // On success, deleteAllData calls relaunch — no further UI needed.
     } catch (e) {
       log.error("deleteAllData failed", e);
       showNotice("Couldn't delete data. Check disk permissions and try again.", 6000);
@@ -140,6 +155,7 @@ export function DataSettings({
     try {
       setState({ path: await produce(), status: "done" });
     } catch (e: unknown) {
+      log.error(`${verb} failed`, e);
       setState({ message: storageErrorUserMessage(toStorageError(e), verb), status: "error" });
     }
   }
@@ -159,7 +175,7 @@ export function DataSettings({
     <div className="max-w-settings">
       <SettingsSection
         description="Your data is stored locally and never leaves your device."
-        title="Your Workspace"
+        title="Your workspace"
       >
         <UsageStats notificationsEnabled={notificationsEnabled} stats={usageStats} />
       </SettingsSection>
@@ -196,6 +212,7 @@ export function DataSettings({
           </div>
         )}
         <ImportSection
+          claimReturnFocus={claimImportReturnFocus}
           parseCSVFile={parseCSVFile}
           parseMarkdownDir={parseMarkdownDir}
           reset={resetImport}
@@ -203,15 +220,15 @@ export function DataSettings({
         />
       </SettingsSection>
 
-      {/* Renders nothing until there is a backup to put back */}
+      {/* Renders nothing until there is a backup to put back. */}
       <RestoreSection storage={storage} />
 
       <SettingsSection description="Download your data in different formats." title="Export">
         <div className="rounded-lg border border-border bg-card px-4">
           <ExportRow
-            description="Full database backup. Best for restoring data."
+            description="Your whole workspace as one SQLite file. Best for restoring data."
             disabled={!workspace}
-            label="Export as SQLite"
+            label="Back up"
             onExport={() =>
               void runExport(setSqliteExport, "exporting your SQLite backup", () => {
                 if (!storage) throw new Error("Workspace not ready");
@@ -223,21 +240,21 @@ export function DataSettings({
           <ExportRow
             description="Spreadsheet of all pages with metadata. Re-importable."
             disabled={!workspace}
-            label="Export as CSV"
+            label="CSV"
             onExport={() => exportAs("csv", setCsvExport, "exporting your CSV")}
             state={csvExport}
           />
           <ExportRow
             description="Markdown files with YAML frontmatter. Obsidian-compatible."
             disabled={!workspace}
-            label="Export as Markdown"
+            label="Markdown"
             onExport={() => exportAs("markdown", setMarkdownExport, "exporting your Markdown")}
             state={markdownExport}
           />
           <ExportRow
             description="Scheduled pages as an .ics file. Opens in any calendar app."
             disabled={!workspace}
-            label="Export as Calendar"
+            label="Calendar (.ics)"
             onExport={() => exportAs("ics", setIcsExport, "exporting your calendar")}
             state={icsExport}
           />
@@ -262,17 +279,15 @@ export function DataSettings({
         </div>
       </SettingsSection>
 
-      {/* Lives here, not General, beside Export: back up before you wipe. Inline because it owns local dialog and in-flight state. */}
+      {/* Lives here, not General: it sits next to Export (back up before you wipe). Inline because it owns local
+          dialog and in-flight state. */}
       <section className="mt-12 border-t border-destructive/30 pt-6">
-        <h2 className="mb-4 text-base font-semibold text-destructive">Danger Zone</h2>
+        <h2 className="mb-4 text-base font-semibold text-destructive">Danger zone</h2>
         <div className="rounded-lg border border-destructive/30 bg-card p-4">
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">Delete All Data</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Permanently deletes all pages, folders, tags, and settings on this device, and
-                disconnects any calendar account you've connected. This cannot be undone.
-              </p>
+              <p className="text-sm font-medium">Delete all data</p>
+              <p className="mt-1 text-xs text-muted-foreground">{DELETE_ALL_WARNING}</p>
             </div>
             <Button
               disabled={deleting}
@@ -290,9 +305,9 @@ export function DataSettings({
       <TypedConfirmDialog
         busy={deleting}
         cancelLabel="Cancel"
-        confirmLabel="Delete Everything"
+        confirmLabel="Delete everything"
         confirmPhrase="delete"
-        description="This will permanently delete all pages, folders, tags, and settings on this device, and disconnect any calendar account you've connected. Your data is stored locally and cannot be recovered after deletion."
+        description={DELETE_ALL_WARNING}
         onConfirm={() => void handleDeleteAll()}
         onOpenChange={setDeleteOpen}
         open={deleteOpen}

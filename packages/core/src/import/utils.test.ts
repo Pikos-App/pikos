@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { cleanTitle, formatSchedule, formatTimeAgo } from "./utils";
+import { bodyWithTitleLinks, cleanTitle, formatSchedule, formatTimeAgo } from "./utils";
 
 describe("cleanTitle", () => {
   it("strips markdown links", () => {
@@ -58,6 +58,24 @@ describe("cleanTitle", () => {
   });
 });
 
+describe("bodyWithTitleLinks", () => {
+  it("sets a title's link above the body", () => {
+    expect(bodyWithTitleLinks("[Docs](https://example.com/docs)", "Read before Friday")).toBe(
+      "[Docs](https://example.com/docs)\n\nRead before Friday"
+    );
+  });
+
+  it("gives each link in a title its own paragraph", () => {
+    expect(bodyWithTitleLinks("Compare [A](https://a.test) and [B](https://b.test)", "")).toBe(
+      "[A](https://a.test)\n\n[B](https://b.test)"
+    );
+  });
+
+  it("leaves the body alone when the title has no link", () => {
+    expect(bodyWithTitleLinks("Plain title", "Body")).toBe("Body");
+  });
+});
+
 describe("formatSchedule", () => {
   it("formats date-only as 'Mon DD'", () => {
     const result = formatSchedule("2025-06-15");
@@ -111,7 +129,7 @@ describe("formatTimeAgo", () => {
   });
 
   it("returns formatted date for timestamps >= 24 hours ago", () => {
-    const twoDaysAgo = new Date("2025-06-13T12:00:00Z").toISOString();
+    const twoDaysAgo = new Date(2025, 5, 13, 12).toISOString();
     const result = formatTimeAgo(twoDaysAgo);
     expect(result).toMatch(/13/);
   });

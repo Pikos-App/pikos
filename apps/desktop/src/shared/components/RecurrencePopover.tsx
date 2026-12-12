@@ -20,8 +20,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
+import { useNow } from "@/shared/hooks/useNow";
 
-import { computePresets, type Preset, shapesMatch } from "./recurrence/recurrenceConstants";
+import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
+import { propertyChipClass, useIsPropertyChip } from "./propertyChip";
+import {
+  computePresets,
+  type Preset,
+  presetRrule,
+  shapesMatch,
+} from "./recurrence/recurrenceConstants";
 import { RecurrenceCustomEditor } from "./recurrence/RecurrenceCustomEditor";
 import { RecurrenceEndsEditor, type RecurrenceEndType } from "./recurrence/RecurrenceEndsEditor";
 import { RecurrencePresetList } from "./recurrence/RecurrencePresetList";
@@ -41,6 +49,13 @@ export interface RecurrencePopoverProps {
   /** External label shown next to the icon when no rrule is set, such as an NLP preview like "3 occurrences". */
   overrideLabel?: string;
   onClose?: () => void;
+  anchored?: AnchoredOpen;
+}
+
+/** The month the Ends calendar first shows: the rule's end date, else this month. */
+function initialUntilView(rrule: string | null): Date {
+  const until = rrule ? parseRrule(rrule)?.until : undefined;
+  return until ? parseLocalISO(until) : new Date();
 }
 
 function formatTriggerLabel(rrule: string | null, short: boolean): string {
@@ -50,6 +65,7 @@ function formatTriggerLabel(rrule: string | null, short: boolean): string {
 
 export function RecurrencePopover({
   anchorDate,
+  anchored,
   disabled = false,
   disabledHint,
   onChange,
@@ -60,10 +76,13 @@ export function RecurrencePopover({
   variant = "label",
 }: RecurrencePopoverProps) {
   const { weekStart } = useAppSettings();
-  const [open, setOpen] = useState(false);
+  const asChip = useIsPropertyChip();
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = anchored !== undefined || ownOpen;
   const [customManuallyExpanded, setCustomManuallyExpanded] = useState(false);
-  const [untilViewYear, setUntilViewYear] = useState(new Date().getFullYear());
-  const [untilViewMonth, setUntilViewMonth] = useState(new Date().getMonth());
+  const [untilViewYear, setUntilViewYear] = useState(() => initialUntilView(rrule).getFullYear());
+  const [untilViewMonth, setUntilViewMonth] = useState(() => initialUntilView(rrule).getMonth());
+  const now = useNow();
 
   // Draft state for numeric inputs: emits only on commit (blur/Enter), so keystrokes never emit
   // invalid rrules.
@@ -86,7 +105,7 @@ export function RecurrencePopover({
     ? formatTriggerLabel(rrule, /* short */ false)
     : (overrideLabel ?? formatTriggerLabel(rrule, /* short */ false));
 
-  const anchor = anchorDate ? parseLocalISO(anchorDate) : new Date();
+  const anchor = anchorDate ? parseLocalISO(anchorDate) : now;
   const presets = computePresets(anchor);
 
   const activePreset = options
@@ -99,19 +118,15 @@ export function RecurrencePopover({
     onChange(next ? buildRrule(next) : null);
   }
 
-  function withEndCondition(shape: RecurrenceOptions): RecurrenceOptions {
-    const merged: RecurrenceOptions = { ...shape };
-    if (options?.count != null) merged.count = options.count;
-    else if (options?.until) merged.until = options.until;
-    return merged;
-  }
-
   function handleSelectPreset(preset: Preset) {
     setCustomManuallyExpanded(false);
-    // Re-clicking the active preset must not re-emit: the head's rule update
-    // triggers a backend recompute for an identical rule.
-    if (options && shapesMatch(options, preset.options)) return;
-    emit(withEndCondition(preset.options));
+    const next = presetRrule(preset, options);
+    if (next) onChange(next);
+  }
+
+  function handleSelectNone() {
+    if (hasRule) onChange(null);
+    handleOpenChange(false);
   }
 
   function handleToggleCustom() {
@@ -208,12 +223,13 @@ export function RecurrencePopover({
       setIntervalFocused(false);
       setCountFocused(false);
       setCustomManuallyExpanded(false);
+      anchored?.onClose();
     } else if (options?.until) {
       const d = parseLocalISO(options.until);
       setUntilViewYear(d.getFullYear());
       setUntilViewMonth(d.getMonth());
     }
-    setOpen(next);
+    setOwnOpen(next);
   }
 
   const endType: RecurrenceEndType =
@@ -227,8 +243,8 @@ export function RecurrencePopover({
       : "";
 
   const hasLabelContent = hasRule || !!overrideLabel;
-  const showLabel = variant === "label" || (variant === "compact" && hasLabelContent);
-  const isIconOnly = variant === "icon" || !showLabel;
+  const showLabel = variant === "label" || ((variant === "compact" || asChip) && hasLabelContent);
+  const isIconOnly = !showLabel;
   const iconTooltipText = disabled
     ? (disabledHint ?? "Set a date first")
     : degradeLocked
@@ -241,12 +257,14 @@ export function RecurrencePopover({
     <button
       aria-label={hasLabelContent ? `Recurrence: ${ariaTriggerLabel}` : "Set recurrence"}
       className={cn(
-        "inline-flex items-center gap-1 rounded transition-colors focus:outline-none",
-        isIconOnly
-          ? "shrink-0 whitespace-nowrap"
-          : // In label mode the chip may shrink inside a bounded flex row; the label truncates, the
-            // icon never shrinks.
-            "min-w-0 text-sm",
+        "inline-flex items-center gap-1 rounded transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        asChip
+          ? propertyChipClass(hasLabelContent)
+          : isIconOnly
+            ? "shrink-0 whitespace-nowrap"
+            : // In label mode the chip may shrink inside a bounded flex row; the label truncates,
+              // the icon never shrinks.
+              "min-w-0 text-sm",
         disabled
           ? "cursor-not-allowed text-muted-foreground/30"
           : effectiveReadOnly
@@ -280,7 +298,9 @@ export function RecurrencePopover({
 
   return (
     <Popover onOpenChange={handleOpenChange} open={open}>
-      {isIconOnly ? (
+      {anchored ? (
+        <PickerTrigger anchored={anchored}>{triggerButton}</PickerTrigger>
+      ) : isIconOnly ? (
         <Tooltip>
           <PopoverTrigger asChild>
             <TooltipTrigger asChild>{triggerButton}</TooltipTrigger>
@@ -293,7 +313,7 @@ export function RecurrencePopover({
 
       <PopoverContent
         align="start"
-        className="w-[260px] p-0"
+        className="w-[calc(260px*var(--ui-text-scale,1))] p-0"
         {...(onClose && {
           onCloseAutoFocus: (e: Event) => {
             e.preventDefault();
@@ -304,7 +324,9 @@ export function RecurrencePopover({
         <RecurrencePresetList
           activePresetId={activePreset?.id ?? null}
           customVisible={customVisible}
+          hasRule={hasRule}
           isCustomShape={isCustomShape}
+          onSelectNone={handleSelectNone}
           onSelectPreset={handleSelectPreset}
           onToggleCustom={handleToggleCustom}
           presets={presets}
@@ -346,21 +368,6 @@ export function RecurrencePopover({
         {hasRule && rrule && !activePreset && (
           <div className="border-t border-border/40 bg-muted/20 px-3 py-2">
             <p className="text-xs text-subtle first-letter:uppercase">{rruleToLabel(rrule)}</p>
-          </div>
-        )}
-
-        {hasRule && (
-          <div className="border-t border-border/40 px-3 py-2">
-            <button
-              className="text-xs text-subtle transition-colors hover:text-destructive"
-              onClick={() => {
-                onChange(null);
-                setOpen(false);
-              }}
-              type="button"
-            >
-              Stop repeating
-            </button>
           </div>
         )}
       </PopoverContent>

@@ -1,5 +1,6 @@
-// The credential body shared by the add-account and reconnect dialogs: same fields, help link, error
-// line and busy-aware action row. Each dialog keeps its own title, description and submit callback.
+// Credential body shared by the add-account and reconnect dialogs; each keeps its own title, description and submit.
+
+import { caldavSendsPasswordInClear } from "@pikos/core";
 
 import { Button } from "@/components/ui/button";
 
@@ -23,9 +24,11 @@ interface CaldavCredentialFormProps {
   onSubmit: () => void;
   secondaryLabel: string;
   onSecondary: () => void;
+  /** Present when the secondary action is a step back rather than a way out. */
+  onCancel?: () => void;
 }
 
-/** "a, b and c" — the reading order, not a bulleted list of one or two things. */
+/** Joins names as "a, b and c". */
 function listWords(words: string[]): string {
   if (words.length <= 1) return words[0] ?? "";
   return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
@@ -35,6 +38,7 @@ export function CaldavCredentialForm({
   busy,
   busyLabel,
   error,
+  onCancel,
   onPasswordChange,
   onSecondary,
   onSubmit,
@@ -50,9 +54,8 @@ export function CaldavCredentialForm({
   ].filter((m): m is string => typeof m === "string");
   const canSubmit = missing.length === 0 && !busy;
 
-  // Only once something has been typed. On an untouched form the list is every
-  // field and says nothing the empty inputs don't; the case worth naming is the
-  // half-filled one, where Connect is grey and the reason isn't on screen.
+  // Only once something is typed: an untouched form would list every field. The half-filled
+  // form is the case worth naming, where Connect is grey and the reason isn't on screen.
   const started = !!(password || server?.url.trim() || server?.username.trim());
 
   return (
@@ -62,19 +65,33 @@ export function CaldavCredentialForm({
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium">Server URL</span>
             <input
+              autoCapitalize="off"
+              autoComplete="url"
+              autoCorrect="off"
               autoFocus
               className={FORM_INPUT}
               onChange={(e) => server.onUrlChange(e.target.value)}
               placeholder="https://caldav.example.com"
+              spellCheck={false}
+              type="url"
               value={server.url}
             />
           </label>
+          {caldavSendsPasswordInClear(server.url) && (
+            <p className="-mt-1.5 text-xs text-amber-800 dark:text-amber-400">
+              Without https://, your password crosses the network unencrypted.
+            </p>
+          )}
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium">Username</span>
             <input
+              autoCapitalize="off"
+              autoComplete="username"
+              autoCorrect="off"
               className={FORM_INPUT}
               onChange={(e) => server.onUsernameChange(e.target.value)}
               placeholder="you@example.com"
+              spellCheck={false}
               value={server.username}
             />
           </label>
@@ -83,6 +100,7 @@ export function CaldavCredentialForm({
       <label className="flex flex-col gap-1">
         <span className="text-xs font-medium">App password</span>
         <input
+          autoComplete="current-password"
           autoFocus={!server}
           className={FORM_INPUT}
           onChange={(e) => onPasswordChange(e.target.value)}
@@ -106,6 +124,11 @@ export function CaldavCredentialForm({
       )}
 
       <div className="mt-1 flex justify-end gap-2">
+        {onCancel && (
+          <Button className="mr-auto" disabled={busy} onClick={onCancel} size="sm" variant="ghost">
+            Cancel
+          </Button>
+        )}
         <Button disabled={busy} onClick={onSecondary} size="sm" variant="ghost">
           {secondaryLabel}
         </Button>

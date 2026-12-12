@@ -338,9 +338,19 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_engine_state(uint64_t ptr
 uint64_t uniffi_pikos_ffi_fn_method_workspace_expire_sync(uint64_t ptr
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_FETCH_FINISHED
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_FETCH_FINISHED
+uint64_t uniffi_pikos_ffi_fn_method_workspace_fetch_finished(uint64_t ptr
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_FORGET_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_FORGET_SYNC
 uint64_t uniffi_pikos_ffi_fn_method_workspace_forget_sync(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_HOLD_SYNC
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_HOLD_SYNC
+uint64_t uniffi_pikos_ffi_fn_method_workspace_hold_sync(uint64_t ptr, RustBuffer reason
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_JOIN_SYNC
@@ -378,6 +388,11 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_save_system_fields(uint64_t ptr, R
 uint64_t uniffi_pikos_ffi_fn_method_workspace_set_engine_state(uint64_t ptr, RustBuffer state
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SET_SYNC_ACCOUNT_USER
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SET_SYNC_ACCOUNT_USER
+uint64_t uniffi_pikos_ffi_fn_method_workspace_set_sync_account_user(uint64_t ptr, RustBuffer user
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SET_SYNC_ASSETS_DIR
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SET_SYNC_ASSETS_DIR
 uint64_t uniffi_pikos_ffi_fn_method_workspace_set_sync_assets_dir(uint64_t ptr, RustBuffer path
@@ -391,6 +406,16 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_set_sync_paused(uint64_t ptr, int8
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_START_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_START_SYNC
 uint64_t uniffi_pikos_ffi_fn_method_workspace_start_sync(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SYNC_ACCOUNT_USER
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SYNC_ACCOUNT_USER
+uint64_t uniffi_pikos_ffi_fn_method_workspace_sync_account_user(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SYNC_HELD_FOR
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SYNC_HELD_FOR
+uint64_t uniffi_pikos_ffi_fn_method_workspace_sync_held_for(uint64_t ptr
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SYNC_STATE
@@ -418,6 +443,11 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_backup_database(uint64_t ptr, Rust
 uint64_t uniffi_pikos_ffi_fn_method_workspace_calendar_range(uint64_t ptr, RustBuffer start, RustBuffer end
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CAN_SPLIT_PAGE_SERIES
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CAN_SPLIT_PAGE_SERIES
+uint64_t uniffi_pikos_ffi_fn_method_workspace_can_split_page_series(uint64_t ptr, RustBuffer page_id, RustBuffer original_date, RustBuffer scheduled_start
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CLEAR_PAGE_REMINDERS
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CLEAR_PAGE_REMINDERS
 uint64_t uniffi_pikos_ffi_fn_method_workspace_clear_page_reminders(uint64_t ptr, RustBuffer page_id
@@ -440,7 +470,7 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_complete_recurring_occurrence(uint
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CONNECT_CALDAV
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CONNECT_CALDAV
-uint64_t uniffi_pikos_ffi_fn_method_workspace_connect_caldav(uint64_t ptr, RustBuffer base_url, RustBuffer username, RustBuffer password, RustBuffer display_name
+uint64_t uniffi_pikos_ffi_fn_method_workspace_connect_caldav(uint64_t ptr, RustBuffer base_url, RustBuffer username, RustBuffer password
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_CONTENT_SCHEMA_VERSION
@@ -473,9 +503,19 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_delete_all_data(uint64_t ptr
 uint64_t uniffi_pikos_ffi_fn_method_workspace_delete_page_reminder(uint64_t ptr, RustBuffer id
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_DELETE_TRASHED_PAGE
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_DELETE_TRASHED_PAGE
+uint64_t uniffi_pikos_ffi_fn_method_workspace_delete_trashed_page(uint64_t ptr, RustBuffer id
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_DISCONNECT_SYNC_ACCOUNT
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_DISCONNECT_SYNC_ACCOUNT
 uint64_t uniffi_pikos_ffi_fn_method_workspace_disconnect_sync_account(uint64_t ptr, RustBuffer account_id
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_EMPTY_TRASH
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_EMPTY_TRASH
+uint64_t uniffi_pikos_ffi_fn_method_workspace_empty_trash(uint64_t ptr
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_EXPORT_CSV
@@ -490,7 +530,7 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_export_ics(uint64_t ptr, int8_t in
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_EXPORT_MARKDOWN
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_EXPORT_MARKDOWN
-uint64_t uniffi_pikos_ffi_fn_method_workspace_export_markdown(uint64_t ptr, int8_t include_synced
+uint64_t uniffi_pikos_ffi_fn_method_workspace_export_markdown(uint64_t ptr, RustBuffer destination, RustBuffer assets_dir, int8_t include_synced
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_FOCUS_ELAPSED_LABEL
@@ -570,7 +610,12 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_move_occurrence(uint64_t ptr, Rust
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MOVE_OVERDUE_TO_TODAY
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MOVE_OVERDUE_TO_TODAY
-uint64_t uniffi_pikos_ffi_fn_method_workspace_move_overdue_to_today(uint64_t ptr
+uint64_t uniffi_pikos_ffi_fn_method_workspace_move_overdue_to_today(uint64_t ptr, RustBuffer timezone
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MOVE_PAGE_DATE
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MOVE_PAGE_DATE
+uint64_t uniffi_pikos_ffi_fn_method_workspace_move_page_date(uint64_t ptr, RustBuffer page_id, RustBuffer original_date, RustBuffer scheduled_start, RustBuffer scheduled_end, RustBuffer timezone
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_MOVE_PAGES
@@ -591,6 +636,11 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_page_repeat(uint64_t ptr, RustBuff
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_PALETTE_COLORS
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_PALETTE_COLORS
 RustBuffer uniffi_pikos_ffi_fn_method_workspace_palette_colors(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_READ_COUNT
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_READ_COUNT
+RustBuffer uniffi_pikos_ffi_fn_method_workspace_read_count(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_READ_ONLY
@@ -636,6 +686,11 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_reorder_folders(uint64_t ptr, Rust
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_REORDER_PAGES
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_REORDER_PAGES
 uint64_t uniffi_pikos_ffi_fn_method_workspace_reorder_pages(uint64_t ptr, RustBuffer folder_id, RustBuffer ordered_ids
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_RESTORE_BACKUP
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_RESTORE_BACKUP
+uint64_t uniffi_pikos_ffi_fn_method_workspace_restore_backup(uint64_t ptr, RustBuffer backup
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_RESTORE_FOLDER
@@ -701,6 +756,11 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_skip_occurrence(uint64_t ptr, Rust
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SKIP_OCCURRENCES
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SKIP_OCCURRENCES
 uint64_t uniffi_pikos_ffi_fn_method_workspace_skip_occurrences(uint64_t ptr, RustBuffer page_id, RustBuffer dates
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SPLIT_PAGE_SERIES
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SPLIT_PAGE_SERIES
+uint64_t uniffi_pikos_ffi_fn_method_workspace_split_page_series(uint64_t ptr, RustBuffer page_id, RustBuffer original_date, RustBuffer scheduled_start, RustBuffer scheduled_end, RustBuffer timezone
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_SYNC_ACCOUNT_NOW
@@ -832,6 +892,11 @@ RustBuffer uniffi_pikos_ffi_fn_func_parse_quick_add(RustBuffer input, RustBuffer
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_PLAIN_TEXT_TO_DOCUMENT
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_PLAIN_TEXT_TO_DOCUMENT
 RustBuffer uniffi_pikos_ffi_fn_func_plain_text_to_document(RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_DROP_ALL_DAY
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_DROP_ALL_DAY
+RustBuffer uniffi_pikos_ffi_fn_func_drop_all_day(RustBuffer day, RustBuffer previous_start, RustBuffer previous_end, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_DROP_SCHEDULE
@@ -1197,6 +1262,12 @@ uint16_t uniffi_pikos_ffi_checksum_func_plain_text_to_document(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_DROP_ALL_DAY
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_DROP_ALL_DAY
+uint16_t uniffi_pikos_ffi_checksum_func_drop_all_day(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_DROP_SCHEDULE
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_DROP_SCHEDULE
 uint16_t uniffi_pikos_ffi_checksum_func_drop_schedule(void
@@ -1305,9 +1376,21 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_expire_sync(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_FETCH_FINISHED
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_FETCH_FINISHED
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_fetch_finished(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_FORGET_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_FORGET_SYNC
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_forget_sync(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_HOLD_SYNC
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_HOLD_SYNC
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_hold_sync(void
     
 );
 #endif
@@ -1353,6 +1436,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_set_engine_state(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SET_SYNC_ACCOUNT_USER
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SET_SYNC_ACCOUNT_USER
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_set_sync_account_user(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SET_SYNC_ASSETS_DIR
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SET_SYNC_ASSETS_DIR
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_set_sync_assets_dir(void
@@ -1368,6 +1457,18 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_set_sync_paused(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_START_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_START_SYNC
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_start_sync(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SYNC_ACCOUNT_USER
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SYNC_ACCOUNT_USER
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_sync_account_user(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SYNC_HELD_FOR
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SYNC_HELD_FOR
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_sync_held_for(void
     
 );
 #endif
@@ -1398,6 +1499,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_backup_database(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_CALENDAR_RANGE
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_CALENDAR_RANGE
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_calendar_range(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_CAN_SPLIT_PAGE_SERIES
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_CAN_SPLIT_PAGE_SERIES
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_can_split_page_series(void
     
 );
 #endif
@@ -1467,9 +1574,21 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_delete_page_reminder(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_DELETE_TRASHED_PAGE
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_DELETE_TRASHED_PAGE
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_delete_trashed_page(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_DISCONNECT_SYNC_ACCOUNT
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_DISCONNECT_SYNC_ACCOUNT
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_disconnect_sync_account(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_EMPTY_TRASH
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_EMPTY_TRASH
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_empty_trash(void
     
 );
 #endif
@@ -1587,6 +1706,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_move_overdue_to_today(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MOVE_PAGE_DATE
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MOVE_PAGE_DATE
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_move_page_date(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MOVE_PAGES
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_MOVE_PAGES
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_move_pages(void
@@ -1608,6 +1733,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_page_repeat(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_PALETTE_COLORS
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_PALETTE_COLORS
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_palette_colors(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_READ_COUNT
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_READ_COUNT
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_read_count(void
     
 );
 #endif
@@ -1662,6 +1793,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_reorder_folders(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_REORDER_PAGES
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_REORDER_PAGES
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_reorder_pages(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_RESTORE_BACKUP
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_RESTORE_BACKUP
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_restore_backup(void
     
 );
 #endif
@@ -1740,6 +1877,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_skip_occurrence(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SKIP_OCCURRENCES
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SKIP_OCCURRENCES
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_skip_occurrences(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SPLIT_PAGE_SERIES
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_SPLIT_PAGE_SERIES
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_split_page_series(void
     
 );
 #endif

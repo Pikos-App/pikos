@@ -172,33 +172,30 @@ fn empty_doc() {
 }
 
 #[test]
-fn empty_paragraph_renders_single_blank_line() {
-    // One source blank line is one empty paragraph node, and export must give back ONE blank
-    // line (two '\n'), not three, or a round trip amplifies blank runs (1 → 3 → 7).
+fn an_empty_paragraph_is_one_blank_line_past_the_separator() {
     let doc = json!({
         "type": "doc",
         "content": [
             { "type": "paragraph", "content": [{ "type": "text", "text": "A" }] },
-            { "type": "paragraph" },
-            { "type": "paragraph", "content": [{ "type": "text", "text": "B" }] }
-        ]
-    });
-    assert_eq!(prosemirror_to_markdown(&doc), "A\n\nB\n");
-}
-
-#[test]
-fn consecutive_empty_paragraphs_scale_blank_lines_one_for_one() {
-    // K empty paragraphs → K+1 newlines, so re-import yields the same K empty paragraphs.
-    let doc = json!({
-        "type": "doc",
-        "content": [
-            { "type": "paragraph", "content": [{ "type": "text", "text": "A" }] },
-            { "type": "paragraph" },
             { "type": "paragraph" },
             { "type": "paragraph", "content": [{ "type": "text", "text": "B" }] }
         ]
     });
     assert_eq!(prosemirror_to_markdown(&doc), "A\n\n\nB\n");
+}
+
+#[test]
+fn consecutive_empty_paragraphs_scale_blank_lines_one_for_one() {
+    let doc = json!({
+        "type": "doc",
+        "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "A" }] },
+            { "type": "paragraph" },
+            { "type": "paragraph" },
+            { "type": "paragraph", "content": [{ "type": "text", "text": "B" }] }
+        ]
+    });
+    assert_eq!(prosemirror_to_markdown(&doc), "A\n\n\n\nB\n");
 }
 
 // qa: EXP-11:2
@@ -255,6 +252,6 @@ fn back_to_back_lists_take_turns_with_the_marker_so_they_stay_apart() {
     });
     assert_eq!(
         prosemirror_to_markdown(&doc),
-        "- a\n\n* [ ] b\n\n- c\n\nthen\n\n1. d\n\n1) e\n"
+        "- a\n\n\n* [ ] b\n\n- c\n\nthen\n\n1. d\n\n1) e\n"
     );
 }

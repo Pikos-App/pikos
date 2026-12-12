@@ -141,7 +141,7 @@ describe("requestDeletePages", () => {
     expect([...hook.result.current.undo.hiddenPageIds]).toEqual([pageId, otherId]);
     const items = hook.result.current.undo.toastItems;
     expect(items).toHaveLength(1);
-    expect(items[0]!.label).toBe("2 pages moved to Trash");
+    expect(items[0]!.label).toBe("Deleted 2 pages");
 
     act(() => items[0]!.action?.onClick());
 

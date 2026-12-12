@@ -1,9 +1,13 @@
-import { shouldOverlayPageList } from "@pikos/core";
+import { shouldHideSidebar, shouldOverlayPageList } from "@pikos/core";
 
 import { useUI } from "@/shared/context/UIContext";
+import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 
-import { useLayoutMode } from "../breakpoints";
+/** The leftmost pane on screen, whose header row carries the toggle's button. */
+type LeftNavToggleHost = "pageList" | "rightPanel" | "sidebar";
+
 interface LeftNavToggle {
+  host: LeftNavToggleHost;
   isOpen: boolean;
   toggle: () => void;
 }
@@ -26,13 +30,20 @@ export function useLeftNavToggle(): LeftNavToggle {
 
   if (shouldOverlayPageList(mode)) {
     return {
+      host: "rightPanel",
       isOpen: pageListDrawerOpen,
       toggle: () => setPageListDrawerOpen(!pageListDrawerOpen),
     };
   }
 
   const hidden = sidebarCollapsed || focusZen;
+  const sidebarForcedHidden = shouldHideSidebar(mode);
+  let host: LeftNavToggleHost = "sidebar";
+  if (hidden) host = "rightPanel";
+  else if (sidebarForcedHidden) host = "pageList";
+
   return {
+    host,
     isOpen: !hidden,
     toggle: () => {
       setFocusZen(false);

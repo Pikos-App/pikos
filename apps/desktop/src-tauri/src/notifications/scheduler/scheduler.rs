@@ -89,9 +89,10 @@ pub async fn update_notification_settings(
     Ok(())
 }
 
-/// Tauri command: request OS notification permission. Returns true if granted. macOS
-/// never asks again once notifications are turned off, so there it opens Pikos's page
-/// in System Settings, and the panel's check on returning to the window sees the change.
+/// Tauri command: request OS notification permission. Returns true if granted. On macOS
+/// it shows the system's prompt only to someone who hasn't answered it, and since macOS
+/// never asks again once notifications are turned off, there it opens Pikos's page in
+/// System Settings, and the panel's check on returning to the window sees the change.
 #[tauri::command]
 pub async fn request_notification_permission(
     app: tauri::AppHandle,
@@ -101,9 +102,10 @@ pub async fn request_notification_permission(
         let blocked = crate::notifications::macos::notifications_off().await;
         if blocked {
             open_settings_page(&app)?;
+            return Ok(false);
         }
 
-        Ok(!blocked)
+        Ok(!crate::notifications::macos::notifications_off_asking_first().await)
     }
     #[cfg(not(target_os = "macos"))]
     match app.notification().request_permission() {
@@ -166,14 +168,6 @@ pub async fn run(app: AppHandle) {
 
     log::info!("Notification scheduler started");
 
-    // Request notification permission on startup. On macOS this triggers
-    // the OS permission dialog if not yet determined. Foreign error from
-    // tauri-plugin-notification can include OS-level strings — log only
-    // the operation, not the message.
-    if app.notification().request_permission().is_err() {
-        log::warn!("notification_permission_request_failed");
-    }
-
     loop {
         tokio::time::sleep(until_next_minute(chrono::Local::now())).await;
 
@@ -184,7 +178,36 @@ pub async fn run(app: AppHandle) {
             // fragments and parameter values back into the log.
             log::warn!("scheduler_tick_failed kind={}", classify_sqlx(&e));
         }
+
+        #[cfg(target_os = "macos")]
+        if let Err(e) = withdraw_stale_reminders(&app).await {
+            log::warn!("withdraw_stale_reminders_failed kind={}", classify_sqlx(&e));
+        }
     }
+}
+
+/// Takes down delivered reminders that remind about nothing any more, whichever writer made
+/// them stale: this app, the CLI, MCP or sync. Runs whether or not reminders are on, so
+/// turning them off doesn't strand old ones.
+#[cfg(target_os = "macos")]
+async fn withdraw_stale_reminders(app: &AppHandle) -> Result<(), sqlx::Error> {
+    let Ok(pool) = app.state::<DbState>().get_pool().await else {
+        return Ok(());
+    };
+    let Some(delivered) = crate::notifications::macos::delivered_ids().await else {
+        return Ok(());
+    };
+    if delivered.is_empty() {
+        return Ok(());
+    }
+
+    let stale = pikos_db::withdrawn_notification_ids(&pool, &delivered).await?;
+    if !stale.is_empty() {
+        crate::notifications::macos::withdraw(&stale);
+        log::info!("notifications_withdrawn count={}", stale.len());
+    }
+
+    Ok(())
 }
 
 fn until_next_minute(now: chrono::DateTime<chrono::Local>) -> Duration {
@@ -193,32 +216,7 @@ fn until_next_minute(now: chrono::DateTime<chrono::Local>) -> Duration {
     Duration::from_secs(secs) - Duration::from_nanos(nanos.min(secs * 1_000_000_000))
 }
 
-/// Stable, content-free label for an `sqlx::Error`. Use at log sites instead
-/// of `e.to_string()` — the Display impl can echo SQL fragments and parameter
-/// values which may include user-derived data (titles, tags, search input).
-fn classify_sqlx(e: &sqlx::Error) -> &'static str {
-    use sqlx::Error::*;
-    match e {
-        Configuration(_) => "configuration",
-        Database(_) => "database",
-        Io(_) => "io",
-        Tls(_) => "tls",
-        Protocol(_) => "protocol",
-        RowNotFound => "row_not_found",
-        TypeNotFound { .. } => "type_not_found",
-        ColumnIndexOutOfBounds { .. } => "column_index_out_of_bounds",
-        ColumnNotFound(_) => "column_not_found",
-        ColumnDecode { .. } => "column_decode",
-        Encode(_) => "encode",
-        Decode(_) => "decode",
-        AnyDriverError(_) => "any_driver",
-        PoolTimedOut => "pool_timed_out",
-        PoolClosed => "pool_closed",
-        WorkerCrashed => "worker_crashed",
-        Migrate(_) => "migrate",
-        _ => "other",
-    }
-}
+pub(super) use pikos_db::error::classify_sqlx;
 
 fn is_quiet_hours(settings: &NotificationSettings, now: &chrono::DateTime<chrono::Local>) -> bool {
     if !settings.quiet_hours_enabled {
@@ -383,12 +381,6 @@ async fn check_and_fire(app: &AppHandle) -> Result<(), sqlx::Error> {
         }
     };
 
-    // Linux and Windows have no authorization read, so they always deliver.
-    #[cfg(target_os = "macos")]
-    let notifications_off = crate::notifications::macos::notifications_off().await;
-    #[cfg(not(target_os = "macos"))]
-    let notifications_off = false;
-
     let runtime_state = app.state::<SchedulerRuntimeState>();
     let mut runtime = runtime_state.lock().await.clone();
     let result = tick(
@@ -396,7 +388,13 @@ async fn check_and_fire(app: &AppHandle) -> Result<(), sqlx::Error> {
         &settings,
         &mut runtime,
         chrono::Local::now(),
-        notifications_off,
+        async || {
+            // Linux and Windows have no authorization read, so they always deliver.
+            #[cfg(target_os = "macos")]
+            return crate::notifications::macos::notifications_off_asking_first().await;
+            #[cfg(not(target_os = "macos"))]
+            false
+        },
         &mut |title, body, log_id| deliver(app, title, body, log_id),
     )
     .await;
@@ -406,17 +404,27 @@ async fn check_and_fire(app: &AppHandle) -> Result<(), sqlx::Error> {
     result
 }
 
-/// With `notifications_off`, a due reminder is logged as not shown rather than handed to a
+/// With notifications off, a due reminder is logged as not shown rather than handed to a
 /// system that would drop it.
+///
+/// `notifications_off` is asked only when the tick has something to show, since on macOS
+/// asking is what puts the permission prompt up for someone who hasn't answered it.
 async fn tick(
     pool: &SqlitePool,
     settings: &NotificationSettings,
     runtime: &mut SchedulerRuntime,
     now: chrono::DateTime<chrono::Local>,
-    notifications_off: bool,
-    show: &mut impl FnMut(&str, &str, &str),
+    notifications_off: impl AsyncFnOnce() -> bool,
+    show: &mut impl FnMut(&str, &str, &str) -> bool,
 ) -> Result<(), sqlx::Error> {
     let batch = collect_due(pool, settings, runtime, &now).await?;
+
+    let summary_to_show = matches!(
+        batch.summary,
+        DueSummary::Due { today_count, overdue_count } if today_count > 0 || overdue_count > 0
+    );
+    let reminders_to_show = !batch.quiet && !batch.reminders.is_empty();
+    let notifications_off = (summary_to_show || reminders_to_show) && notifications_off().await;
 
     match batch.summary {
         DueSummary::NotDue => {}
@@ -466,25 +474,32 @@ async fn tick(
 /// click can find its row (see `notifications::click`); the plugin takes no identifier.
 ///
 /// Needs a signed app bundle: unsigned dev builds silently drop notifications.
-fn deliver(app: &AppHandle, title: &str, body: &str, log_id: &str) {
+///
+/// `false` when the plugin refused the banner. A UserNotifications refusal arrives after this
+/// returns, so it reads as delivered here and `un_deliver_failed` is its only trace.
+fn deliver(app: &AppHandle, title: &str, body: &str, log_id: &str) -> bool {
     #[cfg(target_os = "macos")]
     {
         if crate::notifications::macos::deliver(title, body, log_id) {
-            return;
+            return true;
         }
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = log_id;
-
-    if let Ok(()) = app
+    let shown = app
         .notification()
         .builder()
         .title(title)
         .body(body)
         .sound("default")
         .group("pikos-reminders")
-        .show()
-    {}
+        .show();
+
+    match shown {
+        Ok(()) => true,
+        Err(e) => {
+            log::warn!("notification_show_failed log_id={log_id} error={e}");
+            false
+        }
+    }
 }
 
 async fn record_not_shown(
@@ -577,10 +592,8 @@ fn format_summary_body(today_count: i64, overdue_count: i64) -> String {
     if overdue_count > 0 {
         parts.push(format!("{} overdue", overdue_count));
     }
-    if parts.is_empty() {
-        return "Open Pikos to review.".to_string();
-    }
-    format!("{}\nOpen Pikos to review.", parts.join(" · "))
+
+    parts.join(" · ")
 }
 
 const NOT_SYNCING_NOTE: &str = "\nCalendar not syncing, so this may have changed";
@@ -589,7 +602,7 @@ async fn fire_reminder(
     pool: &SqlitePool,
     row: &DueReminder,
     now: &chrono::DateTime<chrono::Local>,
-    show: &mut impl FnMut(&str, &str, &str),
+    show: &mut impl FnMut(&str, &str, &str) -> bool,
 ) -> Result<(), sqlx::Error> {
     let lead = format_lead_time(row.minutes_before);
     let time_str = format_time_from_iso(&row.scheduled_start);
@@ -610,7 +623,12 @@ async fn fire_reminder(
     let log_id =
         pikos_db::log_reminder_fired(pool, &row.page_id, &row.schedule_id, &fired_at).await?;
 
-    show(&row.title, &body, &log_id);
+    // The row stays logged as fired so the reminder isn't retried every tick; the failed show
+    // already logged its own line.
+    let delivered = show(&row.title, &body, &log_id);
+    if !delivered {
+        return Ok(());
+    }
 
     // Diagnostic fields explain "fired for a completed page" reports without logging content:
     // has_rule=true with schedule_start != page_start is recurring drift (the head advanced but
@@ -620,8 +638,9 @@ async fn fire_reminder(
             let drift = diag.has_rule != 0
                 && diag.page_scheduled_start.as_deref() != Some(row.scheduled_start.as_str());
             log::info!(
-                "notification_fired type=reminder page_id={} schedule_id={} minutes_before={} \
-                 schedule_start={} page_start={} has_rule={} status={} completed={} drift={}",
+                "notification_fired type=reminder log_id={log_id} page_id={} schedule_id={} \
+                 minutes_before={} schedule_start={} page_start={} has_rule={} status={} \
+                 completed={} drift={}",
                 row.page_id,
                 row.schedule_id,
                 row.minutes_before,
@@ -635,14 +654,14 @@ async fn fire_reminder(
         }
         Ok(None) => {
             log::info!(
-                "notification_fired type=reminder page_id={} schedule_id={} (page vanished before diagnostics)",
+                "notification_fired type=reminder log_id={log_id} page_id={} schedule_id={} (page vanished before diagnostics)",
                 row.page_id,
                 row.schedule_id
             );
         }
         Err(e) => {
             log::info!(
-                "notification_fired type=reminder page_id={} schedule_id={} (diagnostics failed kind={})",
+                "notification_fired type=reminder log_id={log_id} page_id={} schedule_id={} (diagnostics failed kind={})",
                 row.page_id,
                 row.schedule_id,
                 classify_sqlx(&e)

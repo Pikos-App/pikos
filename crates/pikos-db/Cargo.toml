@@ -6,9 +6,9 @@ license = "BUSL-1.1"
 description = "Pikos local SQLite data layer — schema, migrations, and writer. Tauri-free; shared by the desktop app and the CLI."
 
 [dependencies]
-sqlx = { version = "0.8", features = ["sqlite", "runtime-tokio", "migrate"] }
+sqlx = { version = "0.9", features = ["sqlite", "runtime-tokio", "migrate"] }
 # The same SQLite sqlx links, for registering the functions in `sql_functions`.
-libsqlite3-sys = "0.30"
+libsqlite3-sys = "0.40"
 # Title sort keys the database can order by: the collator, the Extended_Pictographic property the
 # emoji strip needs, and the system language the app's own collator uses.
 icu_collator = "2.3"
@@ -33,7 +33,9 @@ pikos-core = { path = "../pikos-core" }
 # The replica clock, advanced by the capture triggers through a registered function.
 pikos-replica = { path = "../pikos-replica" }
 log = "0.4"
-ts-rs = "12.0.1"
+# Quiet on serde attributes it can't read. The only ones here are `deserialize_with`, which shapes
+# reading a row and not the generated type, and they printed a warning per field on every build.
+ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
 
 [features]
 # Re-exports test_pool + insert_test_* helpers so downstream crates (the desktop
@@ -49,3 +51,6 @@ test-support = []
 calcard = "0.3.5"
 # test-util: paused-clock tests for the write-retry deadline (see tx.rs).
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

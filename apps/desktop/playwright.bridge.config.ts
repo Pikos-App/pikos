@@ -25,6 +25,7 @@ export default defineConfig<{ storage: StorageLane; tightCache: boolean }>({
   },
   forbidOnly: !!process.env["CI"],
   fullyParallel: true,
+  globalSetup: "./e2e/globalSetup.ts",
   // The 20,000-page tests are a project of their own so CI can give them a runner of their own:
   // each takes over a minute, and sharded with the rest they all landed on one shard, which then
   // ran twice as long as the others. Run without --project, both run.

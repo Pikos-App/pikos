@@ -26,6 +26,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/shared/components/EmptyState";
+import {
+  FLOATING_PANEL_CLASS,
+  FLOATING_PANEL_OVERLAY_CLASS,
+} from "@/shared/components/floatingPanel";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
@@ -40,6 +44,7 @@ import { useHeldPages } from "@/shared/viewCache/useHeldPages";
 
 import { type CommandMatch, matchCommand } from "../commandMatch";
 import { highlightText } from "../highlightText";
+import { SearchResultMenu } from "./SearchResultMenu";
 
 const log = createLogger("SearchPalette");
 
@@ -101,10 +106,14 @@ function summaryToResult(page: PageSummary): SearchResult {
   return {
     contentPreview: "",
     excerpt: "",
+    folderId: page.folderId,
     id: page.id,
+    isRecurring: page.isRecurring,
     matchSource: "title" as const,
     priority: page.priority,
     scheduledDate: viewerStart(page),
+    scheduledEnd: page.scheduledEnd ?? null,
+    scheduleLocked: page.scheduleLocked,
     status: page.status,
     subtitle: page.subtitle ?? null,
     tags: page.tags,
@@ -160,6 +169,10 @@ async function runFilteredSearch(
 const SEARCH_BURST_MS = 150;
 
 const RECENT_LIMIT = 10;
+
+/** A result row is a list row's tile: rounded, inset from the panel's edge, tinted when selected. */
+const RESULT_ROW_CLASS =
+  "flex w-full gap-2.5 rounded-lg px-[calc(10px*var(--ui-text-scale,1))] py-[calc(8px*var(--ui-text-scale,1))] text-left text-sm";
 
 export function SearchPalette() {
   const { activePageId, dialogPrefill, openDialog, openPage, setOpenDialog } = useUI();
@@ -279,9 +292,9 @@ export function SearchPalette() {
           setCompletedCountCapped(capped);
         })
         .catch((err: unknown) => {
-          // FTS5 syntax errors echo the user's query. Log only the error
-          // class — never pass `err` directly, never log the query text.
-          log.error("search failed", err instanceof Error ? err.name : "unknown");
+          // FTS5 syntax errors echo the user's query, which formatError leaves
+          // out of a StorageError; never log the query text itself.
+          log.error("search failed", err);
         });
     }
 
@@ -300,9 +313,15 @@ export function SearchPalette() {
   useEffect(() => {
     if (!storage || !isOpen) return;
     let cancelled = false;
-    void storage.listRecentPages(activePageId, RECENT_LIMIT).then((rows) => {
-      if (!cancelled) setRecentRows(rows);
-    });
+    storage
+      .listRecentPages(activePageId, RECENT_LIMIT)
+      .then((rows) => {
+        if (!cancelled) setRecentRows(rows);
+      })
+      .catch((e: unknown) => {
+        // The palette still lists the recent pages held in memory.
+        log.warn("listing recent pages failed", e);
+      });
     return () => {
       cancelled = true;
     };
@@ -416,42 +435,46 @@ export function SearchPalette() {
     }
 
     return (
-      <button
-        className={cn(
-          "flex w-full items-start gap-2.5 px-4 py-2 text-left text-sm transition-colors",
-          idx === clampedIdx ? "bg-accent text-foreground" : mouseActive && "hover:bg-accent/50"
-        )}
-        key={item.id}
-        onClick={() => handleSelect(item.id)}
-        onMouseEnter={() => {
-          if (mouseMoved) {
-            setMouseActive(true);
-            setSelectedIdx(idx);
-          }
-        }}
-        ref={(el) => {
-          if (el) itemRefs.current.set(idx, el);
-          else itemRefs.current.delete(idx);
-        }}
-      >
-        <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
-        <div className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 truncate">
-            <span className="truncate">
-              {highlightTitle
-                ? // Stryker disable next-line StringLiteral: an untitled page never matches on its title
-                  highlightText(item.title || "Untitled", queryWords, searchedText)
-                : item.title || "Untitled"}
-            </span>
-            {isDone(item) && (
-              <span className="ml-auto shrink-0 text-3xs text-subtle">Completed</span>
-            )}
-          </span>
-          {secondLine != null && (
-            <span className="mt-0.5 block truncate text-xs text-subtle">{secondLine}</span>
+      <SearchResultMenu key={item.id} onMoved={resetAndClose} pageId={item.id}>
+        <button
+          className={cn(
+            RESULT_ROW_CLASS,
+            "items-start",
+            idx === clampedIdx
+              ? "bg-surface-row-selected text-foreground"
+              : mouseActive && "hover:bg-surface-content-hover"
           )}
-        </div>
-      </button>
+          onClick={() => handleSelect(item.id)}
+          onMouseEnter={() => {
+            if (mouseMoved) {
+              setMouseActive(true);
+              setSelectedIdx(idx);
+            }
+          }}
+          ref={(el) => {
+            if (el) itemRefs.current.set(idx, el);
+            else itemRefs.current.delete(idx);
+          }}
+        >
+          <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+          <div className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5 truncate">
+              <span className="truncate">
+                {highlightTitle
+                  ? // Stryker disable next-line StringLiteral: an untitled page never matches on its title
+                    highlightText(item.title || "Untitled", queryWords, searchedText)
+                  : item.title || "Untitled"}
+              </span>
+              {isDone(item) && (
+                <span className="ml-auto shrink-0 text-3xs text-subtle">Completed</span>
+              )}
+            </span>
+            {secondLine != null && (
+              <span className="mt-0.5 block truncate text-xs text-subtle">{secondLine}</span>
+            )}
+          </div>
+        </button>
+      </SearchResultMenu>
     );
   }
 
@@ -462,8 +485,11 @@ export function SearchPalette() {
     return (
       <button
         className={cn(
-          "flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm transition-colors",
-          idx === clampedIdx ? "bg-accent text-foreground" : mouseActive && "hover:bg-accent/50"
+          RESULT_ROW_CLASS,
+          "items-center",
+          idx === clampedIdx
+            ? "bg-surface-row-selected text-foreground"
+            : mouseActive && "hover:bg-surface-content-hover"
         )}
         key={binding.id}
         onClick={() => runCommand(binding)}
@@ -502,7 +528,7 @@ export function SearchPalette() {
     <Dialog onOpenChange={handleOpenChange} open={isOpen}>
       <DialogContent
         aria-label="Search pages"
-        className="top-[15%] translate-y-0 gap-0 border-border/60 bg-card p-0 shadow-2xl sm:max-w-[540px]"
+        className={FLOATING_PANEL_CLASS}
         data-command-palette=""
         // Radix's focus scope selects an input's contents when it autofocuses,
         // which makes the first keystroke replace a prefill rather than extend
@@ -514,6 +540,7 @@ export function SearchPalette() {
           input.focus();
           input.setSelectionRange(input.value.length, input.value.length);
         }}
+        overlayClassName={FLOATING_PANEL_OVERLAY_CLASS}
         showCloseButton={false}
       >
         {/* Radix Dialog requires a title and description for screen readers; sr-only hides both. */}
@@ -522,13 +549,13 @@ export function SearchPalette() {
           Search across all pages and folders, or start with &gt; to run a command. Use arrow keys
           to navigate results, Enter to open.
         </DialogDescription>
-        <div className="flex items-center gap-2 border-b border-border/40 px-4 py-3">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+        <div className="flex items-center gap-3 border-b border-border-hairline px-5 py-3.5">
+          <Search className="h-5 w-5 shrink-0 text-muted-foreground/50" />
           <input
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-subtle"
+            className="flex-1 bg-transparent text-2xl text-foreground outline-none placeholder:text-subtle"
             onChange={(e) => {
               const val = e.target.value;
               setQuery(val);
@@ -547,7 +574,7 @@ export function SearchPalette() {
         </div>
 
         <div
-          className="max-h-[340px] overflow-y-auto py-1"
+          className="flex max-h-[340px] flex-col gap-0.5 overflow-y-auto p-2"
           onMouseMove={() => {
             if (!mouseMoved) setMouseMoved(true);
           }}
@@ -568,18 +595,16 @@ export function SearchPalette() {
 
               {/* `is:done` already asked for completed pages, so the toggle reports that state instead of offering to fight it. */}
               {trimmedQuery &&
-                (showCompleted || completedCount > 0) &&
+                completedCount > 0 &&
                 (parsed.status === "done" ? (
-                  <p className="px-4 py-1.5 text-xs text-subtle">Showing completed: is:done</p>
+                  <p className="px-2.5 py-1.5 text-xs text-subtle">Showing completed: is:done</p>
                 ) : (
                   <button
-                    className="w-full px-4 py-1.5 text-left text-xs text-subtle transition-colors hover:text-muted-foreground"
+                    className="w-full px-2.5 py-1.5 text-left text-xs text-subtle transition-colors hover:text-muted-foreground"
                     onClick={() => setShowCompleted((v) => !v)}
                     type="button"
                   >
-                    {showCompleted
-                      ? "Hide completed"
-                      : `Show completed (${completedCount}${completedCountCapped ? "+" : ""})`}
+                    {`${showCompleted ? "Hide" : "Show"} completed (${completedCount}${completedCountCapped ? "+" : ""})`}
                   </button>
                 ))}
 

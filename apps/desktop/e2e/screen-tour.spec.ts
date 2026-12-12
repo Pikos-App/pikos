@@ -28,11 +28,29 @@ const MODIFIER = mod("Mod") as "Control" | "Meta";
 const WINDOW = { height: 900, width: 1440 };
 const MEDIUM = { height: 900, width: 960 };
 const SMALL = { height: 900, width: 720 };
+/**
+ * A 14-inch MacBook Pro's screen with the menu bar hidden. A browser can't enter full screen, so
+ * this shows the layout at that size; the window buttons' absence is the packaged app's to show.
+ */
+const FULL_SCREEN = { height: 982, width: 1512 };
 
 type Prefs = Record<string, unknown>;
 
+/** A row id of docs/functionality-matrix.md; scripts/matrix_rows.py fails on one the matrix lacks. */
+type MatrixRow = `F${number}`;
+
+interface ShotOptions {
+  pointer?: "keep" | "park";
+  /**
+   * The matrix rows whose affordance this shot shows: a control present, absent or worded a
+   * certain way. A still never shows that the control works, so a row is cited for what it draws.
+   */
+  rows?: readonly MatrixRow[];
+}
+
 class Tour {
   private readonly missed: string[] = [];
+  private readonly evidence: { order: number; rows: readonly MatrixRow[] }[] = [];
 
   private constructor(
     readonly page: Page,
@@ -87,11 +105,12 @@ class Tour {
     order: number,
     title: string,
     reach: () => Promise<unknown>,
-    pointer: "keep" | "park" = "park"
+    { pointer = "park", rows = [] }: ShotOptions = {}
   ): Promise<void> {
     try {
       await reach();
       await this.shot(order, title, pointer);
+      if (rows.length > 0) this.evidence.push({ order, rows });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // eslint-disable-next-line no-control-regex -- Playwright colours its messages with ANSI escapes
@@ -102,6 +121,10 @@ class Tour {
 
   finish(): void {
     writeFileSync(join(this.dir, `missed-${this.section}.txt`), this.missed.join("\n"));
+    writeFileSync(
+      join(this.dir, `evidence-${this.section}.json`),
+      JSON.stringify({ section: this.section, shots: this.evidence })
+    );
   }
 }
 
@@ -128,7 +151,9 @@ async function openView(page: Page, name: RegExp | string): Promise<void> {
 }
 
 function row(page: Page, title: string): Locator {
-  return page.locator(`[data-page-list-item][aria-label=${JSON.stringify(title)}]`);
+  return page
+    .locator("[data-page-list-item]")
+    .filter({ has: page.getByText(title, { exact: true }) });
 }
 
 async function rightClick(locator: Locator): Promise<void> {
@@ -217,7 +242,7 @@ test("1 Lists @tour", async ({ page }) => {
       9,
       "Page menu: Move to Folder",
       () => page.getByRole("menuitem", { name: "Move to folder" }).hover(),
-      "keep"
+      { pointer: "keep" }
     );
     await t.capture(10, "Rename, in place", async () => {
       await t.launch(TODAY);
@@ -231,12 +256,14 @@ test("1 Lists @tour", async ({ page }) => {
       await row(page, "Order FlexiSpot E7 frame").click({ modifiers: [MODIFIER] });
       await row(page, "Call mom").click({ modifiers: [MODIFIER] });
     });
-    await t.capture(12, "Page menu on a selection", () => rightClick(row(page, "Call mom")));
+    await t.capture(12, "Page menu on a selection", () => rightClick(row(page, "Call mom")), {
+      rows: ["F96"],
+    });
 
-    await t.capture(13, "Relative dates", async () => {
+    await t.capture(13, "A row's date picker", async () => {
       await t.launch(TODAY);
       await row(page, "Call mom")
-        .getByRole("button", { name: /^Toggle date format/ })
+        .getByRole("button", { name: /^Date: / })
         .click();
     });
 
@@ -250,7 +277,7 @@ test("1 Lists @tour", async ({ page }) => {
         );
         await dragTo(page, row(page, "Book the car in for a service"), target);
       },
-      "keep"
+      { pointer: "keep" }
     );
     await page.mouse.up();
 
@@ -275,7 +302,7 @@ test("2 Quick add @tour", async ({ page }) => {
     const sentence = "Call the dentist tomorrow at 3pm !high #health ~Personal";
 
     async function open(text = "") {
-      await page.getByRole("button", { name: "New Page" }).click();
+      await page.getByRole("button", { name: "New page" }).click();
       await expect(input).toBeVisible();
       if (text) {
         await input.fill(text);
@@ -351,7 +378,7 @@ test("3 Calendar @tour", async ({ page }) => {
     await t.capture(2, "Five days", () => t.launch({ ...CALENDAR, "pikos:calendarDayCount": 5 }));
     await t.capture(3, "Weekdays", () => t.launch({ ...CALENDAR, "pikos:calendarDayCount": "mf" }));
     await t.capture(4, "Three days", () => t.launch({ ...CALENDAR, "pikos:calendarDayCount": 3 }));
-    await t.capture(5, "One day", () => t.launch({ ...CALENDAR, "pikos:calendarDayCount": 1 }));
+    await t.capture(5, "Day", () => t.launch({ ...CALENDAR, "pikos:calendarViewMode": "day" }));
     await t.capture(6, "Month", async () => {
       await t.launch({ ...CALENDAR, "pikos:calendarViewMode": "month" });
       await expect(page.getByRole("region", { name: "Month calendar" })).toBeVisible();
@@ -375,10 +402,10 @@ test("3 Calendar @tour", async ({ page }) => {
       "Header tooltip",
       async () => {
         await t.launch(CALENDAR);
-        await page.getByRole("button", { name: "Month view" }).hover();
+        await page.getByRole("button", { name: "Next week" }).hover();
         await expect(page.getByRole("tooltip").first()).toBeVisible();
       },
-      "keep"
+      { pointer: "keep" }
     );
 
     await t.capture(10, "Block popover", async () => {
@@ -399,7 +426,7 @@ test("3 Calendar @tour", async ({ page }) => {
         .filter({ has: page.getByLabel("Recurring") })
         .last()
         .click();
-      await expect(page.getByRole("button", { name: "Delete this occurrence" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Delete this date" })).toBeVisible();
     });
     await t.capture(13, "Drag to create", async () => {
       await t.launch(CALENDAR);
@@ -437,16 +464,16 @@ test("3 Calendar @tour", async ({ page }) => {
           y: three.y + 8,
         });
       },
-      "keep"
+      { pointer: "keep" }
     );
     await page.mouse.up();
 
     await t.capture(16, "Missed repeat: ticking a page with days behind it", async () => {
       await t.launch(CALENDAR);
       await row(page, "Water the plants")
-        .getByRole("checkbox", { name: /Mark done/ })
+        .getByRole("checkbox", { name: /^Complete / })
         .click();
-      await expect(page.getByText(/other days? (are|is) still open/)).toBeVisible();
+      await expect(page.getByText(/days before today are still open/)).toBeVisible();
     });
     await t.capture(17, "Missed repeat: deleting a past occurrence", async () => {
       await t.launch(CALENDAR);
@@ -455,8 +482,8 @@ test("3 Calendar @tour", async ({ page }) => {
         .filter({ has: page.getByLabel("Recurring") })
         .first()
         .click();
-      await page.getByRole("button", { name: "Delete this occurrence" }).click();
-      await expect(page.getByText(/other days? (are|is) still open/)).toBeVisible();
+      await page.getByRole("button", { name: "Delete this date" }).click();
+      await expect(page.getByText(/days before today are still open/)).toBeVisible();
     });
   });
 });
@@ -485,10 +512,15 @@ test("4 Search @tour", async ({ page }) => {
       await search.fill("snorkel");
       await expect(page.getByText("No pages found")).toBeVisible();
     });
-    await t.capture(6, "Command mode", async () => {
-      await search.fill("> ");
-      await page.waitForTimeout(300);
-    });
+    await t.capture(
+      6,
+      "Command mode",
+      async () => {
+        await search.fill("> ");
+        await page.waitForTimeout(300);
+      },
+      { rows: ["F93"] }
+    );
     await t.capture(7, "Commands, filtered", async () => {
       await search.fill("> cal");
       await page.waitForTimeout(300);
@@ -529,7 +561,7 @@ test("5 Editor @tour", async ({ page }) => {
     await t.capture(9, "A repeating page's repeat menu", async () => {
       await openPageFromToday(t, "Daily standup");
       await page.getByRole("button", { name: /^Recurrence:/ }).click();
-      await expect(page.getByRole("button", { name: "Stop repeating" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Does not repeat" })).toBeVisible();
     });
 
     await t.capture(10, "Formatting toolbar", async () => {
@@ -573,7 +605,7 @@ test("5 Editor @tour", async ({ page }) => {
     });
     await t.capture(17, "A completed page", async () => {
       await openPageFromToday(t, flexispot);
-      await page.getByRole("button", { name: "Mark done" }).first().click();
+      await page.getByRole("button", { exact: true, name: "Complete" }).first().click();
     });
   });
 });
@@ -600,9 +632,9 @@ test("6 Settings @tour", async ({ page }) => {
       await openSection("General");
       await settings.getByRole("button", { name: /Inbox$/ }).click();
     });
-    await t.capture(4, "Notifications", () => openSection("Notifications"));
+    await t.capture(4, "Notifications", () => openSection("Reminders"));
     await further(5, "Notifications, further down");
-    await t.capture(6, "Calendar sync", () => openSection("Calendar sync"));
+    await t.capture(6, "Calendar sync", () => openSection("Calendar accounts"));
     await t.capture(7, "Add a calendar account", () =>
       settings.getByRole("button", { name: "Add account" }).click()
     );
@@ -613,7 +645,7 @@ test("6 Settings @tour", async ({ page }) => {
         .click()
     );
     await t.capture(9, "A connected account", async () => {
-      await openSection("Calendar sync");
+      await openSection("Calendar accounts");
       await settings.getByRole("button", { name: "Add account" }).click();
       await page
         .getByRole("dialog")
@@ -621,10 +653,13 @@ test("6 Settings @tour", async ({ page }) => {
         .click();
       await expect(settings.getByRole("button", { name: /^Account actions for/ })).toBeVisible();
     });
-    await t.capture(10, "Account actions", () =>
-      settings.getByRole("button", { name: /^Account actions for/ }).click()
+    await t.capture(
+      10,
+      "Account actions",
+      () => settings.getByRole("button", { name: /^Account actions for/ }).click(),
+      { rows: ["F115", "F116", "F117", "F118"] }
     );
-    await t.capture(11, "Data", () => openSection("Data"));
+    await t.capture(11, "Data", () => openSection("Your data"));
     await further(12, "Data, further down");
     await t.capture(13, "Delete all data", async () => {
       await settings.getByRole("button", { exact: true, name: "Delete" }).click();
@@ -659,7 +694,7 @@ test("7 Folders and trash @tour", async ({ page }) => {
         await t.launch(TODAY);
         await sidebar(page).getByText("Folders", { exact: true }).hover();
       },
-      "keep"
+      { pointer: "keep" }
     );
     await t.capture(2, "Folder sort menu", () =>
       sidebar(page).getByRole("button", { name: "Sort folders" }).click()
@@ -672,7 +707,7 @@ test("7 Folders and trash @tour", async ({ page }) => {
       4,
       "Folder menu: Color",
       () => page.getByRole("menuitem", { name: "Color" }).hover(),
-      "keep"
+      { pointer: "keep", rows: ["F72"] }
     );
     await t.capture(5, "Rename folder, in place", async () => {
       await t.launch(TODAY);
@@ -684,7 +719,7 @@ test("7 Folders and trash @tour", async ({ page }) => {
     });
     await t.capture(6, "New folder, named in place", async () => {
       await t.launch(TODAY);
-      await sidebar(page).getByRole("button", { name: "New Folder" }).click();
+      await sidebar(page).getByRole("button", { name: "New folder" }).click();
       await expect(sidebar(page).getByRole("textbox")).toBeFocused();
       await page.keyboard.type("Errands");
     });
@@ -705,7 +740,7 @@ test("7 Folders and trash @tour", async ({ page }) => {
     await t.capture(11, "Trash, empty", async () => {
       await t.launch(TODAY);
       await openView(page, "Trash");
-      await expect(page.getByText("The trash is empty.")).toBeVisible();
+      await expect(page.getByText("Nothing deleted")).toBeVisible();
     });
   });
 });
@@ -788,44 +823,82 @@ test("10 A calendar's pages @tour", async ({ page }) => {
       await openView(page, name);
     }
 
-    await t.capture(1, "A calendar's folder in the list", () => openCalendarFolder("Personal"));
-    await t.capture(2, "A mirror's menu, without the actions the calendar owns", () =>
-      rightClick(row(page, mirror))
+    const menu: ShotOptions = { rows: ["F3", "F10", "F13", "F18"] };
+    const editor: ShotOptions = { rows: ["F2", "F3", "F15", "F16"] };
+
+    await t.capture(1, "A calendar's folder in the list", () => openCalendarFolder("Personal"), {
+      rows: ["F76"],
+    });
+    await t.capture(
+      2,
+      "A mirror's menu, without the actions the calendar owns",
+      () => rightClick(row(page, mirror)),
+      menu
     );
-    await t.capture(3, "A detached page's menu, with every action back", async () => {
-      await openCalendarFolder("Work");
-      await rightClick(row(page, detached));
-    });
-    await t.capture(4, "A calendar's folder menu", async () => {
-      await page.keyboard.press("Escape");
-      await rightClick(sidebar(page).getByRole("button", { exact: true, name: "Personal" }));
-    });
-    await t.capture(5, "A mirror in the editor", async () => {
-      await openCalendarFolder("Personal");
-      await row(page, mirror).click();
-      await expect(page.getByRole("textbox", { name: "Page content" })).toBeVisible();
-      await page.waitForTimeout(400);
-    });
-    await t.capture(6, "A mirror's block on the calendar", async () => {
-      await t.launch(CALENDAR, origin);
-      await calendar
-        .getByRole("button", { name: new RegExp(`^${mirror},`) })
-        .first()
-        .click();
-      await expect(page.getByRole("button", { name: "Open page" })).toBeVisible();
-    });
-    await t.capture(7, "A detached page in the editor", async () => {
-      await openCalendarFolder("Work");
-      await row(page, detached).click();
-      await expect(page.getByRole("textbox", { name: "Page content" })).toBeVisible();
-      await page.waitForTimeout(400);
-    });
-    await t.capture(8, "Settings, with the calendar connected", async () => {
-      await t.launch(TODAY, origin);
-      await page.keyboard.press(`${MODIFIER}+,`);
-      await page.getByRole("button", { exact: true, name: "Calendar sync" }).click();
-      await page.waitForTimeout(500);
-    });
+    await t.capture(
+      3,
+      "A detached page's menu, with every action back",
+      async () => {
+        await openCalendarFolder("Work");
+        await rightClick(row(page, detached));
+      },
+      menu
+    );
+    await t.capture(
+      4,
+      "A calendar's folder menu",
+      async () => {
+        await page.keyboard.press("Escape");
+        await rightClick(sidebar(page).getByRole("button", { exact: true, name: "Personal" }));
+      },
+      { rows: ["F71", "F72", "F74"] }
+    );
+    await t.capture(
+      5,
+      "A mirror in the editor",
+      async () => {
+        await openCalendarFolder("Personal");
+        await row(page, mirror).click();
+        await expect(page.getByRole("textbox", { name: "Page content" })).toBeVisible();
+        await page.waitForTimeout(400);
+      },
+      editor
+    );
+    await t.capture(
+      6,
+      "A mirror's block on the calendar",
+      async () => {
+        await t.launch(CALENDAR, origin);
+        await calendar
+          .getByRole("button", { name: new RegExp(`^${mirror},`) })
+          .first()
+          .click();
+        await expect(page.getByRole("button", { name: "Open page" })).toBeVisible();
+      },
+      { rows: ["F15", "F16"] }
+    );
+    await t.capture(
+      7,
+      "A detached page in the editor",
+      async () => {
+        await openCalendarFolder("Work");
+        await row(page, detached).click();
+        await expect(page.getByRole("textbox", { name: "Page content" })).toBeVisible();
+        await page.waitForTimeout(400);
+      },
+      editor
+    );
+    await t.capture(
+      8,
+      "Settings, with the calendar connected",
+      async () => {
+        await t.launch(TODAY, origin);
+        await page.keyboard.press(`${MODIFIER}+,`);
+        await page.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
+        await page.waitForTimeout(500);
+      },
+      { rows: ["F75"] }
+    );
   });
 });
 
@@ -838,14 +911,22 @@ test("11 Text size @tour", async ({ page }) => {
   await tour(page, "11 Text size", async (t) => {
     const scale = (value: number) => ({ ...TODAY, "pikos:interfaceTextScale": value });
 
+    // At 200% the window folds its list away, so the page is opened from the list's drawer.
+    async function openPage(prefs: Prefs): Promise<void> {
+      await t.launch(prefs);
+      const pageRow = row(page, "Order FlexiSpot E7 frame");
+      const isListFolded = !(await pageRow.isVisible());
+      if (isListFolded) await page.getByRole("button", { name: "Expand sidebar" }).click();
+
+      await pageRow.click();
+      await expect(page.getByRole("textbox", { name: "Page content" })).toBeVisible();
+      await page.waitForTimeout(400);
+    }
+
     await t.capture(1, "Interface text at 115%", () => t.launch(scale(1.15)));
     await t.capture(2, "Interface text at 150%", () => t.launch(scale(1.5)));
     await t.capture(3, "Interface text at 200%", () => t.launch(scale(2)));
-    await t.capture(4, "A page at 200%", async () => {
-      await row(page, "Order FlexiSpot E7 frame").click();
-      await expect(page.getByRole("textbox", { name: "Page content" })).toBeVisible();
-      await page.waitForTimeout(400);
-    });
+    await t.capture(4, "A page at 200%", () => openPage(scale(2)));
     await t.capture(5, "Settings at 200%", async () => {
       await page.keyboard.press(`${MODIFIER}+,`);
       await expect(settingsRegion(page)).toBeVisible();
@@ -863,6 +944,30 @@ test("11 Text size @tour", async ({ page }) => {
     await t.capture(8, "Calendar text at its largest, 28px", () =>
       t.launch({ ...CALENDAR, "pikos:calendarTextSize": 28 })
     );
+    await t.capture(9, "Interface text at its smallest, 85%", () => t.launch(scale(0.85)));
+    await t.capture(10, "A page at editor text 10px", () =>
+      openPage({ ...TODAY, "pikos:editorFontSize": 10 })
+    );
+    await t.capture(11, "A page at editor text 28px", () =>
+      openPage({ ...TODAY, "pikos:editorFontSize": 28 })
+    );
+
+    await page.setViewportSize(MEDIUM);
+    await t.capture(12, "Medium window at 200%", () => t.launch(scale(2)));
+    await t.capture(13, "Medium window, the calendar at 200%", () =>
+      t.launch({ ...CALENDAR, "pikos:interfaceTextScale": 2 })
+    );
+
+    await page.setViewportSize(SMALL);
+    await t.capture(14, "Small window at 200%", () => t.launch(scale(2)));
+    await t.capture(15, "Small window, the calendar at 200%", () =>
+      t.launch({ ...CALENDAR, "pikos:interfaceTextScale": 2 })
+    );
+
+    await page.setViewportSize(FULL_SCREEN);
+    await t.capture(16, "Full screen, a page open", () => openPage(TODAY));
+    await t.capture(17, "Full screen, the calendar", () => t.launch(CALENDAR));
+    await t.capture(18, "Full screen, a page at 200%", () => openPage(scale(2)));
   });
 });
 

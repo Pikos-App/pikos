@@ -2,20 +2,21 @@ import { useDndMonitor } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { Folder } from "@pikos/core";
-import { PALETTE_COLORS } from "@pikos/core";
+import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import { SidebarListItem } from "@/shared/components/SidebarListItem";
+import { SidebarCount } from "@/shared/components/SidebarCount";
+import { SidebarIconSlot, SidebarListItem } from "@/shared/components/SidebarListItem";
 import { useInlineRename } from "@/shared/hooks/useInlineRename";
+
+import { FolderColorSubmenu } from "./FolderColorSubmenu";
 
 export interface FolderItemProps {
   folder: Folder;
@@ -28,6 +29,8 @@ export interface FolderItemProps {
   onRenameCancel: () => void;
   onDelete: () => void;
   onColorChange: (color: string) => void;
+  onMoveUp?: (() => void) | undefined;
+  onMoveDown?: (() => void) | undefined;
 }
 
 export function FolderItem({
@@ -36,6 +39,8 @@ export function FolderItem({
   isRenaming,
   onColorChange,
   onDelete,
+  onMoveDown,
+  onMoveUp,
   onRenameCancel,
   onRenameCommit,
   onRenameStart,
@@ -67,7 +72,6 @@ export function FolderItem({
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <SidebarListItem
-          className="items-center gap-2"
           dragProps={{ ...attributes, ...listeners }}
           dragRef={setNodeRef}
           dragStyle={{
@@ -85,42 +89,43 @@ export function FolderItem({
           onRenameStart={onRenameStart}
           onSelect={onSelect}
           prefix={
-            <span
-              className="color-dot mt-0.75 h-2 w-2 shrink-0 rounded-sm"
-              data-testid="folder-color"
-              style={{ backgroundColor: folder.color ?? "var(--text-tertiary)" }}
-            />
+            <SidebarIconSlot>
+              <span
+                className="color-dot size-[10px] rounded-sm"
+                data-testid="folder-color"
+                style={{ backgroundColor: folder.color ?? "var(--text-tertiary)" }}
+              />
+            </SidebarIconSlot>
           }
           tabIndex={-1}
         >
           <span className="min-w-0 flex-1 truncate">{folder.name}</span>
-          {pageCount !== undefined && pageCount > 0 && (
-            <span className="type-ui-sm shrink-0 text-subtle">
-              {pageCount > 99 ? "99+" : pageCount}
-            </span>
-          )}
+          {pageCount !== undefined && pageCount > 0 && <SidebarCount value={pageCount} />}
         </SidebarListItem>
       </ContextMenuTrigger>
 
       <ContextMenuContent {...contextMenuContentProps}>
         <ContextMenuItem onSelect={() => prepareRenameFromMenu(onRenameStart)}>
+          <Pencil aria-hidden />
           Rename
         </ContextMenuItem>
-        <ContextMenuSub>
-          <ContextMenuSubTrigger>Color</ContextMenuSubTrigger>
-          <ContextMenuSubContent>
-            {PALETTE_COLORS.map(({ label, value }) => (
-              <ContextMenuItem key={value} onSelect={() => onColorChange(value)}>
-                <span
-                  className="color-dot mr-2 h-3 w-3 shrink-0 rounded-full"
-                  style={{ backgroundColor: value }}
-                />
-                {label}
-              </ContextMenuItem>
-            ))}
-          </ContextMenuSubContent>
-        </ContextMenuSub>
+        <FolderColorSubmenu current={folder.color} onColorChange={onColorChange} />
+        {(onMoveUp || onMoveDown) && <ContextMenuSeparator />}
+        {onMoveUp && (
+          <ContextMenuItem onSelect={onMoveUp}>
+            <ArrowUp aria-hidden />
+            Move up
+          </ContextMenuItem>
+        )}
+        {onMoveDown && (
+          <ContextMenuItem onSelect={onMoveDown}>
+            <ArrowDown aria-hidden />
+            Move down
+          </ContextMenuItem>
+        )}
+        {(onMoveUp || onMoveDown) && <ContextMenuSeparator />}
         <ContextMenuItem className="text-destructive focus:text-destructive" onSelect={onDelete}>
+          <Trash2 aria-hidden className="text-destructive" />
           Delete
         </ContextMenuItem>
       </ContextMenuContent>

@@ -66,8 +66,21 @@ public protocol ReplicaStore: Sendable {
     /// Saved only after the changes it records have been applied: the engine never hands back
     /// changes once its state has moved past them.
     func setEngineState(_ state: Data) async throws
+    /// A fetch finished and everything it brought is applied, whether or not the state moved.
+    func fetchFinished() async throws
+    /// Why sync waits on the person, saved with the workspace so a relaunch keeps waiting, or nil
+    /// while it runs. Forgetting sync on the device clears it.
+    func heldFor() async throws -> String?
+    func hold(_ reason: String) async throws
+    /// The iCloud user the workspace first joined as, by record name, or nil before its first join.
+    /// Forgetting sync on the device clears it.
+    func accountUser() async throws -> String?
+    func setAccountUser(_ user: String) async throws
     /// Forgets tombstones past retention and returns them, to delete from CloudKit too.
     func expire() async throws -> [RecordAddress]
+    /// Applies every held record this build can now read. Returns the held images whose download
+    /// is gone, to fetch again: only a fresh download can land them.
+    func retryHeld() async throws -> [RecordAddress]
     /// Keeps CloudKit's metadata for records it saved or sent, by record name.
     func saveSystemFields(_ fields: [(name: String, data: Data)]) async throws
     /// The zone to sync in, given every zone the account holds. When another device's zone wins,

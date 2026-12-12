@@ -1,4 +1,4 @@
-import type { PagePriority, PageRecurrenceRule, PageStatus, PageSummary } from "@pikos/core";
+import type { PageRecurrenceRule, PageStatus, PageSummary } from "@pikos/core";
 import { deleteAsksWhichDates } from "@pikos/core";
 import { useState } from "react";
 
@@ -7,6 +7,7 @@ import { useSelection } from "@/shared/context/SelectionContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useActivePage } from "@/shared/hooks/useActivePage";
+import { useNow } from "@/shared/hooks/useNow";
 import { useRecurrenceExpansion } from "@/shared/hooks/useRecurrenceExpansion";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
 import { buildCachedList } from "@/shared/viewCache/cachedList";
@@ -51,8 +52,9 @@ export function usePageList() {
   // rules outside Today keeps other views off the round-trip.
   const source = useSeriesHeads(isTodayView) ?? NO_PAGES;
   const lookup = usePageLookup();
+  const now = useNow();
   const expanded = useRecurrenceExpansion({
-    days: [new Date()],
+    days: [now],
     expandRecurrenceRange,
     listOverridesForRules,
     overridesVersion,
@@ -103,10 +105,6 @@ export function usePageList() {
     setRenamingId(null);
   }
 
-  function handleMoveToFolder(pageId: string, folderId: string | null) {
-    updatePage(pageId, { folderId });
-  }
-
   function handleToggleStatus(pageId: string, currentStatus: PageStatus) {
     const nextStatus: PageStatus = currentStatus === "done" ? "not_started" : "done";
     // The rendered row first: on Today it can be an occurrence standing in for
@@ -119,10 +117,6 @@ export function usePageList() {
     if (page) togglePageStatus(page, nextStatus);
   }
 
-  function handlePriorityChange(pageId: string, priority: PagePriority) {
-    updatePage(pageId, { priority });
-  }
-
   return {
     activePage,
     cached,
@@ -132,8 +126,6 @@ export function usePageList() {
     dismissSeriesDelete: () => setDeletingSeries(null),
     folders,
     handleDeleteRequest,
-    handleMoveToFolder,
-    handlePriorityChange,
     handleRenameCancel,
     handleRenameChange,
     handleRenameCommit,

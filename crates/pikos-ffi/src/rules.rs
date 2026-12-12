@@ -31,6 +31,20 @@ pub fn drop_schedule(
     }
 }
 
+/// The schedule a page dropped on the all-day strip of `day` (a `YYYY-MM-DD`) takes.
+#[uniffi::export]
+pub fn drop_all_day(
+    day: String,
+    previous_start: Option<String>,
+    previous_end: Option<String>,
+) -> DroppedSchedule {
+    let schedule = edits::drop_all_day(&day, previous_start.as_deref(), previous_end.as_deref());
+    DroppedSchedule {
+        start: schedule.start,
+        end: schedule.end,
+    }
+}
+
 #[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlockEdge {
     Top,
@@ -96,8 +110,10 @@ pub struct NowSuggestion {
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
 pub struct NowAnswer {
-    pub current: Option<String>,
-    pub next: Option<String>,
+    /// Where in the items passed the span in progress is.
+    pub current: Option<u32>,
+    /// Where in the items passed the next timed page to start is.
+    pub next: Option<u32>,
     pub free_until: Option<i64>,
     pub suggestion: Option<NowSuggestion>,
     pub changes: Vec<i64>,
@@ -117,8 +133,8 @@ pub fn now_plan(items: Vec<NowPage>, now: i64) -> NowAnswer {
         .collect();
     let plan = now::plan(&items, now);
     NowAnswer {
-        current: plan.current,
-        next: plan.next,
+        current: plan.current.map(|at| at as u32),
+        next: plan.next.map(|at| at as u32),
         free_until: plan.free_until,
         suggestion: plan.suggestion.map(|s| NowSuggestion {
             id: s.id,

@@ -39,6 +39,7 @@ function given(state: Partial<CalendarSyncState>) {
   sync.state = {
     accounts: [],
     busyAccountId: null,
+    failedAccountIds: new Set(),
     lastPassAt: null,
     reconnect: vi.fn(),
     reconnectGoogle: vi.fn(),
@@ -63,7 +64,7 @@ describe("CalendarNotSyncingBanner", () => {
     expect(screen.queryByRole("region", { name: "Calendar not syncing" })).toBeNull();
   });
 
-  // qa: SYNC-37:2
+  // qa: SYNC-37:5
   it("names an account that needs signing in again, and Reconnect opens its dialog", () => {
     given({ accounts: [account(true, new Date(NOW.getTime() - 3 * HOUR).toISOString())] });
     render(<CalendarNotSyncingBanner />);
@@ -76,7 +77,7 @@ describe("CalendarNotSyncingBanner", () => {
     expect(screen.getByRole("dialog", { name: "Reconnect me@work.example" })).toBeInTheDocument();
   });
 
-  // qa: SYNC-38:3
+  // qa: SYNC-38:5
   it("says a calendar can't be reached once a pass missed it for an hour, and tries again", () => {
     const resync = vi.fn();
     given({
@@ -93,7 +94,23 @@ describe("CalendarNotSyncingBanner", () => {
     expect(resync).toHaveBeenCalledWith("a");
   });
 
-  // qa: SYNC-37:3
+  // qa: SYNC-38:5
+  it("says syncing keeps failing, not that it can't be reached, when the pass reported a failure", () => {
+    given({
+      accounts: [account(false, new Date(NOW.getTime() - 2 * HOUR).toISOString())],
+      failedAccountIds: new Set(["a"]),
+      lastPassAt: NOW,
+    });
+    render(<CalendarNotSyncingBanner />);
+
+    const banner = screen.getByRole("region", { name: "Calendar not syncing" });
+    expect(banner).toHaveTextContent(
+      "Syncing me@work.example keeps failing, so its events and reminders may be out of date. Last synced about 2 hours ago."
+    );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  // qa: SYNC-37:5
   it("still shows another account that stops syncing after one was hidden", () => {
     const other: AccountWithCalendars = {
       ...account(false, NOW.toISOString()),
@@ -112,7 +129,7 @@ describe("CalendarNotSyncingBanner", () => {
     expect(banner).not.toHaveTextContent("me@work.example");
   });
 
-  // qa: SYNC-37:3
+  // qa: SYNC-37:5
   it("hides until the app opens again", () => {
     given({ accounts: [account(true, NOW.toISOString())] });
     const { unmount } = render(<CalendarNotSyncingBanner />);

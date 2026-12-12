@@ -4,11 +4,16 @@ import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+import { define } from "./vite.config";
+
 // Pin a deterministic timezone so wall-clock-sensitive logic expands identically
-// across machines and CI.
-process.env["TZ"] = "UTC";
+// across machines and CI. CI's second pass sets PIKOS_TEST_TZ to UTC+14, where a week boundary
+// or a day cutoff computed in UTC lands on the wrong day.
+process.env["TZ"] = process.env["PIKOS_TEST_TZ"] ?? "UTC";
 
 export default defineConfig({
+  // The build's own flags, so a test sees the features a build made without them has.
+  define,
   // Tests run the compiled components for the same reason production does; the
   // shape of this is explained in vite.config.ts.
   plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
@@ -22,8 +27,9 @@ export default defineConfig({
     },
   },
   test: {
-    // Local runs share the machine with the rest of `pnpm verify`; CI doesn't.
-    ...(process.env["CI"] ? {} : { maxWorkers: "50%" }),
+    // Local runs share the machine with builds and the rest of `pnpm verify`; CI doesn't. Four
+    // workers on a loaded 8-core Mac missed vitest's fixed 60s worker start, which no option raises.
+    ...(process.env["CI"] ? {} : { maxWorkers: 3 }),
     coverage: {
       exclude: [
         "src/**/*.test.{ts,tsx}",

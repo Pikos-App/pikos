@@ -1,6 +1,6 @@
 // View picker shown only at md/sm, where the folder sidebar is hidden.
 
-import { CalendarDays, CalendarRange, ChevronDown, FolderPlus, Inbox } from "lucide-react";
+import { CalendarRange, ChevronDown, FolderPlus, Inbox, Sun } from "lucide-react";
 import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -66,7 +66,7 @@ export function FolderSwitcher() {
       <PopoverTrigger asChild>
         <button
           aria-label="Switch view"
-          className="type-ui flex max-w-full min-w-0 items-center gap-1 rounded px-1 py-0.5 text-foreground transition-[background-color] duration-[var(--transition-fast)] hover:bg-surface-hover"
+          className="type-ui flex max-w-full min-w-0 items-center gap-1 rounded px-1 py-0.5 text-foreground transition-[background-color] duration-[var(--transition-fast)] hover:bg-surface-content-hover"
         >
           <span className="min-w-0 truncate">{activeLabel}</span>
           <ChevronDown className="shrink-0 text-text-tertiary" size={14} />
@@ -75,21 +75,21 @@ export function FolderSwitcher() {
       <PopoverContent align="start" className="w-56 p-1" sideOffset={6}>
         <Row
           badge={todayCount}
-          icon={<CalendarDays size={14} />}
+          icon={<Sun className="text-icon-today" size={14} />}
           isActive={activeViewId === "today"}
           label="Today"
           onSelect={() => handleSelect("today")}
         />
         <Row
           badge={upcomingCount}
-          icon={<CalendarRange size={14} />}
+          icon={<CalendarRange className="text-icon-upcoming" size={14} />}
           isActive={activeViewId === "upcoming"}
           label="Upcoming"
           onSelect={() => handleSelect("upcoming")}
         />
         <Row
           badge={inboxCount}
-          icon={<Inbox size={14} />}
+          icon={<Inbox className="text-icon-inbox" size={14} />}
           isActive={activeViewId === "inbox"}
           label="Inbox"
           onSelect={() => handleSelect("inbox")}
@@ -156,7 +156,7 @@ function Row({ badge, dot, icon, isActive, label, onSelect }: RowProps) {
         "type-ui-sm flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-[background-color,color] duration-[var(--transition-fast)]",
         isActive
           ? "bg-surface-nav-selected text-foreground"
-          : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+          : "text-muted-foreground hover:bg-surface-content-hover hover:text-foreground"
       )}
       onClick={onSelect}
     >

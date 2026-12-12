@@ -1,9 +1,10 @@
-use tauri::{Emitter, Manager, WindowEvent};
+use tauri::{Manager, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 #[cfg(feature = "bench")]
 mod bench;
 mod db;
+mod deep_link;
 #[cfg(feature = "e2e-bridge")]
 pub mod e2e_bridge;
 #[path = "error/error.rs"]
@@ -12,6 +13,10 @@ mod error;
 mod logging;
 mod menu;
 mod notifications;
+#[cfg(target_os = "macos")]
+mod side_buttons;
+#[cfg(feature = "verify-driver")]
+mod verify_driver;
 mod window_state;
 
 pub use db::commands::dispatch as dispatch_db_command;
@@ -72,6 +77,7 @@ pub fn run() {
         .manage(NotificationSettingsState::new())
         .manage(SchedulerRuntimeState::new())
         .manage(notifications::click::PendingClicks::default())
+        .manage(deep_link::PendingLinks::default())
         .manage(sync_trigger_tx)
         .plugin(logging::build_plugin())
         .plugin(tauri_plugin_notification::init())
@@ -91,9 +97,16 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             log_render_environment();
 
+            // First, so a build under the wrong identifier stops before anything opens.
+            #[cfg(feature = "verify-driver")]
+            verify_driver::start(app.handle()).inspect_err(|e| log::error!("{e}"))?;
+
             // Must run on the main thread; degrades to the plugin path on unbundled dev binaries.
             #[cfg(target_os = "macos")]
             notifications::macos::setup(app.handle());
+
+            #[cfg(target_os = "macos")]
+            side_buttons::install(app.handle());
 
             // A benchmark launch would deliver the seeded workspace's reminders to whoever is
             // running it, and the delivery work would land in the timings.
@@ -113,16 +126,23 @@ pub fn run() {
                 let _ = app.deep_link().register("pikos");
             }
 
-            let emit_handle = app.handle().clone();
+            let open_handle = app.handle().clone();
             app.deep_link().on_open_url(move |event| {
                 for url in event.urls() {
-                    if let Some(window) = emit_handle.get_webview_window("main") {
-                        let _ = window.unminimize();
-                        let _ = window.set_focus();
-                    }
-                    let _ = emit_handle.emit("pikos://open-url", url.to_string());
+                    deep_link::open_url(&open_handle, url.as_str());
                 }
             });
+
+            // Linux and Windows pass a launch link as an argument, which the plugin reads before
+            // this handler exists; macOS delivers it later, through the handler.
+            match app.deep_link().get_current() {
+                Ok(urls) => {
+                    for url in urls.unwrap_or_default() {
+                        deep_link::open_url(app.handle(), url.as_str());
+                    }
+                }
+                Err(err) => log::warn!("deep_link_launch_read_failed: {err}"),
+            }
 
             Ok(())
         })

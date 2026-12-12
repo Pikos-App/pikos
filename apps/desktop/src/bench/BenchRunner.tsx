@@ -6,6 +6,7 @@ import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 
+import { timeLongPages } from "./longPage";
 import {
   benchFinish,
   benchMemory,
@@ -297,13 +298,14 @@ export default function BenchRunner() {
             const field = () =>
               document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Page title"]');
             await whenShown(() => field() != null, "the title field");
-            const renamed = `${row.getAttribute("aria-label") ?? ""} r${i}`;
+            const renamed = `${field()!.value} r${i}`;
             const start = performance.now();
             typeInto(field()!, renamed);
-            await whenShown(
-              () => rowById(id)?.getAttribute("aria-label") === renamed,
-              `the row renamed to ${renamed}`
-            );
+            // A row's name is its title, then its date and state after commas.
+            await whenShown(() => {
+              const name = rowById(id)?.getAttribute("aria-label") ?? "";
+              return name === renamed || name.startsWith(`${renamed}, `);
+            }, `the row renamed to ${renamed}`);
             await nextPaint();
             renames.push(performance.now() - start);
             field()?.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
@@ -313,9 +315,7 @@ export default function BenchRunner() {
           const completes: number[] = [];
           for (let i = 0; i < n("completes"); i++) {
             const row = candidates()[pick(Math.min(candidates().length, 12))];
-            const box = row?.querySelector<HTMLElement>(
-              '[role="checkbox"][aria-label="Mark done"]'
-            );
+            const box = row?.querySelector<HTMLElement>('[role="checkbox"][aria-checked="false"]');
             if (!row || !box) break;
             const id = row.dataset["pageId"]!;
             const start = performance.now();
@@ -438,6 +438,14 @@ export default function BenchRunner() {
           }
           results["ipcHopMs"] = hop;
           results["ipcWindowMs"] = windowed;
+        }
+
+        // Only when named: a long page costs the same in any workspace, so it runs in launches of
+        // its own rather than in every size's.
+        if (only?.includes("longpage") && storageRef.current) {
+          results["longPage"] = await timeLongPages(storageRef.current, (id) =>
+            uiRef.current.openPage(id)
+          );
         }
 
         results["memory"] = await benchMemory();

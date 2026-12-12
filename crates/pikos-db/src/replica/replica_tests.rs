@@ -1,4 +1,10 @@
-use super::{forget, holds_only_seed, meta, record_seed, set_paused, start, Uncaptured};
+use pikos_replica::Entity;
+
+use super::manifest::entity;
+use super::{
+    account_user, forget, held_for, hold, holds_only_seed, meta, record_seed, set_account_user,
+    set_paused, start, Uncaptured,
+};
 use crate::{insert_test_folder, insert_test_page, insert_test_page_sync, test_pool, TestPage};
 
 async fn seeded_workspace() -> sqlx::SqlitePool {
@@ -135,12 +141,29 @@ async fn a_paused_device_keeps_capturing() {
 }
 
 #[tokio::test]
+async fn a_hold_outlasts_turning_sync_off_and_on_until_sync_is_forgotten() {
+    let pool = test_pool().await;
+    start(&pool).await.unwrap();
+    hold(&pool, "zoneDeleted").await.unwrap();
+
+    set_paused(&pool, true).await.unwrap();
+    start(&pool).await.unwrap();
+    set_paused(&pool, false).await.unwrap();
+    let kept = held_for(&pool).await.unwrap();
+    forget(&pool).await.unwrap();
+
+    assert_eq!(kept.as_deref(), Some("zoneDeleted"));
+    assert_eq!(held_for(&pool).await.unwrap(), None);
+}
+
+#[tokio::test]
 async fn forgetting_drops_the_clocks_and_stops_capture_but_keeps_the_clock_moving_forward() {
     let pool = test_pool().await;
     start(&pool).await.unwrap();
     insert_test_page(&pool, TestPage::new("p1", "Groceries"))
         .await
         .unwrap();
+    set_account_user(&pool, "_alex").await.unwrap();
     let before = meta(&pool).await.unwrap();
 
     forget(&pool).await.unwrap();
@@ -157,6 +180,11 @@ async fn forgetting_drops_the_clocks_and_stops_capture_but_keeps_the_clock_movin
     assert_eq!(clocks, 0);
     assert!(!after.started);
     assert_eq!(after.device_id, None);
+    assert_eq!(
+        account_user(&pool).await.unwrap(),
+        None,
+        "the next join may be any account"
+    );
     assert_eq!(after.workspace_id, before.workspace_id);
     assert_eq!(after.hlc, before.hlc);
 
@@ -263,6 +291,41 @@ async fn the_transport_state_round_trips_and_marks_the_fetch() {
 }
 
 #[tokio::test]
+async fn a_device_fetching_from_a_zone_quiet_past_the_window_does_not_read_as_away() {
+    let pool = test_pool().await;
+    start(&pool).await.unwrap();
+    insert_test_page(&pool, TestPage::new("p1", "Groceries"))
+        .await
+        .unwrap();
+    super::set_engine_state(&pool, b"engine bytes")
+        .await
+        .unwrap();
+    let state_saved_long_ago = (chrono::Utc::now()
+        - chrono::Duration::days(super::RETENTION_DAYS + 10))
+    .format("%Y-%m-%dT%H:%M:%S%.3fZ")
+    .to_string();
+    sqlx::query("UPDATE replica_meta SET last_fetch_at = ? WHERE id = 1")
+        .bind(&state_saved_long_ago)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM replica_ops")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    super::fetch_finished(&pool).await.unwrap();
+    let zone = pikos_replica::zone::zone_name(&meta(&pool).await.unwrap().workspace_id);
+    super::join(&pool, &[zone]).await.unwrap();
+
+    assert_eq!(pending(&pool).await, 0, "nothing is sent again");
+    assert_eq!(
+        super::engine_state(&pool).await.unwrap().as_deref(),
+        Some(&b"engine bytes"[..])
+    );
+}
+
+#[tokio::test]
 async fn the_device_that_started_sync_keeps_its_id() {
     let pool = test_pool().await;
     let id = start(&pool).await.unwrap().device_id.unwrap();
@@ -327,6 +390,10 @@ async fn tombstones_and_holds_past_retention_are_forgotten_and_newer_ones_kept()
         .await
         .unwrap();
     }
+    sqlx::query("UPDATE replica_clocks SET tomb_at = 1000 WHERE key = 'gone-long-ago'")
+        .execute(&pool)
+        .await
+        .unwrap();
     for (name, since) in [("remind:old", &old), ("remind:recent", &recent)] {
         sqlx::query(
             "INSERT INTO replica_pen (name, record, since, reason) VALUES (?, '{}', ?, 'deleted_parent')",
@@ -358,6 +425,65 @@ async fn tombstones_and_holds_past_retention_are_forgotten_and_newer_ones_kept()
         )],
         "the transport deletes the forgotten tombstone from its store too"
     );
+}
+
+#[tokio::test]
+async fn a_page_trashed_long_ago_and_emptied_today_keeps_its_tombstone_for_the_whole_window() {
+    let pool = test_pool().await;
+    start(&pool).await.unwrap();
+    insert_test_page(&pool, TestPage::new("p1", "Old notes"))
+        .await
+        .unwrap();
+    crate::soft_delete_page_impl(&pool, "p1").await.unwrap();
+    let trashed_long_ago = pikos_replica::Hlc::new(1_000, 0).to_string();
+    sqlx::query("UPDATE replica_clocks SET clocks = ? WHERE entity = 'page' AND key = 'p1'")
+        .bind(trashed_long_ago.repeat(entity(Entity::Page).unwrap().fields.len() + 1))
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    crate::hard_delete_page_impl(&pool, "p1").await.unwrap();
+    let forgotten = super::expire(&pool).await.unwrap();
+
+    let tomb: Option<String> =
+        sqlx::query_scalar("SELECT tomb FROM replica_clocks WHERE entity = 'page' AND key = 'p1'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        tomb.as_deref(),
+        Some(trashed_long_ago.as_str()),
+        "the purge takes the trashing's clock, so a restore made since still wins"
+    );
+    assert!(
+        forgotten.is_empty(),
+        "an offline device has the whole window to hear of the purge"
+    );
+}
+
+#[tokio::test]
+async fn a_tombstone_from_another_device_is_kept_for_the_window_from_when_it_landed() {
+    let pool = test_pool().await;
+    start(&pool).await.unwrap();
+    let written_long_ago = pikos_replica::Hlc::new(1_000, 0).to_string();
+    sqlx::query("INSERT INTO replica_applying (id) VALUES (1)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO replica_clocks (entity, key, clocks, tomb) VALUES ('page', 'p1', ?, ?)",
+    )
+    .bind(written_long_ago.repeat(entity(Entity::Page).unwrap().fields.len() + 1))
+    .bind(&written_long_ago)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM replica_applying")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    assert!(super::expire(&pool).await.unwrap().is_empty());
 }
 
 #[tokio::test]

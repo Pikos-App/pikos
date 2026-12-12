@@ -31,25 +31,51 @@
     // reads them; its JSON config and icons stay in.
     "typecheck": {
       "dependsOn": ["^transit"],
-      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!src-tauri/**/*.rs", "!src-tauri/Cargo.*", "!src-tauri/.cargo/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!src-tauri/**/*.rs",
+        "!src-tauri/Cargo.*",
+        "!src-tauri/.cargo/**"
+      ]
     },
     "lint": {
       // Type-aware rules read the imported packages' types.
       "dependsOn": ["^transit"],
-      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!src-tauri/**/*.rs", "!src-tauri/Cargo.*", "!src-tauri/.cargo/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!src-tauri/**/*.rs",
+        "!src-tauri/Cargo.*",
+        "!src-tauri/.cargo/**"
+      ]
     },
     "test": {
       // `^test` as well keeps the suites from all starting at once. Together with typecheck and
       // lint, that much at once slowed core's tests six times over and timed one out.
       "dependsOn": ["^transit", "^test"],
+      // The zone the suites run in, so a UTC+14 pass is never replayed from a UTC one.
+      "env": ["PIKOS_TEST_TZ"],
       "outputs": ["coverage/**"],
-      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!src-tauri/**/*.rs", "!src-tauri/Cargo.*", "!src-tauri/.cargo/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!src-tauri/**/*.rs",
+        "!src-tauri/Cargo.*",
+        "!src-tauri/.cargo/**"
+      ]
     },
     // CI's unit-test pass. A cache hit restores the report, so the job still uploads one.
     "test:coverage": {
       "dependsOn": ["^transit", "^test:coverage"],
       "outputs": ["coverage/**"],
-      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!src-tauri/**/*.rs", "!src-tauri/Cargo.*", "!src-tauri/.cargo/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "!src-tauri/**/*.rs",
+        "!src-tauri/Cargo.*",
+        "!src-tauri/.cargo/**"
+      ]
     }
   }
 }

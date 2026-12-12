@@ -5,6 +5,18 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
+import renderClock from "./scripts/eslint/no-render-clock.js";
+import noBareOutlineNone from "./scripts/eslint/no-bare-outline-none.js";
+import noSilentCatch from "./scripts/eslint/no-silent-catch.js";
+
+const pikos = {
+  rules: {
+    ...renderClock.rules,
+    "no-bare-outline-none": noBareOutlineNone,
+    "no-silent-catch": noSilentCatch,
+  },
+};
+
 const memoSyntax = {
   message:
     "The React Compiler handles memoization — drop the React.useMemo/React.useCallback/React.memo and write the plain value, function or component.",
@@ -14,9 +26,25 @@ const memoSyntax = {
 // A mutated Date is shared by every reference to it, so a setter on a value
 // passed in changes the caller's date too. date-fns returns a new one.
 const dateMutationSyntax = {
-  message: "Don't mutate a Date. Use date-fns (addMinutes, setHours, startOfDay…), which returns a new one.",
+  message:
+    "Don't mutate a Date. Use date-fns (addMinutes, setHours, startOfDay…), which returns a new one.",
   selector:
     "CallExpression[callee.type='MemberExpression'][callee.property.name=/^set(UTC)?(FullYear|Month|Date|Hours|Minutes|Seconds|Milliseconds|Time)$/]",
+};
+
+const utcDaySyntax = {
+  message:
+    "toISOString() is UTC, so its first ten characters name the wrong day east or west of Greenwich. Use localToday() or formatDateOnly() from utils/dates.",
+  selector:
+    "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString']",
+};
+
+// It stops as soon as the target shows, at the edge it came in from, so a calendar block can be
+// left under the all-day row and a drag from it leaves the grid.
+const scrollIfNeededSyntax = {
+  message:
+    "scrollIntoViewIfNeeded can leave the target at the scroller's edge, where a drag leaves the grid. Use centreInView from e2e/fixtures.",
+  selector: "CallExpression[callee.property.name='scrollIntoViewIfNeeded']",
 };
 
 const svgSyntax = {
@@ -51,7 +79,6 @@ export default tseslint.config(
           "./packages/core/tsconfig.json",
           "./packages/editor-schema/tsconfig.json",
           "./packages/editor-mobile/tsconfig.json",
-          "./packages/pikos-bridge/tsconfig.json",
           "./packages/ui/tsconfig.json",
         ],
         tsconfigRootDir: import.meta.dirname,
@@ -116,13 +143,32 @@ export default tseslint.config(
       "no-console": "error",
     },
   },
+  {
+    files: ["apps/desktop/src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    plugins: { pikos },
+    rules: {
+      "pikos/no-render-clock": "error",
+      "pikos/no-bare-outline-none": "error",
+    },
+  },
   // Tests, e2e specs, seeds and scripts build fixture dates by hand, so the Date
   // and icon rules cover shipped source only.
   {
     files: ["apps/*/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/test/**"],
     rules: {
-      "no-restricted-syntax": ["error", memoSyntax, dateMutationSyntax, svgSyntax],
+      "no-restricted-syntax": ["error", memoSyntax, dateMutationSyntax, utcDaySyntax, svgSyntax],
+    },
+  },
+  // With no telemetry, pikos.log and what the person is shown are the only evidence of a failure,
+  // so a catch that leaves neither is a failure nobody can report.
+  {
+    files: ["apps/desktop/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/test/**"],
+    plugins: { pikos },
+    rules: {
+      "pikos/no-silent-catch": "error",
     },
   },
   // Tests legitimately spy on console.* (e.g. suppressing React's expected
@@ -189,7 +235,8 @@ export default tseslint.config(
   {
     files: ["**/e2e/**/*.ts"],
     rules: {
+      "no-restricted-syntax": ["error", memoSyntax, scrollIfNeededSyntax],
       "react-hooks/rules-of-hooks": "off",
     },
-  },
+  }
 );

@@ -12,12 +12,15 @@ import { useNow } from "@/shared/hooks/useNow";
 
 import { useAllDayCreate } from "../hooks/useAllDayCreate";
 import { useAllDayDrag } from "../hooks/useAllDayDrag";
+import { useBlockSettle } from "../hooks/useBlockSettle";
 import { useDragGhost } from "../hooks/useDragGhost";
 import { useExternalDropPreview } from "../hooks/useExternalDropPreview";
 import { useHeightResize } from "../hooks/useHeightResize";
 import { useScrollPersist } from "../hooks/useScrollPersist";
 import { useTimedDrag } from "../hooks/useTimedDrag";
 import { useTimedResize } from "../hooks/useTimedResize";
+import { occurrenceKeys } from "../utils/blockKeys";
+import { disableSelect, enableSelect } from "../utils/dragSelect";
 import { eatNextClick } from "../utils/eatNextClick";
 import { AllDaySection } from "./AllDaySection";
 import type { DragGhost } from "./DayColumn";
@@ -38,15 +41,6 @@ interface WeekGridProps {
   onReschedule: (pageId: string, start: string, end?: string, originalDate?: string) => void;
   pages: PageSummary[];
   loading: boolean;
-}
-
-function disableSelect(cursorClass: "dragging-grab" | "dragging-resize") {
-  document.body.style.userSelect = "none";
-  document.documentElement.classList.add(cursorClass);
-}
-function enableSelect() {
-  document.body.style.userSelect = "";
-  document.documentElement.classList.remove("dragging-grab", "dragging-resize");
 }
 
 export function WeekGrid({
@@ -113,6 +107,8 @@ export function WeekGrid({
     showGhost,
   } = useDragGhost({ dayColumnsRef, days, geometry });
   const pagesByDay = timedPagesByDay(pages, days);
+  // From every page, not a day's: a done copy's series head is usually dated another day.
+  const occurrences = occurrenceKeys(pages);
 
   const { handleBlockResizeStart, resizeRenderState } = useTimedResize({
     days,
@@ -125,6 +121,8 @@ export function WeekGrid({
     scrollRef,
   });
 
+  const { clearSettling, rescheduleAndSettle, settlingPageId } = useBlockSettle(onReschedule);
+
   const { handleBlockDragStart, timedDragAllDayTarget, timedDragDayIndex, timedDraggingPageId } =
     useTimedDrag({
       dayColumnsRef,
@@ -135,7 +133,7 @@ export function WeekGrid({
       geometry,
       hideGhost,
       metrics,
-      onReschedule,
+      onReschedule: rescheduleAndSettle,
       pages,
       positionGhost,
       queueInitialGhostPosition,
@@ -246,7 +244,7 @@ export function WeekGrid({
 
         <div aria-label="Time grid" className="min-h-0 flex-1 overflow-y-auto" ref={scrollRef}>
           <div className="flex">
-            <TimeGutter />
+            <TimeGutter now={isCurrentWeek ? today : null} />
             <div className="relative flex flex-1" ref={dayColumnsRef}>
               {days.map((day, i) => {
                 // External page-list drag ghost only; internal drags use the ref-positioned overlay below.
@@ -283,13 +281,16 @@ export function WeekGrid({
                     // busy day before collapsing them into a pill.
                     key={i}
                     now={today}
+                    occurrences={occurrences}
                     onAutoOpenConsumed={onAutoOpenConsumed}
                     onBlockDragStart={handleBlockDragStart}
                     onBlockResizeStart={handleBlockResizeStart}
+                    onBlockSettled={clearSettling}
                     onCreatePage={onCreatePage}
                     onPageDoubleClick={onPageDoubleClick}
                     pages={pagesByDay[i]!}
                     resizeGhost={resizeRenderState?.dayIndex === i ? resizeRenderState : null}
+                    settlingPageId={settlingPageId}
                   />
                 );
               })}

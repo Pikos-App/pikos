@@ -1,13 +1,21 @@
-//! Today and Upcoming, graded against `pageFilters.ts` and `upcoming.ts`.
+//! Today and Upcoming, graded against the TypeScript they replace.
 //!
-//! Each case records which view every page belongs to, the last day the Upcoming window
-//! reaches, and the sections each view is built from. Sections are graded because the
-//! predicates would pass a port with the ordering wrong. An all-day item dated today sorts at
-//! the current moment, not midnight, and the sort is stable so pages sharing a moment keep
-//! the user's order.
+//! `tests/corpus/views.json` is the output of `pageFilters.ts` and `upcoming.ts` over one
+//! fixture set at each of seven reference times; regenerate with
+//! `pnpm --filter @pikos/core gen:parity`. Each case records which view every page belongs to,
+//! the last day the Upcoming window reaches, and the sections each view is built from.
 //!
-//! The generator freezes the clock because the TypeScript reads `new Date()` with no
-//! reference parameter; the Rust takes `today` and `now` as arguments.
+//! The sections are graded, not only the predicates, which are three string comparisons and
+//! would pass a port with the ordering wrong. Two ordering rules are easy to get plausibly
+//! wrong: an all-day item sorts after its day's timed items, and the sort is stable.
+//!
+//! The generator freezes the clock because the TypeScript reads `new Date()` in three places.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test code: a panic is how a test fails"
+)]
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -108,7 +116,7 @@ fn load() -> Corpus {
     serde_json::from_str(&raw).expect("views.json parses")
 }
 
-/// The reference instant for a case, which the generator froze the clock to.
+/// The reference instant for a case: what the generator froze the clock to.
 fn now_for(corpus: &Corpus, case: &ViewCase) -> NaiveDateTime {
     let iso = &corpus
         .meta
@@ -147,8 +155,8 @@ fn the_window_reaches_the_same_last_day() {
     }
 }
 
-/// Membership for the two date views. The folder and inbox arms are SQL here, so only `today`
-/// and `upcoming` are graded.
+/// Membership for the two date views. The folder and inbox arms are a SQL `WHERE` clause here,
+/// so only `today` and `upcoming` are graded.
 #[test]
 fn every_page_lands_in_the_same_date_views() {
     let corpus = load();
@@ -184,9 +192,11 @@ fn every_page_lands_in_the_same_date_views() {
 
 /// Upcoming never shows anything that has already slipped.
 ///
-/// Derived from the corpus as a property. The lower bound carries the decision. A page dated
-/// today is in both views at once: Today lists what is due, and Upcoming opens at today so a
-/// reader doesn't wonder where today went.
+/// Derived from the corpus as a property. The lower bound carries the decision, and a port is
+/// likely to get it wrong by reaching for "everything from here on".
+///
+/// It deliberately does not assert that a page dated today is in only one view: it is in both,
+/// answering two different questions.
 #[test]
 fn upcoming_reaches_forward_only() {
     let corpus = load();
@@ -258,7 +268,7 @@ fn upcoming_groups_the_same_days_holding_the_same_pages() {
             .filter(|p| belongs_to_upcoming(start_of(p), &case.today))
             .collect();
 
-        let days = group_upcoming(listed, &case.today, &now, start_of);
+        let days = group_upcoming(listed, &now, start_of);
         let actual: Vec<(String, Vec<String>)> = days
             .into_iter()
             .map(|d| (d.date, d.pages.into_iter().map(|p| p.id).collect()))
@@ -274,7 +284,8 @@ fn upcoming_groups_the_same_days_holding_the_same_pages() {
     }
 }
 
-/// The corpus must reach the three cases the ordering rules are about.
+/// A corpus without the interesting cases would pass whatever the port did, so the three the
+/// ordering rules are about are asserted to be present.
 #[test]
 fn the_corpus_reaches_the_cases_worth_grading() {
     let corpus = load();
@@ -285,7 +296,7 @@ fn the_corpus_reaches_the_cases_worth_grading() {
         .find(|c| c.r#ref == "sun_noon")
         .expect("the suite's primary reference is in the corpus");
 
-    // An all-day item dated today, sorted against timed items on both sides of now.
+    // Timed items on both sides of now, so a rule keyed to the clock is caught.
     let today_day = sun_noon
         .upcoming_days
         .days
@@ -298,7 +309,6 @@ fn the_corpus_reaches_the_cases_worth_grading() {
         today_day.pages
     );
 
-    // Two pages sharing a moment pin the sort's stability.
     let tie_day = sun_noon
         .upcoming_days
         .days
@@ -313,13 +323,13 @@ fn the_corpus_reaches_the_cases_worth_grading() {
         tie_day.pages
     );
 
-    // Both of Today's sections populated.
+    // Both Today sections populated, or only half the split is graded.
     assert!(
         !sun_noon.today_groups.overdue.is_empty() && !sun_noon.today_groups.today.is_empty(),
         "both sections should be exercised"
     );
 
-    // A finished page that would otherwise be in range, so "open only" is tested.
+    // A finished page that would otherwise be in range, so "open only" isn't vacuous.
     assert!(
         corpus.pages.iter().any(|p| p.status == "done"),
         "the fixture needs a completed page in range"

@@ -9,16 +9,16 @@ import { cn } from "@/lib/utils";
 
 const PIKOS_FIELDS: { key: PikosFieldKey; label: string }[] = [
   { key: "title", label: "Title" },
-  { key: "body", label: "Body / Content" },
+  { key: "body", label: "Body / content" },
   { key: "folder", label: "Folder" },
   { key: "status", label: "Status" },
   { key: "priority", label: "Priority" },
   { key: "tags", label: "Tags" },
-  { key: "scheduledStart", label: "Scheduled Start" },
-  { key: "scheduledEnd", label: "Scheduled End" },
-  { key: "createdAt", label: "Created Date" },
-  { key: "completedAt", label: "Completed Date" },
-  { key: "updatedAt", label: "Updated Date" },
+  { key: "scheduledStart", label: "Scheduled start" },
+  { key: "scheduledEnd", label: "Scheduled end" },
+  { key: "createdAt", label: "Created date" },
+  { key: "completedAt", label: "Completed date" },
+  { key: "updatedAt", label: "Updated date" },
   { key: "sourceId", label: "Source ID" },
   { key: "sourceParentId", label: "Parent ID" },
   { key: "reminder", label: "Reminder" },
@@ -32,7 +32,7 @@ const STATUS_OPTIONS = [
 ];
 
 const PRIORITY_OPTIONS = [
-  { label: "None", value: "0" },
+  { label: "No priority", value: "0" },
   { label: "Urgent", value: "1" },
   { label: "High", value: "2" },
   { label: "Medium", value: "3" },
@@ -130,13 +130,14 @@ export function CSVColumnMappingPage({
       <div className="flex shrink-0 items-center gap-3 border-b border-border px-8 py-4">
         <button
           aria-label="Cancel import"
+          autoFocus
           className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           onClick={onCancel}
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold">Map CSV Columns</h2>
+          <h2 className="text-lg font-semibold">Map CSV columns</h2>
           <p className="text-sm text-muted-foreground">
             {initialConfig.detectedSource
               ? `Auto-detected as ${initialConfig.detectedSource}. `
@@ -149,7 +150,7 @@ export function CSVColumnMappingPage({
 
       <div className="flex-1 overflow-y-auto px-8 py-4">
         <div className="mb-6">
-          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Sample Data</h3>
+          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Sample data</h3>
           <div className="overflow-x-auto rounded-md border border-border">
             <table className="w-full text-xs">
               <thead>
@@ -183,7 +184,7 @@ export function CSVColumnMappingPage({
         </div>
 
         <div className="mb-6">
-          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Column Mapping</h3>
+          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Column mapping</h3>
           <div className="space-y-1">
             {columnMappings.map((cm) => (
               <div

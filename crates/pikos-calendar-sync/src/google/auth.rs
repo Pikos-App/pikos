@@ -84,7 +84,7 @@ impl PendingAuth {
     /// Wait for the redirect, then exchange the code for tokens.
     pub async fn complete(self) -> Result<GoogleCredentials, GoogleError> {
         let client = config::oauth_client()?;
-        self.complete_with(client, &crate::http::client()).await
+        self.complete_with(client, &crate::http::oauth_http()).await
     }
 
     async fn complete_with<C>(
@@ -130,16 +130,17 @@ pub fn store(
     let blob = credentials
         .to_blob()
         .map_err(|e| GoogleError::Protocol(format!("serialize credentials: {e}")))?;
-    keychain
-        .store(account_id, &blob)
-        .map_err(|e| GoogleError::Network(e.user_message()))
+    keychain.store(account_id, &blob).map_err(|e| {
+        log::warn!("google_credentials_not_stored account={account_id} cause={e}");
+        GoogleError::Keychain(e.user_message())
+    })
 }
 
 /// A usable bearer token for this account, refreshing in place when the stored
 /// one is spent.
 pub async fn access_token(keychain: &Keychain, account_id: &str) -> Result<String, GoogleError> {
     let client = config::oauth_client()?;
-    access_token_with(keychain, account_id, &client, &crate::http::client()).await
+    access_token_with(keychain, account_id, &client, &crate::http::oauth_http()).await
 }
 
 async fn access_token_with<C>(
@@ -192,7 +193,7 @@ where
 /// desired end state, so a repeat disconnect succeeds.
 pub async fn revoke(keychain: &Keychain, account_id: &str) -> Result<(), GoogleError> {
     let client = config::oauth_client()?;
-    revoke_with(keychain, account_id, &client, &crate::http::client()).await
+    revoke_with(keychain, account_id, &client, &crate::http::oauth_http()).await
 }
 
 async fn revoke_with<C>(
@@ -225,8 +226,17 @@ fn load(keychain: &Keychain, account_id: &str) -> Result<GoogleCredentials, Goog
             GoogleError::Network(e.to_string())
         }
     })?;
-    GoogleCredentials::from_blob(&blob)
-        .map_err(|e| GoogleError::Protocol(format!("unreadable stored credentials: {e}")))
+    GoogleCredentials::from_blob(&blob).map_err(|e| {
+        // serde's message can quote the blob, a token included, so only its category and
+        // position are logged.
+        log::warn!(
+            "google_credentials_unreadable account={account_id} serde={:?} at {}:{}",
+            e.classify(),
+            e.line(),
+            e.column()
+        );
+        GoogleError::CredentialsUnreadable
+    })
 }
 
 fn token_error<RE>(e: RequestTokenError<RE, BasicErrorResponse>) -> GoogleError
@@ -252,7 +262,7 @@ where
     T: ErrorResponse + 'static,
 {
     match e {
-        RequestTokenError::Request(e) => GoogleError::Network(e.to_string()),
+        RequestTokenError::Request(e) => GoogleError::Network(crate::http::failure(&e)),
         RequestTokenError::ServerResponse(resp) => {
             GoogleError::Protocol(format!("Google rejected the request: {resp}"))
         }

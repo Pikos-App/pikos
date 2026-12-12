@@ -7,7 +7,7 @@ import { test as appTest, expect, mod, quickAdd } from "./fixtures";
 async function openPageInEditor(app: Page, title: string) {
   await app.locator("[data-page-list-item]").filter({ hasText: title }).click();
   // The leftmost chip, the status toggle, is the most reliable signal that the header rendered.
-  await expect(app.getByRole("button", { name: "Mark done" })).toBeVisible();
+  await expect(app.getByRole("button", { exact: true, name: "Complete" })).toBeVisible();
 }
 
 appTest("priority edit via byline reflects in the chip aria-label", async ({ app }) => {
@@ -38,7 +38,7 @@ appTest("tags add and remove via byline updates the chip", async ({ app }) => {
   // TagsPopover.onEnter creates and selects the tag (lowercased) and the popover stays open for multi-select,
   // so close it with Escape: clicking the chip again would close it, not re-open it.
   await emptyChip.click();
-  const search = app.getByPlaceholder("Search or create…");
+  const search = app.getByPlaceholder("Add a tag");
   await search.fill("research");
   await app.keyboard.press("Enter");
   await app.keyboard.press("Escape");
@@ -46,7 +46,7 @@ appTest("tags add and remove via byline updates the chip", async ({ app }) => {
   await expect(app.getByRole("button", { name: "Tags: research" })).toBeVisible();
 
   await app.getByRole("button", { name: "Tags: research" }).click();
-  await expect(app.getByPlaceholder("Search or create…")).toBeVisible();
+  await expect(app.getByPlaceholder("Add a tag")).toBeVisible();
   await app.getByRole("button", { name: "#research" }).click();
   await app.keyboard.press("Escape");
 
@@ -90,7 +90,7 @@ appTest("clearing schedule via byline removes the page from Today", async ({ app
 
   // Today doesn't auto-open the editor on page-item click, so click the list item to activate it.
   await item.click();
-  await expect(app.getByRole("button", { name: "Mark done" })).toBeVisible();
+  await expect(app.getByRole("button", { exact: true, name: "Complete" })).toBeVisible();
 
   await app.getByRole("button", { name: /^Scheduled:/ }).click();
   const picker = app.getByRole("dialog", { name: "Schedule picker" });

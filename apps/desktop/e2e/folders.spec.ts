@@ -113,7 +113,9 @@ appTest(
     await badge("Inbox", 1);
     await badge("Errands", 1);
 
-    await row("Call the bank").getByRole("checkbox", { name: "Mark done" }).click();
+    await row("Call the bank")
+      .getByRole("checkbox", { name: /^Complete / })
+      .click();
     await badge("Inbox", 0);
     await badge("Today", 0);
 

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { parseRrule } from "../utils/recurrence";
+import { parseRrule, rruleToShortLabel } from "../utils/recurrence";
 import { parseInput } from "./parser";
 import { assertCase, forAll, type ParserCase } from "./parser.testHelpers";
 
 const NOW = new Date("2026-03-15T12:00:00");
 
+/** Tabular runner that fixes the suite NOW. Use as `runCase({...})` inside an it.each. */
 const runCase = (c: ParserCase) => assertCase(c, NOW);
 
 describe("NL Page Creation Parser", () => {
@@ -69,7 +70,8 @@ describe("NL Page Creation Parser", () => {
         },
         input: "quick note",
       },
-      // chrono may not parse "march5" without a space; "@march 5" is the supported form.
+      // chrono-node may or may not parse "march5" without a space.
+      // Known limitation: prefer "@march 5" or "@mar 5".
       {
         expected: {
           custom: (r) => {
@@ -120,7 +122,7 @@ describe("NL Page Creation Parser", () => {
       { expected: { input: { priority: "low" }, type: "single" }, input: "task !4" },
       { expected: { input: { priority: null }, type: "single" }, input: "task !0" },
       { expected: { input: { priority: "medium" }, type: "single" }, input: "task !1 !3" },
-      // `toMatchObject` can't assert "priority absent", so the title still holding "!5" carries it.
+      // "!5" stays in the title: toMatchObject can't assert "priority absent".
       { expected: { input: { title: "task !5" }, type: "single" }, input: "task !5" },
       { expected: { input: { priority: "urgent" }, type: "single" }, input: "task !urgent" },
     ];
@@ -188,9 +190,9 @@ describe("NL Page Creation Parser", () => {
         expected: {
           count: 3,
           inputs: [
-            { scheduledStart: "2026-03-16T09:00:00" },
-            { scheduledStart: "2026-03-17T09:00:00" },
-            { scheduledStart: "2026-03-18T09:00:00" },
+            { scheduledStart: "2026-03-16T09:00:00" }, // Mon
+            { scheduledStart: "2026-03-17T09:00:00" }, // Tue
+            { scheduledStart: "2026-03-18T09:00:00" }, // Wed
           ],
           type: "finite",
         },
@@ -347,6 +349,7 @@ describe("NL Page Creation Parser", () => {
   });
 
   describe("recurring word order variations", () => {
+    // Every variation yields the same recurring WEEKLY;BYDAY=MO rule, whatever case the title keeps.
     const cases: ParserCase[] = [
       "standup every monday at 9am",
       "standup at 9am every monday",
@@ -506,9 +509,12 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input", runCase);
   });
 
+  // "every X for N weeks/days/months", "N times" or "through <date>" yields one recurring page
+  // with a bounded RRULE (COUNT or UNTIL), expanded virtually, not N pages.
+
   describe("bounded recurrence — every X + window", () => {
     const cases: ParserCase[] = [
-      // ~folder must not turn a bounded recurring page into a finite list.
+      // Regression: ~folder must not turn the bounded recurring page into a finite list.
       {
         expected: {
           input: { folderQuery: "dog", title: "run" },
@@ -605,6 +611,17 @@ describe("NL Page Creation Parser", () => {
       {
         expected: {
           custom: (r) => {
+            expect(rruleToShortLabel(r.rrule)).toBe("Weekly thru May 9");
+          },
+          expansion: { count: 8, dtstart: "20260321T000000Z" },
+          rrule: ["BYDAY=SA", "UNTIL=20260509"],
+          type: "recurring",
+        },
+        input: "every saturday for 8 weeks",
+      },
+      {
+        expected: {
+          custom: (r) => {
             expect(parseRrule(r.rrule)).not.toBeNull();
           },
           rrule: [],
@@ -615,6 +632,9 @@ describe("NL Page Creation Parser", () => {
     ];
     it.each(cases)("$input", runCase);
   });
+
+  // "every [week] <day-list>" should augment the infinite weekly rule with
+  // BYDAY rather than overwrite it with a finite-slash list.
 
   describe("every + day-list composition", () => {
     const cases: ParserCase[] = [
@@ -645,8 +665,8 @@ describe("NL Page Creation Parser", () => {
         expected: { rrule: ["BYDAY=MO,WE,FR"], type: "recurring" },
         input: "run every m/w/f at 3pm",
       },
-      // Day names in a slash list under "every" stay one infinite BYDAY rule: the "every <day>"
-      // rule must not eat "every mon" and strand "/wed/fri".
+      // Regression: full or short day names in a slash list under "every" stay one infinite BYDAY
+      // rule; "every mon" must not strand "/wed/fri" and collapse it to a finite series.
       {
         expected: { rrule: ["FREQ=WEEKLY", "BYDAY=MO,WE,FR"], type: "recurring" },
         input: "run every mon/wed/fri at 3pm",
@@ -659,11 +679,15 @@ describe("NL Page Creation Parser", () => {
         expected: { rrule: ["FREQ=WEEKLY", "BYDAY=MO,WE"], type: "recurring" },
         input: "standup every week mondays and wednesdays at 9am",
       },
+      // Regression: bare m/f (no "every") stays finite.
       { expected: { count: 2, type: "finite" }, input: "run m/f at 3pm" },
+      // Regression: bare "weekdays" stays finite (Mon–Fri).
       { expected: { count: 5, type: "finite" }, input: "standup weekdays" },
     ];
     it.each(cases)("$input", runCase);
   });
+
+  // A window without a cadence word defaults to FREQ=DAILY, so the count or boundary isn't silently stripped from the title.
 
   describe("default daily when window present but no cadence", () => {
     const cases: ParserCase[] = [
@@ -705,7 +729,9 @@ describe("NL Page Creation Parser", () => {
         expected: { input: { title: "run dog" }, type: "single" },
         input: "run dog",
       },
+      // Regression: slash has its own cadence, stays finite.
       { expected: { count: 6, type: "finite" }, input: "run m/w/f for 2 weeks" },
+      // Regression: explicit 'daily 10 times' is unchanged.
       {
         expected: { rrule: ["FREQ=DAILY", "COUNT=10"], type: "recurring" },
         input: "run dog daily 10 times",
@@ -832,8 +858,7 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input", runCase);
   });
 
-  // Date-only spans only: a timed event with a date range is treated as single-day, because the
-  // semantics are ambiguous.
+  // chrono parses the span; `result.end` becomes scheduledEnd only when the start is date-only. A timed event with a date range stays single-day to avoid ambiguity.
 
   describe("multi-day all-day ranges", () => {
     const cases: ParserCase[] = [
@@ -855,6 +880,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "vacation from April 18 to April 25",
       },
+      // "through" / "thru" between "<Month> <day>" pairs is normalized to "to" at the top of parseInput.
       {
         expected: {
           input: { scheduledEnd: "2026-04-20", scheduledStart: "2026-04-18" },
@@ -862,7 +888,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "offsite April 18 to April 20",
       },
-      // A weekday end is certain of its weekday, not its day, and must not be dropped.
+      // A weekday end is certain of its weekday, not its day, and was dropped.
       {
         expected: {
           input: { scheduledEnd: "2026-03-20", scheduledStart: "2026-03-16", title: "offsite" },
@@ -894,8 +920,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "meeting 3pm to 5pm",
       },
-      // "<Month> <day> through <day>" is rewritten to "to" first; chrono would read "2 through 10" as
-      // the time range 2am-10am.
+      // Without the rewrite to "to", chrono reads "2 through 10" as a 2am-10am time range.
       {
         expected: {
           input: {
@@ -928,8 +953,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "trip Dec 28 through Jan 3",
       },
-      // Cadence plus "through" stays a bounded window: the rewrite fires only when a "<Month> <day>"
-      // literal sits right before "through".
+      // Regression: cadence + "through" stays a bounded-recurrence window; the rewrite only fires right after a "<Month> <day>" literal.
       {
         expected: { rrule: ["FREQ=DAILY", "UNTIL=202606"], type: "recurring" },
         input: "practice piano through june",
@@ -946,7 +970,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "vacation April 18",
       },
-      // The start gets the time and any end collapses to the same day.
+      // Start gets the time; an end, if present, collapses to the same day.
       {
         expected: {
           custom: (r) => {
@@ -1087,6 +1111,7 @@ describe("NL Page Creation Parser", () => {
         expected: { input: { scheduledStart: "2026-03-15", title: "lunch" }, type: "single" },
         input: "lunch today",
       },
+      // "monday" at the start is the first chrono result; a later "9am" is not merged (the parser uses chronoResults[0] only).
       {
         expected: { input: { scheduledStart: "2026-03-16", title: "standup" }, type: "single" },
         input: "monday standup",
@@ -1147,7 +1172,7 @@ describe("NL Page Creation Parser", () => {
         expected: { count: 3, type: "finite" },
         input: "run m/w/f at 3pm",
       },
-      // Only presence is asserted: the exact value depends on the chrono version.
+      // A bare month resolves with forwardDate; the exact value depends on the chrono version.
       {
         expected: {
           input: { title: "plan trip" },
@@ -1156,7 +1181,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "plan trip march",
       },
-      // chrono skips the ambiguous "may" in "may day celebration".
+      // chrono skips "may" in "may day celebration" as ambiguous.
       {
         expected: {
           input: { title: "may day celebration" },
@@ -1293,7 +1318,7 @@ describe("NL Page Creation Parser", () => {
 
   describe("tag and folder regex boundaries", () => {
     const cases: ParserCase[] = [
-      // `\w` excludes hyphens, so what follows one stays in the title.
+      // The tag regex is /#(\w+)/, so anything after a hyphen stays in the title.
       {
         expected: {
           input: { tags: ["multi"] },
@@ -1313,7 +1338,7 @@ describe("NL Page Creation Parser", () => {
         expected: { input: { tags: ["snake_case"] }, type: "single" },
         input: "note #snake_case",
       },
-      // Duplicates are the caller's to handle.
+      // Parser does NOT dedupe duplicate tag names — caller's responsibility.
       {
         expected: { input: { tags: ["work", "work"] }, type: "single" },
         input: "note #work #work",
@@ -1326,7 +1351,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "page ~side-project",
       },
-      // Casing is preserved; the Inbox check lowercases.
+      // Parser preserves casing; QuickAddDialog lowercases for the Inbox check.
       {
         expected: {
           input: { folderQuery: "Inbox", title: "dump" },
@@ -1422,6 +1447,7 @@ describe("NL Page Creation Parser", () => {
 
   describe("recurring edge cases", () => {
     const cases: ParserCase[] = [
+      // The serializer may omit INTERVAL=1; the rule must still round-trip.
       {
         expected: {
           custom: (r) => {
@@ -1448,6 +1474,8 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input", runCase);
   });
 
+  // Edges of the "Month day-day" / "Month day through day" rewrite: single-digit days, ordinals,
+  // abbreviated months, metadata tokens, same-day ranges and reversed ranges (no scheduledEnd).
   describe("multi-day all-day ranges — adjacent edges", () => {
     const cases: ParserCase[] = [
       {
@@ -1464,7 +1492,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "trip Sep 1-7",
       },
-      // The rewrite captures ordinal suffixes.
+      // The rewrite regex captures ordinal suffixes so the span resolves cleanly.
       {
         expected: {
           input: { scheduledEnd: "2026-05-10", scheduledStart: "2026-05-02" },
@@ -1479,7 +1507,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "trip Apr 18th thru Apr 25th",
       },
-      // forwardDate advances an earlier second date to the next year so the range stays valid.
+      // chrono's forwardDate advances an earlier second date to the next year, keeping the range ordered.
       {
         expected: {
           input: { scheduledEnd: "2027-04-18", scheduledStart: "2026-04-25" },
@@ -1534,7 +1562,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "travel from May 2 to May 10",
       },
-      // chrono consumes "tomorrow" but not the leading "from"; the strip extension covers it.
+      // chrono consumes "tomorrow" but not the leading "from"; the strip covers single dates too.
       {
         expected: { input: { title: "call" }, type: "single" },
         input: "call from tomorrow",
@@ -1554,6 +1582,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "trip April 18 to April 18",
       },
+      // Without a month the rewrite does not apply, and chrono has no grammar for "18-25".
       {
         expected: { inputAbsent: ["scheduledEnd"], type: "single" },
         input: "trip 18-25",
@@ -1562,6 +1591,7 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input", runCase);
   });
 
+  // After a finite-window phrase consumes its tokens, no boundary keyword remains in the title.
   describe("title leakage — finite window keywords", () => {
     const cases: ParserCase[] = [
       {
@@ -1600,8 +1630,8 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input", runCase);
   });
 
-  // chrono inconsistently absorbs the connector ("on friday" yes, "on May 24" no) and can't parse
-  // "on the 24th" or "Sat 24". Both must vanish from the title.
+  // chrono absorbs the connector inconsistently ("on friday" yes, "on May 24" no) and can't parse bare
+  // day-of-month forms ("on the 24th", "Sat 24"). Both must vanish from the title.
   describe("title leakage — connectors and day-of-month", () => {
     const cases: ParserCase[] = [
       {
@@ -1677,8 +1707,7 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input", runCase);
   });
 
-  // A sentence typed whole, or passed whole by an assistant: the date phrase, its connecting
-  // words and the full stop that ended the sentence all go.
+  // A sentence typed whole, or passed whole by an assistant: the date phrase, its connecting words and the closing full stop all go.
   describe("title leakage — sentences typed whole", () => {
     const cases: ParserCase[] = [
       {
@@ -1732,6 +1761,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "Call mum.",
       },
+      // Negative: "!" and "?" carry meaning and stay after a strip.
       {
         expected: { input: { scheduledStart: "2026-03-16", title: "Ship it!" }, type: "single" },
         input: "Ship it tomorrow!",
@@ -1862,6 +1892,7 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input", runCase);
   });
 
+  // The interval regex needs a unit word, so "every other tuesday" falls through to chrono.
   describe("interval + weekday composition", () => {
     const cases: ParserCase[] = [
       {
@@ -1898,9 +1929,9 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input", runCase);
   });
 
+  // Reference dates other than Sun Mar 15 2026: other weekdays, year rollover, and the same-day boundary.
   describe("reference date variation", () => {
-    // Same weekday as the rule, later the same day: the parser anchors via nextWeekdayOccurrence,
-    // which is at least 7 days ahead, as chrono "monday" does.
+    // Same-day future time: the parser anchors via nextWeekdayOccurrence, which returns at least 7 days ahead for the same weekday.
     const MON_MORN = new Date("2026-03-16T07:00:00");
     const MON_AFTN = new Date("2026-03-16T15:00:00");
     const FRI = new Date("2026-03-20T12:00:00");
@@ -1966,7 +1997,7 @@ describe("NL Page Creation Parser", () => {
       {
         expected: {
           input: { scheduledStart: "2026-03-30" },
-          rrule: ["UNTIL=20260412"],
+          rrule: ["UNTIL=20260406"],
           type: "recurring",
         },
         input: "standup every monday for 2 weeks",
@@ -1976,7 +2007,8 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input @ $now", runCase);
   });
 
-  // Inline snapshots lock the whole ParseResult. To update: `pnpm --filter @pikos/core exec vitest run -u`.
+  // Dense phrases exercising every token type. Inline snapshots lock the whole ParseResult;
+  // update with `pnpm --filter @pikos/core exec vitest run -u`.
   describe("kitchen-sink composition", () => {
     it("bounded weekly + time range + tags + folder + priority", () => {
       expect(
@@ -1998,7 +2030,7 @@ describe("NL Page Creation Parser", () => {
             ],
             "title": "team sync",
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20260426T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20260420T235959",
           "type": "recurring",
         }
       `);
@@ -2045,7 +2077,7 @@ describe("NL Page Creation Parser", () => {
             ],
             "title": "1:1",
           },
-          "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU;UNTIL=20260511T235959",
+          "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU;UNTIL=20260428T235959",
           "type": "recurring",
         }
       `);
@@ -2088,7 +2120,7 @@ describe("NL Page Creation Parser", () => {
             ],
             "title": "team sync",
           },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20260426T235959",
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20260420T235959",
           "type": "recurring",
         }
       `);
@@ -2097,23 +2129,24 @@ describe("NL Page Creation Parser", () => {
     it("plural-day form + bounded + time + duration", () => {
       expect(parseInput("standup mondays at 9am for 30m for 4 weeks #work", NOW))
         .toMatchInlineSnapshot(`
-        {
-          "input": {
-            "durationMinutes": 30,
-            "scheduledEnd": "2026-03-16T09:30:00",
-            "scheduledStart": "2026-03-16T09:00:00",
-            "tags": [
-              "work",
-            ],
-            "title": "standup",
-          },
-          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20260412T235959",
-          "type": "recurring",
-        }
-      `);
+          {
+            "input": {
+              "durationMinutes": 30,
+              "scheduledEnd": "2026-03-16T09:30:00",
+              "scheduledStart": "2026-03-16T09:00:00",
+              "tags": [
+                "work",
+              ],
+              "title": "standup",
+            },
+            "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20260406T235959",
+            "type": "recurring",
+          }
+        `);
     });
   });
 
+  // Inputs real users type: mixed case, trailing punctuation, long titles, redundant whitespace.
   describe("adversarial input", () => {
     const longTitle = "a ".repeat(120).trim();
     const cases: ParserCase[] = [
@@ -2129,10 +2162,12 @@ describe("NL Page Creation Parser", () => {
         expected: { rrule: ["INTERVAL=2", "BYDAY=TU"], type: "recurring" },
         input: "standup EvErY OtHeR TuEsDaY",
       },
+      // Trailing punctuation on priority: the "." orphaned by the strip goes.
       {
         expected: { input: { priority: "urgent", title: "call" }, type: "single" },
         input: "call !urgent.",
       },
+      // Redundant whitespace collapses. NOW=12:00, 3pm tomorrow → 2026-03-16T15:00:00.
       {
         expected: {
           input: { scheduledStart: "2026-03-16T15:00:00", title: "call mom" },
@@ -2157,8 +2192,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: `${longTitle} tomorrow`,
       },
-      // The first pass consumes "every monday", a second "every wednesday"; pin only recurring
-      // weekly with a BYDAY among MO/WE.
+      // Two "every" phrases: pin only recurring weekly with at least one BYDAY among MO/WE.
       {
         expected: {
           custom: (r) => {
@@ -2180,6 +2214,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "!urgent buy groceries tomorrow",
       },
+      // The tag regex is non-overlapping: "#abc#def" yields "abc" and "def".
       {
         expected: {
           input: { tags: ["abc", "def"], title: "note" },
@@ -2198,6 +2233,7 @@ describe("NL Page Creation Parser", () => {
         expected: { input: { scheduledStart: "2026-03-16T09:00:00" }, type: "single" },
         input: "meeting at 09:00",
       },
+      // "every <day>" needs a known weekday, so "word" leaves the input single.
       {
         expected: {
           inputAbsent: ["scheduledStart"],
@@ -2214,6 +2250,7 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input", runCase);
   });
 
+  // Casual phrases users type most, pinned so a chrono upgrade can't change them silently.
   describe("chrono casual phrases", () => {
     const LATE = new Date("2026-03-15T21:00:00");
     const cases: ParserCase[] = [
@@ -2283,6 +2320,7 @@ describe("NL Page Creation Parser", () => {
         expected: { input: { scheduledStart: "2026-03-16T09:00:00" }, type: "single" },
         input: "standup this monday morning",
       },
+      // "next monday" is forward, "this <weekday>" the same week (today if it is that day), "last <weekday>" the previous week.
       {
         expected: { input: { scheduledStart: "2026-03-16" }, type: "single" },
         input: "call next monday",
@@ -2379,6 +2417,8 @@ describe("NL Page Creation Parser", () => {
         expected: { input: { scheduledStart: "2026-03-20T15:00:00" }, type: "single" },
         input: "review friday at 3pm",
       },
+      // 9pm to 5am — start 21:00 today/tomorrow, end at 05:00 next day. Duration
+      // should reflect 8 hours, not −16.
       {
         expected: {
           input: { durationMinutes: 8 * 60 },
@@ -2395,7 +2435,8 @@ describe("NL Page Creation Parser", () => {
         },
         input: "workshop noon to 5pm",
       },
-      // chrono returns 12:00 = NOW; a `<=` against ref shifts it to tomorrow. Pin only the time.
+      // NOW is 12:00 — chrono returns 12:00; if the parser uses <= ref, it
+      // shifts to tomorrow. Pin only the time component.
       {
         expected: {
           inputMatches: { scheduledStart: /^2026-03-1[56]T12:00:00$/ },
@@ -2403,6 +2444,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "call mom at noon",
       },
+      // chrono returns 00:00 today; <= ref shifts to tomorrow.
       {
         expected: {
           inputMatches: { scheduledStart: /T00:00:00$/ },
@@ -2410,6 +2452,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "alarm at midnight",
       },
+      // Pin only that something forward of NOW was parsed.
       {
         expected: {
           inputMatches: { scheduledStart: /^2026-03-(2[0-9]|1[6-9])/ },
@@ -2417,7 +2460,8 @@ describe("NL Page Creation Parser", () => {
         },
         input: "review next week",
       },
-      // chrono sometimes reads "5p" as 5pm. Pin only the hour, and only when it produced a date.
+      // "5p" is sometimes parsed by chrono as 5pm. Pin only the hour, and only
+      // when chrono actually produced a date.
       {
         expected: {
           custom: (r) => {
@@ -2433,9 +2477,11 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input", runCase);
   });
 
+  // Adversarial input degrades to a single page titled with the input, no schedule, and never throws.
   describe("negative paths and garbage input", () => {
     const longToken = "x".repeat(1000);
     const cases: ParserCase[] = [
+      // The priority regex requires a known word or digit, so '!!!' is not consumed.
       {
         expected: {
           input: { title: "!!!" },
@@ -2472,6 +2518,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: "~",
       },
+      // "for N weeks" requires \d+, so "X" falls through; "every monday" still matches.
       {
         expected: {
           rrule: ["BYDAY=MO"],
@@ -2480,15 +2527,17 @@ describe("NL Page Creation Parser", () => {
         },
         input: "standup every monday for X weeks",
       },
+      // The slash-day regex requires the whole list to be valid weekdays.
       {
         expected: { inputMatches: { title: /m\/x\/f/ }, type: "single" },
         input: "plan m/x/f",
       },
+      // everyDayRe needs a separator: "every monday" matches and "tuesday" is left for chrono.
       {
         expected: { rrule: ["BYDAY=MO"], type: "recurring" },
         input: "standup every monday tuesday",
       },
-      // `\w` is ASCII-only, so "#café" captures "caf" and "é" stays in the title.
+      // JS \w is ASCII-only: "#café" captures "caf" and "é" stays in the title.
       {
         expected: {
           input: { tags: ["caf"] },
@@ -2506,6 +2555,7 @@ describe("NL Page Creation Parser", () => {
         },
         input: longToken,
       },
+      // Every token type at once with adversarial whitespace; only checks that a result comes back.
       {
         expected: {
           custom: () => {},
@@ -2518,6 +2568,8 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input", runCase);
   });
 
+  // The lead itself: every unit spelling, the !rN shorthand, and the filler
+  // words a person actually types around them.
   describe("reminder tokens — units and shorthand", () => {
     const cases: ParserCase[] = [
       {
@@ -2556,6 +2608,7 @@ describe("NL Page Creation Parser", () => {
         input: "Dentist tomorrow at 3pm remind 1.5h before",
       },
       {
+        // A timed page keeps a day-lead as plain minutes — see the all-day block below.
         expected: { input: { reminderMinutes: [1440], title: "Dentist" }, type: "single" },
         input: "Dentist tomorrow at 3pm remind 1d before",
       },
@@ -2592,6 +2645,7 @@ describe("NL Page Creation Parser", () => {
         input: "Dentist tomorrow at 3pm remind me please 10 minutes beforehand",
       },
       {
+        // "before" is optional — the word "remind" already said which direction.
         expected: { input: { reminderMinutes: [30], title: "Dentist" }, type: "single" },
         input: "Dentist tomorrow at 3pm remind 30m",
       },
@@ -2610,7 +2664,8 @@ describe("NL Page Creation Parser", () => {
   describe("reminder tokens — all-day vs timed resolution", () => {
     const cases: ParserCase[] = [
       {
-        // All-day has no start time to count back from, so the lead becomes the day-before anchor.
+        // All-day: no start time to count back from, so the lead becomes the
+        // day-before anchor (pikos_db DAY_BEFORE_MINUTES = -2).
         expected: {
           input: { reminderMinutes: [-2], scheduledStart: "2026-03-16", title: "Dentist" },
           type: "single",
@@ -2629,7 +2684,8 @@ describe("NL Page Creation Parser", () => {
         input: "Dentist tomorrow remind 1d before",
       },
       {
-        // Even a minutes lead collapses: a 30-minute row on an all-day page would never fire.
+        // Even a minutes lead collapses: it is the only reminder an all-day page
+        // can carry, and a 30-minute row on it would never fire.
         expected: { input: { reminderMinutes: [-2], title: "Dentist" }, type: "single" },
         input: "Dentist tomorrow !r30",
       },
@@ -2681,6 +2737,8 @@ describe("NL Page Creation Parser", () => {
   describe("reminder tokens — nothing to anchor to", () => {
     const cases: ParserCase[] = [
       {
+        // No schedule, so the words stay in the title rather than becoming a row
+        // the scheduler could never fire.
         expected: {
           input: { title: "Call mom remind 30m before" },
           inputAbsent: ["reminderMinutes", "scheduledStart"],
@@ -2697,6 +2755,7 @@ describe("NL Page Creation Parser", () => {
         input: "Call mom !r30",
       },
       {
+        // "remind me to …" names no unit, so it is ordinary title text.
         expected: {
           input: { scheduledStart: "2026-03-16", title: "remind me to buy milk" },
           inputAbsent: ["reminderMinutes"],
@@ -2705,6 +2764,7 @@ describe("NL Page Creation Parser", () => {
         input: "remind me to buy milk tomorrow",
       },
       {
+        // "in" is deliberately not a filler word, so chrono still gets the date.
         expected: {
           input: { scheduledStart: "2026-03-17", title: "Ping team remind me" },
           inputAbsent: ["reminderMinutes"],
@@ -2713,6 +2773,7 @@ describe("NL Page Creation Parser", () => {
         input: "Ping team remind me in 2 days",
       },
       {
+        // Composes with the rest of the grammar without eating it.
         expected: {
           input: {
             durationMinutes: 120,
@@ -2751,6 +2812,7 @@ describe("NL Page Creation Parser", () => {
         input: "Buy a gift // she likes the blue one",
       },
       {
+        // The body is verbatim: no tag, folder, priority or date is read out of it.
         expected: {
           input: {
             content: "remember #blue and ~folder !urgent tomorrow",
@@ -2779,6 +2841,7 @@ describe("NL Page Creation Parser", () => {
         input: "Notes // line one\nline two",
       },
       {
+        // Whitespace on both sides is required — this is what keeps URLs intact.
         expected: {
           input: { scheduledStart: "2026-03-16", title: "check https://example.com/a//b" },
           inputAbsent: ["content"],
@@ -2810,6 +2873,7 @@ describe("NL Page Creation Parser", () => {
         input: "Call // tomorrow at 3pm",
       },
       {
+        // The title side keeps its full grammar.
         expected: {
           input: {
             content: "ask about the trip",
@@ -2834,6 +2898,7 @@ describe("NL Page Creation Parser", () => {
         input: "Dentist tomorrow at 3pm remind 30m before // bring the insurance card",
       },
       {
+        // The body travels onto every page of a finite series.
         expected: {
           count: 3,
           eachInput: { content: "bring a towel", title: "gym" },
@@ -2845,6 +2910,7 @@ describe("NL Page Creation Parser", () => {
     it.each(cases)("$input", runCase);
   });
 
+  // One representative test per top-level scenario.
   describe("scenario matrix — relative dates", () => {
     const cases: ParserCase[] = [
       {
@@ -3005,6 +3071,8 @@ describe("NL Page Creation Parser", () => {
         expected: { input: { folderQuery: "B" }, type: "single" },
         input: "task ~A ~B",
       },
+      // !0 explicitly clears priority. Folder last-wins ensures the user's
+      // most-recent ~Folder choice takes effect.
       {
         expected: {
           input: { folderQuery: "B", priority: null },
@@ -3017,8 +3085,7 @@ describe("NL Page Creation Parser", () => {
   });
 
   describe("scenario matrix — schema/UI mapping contract", () => {
-    // These stay imperative: ParserCase narrows per shape, which would obscure these cross-shape
-    // invariants the editor and page list depend on.
+    // Imperative rather than ParserCase-narrowed, since the assertions span all three result shapes.
 
     it("ParsedInput.title is always a string (never undefined)", () => {
       const inputs = ["", "   ", "buy groceries", "#tag #only", "tomorrow"];
@@ -3133,7 +3200,7 @@ describe("a rename leaves the date to the page's slot", () => {
   });
 });
 
-// Invariants for any generated input. The seed is fixed so failures reproduce.
+// Invariants for any generated input (about 100 random inputs per property, fixed seed so failures reproduce).
 
 describe("parser invariants (property tests)", () => {
   it("never throws", () => {

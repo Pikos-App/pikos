@@ -1,8 +1,10 @@
 //! End-to-end tests: drive the built `pikos` binary against a temp workspace.
-//!
-//! The `add` / recurring-`done` paths need the @pikos/bridge bundle and Node; they run
-//! when packages/pikos-bridge/dist/bridge.mjs exists and are skipped with a note
-//! otherwise. Everything else runs unconditionally.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test code: a panic is how a test fails"
+)]
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -27,6 +29,7 @@ fn unique_db() -> PathBuf {
 
 fn base_page(title: &str) -> NewPage {
     NewPage {
+        id: None,
         folder_id: None,
         title: title.into(),
         subtitle: None,
@@ -96,7 +99,7 @@ where
     )
     .await
     .unwrap();
-    sqlx::query_scalar::<_, T>(sql)
+    sqlx::query_scalar::<_, T>(sqlx::AssertSqlSafe(sql))
         .fetch_one(&pool)
         .await
         .unwrap()
@@ -121,43 +124,6 @@ fn cli(db: &str, args: &[&str]) -> Output {
         .arg(db)
         .output()
         .unwrap()
-}
-
-fn bridge_js() -> Option<String> {
-    let p = PathBuf::from(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/pikos-bridge/dist/bridge.mjs"
-    ));
-    p.exists().then(|| p.to_string_lossy().into_owned())
-}
-
-fn cli_bridge(db: &str, args: &[&str]) -> Option<Output> {
-    let js = bridge_js()?;
-    Some(
-        Command::new(BIN)
-            .args(args)
-            .arg("--db")
-            .arg(db)
-            .env("PIKOS_BRIDGE_JS", js)
-            .output()
-            .unwrap(),
-    )
-}
-
-/// PATH is cleared so the inner `node` spawn fails ENOENT, as for a user without Node.
-/// The binary itself is invoked by absolute path, so only its subprocess is affected.
-fn cli_bridge_without_node(db: &str, args: &[&str]) -> Option<Output> {
-    let js = bridge_js()?;
-    Some(
-        Command::new(BIN)
-            .args(args)
-            .arg("--db")
-            .arg(db)
-            .env("PIKOS_BRIDGE_JS", js)
-            .env("PATH", "")
-            .output()
-            .unwrap(),
-    )
 }
 
 fn json(out: &Output) -> Value {
@@ -296,9 +262,9 @@ async fn stress_seed_writes_bodies_the_editor_can_open() {
     );
     let not_documents: i64 = scalar(
         dbs,
-        "SELECT COUNT(*) FROM pages \
-         WHERE NOT json_valid(content) OR json_extract(content, '$.type') <> 'doc' \
-         OR content_text LIKE '{%'",
+        "SELECT (SELECT COUNT(*) FROM page_chunks \
+                 WHERE NOT json_valid(body) OR json_type(body) <> 'array') \
+              + (SELECT COUNT(*) FROM pages WHERE content_text LIKE '{%')",
     )
     .await;
     assert_eq!(not_documents, 0);
@@ -777,10 +743,7 @@ async fn schedule_flags_refuse_on_a_recurring_page() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
     seed(dbs, vec![]).await;
-    let Some(add) = cli_bridge(dbs, &["add", "Standup every weekday at 9am", "--json"]) else {
-        eprintln!("skipped: @pikos/bridge not built");
-        return;
-    };
+    let add = cli(dbs, &["add", "Standup every weekday at 9am", "--json"]);
     assert!(add.status.success());
     let id = json(&add)["created"][0]["id"].as_str().unwrap().to_string();
     let head = scheduled_start(dbs, &id).await;
@@ -995,32 +958,63 @@ fn missing_workspace_exits_5() {
     assert_eq!(code(&out), 5);
 }
 
+/// PATH is cleared, as for a user without Node: the binary is invoked by absolute path,
+/// so only a subprocess it spawned would notice.
 #[tokio::test]
-async fn add_without_node_exits_7_with_actionable_error() {
+async fn add_needs_no_node() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
     seed(dbs, vec![]).await;
-    let Some(out) = cli_bridge_without_node(dbs, &["add", "anything", "--json"]) else {
-        eprintln!("skipped: @pikos/bridge not built");
-        return;
-    };
-    assert_eq!(code(&out), 7);
-    // Errors are JSON-on-stderr (stdout reserved for successful payloads).
-    let body: Value = serde_json::from_slice(&out.stderr).expect("stderr JSON");
-    assert_eq!(body["error"]["kind"], "MissingNode");
-    let msg = body["error"]["message"].as_str().unwrap_or("");
+    let out = Command::new(BIN)
+        .args(["add", "Water the plants tomorrow", "--json", "--db", dbs])
+        .env("PATH", "")
+        .output()
+        .unwrap();
     assert!(
-        msg.contains("Node.js"),
-        "message should name Node.js: {msg}"
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
     );
+    assert_eq!(json(&out)["created"][0]["title"], "Water the plants");
+}
+
+/// The CLI reads a line as the phone does. Four hours from 11pm on the night US clocks
+/// spring forward ends at 03:00 on the wall clock in the phone's parser; the desktop's
+/// TypeScript parser, which the CLI used to run under Node, adds elapsed time in the
+/// local zone and lands on 04:00. The zone is pinned so the night is a DST change.
+#[tokio::test]
+async fn add_dry_run_reads_a_line_as_the_phone_does() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    seed(dbs, vec![]).await;
+    let out = Command::new(BIN)
+        .args([
+            "add",
+            "--dry-run",
+            "party mar 13 2027 11pm for 4 hours",
+            "--db",
+            dbs,
+        ])
+        .env("TZ", "America/Los_Angeles")
+        .output()
+        .unwrap();
     assert!(
-        msg.contains("nodejs.org") || msg.contains("brew install node"),
-        "message should hint at install path: {msg}",
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
     );
-    // The user is told DB-only commands still work, which is why this isn't a generic Internal failure.
-    assert!(
-        msg.contains("DB-only") || msg.contains("list") || msg.contains("today"),
-        "message should mention DB-only commands as a fallback: {msg}",
+    assert_eq!(
+        json(&out),
+        serde_json::json!({
+            "type": "single",
+            "input": {
+                "title": "party",
+                "tags": [],
+                "durationMinutes": 240,
+                "scheduledStart": "2027-03-13T23:00:00",
+                "scheduledEnd": "2027-03-14T03:00:00",
+            },
+        })
     );
 }
 
@@ -1035,14 +1029,11 @@ async fn schema_newer_than_cli_exits_6() {
 }
 
 #[tokio::test]
-async fn add_single_parses_via_bridge() {
+async fn add_single_parses_the_line() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
     seed(dbs, vec![]).await; // migrate empty so the file exists
-    let Some(out) = cli_bridge(dbs, &["add", "Buy milk tomorrow #errands !high", "--json"]) else {
-        eprintln!("skipped: @pikos/bridge not built (pnpm --filter @pikos/bridge build)");
-        return;
-    };
+    let out = cli(dbs, &["add", "Buy milk tomorrow #errands !high", "--json"]);
     assert!(
         out.status.success(),
         "stderr: {}",
@@ -1061,17 +1052,14 @@ async fn add_creates_the_page_with_its_note_and_reminder() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
     seed(dbs, vec![]).await;
-    let Some(out) = cli_bridge(
+    let out = cli(
         dbs,
         &[
             "add",
             "Dentist tomorrow 3pm remind 30m before // ask about the crown",
             "--json",
         ],
-    ) else {
-        eprintln!("skipped: @pikos/bridge not built (pnpm --filter @pikos/bridge build)");
-        return;
-    };
+    );
     assert!(
         out.status.success(),
         "stderr: {}",
@@ -1105,10 +1093,7 @@ async fn done_recurring_advances_and_clones() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
     seed(dbs, vec![]).await;
-    let Some(add) = cli_bridge(dbs, &["add", "Standup every weekday at 9am", "--json"]) else {
-        eprintln!("skipped: @pikos/bridge not built");
-        return;
-    };
+    let add = cli(dbs, &["add", "Standup every weekday at 9am", "--json"]);
     assert!(add.status.success());
     let id = json(&add)["created"][0]["id"].as_str().unwrap().to_string();
     let before = json(&cli(dbs, &["read", &id, "--json"]))["scheduledStart"]
@@ -1116,7 +1101,7 @@ async fn done_recurring_advances_and_clones() {
         .unwrap()
         .to_string();
 
-    let done = cli_bridge(dbs, &["done", &id, "--json"]).unwrap();
+    let done = cli(dbs, &["done", &id, "--json"]);
     assert!(
         done.status.success(),
         "stderr: {}",
@@ -1145,17 +1130,14 @@ async fn add_recurring_snaps_an_off_pattern_anchor_onto_the_rule() {
     let dbs = db.to_str().unwrap();
     seed(dbs, vec![]).await;
 
-    let Some(add) = cli_bridge(
+    let add = cli(
         dbs,
         &[
             "add",
             "Gym on wednesday every monday from 9am to 11am",
             "--json",
         ],
-    ) else {
-        eprintln!("skipped: @pikos/bridge not built");
-        return;
-    };
+    );
     assert!(
         add.status.success(),
         "stderr: {}",
@@ -1212,10 +1194,7 @@ async fn add_files_into_a_prefix_matched_folder() {
     seed(dbs, vec![]).await;
     let projects = make_folder(dbs, "Projects").await;
 
-    let Some(add) = cli_bridge(dbs, &["add", "Ship the thing ~proj", "--json"]) else {
-        eprintln!("skipped: @pikos/bridge not built");
-        return;
-    };
+    let add = cli(dbs, &["add", "Ship the thing ~proj", "--json"]);
     assert!(
         add.status.success(),
         "stderr: {}",
@@ -1233,19 +1212,14 @@ async fn add_prefers_a_real_inbox_folder_over_the_inbox_view() {
     seed(dbs, vec![]).await;
     let inbox = make_folder(dbs, "Inbox Zero").await;
 
-    let Some(add) = cli_bridge(dbs, &["add", "Sort mail ~inbox", "--json"]) else {
-        eprintln!("skipped: @pikos/bridge not built");
-        return;
-    };
+    let add = cli(dbs, &["add", "Sort mail ~inbox", "--json"]);
     assert!(add.status.success());
     assert_eq!(json(&add)["created"][0]["folderId"], inbox.as_str());
 
     let db2 = unique_db();
     let dbs2 = db2.to_str().unwrap();
     seed(dbs2, vec![]).await;
-    let Some(bare) = cli_bridge(dbs2, &["add", "Sort mail ~inbox", "--json"]) else {
-        return;
-    };
+    let bare = cli(dbs2, &["add", "Sort mail ~inbox", "--json"]);
     assert!(bare.status.success());
     assert!(json(&bare)["created"][0]["folderId"].is_null());
 }
@@ -2140,7 +2114,7 @@ async fn add_dry_run_prints_the_parse_and_writes_nothing() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
     seed(dbs, vec![]).await;
-    let Some(out) = cli_bridge(
+    let out = cli(
         dbs,
         &[
             "add",
@@ -2148,10 +2122,7 @@ async fn add_dry_run_prints_the_parse_and_writes_nothing() {
             "--dry-run",
             "--json",
         ],
-    ) else {
-        eprintln!("skipped: @pikos/bridge not built");
-        return;
-    };
+    );
     assert!(
         out.status.success(),
         "stderr: {}",
@@ -2177,13 +2148,10 @@ async fn add_writes_the_parsed_reminder_lead() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
     seed(dbs, vec![]).await;
-    let Some(add) = cli_bridge(
+    let add = cli(
         dbs,
         &["add", "Dentist tomorrow at 3pm remind 30m before", "--json"],
-    ) else {
-        eprintln!("skipped: @pikos/bridge not built");
-        return;
-    };
+    );
     assert!(
         add.status.success(),
         "stderr: {}",
@@ -2206,13 +2174,10 @@ async fn add_writes_the_day_before_anchor_for_an_all_day_page() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
     seed(dbs, vec![]).await;
-    let Some(add) = cli_bridge(
+    let add = cli(
         dbs,
         &["add", "Dentist tomorrow remind day before", "--json"],
-    ) else {
-        eprintln!("skipped: @pikos/bridge not built");
-        return;
-    };
+    );
     assert!(add.status.success());
     let id = json(&add)["created"][0]["id"].as_str().unwrap().to_string();
 
@@ -2225,17 +2190,14 @@ async fn add_writes_the_text_after_the_separator_as_the_body() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
     seed(dbs, vec![]).await;
-    let Some(add) = cli_bridge(
+    let add = cli(
         dbs,
         &[
             "add",
             "Buy a gift // she likes the #blue one\nask her sister",
             "--json",
         ],
-    ) else {
-        eprintln!("skipped: @pikos/bridge not built");
-        return;
-    };
+    );
     assert!(
         add.status.success(),
         "stderr: {}",
@@ -2266,7 +2228,7 @@ async fn add_dry_run_previews_the_reminder_and_the_body() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
     seed(dbs, vec![]).await;
-    let Some(out) = cli_bridge(
+    let out = cli(
         dbs,
         &[
             "add",
@@ -2274,10 +2236,7 @@ async fn add_dry_run_previews_the_reminder_and_the_body() {
             "--dry-run",
             "--json",
         ],
-    ) else {
-        eprintln!("skipped: @pikos/bridge not built");
-        return;
-    };
+    );
     assert!(out.status.success());
     let v = json(&out);
     assert_eq!(v["input"]["title"], "Dentist");
@@ -2362,10 +2321,11 @@ async fn writing_a_page_its_own_body_back_leaves_it_unedited() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let content: String = scalar(dbs, "SELECT content FROM pages").await;
+    let read = json(&cli(dbs, &["read", &ids[0], "--json"]));
+    let content: Value = serde_json::from_str(read["content"].as_str().unwrap()).unwrap();
     let version: i64 = scalar(dbs, "SELECT content_schema_version FROM pages").await;
     let user_modified: i64 = scalar(dbs, "SELECT user_modified FROM page_sync").await;
-    assert_eq!(content, before);
+    assert_eq!(content, serde_json::from_str::<Value>(&before).unwrap());
     assert_eq!(version, 1);
     assert_eq!(user_modified, 0);
 }
@@ -2393,7 +2353,9 @@ async fn update_content_refuses_markdown_the_editor_cannot_hold_and_writes_nothi
     );
     assert_eq!(code(&out), 2);
     let read = json(&cli(dbs, &["read", &ids[0], "--json"]));
-    assert_eq!(read["content"], before.as_str());
+    let read_doc: Value = serde_json::from_str(read["content"].as_str().unwrap()).unwrap();
+    let before_doc: Value = serde_json::from_str(&before).unwrap();
+    assert_eq!(read_doc, before_doc);
     assert_eq!(read["title"], "Trip");
 }
 
@@ -2432,4 +2394,135 @@ async fn sync_diff_passes_for_one_copy_and_exits_10_listing_what_two_workspaces_
         .filter(|d| d["kind"] == "only_in")
         .count();
     assert!(only_one_side >= 2, "{report}");
+}
+
+fn export_out(db: &str, name: &str) -> PathBuf {
+    PathBuf::from(db).with_file_name(name)
+}
+
+fn export(db: &str, format: &str, out: &std::path::Path) -> Output {
+    cli(
+        db,
+        &["export", format, "--out", out.to_str().unwrap(), "--json"],
+    )
+}
+
+#[tokio::test]
+async fn export_markdown_writes_each_page_with_its_images() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let image = "assets/0b0e6d0c-3f8e-4a59-9a43-1d6c2b7e8f10.png";
+    let assets_dir = db.with_file_name("assets");
+    std::fs::create_dir_all(&assets_dir).unwrap();
+    std::fs::write(db.with_file_name(image), b"png bytes").unwrap();
+    let body = serde_json::json!({
+        "type": "doc",
+        "content": [{ "type": "image", "attrs": { "src": image } }],
+    });
+    seed(
+        dbs,
+        vec![NewPage {
+            content: body.to_string(),
+            ..base_page("Trip notes")
+        }],
+    )
+    .await;
+
+    let out = export_out(dbs, "markdown");
+    let run = export(dbs, "markdown", &out);
+
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(json(&run)["path"], out.to_str().unwrap());
+    let page = std::fs::read_to_string(out.join("Trip notes.md")).unwrap();
+    assert!(page.contains("title: \"Trip notes\""), "{page}");
+    assert!(page.contains(&format!("]({image})")), "{page}");
+    assert_eq!(std::fs::read(out.join(image)).unwrap(), b"png bytes");
+}
+
+#[tokio::test]
+async fn export_csv_writes_a_row_per_page() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    seed(dbs, vec![base_page("Buy milk"), base_page("Call Sam")]).await;
+
+    let out = export_out(dbs, "pages.csv");
+    let run = export(dbs, "csv", &out);
+
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let csv = std::fs::read_to_string(&out).unwrap();
+    assert_eq!(csv.lines().count(), 3, "{csv}");
+    assert!(
+        csv.contains("Buy milk") && csv.contains("Call Sam"),
+        "{csv}"
+    );
+}
+
+#[tokio::test]
+async fn export_ics_writes_a_scheduled_page_as_an_event() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    seed(
+        dbs,
+        vec![NewPage {
+            scheduled_start: Some("2026-11-02T09:00:00".into()),
+            scheduled_end: Some("2026-11-02T10:00:00".into()),
+            ..base_page("Dentist")
+        }],
+    )
+    .await;
+
+    let out = export_out(dbs, "pages.ics");
+    let run = export(dbs, "ics", &out);
+
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let ics = std::fs::read_to_string(&out).unwrap();
+    assert_eq!(ics.matches("BEGIN:VEVENT").count(), 1, "{ics}");
+    assert!(ics.contains("SUMMARY:Dentist"), "{ics}");
+}
+
+#[tokio::test]
+async fn export_sqlite_writes_a_backup_that_opens_with_the_pages() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    seed(dbs, vec![base_page("Kept safe")]).await;
+
+    let out = export_out(dbs, "backup.sqlite");
+    let run = export(dbs, "sqlite", &out);
+
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let title: String = scalar(out.to_str().unwrap(), "SELECT title FROM pages").await;
+    assert_eq!(title, "Kept safe");
+}
+
+#[tokio::test]
+async fn export_refuses_to_overwrite_an_existing_file() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    seed(dbs, vec![base_page("New")]).await;
+    let out = export_out(dbs, "pages.csv");
+    std::fs::write(&out, "last night's export").unwrap();
+
+    let run = export(dbs, "csv", &out);
+
+    assert!(!run.status.success());
+    assert_eq!(
+        std::fs::read_to_string(&out).unwrap(),
+        "last night's export"
+    );
 }

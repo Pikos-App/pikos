@@ -3,9 +3,7 @@ import PikosSupport
 import SwiftUI
 
 /// The week pane.
-///
-/// Owns one question, which days are on screen, and asks the workspace for everything to draw
-/// on them. A swipe pages; the header keeps the desktop's chevrons and Today for tapping.
+/// Owns one question, which days are on screen, and asks the workspace for what to draw.
 struct CalendarScreen: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(Route.self) private var route
@@ -13,25 +11,27 @@ struct CalendarScreen: View {
     @Environment(\.shellLayout) private var layout
 
     @State private var entries: [CalendarEntry] = []
-    /// False until the first range has arrived, so only the first wait shows a spinner and
-    /// paging keeps the grid up.
+    /// False until the first range has arrived. Only that first wait shows a spinner; later ones
+    /// keep the grid up while the next range loads, so paging does not flash blank.
     @State private var hasLoaded = false
     @State private var now = WallClockDay.instant(from: Date())
     @State private var moving: Moving?
     @State private var scopeQuestion: ScopeQuestion?
     @State private var actions = PageActionState()
-    /// The month and the span choice, dropped over the calendar from the title.
     @State private var isJumping = false
-    /// Which way the last step went, so the grid slides in from that side.
     @State private var steppedForward = true
-    /// What the week strip's dots are drawn from, fetched only in day view, where the strip is.
+    /// True while Day was reached by tapping a day in Month, so the header offers the way back.
+    @State private var cameFromMonth = false
+    /// What the week strip's dots are drawn from: the week around the day on screen, fetched only
+    /// in day view.
     @State private var weekEntries: [CalendarEntry] = []
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
-    /// Moves the current-time line without a timer: re-reading the clock on foreground return
-    /// fixes the line that matters, where a ticking timer would burn battery all day.
+    /// Moves the current-time line without a timer: a calendar left open is mostly in the
+    /// background, so the clock is re-read on return to the foreground, where a ticking timer
+    /// would spend battery all day to fix a line nobody sees.
     @Environment(\.scenePhase) private var scenePhase
 
     private var anchor: Date {
@@ -50,14 +50,15 @@ struct CalendarScreen: View {
         }
         return span
     }
-    /// Every date computation goes through it: `Calendar.current` ignores the week-start setting.
+    /// The reader's calendar with their week-start preference applied. All date arithmetic here
+    /// goes through it: `Calendar.current` ignores the setting, so the grid and the setting
+    /// disagreed on the first weekday.
     private var calendar: Calendar { settings.calendar }
 
     private var days: [Date] { effectiveSpan.days(anchoredOn: anchor, calendar: calendar) }
     private var dayStrings: [String] { days.map(WallClockDay.string(from:)) }
 
-    /// The week the strip shows, in day view: the reader's week around the
-    /// anchor. Empty in any other span, where the day header does the job.
+    /// The week the strip shows, in day view. Empty in other spans, where the header does the job.
     private var stripDayStrings: [String] {
         guard effectiveSpan == .day else { return [] }
         return CalendarSpan.week.days(anchoredOn: anchor, calendar: calendar).map(
@@ -81,11 +82,13 @@ struct CalendarScreen: View {
         // broke a letter to a line and the week strip's dates became ellipses.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .pkQuick, value: dayStrings.first)
-        // VoiceOver doesn't pass the swipe through, so the same two moves go on the rotor.
+        // The swipe below is a gesture VoiceOver does not pass through; these put the same two
+        // moves on the rotor.
         .accessibilityAction(named: "Next \(effectiveSpan.label.lowercased())") { step(by: 1) }
         .accessibilityAction(named: "Previous \(effectiveSpan.label.lowercased())") { step(by: -1) }
-        // A horizontal swipe pages; a vertical one still scrolls the hours, because the grid's
-        // scroll view fails a mostly sideways pan and this one ignores a mostly vertical one.
+        // A horizontal swipe pages the range; a vertical one still scrolls the hours, because
+        // the grid's scroll view fails a mostly sideways pan and this one ignores a mostly
+        // vertical one.
         .simultaneousGesture(
             DragGesture(minimumDistance: 24)
                 .onEnded { value in
@@ -101,8 +104,10 @@ struct CalendarScreen: View {
             scopeQuestion?.title ?? "", isPresented: hasScopeQuestion,
             titleVisibility: .visible, presenting: scopeQuestion
         ) { question in
-            Button(question.justThisOne) { Task { await resolve(question, scope: .one) } }
-            Button(question.everything) { Task { await resolve(question, scope: .all) } }
+            Button("Just this one") { Task { await resolve(question, scope: .one) } }
+            Button("This and everything before today") {
+                Task { await resolve(question, scope: .all) }
+            }
             Button("Cancel", role: .cancel) { scopeQuestion = nil }
         } message: { question in
             Text(question.message)
@@ -115,13 +120,15 @@ struct CalendarScreen: View {
             anchor = focus
             route.weekFocus = nil
         }
-        // Keyed on the range and the version: the range cancels the query for the week being
-        // left, and the version refreshes after an editor change, since this isn't `store.pages`.
+        // Keyed on the range and the workspace version: the range cancels the query for the week
+        // being left rather than racing it, and the version refreshes a page completed in the
+        // editor, since the calendar's data is not `store.pages`.
         .task(id: reloadKey) {
             now = WallClockDay.instant(from: Date())
             entries = await store.calendarRange(
                 from: dayStrings.first ?? "", to: dayStrings.last ?? "")
             hasLoaded = true
+            // The strip's week loads after the day: the day is what the reader waits for.
             if let first = stripDayStrings.first, let last = stripDayStrings.last {
                 weekEntries = await store.calendarRange(from: first, to: last)
             } else {
@@ -130,6 +137,9 @@ struct CalendarScreen: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { now = WallClockDay.instant(from: Date()) }
+        }
+        .onChange(of: route.pane) { _, pane in
+            if pane == .week { now = WallClockDay.instant(from: Date()) }
         }
         #if DEBUG
             .onAppear {
@@ -140,7 +150,8 @@ struct CalendarScreen: View {
         #endif
     }
 
-    /// Over the calendar rather than above it, so opening it does not shove the days down.
+    /// Over the calendar rather than above it, the way the view switcher drops over the list, so
+    /// opening it does not shove the days down.
     private var jumpLayer: some View {
         GeometryReader { geometry in
             ZStack(alignment: .top) {
@@ -190,6 +201,7 @@ struct CalendarScreen: View {
                 MonthGrid(
                     days: dayStrings,
                     month: String(WallClockDay.string(from: anchor).prefix(7)),
+                    selected: route.calendarDay,
                     today: WallClockDay.string(from: Date()),
                     entries: entries,
                     folderColors: folderColors,
@@ -199,6 +211,7 @@ struct CalendarScreen: View {
                     steppedForward = chosen > anchor
                     anchor = chosen
                     span = .day
+                    cameFromMonth = true
                 }
                 .id(dayStrings.first ?? "")
                 .transition(
@@ -220,17 +233,11 @@ struct CalendarScreen: View {
                     onMove: { entry in moving = Moving(entry: entry) },
                     onCreate: { day, minute, minutes in create(on: day, at: minute, minutes: minutes) },
                     onDrop: { page, day, minute in drop(page, on: day, at: minute) },
-                    onReschedule: { page, start, end in
-                        Task {
-                            await store.schedule(
-                                pageId: page.id, title: page.title, start: start, end: end,
-                                previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
-                        }
-                    }
+                    onDropAllDay: { page, day in dropAllDay(page, on: day) }
                 )
                 .contentMargins(.bottom, ShellBar.clearance, for: .scrollContent)
-                // A new identity per range lets the grid slide rather than redraw; a dissolve under
-                // Reduce Motion.
+                // A new identity per range lets the grid slide rather than redraw in place. A
+                // dissolve under Reduce Motion.
                 .id(dayStrings.first ?? "")
                 .transition(
                     reduceMotion ? .opacity : .push(from: steppedForward ? .trailing : .leading))
@@ -251,7 +258,6 @@ struct CalendarScreen: View {
         route.calendarTopHour = nil
     }
 
-    /// The folder colours on each day of the strip's week, counted the way the month counts them.
     private var weekBars: [String: [Color]] {
         MonthLayout.byDay(weekEntries, days: stripDayStrings, start: \.scheduledStart, end: \.scheduledEnd)
             .mapValues { entries in
@@ -259,14 +265,21 @@ struct CalendarScreen: View {
             }
     }
 
-    /// A page carried onto an hour of the grid keeps its length, as a drop on the day under the list does.
     private func drop(_ page: PageFacts, on day: String, at minute: Int) {
         let dropped = CalendarGeometry.dropSchedule(
             day: day, minute: minute, previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
         Task {
-            await store.schedule(
-                pageId: page.id, title: page.title, start: dropped.start, end: dropped.end,
-                previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
+            await store.move(page, to: dropped.start, end: dropped.end)
+        }
+    }
+
+    private func dropAllDay(_ page: PageFacts, on day: String) {
+        let dropped = CalendarGeometry.dropAllDay(
+            day: day, previousStart: page.scheduledStart, previousEnd: page.scheduledEnd)
+        Task {
+            await store.move(
+                page, to: dropped.start, end: dropped.end,
+                saying: DayLabel.relative(day, today: DayLabel.today()))
         }
     }
 
@@ -277,21 +290,21 @@ struct CalendarScreen: View {
         route.presentQuickAdd(at: date, minutes: minutes, from: store)
     }
 
-    /// Opens through the list's stack. A virtual occurrence opens its head page: editing one
-    /// occurrence alone would have to materialise a row first.
+    /// A virtual occurrence opens its head page: editing one occurrence on its own would have to
+    /// materialise a row first, which is a feature and not a side effect of tapping.
     private func openPage(_ pageId: String) {
         route.open(page: pageId)
     }
 
-    /// Keyed once here: the grid draws a hundred blocks a week and should not search a list for each.
     private var folderColors: [String: Color] {
         CalendarPalette.folderColors(store.folders)
     }
 
     // MARK: - Acting on one occurrence
 
-    /// A wrapper because `sheet(item:)` needs `Identifiable`. `key` is distinct per drawn
-    /// occurrence, which `page_id` is not.
+    /// The occurrence whose move sheet is open. A wrapper because `sheet(item:)` needs
+    /// `Identifiable` and the generated records are not; `key` is distinct per drawn occurrence,
+    /// which `page_id` is not.
     private struct Moving: Identifiable {
         let entry: CalendarEntry
         var id: String { entry.key }
@@ -299,6 +312,7 @@ struct CalendarScreen: View {
 
     // MARK: - The scope question
 
+    /// What is being done to an occurrence, when there is a backlog behind it.
     private enum Verb {
         case complete
         case skip
@@ -309,8 +323,8 @@ struct CalendarScreen: View {
         case all
     }
 
-    /// A gesture on a series that has fallen behind, held rather than acted on: ticking last
-    /// Monday with three earlier Mondays open is ambiguous. The desktop asks too.
+    /// A gesture that landed on a series which has fallen behind. Held rather than acted on,
+    /// because ticking last Monday's standup with three earlier Mondays open is ambiguous.
     private struct ScopeQuestion: Identifiable {
         let id = UUID()
         let entry: CalendarEntry
@@ -318,29 +332,26 @@ struct CalendarScreen: View {
         /// Open days before today, oldest first, not counting this one.
         let backlog: [String]
 
-        var total: Int { backlog.count + 1 }
-
         var title: String {
-            verb == .complete ? "Mark complete" : "Skip occurrence"
+            let name = "“\(entry.title.isEmpty ? "Untitled" : entry.title)”"
+            let day = DayLabel.short(gesturedDay)
+            return verb == .complete ? "Mark \(name) done for \(day)?" : "Delete \(name) on \(day)?"
         }
 
-        /// The earlier days, three at most: eleven dates in a sheet's message go unread.
+        /// Every day the second choice acts on, so its count can be checked. Three named at most,
+        /// as on the Mac: eleven dates in a sheet's message go unread.
         var message: String {
-            let shown = backlog.prefix(3).map { DayLabel.short($0) }.joined(separator: ", ")
-            let rest = backlog.count - min(backlog.count, 3)
-            let days = backlog.count == 1 ? "day is" : "days are"
-            let list = rest > 0 ? "\(shown), and \(rest) more" : shown
-            return "\(backlog.count) earlier \(days) still open: \(list)."
+            let all = ([gesturedDay] + backlog).sorted()
+            let list =
+                all.count <= 3
+                ? all.map { DayLabel.short($0) }.joined(separator: ", ")
+                : all.prefix(2).map { DayLabel.short($0) }.joined(separator: ", ")
+                    + ", and \(all.count - 2) more"
+            return "\(all.count) days before today are still open: \(list)."
         }
 
-        // The counts stand in for the desktop's helper line, which a bare action-sheet label has
-        // no room for.
-        var justThisOne: String {
-            verb == .complete ? "Complete just this one" : "Skip just this one"
-        }
-
-        var everything: String {
-            verb == .complete ? "Complete all \(total) days" : "Skip all \(total) days"
+        private var gesturedDay: String {
+            entry.originalDate ?? String(entry.scheduledStart.prefix(10))
         }
     }
 
@@ -348,8 +359,8 @@ struct CalendarScreen: View {
         Binding(get: { scopeQuestion != nil }, set: { if !$0 { scopeQuestion = nil } })
     }
 
-    /// Asks only when there is a backlog. The prompt disambiguates rather than confirms, so a
-    /// plain tick must not need a second tap.
+    /// Ask first, but only when there is a backlog behind the occurrence. The prompt
+    /// disambiguates rather than confirms, so a tick that is not behind commits straight away.
     private func act(_ verb: Verb, on entry: CalendarEntry) async {
         let backlog = await store.backlog(behind: entry)
         if backlog.isEmpty {
@@ -378,6 +389,21 @@ struct CalendarScreen: View {
 
     private var header: some View {
         PaneHeader {
+            if cameFromMonth, effectiveSpan == .day {
+                Button(action: backToMonth) {
+                    HStack(spacing: 2) {
+                        Image(systemName: "chevron.backward")
+                            .font(.system(size: 17, weight: .semibold))
+                        Text("Month")
+                            .font(.pkUI)
+                    }
+                    .foregroundStyle(.textAction)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back to Month")
+            }
             Button {
                 isJumping.toggle()
             } label: {
@@ -436,7 +462,6 @@ struct CalendarScreen: View {
         return "\(year) · \(effectiveSpan.label)"
     }
 
-    /// Dropped from the title: how much to show, and a month to jump to any day in one tap.
     private var jumpPanel: some View {
         VStack(spacing: 8) {
             Picker("Show", selection: spanBinding) {
@@ -463,18 +488,25 @@ struct CalendarScreen: View {
         .padding(.bottom, 4)
     }
 
-    /// True when today is on screen. Disabled rather than hidden so the toolbar doesn't reflow.
+    /// True when today is already on screen. Disabled rather than hidden so the toolbar does not
+    /// reflow as the user pages.
     private var showsToday: Bool {
         dayStrings.contains(WallClockDay.string(from: Date()))
     }
 
-    /// Choosing how much to show is the choice, so the panel closes on it.
     private var spanBinding: Binding<CalendarSpan> {
         Binding(
             get: { effectiveSpan },
             set: {
                 span = $0
+                cameFromMonth = false
                 isJumping = false
             })
+    }
+
+    private func backToMonth() {
+        steppedForward = false
+        span = .month
+        cameFromMonth = false
     }
 }

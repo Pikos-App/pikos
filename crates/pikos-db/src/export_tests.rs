@@ -21,12 +21,11 @@ async fn insert_rich_page(
     let now = crate::now_iso();
     sqlx::query(
         "INSERT INTO pages
-         (id, title, content, content_text, status, priority, tags, sort_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'not_started', ?, ?, 0, ?, ?)",
+         (id, title, content_text, status, priority, tags, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, 'not_started', ?, ?, 0, ?, ?)",
     )
     .bind(id)
     .bind(title)
-    .bind(content)
     .bind(content_text)
     .bind(priority)
     .bind(tags_json)
@@ -35,6 +34,9 @@ async fn insert_rich_page(
     .execute(pool)
     .await
     .unwrap();
+    crate::page_chunks::write_body(pool, id, content)
+        .await
+        .unwrap();
 }
 
 async fn soft_delete(pool: &SqlitePool, id: &str) {
@@ -489,6 +491,111 @@ async fn an_unscheduled_page_has_no_date_lines_in_its_frontmatter() {
     assert!(!plan[0].contents.contains("scheduled_end"));
 }
 
+async fn tick_head(pool: &SqlitePool, page_id: &str) {
+    crate::complete_recurring_page_impl(
+        pool,
+        crate::CompleteRecurringInput {
+            page_id: page_id.into(),
+            occurrence_date: None,
+            scheduled_start: None,
+            scheduled_end: None,
+            expected_occurrence_date: None,
+        },
+    )
+    .await
+    .unwrap();
+}
+
+// qa: EXP-03:2
+#[tokio::test]
+async fn pages_sharing_a_title_each_get_their_own_file() {
+    let pool = test_pool().await;
+    insert_test_folder(&pool, "f1", "Work").await.unwrap();
+    for (id, title) in [("a", "Notes"), ("b", "notes"), ("c", "")] {
+        insert_test_page(
+            &pool,
+            TestPage {
+                folder_id: Some("f1"),
+                ..TestPage::new(id, title)
+            },
+        )
+        .await
+        .unwrap();
+    }
+    insert_test_page(&pool, TestPage::new("d", ""))
+        .await
+        .unwrap();
+    insert_test_page(&pool, TestPage::new("e", ""))
+        .await
+        .unwrap();
+    insert_test_page(
+        &pool,
+        TestPage {
+            folder_id: Some("f1"),
+            scheduled_start: Some("2026-05-21"),
+            ..TestPage::new("weekly", "Review")
+        },
+    )
+    .await
+    .unwrap();
+    crate::create_recurrence_rule_impl(
+        &pool,
+        crate::NewRecurrenceRule {
+            page_id: "weekly".into(),
+            rrule: "FREQ=WEEKLY".into(),
+            rrule_exdates: vec![],
+            scheduled_start: "2026-05-21".into(),
+            scheduled_end: None,
+            timezone: "America/Los_Angeles".into(),
+        },
+    )
+    .await
+    .unwrap();
+    tick_head(&pool, "weekly").await;
+    tick_head(&pool, "weekly").await;
+    let out = std::env::temp_dir().join(format!("pkos_md_clash_{}", uuid::Uuid::new_v4()));
+
+    let (pages, _) = write_markdown_export(&pool, &out, &out.join("no-assets"), false)
+        .await
+        .unwrap();
+
+    let written: Vec<String> = walk_files(&out)
+        .iter()
+        .map(|path| {
+            path.strip_prefix(&out)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    assert_eq!(pages, 8);
+    assert_eq!(written.len(), pages, "{written:?}");
+    assert_eq!(
+        written
+            .iter()
+            .map(|path| path.to_lowercase())
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        pages,
+        "two names that differ only in case are one file on macOS: {written:?}"
+    );
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+fn walk_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .flat_map(|entry| {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk_files(&path)
+            } else {
+                vec![path]
+            }
+        })
+        .collect()
+}
+
 /// Why the `Uncategorized` fallback can't be reached, so nobody deletes it as dead code unaware.
 ///
 /// It fires for a page whose `folder_id` names a missing folder, which the schema forbids: the
@@ -524,4 +631,78 @@ async fn the_schema_is_what_makes_a_missing_folder_impossible() {
         plan[0].path, "Orphan.md",
         "deleting the folder nulls the column, so the page becomes unfiled"
     );
+}
+
+// A value that won't decode stops the export naming the page and the column, rather than going
+// into the person's file as a blank.
+
+async fn page_with_an_unreadable_title(pool: &SqlitePool) {
+    insert_test_page(pool, TestPage::new("readable", "Readable"))
+        .await
+        .unwrap();
+    insert_test_page(pool, TestPage::new("unreadable", "Unreadable"))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE pages SET title = X'00FF' WHERE id = 'unreadable'")
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+fn assert_names_page_and_column(err: crate::AppError, column: &str) {
+    assert_eq!(err.kind(), "Db", "{err}");
+    assert!(
+        err.to_string()
+            .contains(&format!("{column} of page unreadable")),
+        "{err}"
+    );
+}
+
+#[tokio::test]
+async fn a_csv_export_with_an_unreadable_title_fails_naming_the_page() {
+    let pool = test_pool().await;
+    page_with_an_unreadable_title(&pool).await;
+
+    let err = build_export_csv(&pool, false).await.unwrap_err();
+
+    assert_names_page_and_column(err, "title");
+}
+
+#[tokio::test]
+async fn a_markdown_export_with_an_unreadable_title_fails_naming_the_page() {
+    let pool = test_pool().await;
+    page_with_an_unreadable_title(&pool).await;
+
+    let err = plan_markdown_export(&pool, false).await.unwrap_err();
+
+    assert_names_page_and_column(err, "title");
+}
+
+#[tokio::test]
+async fn a_one_page_markdown_export_with_an_unreadable_title_fails_naming_the_page() {
+    let pool = test_pool().await;
+    page_with_an_unreadable_title(&pool).await;
+
+    let err = plan_markdown_page(&pool, "unreadable").await.unwrap_err();
+
+    assert_names_page_and_column(err, "title");
+}
+
+#[tokio::test]
+async fn an_export_folder_that_cannot_be_made_names_the_step_and_the_folder() {
+    let pool = test_pool().await;
+    let dir = std::env::temp_dir().join(format!("pkos_export_{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let blocker = dir.join("not-a-folder");
+    std::fs::write(&blocker, b"a file where the folder should be").unwrap();
+
+    let err = write_markdown_export(&pool, &blocker.join("out"), &dir, false)
+        .await
+        .unwrap_err();
+
+    assert_eq!(err.kind(), "Io", "{err}");
+    let message = err.to_string();
+    assert!(message.contains("creating the export folder"), "{message}");
+    assert!(message.contains("not-a-folder"), "{message}");
+    let _ = std::fs::remove_dir_all(&dir);
 }

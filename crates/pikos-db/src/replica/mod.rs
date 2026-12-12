@@ -9,6 +9,7 @@ pub mod capture;
 pub mod compare;
 pub mod images;
 pub mod manifest;
+mod oversize;
 pub mod schema;
 pub mod state;
 
@@ -63,7 +64,7 @@ pub async fn start(pool: &SqlitePool) -> AppResult<ReplicaMeta> {
              SET started = 1, paused = 0, device_id = ?, hlc = pikos_hlc_next(hlc, pikos_now_ms())
              WHERE id = 1 AND started = 0",
         )
-        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(crate::fresh::id())
         .execute(&mut *tx)
         .await?
         .rows_affected()
@@ -109,7 +110,7 @@ async fn schedule_rows_for_cached_times(tx: &mut Transaction<'_, Sqlite>) -> App
              (id, page_id, scheduled_start, scheduled_end, timezone, rule_id, original_date, status, created_at)
              VALUES (?, ?, ?, ?, NULL, NULL, NULL, ?, ?)",
         )
-        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(crate::fresh::id())
         .bind(&page)
         .bind(&start)
         .bind(&end)
@@ -140,7 +141,9 @@ async fn queue_everything(tx: &mut Transaction<'_, Sqlite>) -> AppResult<()> {
             entity.scope.sql(),
         )
         .replace("{row}", "t");
-        sqlx::query(&sql).execute(&mut **tx).await?;
+        sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+            .execute(&mut **tx)
+            .await?;
     }
     Ok(())
 }
@@ -164,7 +167,8 @@ pub async fn forget(pool: &SqlitePool) -> AppResult<()> {
         sqlx::query(
             "UPDATE replica_meta
              SET started = 0, paused = 0, device_id = NULL, base_clock = NULL,
-                 engine_state = NULL, last_fetch_at = NULL, epoch_seen = NULL
+                 engine_state = NULL, last_fetch_at = NULL, epoch_seen = NULL, held_for = NULL,
+                 account_user = NULL, last_sent_at = NULL, last_received_at = NULL
              WHERE id = 1",
         )
         .execute(&mut *tx)
@@ -194,13 +198,20 @@ pub struct SyncSummary {
     pub needs_update: bool,
     /// When the transport last finished fetching, in `now_iso` form.
     pub last_fetch_at: Option<String>,
+    /// When the transport last stored a change from this device.
+    pub last_sent_at: Option<String>,
+    /// When a change from another device last arrived.
+    pub last_received_at: Option<String>,
 }
 
 pub async fn summary(pool: &SqlitePool) -> AppResult<SyncSummary> {
-    let (started, paused, last_fetch_at): (bool, bool, Option<String>) =
-        sqlx::query_as("SELECT started, paused, last_fetch_at FROM replica_meta WHERE id = 1")
-            .fetch_one(pool)
-            .await?;
+    type Meta = (bool, bool, Option<String>, Option<String>, Option<String>);
+    let (started, paused, last_fetch_at, last_sent_at, last_received_at): Meta = sqlx::query_as(
+        "SELECT started, paused, last_fetch_at, last_sent_at, last_received_at
+         FROM replica_meta WHERE id = 1",
+    )
+    .fetch_one(pool)
+    .await?;
     let (pending, held, newer): (i64, i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM replica_ops),
                 (SELECT COUNT(*) FROM replica_pen),
@@ -215,6 +226,8 @@ pub async fn summary(pool: &SqlitePool) -> AppResult<SyncSummary> {
         held,
         needs_update: newer > 0,
         last_fetch_at,
+        last_sent_at,
+        last_received_at,
     })
 }
 
@@ -239,6 +252,55 @@ pub async fn set_engine_state(pool: &SqlitePool, state: &[u8]) -> AppResult<()> 
     Ok(())
 }
 
+/// Why the transport waits on the person, in its own words, or None while it runs.
+pub async fn held_for(pool: &SqlitePool) -> AppResult<Option<String>> {
+    Ok(
+        sqlx::query_scalar("SELECT held_for FROM replica_meta WHERE id = 1")
+            .fetch_one(pool)
+            .await?,
+    )
+}
+
+/// Stops the transport until the person chooses, across relaunches. Only [`forget`] clears it,
+/// since every choice the person can make starts this device over.
+pub async fn hold(pool: &SqlitePool, reason: &str) -> AppResult<()> {
+    sqlx::query("UPDATE replica_meta SET held_for = ? WHERE id = 1")
+        .bind(reason)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// The iCloud user this workspace first joined as, or None before its first join.
+pub async fn account_user(pool: &SqlitePool) -> AppResult<Option<String>> {
+    Ok(
+        sqlx::query_scalar("SELECT account_user FROM replica_meta WHERE id = 1")
+            .fetch_one(pool)
+            .await?,
+    )
+}
+
+/// Keeps the user the workspace joined as. Only [`forget`] clears it, so a later join as anyone
+/// else waits on the person rather than merging into their account.
+pub async fn set_account_user(pool: &SqlitePool, user: &str) -> AppResult<()> {
+    sqlx::query("UPDATE replica_meta SET account_user = ? WHERE id = 1")
+        .bind(user)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Marks a fetch that finished and applied everything it brought. The transport saves its state
+/// only when that state changes, and a fetch that found nothing may not change it, so a device
+/// online every day in a zone quiet for the retention window would otherwise read as away.
+pub async fn fetch_finished(pool: &SqlitePool) -> AppResult<()> {
+    sqlx::query("UPDATE replica_meta SET last_fetch_at = ? WHERE id = 1")
+        .bind(crate::pool::now_iso())
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 /// Checks the device id kept outside the file, in the keychain with a this-device-only flag, against
 /// the one in it, and returns the id to keep there.
 ///
@@ -256,9 +318,10 @@ pub async fn claim_device(pool: &SqlitePool, outside: Option<&str>) -> AppResult
         return Ok(Some(inside));
     }
 
-    let fresh = uuid::Uuid::new_v4().to_string();
+    let fresh = crate::fresh::id();
     sqlx::query(
-        "UPDATE replica_meta SET device_id = ?, engine_state = NULL, last_fetch_at = NULL
+        "UPDATE replica_meta SET device_id = ?, engine_state = NULL, last_fetch_at = NULL,
+             last_sent_at = NULL, last_received_at = NULL
          WHERE id = 1",
     )
     .bind(&fresh)
@@ -271,10 +334,10 @@ pub async fn claim_device(pool: &SqlitePool, outside: Option<&str>) -> AppResult
 /// longer re-fetches everything, which can bring back what it never saw purged.
 pub const RETENTION_DAYS: i64 = 90;
 
-/// Forgets tombstones of rows long gone and records long held for a purged parent, by wall time so
-/// a clock running far ahead can't keep them. Returns the records whose tombstones went, for the
-/// transport to delete from its store too; a link still pointing at one of them now points at
-/// nothing, as it will on every device.
+/// Forgets tombstones this device wrote long ago and records long held for a purged parent, by wall
+/// time so a clock running far ahead can't keep them. Returns the records whose tombstones went,
+/// for the transport to delete from its store too; a link still pointing at one of them now points
+/// at nothing, as it will on every device.
 pub async fn expire(pool: &SqlitePool) -> AppResult<Vec<pikos_replica::RecordName>> {
     let cutoff_ms = chrono::Utc::now().timestamp_millis() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
     let cutoff = Hlc::new(cutoff_ms.max(0) as u64, 0).to_string();
@@ -287,15 +350,15 @@ pub async fn expire(pool: &SqlitePool) -> AppResult<Vec<pikos_replica::RecordNam
     for entity in manifest::ENTITIES {
         let covers = entity.covers.unwrap_or("1");
         let sql = format!(
-            "DELETE FROM replica_clocks WHERE entity = ? AND tomb < ? AND NOT EXISTS
-               (SELECT 1 FROM {} AS t WHERE ({covers}) AND {} = replica_clocks.key)
+            "DELETE FROM replica_clocks WHERE entity = ? AND tomb IS NOT NULL AND tomb_at < ?
+               AND NOT EXISTS (SELECT 1 FROM {} AS t WHERE ({covers}) AND {} = replica_clocks.key)
              RETURNING key",
             entity.table, entity.key
         )
         .replace("{row}", "t");
-        let keys: Vec<String> = sqlx::query_scalar(&sql)
+        let keys: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(entity.entity.prefix())
-            .bind(&cutoff)
+            .bind(cutoff_ms)
             .fetch_all(&mut *tx)
             .await?;
         if capture::is_purge_target(entity) {
@@ -352,7 +415,9 @@ pub async fn clear_for_join(pool: &SqlitePool, workspace_id: &str) -> AppResult<
             entity.scope.sql()
         )
         .replace("{row}", "t");
-        sqlx::query(&sql).execute(tx.conn()).await?;
+        sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+            .execute(tx.conn())
+            .await?;
     }
     sqlx::query("DELETE FROM replica_ops")
         .execute(tx.conn())
@@ -400,7 +465,8 @@ pub async fn adopt_workspace_id(pool: &SqlitePool, workspace_id: &str) -> AppRes
 /// A device whose last fetch is older than [`RETENTION_DAYS`] can hold rows another device purged
 /// and has since forgotten the tombstones of, so nothing it fetches would tell it. It sends
 /// everything it holds again and fetches from the start: what it kept comes back everywhere,
-/// rather than living on one device alone.
+/// rather than living on one device alone. The transport's saved copies go too: the records they
+/// name may be long gone from its store, and saving over a gone copy is refused every time.
 async fn catch_up_after_absence(pool: &SqlitePool) -> AppResult<()> {
     let last_fetch: Option<String> =
         sqlx::query_scalar("SELECT last_fetch_at FROM replica_meta WHERE id = 1")
@@ -421,6 +487,9 @@ async fn catch_up_after_absence(pool: &SqlitePool) -> AppResult<()> {
         )
         .execute(&mut *tx)
         .await?;
+        sqlx::query("UPDATE replica_clocks SET system_fields = NULL")
+            .execute(&mut *tx)
+            .await?;
         queue_everything(&mut tx).await?;
         tx.commit().await?;
         Ok(())
@@ -430,11 +499,13 @@ async fn catch_up_after_absence(pool: &SqlitePool) -> AppResult<()> {
 
 /// Settles which of the account's zones this workspace syncs in, given every zone the account
 /// holds, and returns it. When another device's zone wins, this workspace moves into it as
-/// [`plan_join`] says; the transport then deletes the zone this one made, if it made one.
+/// [`plan_join`] says; the transport then deletes the zone this one made, if it made one. This
+/// workspace's own zone competes only when the account holds it: one never made can't outrank a
+/// zone other devices already sync in, and is the answer only when the account holds none.
 pub async fn join(pool: &SqlitePool, zones: &[String]) -> AppResult<String> {
     catch_up_after_absence(pool).await?;
     let own = pikos_replica::zone::zone_name(&meta(pool).await?.workspace_id);
-    let listed = zones.iter().map(String::as_str).chain([own.as_str()]);
+    let listed = zones.iter().map(String::as_str);
     let winner = pikos_replica::zone::winner(listed)
         .unwrap_or(&own)
         .to_owned();
@@ -459,6 +530,8 @@ pub struct Displaced {
     hlc: Hlc,
     base_clock: Option<Hlc>,
     paused: bool,
+    held_for: Option<String>,
+    account_user: Option<String>,
     engine_state: Option<Vec<u8>>,
     workspace_id: String,
     names: Vec<pikos_replica::RecordName>,
@@ -484,6 +557,8 @@ pub async fn before_restore(pool: &SqlitePool) -> AppResult<Option<Displaced>> {
         hlc: current.hlc,
         base_clock: current.base_clock,
         paused: current.paused,
+        held_for: held_for(pool).await?,
+        account_user: account_user(pool).await?,
         engine_state: engine_state(pool).await?,
         workspace_id: current.workspace_id,
         names: state::synced_rows(pool)
@@ -503,11 +578,13 @@ pub async fn after_restore(pool: &SqlitePool, displaced: Displaced) -> AppResult
     let mut tx = Uncaptured::begin(pool).await?;
     sqlx::query(
         "UPDATE replica_meta
-         SET started = 1, paused = ?, device_id = ?, base_clock = ?, engine_state = ?,
-             workspace_id = ?, hlc = max(hlc, ?)
+         SET started = 1, paused = ?, held_for = ?, account_user = ?, device_id = ?,
+             base_clock = ?, engine_state = ?, workspace_id = ?, hlc = max(hlc, ?)
          WHERE id = 1",
     )
     .bind(displaced.paused)
+    .bind(&displaced.held_for)
+    .bind(&displaced.account_user)
     .bind(&displaced.device_id)
     .bind(displaced.base_clock.map(|c| c.to_string()))
     .bind(&displaced.engine_state)
@@ -530,6 +607,8 @@ pub async fn after_restore(pool: &SqlitePool, displaced: Displaced) -> AppResult
     sqlx::query("DELETE FROM replica_detached")
         .execute(tx.conn())
         .await?;
+    // The backup's marks of images already sent are as old as the backup.
+    images::forget_sent(tx.conn()).await?;
 
     let restored: std::collections::HashSet<String> = {
         let rows = state::synced_rows_conn(tx.conn()).await?;
@@ -614,7 +693,14 @@ pub async fn holds_only_seed(pool: &SqlitePool) -> AppResult<bool> {
     let stored: String = sqlx::query_scalar("SELECT seeded FROM replica_meta WHERE id = 1")
         .fetch_one(pool)
         .await?;
-    let seeded: Fingerprints = serde_json::from_str(&stored).unwrap_or_default();
+    // With no seed any synced row counts as work, so the join merges and nothing is lost.
+    let seeded: Fingerprints = serde_json::from_str(&stored).unwrap_or_else(|e| {
+        log::warn!(
+            "replica: replica_meta.seeded is unreadable ({}), read as no seed",
+            AppError::from(e).log_summary()
+        );
+        Fingerprints::new()
+    });
 
     Ok(fingerprints(pool).await? == seeded)
 }

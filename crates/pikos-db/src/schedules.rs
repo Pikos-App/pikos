@@ -69,8 +69,9 @@ pub struct NewPageSchedule {
 #[ts(export, optional_fields = nullable)]
 pub struct PageScheduleUpdate {
     pub scheduled_start: Option<String>,
+    #[serde(default, deserialize_with = "crate::pages::deserialize_nullable")]
     #[ts(type = "string | null", optional)]
-    pub scheduled_end: Option<serde_json::Value>, // Value::Null clears it
+    pub scheduled_end: Option<serde_json::Value>,
     #[ts(type = "'not_started' | 'done' | 'skipped'", optional)]
     pub status: Option<String>,
 }
@@ -106,10 +107,23 @@ pub struct PageRecurrenceRule {
     pub created_at: String,
 }
 
+/// A rule's stored `rrule_exdates`. The error names the rule and says where the JSON broke,
+/// without quoting it.
+pub(crate) fn stored_exdates(rule_id: &str, raw: &str) -> AppResult<Vec<String>> {
+    serde_json::from_str(raw).map_err(|e| {
+        AppError::Internal(format!(
+            "rule {rule_id}: rrule_exdates is not a JSON array of dates ({})",
+            AppError::from(e).log_summary()
+        ))
+    })
+}
+
 impl From<RecurrenceRuleRow> for PageRecurrenceRule {
     fn from(row: RecurrenceRuleRow) -> Self {
-        let rrule_exdates: Vec<String> =
-            serde_json::from_str(&row.rrule_exdates).unwrap_or_default();
+        let rrule_exdates = stored_exdates(&row.id, &row.rrule_exdates).unwrap_or_else(|e| {
+            log::warn!("{e}; read as none");
+            Vec::new()
+        });
         PageRecurrenceRule {
             id: row.id,
             page_id: row.page_id,
@@ -144,8 +158,9 @@ pub struct RecurrenceRuleUpdate {
     pub rrule: Option<String>,
     pub rrule_exdates: Option<Vec<String>>,
     pub scheduled_start: Option<String>,
+    #[serde(default, deserialize_with = "crate::pages::deserialize_nullable")]
     #[ts(type = "string | null", optional)]
-    pub scheduled_end: Option<serde_json::Value>, // Value::Null clears it
+    pub scheduled_end: Option<serde_json::Value>,
     pub timezone: Option<String>,
 }
 
@@ -245,7 +260,7 @@ async fn fetch_schedule(pool: &sqlx::SqlitePool, id: &str) -> AppResult<PageSche
         .map(PageSchedule::from)
 }
 
-async fn fetch_rule(pool: &sqlx::SqlitePool, id: &str) -> AppResult<PageRecurrenceRule> {
+pub(crate) async fn fetch_rule(pool: &sqlx::SqlitePool, id: &str) -> AppResult<PageRecurrenceRule> {
     sqlx::query_as::<_, RecurrenceRuleRow>("SELECT * FROM page_recurrence_rules WHERE id = ?")
         .bind(id)
         .fetch_optional(pool)
@@ -289,7 +304,7 @@ pub async fn create_page_schedule_impl(
     data: NewPageSchedule,
 ) -> AppResult<PageSchedule> {
     crate::sync::ensure_page_schedule_unlocked(pool, &data.page_id).await?;
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = crate::fresh::id();
     let now = now_iso();
 
     crate::tx::retry_on_busy(|| async {
@@ -466,7 +481,7 @@ pub async fn create_recurrence_rule_impl(
     data: NewRecurrenceRule,
 ) -> AppResult<PageRecurrenceRule> {
     crate::sync::ensure_page_schedule_unlocked(pool, &data.page_id).await?;
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = crate::fresh::id();
     let now = now_iso();
     let exdates_json =
         serde_json::to_string(&data.rrule_exdates).unwrap_or_else(|_| "[]".to_string());
@@ -590,7 +605,7 @@ pub(crate) async fn merge_rule_exdates_tx(
             .fetch_optional(&mut *tx)
             .await?
             .ok_or_else(|| AppError::NotFound(format!("Recurrence rule not found: {rule_id}")))?;
-    let mut exdates: Vec<String> = serde_json::from_str(&current).unwrap_or_default();
+    let mut exdates = stored_exdates(rule_id, &current)?;
     for d in add {
         if !exdates.contains(d) {
             exdates.push(d.clone());
@@ -643,8 +658,7 @@ pub async fn remove_rule_exdate_impl(
                 .fetch_optional(&mut *tx)
                 .await?
                 .ok_or_else(|| AppError::NotFound(format!("Recurrence rule not found: {id}")))?;
-        let exdates: Vec<String> = serde_json::from_str::<Vec<String>>(&current)
-            .unwrap_or_default()
+        let exdates: Vec<String> = stored_exdates(&id, &current)?
             .into_iter()
             .filter(|d| d != &date)
             .collect();

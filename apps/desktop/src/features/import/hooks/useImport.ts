@@ -1,16 +1,28 @@
-import type { CSVMappingConfig, ImageRef, ImportPlan, VaultFile } from "@pikos/core";
+import type {
+  CSVMappingConfig,
+  ImageRef,
+  ImportPage,
+  ImportPlan,
+  StorageAdapter,
+  TitledPage,
+  VaultFile,
+} from "@pikos/core";
 import {
   applyMappings,
   ASSET_DIR,
+  bodyWithTitleLinks,
   cleanTitle,
   detectUniqueValues,
   imageRefCandidates,
+  importLinkResolver,
   parseMarkdownVault,
   prepareCSVRows,
+  resolveWikilinks,
   storageErrorUserMessage,
   suggestColumnMappings,
   suggestValueMappings,
   toStorageError,
+  wikilinkTitles,
 } from "@pikos/core";
 import { createDocumentExtensions, Markdown } from "@pikos/editor-schema";
 import type { JSONContent } from "@tiptap/core";
@@ -29,24 +41,24 @@ const log = createLogger("useImport");
 import type { ImportBatchItem } from "../types";
 
 /**
- * Obsidian renders blank lines as visible empty lines the user can click on, where markdown treats
- * them as paragraph separators. Insert empty paragraph nodes between top-level blocks to match; 3+
- * consecutive newlines add more.
+ * Inserts `extraBlankLines[i]` empty paragraphs after the `i`th top-level block: each blank line
+ * beyond the one that separates two blocks, as standard Markdown reads them. Obsidian's reading,
+ * where every blank line is an empty line, gave ordinary Markdown from an agent a gap between
+ * every two paragraphs.
  */
-export function insertBlankLineParagraphs(md: string, json: JSONContent): JSONContent {
+export function insertBlankLineParagraphs(
+  json: JSONContent,
+  extraBlankLines: number[]
+): JSONContent {
   if (!json.content || json.content.length < 2) return json;
-
-  const separators: number[] = [];
-  for (const m of md.matchAll(/\n{2,}/g)) {
-    separators.push(m[0].length - 1);
-  }
 
   const newContent: JSONContent[] = [];
   for (let i = 0; i < json.content.length; i++) {
     newContent.push(json.content[i]!);
 
-    if (i < json.content.length - 1) {
-      const blankLines = separators[i] ?? 1;
+    const isLastBlock = i === json.content.length - 1;
+    if (!isLastBlock) {
+      const blankLines = extraBlankLines[i] ?? 0;
       for (let j = 0; j < blankLines; j++) {
         newContent.push({ type: "paragraph" });
       }
@@ -54,6 +66,44 @@ export function insertBlankLineParagraphs(md: string, json: JSONContent): JSONCo
   }
 
   return { ...json, content: newContent };
+}
+
+interface BlockToken {
+  level: number;
+  map: [number, number] | null;
+  nesting: number;
+}
+
+interface MarkdownParserStorage {
+  markdown: { parser: { md: { parse: (src: string, env: object) => BlockToken[] } } };
+}
+
+/**
+ * The blank lines past the first between each two top-level blocks of `md`, in order. Read from
+ * markdown-it's source map, so a blank line inside a list, a quote or a code block stays the
+ * block's own rather than being spent on a later gap.
+ */
+function extraBlankLinesBetweenBlocks(editor: Editor, md: string): number[] {
+  const { parser } = (editor.storage as unknown as MarkdownParserStorage).markdown;
+  const tokens = parser.md.parse(md, {});
+  // markdown-it's line endings, so its line numbers index this.
+  const lines = md.split(/\r\n?|\n/);
+
+  const blocks = tokens.flatMap((t) => {
+    const isTopLevelBlock = t.level === 0 && t.nesting !== -1 && t.map !== null;
+    return isTopLevelBlock ? [t.map!] : [];
+  });
+
+  // markdown-it ends a list past the blank lines that follow it, so a block ends at its last line
+  // with text.
+  const ends = blocks.map(([start, end]) => {
+    let last = end;
+    while (last > start && lines[last - 1]!.trim() === "") last--;
+
+    return last;
+  });
+
+  return blocks.slice(1).map(([start], i) => Math.max(0, start - ends[i]! - 1));
 }
 
 let cachedConvert: ((md: string) => string) | null = null;
@@ -68,13 +118,12 @@ export function convertMarkdownToTiptap(md: string): string {
   if (!sharedEditor) {
     sharedEditor = new Editor({
       content: "",
-      // The production schema, not a hand-rolled approximation: a list missing TabIndent would leave
-      // imported documents without the `indent: 0` every edited document carries, so the first keystroke
-      // would rewrite the whole document. Only the markdown parsing is overridden below.
+      // The production schema, not a hand-rolled approximation: a separate extension list drifted
+      // (no TabIndent), so imported documents lacked `indent: 0` and the first keystroke on an opened
+      // import rewrote the whole document. Only the markdown parsing is overridden below.
       extensions: createDocumentExtensions({
         markdown: Markdown.configure({
-          // Obsidian renders single \n as line breaks (non-CommonMark).
-          // Without this, single newlines collapse to spaces.
+          // Obsidian renders single \n as line breaks (non-CommonMark); without this they collapse to spaces.
           breaks: true,
           transformPastedText: false,
         }),
@@ -84,11 +133,15 @@ export function convertMarkdownToTiptap(md: string): string {
   }
 
   sharedEditor.commands.setContent(md);
-  const withBlankLines = insertBlankLineParagraphs(md, sharedEditor.getJSON());
+  const withBlankLines = insertBlankLineParagraphs(
+    sharedEditor.getJSON(),
+    extraBlankLinesBetweenBlocks(sharedEditor, md)
+  );
 
   // Normalise through the editor a second time: insertBlankLineParagraphs builds attribute-less
-  // paragraph nodes, and re-running setContent lets ProseMirror apply the defaults. Not done at the
-  // construction site, because that would need updating for every new attribute and forgetting is silent.
+  // paragraph nodes, and re-running setContent lets ProseMirror apply the defaults. Done here rather
+  // than at the construction site, which would need updating whenever the schema gains an attribute,
+  // and forgetting is silent.
   sharedEditor.commands.setContent(withBlankLines);
   return JSON.stringify(sharedEditor.getJSON());
 }
@@ -107,18 +160,21 @@ function wrapPlainText(text: string): string {
 /**
  * Resolve image references in a markdown body, copy files to workspace assets,
  * and rewrite the body with their stored paths. `missing` is each image path, as
- * written, that no candidate resolved; its reference is dropped from the body.
+ * written, that no candidate resolved; its reference is dropped from the body. `copyError` is
+ * the last copy failure, for the caller's one log line per import.
  */
 export async function resolveImportImages(
   body: string,
   imageRefs: ImageRef[],
   vaultRoot: string
-): Promise<{ body: string; missing: string[] }> {
-  if (imageRefs.length === 0) return { body, missing: [] };
+): Promise<{ body: string; copyError: unknown; missing: string[] }> {
+  if (imageRefs.length === 0) return { body, copyError: null, missing: [] };
 
   const missing: string[] = [];
+  let copyError: unknown = null;
   let rewritten = body;
 
+  // One copy per sourcePath, however often it is referenced.
   const pathToSaved = new Map<string, string>();
 
   for (const ref of imageRefs) {
@@ -143,6 +199,7 @@ export async function resolveImportImages(
     });
 
     let saved = false;
+    let lastError: unknown = null;
     for (const candidate of candidates) {
       try {
         const savedPath = await getPlatform().saveAsset(candidate);
@@ -150,8 +207,9 @@ export async function resolveImportImages(
         rewritten = rewriteImageRef(rewritten, ref, savedPath);
         saved = true;
         break;
-      } catch {
-        // Try next candidate
+      } catch (e) {
+        // Try next candidate; only the last failure is logged, once none is left.
+        lastError = e;
       }
     }
 
@@ -160,13 +218,14 @@ export async function resolveImportImages(
         // Speculative ref (extensionless wiki-embed) — leave as-is in the body.
         // It's probably a note transclusion, not an image.
       } else {
+        copyError = lastError;
         missing.push(ref.sourcePath);
         rewritten = rewritten.replace(ref.fullMatch, "");
       }
     }
   }
 
-  return { body: rewritten, missing };
+  return { body: rewritten, copyError, missing };
 }
 
 function rewriteImageRef(body: string, ref: ImageRef, savedPath: string): string {
@@ -178,9 +237,7 @@ function rewriteImageRef(body: string, ref: ImageRef, savedPath: string): string
 function addAssetPathsToJson(json: JSONContent): JSONContent {
   if (json.type === "image" && json.attrs?.["src"]) {
     const src = json.attrs["src"] as string;
-    // A stored asset path, or a full filesystem path, is the image's file: set it as
-    // data-asset-path. Decode URI encoding (tiptap-markdown encodes spaces as %20)
-    // so the path matches the actual filesystem.
+    // Decode the URI encoding tiptap-markdown applies (spaces as %20) so the path matches the filesystem.
     if (src.startsWith(`${ASSET_DIR}/`) || (src.startsWith("/") && !src.startsWith("//"))) {
       const decodedSrc = decodeURIComponent(src);
       return {
@@ -198,6 +255,27 @@ function addAssetPathsToJson(json: JSONContent): JSONContent {
   }
 
   return json;
+}
+
+/** The workspace's pages titled as one of `titles`, leaving out any title an imported page has,
+ *  since an imported page wins it. */
+async function workspacePagesTitled(
+  storage: Pick<StorageAdapter, "searchPages">,
+  titles: string[],
+  imported: TitledPage[]
+): Promise<TitledPage[]> {
+  const importedTitles = new Set(imported.map(({ title }) => title.toLowerCase()));
+  const wanted = [...new Set(titles.map((t) => t.toLowerCase()))].filter(
+    (t) => !importedTitles.has(t)
+  );
+
+  const responses = await Promise.all(wanted.map((t) => storage.searchPages(t, true)));
+
+  return responses.flatMap(({ results }, i) =>
+    results
+      .filter(({ title }) => title.toLowerCase() === wanted[i])
+      .map(({ id, title }) => ({ id, title }))
+  );
 }
 
 interface VaultReadResult {
@@ -261,6 +339,13 @@ export interface MissingImage {
   image: string;
 }
 
+/** What an import couldn't carry over: images it didn't find, and `[[links]]` left as text
+ *  because no page, or more than one, has that title. */
+export interface ImportShortfall {
+  missingImages: MissingImage[];
+  unlinkedLinks: number;
+}
+
 export type ImportState =
   | { step: "idle" }
   | { step: "parsing" }
@@ -272,14 +357,13 @@ export type ImportState =
     }
   | { step: "preview"; plan: ImportPlan }
   | { step: "importing" }
-  | {
+  | ({
       step: "done";
       pageCount: number;
       folderCount: number;
       pageIds: string[];
       folderIds: string[];
-      missingImages: MissingImage[];
-    }
+    } & ImportShortfall)
   | { step: "error"; message: string };
 
 export function useImport() {
@@ -305,6 +389,8 @@ export function useImport() {
       plan.vaultRoot = dirPath;
       setState({ plan, step: "preview" });
     } catch (e) {
+      // The fs plugin's error quotes the file path, which is a note's title: kind only.
+      log.error("reading the Markdown vault failed", toStorageError(e));
       setState({
         message: storageErrorUserMessage(toStorageError(e), "reading your Markdown vault"),
         step: "error",
@@ -341,6 +427,8 @@ export function useImport() {
       };
       setState({ headers, initialConfig, rows, step: "mapping" });
     } catch (e) {
+      // Nothing here throws on bad input, so this is a bug in the parser, and its stack says where.
+      log.error("parsing the CSV failed", e);
       setState({
         message: storageErrorUserMessage(toStorageError(e), "parsing your CSV"),
         step: "error",
@@ -359,6 +447,7 @@ export function useImport() {
       }
       setState({ plan, step: "preview" });
     } catch (e) {
+      log.error("applying the CSV column mapping failed", e);
       setState({
         message: storageErrorUserMessage(toStorageError(e), "applying your column mapping"),
         step: "error",
@@ -366,43 +455,71 @@ export function useImport() {
     }
   }
 
-  async function executeImport(plan: ImportPlan): Promise<MissingImage[] | null> {
+  /** Resolves to what the import couldn't carry over, or null when it failed. */
+  async function executeImport(plan: ImportPlan): Promise<ImportShortfall | null> {
     setState({ step: "importing" });
 
     try {
+      // Non-blocking: a failed backup must not fail the import.
       try {
         await storage?.backupBeforeImport();
       } catch (err) {
-        // Log so a missing backup file isn't a mystery if the user needs to roll back
+        // Logged so a missing backup file isn't a mystery on rollback.
         log.warn("pre-import backup failed; proceeding without rollback file", err);
       }
 
+      // The markdown converter serves every source; plain CSV bodies become single paragraphs.
       const convert = getMarkdownConverter();
 
-      const batchPages: ImportBatchItem[] = [];
+      const converted: { doc: JSONContent; page: ImportPage; title: string }[] = [];
       const missingImages: MissingImage[] = [];
+      let imageCopyError: unknown = null;
       for (const p of plan.pages) {
-        let bodyToConvert = p.body;
+        let bodyToConvert = bodyWithTitleLinks(p.title, p.body);
         const title = cleanTitle(p.title);
 
         if (p.imageRefs.length > 0 && plan.vaultRoot) {
           const result = await resolveImportImages(bodyToConvert, p.imageRefs, plan.vaultRoot);
           bodyToConvert = result.body;
           for (const image of result.missing) missingImages.push({ image, page: title });
+          if (result.missing.length > 0) imageCopyError = result.copyError;
         }
 
         const rawContent = bodyToConvert ? convert(bodyToConvert) : wrapPlainText("");
-        // The converter output is our own code, so a parse failure means it regressed: log and fall back so
-        // the rest of the import completes.
+        // The converter's output is our own, so a parse failure means it regressed; log and fall back
+        // so the rest of the import completes.
         const parsedRaw = tryParseTiptapJson(rawContent, "useImport.executeImport");
-        const parsed = addAssetPathsToJson(parsedRaw ?? EMPTY_TIPTAP_DOC);
-        const content = JSON.stringify(parsed);
+        const doc = addAssetPathsToJson(parsedRaw ?? EMPTY_TIPTAP_DOC);
+        converted.push({ doc, page: p, title });
+      }
 
-        batchPages.push({
+      if (missingImages.length > 0) {
+        // The paths are the person's file names, so only the count and the last error's kind.
+        log.warn(
+          `${missingImages.length} images in the import couldn't be copied`,
+          toStorageError(imageCopyError)
+        );
+      }
+
+      const imported = converted.map(({ title }) => ({ id: crypto.randomUUID(), title }));
+      const linkedTitles = converted.flatMap(({ doc }) => wikilinkTitles(doc));
+      const workspace = storage ? await workspacePagesTitled(storage, linkedTitles, imported) : [];
+      const resolve = importLinkResolver(imported, workspace);
+      let unlinkedLinks = 0;
+      const resolveCounting = (title: string) => {
+        const id = resolve(title);
+        if (id === null) unlinkedLinks++;
+
+        return id;
+      };
+
+      const batchPages = converted.map(
+        ({ doc, page: p, title }, i): ImportBatchItem => ({
           completedAt: p.completedAt,
-          content,
+          content: JSON.stringify(resolveWikilinks(doc, resolveCounting)),
           createdAt: p.createdAt,
           folderKey: p.folderKey,
+          id: imported[i]!.id,
           priority: p.priority,
           reminderMinutes: p.reminderMinutes,
           rrule: p.rrule,
@@ -414,8 +531,8 @@ export function useImport() {
           tags: p.tags,
           title,
           updatedAt: p.updatedAt,
-        });
-      }
+        })
+      );
 
       const result = await importBatch({
         folders: plan.folders,
@@ -430,10 +547,11 @@ export function useImport() {
         pageCount: plan.pages.length,
         pageIds: result.pageIds,
         step: "done",
+        unlinkedLinks,
       });
-      return missingImages;
+      return { missingImages, unlinkedLinks };
     } catch (e) {
-      // Surface the raw cause; a generic user-facing message alone leaves failures undiagnosable from the logs.
+      // Surface the raw cause: only a generic message reaches the UI, so the logs are where a failure is diagnosed.
       log.error("import failed", e);
       setState({
         message: storageErrorUserMessage(toStorageError(e), "running the import"),

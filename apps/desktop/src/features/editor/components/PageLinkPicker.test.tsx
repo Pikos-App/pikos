@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { PageLinkList, type PageLinkListRef } from "./PageLinkPicker";
 
 const ITEMS = [
-  { id: "a", title: "Garden plans" },
-  { id: "b", title: "Trip plans" },
+  { detail: "", id: "a", title: "Garden plans" },
+  { detail: "Travel · High", id: "b", title: "Trip plans" },
 ];
 
 function press(ref: RefObject<PageLinkListRef | null>, key: string): boolean {
@@ -20,12 +20,12 @@ function press(ref: RefObject<PageLinkListRef | null>, key: string): boolean {
 }
 
 describe("PageLinkList", () => {
-  it("lists the matching pages as options", () => {
+  it("lists the matching pages as options, with a second line only for a page that has details", () => {
     render(<PageLinkList command={vi.fn()} items={ITEMS} />);
 
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
       "Garden plans",
-      "Trip plans",
+      "Trip plansTravel · High",
     ]);
   });
 

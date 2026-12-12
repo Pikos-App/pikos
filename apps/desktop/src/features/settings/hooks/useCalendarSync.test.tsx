@@ -1,13 +1,17 @@
 import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const passHandlers: Array<() => void> = [];
+type PassHandler = (event: { payload: { failedAccountIds: string[] } }) => void;
+const passHandlers: PassHandler[] = [];
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: (event: string, handler: () => void) => {
+  listen: (event: string, handler: PassHandler) => {
     if (event === "calendar-sync:pass") passHandlers.push(handler);
     return Promise.resolve(() => {});
   },
 }));
+
+import { StorageError } from "@pikos/core";
+import { MockStorageAdapter } from "@pikos/core/testing";
 
 import { usePages } from "@/shared/context/PagesContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
@@ -112,10 +116,25 @@ describe("useCalendarSync", () => {
 
     await act(async () => {
       await hook.result.current.storage!.resyncSyncAccount(account.id);
-      passHandlers.forEach((h) => h());
+      passHandlers.forEach((h) => h({ payload: { failedAccountIds: [] } }));
     });
 
     await waitFor(() => expect(shown().lastSyncedAt).not.toBeNull());
+  });
+
+  it("keeps the accounts the latest background pass reported failing, and only those", async () => {
+    const hook = setup();
+    await ready(hook);
+
+    act(() => {
+      passHandlers.forEach((h) => h({ payload: { failedAccountIds: ["a"] } }));
+    });
+    await waitFor(() => expect([...hook.result.current.failedAccountIds]).toEqual(["a"]));
+
+    act(() => {
+      passHandlers.forEach((h) => h({ payload: { failedAccountIds: [] } }));
+    });
+    await waitFor(() => expect(hook.result.current.failedAccountIds.size).toBe(0));
   });
 
   it("recolorCalendar changes the colour without flipping enabled", async () => {
@@ -291,14 +310,14 @@ describe("useCalendarSync", () => {
       const hook = setupWithWorkspace();
       const account = await connectedAccount(hook);
       vi.spyOn(hook.result.current.ws.storage!, "disconnectSyncAccount").mockRejectedValueOnce(
-        new Error("keychain locked")
+        new StorageError("Db", "db error: keychain locked")
       );
 
       await act(async () => {
         await hook.result.current.sync.disconnect(account.id);
       });
 
-      expect(hook.result.current.sync.error).toBe("keychain locked");
+      expect(hook.result.current.sync.error).toMatch(/^Storage error while disconnecting/);
       expect(hook.result.current.sync.accounts).toHaveLength(1);
     });
 
@@ -307,53 +326,89 @@ describe("useCalendarSync", () => {
       const account = await connectedAccount(hook);
       const cal = account.calendars[0]!;
       vi.spyOn(hook.result.current.ws.storage!, "toggleSyncCalendar").mockRejectedValueOnce(
-        new Error("folder write failed")
+        new StorageError("Io", "io: folder write failed")
       );
 
       await act(async () => {
         await hook.result.current.sync.toggleCalendar(cal.id, true, "#A8CDB4");
       });
 
-      expect(hook.result.current.sync.error).toBe("folder write failed");
+      expect(hook.result.current.sync.error).toMatch(/^Disk error while updating the calendar/);
     });
 
     it("resync failure surfaces as error and still clears the busy flag", async () => {
       const hook = setupWithWorkspace();
       const account = await connectedAccount(hook);
       vi.spyOn(hook.result.current.ws.storage!, "resyncSyncAccount").mockRejectedValueOnce(
-        new Error("network down")
+        new StorageError("Network", "network: dns error")
       );
 
       await act(async () => {
         await hook.result.current.sync.resync(account.id);
       });
 
-      expect(hook.result.current.sync.error).toBe("network down");
+      expect(hook.result.current.sync.error).toMatch(/^Couldn't reach the network while syncing/);
       expect(hook.result.current.sync.busyAccountId).toBeNull();
     });
 
-    it("a non-Error rejection falls back to a friendly message", async () => {
-      const hook = setupWithWorkspace();
+    it("a resync that fails on one calendar still shows what the others synced", async () => {
+      const hook = renderHookWithProviders(() => ({
+        pages: usePages(),
+        sync: useCalendarSync(),
+        ws: useWorkspace(),
+      }));
       const account = await connectedAccount(hook);
-      vi.spyOn(hook.result.current.ws.storage!, "resyncSyncAccount").mockRejectedValueOnce("boom");
+      const storage = hook.result.current.ws.storage!;
+      vi.spyOn(storage, "resyncSyncAccount").mockImplementationOnce(async () => {
+        await storage.createFolder({ name: "Synced before the failure", parentId: null });
+        throw new StorageError("Db", "db error: database is locked");
+      });
 
       await act(async () => {
         await hook.result.current.sync.resync(account.id);
       });
 
-      expect(hook.result.current.sync.error).toMatch(/couldn't sync/i);
+      expect(hook.result.current.sync.error).toMatch(/^Storage error while syncing the account/);
+      expect(hook.result.current.pages.folders.map((f) => f.name)).toContain(
+        "Synced before the failure"
+      );
+    });
+
+    it("a resync that fails for a reason other than the network doesn't blame the connection", async () => {
+      const hook = setupWithWorkspace();
+      const account = await connectedAccount(hook);
+      vi.spyOn(hook.result.current.ws.storage!, "resyncSyncAccount").mockRejectedValueOnce(
+        new StorageError("Db", "db error: database is locked")
+      );
+
+      await act(async () => {
+        await hook.result.current.sync.resync(account.id);
+      });
+
+      expect(hook.result.current.sync.error).toMatch(/^Storage error while syncing the account/);
+      expect(hook.result.current.sync.error).not.toMatch(/connection|locked/);
+    });
+
+    it("an account list that can't be read stops loading and says so", async () => {
+      vi.spyOn(MockStorageAdapter.prototype, "getSyncStatus").mockRejectedValueOnce(
+        new StorageError("Db", "db error: database is locked")
+      );
+      const hook = setup();
+
+      await waitFor(() => expect(hook.result.current.loading).toBe(false));
+      expect(hook.result.current.error).toMatch(/reading your calendar accounts/);
     });
 
     it("a later successful action clears a stale error", async () => {
       const hook = setupWithWorkspace();
       const account = await connectedAccount(hook);
       vi.spyOn(hook.result.current.ws.storage!, "resyncSyncAccount").mockRejectedValueOnce(
-        new Error("network down")
+        new StorageError("Network", "network: dns error")
       );
       await act(async () => {
         await hook.result.current.sync.resync(account.id);
       });
-      expect(hook.result.current.sync.error).toBe("network down");
+      expect(hook.result.current.sync.error).toMatch(/^Couldn't reach the network while syncing/);
 
       await act(async () => {
         await hook.result.current.sync.resync(account.id);

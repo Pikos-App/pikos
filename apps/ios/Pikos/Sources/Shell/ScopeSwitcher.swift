@@ -2,16 +2,17 @@ import PikosCore
 import PikosSupport
 import SwiftUI
 
-/// Every place the list can be, dropped from its title: the desktop's sidebar, folded into the
-/// switcher the desktop shows when its window is too narrow. It also carries the trash. Where
-/// the window has room for three panels it is the sidebar itself, unfolded.
+/// Every place the list can be: the desktop's sidebar, drawn in from the left on a phone and
+/// beside the list where the window has room for three panels.
+///
+/// It also carries the trash and Settings, so the top of the screen is a name and two tools.
 struct ScopeSwitcher: View {
     enum Style {
-        case dropdown
+        case drawer
         case sidebar
     }
 
-    var style: Style = .dropdown
+    var style: Style = .drawer
 
     @Environment(WorkspaceStore.self) private var store
     @Environment(Route.self) private var route
@@ -23,33 +24,30 @@ struct ScopeSwitcher: View {
 
     var body: some View {
         switch style {
-        case .dropdown:
+        case .drawer:
+            // The shadow is the ground's alone: on the whole view it fell under every row.
             rows
-                .background(ground)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(.borderSecondary, lineWidth: 1))
-                .shadow(color: .black.opacity(0.14), radius: 24, y: 10)
-                .accessibilityAddTraits(.isModal)
+                .background {
+                    ground
+                        .ignoresSafeArea()
+                        .shadow(color: .black.opacity(0.14), radius: 24, x: 6)
+                }
         case .sidebar:
             rows
                 .background(ground)
         }
     }
 
-    /// A raised card over the list, or the desktop sidebar's tone beside it.
-    private var ground: Color {
-        style == .sidebar ? .surfaceTertiary : .surfaceElevated
-    }
+    private let ground = Color.surfaceTertiary
 
     private var rows: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
                 row(.today, title: "Today", systemImage: "sun.max", count: counts.today)
+                    .modifier(TakesDroppedPage(target: .today))
                 row(.upcoming, title: "Upcoming", systemImage: "calendar", count: counts.upcoming)
                 row(.inbox, title: "Inbox", systemImage: "tray", count: counts.inbox)
-                    .modifier(TakesDroppedPage(folderId: nil))
+                    .modifier(TakesDroppedPage(target: .folder(nil)))
 
                 sectionLabel("Folders") {
                     Button {
@@ -81,7 +79,7 @@ struct ScopeSwitcher: View {
                 }
                 ForEach(ownFolders, id: \.id) { folder in
                     folderRow(folder)
-                        .modifier(TakesDroppedPage(folderId: folder.id))
+                        .modifier(TakesDroppedPage(target: .folder(folder.id)))
                 }
                 if !isNamingFolder {
                     Button {
@@ -135,9 +133,13 @@ struct ScopeSwitcher: View {
                 route.isSwitcherPresented = false
                 route.isTrashPresented = true
             }
+            footerButton("Settings", systemImage: "gearshape") {
+                route.isSwitcherPresented = false
+                route.isSettingsPresented = true
+            }
         }
         .frame(height: 48)
-        .background(ground)
+        .background(ground.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(.borderSecondary).frame(height: 1) }
     }
 
@@ -253,10 +255,29 @@ struct ScopeSwitcher: View {
     }
 }
 
-/// A row a lifted page can be dropped on, which files the page there. A calendar's folder takes
-/// none: the workspace refuses a page filed into one.
+private enum PageDropTarget {
+    /// Filed into the folder, or the Inbox for nil. A calendar's folder is never one: the
+    /// workspace refuses a page filed into one.
+    case folder(String?)
+    /// Sent to today as the swipe's Today sends it, keeping its time and length.
+    case today
+
+    /// A page already there, or one a calendar owns, has nowhere to go.
+    func accepts(_ page: PageFacts) -> Bool {
+        guard !page.scheduleLocked else { return false }
+
+        switch self {
+        case .folder(let folderId):
+            return page.folderId != folderId
+        case .today:
+            return true
+        }
+    }
+}
+
+/// A row a lifted page can be dropped on.
 private struct TakesDroppedPage: ViewModifier {
-    let folderId: String?
+    let target: PageDropTarget
 
     @Environment(WorkspaceStore.self) private var store
     @Environment(Route.self) private var route
@@ -271,25 +292,33 @@ private struct TakesDroppedPage: ViewModifier {
                     .fill(isTargeted ? Color.surfaceHover : Color.clear))
             .onDrop(
                 of: [.text],
-                delegate: FolderDropDelegate(drag: drag, folderId: folderId, isTargeted: $isTargeted) { page in
+                delegate: PageDropDelegate(drag: drag, target: target, isTargeted: $isTargeted) { page in
                     drops += 1
                     route.isSwitcherPresented = false
-                    Task { await store.file(page, toFolder: folderId) }
+                    Task { await deliver(page) }
                 })
             .sensoryFeedback(.success, trigger: drops)
     }
+
+    private func deliver(_ page: PageFacts) async {
+        switch target {
+        case .folder(let folderId):
+            await store.file(page, toFolder: folderId)
+        case .today:
+            await store.send(page, to: .today)
+        }
+    }
 }
 
-private struct FolderDropDelegate: DropDelegate {
+private struct PageDropDelegate: DropDelegate {
     let drag: PageDragSession
-    let folderId: String?
+    let target: PageDropTarget
     @Binding var isTargeted: Bool
     let onDrop: @MainActor (PageFacts) -> Void
 
-    /// A page already in this folder, or one a calendar owns, has nowhere to go.
     private var accepts: Bool {
         guard let page = drag.page else { return false }
-        return page.folderId != folderId && !page.scheduleLocked
+        return target.accepts(page)
     }
 
     func validateDrop(info: DropInfo) -> Bool {

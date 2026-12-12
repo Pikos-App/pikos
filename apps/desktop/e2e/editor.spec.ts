@@ -1,5 +1,6 @@
 import {
   test as appTest,
+  createFolder,
   expect,
   mod,
   openEditorForPage,
@@ -202,14 +203,14 @@ appTest(
     await app.keyboard.press("Enter");
     await app.keyboard.type("Toggle me");
 
-    const status = app.getByRole("button", { name: "Mark done" });
+    const status = app.getByRole("button", { exact: true, name: "Complete" });
     await expect(status).toHaveText("Open");
 
     const checkbox = editor.locator("ul[data-type='taskList'] input[type='checkbox']");
     await checkbox.click();
     await expect(checkbox).toBeChecked();
 
-    // A flipped page status renames the chip to "Mark not done", so this resolves
+    // A flipped page status renames the chip to "Reopen", so this resolves
     // to nothing rather than reading "Done".
     await expect(status).toHaveText("Open");
   }
@@ -356,12 +357,49 @@ appTest("bubble toolbar inserts a link around the selection", async ({ app }) =>
   await expect(link).toHaveText("Pikos");
 });
 
+appTest(
+  "the page toolbar holds Focus, the view control and More, and leaves the folder to its chip",
+  { tag: ["@EDIT-32"] },
+  async ({ app }) => {
+    await createFolder(app, "Work");
+    await quickAdd(app, "Deep work");
+    await openEditorForPage(app, "Deep work");
+    const more = app.getByRole("button", { name: "More" });
+
+    await appTest.step("EDIT-32 the folder shows on its chip and not in the toolbar", async () => {
+      const toolbar = app.getByRole("group", { name: "Show" }).locator("..");
+      await expect(app.getByRole("button", { name: "Folder: Work" })).toBeVisible();
+      await expect(toolbar).not.toContainText("Work");
+    });
+
+    await appTest.step("EDIT-32 More moves the open page to tomorrow", async () => {
+      await more.click();
+      await app.getByRole("menuitem", { name: "Tomorrow" }).click();
+      await expect(app.getByText("Moved to tomorrow")).toBeVisible();
+    });
+
+    await appTest.step("EDIT-32 More files the open page in a folder", async () => {
+      await more.click();
+      await app.getByRole("menuitem", { name: "Move to folder" }).click();
+      await app.getByRole("menuitem", { name: "Inbox" }).click();
+      await expect(app.getByRole("button", { name: "Folder: Inbox" })).toBeVisible();
+    });
+
+    await appTest.step("EDIT-32 Focus shows the running time in its place", async () => {
+      await app.getByRole("button", { name: "Start focus timer" }).click();
+      await expect(app.getByTestId("focus-elapsed")).toHaveText("0:00");
+      await app.getByRole("button", { name: "Stop focus timer" }).click();
+      await expect(app.getByRole("button", { name: "Start focus timer" })).toHaveText("Focus");
+    });
+  }
+);
+
 // The session hides the left panels without writing the user's standing sidebar preference: quitting
 // mid-run would otherwise leave them gone on the next launch.
 
 appTest(
   "a focus session hides the left panels and gives them back",
-  { tag: ["@EDIT-20:4"] },
+  { tag: ["@EDIT-20:5"] },
   async ({ app }) => {
     await quickAdd(app, "Deep work");
     await openEditorForPage(app, "Deep work");
@@ -436,7 +474,7 @@ appTest(
       await app.getByRole("button", { name: "Expand sidebar" }).click();
       await app.getByRole("button", { name: "Open settings" }).click();
       const settings = app.getByRole("region", { name: "Settings" });
-      await settings.getByRole("button", { exact: true, name: "Data" }).click();
+      await settings.getByRole("button", { exact: true, name: "Your data" }).click();
       await expect(settings.getByRole("group", { name: "Focus: not used" })).toBeVisible();
     });
   }
@@ -465,7 +503,7 @@ appTest("stopping a focus session toasts how long it ran @mock-only", async ({ p
 
 appTest(
   "a session under the floor toasts that nothing was recorded",
-  { tag: ["@EDIT-20:4"] },
+  { tag: ["@EDIT-20:5"] },
   async ({ app }) => {
     await quickAdd(app, "Quick glance");
     await openEditorForPage(app, "Quick glance");
@@ -575,3 +613,66 @@ appTest.describe("with pages read ahead on hover", () => {
     }
   );
 });
+
+// WebKit visits every render layer on the page each frame, on screen or not, so one per list item
+// made each keystroke on a long page pay for thousands of them (editor.css, Lists). A position
+// other than static, a transform, or opacity below 1 is what gives a box a layer of its own.
+appTest(
+  "nothing in a list item or a struck run gets a render layer of its own",
+  async ({ app }) => {
+    await quickAdd(app, "list layers");
+    const body = await openEditorForPage(app, "list layers");
+
+    await app.keyboard.type("- a bullet");
+    await app.keyboard.press("Enter");
+    await app.keyboard.press("Enter");
+    await app.keyboard.type("[ ] an open task");
+    await app.keyboard.press("Enter");
+    await app.keyboard.press("Enter");
+    await app.keyboard.type("[x] a done task");
+    await app.keyboard.press("Enter");
+    await app.keyboard.press("Enter");
+    await app.keyboard.type("some ~~struck~~ words");
+
+    await expect(
+      body.getByRole("checkbox", { name: "Task item checkbox for an open task" })
+    ).toBeVisible();
+    await expect(
+      body.getByRole("checkbox", { name: "Task item checkbox for a done task" })
+    ).toBeChecked();
+    await expect(body.locator("s")).toHaveText("struck");
+
+    const layers = await body.evaluate((editor) => {
+      const found: string[] = [];
+      const ownsLayer = (style: CSSStyleDeclaration) =>
+        style.position !== "static" ||
+        style.transform !== "none" ||
+        style.translate !== "none" ||
+        Number.parseFloat(style.opacity) < 1;
+      const boxes = editor.querySelectorAll("li, li *, s");
+      for (const element of boxes) {
+        const style = getComputedStyle(element);
+        if (style.display === "none") continue;
+        const name = `${element.tagName.toLowerCase()} in "${element.closest("li, p")?.textContent}"`;
+        if (ownsLayer(style)) found.push(name);
+        for (const pseudo of ["::before", "::after"]) {
+          const pseudoStyle = getComputedStyle(element, pseudo);
+          if (
+            pseudoStyle.content !== "none" &&
+            pseudoStyle.content !== "normal" &&
+            ownsLayer(pseudoStyle)
+          ) {
+            found.push(`${name}${pseudo}`);
+          }
+        }
+      }
+      return { checked: boxes.length, found };
+    });
+    expect(layers.checked).toBeGreaterThan(5);
+    expect(layers.found).toEqual([]);
+
+    // The tick is the checked box's own background, no longer a positioned pseudo-element.
+    const doneBox = body.getByRole("checkbox", { name: "Task item checkbox for a done task" });
+    expect(await doneBox.evaluate((box) => getComputedStyle(box).backgroundImage)).toContain("svg");
+  }
+);

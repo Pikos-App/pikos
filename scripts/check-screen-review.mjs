@@ -20,8 +20,25 @@ const RECORD = join(ROOT, ".agent/qa/screen-review.json");
  * changes the labels a person reads, so only docs, scripts and tests leave screens as reviewed.
  */
 export const SCREEN_PATHS = {
-  desktop: ["apps/desktop", "packages", "crates", ":!**/*.test.*", ":!**/tests/**", ":!**/e2e/**", ":!**/*.md"],
-  ios: ["apps/ios", "apps/apple", "packages", "crates", ":!**/*.test.*", ":!**/tests/**", ":!**/e2e/**", ":!**/*.md"],
+  desktop: [
+    "apps/desktop",
+    "packages",
+    "crates",
+    ":!**/*.test.*",
+    ":!**/tests/**",
+    ":!**/e2e/**",
+    ":!**/*.md",
+  ],
+  ios: [
+    "apps/ios",
+    "apps/apple",
+    "packages",
+    "crates",
+    ":!**/*.test.*",
+    ":!**/tests/**",
+    ":!**/e2e/**",
+    ":!**/*.md",
+  ],
 };
 
 /** Why the release must wait, or null when the recorded review still covers `head`. */
@@ -41,7 +58,10 @@ export function screenReviewProblem(record, platform, head, changedSince) {
 
 function changedSince(commit, paths) {
   try {
-    execFileSync("git", ["merge-base", "--is-ancestor", commit, "HEAD"], { cwd: ROOT, stdio: "ignore" });
+    execFileSync("git", ["merge-base", "--is-ancestor", commit, "HEAD"], {
+      cwd: ROOT,
+      stdio: "ignore",
+    });
   } catch {
     return null;
   }
@@ -65,9 +85,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
   const problem = screenReviewProblem(record, platform, head, changedSince);
   if (problem) {
-    console.error(`✗ Screen review: ${problem} SKIP_SCREEN_REVIEW="<why>" releases anyway and records why.`);
+    console.error(
+      `✗ Screen review: ${problem} SKIP_SCREEN_REVIEW="<why>" releases anyway and records why.`
+    );
     process.exit(1);
   }
   const review = record[platform];
-  console.log(`Screen review: ${platform} screens reviewed at ${review.commit.slice(0, 9)} on ${review.date}.`);
+  console.log(
+    `Screen review: ${platform} screens reviewed at ${review.commit.slice(0, 9)} on ${review.date}.`
+  );
 }

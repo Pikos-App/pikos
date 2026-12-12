@@ -8,11 +8,11 @@ import {
   test as appTest,
   bridgeCall,
   expect,
+  flushWrites,
   mod,
   openEditorForPage,
   quickAdd,
   quitApp,
-  WRITE_QUEUE_DEBOUNCE_MS,
 } from "./fixtures";
 
 /** The folder the bridge writes this test's exports to, standing in for ~/Downloads. */
@@ -37,7 +37,7 @@ appTest(
     await quickAdd(app, "Packing list");
     await openEditorForPage(app, "Trip notes");
     await app.keyboard.type("Pack light");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     const downloads = await downloadsOf(app);
 
     await appTest.step("EXP-12 from its right-click menu", async () => {
@@ -88,7 +88,7 @@ appTest(
     await expect(app.getByRole("listbox", { name: "Link to page" })).toBeVisible();
     await app.keyboard.press("Enter");
     await expect(body.getByRole("button", { exact: true, name: "Plans" })).toBeVisible();
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
 
     await row(app, "Plans").click();
     await app.getByLabel("Page title").click();
@@ -96,13 +96,13 @@ appTest(
     await app.keyboard.type("Plans for spring");
     await app.keyboard.press("Enter");
     await expect(row(app, "Plans for spring")).toHaveCount(1);
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     const downloads = await downloadsOf(app);
 
     await appTest.step("EXP-14 the whole workspace writes the link by the new title", async () => {
       await app.getByRole("button", { name: "Open settings" }).click();
-      await app.getByRole("button", { exact: true, name: "Data" }).click();
-      await app.getByRole("button", { exact: true, name: "Export as Markdown" }).click();
+      await app.getByRole("button", { exact: true, name: "Your data" }).click();
+      await app.getByRole("button", { exact: true, name: "Markdown" }).click();
       await expect(app.getByText("Saved to Downloads")).toBeVisible();
       const [folder] = readdirSync(downloads).filter((name) => name.startsWith("pikos-markdown-"));
       const tree = join(downloads, folder!);
@@ -144,7 +144,7 @@ appTest(
     await quickAdd(app, "Before the damage");
     // The snapshot an import leaves, so the restore list has one to offer.
     await bridgeCall(app, "backup_db_before_import");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     damage(await quitApp(app));
     await app.goto("/");
 
@@ -171,7 +171,7 @@ appTest(
     appTest.skip(storage !== "bridge", "EXP-16 damages the real writer's file");
     await quickAdd(app, "Before the damage");
     await bridgeCall(app, "backup_db_before_import");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     const file = await bridgeCall<string>(app, "bridge_workspace_path");
     // As the app's own background checkpoint would by now: recent writes leave the
     // write-ahead log for the file, so the damage lands on pages the app reads.

@@ -32,29 +32,42 @@ struct CompletionToggle: View {
 
     private var stroke: Color {
         switch priority {
-        case .urgent: return .statusOverdue
+        case .urgent: return .priorityUrgent
         case .high: return .statusDueSoon
         default: return .borderPrimary
         }
     }
 }
 
-/// One page in the list, without its checkbox, which is `CompletionToggle`.
-///
-/// The desktop's row: title and date on one line, the subtitle under it. Folder, repeat and tags
-/// follow only where the heading does not already say them.
+/// Select mode's circle, drawn in the checkbox's slot at a fixed size. The system's edit-mode circle
+/// grew with the text size in a gutter of its own, so it drifted off the checkbox and pushed the
+/// title along. Hidden from VoiceOver: the row carries the selected state, and a reorder handle is
+/// named after the row's first element.
+struct SelectionMark: View {
+    let isSelected: Bool
+
+    var body: some View {
+        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+            .font(.system(size: 21))
+            .foregroundStyle(isSelected ? Color.interactiveFill : Color.borderPrimary)
+            .frame(width: 44, height: 44)
+            .accessibilityHidden(true)
+    }
+}
+
+/// One page in the list, without its checkbox — see `CompletionToggle`.
 struct PageRow: View {
     let page: PageSummary
     /// On in the date views, where rows from every folder sit together; off inside a folder.
     var showsFolder = false
+    /// Makes the date a menu of days to send the page to. Nil in select mode, where a tap selects.
+    var dateActions: Binding<PageActionState>? = nil
 
     @Environment(SettingsStore.self) private var settings
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var isDone: Bool { page.status == "done" }
-
-    private static let shownTags = 2
 
     var body: some View {
         // At accessibility sizes the date goes under the title: beside it, it left the title one letter wide.
@@ -73,77 +86,71 @@ struct PageRow: View {
                     Spacer(minLength: 4)
                 }
                 if let scheduled = page.scheduledStart {
-                    ScheduleLabel(iso: scheduled, end: page.scheduledEnd, isDone: isDone)
+                    let label = ScheduleLabel(iso: scheduled, end: page.scheduledEnd, isDone: isDone)
+                    if let dateActions, !page.scheduleLocked {
+                        Menu {
+                            PageWhenItems(page: PageFacts(page), choices: WhenChoice.allCases, state: dateActions)
+                        } label: {
+                            label.touchTarget()
+                        }
+                        .menuStyle(.button)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(String(localized: "When: \(label.spokenLabel)"))
+                    } else {
+                        label
+                    }
                 }
             }
 
-            if settings.listDensity != .compact, let subtitle = page.subtitle, !subtitle.isEmpty {
-                Text(subtitle)
-                    .font(.pkBodySm)
-                    .foregroundStyle(.textTertiary)
-                    .lineLimit(1)
-            }
-
-            if hasMeta {
-                HStack(spacing: 10) {
-                    if page.isRecurring {
-                        Label("Repeats", systemImage: "repeat")
-                            .labelStyle(.iconOnly)
-                            .font(.system(size: 10, weight: .semibold))
+            if subtitle != nil || hasMarkers {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.pkBodySm)
+                            .foregroundStyle(.textTertiary)
+                            .lineLimit(1)
                     }
-                    if showsFolder, let folder {
-                        FolderLabel(folder: folder)
-                    }
-                    if !page.tags.isEmpty {
-                        tagList
-                    }
+                    Spacer(minLength: 4)
+                    markers
                 }
-                .font(.pkUISm)
-                .foregroundStyle(.textTertiary)
             }
         }
         .padding(.top, 12 + settings.listDensity.rowPadding)
         .padding(.bottom, 11 + settings.listDensity.rowPadding)
     }
 
-    private var hasMeta: Bool {
-        page.isRecurring || (showsFolder && folder != nil) || !page.tags.isEmpty
+    private var subtitle: String? {
+        guard settings.listDensity != .compact, let subtitle = page.subtitle, !subtitle.isEmpty else { return nil }
+
+        return subtitle
+    }
+
+    private var hasMarkers: Bool {
+        page.isRecurring || (showsFolder && folder != nil)
+    }
+
+    /// Small marks under the date, so the subtitle keeps the line's width: whether the page
+    /// repeats, and in the date views the folder's colour. Tags aren't listed; the page shows them.
+    private var markers: some View {
+        HStack(spacing: 6) {
+            if page.isRecurring {
+                Image(systemName: "repeat")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.textTertiary)
+                    .accessibilityLabel("Repeats")
+            }
+            if showsFolder, let folder {
+                Circle()
+                    .fill(Color(hex: folder.color) ?? Color.textDisabled)
+                    .frame(width: 8, height: 8)
+                    .accessibilityLabel("In \(folder.name)")
+            }
+        }
     }
 
     private var folder: Folder? {
         guard let id = page.folderId else { return nil }
         return store.folders.first { $0.id == id }
-    }
-
-    /// Offsets as ids: "#work #work" is a typeable line, and duplicate ids confuse SwiftUI.
-    private var tagList: some View {
-        HStack(spacing: 6) {
-            ForEach(Array(page.tags.prefix(Self.shownTags).enumerated()), id: \.offset) { _, tag in
-                Text("#\(tag)").lineLimit(1)
-            }
-            if page.tags.count > Self.shownTags {
-                Text("+\(page.tags.count - Self.shownTags)")
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Tagged \(page.tags.joined(separator: ", "))")
-    }
-}
-
-/// A folder's name beside its colour, as a row's metadata shows it.
-struct FolderLabel: View {
-    let folder: Folder
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(Color(hex: folder.color) ?? Color.textDisabled)
-                .frame(width: 7, height: 7)
-            Text(folder.name)
-                .lineLimit(1)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("In \(folder.name)")
     }
 }
 
@@ -181,7 +188,11 @@ struct ScheduleLabel: View {
             .foregroundStyle(color)
             .lineLimit(1)
             .fixedSize()
-            .accessibilityLabel(isOverdue ? String(localized: "Overdue, \(formatted)") : formatted)
+            .accessibilityLabel(spokenLabel)
+    }
+
+    var spokenLabel: String {
+        isOverdue ? String(localized: "Overdue, \(formatted)") : formatted
     }
 
     // Main-actor isolated, which is what makes a shared `DateFormatter` safe in a `static let`.
@@ -226,7 +237,7 @@ struct ScheduleLabel: View {
         return isAllDay ? day : "\(day), \(time)"
     }
 
-    /// All-day is late from the next day; timed, the moment it passes. The Today view's own rules.
+    /// All-day is late from the next day; timed, the moment it passes — the Today view's own rules.
     private var isOverdue: Bool {
         guard let parsed, !isDone else { return false }
         if isAllDay {

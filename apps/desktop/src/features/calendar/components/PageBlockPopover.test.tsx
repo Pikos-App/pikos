@@ -23,6 +23,7 @@ vi.mock("@/shared/context/PagesContext", async (importOriginal) => ({
     deleteRecurrence: vi.fn(),
     folders: [],
     maybeToggleRecurringOccurrence: vi.fn(),
+    maybeUncompleteRecurringClone: () => false,
     recurrenceRules: mocks.recurrenceRules,
     scheduleOnce: vi.fn(),
     uncompleteRecurringOrFlip: vi.fn(),
@@ -145,7 +146,7 @@ describe("PageBlockPopover — reminder bell", () => {
       await screen.findByRole("menuitemcheckbox", { name: /Day before at 9:00/ })
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("menuitemcheckbox", { name: /10 min before/ })
+      screen.queryByRole("menuitemcheckbox", { name: /10 minutes before/ })
     ).not.toBeInTheDocument();
   });
 
@@ -154,7 +155,7 @@ describe("PageBlockPopover — reminder bell", () => {
 
     fireEvent.pointerDown(screen.getByLabelText("Page reminders"), { button: 0, ctrlKey: false });
     expect(
-      await screen.findByRole("menuitemcheckbox", { name: /10 min before/ })
+      await screen.findByRole("menuitemcheckbox", { name: /10 minutes before/ })
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("menuitemcheckbox", { name: /Day before at 9:00/ })
@@ -192,39 +193,100 @@ describe("PageBlockPopover — a locked mirror offers no schedule affordances", 
   });
 });
 
+describe("PageBlockPopover — the date picker", () => {
+  it("opens beside the popover rather than over its rows below", async () => {
+    renderPopover(makePage({}));
+
+    fireEvent.click(screen.getByRole("button", { name: /^Scheduled:/ }));
+
+    const picker = await screen.findByRole("dialog", { name: "Schedule picker" });
+    expect(picker).toHaveAttribute("data-side", "right");
+  });
+});
+
 describe("PageBlockPopover — the delete names what it removes", () => {
   function renderWithDelete(page: PageSummary) {
     return renderWithProviders(
       <AppSettingsProvider>
         <TooltipProvider>
-          <PageBlockPopover onClose={vi.fn()} onDelete={vi.fn()} page={page} />
+          <PageBlockPopover
+            onClose={vi.fn()}
+            onDelete={vi.fn()}
+            onRemoveDate={vi.fn()}
+            page={page}
+          />
         </TooltipProvider>
       </AppSettingsProvider>
     );
   }
 
-  it("names a moved occurrence of an active mirror as a local-only removal", () => {
+  it("names clearing the date as the date picker does", () => {
+    renderWithDelete(makePage({}));
+    expect(screen.getByRole("button", { name: "No date" })).toBeInTheDocument();
+  });
+
+  it("names a moved date of an active mirror as a local-only removal", () => {
     renderWithDelete({
       ...makePage({ scheduleLocked: true, syncState: "active" }),
       originalDate: "2099-01-03T09:00:00",
     } as PageSummary);
-    expect(
-      screen.getByRole("button", { name: "Remove this occurrence from Pikos" })
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete page" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove this date from Pikos" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
-  it("names a moved occurrence of an unlocked series as that occurrence", () => {
+  it("names a moved date of an unlocked series as that date", () => {
     renderWithDelete({
       ...makePage({ syncState: "detached" }),
       originalDate: "2099-01-03T09:00:00",
     } as PageSummary);
-    expect(screen.getByRole("button", { name: "Delete this occurrence" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete this date" })).toBeInTheDocument();
   });
 
-  it("names a real page as the page", () => {
+  it("names a real page's delete as the list row's menu does", () => {
     renderWithDelete(makePage({}));
-    expect(screen.getByRole("button", { name: "Delete page" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+  });
+});
+
+// A one-off page completes from its Status row, already named Complete; a second Complete would
+// leave two controls with one name. A repeating page's date says it completes that date alone.
+describe("PageBlockPopover — a repeating date completes this one", () => {
+  const completeThisOne = () => screen.queryByRole("button", { name: "Complete this one" });
+
+  it("offers it on a repeating page's own date", () => {
+    mocks.recurrenceRules = [
+      { id: "r1", pageId: "p1", rrule: "FREQ=WEEKLY;BYDAY=MO" } as PageRecurrenceRule,
+    ];
+    renderPopover(makePage({}));
+    expect(completeThisOne()).toBeInTheDocument();
+  });
+
+  it("completes a moved date of a series when pressed", () => {
+    renderPopover({
+      ...makePage({ syncState: "detached" }),
+      originalDate: "2099-01-03T09:00:00",
+    } as PageSummary);
+
+    fireEvent.click(completeThisOne()!);
+
+    expect(mocks.updatePage).toHaveBeenCalledWith(
+      "p1",
+      expect.objectContaining({ status: "done" })
+    );
+  });
+
+  it("leaves a one-off page to its Status row", () => {
+    renderPopover(makePage({}));
+    expect(completeThisOne()).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Complete" })).toHaveLength(1);
+  });
+
+  it("is gone once the date is done", () => {
+    renderPopover({
+      ...makePage({ status: "done", syncState: "detached" }),
+      originalDate: "2099-01-03T09:00:00",
+    } as PageSummary);
+    expect(completeThisOne()).toBeNull();
   });
 });
 

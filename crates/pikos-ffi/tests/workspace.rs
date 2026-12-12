@@ -2,6 +2,12 @@
 //! tri-state folder fields become enums, not-found is a distinct error, and the read-only handle is
 //! read-only. Storage behaviour is tested in `pikos-db`.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test code: a panic is how a test fails"
+)]
+
 use pikos_ffi::workspace::FocusOutcome;
 use pikos_ffi::workspace::{
     CompletedScope, FolderAssignment, FolderScope, NewPage, PageEdit, PageQuery, PageRepeat,
@@ -123,19 +129,20 @@ async fn editing_content_restamps_the_schema_version() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     let page = ws.create_page(new_page("Doc")).await.unwrap();
+    let body = r#"{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Edited"}]}]}"#;
 
     let updated = ws
         .update_page(
             page.id.clone(),
             PageEdit {
-                content: Some(r#"{"type":"doc","content":[]}"#.to_string()),
+                content: Some(body.to_string()),
                 ..Default::default()
             },
         )
         .await
         .unwrap();
 
-    assert_eq!(updated.content, r#"{"type":"doc","content":[]}"#);
+    assert_eq!(updated.content, body);
     assert_eq!(updated.content_schema_version, ws.content_schema_version());
 }
 
@@ -329,6 +336,38 @@ async fn trashed_pages_leave_the_listing_and_come_back() {
 
     ws.restore_page(page.id.clone()).await.unwrap();
     assert_eq!(ws.list_pages(PageQuery::default()).await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_trashed_page_is_deleted_forever_alone_and_emptying_takes_the_rest() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let first = ws.create_page(new_page("First")).await.unwrap();
+    let second = ws.create_page(new_page("Second")).await.unwrap();
+    let third = ws.create_page(new_page("Third")).await.unwrap();
+    for id in [&first.id, &second.id, &third.id] {
+        ws.trash_page(id.clone()).await.unwrap();
+    }
+
+    ws.delete_trashed_page(first.id.clone()).await.unwrap();
+    let left: Vec<String> = ws
+        .list_trashed_pages()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|t| t.id)
+        .collect();
+    assert_eq!(left.len(), 2);
+    assert!(!left.contains(&first.id));
+
+    assert_eq!(ws.empty_trash().await.unwrap(), 2);
+    assert!(ws.list_trashed_pages().await.unwrap().is_empty());
+    ws.restore_page(second.id.clone()).await.unwrap();
+    assert!(ws
+        .list_pages(PageQuery::default())
+        .await
+        .unwrap()
+        .is_empty());
 }
 
 #[tokio::test]
@@ -2357,7 +2396,6 @@ async fn an_unreachable_server_reads_as_a_network_problem() {
             "https://nothing.invalid/dav/".to_string(),
             "someone".to_string(),
             "hunter2".to_string(),
-            "Nowhere".to_string(),
         )
         .await
     {
@@ -3767,6 +3805,136 @@ async fn moving_one_occurrence_detaches_it_and_leaves_the_series_alone() {
     assert_eq!(moved.title, "Standup", "it keeps what it was");
 }
 
+#[tokio::test]
+async fn moving_the_heads_own_date_moves_that_date_alone() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let series = ws.create_page(new_page("Standup")).await.unwrap();
+    ws.set_recurrence(
+        series.id.clone(),
+        "FREQ=WEEKLY;BYDAY=MO".to_string(),
+        "2026-03-02T09:00:00".to_string(),
+        None,
+        "UTC".to_string(),
+    )
+    .await
+    .unwrap();
+
+    ws.move_page_date(
+        series.id.clone(),
+        "2026-03-02".to_string(),
+        "2026-03-04T10:00:00".to_string(),
+        None,
+        "UTC".to_string(),
+    )
+    .await
+    .unwrap();
+
+    let head = ws.get_page(series.id.clone()).await.unwrap();
+    assert_eq!(
+        head.scheduled_start.as_deref(),
+        Some("2026-03-09T09:00:00"),
+        "the series goes on from its next Monday, not snapped to the day picked"
+    );
+    let week = ws
+        .calendar_range("2026-03-02".to_string(), "2026-03-08".to_string())
+        .await
+        .unwrap();
+    assert!(
+        !week
+            .iter()
+            .any(|e| e.scheduled_start.starts_with("2026-03-02")),
+        "the Monday it left is empty"
+    );
+    let moved = week
+        .iter()
+        .find(|e| e.scheduled_start == "2026-03-04T10:00:00")
+        .expect("and the date is drawn where it went");
+    assert_ne!(moved.page_id, series.id);
+    assert!(!moved.is_recurring);
+}
+
+#[tokio::test]
+async fn this_and_following_ends_the_series_and_a_copy_repeats_from_the_moved_date() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let series = ws.create_page(new_page("Standup")).await.unwrap();
+    ws.set_recurrence(
+        series.id.clone(),
+        "FREQ=WEEKLY;BYDAY=MO".to_string(),
+        "2026-03-02T09:00:00".to_string(),
+        None,
+        "UTC".to_string(),
+    )
+    .await
+    .unwrap();
+
+    assert!(
+        !ws.can_split_page_series(
+            series.id.clone(),
+            "2026-03-02".to_string(),
+            "2026-03-03T09:00:00".to_string()
+        )
+        .await
+        .unwrap(),
+        "the first date has nothing before it to keep, so All dates is the answer there"
+    );
+    assert!(
+        ws.can_split_page_series(
+            series.id.clone(),
+            "2026-03-16".to_string(),
+            "2026-03-17T10:00:00".to_string()
+        )
+        .await
+        .unwrap(),
+        "a later date moved to a later day splits"
+    );
+
+    ws.split_page_series(
+        series.id.clone(),
+        "2026-03-16".to_string(),
+        "2026-03-17T10:00:00".to_string(),
+        None,
+        "UTC".to_string(),
+    )
+    .await
+    .unwrap();
+
+    let month = ws
+        .calendar_range("2026-03-01".to_string(), "2026-03-31".to_string())
+        .await
+        .unwrap();
+    let starts = |id: &str| -> Vec<String> {
+        let mut s: Vec<String> = month
+            .iter()
+            .filter(|e| e.page_id == id)
+            .map(|e| e.scheduled_start.clone())
+            .collect();
+        s.sort();
+        s
+    };
+    assert_eq!(
+        starts(&series.id),
+        vec!["2026-03-02T09:00:00", "2026-03-09T09:00:00"],
+        "the series keeps the Mondays before the split and stops there"
+    );
+    let rest = month
+        .iter()
+        .find(|e| e.page_id != series.id)
+        .expect("a second series carries on");
+    assert_eq!(
+        starts(&rest.page_id),
+        vec![
+            "2026-03-17T10:00:00",
+            "2026-03-24T10:00:00",
+            "2026-03-31T10:00:00"
+        ],
+        "from the moved date, on its weekday and time"
+    );
+    assert!(rest.is_recurring);
+    assert_eq!(rest.title, "Standup");
+}
+
 /// A calendar's times are the calendar's.
 #[tokio::test]
 async fn an_occurrence_of_a_live_mirror_cannot_be_moved() {
@@ -4322,7 +4490,7 @@ async fn the_bulk_move_lands_every_overdue_page_on_today_and_keeps_its_shape() {
     )
     .await;
 
-    let result = ws.move_overdue_to_today().await.unwrap();
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
     assert_eq!(result.moved.len(), 2, "{}", result.label);
 
     let moved_all_day = ws.get_page(all_day).await.unwrap();
@@ -4345,9 +4513,10 @@ async fn the_bulk_move_lands_every_overdue_page_on_today_and_keeps_its_shape() {
     );
 }
 
-/// What the button must not touch, and must say it did not touch.
+/// A repeating page's overdue date comes along as a page of its own; a calendar's page stays,
+/// and the sentence says so.
 #[tokio::test]
-async fn a_recurring_series_and_a_calendars_page_are_left_where_they_are() {
+async fn a_repeating_pages_date_moves_alone_and_a_calendars_page_stays() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
 
@@ -4356,7 +4525,7 @@ async fn a_recurring_series_and_a_calendars_page_are_left_where_they_are() {
     let series = ws.create_page(new_page("Standup")).await.unwrap();
     ws.set_recurrence(
         series.id.clone(),
-        "FREQ=DAILY".to_string(),
+        "FREQ=WEEKLY".to_string(),
         format!("{}T09:00:00", days_ago(4)),
         None,
         "UTC".to_string(),
@@ -4366,31 +4535,46 @@ async fn a_recurring_series_and_a_calendars_page_are_left_where_they_are() {
 
     let mirrored = overdue_page(&ws, "Book club", &format!("{}T19:00:00", days_ago(2)), None).await;
     link_to_a_calendar(&tmp.path, &mirrored).await;
-
-    let before_series = ws
-        .get_page(series.id.clone())
-        .await
-        .unwrap()
-        .scheduled_start;
     let before_mirror = ws.get_page(mirrored.clone()).await.unwrap().scheduled_start;
 
-    let result = ws.move_overdue_to_today().await.unwrap();
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
 
     assert_eq!(
         result.moved.iter().map(|m| &m.page_id).collect::<Vec<_>>(),
         vec![&plain],
-        "only the ordinary page moves"
+        "only the plain page can be put back"
     );
-    assert_eq!(result.recurring_kept, 1);
     assert_eq!(result.synced_kept, 1);
     assert_eq!(
-        result.label, "Moved 1 · 1 recurring, 1 synced left",
-        "and the sentence names both, or the user thinks it moved everything"
+        result.label, "Moved 2 pages to today. Left 1 page set by a synced calendar",
+        "the sentence names what stayed, or the user thinks it moved everything"
     );
+
+    let (today, _) = pikos_db::now_local_parts();
+    let next_week = {
+        let parsed = pikos_core::dates::parse_local_iso(&days_ago(4)).unwrap();
+        pikos_core::dates::format_date_only(&(parsed + chrono::Duration::days(7)))
+    };
     assert_eq!(
-        ws.get_page(series.id).await.unwrap().scheduled_start,
-        before_series,
-        "dragging a series anchor forward erases the gap rather than resolving it"
+        ws.get_page(series.id.clone())
+            .await
+            .unwrap()
+            .scheduled_start,
+        Some(format!("{next_week}T09:00:00")),
+        "the series goes on from its next date"
+    );
+    let standups: Vec<Option<String>> = ws
+        .list_pages(PageQuery::default())
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|p| p.title == "Standup" && p.id != series.id)
+        .map(|p| p.scheduled_start)
+        .collect();
+    assert_eq!(
+        standups,
+        vec![Some(format!("{today}T09:00:00"))],
+        "the overdue date is a page of its own today, at its own hour"
     );
     assert_eq!(
         ws.get_page(mirrored).await.unwrap().scheduled_start,
@@ -4407,33 +4591,21 @@ async fn a_clear_backlog_reports_that_there_was_nothing_to_do() {
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     overdue_page(&ws, "Next week", "2099-01-01", None).await;
 
-    let result = ws.move_overdue_to_today().await.unwrap();
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
     assert!(result.moved.is_empty());
     assert_eq!(result.label, "Nothing to move");
 }
 
-/// A series that is not late is not "left behind".
+/// A page that is not late is not "left behind".
 #[tokio::test]
-async fn a_series_dated_ahead_is_not_counted_as_left_behind() {
+async fn a_calendars_page_dated_ahead_is_not_counted_as_left_behind() {
     let tmp = TempWorkspace::new();
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
-
-    let series = ws.create_page(new_page("Standup")).await.unwrap();
-    ws.set_recurrence(
-        series.id.clone(),
-        "FREQ=DAILY".to_string(),
-        "2099-03-02T09:00:00".to_string(),
-        None,
-        "UTC".to_string(),
-    )
-    .await
-    .unwrap();
 
     let mirrored = overdue_page(&ws, "Book club", "2099-04-01T19:00:00", None).await;
     link_to_a_calendar(&tmp.path, &mirrored).await;
 
-    let result = ws.move_overdue_to_today().await.unwrap();
-    assert_eq!(result.recurring_kept, 0);
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
     assert_eq!(result.synced_kept, 0);
     assert_eq!(
         result.label, "Nothing to move",
@@ -4450,7 +4622,7 @@ async fn the_bulk_move_leaves_completed_pages_alone() {
     let was = ws.get_page(done.clone()).await.unwrap().scheduled_start;
     ws.set_page_status(done.clone(), true).await.unwrap();
 
-    let result = ws.move_overdue_to_today().await.unwrap();
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
     assert!(result.moved.is_empty(), "{}", result.label);
     assert_eq!(
         ws.get_page(done).await.unwrap().scheduled_start,
@@ -4468,7 +4640,7 @@ async fn undoing_the_bulk_move_puts_every_page_back_where_it_was() {
     let end = format!("{}T09:30:00", days_ago(3));
     let page = overdue_page(&ws, "Standup", &start, Some(&end)).await;
 
-    let result = ws.move_overdue_to_today().await.unwrap();
+    let result = ws.move_overdue_to_today("UTC".to_string()).await.unwrap();
     assert_eq!(result.moved.len(), 1);
     assert_ne!(
         ws.get_page(page.clone())
@@ -4644,27 +4816,84 @@ async fn the_markdown_export_is_a_tree_of_relative_paths() {
     tagged_page(&ws, "Standup notes", Some(folder.id), &[], 0, None).await;
     tagged_page(&ws, "Loose thought", None, &[], 0, None).await;
 
-    let files = ws.export_markdown(false).await.unwrap();
-    let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
-    assert!(paths.contains(&"Work/Standup notes.md"), "{paths:?}");
+    let out = TempExport::new();
+
+    ws.export_markdown(out.root(), out.assets(), false)
+        .await
+        .unwrap();
+
     assert!(
-        paths.contains(&"Loose thought.md"),
+        out.path.join("export/Loose thought.md").is_file(),
         "an unfiled page sits at the root"
     );
+    let filed = std::fs::read_to_string(out.path.join("export/Work/Standup notes.md")).unwrap();
     assert!(
-        paths
-            .iter()
-            .all(|p| !p.starts_with('/') && !p.contains("..")),
-        "a path that escapes the export root would write outside it: {paths:?}"
+        filed.starts_with("---\ntitle: \"Standup notes\"\n"),
+        "each file opens with its frontmatter: {filed:?}"
     );
-    let filed = files.iter().find(|f| f.path.starts_with("Work/")).unwrap();
-    assert!(
-        filed
-            .contents
-            .starts_with("---\ntitle: \"Standup notes\"\n"),
-        "each file opens with its frontmatter: {:?}",
-        filed.contents
-    );
+}
+
+/// The phone saves a picked photo into the workspace's images folder and stores `assets/<name>`.
+#[tokio::test]
+async fn the_markdown_export_carries_the_images_its_pages_show() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let out = TempExport::new();
+    std::fs::create_dir_all(out.path.join("images")).unwrap();
+    std::fs::write(out.path.join("images/photo.png"), b"png bytes").unwrap();
+    let folder = ws.create_folder("Trips".to_string(), None).await.unwrap();
+    let content = serde_json::json!({
+        "type": "doc",
+        "content": [{ "type": "image", "attrs": {
+            "src": "assets/photo.png", "data-asset-path": "assets/photo.png" } }]
+    });
+    ws.create_page(NewPage {
+        title: "Paris".to_string(),
+        subtitle: None,
+        folder_id: Some(folder.id),
+        content: Some(content.to_string()),
+        tags: None,
+        scheduled_start: None,
+        scheduled_end: None,
+    })
+    .await
+    .unwrap();
+
+    ws.export_markdown(out.root(), out.assets(), false)
+        .await
+        .unwrap();
+
+    let copied = std::fs::read(out.path.join("export/assets/photo.png")).unwrap();
+    assert_eq!(copied, b"png bytes");
+    let page = std::fs::read_to_string(out.path.join("export/Trips/Paris.md")).unwrap();
+    assert!(page.contains("](../assets/photo.png)"), "{page}");
+}
+
+/// A scratch directory holding an export's destination (`export/`) and a workspace's images
+/// folder (`images/`).
+struct TempExport {
+    path: std::path::PathBuf,
+}
+
+impl TempExport {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("pikos-ffi-export-{}", unique_suffix()));
+        TempExport { path }
+    }
+
+    fn root(&self) -> String {
+        self.path.join("export").to_string_lossy().into_owned()
+    }
+
+    fn assets(&self) -> String {
+        self.path.join("images").to_string_lossy().into_owned()
+    }
+}
+
+impl Drop for TempExport {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
 }
 
 /// A title with a slash in it must not become a directory.
@@ -4674,10 +4903,19 @@ async fn a_title_that_looks_like_a_path_is_flattened_into_a_filename() {
     let ws = Workspace::open(tmp.path.clone()).await.unwrap();
     tagged_page(&ws, "Q1/Q2 planning", None, &[], 0, None).await;
 
-    let files = ws.export_markdown(false).await.unwrap();
-    assert_eq!(files.len(), 1);
+    let out = TempExport::new();
+
+    ws.export_markdown(out.root(), out.assets(), false)
+        .await
+        .unwrap();
+
+    let written: Vec<String> = std::fs::read_dir(out.path.join("export"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
     assert_eq!(
-        files[0].path, "Q1_Q2 planning.md",
+        written,
+        ["Q1_Q2 planning.md"],
         "or the export writes into a directory nobody asked for"
     );
 }
@@ -4700,6 +4938,41 @@ async fn the_backup_is_a_database_that_opens_and_carries_the_pages() {
         ["Quarterly report"]
     );
     let _ = std::fs::remove_file(&destination);
+}
+
+// qa: IOS-104:2
+#[tokio::test]
+async fn restoring_a_backup_puts_its_pages_back_and_leaves_the_handle_to_be_reopened() {
+    let dir = std::env::temp_dir().join(format!("pikos-ffi-restore-{}", unique_suffix()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("pikos.sqlite").to_string_lossy().into_owned();
+    let backup = dir
+        .join("Backups")
+        .join("pikos.sqlite")
+        .to_string_lossy()
+        .into_owned();
+    std::fs::create_dir_all(dir.join("Backups")).unwrap();
+    let ws = Workspace::open(path.clone()).await.unwrap();
+    tagged_page(&ws, "Kept", None, &[], 0, None).await;
+    ws.backup_database(backup.clone()).await.unwrap();
+    tagged_page(&ws, "Made after the backup", None, &[], 0, None).await;
+
+    ws.restore_backup(backup).await.unwrap();
+
+    assert!(
+        ws.list_pages(PageQuery::default()).await.is_err(),
+        "the old handle still reads a file the restore replaced"
+    );
+    let reopened = Workspace::open(path).await.unwrap();
+    let titles: Vec<String> = reopened
+        .list_pages(PageQuery::default())
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|p| p.title)
+        .collect();
+    assert_eq!(titles, ["Kept"]);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]

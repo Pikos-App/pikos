@@ -58,6 +58,33 @@ fn reading_and_writing_a_page_again_changes_nothing() {
 }
 
 #[test]
+fn a_blank_line_parts_paragraphs_and_each_one_past_it_is_an_empty_line() {
+    let texts = |markdown: &str| -> Vec<String> {
+        markdown_to_prosemirror(markdown).unwrap()["content"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|block| {
+                block["content"][0]["text"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string()
+            })
+            .collect()
+    };
+
+    assert_eq!(texts("one\n\ntwo\n\nthree\n"), ["one", "two", "three"]);
+    assert_eq!(
+        texts("one\n\n\ntwo\n\n\n\nthree\n"),
+        ["one", "", "two", "", "", "three"]
+    );
+
+    let gapped = "one\n\n\ntwo\n\nthree\n";
+    let back = crate::prosemirror_to_markdown(&markdown_to_prosemirror(gapped).unwrap());
+    assert_eq!(back, gapped);
+}
+
+#[test]
 fn a_url_is_encoded_once() {
     assert_eq!(normalize_url("https://x.io/café"), "https://x.io/caf%C3%A9");
     assert_eq!(normalize_url("https://x.io/a%20b"), "https://x.io/a%20b");

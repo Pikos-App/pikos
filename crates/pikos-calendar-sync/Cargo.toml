@@ -13,7 +13,7 @@ pikos-db = { path = "../pikos-db" }
 pikos-recurrence = { path = "../pikos-recurrence", features = ["tz"] }
 # The engine writes the per-calendar cursor/timestamps back through the same pool
 # pikos-db owns; same version/features so the SqlitePool type unifies.
-sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio"] }
 # rustls (no OpenSSL) keeps non-macOS builds system-lib-free. Manual roots: `http.rs` supplies the
 # TLS config, so no bundled root list is compiled in.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-manual-roots"] }
@@ -51,6 +51,10 @@ psl = "2.1.232"
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 keyring = { version = "3.6.3", features = ["apple-native"] }
 
+# keyring can't list or delete by service alone, which the wipe needs.
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.7.0"
+
 # Secret Service over D-Bus: GNOME Keyring, KWallet 5.97+, KeePassXC. `sync-` because
 # `CredentialStore` is a sync trait, and keyring's async backend still blocks, which
 # deadlocks under a tokio runtime. `crypto-rust` encrypts the D-Bus session without
@@ -63,8 +67,16 @@ keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust"]
 [target.'cfg(not(any(target_os = "macos", target_os = "ios", target_os = "linux")))'.dependencies]
 keyring = "3.6.3"
 
+[features]
+# The replay server and the in-memory keychain, for another crate's tests to drive this one's
+# real client with. Enable only from dev-dependencies.
+test-support = ["tokio/rt"]
+
 [dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync"] }
+tokio ={ version = "1", features = ["macros", "rt", "rt-multi-thread", "sync"] }
 # test-support re-exports test_pool + insert_test_* so the engine's Layer-3 tests
 # share pikos-db's migration tree + fixtures rather than carrying their own.
 pikos-db = { path = "../pikos-db", features = ["test-support"] }
+
+[lints]
+workspace = true

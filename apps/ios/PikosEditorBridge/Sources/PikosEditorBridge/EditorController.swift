@@ -10,6 +10,9 @@ import WebKit
 protocol EditorMessageSink: AnyObject {
     var isReady: Bool { get }
     func deliver(_ message: EditorBridge.Outgoing)
+    /// Returns once the editor has run the message, and so after any message it posted back while
+    /// running it: WebKit hands script messages to the host in order, ahead of the evaluation's reply.
+    func deliverAndWait(_ message: EditorBridge.Outgoing) async
 }
 
 /// A handle for sending commands into a live editor.
@@ -47,6 +50,11 @@ public final class EditorController {
         send(.toggleBlock(.init(headingLevel: block.headingLevel, nodeType: block.nodeType)))
     }
 
+    /// Link the selection, or the link under the caret, to an address; an empty one removes it.
+    public func setLink(_ href: String) {
+        send(.setLink(.init(href: href)))
+    }
+
     public func focus() {
         send(.focus(.init()))
     }
@@ -63,6 +71,13 @@ public final class EditorController {
         send(.blur(.init()))
     }
 
+    /// Have the editor report typing still inside its debounce, returning once that report has
+    /// reached `EditorWebView.onDocumentChanged`. For a host about to store the body.
+    public func flush() async {
+        guard let sink, sink.isReady else { return }
+        await sink.deliverAndWait(.flush(.init()))
+    }
+
     /// Insert an image the app has already written into the workspace.
     ///
     /// Takes the stored asset path, not a URL, which would only work on the device that made it.
@@ -70,9 +85,19 @@ public final class EditorController {
         send(.insertImage(.init(assetPath: assetPath)))
     }
 
-    private func send(_ message: EditorBridge.Outgoing) {
-        guard let sink, sink.isReady else { return }
+    /// Offer the editor a newer body of the open page, which it shows in place or refuses, and
+    /// answers through `EditorWebView.onReloadAnswered`. False when no editor took it, so no
+    /// answer will come.
+    @discardableResult
+    public func reload(pageId: String, doc: String, changesSeen: Int) -> Bool {
+        send(.reload(.init(changesSeen: changesSeen, doc: doc, pageId: pageId)))
+    }
+
+    @discardableResult
+    private func send(_ message: EditorBridge.Outgoing) -> Bool {
+        guard let sink, sink.isReady else { return false }
         sink.deliver(message)
+        return true
     }
 
     /// Mirrors the webview's allowlist, which refuses anything else.

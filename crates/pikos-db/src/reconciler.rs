@@ -1,11 +1,15 @@
-//! The shared reconciler: turns a provider-agnostic [`SyncDelta`] into page writes.
-//! Both providers co-own it, so `reconciler_tests.rs` pins it.
+//! The shared reconciler: turns a provider-agnostic [`SyncDelta`] into page writes. Both
+//! providers share it, so it is the regression surface, pinned by the synthetic corpus in
+//! `reconciler_tests.rs`.
 //!
-//! A removal, and [`teardown_calendar`] across a whole calendar, detach an owned page
-//! and hard-delete a bare mirror. The ownership decision always errs toward keeping.
+//! The upsert path has three field layers (locked mirror, seeded description, user layer) plus
+//! per-instant timezone normalization. The lifecycle path detaches an owned page or hard-deletes
+//! a bare mirror on removal, and [`teardown_calendar`] applies the same own-vs-delete rule
+//! across a calendar. Ownership always errs toward keeping.
 
 use chrono::{NaiveDateTime, TimeZone, Utc};
 use chrono_tz::Tz;
+pub(crate) use pikos_core::hash::fnv_hex;
 use pikos_recurrence::{rewrite_until_with, zoned, WallClock};
 
 use self::allday_end::InclusiveEnd;
@@ -16,25 +20,27 @@ use crate::sync_delta::{
 };
 use crate::{device_zone, now_iso};
 
-/// The compact form RFC 5545 spells an `UNTIL` instant in.
+/// The compact form RFC 5545 spells an `UNTIL` instant in; the only place here that isn't a
+/// [`WallClock`].
 const UNTIL_FMT: &str = "%Y%m%dT%H%M%S";
 
-/// Stamped when an event carries no zone, since `page_recurrence_rules.timezone` is NOT NULL.
+/// Stamped on an event with no zone, since all-day recurring events have none but
+/// `page_recurrence_rules.timezone` is NOT NULL.
 const SENTINEL_TZ: &str = "UTC";
 
-/// Pages severed per teardown transaction, small enough that a concurrent editor write
-/// can wait out the lock inside its retry budget. Matches the sync engine's backfill batch.
+/// Pages severed per teardown transaction. Keeps the write-lock hold short enough that a
+/// concurrent editor write can wait it out inside its retry budget, as with the engine's
+/// backfill batch. About 0.1 ms per page.
 const TEARDOWN_BATCH: i64 = 200;
 
-/// How many times the page drain restarts from the top. The cursor only walks
-/// `page_sync.id` forward, but a sync pass in flight when disable began commits rows
-/// with random-sorting uuids, many below a cursor already past, and a link left active
-/// in a de-flagged folder is a permanently locked page. One restart catches those; the
-/// cap is a livelock backstop, since the caller clears `enabled` first and the poll
-/// loop selects on it.
+/// How many times the page drain restarts from the top. The cursor only walks `page_sync.id`
+/// forward, but a sync pass in flight when disable began commits rows with random-sorting
+/// uuids, about half below a cursor already passed, and a link left active in a de-flagged
+/// folder is a permanently locked page. One restart catches those; the cap is a livelock
+/// backstop, since the caller clears `enabled` first and the poll loop selects on it.
 const TEARDOWN_MAX_DRAINS: u32 = 4;
 
-/// The calendar a reconcile runs against. The engine resolves the folder; the
+/// The calendar a reconcile runs against. The engine hands in the system folder; the
 /// reconciler never decides folder policy.
 pub struct ReconcileContext {
     pub account_id: String,
@@ -51,25 +57,25 @@ pub fn backfill_window_start() -> chrono::NaiveDate {
     chrono::Local::now().date_naive() - chrono::Days::new(crate::sync::BACKFILL_DAYS as u64)
 }
 
-/// What a reconcile surfaced for the engine: orphan masters needing a targeted fetch,
-/// and `applied`, the count of upserts and removals that mutated state (an etag no-op or
-/// tombstoned skip is not counted), from which the engine derives its UI-reload signal.
+/// What a reconcile surfaced for the engine: orphan masters needing a targeted fetch, and
+/// `applied`, the count of upserts and removals that mutated state (an etag no-op or tombstoned
+/// skip isn't counted). The engine derives its `changed` signal from `applied`, not delta size.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct ReconcileOutcome {
     pub missing_masters: Vec<MissingMaster>,
     pub applied: usize,
 }
 
-/// An occurrence delta whose series has no stored rule and no master in this batch.
-/// The engine resolves it with one `fetch_event` against `series_ref`, then re-runs.
+/// An occurrence delta whose series has no stored rule and no master in this batch. The engine
+/// resolves it with one targeted `fetch_event` against `series_ref`, then re-runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MissingMaster {
     pub ical_uid: String,
     pub series_ref: String,
 }
 
-/// Applies a delta in one transaction, so a mid-delta failure rolls back whole and a
-/// retry re-applies cleanly.
+/// Applies a delta's upserts in one transaction, so a failure rolls back whole and a retry
+/// re-applies cleanly.
 pub async fn reconcile(
     pool: &sqlx::SqlitePool,
     ctx: &ReconcileContext,
@@ -78,7 +84,8 @@ pub async fn reconcile(
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let mut outcome = ReconcileOutcome::default();
 
-    // Whole events first, so a master in the same batch is stored before its occurrences.
+    // Whole events and series first, so a master in the same batch is stored before any
+    // occurrence delta that references it.
     let mut written = Vec::new();
     for item in &delta.upserts {
         if let UpsertItem::Event(ev) = item {
@@ -109,8 +116,9 @@ pub async fn reconcile(
     Ok(outcome)
 }
 
-/// Upserts a whole event or series: match by external_id, else re-link by `ical_uid`
-/// in-calendar, else create. Returns the page written, `None` on a skip.
+/// Upserts a whole event or series: match by external_id, else re-link by `ical_uid` in the
+/// calendar, else create. Returns the page written, `None` on a tombstoned or unchanged-etag
+/// skip.
 async fn apply_event(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     ctx: &ReconcileContext,
@@ -128,14 +136,14 @@ async fn apply_event(
     .fetch_optional(&mut **tx)
     .await?;
 
-    // A tombstoned link is a local delete; upserting would resurrect it from trash.
+    // A tombstoned link means the user deleted it; skip so sync can't resurrect it from trash.
     if matches!(&existing, Some((_, _, _, state, _)) if state == "tombstoned") {
         return Ok(None);
     }
 
-    // A detached page the user then trashed stays severed there: reactivating it would
-    // rewrite an invisible row and re-lock it on restore. Drop the stale link to free its
-    // `external_id`, then mirror the live event fresh.
+    // A detached page the user then trashed stays severed there: reactivating would rewrite an
+    // invisible row and re-lock it on restore. Drop the stale link to free its `external_id`,
+    // then mirror the live event fresh.
     if let Some((page_sync_id, page_id, _, _, true)) = &existing {
         sqlx::query("DELETE FROM page_sync WHERE id = ?")
             .bind(page_sync_id)
@@ -175,9 +183,9 @@ async fn apply_event(
     let (mirror_location, mirror_attendees) = mirror_values(&ev.core);
 
     let (page_id, is_new) = if let Some((page_sync_id, page_id, stored_etag, state, _)) = existing {
-        // An unchanged etag skips every write, so a token-reject full re-sync doesn't
-        // refloat every synced page as recent. Only when active: a detached row with the
-        // same etag must fall through to reactivate, or live sync never resumes.
+        // An unchanged etag skips every write, so a full re-sync doesn't refloat every page as
+        // recent. Only when active: a detached row with the same etag must fall through to
+        // reactivate, or live sync never resumes.
         if state == "active" && ev.core.etag.is_some() && stored_etag == ev.core.etag {
             return Ok(None);
         }
@@ -236,8 +244,8 @@ async fn apply_event(
     Ok(Some(page_id))
 }
 
-/// A synced series as the split check reads it: the day it starts and, when its rule is
-/// bounded by a date, the day it ends, both in the rule's own wall clock.
+/// A synced series as the split check reads it: its start day and, when its rule is bounded by
+/// a date, its end day, in the rule's wall clock.
 struct SeriesSpan {
     page_id: String,
     starts: String,
@@ -254,9 +262,8 @@ impl SeriesSpan {
     }
 }
 
-/// The day an `UNTIL` bound falls on, as `YYYY-MM-DD`. The reconciler stores it as the
-/// rule's wall clock (`rewrite_until_to_wall_clock`), so its date is the last day the
-/// series can land on. A `COUNT` or an open rule has none.
+/// The day an `UNTIL` bound falls on, as `YYYY-MM-DD`: the last day the series can land on,
+/// since it is stored in the rule's wall clock. A `COUNT` or open rule has none.
 fn until_day(rrule: &str) -> Option<String> {
     let value = rrule
         .split(';')
@@ -272,18 +279,19 @@ fn until_day(rrule: &str) -> Option<String> {
     ))
 }
 
-/// Editing a repeating event "this and following" ends the series the day before and
-/// starts a new event for the rest, and neither provider links the two (Google gives the
-/// rest its own id, CalDAV its own UID). Dates already ticked or skipped from that day on
-/// stay keyed to the ended page, where nothing reads them, while the rest shows them open.
+/// Editing a repeating event "this and following" ends the series the day before and starts a
+/// new event for the rest, and neither provider links the two (Google gives the rest an id,
+/// CalDAV a UID). Dates already ticked or skipped from that day on stay keyed to the ended
+/// page, where nothing reads them, while the rest shows them open.
 ///
-/// So each series a batch wrote is checked from both sides, after the whole batch because
-/// the halves can arrive in either order or in different syncs. One that ended hands dates
-/// resolved past its end to the same-titled series in its calendar that starts first after
-/// it. One that starts takes them from the same-titled series that ended last before it.
+/// So once a batch's events are in, each series it wrote is checked from both sides. One that
+/// ended, with dates resolved past its end, hands them to the same-titled series in its
+/// calendar that starts first after that end. One newly starting takes them from the
+/// same-titled series that ended last before it starts. After the whole batch, because the
+/// halves can arrive in either order or in different syncs.
 ///
-/// Only dates past the old end move, and only those the rest has an occurrence on, so a
-/// date the edit put on another day stays put. A rest renamed in the same edit isn't
+/// Only dates past the old end move, so a same-titled series that ended on its own hands on
+/// nothing, and only dates the rest has an occurrence on. A rest renamed in the same edit isn't
 /// recognised.
 async fn carry_split_series(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
@@ -354,6 +362,9 @@ async fn carry_past_end(
         .and_then(|d| d.succ_opt())
         .map(|d| d.format("%Y-%m-%d").to_string())
     else {
+        log::warn!(
+            "reconciler: page {from_page} ends on {ends}, which isn't a day, so nothing past it moves to page {to_page}"
+        );
         return Ok(());
     };
     let (ticked, ticks_left) = move_occurring_dates(
@@ -376,7 +387,8 @@ async fn carry_past_end(
         to_page,
     )
     .await?;
-    // Dates left behind are the case worth finding in the log.
+    // Log only moves: a pass seeing both halves checks the pair twice, and the second finds
+    // nothing.
     if ticked + skipped + ticks_left + skips_left > 0 {
         log::info!(
             "calendar_sync_split_carry from={from_page} to={to_page} after={ends} \
@@ -391,12 +403,12 @@ async fn carry_past_end(
     Ok(())
 }
 
-/// Moves each date `select` reads off `from_page` from `from_day` on that `to_page` has
-/// an occurrence on. Returns how many moved and how many stayed.
+/// Moves each date `select` reads off `from_page` from `from_day` on that `to_page` has an
+/// occurrence on. Returns how many moved and how many stayed.
 async fn move_occurring_dates(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    select: &str,
-    update: &str,
+    select: &'static str,
+    update: &'static str,
     from_page: &str,
     from_day: &str,
     to_page: &str,
@@ -423,9 +435,11 @@ async fn move_occurring_dates(
 
 /// Whether a one-off event was over before `window`, the first day the sync reaches.
 ///
-/// Neither provider's incremental cursor is windowed, so a resumed one hands over every
-/// changed event of any age, and each would become an open page at its own date. Only a
-/// new page is refused; one already stored still takes the change.
+/// Neither provider's incremental cursor is windowed, so a resumed one hands over every event
+/// changed upstream since it was stored, of any age, where a full enumerate asks only from the
+/// window on. Without this, a re-authorisation sent a work calendar's one-offs from a year back
+/// and each became an open page. Only a new page is refused; one already stored takes the
+/// change.
 fn one_off_ended_before_window(ev: &EventUpsert, window: chrono::NaiveDate) -> bool {
     if ev.recurrence.is_some() {
         return false;
@@ -438,10 +452,11 @@ fn one_off_ended_before_window(ev: &EventUpsert, window: chrono::NaiveDate) -> b
 /// Whether a series ran out before `window`, the first day the sync reaches: no occurrence
 /// on or after it, and no instance moved into it.
 ///
-/// Google returns a recurring master whole, so a series cut short a year ago still arrives
-/// and would sit at its last date as an open page nothing can tick. CalDAV's time-range
-/// query omits it, but neither incremental cursor is windowed, so the check lives here for
-/// every path. Only a bounded rule can end; one the engine can't read is kept.
+/// Google's `events.list` with `singleEvents=false` returns a recurring master whole, so a
+/// series a "this and following" edit cut short a year ago still arrives and would sit in the
+/// list as an open page nothing can tick. CalDAV's time-range query leaves it out, but neither
+/// incremental cursor is windowed, so the check lives here for every path. Only a bounded rule
+/// can end; one the engine can't read is kept.
 fn ended_before_window(ev: &EventUpsert, window: chrono::NaiveDate) -> bool {
     let Some(rec) = &ev.recurrence else {
         return false;
@@ -474,7 +489,8 @@ fn rule_ended(rrule: &str, start: &str, tz: &str, window: chrono::NaiveDate) -> 
 
 /// Removes this calendar's stored live series that ended before `ctx.window_start`, as an
 /// upstream deletion would: detached if owned, deleted if not. Runs every pass, since an
-/// incremental cursor never re-sends an unchanged series. Returns how many it removed.
+/// incremental cursor never re-sends an unchanged series. Its own retried transaction; returns
+/// how many it removed.
 pub async fn remove_ended_series(
     pool: &sqlx::SqlitePool,
     ctx: &ReconcileContext,
@@ -516,8 +532,8 @@ pub async fn remove_ended_series(
     .await
 }
 
-/// Moves a reactivated page back into its calendar folder: a detached page may have been
-/// filed anywhere, and once re-linked it is locked and expected to live there. Leaves
+/// Moves a reactivated page back into its calendar folder: a detached page files anywhere, and
+/// once re-linked every other surface reads it as living in its calendar folder. Leaves
 /// `updated_at` alone, since the page didn't change.
 async fn reclaim_calendar_folder(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
@@ -533,8 +549,9 @@ async fn reclaim_calendar_folder(
     Ok(())
 }
 
-/// Finds a re-linkable page by `ical_uid`, scoped to this calendar: across calendars the
-/// identity would ping-pong every poll. Trashed pages are excluded (see [`apply_event`]).
+/// Finds a re-linkable page by `ical_uid`, scoped to this calendar, since matching across
+/// calendars would ping-pong the identity every poll. Trashed pages are excluded, as at the
+/// `external_id` match in [`apply_event`].
 async fn find_relink(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     ctx: &ReconcileContext,
@@ -552,19 +569,20 @@ async fn find_relink(
     .await?)
 }
 
-/// Replaces the page's mirror schedule wholesale. The reconciler fully owns it for a
-/// synced page, so delete-and-reinsert is an idempotent write, and fresh row ids re-arm a
-/// reminder an upstream time edit moved (updating in place would need
-/// [`crate::notification_log::clear_reminder_log_tx`]).
+/// Replaces the page's mirror schedule wholesale. The schedule is fully reconciler-owned, so
+/// delete-and-reinsert is the simplest idempotent write. Fresh row ids also re-arm a reminder
+/// an upstream time edit moved; updating in place would need
+/// [`crate::notification_log::clear_reminder_log_tx`].
 ///
-/// A [`OccurrenceFidelity::MasterOnly`] bundle can't see the series' exdates and overrides,
-/// so those are read back before the delete and re-applied under the new rule: union for
-/// exdates, incoming-wins by `original_date` for overrides, and only while the pattern
-/// still matches (see [`load_carried_occurrences`]).
+/// A [`OccurrenceFidelity::MasterOnly`] bundle is the exception: it can't see the series'
+/// exdates and overrides, so those are read back before the delete and re-applied under the
+/// new rule: union for exdates, incoming-wins by `original_date` for overrides, and only while
+/// the pattern still matches (see [`load_carried_occurrences`]).
 ///
-/// A recurring page's head is then recomputed to its oldest-open occurrence, with the
-/// derivation owning terminal status both ways. Rewriting a page that had a rule first
-/// un-marks a stale terminal `done`: a recurrence-to-single drop leaves no rule to clear
+/// A recurring page's head is then recomputed to its oldest-open occurrence (the completed and
+/// skip sets, keyed by `page_id`, survive the rewrite and may push it past the raw base), the
+/// derivation owning terminal status both directions. Any rewrite of a page that had a rule
+/// first un-marks a stale terminal `done`: a recurrence-to-single drop leaves no rule to clear
 /// it, and an engine-rejected new rule makes the recompute skip, leaving the page invisibly
 /// `done`. A supported recompute re-marks it if the new series is still exhausted.
 async fn write_schedule(
@@ -580,7 +598,7 @@ async fn write_schedule(
             .await?;
 
     let tz = ev.schedule.timezone.as_deref().unwrap_or(SENTINEL_TZ);
-    // Only UNTIL still carries a zone; the rest arrives wall-clock.
+    // Only UNTIL still carries a zone; dtstart, EXDATE and original_date arrive as wall-clock.
     let rrule = ev
         .recurrence
         .as_ref()
@@ -605,7 +623,7 @@ async fn write_schedule(
     let base_end = InclusiveEnd::from_provider(&ev.schedule.end);
 
     if let (Some(rec), Some(rrule)) = (&ev.recurrence, &rrule) {
-        let rule_id = uuid::Uuid::new_v4().to_string();
+        let rule_id = crate::fresh::id();
         let mut exdates = carried.exdates;
         for d in &rec.exdates {
             if !exdates.contains(d) {
@@ -692,7 +710,8 @@ async fn write_schedule(
         .await?;
     }
 
-    // The recompute below refines this base-occurrence floor.
+    // Base-occurrence floor, refined by the recurring recompute below; also clears a stale
+    // terminal `done` (see the fn doc).
     let clear_terminal = had_rule;
     sqlx::query(
         "UPDATE pages SET scheduled_start = ?1, scheduled_end = ?2,
@@ -716,7 +735,7 @@ async fn write_schedule(
 }
 
 /// A series' stored occurrence deltas, read back so a `MasterOnly` rewrite can carry them
-/// across.
+/// across. Empty when the page has no rule yet.
 #[derive(Default)]
 struct CarriedOccurrences {
     exdates: Vec<String>,
@@ -724,14 +743,14 @@ struct CarriedOccurrences {
     overrides: Vec<(String, Option<String>, Option<String>, String)>,
 }
 
-/// Carries forward only while the series' pattern is untouched. A changed RRULE or base
-/// start shifts every occurrence date, so carried exdates and overrides would strand a
-/// ghost occurrence the user can't move or delete and that still fires a reminder.
-/// Dropping them loses nothing user-authored: the provider's deltas and the next full
-/// enumerate rebuild the set.
+/// Carries forward only while the series' pattern is untouched. A changed RRULE or base start
+/// shifts every occurrence date, so exdates and overrides keyed to the old dates would strand
+/// a ghost occurrence the user can't move, delete or stop firing a reminder (the mirror
+/// schedule is locked). Dropping them loses nothing user-authored: the provider's occurrence
+/// deltas and the next full enumerate rebuild the set.
 ///
-/// `incoming_rrule` must already be UNTIL-rewritten, or a `UNTIL=…Z` rule reads as
-/// changed every poll.
+/// `incoming_rrule` must already be UNTIL-rewritten, or a `UNTIL=…Z` rule reads as changed on
+/// every poll and never carries anything.
 async fn load_carried_occurrences(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_id: &str,
@@ -762,14 +781,16 @@ async fn load_carried_occurrences(
     .fetch_all(&mut **tx)
     .await?;
 
-    Ok(CarriedOccurrences {
-        exdates: serde_json::from_str(&exdates_json).unwrap_or_default(),
-        overrides,
-    })
+    // Not refused: these are the provider's, and the next full enumerate sends them again.
+    let exdates = crate::schedules::stored_exdates(&rule_id, &exdates_json).unwrap_or_else(|e| {
+        log::warn!("reconciler: {e}; carried forward as none");
+        Vec::new()
+    });
+    Ok(CarriedOccurrences { exdates, overrides })
 }
 
-/// Applies a lone occurrence change to the stored series, or signals a missing master
-/// when no rule exists yet.
+/// Applies a lone occurrence change against the stored series. Returns a missing-master signal
+/// when no rule exists yet; never buffers, drops or synthesizes a page.
 async fn apply_occurrence(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     ctx: &ReconcileContext,
@@ -793,7 +814,8 @@ async fn apply_occurrence(
             series_ref: occ.series_ref.clone(),
         }));
     };
-    // Mutating a trashed or severed series would resurrect a schedule the user no longer syncs.
+    // Mutating a tombstoned or detached series' EXDATEs and overrides would resurrect a
+    // schedule the user no longer syncs; the same active-only guard as `apply_removal`.
     if state != "active" {
         return Ok(OccurrenceResult::Skipped);
     }
@@ -808,7 +830,7 @@ async fn apply_occurrence(
             .await?;
         }
         OccurrenceKind::Modify(schedule) => {
-            // One override per original_date, and an instance back at its slot needs none.
+            // One override per `original_date`; an instance back at its own slot needs none.
             sqlx::query("DELETE FROM page_schedules WHERE rule_id = ? AND original_date = ?")
                 .bind(&rule_id)
                 .bind(&occ.original_date)
@@ -844,14 +866,16 @@ async fn apply_occurrence(
     Ok(OccurrenceResult::Applied)
 }
 
+/// What applying one occurrence delta resolved to: it wrote, it skipped a non-active series,
+/// or its master isn't stored yet.
 enum OccurrenceResult {
     Applied,
     Skipped,
     Missing(MissingMaster),
 }
 
-/// A whole event gone upstream: detaches the page if Pikos-owned, else hard-deletes the
-/// bare mirror. Tombstoned and detached rows are left alone, so a re-run converges.
+/// A whole event gone upstream: detach if the page is Pikos-owned, else hard-delete the bare
+/// mirror. Tombstoned and detached rows are left alone, so re-running converges.
 async fn apply_removal(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     ctx: &ReconcileContext,
@@ -903,12 +927,9 @@ impl Severed {
 /// The reason a series that ended before the window was refused or removed, as logged.
 const ENDED: &str = "series_ended_before_window";
 
-/// The own-vs-delete decision shared by removal, teardown and the full-enumerate sweep:
-/// an owned page detaches and keeps its dormant identity for a later re-link; a bare
-/// mirror hard-deletes.
-///
-/// `why` names the cause in the log so a page that left a calendar can be traced. Ids
-/// only, never a title.
+/// The own-vs-delete decision, shared by an explicit removal, teardown and the full-enumerate
+/// sweep: an owned page detaches, keeping its dormant identity for a later re-link; a bare
+/// mirror hard-deletes. `why` names the cause in the log, ids only, never a title.
 async fn detach_or_delete(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_sync_id: &str,
@@ -929,12 +950,14 @@ async fn detach_or_delete(
     Ok(())
 }
 
-/// After a full enumerate, removes stored active pages the provider no longer returns:
-/// the deletion signal an incremental cursor carries as a [`Removal`] but a backfill can't.
-/// `present_ids` is every `external_id` returned; `window_start` is the query-window date.
-/// A page absent from it is an upstream deletion unless it is pre-window, which a
-/// time-bounded query legitimately omits ([`is_pre_window`]). Its own read-then-write
-/// transaction, so wrap it in `retry_on_busy`. Returns how many pages it removed.
+/// After a full authoritative enumerate, removes stored active pages the provider no longer
+/// returns: the deletion signal an incremental cursor carries as a [`Removal`] but a backfill
+/// (initial, stale-token recovery, or a server with no `sync-collection`) can't. `present_ids`
+/// is every `external_id` the enumerate returned and `window_start` its query-window date. An
+/// absent page is a genuine deletion unless it's pre-window, which a time-bounded query
+/// legitimately omits ([`is_pre_window`] spares those). Removals run the detach-if-owned or
+/// hard-delete lifecycle. Its own read-then-write tx (wrap in `retry_on_busy`). Returns how many
+/// pages it removed, the only applied count on a sweep-only pass.
 pub async fn sweep_absent(
     pool: &sqlx::SqlitePool,
     ctx: &ReconcileContext,
@@ -943,6 +966,8 @@ pub async fn sweep_absent(
 ) -> AppResult<usize> {
     let mut tx = pool.begin().await?;
 
+    // One SELECT joins each link's rule and head schedule, so the pre-window check is a pure
+    // comparison per row.
     let rows = sqlx::query_as::<
         _,
         (
@@ -995,16 +1020,16 @@ pub async fn sweep_absent(
 }
 
 /// Whether a page's occurrences all precede `window_start`, so the sweep spares it.
-/// Day-granularity and biased toward keeping:
+/// Day-granularity, and deliberately biased toward keeping:
 ///
-/// - One day of slack (`<=`, not `<`): storage is source-zone wall-clock while the
-///   server's bound is a UTC instant, so an ahead-of-UTC event just before the window
-///   is server-excluded yet lands on the window day by wall clock. Behind-UTC zones
-///   already fail safe.
-/// - A recurring series is bounded only by a readable `UNTIL` (via [`extract_until`],
-///   FREQ-agnostic). No `UNTIL`, infinite or `COUNT`, is assumed in-window. A
-///   `COUNT`-bounded series that truly ended pre-window is the accepted false negative;
-///   the worst case detaches an owned page or drops a stale past mirror.
+/// - **One day of slack** (`<=`, not `<`): storage is source-zone wall-clock while the server's
+///   bound is a UTC instant, so an ahead-of-UTC event just before the window (up to about 14h)
+///   is server-excluded yet its wall-clock date lands on the window day. Sparing that day keeps
+///   a live event from being swept; behind-UTC zones already fail safe.
+/// - **Recurring is bounded only by a readable `UNTIL`** (via [`extract_until`], FREQ-agnostic
+///   so an out-of-envelope rule still reads its bound). No `UNTIL` is assumed in-window. A
+///   `COUNT`-bounded series that ended pre-window is the one accepted false negative; the worst
+///   case detaches an owned page (re-links on the next change) or drops a stale past mirror.
 fn is_pre_window(
     rrule: Option<&str>,
     start: Option<&str>,
@@ -1024,19 +1049,19 @@ fn is_pre_window(
     }
 }
 
-/// First 8 digits of any date or date-time string as `YYYYMMDD`, so days compare
-/// lexically whatever the format (`2026-06-24`, `20260624T090000`).
+/// The first 8 digits of any date or date-time string as `YYYYMMDD`, so day comparison works
+/// across formats (`2026-06-24`, `2026-06-24T09:00:00`, `20260624T090000`).
 fn date_key(s: &str) -> String {
     s.chars().filter(char::is_ascii_digit).take(8).collect()
 }
 
-/// Tears down a calendar's live sync when the user unsyncs or disconnects it, applying
-/// the own-vs-delete rule of [`detach_or_delete`] across the calendar. Tombstoned links
-/// are cleared so a fresh resync brings those events back (the page stays in trash). The
-/// folder is de-flagged to a regular folder when a live page remains, else removed.
-/// Resumable: a rerun after a failed drain picks up what is left.
+/// Tears down a calendar's live sync (unsynced or disconnected): the own-vs-delete rule of an
+/// upstream removal (see [`detach_or_delete`]) across the whole calendar. Tombstoned links are
+/// cleared so a fresh resync brings those events back (the page stays in trash). The folder
+/// survives, de-flagged to a regular folder, while a live page remains. Resumable: a rerun
+/// after a failed drain picks up what is left.
 ///
-/// The caller must clear `sync_calendar.enabled` first (see [`TEARDOWN_MAX_DRAINS`]).
+/// The caller must clear `sync_calendar.enabled` first; see [`TEARDOWN_MAX_DRAINS`].
 pub async fn teardown_calendar(
     pool: &sqlx::SqlitePool,
     account_id: &str,
@@ -1060,7 +1085,8 @@ pub async fn teardown_calendar(
     crate::tx::retry_on_busy(|| teardown_folder(pool, folder_id)).await
 }
 
-/// True while any of the calendar's links is un-severed; `detached` is where teardown ends.
+/// True while any of the calendar's links is un-severed; `detached` is teardown's terminal
+/// state.
 async fn live_link_remains(
     pool: &sqlx::SqlitePool,
     account_id: &str,
@@ -1076,8 +1102,8 @@ async fn live_link_remains(
     .await?)
 }
 
-/// Severs one batch of the calendar's pages after `cursor`, returning the new cursor or
-/// `None` when none are left. Paginates by `page_sync.id` because a detached row stays
+/// Severs one batch of the calendar's pages, resuming after `cursor`. Returns the new cursor,
+/// or `None` once none are left. Paginates by `page_sync.id` because a detached row stays
 /// behind and a plain `LIMIT` would re-read it forever.
 async fn teardown_page_batch(
     pool: &sqlx::SqlitePool,
@@ -1106,7 +1132,7 @@ async fn teardown_page_batch(
 
     for (page_sync_id, page_id, state) in rows {
         match state.as_str() {
-            // The soft-deleted page stays in trash; dropping the tombstone lets a resync recreate the event.
+            // The soft-deleted page stays in the trash; a fresh resync recreates the event.
             "tombstoned" => {
                 sqlx::query("DELETE FROM page_sync WHERE id = ?")
                     .bind(&page_sync_id)
@@ -1114,9 +1140,9 @@ async fn teardown_page_batch(
                     .await?;
                 set_mirror_search_text(&mut tx, &page_id, None).await?;
             }
-            // Keeps the dormant identity of a prior upstream removal.
+            // Already severed by an upstream removal: keep its dormant identity.
             "detached" => {}
-            // The user's own request across a whole calendar, so unlogged.
+            // Asked for by the user, page by page through a whole calendar: unlogged.
             _ => detach_or_delete(&mut tx, &page_sync_id, &page_id, Severed::TurnOff, None).await?,
         }
     }
@@ -1125,6 +1151,7 @@ async fn teardown_page_batch(
     Ok(Some(next_cursor))
 }
 
+/// Deletes the calendar's folder, or de-flags it when pages survived there.
 async fn teardown_folder(pool: &sqlx::SqlitePool, folder_id: &str) -> AppResult<()> {
     let mut tx = pool.begin().await?;
 
@@ -1149,7 +1176,8 @@ async fn teardown_folder(pool: &sqlx::SqlitePool, folder_id: &str) -> AppResult<
     Ok(())
 }
 
-/// See [`crate::sync::PAGE_OWNED_SQL`] for what ownership means.
+/// Teardown and upstream removal keep a Pikos-owned page and destroy a bare
+/// mirror. See [`crate::sync::PAGE_OWNED_SQL`] for what ownership means.
 async fn is_owned(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, page_id: &str) -> AppResult<bool> {
     let sql = format!(
         "SELECT {}
@@ -1157,7 +1185,7 @@ async fn is_owned(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, page_id: &str) -
          WHERE p.id = ?",
         crate::sync::PAGE_OWNED_SQL
     );
-    let owned: bool = sqlx::query_scalar(&sql)
+    let owned: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(page_id)
         .fetch_one(&mut **tx)
         .await?;
@@ -1165,11 +1193,11 @@ async fn is_owned(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, page_id: &str) -
 }
 
 /// Severs the live sync link, keeping the page, its last-known schedule and its dormant
-/// identity (`ical_uid`, provider and calendar hint) for a later re-link. Recomputes a
-/// recurring head: once detached the frontend's completed-base suppression stops
-/// applying, so a series whose base is a completed occurrence would double-render beside
-/// its done clone. A recurring detach bumps `pages.updated_at` through that recompute,
-/// rightly, since unlocking is a real change; a non-recurring one leaves it alone.
+/// identity (`ical_uid` plus provider and calendar hint) for a later re-link. Recomputes a
+/// recurring head: once detached the frontend's completed-base head suppression stops
+/// applying, so a series whose base is a completed occurrence would double-render beside its
+/// done clone until the next on-load heal. A non-recurring detach leaves `pages.updated_at`
+/// alone; a recurring one bumps it through the head write, since unlocking is a real change.
 async fn detach_sync(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_sync_id: &str,
@@ -1186,15 +1214,16 @@ async fn detach_sync(
     Ok(())
 }
 
-/// Rewrites every stored wall-clock into the device's zone and clears the source-zone
-/// stamp, so a page rendered at its absolute instant keeps it when it starts floating.
-/// Otherwise a detached 3pm Berlin event becomes 3pm wherever the user is, and its
-/// reminder, now on the device-local path, fires at the wrong time.
+/// Spends the source-zone stamp instead of dropping it: rewrites every stored wall-clock into
+/// the device's zone and clears the stamp, so a page rendered at its absolute instant keeps it
+/// when it floats. Otherwise a detached 3pm Berlin event becomes 3pm wherever the user is, and
+/// its reminder fires at the wrong time.
 ///
-/// Refused when a recurring series' base start changes date. Occurrence dates derive from
-/// the base and key `completed_set`, `skip_set`, `rrule_exdates` and each override's
-/// `original_date`, and BYDAY names its weekday, so a partial rewrite silently moves the
-/// series to another day of the week. Such a series keeps its raw wall-clock.
+/// Refused when a recurring series' base start changes date. Every occurrence date derives from
+/// the base and keys `completed_set`, `skip_set`, `rrule_exdates` and each override's
+/// `original_date`, while BYDAY names the base's weekday; a partial rewrite silently moves the
+/// series to a different weekday. Such a series keeps its raw wall-clock, and takes a non-local
+/// calendar and a start within the zone offset of midnight to reach.
 ///
 /// All-day rows carry no zone and are left alone.
 async fn float_wall_clock(
@@ -1221,8 +1250,15 @@ async fn float_wall_clock(
         .as_ref()
         .map(|(_, _, _, _, tz)| tz.clone())
         .or_else(|| schedules.iter().find_map(|(_, _, _, tz)| tz.clone()));
-    let Some(source) = source.and_then(|tz| tz.parse::<Tz>().ok()) else {
+    let Some(source) = source else {
         return Ok(());
+    };
+    let source = match source.parse::<Tz>() {
+        Ok(source) => source,
+        Err(e) => {
+            log::warn!("reconciler: page {page_id} keeps its stored wall clock: {e}");
+            return Ok(());
+        }
     };
     let device = device_zone();
     if source == device {
@@ -1245,7 +1281,7 @@ async fn float_wall_clock(
                  timezone = ?
              WHERE id = ?",
         )
-        .bind(shift_until_to_device(rrule, source, device))
+        .bind(shift_until_to_device(rule_id, rrule, source, device))
         .bind(&start)
         .bind(end)
         .bind(device.name())
@@ -1254,11 +1290,18 @@ async fn float_wall_clock(
         .await?;
     }
 
-    // Override rows too, or a moved instance would sit an offset from its series. Each
-    // converts from its own stamp, since a provider can move an instance into another zone.
+    // Override rows too: a moved instance renders and fires on its own row. Each converts from
+    // its own stamp, since a provider can move an instance into another zone than the master's.
     for (schedule_id, start, end, tz) in &schedules {
-        let Some(row_source) = tz.as_ref().and_then(|tz| tz.parse::<Tz>().ok()) else {
+        let Some(tz) = tz else {
             continue;
+        };
+        let row_source = match tz.parse::<Tz>() {
+            Ok(row_source) => row_source,
+            Err(e) => {
+                log::warn!("reconciler: schedule {schedule_id} keeps its stored wall clock: {e}");
+                continue;
+            }
         };
         let converted_start = to_device_wall_clock(start, row_source, device);
         let converted_end = end
@@ -1277,7 +1320,8 @@ async fn float_wall_clock(
         .await?;
     }
 
-    // A recurring page's denorm is rewritten by the recompute that follows.
+    // A recurring page's denorm is rewritten by the recompute that follows; a one-off's is a
+    // copy of the converted row.
     if rule.is_none() {
         let denorm: Option<(Option<String>, Option<String>)> =
             sqlx::query_as("SELECT scheduled_start, scheduled_end FROM pages WHERE id = ?")
@@ -1309,19 +1353,28 @@ async fn float_wall_clock(
     Ok(())
 }
 
-/// `2026-03-15T15:00:00` in `source` as the same instant in device-local wall-clock, DST
-/// correct per instant. `None` for a date-only value (all-day floats already), anything
-/// unparseable, or a wall-clock inside a spring-forward gap; the caller keeps the original.
+/// `2026-03-15T15:00:00` in `source` as the same instant in device-local wall-clock, DST-correct
+/// per instant. `None` for a date-only value, anything unparseable, or a wall-clock in the
+/// source zone's spring-forward gap; the caller keeps the original rather than inventing a time.
 pub(crate) fn to_device_wall_clock(wall_clock: &str, source: Tz, device: Tz) -> Option<String> {
     let wall = WallClock::parse(wall_clock).filter(|w| !w.is_all_day())?;
     Some(WallClock::timed(convert_instant(wall.as_datetime(), source, device)?).format())
 }
 
-/// Shifts a source-zone `UNTIL` to device-local so the bound floats with its occurrences.
-/// Ingest already rewrote any UTC `UNTIL`, and a date-only bound needs no shift.
-fn shift_until_to_device(rrule: &str, source: Tz, device: Tz) -> String {
+/// Shifts a source-zone `UNTIL` token to device-local so the bound floats with its occurrences.
+/// Ingest already rewrote any UTC `UNTIL`, so no `Z` is left; a date-only bound needs no shift.
+fn shift_until_to_device(rule_id: &str, rrule: &str, source: Tz, device: Tz) -> String {
     rewrite_until_with(rrule, |value| {
-        let naive = NaiveDateTime::parse_from_str(value, UNTIL_FMT).ok()?;
+        let date_only = value.len() == 8 && value.bytes().all(|b| b.is_ascii_digit());
+        let naive = match NaiveDateTime::parse_from_str(value, UNTIL_FMT) {
+            Ok(naive) => naive,
+            Err(e) => {
+                if !date_only {
+                    log::warn!("reconciler: rule {rule_id} keeps UNTIL={value} unshifted: {e}");
+                }
+                return None;
+            }
+        };
         Some(
             convert_instant(naive, source, device)?
                 .format(UNTIL_FMT)
@@ -1331,7 +1384,8 @@ fn shift_until_to_device(rrule: &str, source: Tz, device: Tz) -> String {
 }
 
 /// Re-expresses one wall-clock in another zone. The fall-back and gap reading is
-/// [`zoned::wall_clock_instant`]'s, shared with [`crate::notification_log::synced_fire_instant`].
+/// [`zoned::wall_clock_instant`]'s, shared with [`crate::notification_log::synced_fire_instant`]:
+/// an ambiguous hour resolves to its first pass.
 fn convert_instant(naive: NaiveDateTime, source: Tz, device: Tz) -> Option<NaiveDateTime> {
     Some(zoned::wall_clock_at(
         device,
@@ -1339,8 +1393,8 @@ fn convert_instant(naive: NaiveDateTime, source: Tz, device: Tz) -> Option<Naive
     ))
 }
 
-/// Destroys a non-owned synced page; the FK cascade removes its link, schedules, rules,
-/// reminders and FTS row.
+/// Destroys a non-owned synced page. The FK cascade removes its `page_sync` link, schedules,
+/// rules, reminders and FTS row; ownership was already checked.
 async fn hard_delete_page(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_id: &str,
@@ -1358,7 +1412,7 @@ async fn insert_synced_page(
     title: &str,
     now: &str,
 ) -> AppResult<String> {
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = crate::fresh::id();
     let sort_order: i64 = sqlx::query_scalar(
         "SELECT COALESCE(MAX(sort_order) + 1, 0) FROM pages WHERE folder_id = ?",
     )
@@ -1367,8 +1421,8 @@ async fn insert_synced_page(
     .await?;
     sqlx::query(
         "INSERT INTO pages
-         (id, folder_id, title, content, content_text, status, priority, tags, sort_order, created_at, updated_at)
-         VALUES (?, ?, ?, '{}', '', 'not_started', 0, '[]', ?, ?, ?)",
+         (id, folder_id, title, content_text, status, priority, tags, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, '', 'not_started', 0, '[]', ?, ?, ?)",
     )
     .bind(&id)
     .bind(&ctx.folder_id)
@@ -1391,7 +1445,7 @@ async fn insert_page_sync(
     mirror_attendees: &Option<String>,
     now: &str,
 ) -> AppResult<()> {
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = crate::fresh::id();
     sqlx::query(
         "INSERT INTO page_sync
          (id, page_id, account_id, provider, calendar_id, external_id, ical_uid, etag,
@@ -1415,7 +1469,8 @@ async fn insert_page_sync(
     Ok(())
 }
 
-/// Empty attendees store NULL so "none" and "never synced" read alike.
+/// Writes calendar-owned read-only metadata to the mirror columns. Empty attendees store NULL,
+/// so "none" and "never synced" read alike.
 fn mirror_values(core: &EventCore) -> (Option<String>, Option<String>) {
     let attendees = if core.attendees.is_empty() {
         None
@@ -1425,17 +1480,19 @@ fn mirror_values(core: &EventCore) -> (Option<String>, Option<String>) {
     (core.location.clone(), attendees)
 }
 
-/// Every searchable piece of mirror metadata as one blob, for the
-/// `pages.mirror_search_text` denorm the FTS index reads. A new searchable field is added
-/// here and nowhere else, keeping two copies in step: the mock's `mirrorSearchText` twin
-/// and migration 011's frozen SQL backfill. The blob is also a search result's excerpt
-/// (`build_mirror_excerpt`), so a field added here is shown to the user, not just matched.
+/// Every searchable piece of mirror metadata as one blob, for the `pages.mirror_search_text`
+/// denorm the FTS index reads (see `011_mirror_search_text.sql` for why one column). A new
+/// searchable field is added here and nowhere else, with two copies to keep in step: the
+/// mock's `mirrorSearchText` twin and that migration's frozen SQL backfill. The blob is also
+/// a search result's excerpt (`build_mirror_excerpt`, search.rs), so a field added here is
+/// shown to the user, not merely matched on.
 ///
-/// Takes the stored column shapes rather than an [`EventCore`], so a caller with rows and
-/// no provider payload can't derive a value the columns don't support. `None` when there
-/// is nothing to index.
+/// Takes the stored column shapes rather than an [`EventCore`], so a caller with rows and no
+/// provider payload can't derive a value the columns don't support. Returns None when there is
+/// nothing to index.
 pub fn mirror_search_text(location: Option<&str>, attendees_json: Option<&str>) -> Option<String> {
     let attendees: Vec<String> = attendees_json
+        // swallow-ok: search text only, and reading the page logs a list that won't parse.
         .and_then(|j| serde_json::from_str(j).ok())
         .unwrap_or_default();
     let parts: Vec<&str> = std::iter::once(location.unwrap_or(""))
@@ -1448,8 +1505,8 @@ pub fn mirror_search_text(location: Option<&str>, attendees_json: Option<&str>) 
     Some(parts.join("\n"))
 }
 
-/// Keeps the search denorm level with the `page_sync` mirror columns. Leaves `updated_at`
-/// alone: sync owns this value, so it is not a page edit.
+/// Keeps the search denorm level with the `page_sync` mirror columns written in the same
+/// transaction. Leaves `updated_at` alone: sync owns this value, so it isn't a page edit.
 async fn set_mirror_search_text(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_id: &str,
@@ -1478,7 +1535,8 @@ async fn update_page_title(
     Ok(())
 }
 
-/// A series' own occurrence shape, against which a provider's per-instance copy is judged.
+/// A series' own occurrence shape (base start, end and zone), against which a provider's
+/// per-instance copy is judged.
 struct Occurrence<'a> {
     start: &'a str,
     end: Option<&'a str>,
@@ -1486,11 +1544,11 @@ struct Occurrence<'a> {
 }
 
 impl Occurrence<'_> {
-    /// Whether an override puts its occurrence exactly where the rule already does: same
-    /// start, same length, same zone. Google sends an instance as its own resource
-    /// whenever anything about it differs (attendees, a call link), none of which an
-    /// override row stores. Stored, such a copy reads as a moved occurrence, excluded from
-    /// the head and drawn as its own block, so the date shows twice.
+    /// Whether an override puts its occurrence exactly where the rule already does: same start,
+    /// length and zone. Google sends an instance as its own resource whenever anything about it
+    /// differs (attendees, a call link, a description), none of which an override row stores.
+    /// Stored, such a copy reads as a moved occurrence, excluded from the head and drawn as its
+    /// own block, so a series with nothing else open drew the copy's date twice.
     fn unmoved(
         &self,
         original_date: &str,
@@ -1504,7 +1562,7 @@ impl Occurrence<'_> {
     }
 }
 
-/// Whole days for an all-day occurrence, seconds for a timed one, `None` with no end.
+/// An occurrence's length: whole days if all-day, seconds if timed, `None` with no end.
 fn span(start: &str, end: Option<&str>) -> Option<i64> {
     let start = WallClock::parse(start)?;
     let end = WallClock::parse(end?)?;
@@ -1526,7 +1584,7 @@ async fn insert_schedule_row(
     original_date: Option<&str>,
     now: &str,
 ) -> AppResult<()> {
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = crate::fresh::id();
     sqlx::query(
         "INSERT INTO page_schedules
          (id, page_id, scheduled_start, scheduled_end, timezone, rule_id, original_date, status, created_at)
@@ -1545,21 +1603,21 @@ async fn insert_schedule_row(
     Ok(())
 }
 
-/// Version of the `content_text` projection, persisted with each `seeded_description_hash`
-/// so a projection change re-seeds pristine bodies instead of reading the whole synced
-/// corpus as user-edited.
+/// Version of the `content_text` projection, persisted with each `seeded_description_hash` so a
+/// projection change re-seeds pristine bodies instead of reading the whole synced corpus as
+/// user-edited.
 ///
-/// Bump when [`crate::pool::build_description_doc`] or the projection produces different
-/// output for a document the editor can hold, not on every edit to them: a bump swaps a
-/// precise signal for the coarse `user_modified` fallback on every synced page that
-/// [`rebuild_seeded_bodies`] can't restamp. The projection has two implementations, since
-/// the editor writes `pages.content_text` through TypeScript `extractText`; both answer to
-/// `tests/fixtures/content-text-projection.json`.
+/// Bump when [`crate::pool::build_description_doc`] or the projection produces different output
+/// for a document the editor can hold, not on every edit to them: a bump swaps a precise signal
+/// for the coarse `user_modified` fallback on every page [`rebuild_seeded_bodies`] can't
+/// restamp. The projection is two implementations, since the hash is compared against
+/// `pages.content_text`, which the editor writes through TypeScript `extractText`. Both answer
+/// to `tests/fixtures/content-text-projection.json`.
 const CONTENT_TEXT_PROJECTION_VERSION: i64 = 2;
 
-/// Seeds the external description into the body only while the body is pristine, else
-/// parks the withheld text in `pending_description`. Pristine is the `content_text` hash,
-/// or `user_modified` when the stored projection version is stale.
+/// Seeds the external description into the body, overwriting only while the body is pristine
+/// and otherwise parking the text in `pending_description`. Pristineness is the `content_text`
+/// hash, falling back to `user_modified` when the stored projection version is stale.
 async fn apply_seeded_description(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_id: &str,
@@ -1597,7 +1655,7 @@ async fn apply_seeded_description(
 
     let body_pristine = match (stored_hash.as_deref(), stored_version) {
         (Some(h), Some(v)) if v == CONTENT_TEXT_PROJECTION_VERSION => fnv_hex(&content_text) == h,
-        // A stale projection version makes the old hash incomparable.
+        // The old hash is incomparable; trust the ownership flag.
         (Some(_), _) => !user_modified,
         (None, _) => content_text.is_empty() && !user_modified,
     };
@@ -1615,19 +1673,22 @@ async fn apply_seeded_description(
     Ok(())
 }
 
-/// Rebuild each body still as seeded, its text hashing to the stored seed, the way a seed is built
-/// now: web addresses linked and "- " lines a bullet list. Any other body is the person's. The hash
-/// is restamped at the current projection version, so the next description change still sees the
-/// body as untouched, and `updated_at` stays put.
+/// Rebuilds each body still as seeded (its text hashing to the stored seed) the way a seed is
+/// built: web addresses linked and "- " lines a bullet list. Any other body is the person's.
+/// The hash is restamped at the current projection version, so the next description change
+/// still sees the body as untouched, and `updated_at` stays put. The write is captured like any
+/// edit: a detached page's body syncs, and nothing else carries this change to another device.
 pub(crate) async fn rebuild_seeded_bodies(pool: &sqlx::SqlitePool) -> AppResult<()> {
-    let rows: Vec<(String, String, String, String)> = sqlx::query_as(
-        "SELECT p.id, p.content, p.content_text, ps.seeded_description_hash
+    let body = crate::page_chunks::body_sql("p.id");
+    // sql-ok: body_sql is built from a compile-time constant
+    let rows: Vec<(String, String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT p.id, {body}, p.content_text, ps.seeded_description_hash
          FROM pages p JOIN page_sync ps ON ps.page_id = p.id
-         WHERE ps.seeded_description_hash IS NOT NULL",
-    )
+         WHERE ps.seeded_description_hash IS NOT NULL"
+    )))
     .fetch_all(pool)
     .await?;
-    let mut tx = crate::replica::Uncaptured::begin(pool).await?;
+    let mut tx = pool.begin().await?;
     for (id, content, text, hash) in rows {
         if fnv_hex(&text) != hash {
             continue;
@@ -1649,12 +1710,12 @@ pub(crate) async fn rebuild_seeded_bodies(pool: &sqlx::SqlitePool) -> AppResult<
         };
 
         if linked || listed {
-            sqlx::query("UPDATE pages SET content = ?, content_text = ? WHERE id = ?")
-                .bind(&content)
+            sqlx::query("UPDATE pages SET content_text = ? WHERE id = ?")
                 .bind(&text)
                 .bind(&id)
-                .execute(tx.conn())
+                .execute(&mut *tx)
                 .await?;
+            crate::page_chunks::write_body(&mut *tx, &id, &content).await?;
         }
         sqlx::query(
             "UPDATE page_sync SET seeded_description_hash = ?, seeded_description_hash_version = ?
@@ -1663,13 +1724,14 @@ pub(crate) async fn rebuild_seeded_bodies(pool: &sqlx::SqlitePool) -> AppResult<
         .bind(fnv_hex(&text))
         .bind(CONTENT_TEXT_PROJECTION_VERSION)
         .bind(&id)
-        .execute(tx.conn())
+        .execute(&mut *tx)
         .await?;
     }
     tx.commit().await?;
     Ok(())
 }
 
+/// Reads the body and seed bookkeeping needed to classify a description change.
 async fn fetch_seed_state(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_id: &str,
@@ -1686,6 +1748,7 @@ async fn fetch_seed_state(
     Ok(row)
 }
 
+/// Writes the seed into the body, records its hash and version, and clears any parked notice.
 async fn write_seeded_body(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_id: &str,
@@ -1694,13 +1757,13 @@ async fn write_seeded_body(
     hash: &str,
     now: &str,
 ) -> AppResult<()> {
-    sqlx::query("UPDATE pages SET content = ?, content_text = ?, updated_at = ? WHERE id = ?")
-        .bind(content_json)
+    sqlx::query("UPDATE pages SET content_text = ?, updated_at = ? WHERE id = ?")
         .bind(content_text)
         .bind(now)
         .bind(page_id)
         .execute(&mut **tx)
         .await?;
+    crate::page_chunks::write_body(&mut **tx, page_id, content_json).await?;
     sqlx::query(
         "UPDATE page_sync SET seeded_description_hash = ?, seeded_description_hash_version = ?,
          pending_description = NULL WHERE page_id = ?",
@@ -1713,51 +1776,57 @@ async fn write_seeded_body(
     Ok(())
 }
 
-/// A description as Tiptap doc JSON and its `content_text` projection. It goes through the
-/// extractor FTS uses, so a pristine body hashes the same whoever wrote it last.
+/// A plain-text description as (Tiptap doc JSON, its `content_text` projection). Projects
+/// through the extractor FTS uses, so a pristine body hashes identically whoever wrote it last;
+/// hence the hash is over `content_text`, not the JSON.
 fn project_description(text: &str) -> (String, String) {
     let doc = crate::pool::build_description_doc(text);
     let projected = crate::pool::extract_text_from_tiptap(&doc);
     (doc, projected)
 }
 
-/// FNV-1a 64-bit hex: deterministic across builds, unlike std `DefaultHasher`. Change
-/// detection, not security.
-pub(crate) fn fnv_hex(s: &str) -> String {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in s.as_bytes() {
-        hash ^= *b as u64;
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    format!("{hash:016x}")
-}
-
-/// Rewrites a UTC `UNTIL=…Z` in a raw RRULE to source-zone wall-clock. Expansion matches
-/// occurrences by wall-clock string, so a UTC UNTIL clips the last occurrence on the wrong
-/// day for viewers outside the source zone. Edited in place through
-/// [`rewrite_until_with`], since a parse round-trip would drop BYSETPOS and BYMONTHDAY.
+/// Rewrites a UTC `UNTIL=…Z` token inside a raw RRULE to source-zone wall-clock, leaving every
+/// other field intact. Expansion matches occurrences by wall-clock string, so a UTC UNTIL
+/// clips the final occurrences on the wrong day for viewers outside the source zone. Edited in
+/// place through [`rewrite_until_with`], since a parse round-trip would drop BYSETPOS and
+/// BYMONTHDAY.
 fn rewrite_until_to_wall_clock(rrule: &str, tz: &str) -> String {
-    let Ok(zone) = tz.parse::<Tz>() else {
-        return rrule.to_string(); // unknown zone: leave raw rather than panic
+    let zone = match tz.parse::<Tz>() {
+        Ok(zone) => zone,
+        Err(e) => {
+            let utc_until = rrule
+                .split(';')
+                .any(|part| part.starts_with("UNTIL=") && part.ends_with('Z'));
+            if utc_until {
+                log::warn!("reconciler: a UTC UNTIL is kept in UTC: {e}");
+            }
+            return rrule.to_string();
+        }
     };
     rewrite_until_with(rrule, |value| until_utc_to_wall_clock(value, zone))
 }
 
-/// `20260315T100000Z` in `zone` as wall-clock, DST correct per instant. `None` for
-/// anything that isn't a UTC date-time, which the caller leaves as is.
+/// `20260315T100000Z` in `zone` as `20260315T060000` wall-clock, DST-correct per instant.
+/// `None` for anything that isn't a UTC date-time, which is already wall-clock.
 fn until_utc_to_wall_clock(value: &str, zone: Tz) -> Option<String> {
     let stamp = value.strip_suffix('Z')?;
-    let naive = NaiveDateTime::parse_from_str(stamp, UNTIL_FMT).ok()?;
+    let naive = match NaiveDateTime::parse_from_str(stamp, UNTIL_FMT) {
+        Ok(naive) => naive,
+        Err(e) => {
+            log::warn!("reconciler: UNTIL={value} is kept as it came: {e}");
+            return None;
+        }
+    };
     let local = zoned::wall_clock_at(zone, Utc.from_utc_datetime(&naive));
     Some(local.format(UNTIL_FMT).to_string())
 }
 
 /// The storage form of a provider [`ExclusiveEnd`], and the only bridge to it.
 ///
-/// Decrementing twice shortens every multi-day all-day span by another day, and stored
-/// ends do re-enter here when a `MasterOnly` rewrite re-inserts carried overrides. So the
-/// field is private: a stored value is rebuilt only through [`InclusiveEnd::from_stored`],
-/// which cannot decrement, and a double application has no method to call.
+/// Applying the decrement twice shortens every multi-day all-day span by another day, and
+/// stored ends do re-enter here, since a `MasterOnly` rewrite re-inserts the overrides it
+/// carried forward. Hence the private field: a stored value can only be rebuilt through
+/// [`InclusiveEnd::from_stored`], which can't decrement.
 mod allday_end {
     use chrono::Days;
     use pikos_recurrence::WallClock;
@@ -1768,8 +1837,9 @@ mod allday_end {
     pub(super) struct InclusiveEnd(Option<String>);
 
     impl InclusiveEnd {
-        /// Only date-only ends carry the exclusivity convention. The length gate pins
-        /// zero-padding, which [`WallClock::parse`] leaves to its caller.
+        /// Only date-only ends carry the exclusivity convention; timed ends and `None` pass
+        /// through. The length gate pins zero-padding, which [`WallClock::parse`] leaves to its
+        /// caller.
         pub(super) fn from_provider(end: &ExclusiveEnd) -> Self {
             let Some(end) = end.as_deref() else {
                 return Self(None);

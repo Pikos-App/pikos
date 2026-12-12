@@ -13,17 +13,21 @@ import {
   isDateGroupedView,
   isDone,
   isTimedIso,
+  moveScheduleToDay,
   parseLocalISO,
+  shiftAllDayEnd,
 } from "@pikos/core";
 import { format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
 
 import { useActiveSortMode } from "@/features/pages/hooks/useActiveSortMode";
-import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
+import { type CalendarDropTarget, useCalendarDnD } from "@/shared/context/CalendarDnDContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useSelection } from "@/shared/context/SelectionContext";
+import { type DateMove, useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useViewCacheController } from "@/shared/context/WorkspaceContext";
+import { usePageRowActions } from "@/shared/hooks/usePageRowActions";
 import { cachedListNow } from "@/shared/viewCache/useCachedView";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
@@ -44,6 +48,13 @@ function getPageDurationMin(page: PageSummary): number | undefined {
   return minutes > 0 ? minutes : undefined;
 }
 
+/** The end a page dropped on `day`'s all-day strip takes: an all-day page keeps how many
+ *  days it spans, as it does dragged within the strip; a timed or undated page becomes
+ *  that one day. */
+function allDayDropEnd(page: PageSummary, day: string): string | undefined {
+  return shiftAllDayEnd(page.scheduledStart, page.scheduledEnd, parseLocalISO(day));
+}
+
 /** Excludes synced mirrors: the reconciler owns their schedule and folder, so the
  *  backend rejects a drop that changes either and the page silently reverts. */
 function unlockedIds(ids: string[], lookup: (id: string) => PageSummary | undefined): string[] {
@@ -51,7 +62,9 @@ function unlockedIds(ids: string[], lookup: (id: string) => PageSummary | undefi
 }
 
 export function useThreePanelDnD() {
-  const { folders, movePages, reorderFolders, scheduleOnce, updatePage } = usePages();
+  const { folders, movePages, reorderFolders } = usePages();
+  const { dropDates } = useSeriesMove();
+  const { moveToFolder } = usePageRowActions();
   const { activeViewId } = useUI();
   const sortMode = useActiveSortMode();
   const viewCache = useViewCacheController();
@@ -76,9 +89,9 @@ export function useThreePanelDnD() {
     callExternalDragUpdaterRef.current = callExternalDragUpdater;
   });
 
-  // ISO start string captured from the last mousemove that was over the calendar.
-  // Read in handleDragEnd to decide whether to schedule or reorder.
-  const calendarStartRef = useRef<string | null>(null);
+  // Where the last mousemove over the calendar would land the page. Read in handleDragEnd to
+  // decide whether to schedule or reorder.
+  const calendarDropRef = useRef<CalendarDropTarget | null>(null);
   const overCalendarRef = useRef(false);
 
   const isDragging = activePageData !== null || activeFolderData !== null;
@@ -94,7 +107,7 @@ export function useThreePanelDnD() {
 
   useEffect(() => {
     if (!activePageData || activePageData.scheduleLocked) {
-      calendarStartRef.current = null;
+      calendarDropRef.current = null;
       callExternalDragUpdaterRef.current(-1, -1, undefined); // clear ghost
       return;
     }
@@ -114,7 +127,7 @@ export function useThreePanelDnD() {
         page.title,
         isDone(page)
       );
-      calendarStartRef.current = result?.start ?? null;
+      calendarDropRef.current = result;
       const isOver = result !== null;
       if (isOver !== overCalendarRef.current) {
         overCalendarRef.current = isOver;
@@ -177,15 +190,29 @@ export function useThreePanelDnD() {
   function handleDragEnd({ active, over }: DragEndEvent) {
     const pageData = activePageData;
     const folderData = activeFolderData;
-    const calendarStart = calendarStartRef.current;
+    const calendarDrop = calendarDropRef.current;
     const idsToMove = [...draggedPageIds];
 
     setActivePageData(null);
     setActiveFolderData(null);
     setDraggedPageIds([]);
-    calendarStartRef.current = null;
+    calendarDropRef.current = null;
     callExternalDragUpdaterRef.current(-1, -1, undefined);
 
+    if (calendarDrop && "day" in calendarDrop && pageData) {
+      const targets = unlockedIds(idsToMove.length > 0 ? idsToMove : [pageData.id], lookup);
+      const moves = targets.flatMap((id) => {
+        const page = lookup(id);
+        if (!page) return [];
+        const current = { end: page.scheduledEnd, start: page.scheduledStart };
+        return [{ pageId: id, ...moveScheduleToDay(current, calendarDrop.day) }];
+      });
+      if (moves.length > 0) dropDates(moves);
+      clearSelection();
+      return;
+    }
+
+    const calendarStart = calendarDrop && "start" in calendarDrop ? calendarDrop.start : null;
     if (calendarStart && pageData) {
       const targets = unlockedIds(idsToMove.length > 0 ? idsToMove : [pageData.id], lookup);
       if (targets.length === 1) {
@@ -199,13 +226,16 @@ export function useThreePanelDnD() {
               "yyyy-MM-dd'T'HH:mm:ss"
             );
           }
+        } else {
+          calendarEnd = allDayDropEnd(target, calendarStart);
         }
-        void scheduleOnce(target.id, calendarStart, calendarEnd);
+        dropDates([{ end: calendarEnd, pageId: target.id, start: calendarStart }]);
       } else if (targets.length > 1) {
         const isTimedDrop = isTimedIso(calendarStart);
         if (isTimedDrop) {
           const baseTime = parseLocalISO(calendarStart);
           let offset = 0;
+          const moves: DateMove[] = [];
           for (const id of targets) {
             const page = lookup(id);
             const durationMin = page ? getPageDurationMin(page) : undefined;
@@ -215,15 +245,24 @@ export function useThreePanelDnD() {
               durationMin != null
                 ? format(addClockMinutes(startTime, durationMin), "yyyy-MM-dd'T'HH:mm:ss")
                 : undefined;
-            void scheduleOnce(id, start, end);
+            moves.push({ end, pageId: id, start });
             offset +=
               (durationMin ?? 0) +
               (durationMin != null ? MULTI_DROP_GAP_MIN : MULTI_DROP_POINT_GAP_MIN);
           }
+
+          dropDates(moves);
         } else {
-          for (const id of targets) {
-            void scheduleOnce(id, calendarStart);
-          }
+          dropDates(
+            targets.map((id) => {
+              const page = lookup(id);
+              return {
+                end: page && allDayDropEnd(page, calendarStart),
+                pageId: id,
+                start: calendarStart,
+              };
+            })
+          );
         }
       }
       clearSelection();
@@ -245,23 +284,16 @@ export function useThreePanelDnD() {
         moveBetweenNeighbours(cached.pages, idsToMove, String(active.id), String(over.id));
     } else if (at === "page" && ot === "folder") {
       const folderId = (over.data.current?.["folderId"] as string | null | undefined) ?? null;
-      for (const id of unlockedIds(
-        idsToMove.length > 0 ? idsToMove : [String(active.id)],
-        lookup
-      )) {
-        updatePage(id, { folderId });
-      }
+      const ids = unlockedIds(idsToMove.length > 0 ? idsToMove : [String(active.id)], lookup);
+      moveToFolder(
+        ids.flatMap((id) => lookup(id) ?? []),
+        folderId
+      );
       clearSelection();
     } else if (at === "page" && ot === "view-today") {
-      // Drop on the Today nav row: replace each dragged page's head schedule with an all-day occurrence
-      // for today (for recurring pages this also shifts the rule anchor; see scheduleOnce).
       const today = format(new Date(), "yyyy-MM-dd");
-      for (const id of unlockedIds(
-        idsToMove.length > 0 ? idsToMove : [String(active.id)],
-        lookup
-      )) {
-        void scheduleOnce(id, today);
-      }
+      const ids = unlockedIds(idsToMove.length > 0 ? idsToMove : [String(active.id)], lookup);
+      dropDates(ids.map((id) => ({ pageId: id, start: today })));
       clearSelection();
     } else if (at === "folder" && ot === "folder") {
       const oldIdx = folders.findIndex((f) => f.id === active.id);
@@ -275,7 +307,7 @@ export function useThreePanelDnD() {
     setActivePageData(null);
     setActiveFolderData(null);
     setDraggedPageIds([]);
-    calendarStartRef.current = null;
+    calendarDropRef.current = null;
     callExternalDragUpdaterRef.current(-1, -1, undefined);
   }
 

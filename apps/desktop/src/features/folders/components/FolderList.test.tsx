@@ -48,9 +48,8 @@ async function connectAccount(displayName: string) {
   const storage = workspaceApi().storage!;
   const account = await storage.connectCaldavAccount({
     baseUrl: "",
-    displayName,
     password: "",
-    username: "",
+    username: displayName,
   });
   for (const calendar of account.calendars) {
     await storage.toggleSyncCalendar(calendar.id, true, null);

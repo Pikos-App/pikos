@@ -1,4 +1,4 @@
-import { addHours, format, getHours, getMinutes, isToday, isTomorrow, startOfDay } from "date-fns";
+import { format, getHours, getMinutes, isToday, isTomorrow, startOfDay } from "date-fns";
 
 import { isAllDayIso, parseLocalISO } from "../utils/dates";
 import { formatDateRange } from "./formatDateRange";
@@ -31,13 +31,17 @@ export function computeEndTimeLabel(
   return formatClockTime(Math.floor(totalMinutes / 60) % 24, totalMinutes % 60);
 }
 
+/**
+ * A date chip's words, and whether it is red. Dates are as quiet as the list's: red marks only an
+ * open page that ended on an earlier day, so a time already past today stays grey. The chip is
+ * never amber, since only the list can tell which page is next.
+ */
 export function formatTriggerLabel(
   iso: string,
   endIso: string | null | undefined,
   isDone: boolean
-): { label: string; isPast: boolean; isDueSoon: boolean } {
+): { label: string; isOverdue: boolean } {
   const date = parseLocalISO(iso);
-  const now = new Date();
   const isAllDay = isAllDayIso(iso);
   const durationMinutes =
     !isAllDay && endIso && !isAllDayIso(endIso)
@@ -47,40 +51,22 @@ export function formatTriggerLabel(
   const durationSuffix =
     durationMinutes && durationMinutes > 0 ? ` · ${formatDurationLabel(durationMinutes)}` : "";
 
-  const isPast = isAllDay ? date < startOfDay(now) : date < now;
-  const dueSoon = !isPast && !isDone && date < addHours(now, 48);
+  // Judged on the page's end, so a span still under way isn't overdue.
+  const hasEnd = !!endIso && isAllDayIso(endIso) === isAllDay && endIso > iso;
+  const endsAt = hasEnd ? parseLocalISO(endIso) : date;
+  const isOverdue = !isDone && endsAt < startOfDay(new Date());
 
   // Multi-day all-day shows the explicit range, not Today/Tomorrow: a span isn't "today" and the
   // end date says more.
-  if (isAllDaySpan) {
-    return { isDueSoon: dueSoon, isPast: isPast && !isDone, label: formatDateRange(iso, endIso) };
-  }
+  if (isAllDaySpan) return { isOverdue, label: formatDateRange(iso, endIso) };
 
-  if (isToday(date)) {
-    if (isAllDay) return { isDueSoon: dueSoon, isPast: false, label: "Today" };
-    return {
-      isDueSoon: dueSoon,
-      isPast: isPast && !isDone,
-      label: `Today ${formatClockTime(getHours(date), getMinutes(date))}${durationSuffix}`,
-    };
-  }
-  if (isTomorrow(date)) {
-    if (isAllDay) return { isDueSoon: dueSoon, isPast: false, label: "Tomorrow" };
-    return {
-      isDueSoon: dueSoon,
-      isPast: false,
-      label: `Tomorrow ${formatClockTime(getHours(date), getMinutes(date))}${durationSuffix}`,
-    };
-  }
-  const dateStr = format(date, "MMM d");
-  if (!isAllDay) {
-    return {
-      isDueSoon: dueSoon,
-      isPast: isPast && !isDone,
-      label: `${dateStr} ${formatClockTime(getHours(date), getMinutes(date))}${durationSuffix}`,
-    };
-  }
-  return { isDueSoon: dueSoon, isPast: isPast && !isDone, label: dateStr };
+  const time = isAllDay
+    ? ""
+    : ` ${formatClockTime(getHours(date), getMinutes(date))}${durationSuffix}`;
+  if (isToday(date)) return { isOverdue, label: `Today${time}` };
+  if (isTomorrow(date)) return { isOverdue, label: `Tomorrow${time}` };
+
+  return { isOverdue, label: `${format(date, "MMM d")}${time}` };
 }
 
 export interface TimeSlot {

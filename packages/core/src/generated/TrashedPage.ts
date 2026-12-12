@@ -7,18 +7,19 @@ export type TrashedPage = {
   id: string;
   title: string;
   /**
-   * The folder the page would return to. `null` when it was in the Inbox, and
-   * when its folder was trashed with it.
+   * The folder the page would return to. `null` when it was in the Inbox, and when its folder
+   * was trashed with it, since restoring the page alone wouldn't bring the folder back.
    */
   folderName?: string | null;
   /**
-   * When it was trashed, in UTC ISO. Drives the auto-purge clock.
+   * When it was trashed (UTC ISO, as [`soft_delete_page_impl`] writes it). Drives the
+   * "deleted N days ago" label and the auto-purge clock.
    */
   deletedAt: string;
   /**
-   * True while a `page_sync` row exists, the predicate [`delete_page_impl`] diverts
-   * on. The trash can't destroy such a row: it carries the tombstone suppressing the
-   * upstream event. Restoring one gives it back to its calendar.
+   * [`crate::sync::hard_delete_would_resurrect`], the predicate
+   * [`delete_page_impl`] diverts on: a row flagged here is one the trash cannot
+   * destroy. Restoring one gives it back to its calendar.
    */
   isSynced: boolean;
 };

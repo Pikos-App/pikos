@@ -27,6 +27,8 @@ import type {
   RescheduleVirtualResult,
   SearchResponse,
   SkipOccurrenceInput,
+  SplitSeriesInput,
+  SplitSeriesResult,
   SyncCalendar,
   TagCount,
   TrashedPage,
@@ -60,6 +62,9 @@ export type NewPage = Omit<
   | "contentSchemaVersion"
   | "detachIsReversible"
 > & {
+  /** The id to create the page under, else a new one (used during import, so a page can link to
+   *  one written after it). */
+  id?: string;
   /** Optional override for created_at (used during import to preserve original dates). */
   createdAt?: string;
   /** Optional override for updated_at (used during import to preserve original dates). */
@@ -90,11 +95,14 @@ export type FolderUpdate = Partial<
   Omit<Folder, "id" | "createdAt" | "updatedAt" | "isExternalCalendar">
 >;
 
+/**
+ * A CalDAV server and username as the user typed them. The backend reduces the server to one
+ * spelling and names the account from both, so no caller spells the identity itself.
+ */
 export interface NewCaldavConnection {
   baseUrl: string; // autodiscovery starts here
   username: string;
   password: string; // app-specific password
-  displayName: string;
 }
 
 export interface NewPageSchedule {
@@ -343,6 +351,9 @@ export interface StorageAdapter {
   /** Materialize a virtual occurrence at a new time: clone the head, schedule the clone and
    * exdate the original date, in one transaction. */
   rescheduleVirtualOccurrence(data: RescheduleVirtualInput): Promise<RescheduleVirtualResult>;
+  /** This and following: end the series the day before a later date and start a copy of it
+   * repeating from where that date moved. */
+  splitSeries(data: SplitSeriesInput): Promise<SplitSeriesResult>;
 
   /** Record a finished focus session. Write-only: the Data panel reads totals through
    *  `getUsageStats`. Refuses a non-positive duration or a page that does not exist, since a

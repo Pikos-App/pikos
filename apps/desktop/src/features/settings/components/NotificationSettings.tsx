@@ -1,11 +1,11 @@
-import type { NotificationHistoryEntry } from "@pikos/core";
+import { formatClockTime, type NotificationHistoryEntry } from "@pikos/core";
 import { AlertTriangle, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { LEAD_TIME_OPTIONS } from "@/shared/components/ReminderDropdown";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
-import type { ReminderLeadTime } from "@/shared/context/AppSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { createLogger } from "@/shared/logger";
@@ -16,34 +16,14 @@ import { SettingPicker } from "./SettingPicker";
 
 const log = createLogger("NotificationSettings");
 
-const LEAD_TIME_OPTIONS: { id: ReminderLeadTime; label: string }[] = [
-  { id: 0, label: "At time of event" },
-  { id: 5, label: "5 min before" },
-  { id: 10, label: "10 min before" },
-  { id: 15, label: "15 min before" },
-  { id: 30, label: "30 min before" },
-  { id: 60, label: "1 hour before" },
-  { id: 120, label: "2 hours before" },
-  { id: 1440, label: "1 day before" },
-];
-
 /** Enough to cover the log's 30-day retention for a normal week of reminders
  *  without turning the settings panel into an unbounded list. */
 const HISTORY_LIMIT = 50;
 
-function formatTime24to12(time: string): string {
-  const parts = time.split(":").map(Number);
-  const h = parts[0] ?? 0;
-  const m = parts[1] ?? 0;
-  const period = h >= 12 ? "PM" : "AM";
-  const hour12 = h % 12 || 12;
-  return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
-}
-
-const HOUR_PICKER_OPTIONS = Array.from({ length: 24 }, (_, i) => {
-  const id = `${String(i).padStart(2, "0")}:00`;
-  return { id, label: formatTime24to12(id) };
-});
+const HOUR_PICKER_OPTIONS = Array.from({ length: 24 }, (_, hour) => ({
+  id: `${String(hour).padStart(2, "0")}:00`,
+  label: formatClockTime(hour, 0),
+}));
 
 export function NotificationSettings() {
   const {
@@ -83,7 +63,7 @@ export function NotificationSettings() {
       .catch((e: unknown) => {
         // Nothing here is load-bearing for the settings the user came for, so a
         // failed read leaves the section empty rather than taking the panel down.
-        log.warn("loadHistory failed", e instanceof Error ? e.name : "unknown");
+        log.warn("loadHistory failed", e);
       });
   }
 
@@ -123,7 +103,7 @@ export function NotificationSettings() {
     getPlatform()
       .openNotificationSettings()
       .catch((e: unknown) => {
-        log.warn("openNotificationSettings failed", e instanceof Error ? e.name : "unknown");
+        log.warn("openNotificationSettings failed", e);
       });
   }
 
@@ -134,19 +114,21 @@ export function NotificationSettings() {
       setPermissionGranted(granted);
       setPermissionError(false);
     } catch (e) {
-      log.error("requestPermission failed", e instanceof Error ? e.name : "unknown");
+      log.error("requestPermission failed", e);
       setPermissionError(true);
     }
   }
 
+  /** Always asks rather than checking first: an unanswered macOS prompt reads as allowed to
+   *  the check, and the request itself is a no-op for someone who has already answered. */
   async function handleToggleEnabled(enabled: boolean) {
     setNotificationsEnabled(enabled);
-    if (enabled) {
-      const alreadyGranted = await checkPermission();
-      if (!alreadyGranted) {
-        await handleRequestPermission();
-      }
-    }
+    if (enabled) await handleRequestPermission();
+  }
+
+  async function handleToggleDailySummary(enabled: boolean) {
+    setOverdueAlerts(enabled);
+    if (enabled) await handleRequestPermission();
   }
 
   const disabled = !notificationsEnabled;
@@ -154,7 +136,7 @@ export function NotificationSettings() {
   return (
     <div className="max-w-settings">
       <section className="mb-8">
-        <h2 className="mb-1 text-base font-semibold">Notifications</h2>
+        <h2 className="mb-1 text-base font-semibold">Reminders</h2>
         <p className="mb-4 text-sm text-muted-foreground">
           Desktop reminders for scheduled pages. Notifications are fully local. Nothing leaves your
           device.
@@ -231,27 +213,20 @@ export function NotificationSettings() {
               disabled && "pointer-events-none opacity-40"
             )}
           >
-            <div className="mb-3">
-              <p className="text-sm font-medium">Default reminder time</p>
-              <p className="text-xs text-muted-foreground">
-                Applied to all scheduled pages unless overridden per-page.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {LEAD_TIME_OPTIONS.map((opt) => (
-                <button
-                  className={cn(
-                    "rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
-                    defaultReminderMinutes === opt.id
-                      ? "border-foreground/20 bg-accent text-accent-foreground"
-                      : "border-border text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-                  )}
-                  key={opt.id}
-                  onClick={() => setDefaultReminderMinutes(opt.id)}
-                >
-                  {opt.label}
-                </button>
-              ))}
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium">Default reminder time</p>
+                <p className="text-xs text-muted-foreground">
+                  Applied to all scheduled pages unless overridden per-page.
+                </p>
+              </div>
+              <SettingPicker
+                label="Default reminder time"
+                listClassName="w-40"
+                onChange={setDefaultReminderMinutes}
+                options={LEAD_TIME_OPTIONS}
+                value={defaultReminderMinutes}
+              />
             </div>
           </div>
 
@@ -274,7 +249,7 @@ export function NotificationSettings() {
               <Switch
                 checked={overdueAlerts}
                 id="notifications-daily-summary"
-                onCheckedChange={setOverdueAlerts}
+                onCheckedChange={(v) => void handleToggleDailySummary(v)}
               />
             </div>
 

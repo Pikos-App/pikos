@@ -24,10 +24,7 @@ function handler(): WebKitMessageHandler | null {
  * request/response shape would need correlation ids and timeouts for a webview reloaded
  * mid-flight.
  */
-export function send<T extends WebviewToHostType>(
-  type: T,
-  payload: WebviewToHostPayload<T>
-): void {
+export function send<T extends WebviewToHostType>(type: T, payload: WebviewToHostPayload<T>): void {
   const post = handler();
   const message = envelope(type, payload);
   if (post) {
@@ -49,7 +46,7 @@ export function hasHost(): boolean {
 export function debounce<A extends unknown[]>(
   fn: (...args: A) => void,
   ms: number
-): ((...args: A) => void) & { flush: () => void; cancel: () => void } {
+): ((...args: A) => void) & { flush: () => void; cancel: () => void; isPending: () => boolean } {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pending: A | null = null;
 
@@ -80,6 +77,7 @@ export function debounce<A extends unknown[]>(
     timer = null;
     pending = null;
   };
+  wrapped.isPending = () => timer !== null;
 
   return wrapped;
 }

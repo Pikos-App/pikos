@@ -40,7 +40,7 @@ appTest(
 
     // Back in the live list without a reload — restore goes through the same
     // re-read the undo toast uses.
-    await expect(app.getByText("The trash is empty.")).toBeVisible();
+    await expect(app.getByText("Nothing deleted")).toBeVisible();
 
     await app.getByRole("button", { name: /^Inbox/ }).click();
     await expect(
@@ -59,12 +59,12 @@ appTest("emptying the trash destroys what was in it", async ({ app }) => {
   await app.getByRole("button", { name: "Empty trash" }).click();
   await app.getByRole("alertdialog").getByRole("button", { name: "Empty trash" }).click();
 
-  await expect(app.getByText("The trash is empty.")).toBeVisible();
+  await expect(app.getByText("Nothing deleted")).toBeVisible();
 
   // And it stays gone: leaving and coming back reads the database, not a cached list.
   await app.getByRole("button", { name: /^Inbox/ }).click();
   await openTrash(app);
-  await expect(app.getByText("The trash is empty.")).toBeVisible();
+  await expect(app.getByText("Nothing deleted")).toBeVisible();
 });
 
 // The trash is its own panel, so opening it unmounts the page list; the delete shortcut,

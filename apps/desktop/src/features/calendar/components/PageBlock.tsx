@@ -21,14 +21,29 @@ import { useUI } from "@/shared/context/UIContext";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
-import { BLOCK_TIME_TEXT_CLASS, CHIP_BASE_CLASSES, chipFolderStyle } from "../utils/calendarColors";
+import { timedBlockLabel } from "../utils/blockLabel";
+import {
+  BAR_EDGE_CLASSES,
+  BLOCK_INK_CLASS,
+  BLOCK_TIME_TEXT_CLASS,
+  BLOCK_TITLE_WEIGHT_CLASS,
+  CHIP_BASE_CLASSES,
+  chipFolderStyle,
+  DONE_BLOCK_CLASS,
+} from "../utils/calendarColors";
+import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
+import { CalendarBlockMenu } from "./CalendarBlockMenu";
 import { PageBlockPopover } from "./PageBlockPopover";
 import { VirtualPageBlockPopover } from "./VirtualPageBlockPopover";
 
+/** The block's own vertical padding at the default zoom, which its contents sit inside. */
 const BLOCK_PADDING_PX = 4;
 
-/** Bottom-edge handle height (px) for the resize gesture. 3px on short blocks (< 30px) so it stays under a third of the height. */
+/** A block this long or shorter reads on one line, its title then its time. */
+const ONE_LINE_MAX_MINUTES = 30;
+
+/** Bottom-edge resize handle height (px); 3px on blocks under 30px so it stays under a third of the height. */
 function resizeZoneFor(displayHeight: number): number {
   return displayHeight < 30 ? 3 : 4;
 }
@@ -36,15 +51,25 @@ function resizeZoneFor(displayHeight: number): number {
 interface PageBlockProps {
   block: CalendarBlock;
   folderColor: string | undefined;
+  /** When true, the block mounts with its metadata popover open (e.g. just created via calendar click/drag). */
   autoOpenPopover?: boolean;
+  /** Called once after the auto-opened popover is closed by the user. */
   onAutoOpenConsumed?: () => void;
   onDoubleClick: (pageId: string) => void;
   isDragging?: boolean;
-  /** Narrower than COMPACT_MODE_WIDTH_PX: single-line title, no time row, checkbox only on hover. Independent of the height-driven `isCompact`. */
+  isSettling?: boolean;
+  onSettled?: () => void;
+  /**
+   * True when the rendered width is below the legible-time threshold (COMPACT_MODE_WIDTH_PX): single-line
+   * title, no time row. Independent of the height-driven `isCompact`.
+   */
   isCompactWidth?: boolean;
+  /** False when the block is too narrow for any of its title (`TITLE_MIN_WIDTH_PX`), which
+   * leaves the checkbox alone. */
+  hasRoomForTitle?: boolean;
   onDragStart?: (clientX: number, clientY: number) => void;
   onResizeStart?: () => void;
-  /** Overrides the rendered height (px) for the live resize ghost. */
+  /** Overrides the rendered height (px) to show the live resize ghost. */
   resizeHeight?: number;
 }
 
@@ -52,12 +77,15 @@ export function PageBlock({
   autoOpenPopover,
   block,
   folderColor,
+  hasRoomForTitle = true,
   isCompactWidth,
   isDragging,
+  isSettling,
   onAutoOpenConsumed,
   onDoubleClick,
   onDragStart,
   onResizeStart,
+  onSettled,
   resizeHeight,
 }: PageBlockProps) {
   const {
@@ -81,8 +109,14 @@ export function PageBlock({
 
   const isResizing = resizeHeight !== undefined;
   const displayHeight = isResizing ? Math.max(resizeHeight, 0) : height;
-  const isRenderingCompact = isCompact && !isResizing;
-  // During resize, show the live end time (snapped to 15 min to match commit behaviour).
+  const isShortBlock = endDate.getTime() - startDate.getTime() <= ONE_LINE_MAX_MINUTES * 60_000;
+  // While being resized, a one-line block grows into a tall one.
+  const isRenderingCompact = (isCompact || isShortBlock) && !isResizing;
+  // A one-line block taller than a chip starts its line where a stacked block's title starts, so
+  // two blocks side by side read on one line. One no taller than a chip has no room for that inset.
+  const isCenteredLine = isRenderingCompact && displayHeight <= metrics.allDayBarHeight;
+  const isTopAlignedLine = isRenderingCompact && !isCenteredLine;
+  // During resize, show the live end time, snapped to 15 min like the commit.
   const liveEndDate =
     resizeHeight !== undefined
       ? addClockMinutes(
@@ -90,32 +124,33 @@ export function PageBlock({
           (snapY(Math.max(resizeHeight, 0), metrics.hourHeight) / metrics.hourHeight) * 60
         )
       : null;
-  // First segment of a 2+-midnight event shows the full bookend label ("9 AM Mon – 5 PM Thu").
+  // The first segment of a 2+-midnight event shows both endpoints in the label.
   const isMultiDayTimed = crossingMidnightsCount(startDate, endDate) >= 2;
   const timeLabel =
     isMultiDayTimed && !isContinuationBefore
       ? formatMultiDayTimeRange(startDate, liveEndDate ?? endDate)
       : formatTimeRange(startDate, liveEndDate ?? endDate);
-  // Layout tiers by available height, in the scaled units `CalendarMetrics` owns: below the
-  // time-row tier a 1-line title; the time-row tier adds the time row; the two-line tier and up
-  // gets a 2-line title. `isCompactWidth` always forces 1 line.
+  // Layout tiers by available height, in `CalendarMetrics` units: title only, then title + time row,
+  // then a 2-line title. Short blocks keep their time; `isCompactWidth` forces a 1-line title.
   const showTimeLabel =
+    hasRoomForTitle &&
     !isRenderingCompact &&
     !fallsShortOf(displayHeight, metrics.timeRowMinHeight) &&
     !isContinuationBefore;
   const useTwoLineTitle =
     !isCompactWidth && !fallsShortOf(displayHeight, metrics.twoLineTitleMinHeight);
-  // The shortest blocks are smaller than the scaled checkbox, which would clip to the two vertical
-  // edges of its own square and read as a rendering fault.
+  // The shortest blocks are smaller than the scaled checkbox; unclamped, the box is clipped to the two
+  // vertical edges of its square, which reads as a rendering fault.
   const checkboxMaxPx = Math.max(displayHeight - BLOCK_PADDING_PX * metrics.zoom, 1);
   const done = isDone(page);
-  // Multi-day events render as one visual bar: only the first day shows the
-  // title/checkbox. Continuation days keep the colored bar as a click target.
+  const label = timedBlockLabel(page, startDate, timeLabel);
+  // Multi-day events read as one bar: only the first day shows the title and checkbox.
   const showLabel = !isContinuationBefore;
+  const showTitle = showLabel && hasRoomForTitle;
+  const showOneLineTime = showTitle && !isCompactWidth;
 
   const {
     handleClick,
-    handleContextMenu,
     handlePopoverOpenChange,
     markDragging,
     popoverOpen,
@@ -127,19 +162,18 @@ export function PageBlock({
     onDoubleClick: () => onDoubleClick(page.id),
   });
 
-  // Cross-midnight events render as two segments. Segment B is read-only: drag and resize both
-  // come from segment A, whose resize is also disabled because its visual bottom is the day
-  // boundary, not the real event end.
+  // Cross-midnight events render as two segments. Segment B (isContinuationBefore) is read-only: drag
+  // and resize both come from segment A, whose visual bottom is the day boundary, not the real end.
   const isSplitSegment = isContinuationBefore || isContinuationAfter;
   const isSegmentB = isContinuationBefore === true;
-  // Synced events have a locked schedule: suppress the grab and resize affordances, not just the gestures.
+  // Synced events lock the schedule. The hooks already no-op, but the grab cursor and resize handle
+  // must go too, or the cursor advertises a move that can't happen.
   const locked = page.scheduleLocked;
   const resizeEnabled = !!onResizeStart && !isContinuationAfter && !isSegmentB && !locked;
 
   /**
-   * Hover linkage across split segments, which share `page.id`: toggling a class on every
-   * `[data-cal-page-id="…"]` lights the partner without a context round-trip. The CSS rule is in
-   * app.css.
+   * Both split segments share `page.id`, so toggling a class on every `[data-cal-page-id]` element
+   * lights the partner segment without a context round-trip. The CSS lives in app.css.
    */
   function applyHoverLink(active: boolean) {
     if (!isSplitSegment) return;
@@ -149,14 +183,17 @@ export function PageBlock({
     }
   }
 
-  /** Drag-to-reschedule. Segment B blocks it, so a two-segment event reschedules only from its start. */
+  /**
+   * Segment B blocks the drag, so a two-segment event reschedules only from its start segment. The
+   * resize handle doesn't route through here.
+   */
   function handleBlockPointerDown(e: React.PointerEvent) {
     if (!e.isPrimary || e.button !== 0) return;
-    // No stopPropagation: DayColumn filters block presses by target, because pointerdown is how Radix
-    // detects an outside dismiss (see its handler).
+    // No stopPropagation: DayColumn filters presses on a block by target, because Radix dismisses
+    // an open popover on pointerdown.
     if (!onDragStart) return;
     if (isSegmentB) return;
-    // Locked (synced): no drag threshold, so a click still opens the popover but nothing advertises a grab.
+    // Locked (synced): no drag threshold; a click still opens the popover.
     if (locked) return;
     const { clientX: startX, clientY: startY } = e;
     beginDragThreshold(startX, startY, {
@@ -170,8 +207,7 @@ export function PageBlock({
     });
   }
 
-  /** Marks the gesture a drag at once so a plain click on the handle still suppresses the popover,
-   *  then waits for the threshold before telling the parent to resize. */
+  /** Marks the gesture as a drag at once so a plain click on the handle still suppresses the popover. */
   function handleResizeHandlePointerDown(e: React.PointerEvent) {
     if (!e.isPrimary || e.button !== 0) return;
     // Keeps handleBlockPointerDown's "does not route through here" true — both
@@ -195,44 +231,71 @@ export function PageBlock({
     toggleStatus();
   }
 
+  function handleMenuOpen() {
+    suppressPendingClick();
+    setPopoverOpen(false);
+  }
+
+  function handleDelete() {
+    setPopoverOpen(false);
+    deleteBlock();
+  }
+
   const sharedStyle = {
     ...chipFolderStyle(folderColor),
     // Full computed height: adjacent blocks touch, and the bg-derived outline (app.css
-    // `[data-cal-page-id]`) of A.bottom and B.top coincide into one 1px seam. Cascaded blocks use the
-    // same outline, so there is no extra moat or shadow.
+    // `[data-cal-page-id]`) of A.bottom and B.top coincide as one 1px seam. Cascaded blocks use the
+    // same outline.
     height: displayHeight,
     left: `${leftPct}%`,
     top,
     width: `calc(${widthPct}% - 2px)`,
   };
 
-  // One 14px icon size across chip and stacked layouts. Vertical offsets align the hollow-square
-  // checkbox with the text's cap-height, not the line-box edge (~2-3px above cap-top for
-  // type-body-sm). They and the block insets ride `--calendar-zoom`: a fixed offset left the
-  // checkbox above the title and the title hugging the top edge once the text grew.
-  const iconOffset = isRenderingCompact
-    ? "mt-[calc(1px*var(--calendar-zoom,1))]"
-    : "mt-[calc(3px*var(--calendar-zoom,1))]";
+  // One 14px icon size across chip and stacked layouts. A centred line sits its checkbox on the
+  // block's centre, as an all-day chip does. Otherwise the offset aligns the checkbox with the
+  // text's cap-height and rides `--calendar-zoom` with the block's insets: a fixed px offset left
+  // the checkbox above the title once the text grew.
+  const iconOffset = isCenteredLine ? undefined : "mt-[calc(3px*var(--calendar-zoom,1))]";
+  // Always drawn: shown only on hover, it pushed the title aside as the pointer arrived, and
+  // nothing said a block could be completed from the calendar (Alex, 2026-12-01).
   const checkbox = showsCheckbox ? (
     <TaskCheckbox
       as="span"
       borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
       checked={done}
-      className={cn(iconOffset, "cursor-pointer!")}
+      className={iconOffset}
       maxPx={checkboxMaxPx}
       onChange={handleCheckboxClick}
       size="sm"
     />
-  ) : (
+  ) : null;
+  const repeatGlyph = showsCheckbox ? null : (
     <Repeat2
       aria-label="Recurring"
-      className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground", iconOffset)}
+      className={cn("h-3 w-3 shrink-0", isTopAlignedLine && "mt-1", BLOCK_TIME_TEXT_CLASS)}
     />
   );
+  const timeRow = (
+    <div className="mt-[calc(0.125rem*var(--calendar-zoom,1))] flex w-full min-w-0 items-center gap-1">
+      <p
+        className={cn("type-ui-sm min-w-0 truncate text-left", BLOCK_TIME_TEXT_CLASS)}
+        data-block-time
+      >
+        {timeLabel}
+      </p>
+      {repeatGlyph}
+    </div>
+  );
+  // "9:30–9:45 AM" as "9:30" and "–9:45 AM", so a narrow one-line block can drop the end first.
+  const dashAt = timeLabel.indexOf("–");
+  const timeStart = dashAt === -1 ? timeLabel : timeLabel.slice(0, dashAt);
+  const timeRest = dashAt === -1 ? "" : timeLabel.slice(dashAt);
+  const titleClass = cn("type-body-sm min-w-0", BLOCK_TITLE_WEIGHT_CLASS, BLOCK_INK_CLASS);
 
   const resizeHandle = resizeEnabled ? (
-    // touch-none: the strip's only gesture is the resize, so the browser must not claim a touch drag
-    // here for a scroll. The block body leaves it unset, so a touch drag there still scrolls the grid.
+    // touch-none: the strip's only gesture is the resize; the block body doesn't set it, so a touch
+    // drag there still scrolls the grid.
     <div
       aria-hidden
       className="absolute right-0 bottom-0 left-0 cursor-row-resize! touch-none"
@@ -244,99 +307,138 @@ export function PageBlock({
 
   return (
     <Popover onOpenChange={handlePopoverOpenChange} open={popoverOpen}>
-      <PopoverTrigger asChild>
-        {isRenderingCompact ? (
-          <button
-            aria-label={`${page.title || "Untitled"}, ${timeLabel}`}
-            className={cn(
-              "absolute select-none",
-              CHIP_BASE_CLASSES,
-              "flex items-center gap-1 rounded-tl-xs rounded-tr-[3px] rounded-br-[3px] rounded-bl-xs",
-              done && "opacity-50",
-              isHighlighted && "animate-highlight-flash",
-              (isContinuationBefore || straddlesTopBand) && "rounded-tl-none rounded-tr-none",
-              (isContinuationAfter || straddlesBottomBand) && "rounded-br-none rounded-bl-none",
-              isResizing
-                ? "cursor-row-resize!"
-                : isDragging
-                  ? "cursor-grabbing! opacity-40"
-                  : "cursor-default!"
-            )}
-            data-cal-page-id={page.id}
-            onClick={handleClick}
-            onContextMenu={handleContextMenu}
-            onMouseEnter={() => applyHoverLink(true)}
-            onMouseLeave={() => applyHoverLink(false)}
-            onPointerDown={handleBlockPointerDown}
-            style={sharedStyle}
-          >
-            {showLabel && checkbox}
-            {showLabel && (
-              <span className="type-body-sm min-w-0 truncate font-medium text-foreground">
-                {page.title || "Untitled"}
-              </span>
-            )}
-            {showLabel && <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />}
-            {resizeHandle}
-          </button>
-        ) : (
-          <button
-            aria-label={`${page.title || "Untitled"}, ${timeLabel}`}
-            className={cn(
-              "absolute flex flex-col items-start overflow-hidden rounded-tl-xs rounded-tr-[3px] rounded-br-[3px] rounded-bl-xs border-l-2 px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              done
-                ? "opacity-50"
-                : "transition-[opacity,box-shadow] hover:opacity-80 hover:shadow-sm",
-              isHighlighted && "animate-highlight-flash",
-              isResizing
-                ? "cursor-row-resize!"
-                : isDragging
-                  ? "cursor-grabbing! opacity-40"
-                  : "cursor-default!",
-              (isContinuationBefore || straddlesTopBand) && "rounded-tl-none rounded-tr-none",
-              (isContinuationAfter || straddlesBottomBand) && "rounded-br-none rounded-bl-none"
-            )}
-            data-cal-page-id={page.id}
-            onClick={handleClick}
-            onContextMenu={handleContextMenu}
-            onMouseEnter={() => applyHoverLink(true)}
-            onMouseLeave={() => applyHoverLink(false)}
-            onPointerDown={handleBlockPointerDown}
-            style={sharedStyle}
-          >
-            {showLabel && (
-              <div className="flex w-full min-w-0 items-start gap-1">
-                {checkbox}
-                <p
-                  className={cn(
-                    "type-body-sm min-w-0 text-left leading-tight font-medium text-foreground",
-                    // `break-words` because the clamp ellipsizes only where it clamps: a single word wider than the
-                    // column was sliced at the edge with nothing showing it, which a large text size reaches easily.
-                    useTwoLineTitle ? "line-clamp-2 break-words" : "truncate"
-                  )}
+      <CalendarBlockMenu onOpen={handleMenuOpen} onRename={() => setPopoverOpen(true)} page={page}>
+        <PopoverTrigger asChild>
+          {isRenderingCompact ? (
+            <button
+              aria-label={label}
+              className={cn(
+                "group/block absolute select-none",
+                CHIP_BASE_CLASSES,
+                "flex gap-1",
+                isTopAlignedLine
+                  ? "items-start py-[calc(0.125rem*var(--calendar-zoom,1))]"
+                  : "items-center",
+                done && DONE_BLOCK_CLASS,
+                isHighlighted && "animate-highlight-flash",
+                isSettling && "animate-block-settle",
+                (isContinuationBefore || straddlesTopBand) && "rounded-tl-none rounded-tr-none",
+                (isContinuationAfter || straddlesBottomBand) && "rounded-br-none rounded-bl-none",
+                isResizing
+                  ? "cursor-row-resize!"
+                  : isDragging
+                    ? "cursor-grabbing! opacity-40"
+                    : "cursor-default!"
+              )}
+              data-cal-page-id={page.id}
+              onAnimationEnd={isSettling ? onSettled : undefined}
+              onClick={handleClick}
+              onMouseEnter={() => applyHoverLink(true)}
+              onMouseLeave={() => applyHoverLink(false)}
+              onPointerDown={handleBlockPointerDown}
+              style={sharedStyle}
+            >
+              {showLabel && checkbox}
+              {showTitle && (
+                // One line that wraps what doesn't fit onto a second, clipped line: the end time
+                // goes first, then the start, and the title keeps the row before it truncates.
+                <span
+                  className="type-body-sm flex h-[1lh] min-w-0 flex-1 flex-wrap items-baseline overflow-hidden leading-tight"
+                  data-block-line
                 >
-                  {page.title || "Untitled"}
-                </p>
-                {/* mt-1 (4px) plus the row's 2px top inset (py-0.5) = 6px, matching the 6px right inset (px-1.5).
-                    Stays in flow so a long title reserves space and never runs under it. */}
-                <SyncSourceIcon className="mt-1 ml-auto h-3 w-3" syncState={page.syncState} />
-              </div>
-            )}
-            {showTimeLabel && (
-              // Indent matches the title's own left edge: checkbox 3.5 + gap 1
-              <p
-                className={cn(
-                  "type-ui-sm mt-[calc(0.125rem*var(--calendar-zoom,1))] w-full truncate pl-[calc(1.125rem*var(--calendar-zoom,1))]",
-                  BLOCK_TIME_TEXT_CLASS
-                )}
-              >
-                {timeLabel}
-              </p>
-            )}
-            {resizeHandle}
-          </button>
-        )}
-      </PopoverTrigger>
+                  <span className={cn(titleClass, "mr-1 max-w-full truncate")}>
+                    {page.title || "Untitled"}
+                  </span>
+                  {showOneLineTime && (
+                    <>
+                      <span className={cn("type-ui-sm whitespace-nowrap", BLOCK_TIME_TEXT_CLASS)}>
+                        {timeStart}
+                      </span>
+                      {timeRest && (
+                        <span className={cn("type-ui-sm whitespace-nowrap", BLOCK_TIME_TEXT_CLASS)}>
+                          {timeRest}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </span>
+              )}
+              {showTitle && repeatGlyph}
+              {showTitle && (
+                <SyncSourceIcon
+                  className={cn("ml-auto h-3 w-3", isTopAlignedLine && "mt-1")}
+                  syncState={page.syncState}
+                />
+              )}
+              {resizeHandle}
+            </button>
+          ) : (
+            <button
+              aria-label={label}
+              className={cn(
+                "group/block absolute flex flex-col items-start overflow-hidden px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] transition-[opacity,box-shadow] select-none hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                BAR_EDGE_CLASSES,
+                done && DONE_BLOCK_CLASS,
+                isHighlighted && "animate-highlight-flash",
+                isSettling && "animate-block-settle",
+                isResizing
+                  ? "cursor-row-resize!"
+                  : isDragging
+                    ? "cursor-grabbing! opacity-40"
+                    : "cursor-default!",
+                (isContinuationBefore || straddlesTopBand) && "rounded-tl-none rounded-tr-none",
+                (isContinuationAfter || straddlesBottomBand) && "rounded-br-none rounded-bl-none"
+              )}
+              data-cal-page-id={page.id}
+              onAnimationEnd={isSettling ? onSettled : undefined}
+              onClick={handleClick}
+              onMouseEnter={() => applyHoverLink(true)}
+              onMouseLeave={() => applyHoverLink(false)}
+              onPointerDown={handleBlockPointerDown}
+              style={sharedStyle}
+            >
+              {showLabel ? (
+                // The checkbox takes a column of its own, so the time starts under the title's
+                // first letter rather than under the checkbox.
+                <div className="flex w-full min-w-0 items-start gap-1">
+                  {checkbox}
+                  <div className="flex min-w-0 flex-1 flex-col items-start">
+                    <div className="flex w-full min-w-0 items-start gap-1">
+                      {hasRoomForTitle && (
+                        <p
+                          className={cn(
+                            titleClass,
+                            "text-left leading-tight",
+                            // `break-words`: the clamp only ellipsizes where it clamps, so a single word wider
+                            // than the column was sliced at the edge. `hyphens-auto` makes that break read as one.
+                            useTwoLineTitle ? "line-clamp-2 break-words hyphens-auto" : "truncate"
+                          )}
+                          data-block-title
+                        >
+                          {page.title || "Untitled"}
+                        </p>
+                      )}
+                      {hasRoomForTitle && !showTimeLabel && repeatGlyph}
+                      {/* Stays in flow so a long title reserves space and never runs under it. mt-1 plus the
+                        row's py-0.5 is 6px, matching the px-1.5 right inset. */}
+                      {hasRoomForTitle && (
+                        <SyncSourceIcon
+                          className="mt-1 ml-auto h-3 w-3"
+                          syncState={page.syncState}
+                        />
+                      )}
+                    </div>
+                    {showTimeLabel && timeRow}
+                  </div>
+                </div>
+              ) : (
+                showTimeLabel && timeRow
+              )}
+              {resizeHandle}
+            </button>
+          )}
+        </PopoverTrigger>
+      </CalendarBlockMenu>
       <BlockPopoverContent
         align="start"
         className="w-[calc(20rem*var(--ui-text-scale,1))] p-3"
@@ -346,25 +448,20 @@ export function PageBlock({
         {isVirtual ? (
           <VirtualPageBlockPopover
             onClose={() => setPopoverOpen(false)}
-            onDelete={() => {
-              setPopoverOpen(false);
-              deleteBlock();
-            }}
+            onDelete={handleDelete}
             page={page as VirtualOccurrence}
           />
         ) : (
           <PageBlockPopover
             onClose={() => setPopoverOpen(false)}
-            onDelete={() => {
-              setPopoverOpen(false);
-              deleteBlock();
-            }}
+            onDelete={handleDelete}
             onRemoveDate={() => {
               setPopoverOpen(false);
             }}
             page={page}
           />
         )}
+        {popoverOpen && <BlockDeleteShortcut onDelete={handleDelete} />}
       </BlockPopoverContent>
     </Popover>
   );

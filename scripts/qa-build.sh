@@ -12,6 +12,10 @@
 #
 #   scripts/qa-build.sh --icloud   also turn on iCloud sync, which needs the staging Developer ID
 #                                  provisioning profile at $PIKOS_STAGING_PROFILE
+#   scripts/qa-build.sh --beta     Pikos Beta instead, Alex's own app before sync ships: the
+#                                  production iCloud container, its profile at $PIKOS_BETA_PROFILE,
+#                                  and its own identifier and no updater, so no public release can
+#                                  replace it with a build that has no sync
 
 set -euo pipefail
 
@@ -20,18 +24,9 @@ cd "$ROOT"
 
 log() { printf '[qa-build] %s\n' "$*"; }
 
-# Resolve the Developer ID identity from the keychain; APPLE_SIGNING_IDENTITY overrides.
-IDENTITY="${APPLE_SIGNING_IDENTITY:-}"
-if [ -z "$IDENTITY" ]; then
-  IDENTITY=$(security find-identity -v -p codesigning \
-    | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')
-fi
-if [ -z "$IDENTITY" ]; then
-  echo "[qa-build] No 'Developer ID Application' identity found in the keychain." >&2
-  echo "[qa-build] Install the cert, or export APPLE_SIGNING_IDENTITY=\"Developer ID Application: ...\"." >&2
-  exit 1
-fi
-log "signing identity: $IDENTITY"
+# Every Developer ID identity in the keychain, by certificate hash: codesign refuses a name once a
+# second certificate is issued under it, so the build always signs by hash.
+KEYCHAIN_IDS=$(security find-identity -v -p codesigning | awk '/"Developer ID Application: /{print $2}')
 
 # The build succeeds without these and simply hides Google sync, so a QA pass would
 # work through every Google row against a build that never had the feature in it.
@@ -46,21 +41,51 @@ if [ -n "$missing" ]; then
   log "building without Google sync, as asked"
 fi
 
-OVERLAY=apps/desktop/src-tauri/tauri.conf.staging.json
-NAME=$(node -p "require('./$OVERLAY').productName")
+CHANNEL=staging
+OVERLAY=tauri.conf.staging.json
+ENTITLEMENTS=PikosStaging.entitlements
+PROFILE="${PIKOS_STAGING_PROFILE:-$HOME/.config/pikos/signing/Pikos_Staging_Developer_ID.provisionprofile}"
+CONTAINER=iCloud.app.pikos.staging
+with_icloud=false
+case "${1:-}" in
+  --icloud) with_icloud=true ;;
+  --beta)
+    CHANNEL=beta
+    OVERLAY=tauri.conf.beta.json
+    ENTITLEMENTS=PikosBeta.entitlements
+    PROFILE="${PIKOS_BETA_PROFILE:-$HOME/.config/pikos/signing/Pikos_Beta_Developer_ID.provisionprofile}"
+    CONTAINER=iCloud.app.pikos
+    with_icloud=true
+    ;;
+esac
+NAME=$(node -p "require('./apps/desktop/src-tauri/$OVERLAY').productName")
 
 # CloudKit refuses an app whose entitlements its embedded profile doesn't grant, so both go in.
 icloud=()
-icloud_ui=false
-if [ "${1:-}" = "--icloud" ]; then
-  PROFILE="${PIKOS_STAGING_PROFILE:-$HOME/.config/pikos/signing/Pikos_Staging_Developer_ID.provisionprofile}"
+if [ "$with_icloud" = true ]; then
   if [ ! -f "$PROFILE" ]; then
     echo "[qa-build] No provisioning profile at $PROFILE" >&2
     exit 1
   fi
-  log "with iCloud sync, profile: $PROFILE"
-  icloud_ui=true
-  icloud=(--features icloud-sync --config "{\"bundle\":{\"macOS\":{\"entitlements\":\"PikosStaging.entitlements\",\"files\":{\"embedded.provisionprofile\":\"$PROFILE\"}}}}")
+  log "with iCloud sync through $CONTAINER, profile: $PROFILE"
+  # CloudKit also refuses a signature by a certificate the profile doesn't list.
+  ALLOWED_IDS=$(security cms -D -i "$PROFILE" | python3 -I -c 'import hashlib, plistlib, sys
+for cert in plistlib.loads(sys.stdin.buffer.read())["DeveloperCertificates"]:
+    print(hashlib.sha1(cert).hexdigest().upper())')
+  KEYCHAIN_IDS=$(grep -Fx -f <(printf '%s\n' "$ALLOWED_IDS") <(printf '%s\n' "$KEYCHAIN_IDS") || true)
+fi
+
+# APPLE_SIGNING_IDENTITY overrides.
+IDENTITY="${APPLE_SIGNING_IDENTITY:-$(printf '%s\n' "$KEYCHAIN_IDS" | head -1)}"
+if [ -z "$IDENTITY" ]; then
+  echo "[qa-build] No Developer ID Application identity in the keychain that this build can sign with." >&2
+  [ "$with_icloud" = true ] && echo "[qa-build] An iCloud build needs one the profile lists: $PROFILE" >&2
+  echo "[qa-build] Install the certificate, or export APPLE_SIGNING_IDENTITY=<its SHA-1 hash>." >&2
+  exit 1
+fi
+log "signing identity: $IDENTITY"
+if [ "$with_icloud" = true ]; then
+  icloud=(--features icloud-sync --config "{\"bundle\":{\"macOS\":{\"entitlements\":\"$ENTITLEMENTS\",\"files\":{\"embedded.provisionprofile\":\"$PROFILE\"}}}}")
 fi
 
 # Remove previous bundles so Spotlight can't launch a stale copy, and duplicate registrations of
@@ -69,9 +94,11 @@ log "removing stale target bundles"
 find apps/desktop/src-tauri/target -path "*/bundle/macos/*.app" -type d -prune \
   -exec rm -rf {} + 2>/dev/null || true
 
-# The app bundle only: QA never opens the disk image, and building it is most of the wait.
-VITE_STAGING=true VITE_ICLOUD_SYNC="$icloud_ui" APPLE_SIGNING_IDENTITY="$IDENTITY" pnpm --filter @pikos/desktop \
-  tauri build --config "src-tauri/tauri.conf.staging.json" --bundles app ${icloud[@]+"${icloud[@]}"}
+# The app bundle only: QA never opens the disk image, and building it is most of the wait. actool
+# runs through its shim, since run without a terminal it fails on the Icon Composer icon.
+PATH="$ROOT/scripts/actool-shim:$PATH" VITE_NO_UPDATER=true VITE_ICLOUD_SYNC="$with_icloud" PIKOS_ICLOUD_CONTAINER="$CONTAINER" \
+  APPLE_SIGNING_IDENTITY="$IDENTITY" pnpm --filter @pikos/desktop \
+  tauri build --config "src-tauri/$OVERLAY" --bundles app ${icloud[@]+"${icloud[@]}"}
 
 BUNDLE="$ROOT/apps/desktop/src-tauri/target/release/bundle"
 
@@ -85,7 +112,7 @@ mkdir -p "$HOME/Applications"
 rm -rf "$APP"
 mv "$BUNDLE/macos/$NAME.app" "$APP"
 
-if [ ${#icloud[@]} -gt 0 ]; then
+if [ ${#icloud[@]} -gt 0 ] && [ "$CHANNEL" = staging ]; then
   bash "$ROOT/scripts/check-sync-pairing.sh" "" "$APP" || true
 fi
 

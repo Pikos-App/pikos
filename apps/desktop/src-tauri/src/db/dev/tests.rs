@@ -5,8 +5,8 @@ use super::stats::*;
 use crate::db::DbState;
 use pikos_db::{
     create_focus_session, create_folder_impl, create_page_impl, insert_test_folder,
-    insert_test_page, list_folders_impl, list_pages_impl, now_iso, test_pool, NewFolder, NewPage,
-    TestPage,
+    insert_test_page, list_folders_impl, list_pages_impl, now_iso, now_local_iso, test_pool,
+    today_local, NewFolder, NewPage, TestPage,
 };
 use sqlx::SqlitePool;
 use std::collections::HashMap;
@@ -26,12 +26,11 @@ async fn insert_rich_page(
     let now = now_iso();
     sqlx::query(
         "INSERT INTO pages
-         (id, title, content, content_text, status, priority, tags, sort_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'not_started', ?, ?, 0, ?, ?)",
+         (id, title, content_text, status, priority, tags, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, 'not_started', ?, ?, 0, ?, ?)",
     )
     .bind(id)
     .bind(title)
-    .bind(content)
     .bind(content_text)
     .bind(priority)
     .bind(tags_json)
@@ -40,10 +39,14 @@ async fn insert_rich_page(
     .execute(pool)
     .await
     .unwrap();
+    pikos_db::page_chunks::write_body(pool, id, content)
+        .await
+        .unwrap();
 }
 
 fn bare_page(title: &str) -> NewPage {
     NewPage {
+        id: None,
         folder_id: None,
         title: title.to_string(),
         subtitle: None,
@@ -140,8 +143,8 @@ async fn insert_focus_session(pool: &SqlitePool, id: &str, page_id: &str, durati
     )
     .bind(id)
     .bind(page_id)
-    .bind(now_iso())
-    .bind(now_iso())
+    .bind(now_local_iso())
+    .bind(now_local_iso())
     .bind(duration_s)
     .execute(pool)
     .await
@@ -179,16 +182,45 @@ async fn usage_stats_count_sessions_written_by_the_focus_writer() {
     .await
     .unwrap();
 
-    let s = get_usage_stats_impl(&pool, MONDAY).await.unwrap();
+    let s = get_usage_stats_impl(&pool, MONDAY, &today_local())
+        .await
+        .unwrap();
     assert_eq!(s.total_focus_sessions, 2);
     assert_eq!(s.total_focus_minutes, 40); // (1500 + 900) / 60
     assert!(s.has_focus_sessions);
 }
 
+/// A status that won't read fails the panel rather than showing as a nameless bar.
+#[tokio::test]
+async fn usage_stats_fail_on_a_status_that_will_not_read() {
+    let pool = test_pool().await;
+    insert_test_page(&pool, TestPage::new("p1", "Groceries"))
+        .await
+        .unwrap();
+    // As a file written past the status guard would hold it.
+    sqlx::query("DROP TRIGGER page_status_known_on_update")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE pages SET status = X'00FF' WHERE id = 'p1'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let err = get_usage_stats_impl(&pool, MONDAY, &today_local())
+        .await
+        .err()
+        .expect("the stats read a status that doesn't decode");
+
+    assert_eq!(err.kind(), "Db", "{err}");
+}
+
 #[tokio::test]
 async fn usage_stats_empty_db_is_all_zeros() {
     let pool = test_pool().await;
-    let s = get_usage_stats_impl(&pool, MONDAY).await.unwrap();
+    let s = get_usage_stats_impl(&pool, MONDAY, &today_local())
+        .await
+        .unwrap();
 
     assert_eq!(s.total_pages, 0);
     assert_eq!(s.total_folders, 0);
@@ -236,7 +268,9 @@ async fn usage_stats_counts_totals_and_adoption() {
     insert_focus_session(&pool, "fs1", "p1", 600).await;
     insert_focus_session(&pool, "fs2", "p1", 600).await;
 
-    let s = get_usage_stats_impl(&pool, MONDAY).await.unwrap();
+    let s = get_usage_stats_impl(&pool, MONDAY, &today_local())
+        .await
+        .unwrap();
 
     assert_eq!(s.total_pages, 3);
     assert_eq!(s.total_folders, 1);
@@ -276,7 +310,8 @@ async fn usage_stats_count_monday_in_its_own_week() {
     let pool = test_pool().await;
     insert_rich_page(&pool, "p1", "Deep work", "{}", "", 0, "[]").await;
 
-    let monday: String = sqlx::query_scalar("SELECT date('now', '-6 days', 'weekday 1')")
+    let monday: String = sqlx::query_scalar("SELECT date(?, '-6 days', 'weekday 1')")
+        .bind(today_local())
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -290,7 +325,9 @@ async fn usage_stats_count_monday_in_its_own_week() {
     .await
     .unwrap();
 
-    let s = get_usage_stats_impl(&pool, MONDAY).await.unwrap();
+    let s = get_usage_stats_impl(&pool, MONDAY, &today_local())
+        .await
+        .unwrap();
 
     assert_eq!(
         s.weekly_activity.last().unwrap().focus_minutes,
@@ -306,7 +343,8 @@ async fn usage_stats_bucket_weeks_on_the_users_week_start() {
     let pool = test_pool().await;
     insert_rich_page(&pool, "p1", "Deep work", "{}", "", 0, "[]").await;
 
-    let sunday: String = sqlx::query_scalar("SELECT date('now', '-6 days', 'weekday 0')")
+    let sunday: String = sqlx::query_scalar("SELECT date(?, '-6 days', 'weekday 0')")
+        .bind(today_local())
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -320,8 +358,12 @@ async fn usage_stats_bucket_weeks_on_the_users_week_start() {
     .await
     .unwrap();
 
-    let sun = get_usage_stats_impl(&pool, SUNDAY).await.unwrap();
-    let mon = get_usage_stats_impl(&pool, MONDAY).await.unwrap();
+    let sun = get_usage_stats_impl(&pool, SUNDAY, &today_local())
+        .await
+        .unwrap();
+    let mon = get_usage_stats_impl(&pool, MONDAY, &today_local())
+        .await
+        .unwrap();
 
     let labels = |s: &UsageStats| -> Vec<String> {
         s.weekly_activity.iter().map(|w| w.week.clone()).collect()
@@ -345,13 +387,43 @@ async fn usage_stats_bucket_weeks_on_the_users_week_start() {
     );
 }
 
+/// A session is stamped in local time, so the weeks have to be counted from the local date. Counted
+/// from UTC's, a Sunday evening west of UTC already sits in Monday's week, and the newest bar,
+/// "This week", is empty while the day's work fills the one before it.
+#[tokio::test]
+async fn usage_stats_count_weeks_from_the_local_date() {
+    let pool = test_pool().await;
+    insert_test_page(&pool, TestPage::new("p1", "Deep work"))
+        .await
+        .unwrap();
+    let sunday = "2026-06-07";
+    create_focus_session(
+        &pool,
+        "p1",
+        &format!("{sunday}T21:00:00"),
+        &format!("{sunday}T21:10:00"),
+        600,
+    )
+    .await
+    .unwrap();
+
+    let s = get_usage_stats_impl(&pool, MONDAY, sunday).await.unwrap();
+    let latest = s.weekly_activity.last().unwrap();
+
+    assert_eq!((latest.week.as_str(), latest.focus_minutes), ("Jun 01", 10));
+}
+
 /// An unrecognised modifier makes SQLite's `date()` answer NULL, which would empty
 /// every bar rather than fail, so the range is checked before the query runs.
 #[tokio::test]
 async fn usage_stats_reject_a_week_start_outside_the_week() {
     let pool = test_pool().await;
-    assert!(get_usage_stats_impl(&pool, 7).await.is_err());
-    assert!(get_usage_stats_impl(&pool, -1).await.is_err());
+    assert!(get_usage_stats_impl(&pool, 7, &today_local())
+        .await
+        .is_err());
+    assert!(get_usage_stats_impl(&pool, -1, &today_local())
+        .await
+        .is_err());
 }
 
 /// Truncates like the running total: 90s + 90s is 3 minutes, not two rounded-up ones.
@@ -362,7 +434,9 @@ async fn usage_stats_bucket_focus_minutes_into_the_current_week() {
     insert_focus_session(&pool, "fs1", "p1", 90).await;
     insert_focus_session(&pool, "fs2", "p1", 90).await;
 
-    let s = get_usage_stats_impl(&pool, MONDAY).await.unwrap();
+    let s = get_usage_stats_impl(&pool, MONDAY, &today_local())
+        .await
+        .unwrap();
     let latest = s.weekly_activity.last().unwrap();
 
     assert_eq!(latest.focus_minutes, 3);
@@ -383,13 +457,13 @@ async fn usage_stats_flags_reminders_and_a_connected_calendar() {
     insert_rich_page(&pool, "p1", "Parent", "{}", "one two", 0, "[]").await;
 
     assert!(
-        !get_usage_stats_impl(&pool, MONDAY)
+        !get_usage_stats_impl(&pool, MONDAY, &today_local())
             .await
             .unwrap()
             .has_reminders
     );
     assert!(
-        !get_usage_stats_impl(&pool, MONDAY)
+        !get_usage_stats_impl(&pool, MONDAY, &today_local())
             .await
             .unwrap()
             .has_calendar_sync
@@ -409,7 +483,9 @@ async fn usage_stats_flags_reminders_and_a_connected_calendar() {
     .await
     .unwrap();
 
-    let s = get_usage_stats_impl(&pool, MONDAY).await.unwrap();
+    let s = get_usage_stats_impl(&pool, MONDAY, &today_local())
+        .await
+        .unwrap();
     assert!(s.has_reminders);
     assert!(s.has_calendar_sync);
 }
@@ -421,7 +497,9 @@ async fn usage_stats_excludes_soft_deleted_pages() {
     insert_rich_page(&pool, "p2", "Gone", "{}", "x y z", 3, "[\"drop\"]").await;
     soft_delete(&pool, "p2").await;
 
-    let s = get_usage_stats_impl(&pool, MONDAY).await.unwrap();
+    let s = get_usage_stats_impl(&pool, MONDAY, &today_local())
+        .await
+        .unwrap();
     assert_eq!(s.total_pages, 1);
     assert_eq!(s.total_words, 2); // only the live page
                                   // adoption flags only reflect the surviving page
@@ -447,10 +525,11 @@ async fn reset_db_wipes_all_user_tables() {
         ("page_recurrence_rules", 0),
         ("focus_sessions", 0),
     ] {
-        let count: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table}")) // sql-ok: table is a constant from the hardcoded list above
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+        let count: i64 =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}"))) // sql-ok: table is a constant from the hardcoded list above
+                .fetch_one(&pool)
+                .await
+                .unwrap();
         assert_eq!(count, expected, "table {table} not empty after reset");
     }
 }
@@ -483,10 +562,11 @@ async fn reset_db_removes_connected_calendar_accounts() {
     reset_db_impl(&pool).await.unwrap();
 
     for table in ["sync_account", "sync_calendar"] {
-        let count: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table}")) // sql-ok: table is a constant from the hardcoded list above
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+        let count: i64 =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}"))) // sql-ok: table is a constant from the hardcoded list above
+                .fetch_one(&pool)
+                .await
+                .unwrap();
         assert_eq!(count, 0, "{table} survived the reset");
     }
 }
@@ -544,6 +624,7 @@ fn page_from_export(v: &serde_json::Value, folder_map: &HashMap<String, String>)
             .unwrap_or_default()
     };
     NewPage {
+        id: None,
         folder_id: v
             .get("folder_id")
             .and_then(|x| x.as_str())
@@ -698,7 +779,7 @@ const MARKDOWN_VAULT: &str = concat!(
     "/../../../crates/pikos-db/tests/fixtures/markdown-vault"
 );
 
-// qa: EXP-03
+// qa: EXP-03:2
 // qa: EXP-05:2
 // qa: PRIV-04:4
 #[tokio::test]
@@ -972,7 +1053,7 @@ async fn open_existing(path: &str) -> SqlitePool {
 
 async fn count(pool: &SqlitePool, table: &str) -> i64 {
     // table is a constant supplied by the test, never user input.
-    sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table}")) // sql-ok: constant table name
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}"))) // sql-ok: constant table name
         .fetch_one(pool)
         .await
         .unwrap()
@@ -1068,6 +1149,83 @@ async fn wipe_drops_pool_so_handles_release_before_file_removal() {
     taken.unwrap().close().await;
     std::fs::remove_file(&src).unwrap();
     assert!(!src.exists());
+}
+
+/// A connected workspace in a folder of its own, holding one folder row and one backup of itself.
+async fn connected_with_a_backup() -> (std::path::PathBuf, DbState, &'static str) {
+    let dir = std::env::temp_dir().join(format!("pikos-restore-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(dir.join("backups")).unwrap();
+    let path = dir.join("workspace.sqlite");
+    let pool = file_pool(&path.to_string_lossy()).await;
+    insert_test_folder(&pool, "f1", "Work").await.unwrap();
+    let backup = "pre-import-2026-01-02T00-00-00.sqlite";
+    vacuum_into(&pool, &dir.join("backups").join(backup).to_string_lossy())
+        .await
+        .unwrap();
+    let state = DbState {
+        inner: tokio::sync::Mutex::new(crate::db::DbStateInner {
+            pool: Some(pool),
+            path: Some(path),
+        }),
+    };
+    (dir, state, backup)
+}
+
+/// A restore that stops before writing the workspace leaves it open, so the app carries on
+/// rather than failing every command until a relaunch.
+#[tokio::test]
+async fn a_restore_that_stops_before_the_workspace_is_written_reopens_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, state, backup) = connected_with_a_backup().await;
+    let backups = dir.join("backups");
+    // The copy of what the restore displaces can't be written, which stops it before the swap.
+    std::fs::set_permissions(&backups, std::fs::Permissions::from_mode(0o555)).unwrap();
+
+    let result = restore_backup_impl(&state, backup).await;
+    std::fs::set_permissions(&backups, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let err = result.unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("keeping a copy of the current workspace"),
+        "{err}"
+    );
+    let pool = state
+        .get_pool()
+        .await
+        .expect("the workspace the restore left alone is open again");
+    assert_eq!(count(&pool, "folders").await, 1);
+    assert_eq!(
+        state.current_path().await.as_deref(),
+        Some(dir.join("workspace.sqlite").as_path())
+    );
+    pikos_db::close_pool(&pool).await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Past the swap the file may be half written, so nothing is opened and the error says to
+/// relaunch.
+#[tokio::test]
+async fn a_restore_that_stops_after_the_workspace_is_written_asks_for_a_relaunch() {
+    let (dir, state, backup) = connected_with_a_backup().await;
+    // The backup copies over and opens, then refuses the new epoch the restore gives it.
+    let copy = open_existing(&dir.join("backups").join(backup).to_string_lossy()).await;
+    sqlx::query(
+        "CREATE TRIGGER held BEFORE UPDATE ON change_counter BEGIN SELECT RAISE(ABORT, 'held'); END",
+    )
+    .execute(&copy)
+    .await
+    .unwrap();
+    copy.close().await;
+
+    let err = restore_backup_impl(&state, backup).await.unwrap_err();
+
+    assert!(err.to_string().contains("relaunch Pikos"), "{err}");
+    assert!(
+        state.get_pool().await.is_err(),
+        "a half-restored file was opened"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 async fn timestamps(pool: &SqlitePool, id: &str) -> (String, String, Option<String>) {
@@ -1365,6 +1523,8 @@ async fn usage_stats_count_scheduled_pages_not_schedule_rows() {
         .await
         .unwrap();
 
-    let s = get_usage_stats_impl(&pool, MONDAY).await.unwrap();
+    let s = get_usage_stats_impl(&pool, MONDAY, &today_local())
+        .await
+        .unwrap();
     assert_eq!(s.total_schedules, 1);
 }

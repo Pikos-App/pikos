@@ -8,7 +8,9 @@
 //   // qa: NOTIF-02
 //   #[tokio::test]
 // or the same annotation above a unit test's `it(` or `test(`, which every commit and CI run,
-// or above an iPhone test's `func test…`, which the iOS workflow runs.
+// or above an iPhone test's `func test…`, which the iOS workflow runs, or anywhere in a
+// `scripts/*.mjs` check that `release.sh` runs before every tag, or, as `# qa: ROW`, in a
+// `scripts/*.sh` check a workflow runs when a release is published.
 // A row that takes N tests together says so on each of them, `@GOLD-01:2` or `qa: GOLD-01:2`,
 // counted across both kinds. The release copy's automated marks are built from this output,
 // never typed.
@@ -38,12 +40,12 @@ const checkOwed = args.includes("--owed");
 const MASTER =
   args.find((a) => !a.startsWith("--")) ?? join(ROOT, ".agent/qa/full-qa-checklist.md");
 const OWED = join(ROOT, "scripts/qa-owed-tests.json");
-const ROW_TAG = /^([A-Z]+-\d+)(?::(\d+))?$/;
+const ROW_TAG = /^([A-Z][A-Z0-9]*-\d+)(?::(\d+))?$/;
 
 function readMaster(path) {
   const rows = new Map();
   for (const line of readFileSync(path, "utf8").split("\n")) {
-    const match = /^- \[[ x]\] \*\*([A-Z]+-\d+)\*\*/.exec(line);
+    const match = /^- \[[ x]\] \*\*([A-Z][A-Z0-9]*-\d+)\*\*/.exec(line);
     if (match) rows.set(match[1], { manualForGood: line.includes("· 🧑") });
   }
   return rows;
@@ -62,14 +64,22 @@ function listTests(config) {
       ["test", "--config", config, "--list", "--reporter=json"],
       {
         cwd: desktop,
-        env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: out },
+        env: {
+          ...process.env,
+          // Playwright 1.58 registers its loader with module.register(), which Node 26 deprecates.
+          NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --disable-warning=DEP0205`.trim(),
+          PLAYWRIGHT_JSON_OUTPUT_NAME: out,
+        },
         stdio: ["ignore", "ignore", "inherit"],
       }
     );
     const tests = [];
     const walk = (suite) => {
       for (const spec of suite.specs ?? []) {
-        tests.push({ id: `${spec.file}:${spec.line} ${spec.title}`, tags: spec.tags });
+        tests.push({
+          id: `apps/desktop/e2e/${spec.file}:${spec.line} ${spec.title}`,
+          tags: spec.tags,
+        });
       }
       for (const child of suite.suites ?? []) walk(child);
     };
@@ -181,6 +191,57 @@ function swiftClaims() {
   return claims;
 }
 
+/** Release gates that claim a row, from a `// qa:` line in a script under `scripts/`. A gate runs
+ *  on the real app before every tag, so the claim holds only while `release.sh` runs the script. */
+function gateClaims() {
+  const release = readFileSync(join(ROOT, "scripts/release.sh"), "utf8");
+  const claims = [];
+  for (const name of readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs"))) {
+    const file = `scripts/${name}`;
+    const lines = readFileSync(join(ROOT, file), "utf8").split("\n");
+    lines.forEach((line, i) => {
+      const claim = /^\/\/ qa: (.+)$/.exec(line);
+      if (!claim) return;
+      const where = `${file}:${i + 1} release gate`;
+      const tags = claim[1].split(/,\s*/);
+      const isGate = release.includes(file);
+      if (isGate) claims.push({ id: where, tags });
+      else claims.push({ bad: "is in a script release.sh doesn't run", id: where, tags });
+    });
+  }
+  return claims;
+}
+
+/** Publish checks that claim a row, from a `# qa:` line in a shell script under `scripts/`. They
+ *  install what a release published, so the claim holds only while a workflow that runs on
+ *  publish names the script. */
+function publishClaims() {
+  const dir = join(ROOT, ".github/workflows");
+  const runOnPublish = new Set(
+    readdirSync(dir)
+      .filter((f) => /\.ya?ml$/.test(f))
+      .map((f) => readFileSync(join(dir, f), "utf8"))
+      .filter((workflow) => /^ {2}release:\n {4}types: \[published\]/m.test(workflow))
+      .flatMap((workflow) =>
+        [...workflow.matchAll(/^\s+run: (?:bash )?(scripts\/[\w.-]+\.sh)\b/gm)].map((m) => m[1])
+      )
+  );
+  const claims = [];
+  for (const name of readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".sh"))) {
+    const file = `scripts/${name}`;
+    const lines = readFileSync(join(ROOT, file), "utf8").split("\n");
+    lines.forEach((line, i) => {
+      const claim = /^# qa: (.+)$/.exec(line);
+      if (!claim) return;
+      const where = `${file}:${i + 1} publish check`;
+      const tags = claim[1].split(/,\s*/);
+      if (runOnPublish.has(file)) claims.push({ id: where, tags });
+      else claims.push({ bad: "is in a script no workflow runs on publish", id: where, tags });
+    });
+  }
+  return claims;
+}
+
 const rows = readMaster(MASTER);
 const realWriterTests = listTests("playwright.bridge.config.ts");
 const onRealWriter = new Set(realWriterTests.map((t) => t.id));
@@ -216,7 +277,13 @@ for (const test of everyTest) {
     }
   }
 }
-for (const test of [...rustClaims(), ...unitClaims(), ...swiftClaims()]) {
+for (const test of [
+  ...rustClaims(),
+  ...unitClaims(),
+  ...swiftClaims(),
+  ...gateClaims(),
+  ...publishClaims(),
+]) {
   for (const match of test.tags.map((tag) => ROW_TAG.exec(tag))) {
     if (!match) {
       failures.push(`a qa: line names something that isn't a row: ${test.id}`);

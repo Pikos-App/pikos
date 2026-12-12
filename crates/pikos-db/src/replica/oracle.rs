@@ -43,7 +43,6 @@ async fn synced_state(pool: &SqlitePool) -> State {
     let mut state = State::new();
     for entity in ENTITIES {
         let columns = column_list(entity);
-        let selected: Vec<String> = columns.iter().map(|c| format!("quote(t.{c})")).collect();
         let parent = entity
             .parent
             .as_ref()
@@ -55,14 +54,15 @@ async fn synced_state(pool: &SqlitePool) -> State {
             "SELECT {} AS key, {parent} AS parent, {} AS in_scope{} FROM {} AS t WHERE {covers}",
             entity.key.replace("{row}", "t"),
             entity.scope.sql().replace("{row}", "t"),
-            selected
-                .iter()
-                .map(|s| format!(", {s}"))
-                .collect::<String>(),
+            crate::replica::manifest::quoted_values(entity).replace("{row}", "t"),
             entity.table,
         );
 
-        for row in sqlx::query(&sql).fetch_all(pool).await.unwrap() {
+        for row in sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+            .fetch_all(pool)
+            .await
+            .unwrap()
+        {
             let mut values = (3..3 + columns.len()).map(|i| row.get::<String, _>(i));
             let fields = entity
                 .fields
@@ -83,9 +83,9 @@ async fn synced_state(pool: &SqlitePool) -> State {
 }
 
 async fn exists(pool: &SqlitePool, table: &str, id: &str) -> bool {
-    sqlx::query_scalar(&format!(
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT EXISTS (SELECT 1 FROM {table} WHERE id = ?)"
-    )) // sql-ok: table names from the manifest
+    ))) // sql-ok: table names from the manifest
     .bind(id)
     .fetch_one(pool)
     .await

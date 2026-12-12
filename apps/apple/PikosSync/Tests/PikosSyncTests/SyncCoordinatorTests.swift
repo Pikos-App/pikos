@@ -22,8 +22,13 @@ private actor FakeStore: ReplicaStore {
 
     func pendingRecords(limit: Int) async throws -> [RecordAddress] { Array(pending.prefix(limit)) }
 
+    var unbuildable: Set<String> = []
+
+    func failBuilding(_ name: String) { unbuildable.insert(name) }
+
     func buildRecords(names: [String]) async throws -> [OutgoingRecord] {
-        names.compactMap { name in
+        if names.contains(where: unbuildable.contains) { throw CocoaError(.fileReadCorruptFile) }
+        return names.compactMap { name in
             guard let record = records[name],
                 let address = pending.first(where: { $0.name == name })
             else { return nil }
@@ -54,13 +59,28 @@ private actor FakeStore: ReplicaStore {
 
     func setEngineState(_ state: Data) async throws { self.state = state }
 
+    private(set) var fetchesFinished = 0
+
+    func fetchFinished() async throws { fetchesFinished += 1 }
+
     var expiring: [RecordAddress] = []
+    private(set) var upkeepSteps: [String] = []
 
     func expireLater(_ address: RecordAddress) { expiring.append(address) }
 
     func expire() async throws -> [RecordAddress] {
+        upkeepSteps.append("expire")
         defer { expiring = [] }
         return expiring
+    }
+
+    var downloadsGone: [RecordAddress] = []
+
+    func loseDownload(_ address: RecordAddress) { downloadsGone.append(address) }
+
+    func retryHeld() async throws -> [RecordAddress] {
+        upkeepSteps.append("retryHeld")
+        return downloadsGone
     }
 
     private(set) var systemFields: [String: Data] = [:]
@@ -70,9 +90,29 @@ private actor FakeStore: ReplicaStore {
     }
 
     func join(zones: [String]) async throws -> String { zones.min() ?? "" }
+
+    private var held: String?
+
+    func heldFor() async throws -> String? { held }
+
+    func hold(_ reason: String) async throws { held = reason }
+
+    private(set) var user: String?
+
+    func accountUser() async throws -> String? { user }
+
+    func setAccountUser(_ user: String) async throws { self.user = user }
+
+    func forget() {
+        held = nil
+        user = nil
+    }
 }
 
 private let workspaceZone = CKRecordZone.ID(zoneName: "ws-test", ownerName: CKCurrentUserDefaultName)
+/// The zone of a device that turned sync on before it saw this one. Apple's engine fetches every
+/// zone in the account, so its records arrive here too.
+private let otherDevicesZone = CKRecordZone.ID(zoneName: "ws-other", ownerName: CKCurrentUserDefaultName)
 
 private func page(_ id: String, title: String) -> SyncRecord {
     SyncRecord(
@@ -116,6 +156,28 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertEqual((record["file"] as? CKAsset)?.fileURL, file)
         XCTAssertNil(record.encryptedValues["file"])
         XCTAssertEqual(RecordCodec.decode(record)?.fields["file"], .text(file.path))
+    }
+
+    func testABodyCutBelowTheLimitDropsTheFileItLastSyncedAs() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json")
+        try Data("the whole novel".utf8).write(to: file)
+        let long = SyncRecord(name: "body:p1", fields: ["content_at": .text("0001"), "file": .text(file.path)])
+        let short = SyncRecord(name: "body:p1", fields: ["content_at": .text("0002"), "content_0": .text("one line")])
+        let server = RecordCodec.encode(OutgoingRecord(record: long, storeName: "body:p1", builtAt: ""), zone: workspaceZone)
+
+        RecordCodec.fill(server, with: short)
+
+        let arriving = try XCTUnwrap(RecordCodec.decode(server))
+        XCTAssertNil(arriving.fields["file"])
+        XCTAssertEqual(arriving.fields["content_0"], .text("one line"))
+    }
+
+    func testAFileNamedInATextFieldIsNotTakenAsOneToCopy() {
+        let record = CKRecord(recordType: "asset", recordID: CKRecord.ID(recordName: "asset:x", zoneID: workspaceZone))
+        record.encryptedValues["record"] = "asset:x"
+        record.encryptedValues["file"] = "/etc/hosts"
+
+        XCTAssertNil(RecordCodec.decode(record)?.fields["file"])
     }
 
     func testARecordStoredUnderAnEscapedNameKeepsItsRealName() async throws {
@@ -175,6 +237,65 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertNil(next.encryptedValues["stale_0"], "a field the record no longer has is cleared")
     }
 
+    func testAnEditToAPageFetchedFromAnotherDevicesZoneIsSavedInThisDevicesZone() async throws {
+        let store = FakeStore()
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let theirs = RecordCodec.encode(
+            OutgoingRecord(record: page("p1", title: "From the Mac"), storeName: "page:p1", builtAt: ""),
+            zone: otherDevicesZone
+        )
+        try await coordinator.fetched([theirs])
+        await store.queue(page("p1", title: "Edited here"), storeName: "page:p1")
+
+        let ids = try await coordinator.pending()
+        let built = try await coordinator.record(for: ids[0])
+        let afterRelaunch = SyncCoordinator(store: store, zone: workspaceZone)
+        let idsAfterRelaunch = try await afterRelaunch.pending()
+        let rebuilt = try await afterRelaunch.record(for: idsAfterRelaunch[0])
+
+        let applied = await store.applied
+        XCTAssertEqual(applied, [page("p1", title: "From the Mac")], "the other zone's page is still merged in")
+        XCTAssertEqual(ids, [CKRecord.ID(recordName: "page:p1", zoneID: workspaceZone)])
+        XCTAssertEqual(built?.recordID, ids[0], "the engine gets the save it asked for, so its pending save clears")
+        XCTAssertEqual(built?.encryptedValues["title_0"] as? String, "Edited here")
+        XCTAssertEqual(rebuilt?.recordID, ids[0], "the other zone's metadata isn't built on after a relaunch either")
+    }
+
+    func testAPendingSaveTheEngineStillHoldsForAnotherZoneIsNotBuilt() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        _ = try await coordinator.pending()
+
+        let stray = try await coordinator.record(
+            for: CKRecord.ID(recordName: "page:p1", zoneID: otherDevicesZone))
+
+        XCTAssertNil(stray, "a record with another id than the one asked for leaves the pending save queued for good")
+    }
+
+    func testAFetchFromAnotherDevicesZoneLeavesThisZonesCopyOfTheSameRecordToBuildOn() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+        let sentBuilt = try await coordinator.record(for: ids[0])
+        let sent = try XCTUnwrap(sentBuilt)
+        _ = try await coordinator.saved([sent])
+        let keptBefore = await store.systemFields["page:p1"]
+        let theirs = RecordCodec.encode(
+            OutgoingRecord(record: page("p1", title: "From the Mac"), storeName: "page:p1", builtAt: ""),
+            zone: otherDevicesZone
+        )
+
+        try await coordinator.fetched([theirs])
+        let next = try await coordinator.record(for: ids[0])
+
+        let keptAfter = await store.systemFields["page:p1"]
+        XCTAssertNotNil(keptBefore)
+        XCTAssertEqual(keptAfter, keptBefore, "the next launch builds on this zone's change tag, not the other's")
+        XCTAssertTrue(next === sent, "the next send carries this zone's change tag")
+    }
+
     func testFetchedRecordsAreAppliedAndOthersInTheZoneIgnored() async throws {
         let store = FakeStore()
         let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
@@ -221,9 +342,23 @@ final class SyncCoordinatorTests: XCTestCase {
             XCTFail("the failure reaches the transport")
         } catch {}
         try await coordinator.stateUpdated(Data([2]))
+        try await coordinator.fetchFinished()
 
         let saved = await store.state
+        let fetchesFinished = await store.fetchesFinished
         XCTAssertEqual(saved, Data([1]))
+        XCTAssertEqual(fetchesFinished, 0, "a fetch that didn't apply isn't counted as one")
+    }
+
+    func testAFetchThatFoundNothingStillCountsAsOne() async throws {
+        let store = FakeStore()
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+
+        try await coordinator.fetched([])
+        try await coordinator.fetchFinished()
+
+        let fetchesFinished = await store.fetchesFinished
+        XCTAssertEqual(fetchesFinished, 1)
     }
 
     func testExpiredTombstonesBecomeCloudKitDeletions() async throws {
@@ -234,6 +369,252 @@ final class SyncCoordinatorTests: XCTestCase {
         let ids = try await coordinator.expired()
 
         XCTAssertEqual(ids, [CKRecord.ID(recordName: "page:old", zoneID: workspaceZone)])
+    }
+
+    func testUpkeepExpiresThenRetriesHeldRecordsAtLaunchAndThenOnceADay() async throws {
+        let store = FakeStore()
+        await store.expireLater(RecordAddress(name: "page:old", storeName: "page:old"))
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let launch = Date(timeIntervalSince1970: 1_000_000)
+
+        let atLaunch = try await coordinator.upkeepIfDue(now: launch)
+        let anHourLater = try await coordinator.upkeepIfDue(now: launch.addingTimeInterval(3_600))
+        let stepsWithinTheDay = await store.upkeepSteps
+        _ = try await coordinator.upkeepIfDue(now: launch.addingTimeInterval(24 * 3_600))
+
+        XCTAssertEqual(atLaunch.expired, [CKRecord.ID(recordName: "page:old", zoneID: workspaceZone)])
+        XCTAssertEqual(anHourLater, SyncCoordinator.Upkeep())
+        XCTAssertEqual(stepsWithinTheDay, ["expire", "retryHeld"])
+        let steps = await store.upkeepSteps
+        XCTAssertEqual(steps, ["expire", "retryHeld", "expire", "retryHeld"])
+    }
+
+    func testUpkeepWaitsWhileSyncIsPausedSoNothingIsDeletedFromAnotherAccount() async throws {
+        let store = FakeStore()
+        await store.expireLater(RecordAddress(name: "page:old", storeName: "page:old"))
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        _ = try await coordinator.zoneDeleted(workspaceZone, reason: .purged)
+
+        let upkeep = try await coordinator.upkeepIfDue()
+
+        XCTAssertEqual(upkeep, SyncCoordinator.Upkeep())
+        let steps = await store.upkeepSteps
+        XCTAssertEqual(steps, [])
+    }
+
+    func testAHeldImageWhoseDownloadIsGoneIsFetchedAgainAtUpkeep() async throws {
+        let store = FakeStore()
+        await store.loseDownload(RecordAddress(name: "asset:a.png", storeName: "asset:a.png"))
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+
+        let upkeep = try await coordinator.upkeepIfDue()
+
+        XCTAssertEqual(upkeep.refetch, [CKRecord.ID(recordName: "asset:a.png", zoneID: workspaceZone)])
+    }
+
+    // qa: CLOUD-122
+    func testAnotherAccountSigningInPausesSyncUntilThePersonChoosesToSyncWithIt() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let queued = try await coordinator.pending()
+        let theirs = RecordCodec.encode(
+            OutgoingRecord(record: page("p2", title: "Their page"), storeName: "page:p2", builtAt: ""),
+            zone: workspaceZone
+        )
+
+        let status = try await coordinator.accountChanged(
+            .switchAccounts(
+                previousUser: CKRecord.ID(recordName: "_alex"),
+                currentUser: CKRecord.ID(recordName: "_someone")))
+        let heldAtRelaunch = try await CloudKitSync.held(store: store)
+        let pendingWhilePaused = try await coordinator.pending()
+        let built = try await coordinator.record(for: queued[0])
+        try await coordinator.fetched([theirs])
+        try await coordinator.stateUpdated(Data([1]))
+
+        let line = SyncStatusLine(status: status, queue: .init(toSend: 1, needsUpdate: false, lastFetch: nil))
+        XCTAssertEqual(line.text, "This device is signed in to a different iCloud account, so sync is paused.")
+        XCTAssertEqual(line.action, .useThisAccount)
+        XCTAssertEqual(pendingWhilePaused, [], "nothing is sent into the other account")
+        XCTAssertNil(built)
+        let applied = await store.applied
+        XCTAssertEqual(applied, [], "nothing of the other account's is applied here")
+        let saved = await store.state
+        XCTAssertNil(saved)
+        XCTAssertEqual(heldAtRelaunch, .accountChanged, "a relaunch before choosing stays paused")
+
+        await store.forget()
+        let heldAfterChoosing = try await CloudKitSync.held(store: store)
+        XCTAssertNil(heldAfterChoosing)
+        let afterChoosing = SyncCoordinator(store: store, zone: workspaceZone)
+        let sentAfterChoosing = try await afterChoosing.pending()
+        XCTAssertEqual(sentAfterChoosing, queued)
+    }
+
+    // qa: CLOUD-147:2
+    func testJoiningAsAnotherUserThanTheFirstJoinHoldsSyncUntilThePersonChooses() async throws {
+        let store = FakeStore()
+
+        let first = try await SyncCoordinator.holdUnlessJoinedAs(CKRecord.ID(recordName: "_alex"), store: store)
+        let again = try await SyncCoordinator.holdUnlessJoinedAs(CKRecord.ID(recordName: "_alex"), store: store)
+        let heldBeforeSomeoneElse = try await CloudKitSync.held(store: store)
+        let someoneElse = try await SyncCoordinator.holdUnlessJoinedAs(
+            CKRecord.ID(recordName: "_someone"), store: store)
+        let heldAtRelaunch = try await CloudKitSync.held(store: store)
+
+        XCTAssertNil(first, "the first join is taken as the workspace's account")
+        XCTAssertNil(again)
+        XCTAssertNil(heldBeforeSomeoneElse)
+        XCTAssertEqual(someoneElse, .accountChanged)
+        XCTAssertEqual(heldAtRelaunch, .accountChanged, "nothing joins their zones before the person chooses")
+        let kept = await store.user
+        XCTAssertEqual(kept, "_alex")
+
+        await store.forget()
+        let afterChoosing = try await SyncCoordinator.holdUnlessJoinedAs(
+            CKRecord.ID(recordName: "_someone"), store: store)
+        XCTAssertNil(afterChoosing, "choosing the new account starts the workspace over in it")
+    }
+
+    // qa: CLOUD-147:2
+    func testASignInAsAnotherUserAfterASignOutPausesSyncAsAnAccountChange() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let queued = try await coordinator.pending()
+
+        let signedIn = try await coordinator.accountChanged(.signIn(currentUser: CKRecord.ID(recordName: "_alex")))
+        let signedOut = try await coordinator.accountChanged(.signOut(previousUser: CKRecord.ID(recordName: "_alex")))
+        let backAsSelf = try await coordinator.accountChanged(.signIn(currentUser: CKRecord.ID(recordName: "_alex")))
+        let pendingAsSelf = try await coordinator.pending()
+        let someoneElse = try await coordinator.accountChanged(
+            .signIn(currentUser: CKRecord.ID(recordName: "_someone")))
+        let pendingWhilePaused = try await coordinator.pending()
+        let heldAtRelaunch = try await CloudKitSync.held(store: store)
+
+        XCTAssertEqual(signedIn, .syncing())
+        XCTAssertEqual(signedOut, .noAccount)
+        XCTAssertEqual(backAsSelf, .syncing())
+        XCTAssertEqual(pendingAsSelf, queued)
+        XCTAssertEqual(someoneElse, .accountChanged)
+        XCTAssertEqual(pendingWhilePaused, [], "nothing is sent into the other account")
+        XCTAssertEqual(heldAtRelaunch, .accountChanged)
+    }
+
+    // qa: CLOUD-123
+    func testDeletingTheWorkspacesICloudDataPausesSyncUntilThePersonChoosesToUploadAgain() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let queued = try await coordinator.pending()
+
+        let otherStatus = try await coordinator.zoneDeleted(otherDevicesZone, reason: .purged)
+        let stillSending = try await coordinator.pending()
+        let heldForAnotherZone = try await CloudKitSync.held(store: store)
+        let status = try await coordinator.zoneDeleted(workspaceZone, reason: .purged)
+        let heldAtRelaunch = try await CloudKitSync.held(store: store)
+        let pendingWhilePaused = try await coordinator.pending()
+        let built = try await coordinator.record(for: queued[0])
+
+        XCTAssertNil(otherStatus, "another zone's deletion leaves sync going")
+        XCTAssertEqual(stillSending, queued)
+        let line = SyncStatusLine(status: status, queue: .init(toSend: 1, needsUpdate: false, lastFetch: nil))
+        XCTAssertEqual(line.text, "Pikos's data was deleted from iCloud, so sync is paused.")
+        XCTAssertEqual(line.action, .uploadAgain)
+        XCTAssertEqual(pendingWhilePaused, [], "nothing goes back up on its own")
+        XCTAssertNil(built)
+        XCTAssertNil(heldForAnotherZone)
+        XCTAssertEqual(heldAtRelaunch, .zoneDeleted, "a relaunch before choosing stays paused")
+
+        await store.forget()
+        let afterChoosing = SyncCoordinator(store: store, zone: workspaceZone)
+        let sentAfterChoosing = try await afterChoosing.pending()
+        XCTAssertEqual(sentAfterChoosing, queued)
+    }
+
+    // qa: CLOUD-138
+    func testARecordICloudRefusesForGoodIsNotSentAgainWhileATransientFailureIs() async throws {
+        let store = FakeStore()
+        let refusals: [CKError.Code] = [.limitExceeded, .invalidArguments, .serverRejectedRequest]
+        for (index, title) in ["Groceries", "Laundry", "Taxes", "Dentist", "Garden"].enumerated() {
+            await store.queue(page("p\(index)", title: title), storeName: "page:p\(index)")
+        }
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+        for id in ids.prefix(4) {
+            _ = try await coordinator.record(for: id)
+        }
+        await store.failBuilding("page:p4")
+
+        var sentAgain: [Bool] = []
+        for (id, code) in zip(ids, refusals) {
+            sentAgain.append(await coordinator.failed(id, code: code))
+        }
+        let busyAgain = await coordinator.failed(ids[3], code: .zoneBusy)
+        let unbuilt = try? await coordinator.record(for: ids[4])
+        let stillPending = try await coordinator.pending()
+        let rebuilt = try await coordinator.record(for: ids[1])
+        let status = await coordinator.settled
+
+        XCTAssertEqual(sentAgain, [false, false, false])
+        XCTAssertTrue(busyAgain)
+        XCTAssertNil(unbuilt)
+        XCTAssertEqual(stillPending, [ids[3]], "neither a refused record nor one that can't be built goes again")
+        XCTAssertNil(rebuilt)
+        let line = SyncStatusLine(status: status, queue: .init(toSend: 5, needsUpdate: false, lastFetch: nil))
+        XCTAssertEqual(
+            line.text,
+            "5 changes waiting to send · 4 couldn't be sent, mainly: iCloud rejected a field in them. \(SyncStatusLine.reassurance)",
+            "a four-way tie names the lowest code, the same on every read")
+
+        let afterRelaunch = SyncCoordinator(store: store, zone: workspaceZone)
+        let pendingAfterRelaunch = try await afterRelaunch.pending()
+        XCTAssertEqual(pendingAfterRelaunch, ids)
+    }
+
+    func testRecordsThatCouldntBeSentSayWhatMostOfThemFailedWith() async throws {
+        let store = FakeStore()
+        for index in 0..<3 {
+            await store.queue(page("p\(index)", title: "Long \(index)"), storeName: "page:p\(index)")
+        }
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+
+        _ = await coordinator.failed(ids[0], code: .limitExceeded)
+        let oneStatus = await coordinator.settled
+        _ = await coordinator.failed(ids[1], code: .invalidArguments)
+        _ = await coordinator.failed(ids[2], code: .limitExceeded)
+        let status = await coordinator.settled
+
+        let empty = SyncStatusLine.Queue(toSend: 0, needsUpdate: false, lastFetch: nil)
+        XCTAssertEqual(SyncStatusLine(status: oneStatus, queue: empty).text, "Up to date · 1 couldn't be sent: too large for iCloud")
+        XCTAssertEqual(SyncStatusLine(status: status, queue: empty).text, "Up to date · 3 couldn't be sent, mainly: too large for iCloud")
+    }
+
+    // qa: CLOUD-139
+    func testAFullICloudSaysSoAndIsTriedAgainOnlyByAFetchUntilASaveGoesThrough() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+        _ = try await coordinator.record(for: ids[0])
+
+        let sendAgain = await coordinator.failed(ids[0], code: .quotaExceeded)
+        let status = await coordinator.settled
+        let afterASend = try await coordinator.pending()
+        let onAFetch = try await coordinator.pending(retryingFull: true)
+        let retriedBuilt = try await coordinator.record(for: onAFetch[0])
+        let retried = try XCTUnwrap(retriedBuilt)
+        _ = try await coordinator.saved([retried])
+        let statusOnceSaved = await coordinator.settled
+
+        XCTAssertFalse(sendAgain)
+        let line = SyncStatusLine(status: status, queue: .init(toSend: 1, needsUpdate: false, lastFetch: nil))
+        XCTAssertEqual(line.text, "Your iCloud storage is full, so sync is paused. Changes send once there's room.")
+        XCTAssertEqual(afterASend, [], "a full account isn't sent to after every send")
+        XCTAssertEqual(onAFetch, ids)
+        XCTAssertEqual(statusOnceSaved, .upToDate)
     }
 
     func testASavedRecordsCloudKitMetadataIsKeptAndANewCoordinatorBuildsOnIt() async throws {
@@ -254,5 +635,68 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertNotNil(kept)
         XCTAssertEqual(rebuilt.recordID, sent.recordID)
         XCTAssertEqual(rebuilt.encryptedValues["title_0"] as? String, "Groceries")
+    }
+
+    func testADeviceThatHasSyncedStartsInItsOwnZoneWhenICloudIsUnreachable() async throws {
+        let store = FakeStore()
+        try await store.setEngineState(Data("saved".utf8))
+
+        let zones = try await CloudKitSync.accountZones(store: store) {
+            throw CKError(.networkUnavailable)
+        }
+
+        XCTAssertEqual(zones, [])
+    }
+
+    func testADeviceThatHasNeverSyncedStillFailsWhenICloudIsUnreachable() async {
+        let store = FakeStore()
+
+        do {
+            _ = try await CloudKitSync.accountZones(store: store) { throw CKError(.networkUnavailable) }
+            XCTFail("started with no zone settled")
+        } catch {
+            XCTAssertEqual((error as? CKError)?.code, .networkUnavailable)
+        }
+    }
+
+    func testARecordThatKeepsFailingIsNotSentAgainUntilSomethingElseChanges() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Too big"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let stuck = try await coordinator.pending()
+        _ = await coordinator.failed(stuck[0], code: .networkFailure)
+
+        let retriesStuck = await coordinator.hasNewChanges(try await coordinator.pending())
+        await store.queue(page("p2", title: "Laundry"), storeName: "page:p2")
+        let sendsNewEdit = await coordinator.hasNewChanges(try await coordinator.pending())
+
+        XCTAssertFalse(retriesStuck)
+        XCTAssertTrue(sendsNewEdit)
+    }
+
+    func testAfterASendFailsOfflineNothingIsSentAgainUntilAnotherEdit() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+
+        await coordinator.sendFailed(ids)
+
+        let retries = await coordinator.hasNewChanges(try await coordinator.pending())
+        XCTAssertFalse(retries)
+    }
+
+    func testOnceAFailingRecordIsSavedItsNextEditSendsAtOnce() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+        _ = await coordinator.failed(ids[0], code: .networkFailure)
+        let builtAgain = try await coordinator.record(for: ids[0])
+        _ = try await coordinator.saved([try XCTUnwrap(builtAgain)])
+
+        let sendsNextEdit = await coordinator.hasNewChanges(try await coordinator.pending())
+
+        XCTAssertTrue(sendsNextEdit)
     }
 }

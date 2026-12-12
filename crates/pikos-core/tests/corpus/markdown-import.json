@@ -94,12 +94,6 @@
             "type": "paragraph",
             "attrs": {
               "indent": 0
-            }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
             },
             "content": [
               {
@@ -167,12 +161,6 @@
             "type": "paragraph",
             "attrs": {
               "indent": 0
-            }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
             },
             "content": [
               {
@@ -201,12 +189,6 @@
                 "text": "First"
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -257,12 +239,6 @@
             "type": "paragraph",
             "attrs": {
               "indent": 0
-            }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
             },
             "content": [
               {
@@ -301,12 +277,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "heading",
             "attrs": {
               "indent": 0,
@@ -320,12 +290,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "heading",
             "attrs": {
               "indent": 0,
@@ -337,12 +301,6 @@
                 "text": "Three"
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -392,12 +350,6 @@
                 "text": "Title"
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -841,12 +793,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -898,12 +844,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -992,12 +932,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -1057,12 +991,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -1116,12 +1044,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -1212,12 +1134,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -1269,12 +1185,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -1350,12 +1260,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -1416,12 +1320,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -1456,12 +1354,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -1533,12 +1425,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -1560,12 +1446,6 @@
                 "text": "Shopping"
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "taskList",
@@ -1617,12 +1497,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -1654,12 +1528,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "bulletList",
             "attrs": {
               "tight": true
@@ -1685,12 +1553,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "taskList",
             "content": [
               {
@@ -1714,12 +1576,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -1753,12 +1609,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -1780,12 +1630,6 @@
                 "text": "plain"
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -1819,12 +1663,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -1846,12 +1684,6 @@
                 "text": "indented code"
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -1885,12 +1717,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -1917,12 +1743,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -1968,12 +1788,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -2012,12 +1826,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -2073,12 +1881,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -2102,19 +1904,7 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "horizontalRule"
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -2139,12 +1929,6 @@
         "content": [
           {
             "type": "horizontalRule"
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -2269,12 +2053,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -2294,12 +2072,6 @@
               "width": null,
               "height": null,
               "data-asset-path": null
-            }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
             }
           },
           {
@@ -2538,12 +2310,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -2566,12 +2332,6 @@
                 "text": "Plan"
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -2619,12 +2379,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "taskList",
             "content": [
               {
@@ -2668,12 +2422,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "orderedList",
@@ -2720,12 +2468,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "blockquote",
             "content": [
               {
@@ -2743,12 +2485,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "codeBlock",
             "attrs": {
               "language": "js"
@@ -2759,12 +2495,6 @@
                 "text": "let a = 1;"
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -2895,12 +2625,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "image",
             "attrs": {
               "src": "https://x.io/a.png",
@@ -2909,12 +2633,6 @@
               "width": null,
               "height": null,
               "data-asset-path": null
-            }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
             }
           },
           {
@@ -2969,12 +2687,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -2989,12 +2701,6 @@
             "type": "codeBlock",
             "attrs": {
               "language": null
-            }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
             }
           },
           {
@@ -3054,12 +2760,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -3113,12 +2813,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -3237,12 +2931,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -3286,12 +2974,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -3370,12 +3052,6 @@
             "type": "paragraph",
             "attrs": {
               "indent": 0
-            }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
             },
             "content": [
               {
@@ -3406,12 +3082,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "heading",
             "attrs": {
               "indent": 0,
@@ -3423,12 +3093,6 @@
                 "text": "Heading"
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -3539,12 +3203,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -3602,12 +3260,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -3634,12 +3286,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -3679,12 +3325,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -3716,12 +3356,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "heading",
             "attrs": {
               "indent": 0,
@@ -3733,12 +3367,6 @@
                 "text": "Title"
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -3766,12 +3394,6 @@
                 "text": "Intro"
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "table",
@@ -3831,12 +3453,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -3927,12 +3543,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -3998,12 +3608,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -4051,12 +3655,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -4090,12 +3688,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "taskList",
             "content": [
               {
@@ -4119,12 +3711,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -4206,12 +3792,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -4381,12 +3961,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "bulletList",
             "attrs": {
               "tight": true
@@ -4412,12 +3986,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "taskList",
             "content": [
               {
@@ -4441,12 +4009,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -4489,12 +4051,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "taskList",
             "content": [
               {
@@ -4518,12 +4074,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -4566,12 +4116,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "bulletList",
             "attrs": {
               "tight": true
@@ -4595,12 +4139,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -4643,12 +4181,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "bulletList",
             "attrs": {
               "tight": true
@@ -4672,12 +4204,6 @@
                 ]
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -4722,12 +4248,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "orderedList",
             "attrs": {
               "tight": true,
@@ -4759,12 +4279,6 @@
             "attrs": {
               "indent": 0
             }
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           }
         ]
       }
@@ -4787,12 +4301,6 @@
                 "text": "Trip"
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "paragraph",
@@ -4838,12 +4346,6 @@
                 "text": "."
               }
             ]
-          },
-          {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
           },
           {
             "type": "bulletList",
@@ -4930,12 +4432,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "taskList",
             "content": [
               {
@@ -4981,12 +4477,6 @@
             ]
           },
           {
-            "type": "paragraph",
-            "attrs": {
-              "indent": 0
-            }
-          },
-          {
             "type": "blockquote",
             "content": [
               {
@@ -5008,12 +4498,314 @@
             "attrs": {
               "indent": 0
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a loose list then an extra blank line",
+      "markdown": "- one\n\n- two\n\nA\n\n\nB",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "bulletList",
+            "attrs": {
+              "tight": false
+            },
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "indent": 0
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "one"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "indent": 0
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "two"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "A"
+              }
+            ]
           },
           {
             "type": "paragraph",
             "attrs": {
               "indent": 0
             }
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "B"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a code block holding blank lines then paragraphs",
+      "markdown": "```\nx\n\n\n\ny\n```\n\nA\n\nB",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "codeBlock",
+            "attrs": {
+              "language": null
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "x\n\n\n\ny"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "A"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "B"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "blank lines after a list",
+      "markdown": "- one\n- two\n\n\n\nA",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "bulletList",
+            "attrs": {
+              "tight": true
+            },
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "indent": 0
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "one"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "indent": 0
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "two"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            }
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            }
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "A"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a quote of two paragraphs then an extra blank line",
+      "markdown": "> one\n>\n> two\n\nA\n\n\nB",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "blockquote",
+            "content": [
+              {
+                "type": "paragraph",
+                "attrs": {
+                  "indent": 0
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "one"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "attrs": {
+                  "indent": 0
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "two"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "A"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            }
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "B"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a line of spaces between paragraphs",
+      "markdown": "A\n\n   \nB",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "A"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            }
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "indent": 0
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "B"
+              }
+            ]
           }
         ]
       }

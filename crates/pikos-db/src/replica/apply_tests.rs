@@ -195,14 +195,54 @@ async fn typing_over_a_body_another_device_changed_since_it_loaded_keeps_both_ed
 
     assert_converged(&mac, &phone).await;
     let on_phone = get_page(&phone, &page.id).await.unwrap().unwrap();
+    let doc = |body: &str| serde_json::from_str::<serde_json::Value>(body).unwrap();
     assert_eq!(
-        on_phone.content,
-        body_of(&["oat milk", "eggs", "rye bread"])
+        doc(&on_phone.content),
+        doc(&body_of(&["oat milk", "eggs", "rye bread"]))
     );
     assert_eq!(
         on_phone.content_text.as_deref(),
         Some("oat milk\neggs\nrye bread")
     );
+}
+
+#[tokio::test]
+async fn a_link_the_losing_body_added_is_gone_from_both_devices() {
+    let (mac, phone) = (device().await, device().await);
+    let trip = create_page_impl(&mac, new_page("Trip")).await.unwrap();
+    let page = create_page_impl(&mac, new_page("Groceries")).await.unwrap();
+    converge(&mac, &phone).await;
+
+    let linking = serde_json::json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [
+        { "type": "pageLink", "attrs": { "pageId": trip.id, "title": "Trip" } },
+    ]}]});
+    let write_body = |pool: &SqlitePool, content: String| {
+        let (pool, id) = (pool.clone(), page.id.clone());
+        async move {
+            update_page_impl(
+                &pool,
+                id,
+                PageUpdate {
+                    content: Some(content),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        }
+    };
+    write_body(&mac, linking.to_string()).await;
+    tokio::time::sleep(std::time::Duration::from_millis(3)).await;
+    write_body(&phone, body_of(&["eggs"])).await;
+    converge(&mac, &phone).await;
+
+    assert_converged(&mac, &phone).await;
+    let doc = |body: &str| serde_json::from_str::<serde_json::Value>(body).unwrap();
+    for pool in [&mac, &phone] {
+        let merged = get_page(pool, &page.id).await.unwrap().unwrap();
+        assert_eq!(doc(&merged.content), doc(&body_of(&["eggs"])));
+        assert!(merged.links.is_empty(), "links: {:?}", merged.links);
+    }
 }
 
 // qa: CLOUD-02
@@ -321,6 +361,72 @@ async fn an_edit_made_before_a_purge_loses_to_it() {
     assert!(get_page(&phone, &page.id).await.unwrap().is_none());
 }
 
+#[test]
+fn a_failed_apply_names_its_record_and_keeps_the_kind_of_failure() {
+    let image = RecordName::live(Entity::Asset, "a.png");
+
+    let damaged = super::naming(AppError::Corrupt("file is damaged".into()), &image);
+    let missing = super::naming(AppError::NotFound("download gone".into()), &image);
+
+    assert_eq!(damaged.kind(), "Corrupt");
+    assert_eq!(missing.kind(), "NotFound");
+    assert!(damaged.to_string().contains("asset:a.png"), "{damaged}");
+}
+
+#[test]
+fn a_tag_record_is_named_without_its_tag() {
+    let tagged = RecordName::live(Entity::PageTag, "p1/salary review");
+
+    let named = super::naming(AppError::Internal("write failed".into()), &tagged);
+
+    assert!(!named.to_string().contains("salary"), "{named}");
+}
+
+#[tokio::test]
+async fn a_child_whose_page_has_an_unreadable_tombstone_waits_rather_than_treat_it_as_none() {
+    let (mac, phone) = (device().await, device().await);
+    let page = create_page_impl(&mac, new_page("Groceries")).await.unwrap();
+    create_page_reminder(&mac, &page.id, 15).await.unwrap();
+    converge(&mac, &phone).await;
+    sqlx::query("UPDATE replica_clocks SET tomb = 'not a clock' WHERE entity = ? AND key = ?")
+        .bind(Entity::Page.prefix())
+        .bind(&page.id)
+        .execute(&phone)
+        .await
+        .unwrap();
+
+    create_page_reminder(&mac, &page.id, 30).await.unwrap();
+    let landed = send(&mac, &phone).await;
+
+    assert_eq!(landed.held, 1);
+    assert_eq!(leads(&phone, &page.id).await, vec![15]);
+}
+
+#[tokio::test]
+async fn an_edit_to_a_row_unchanged_since_sync_began_waits_when_the_base_clock_is_unreadable() {
+    let mac = device().await;
+    let phone = test_pool().await;
+    insert_test_page(&phone, TestPage::new("p1", "Groceries"))
+        .await
+        .unwrap();
+    start(&phone).await.unwrap();
+    insert_test_page(&mac, TestPage::new("p1", "Groceries, Saturday"))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE replica_meta SET base_clock = 'not a clock' WHERE id = 1")
+        .execute(&phone)
+        .await
+        .unwrap();
+
+    let landed = send(&mac, &phone).await;
+
+    assert_eq!(landed.held, 2, "the page and its body");
+    assert_eq!(
+        get_page(&phone, "p1").await.unwrap().unwrap().title,
+        "Groceries"
+    );
+}
+
 #[tokio::test]
 async fn a_child_that_arrives_before_its_page_waits_for_it() {
     let (mac, phone) = (device().await, device().await);
@@ -410,6 +516,113 @@ async fn a_record_from_a_newer_pikos_waits_rather_than_being_dropped() {
     assert!(get_page(&phone, &page.id).await.unwrap().is_none());
     let reason = text(&phone, "SELECT reason FROM replica_pen LIMIT 1").await;
     assert_eq!(reason.as_deref(), Some("newer_format"));
+}
+
+#[tokio::test]
+async fn a_fetch_that_brings_changes_marks_when_this_device_last_received() {
+    let (mac, phone) = (device().await, device().await);
+    create_page_impl(&mac, new_page("Groceries")).await.unwrap();
+    let names = pending(&mac, 100).await.unwrap();
+    let records: Vec<_> = build(&mac, &names)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|b| (b.name.to_string(), b.fields))
+        .collect();
+
+    super::apply_fetched(&phone, &[]).await.unwrap();
+    assert_eq!(
+        crate::replica::summary(&phone)
+            .await
+            .unwrap()
+            .last_received_at,
+        None
+    );
+
+    super::apply_fetched(&phone, &records).await.unwrap();
+    assert!(crate::replica::summary(&phone)
+        .await
+        .unwrap()
+        .last_received_at
+        .is_some());
+}
+
+#[tokio::test]
+async fn a_record_of_a_type_from_a_newer_pikos_waits_and_the_rest_of_its_batch_still_applies() {
+    let (mac, phone) = (device().await, device().await);
+    let kept = create_page_impl(&mac, new_page("Kept")).await.unwrap();
+    let future = create_page_impl(&mac, new_page("Future")).await.unwrap();
+    let future_name = RecordName::live(Entity::Page, future.id.clone());
+    let names = pending(&mac, 100).await.unwrap();
+    let records: Vec<_> = build(&mac, &names)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|b| match b.name == future_name {
+            true => ("widget:abc".to_owned(), b.fields),
+            false => (b.name.to_string(), b.fields),
+        })
+        .collect();
+
+    super::apply_fetched(&phone, &records).await.unwrap();
+
+    assert!(get_page(&phone, &kept.id).await.unwrap().is_some());
+    let reason = text(
+        &phone,
+        "SELECT reason FROM replica_pen WHERE name = 'widget:abc'",
+    )
+    .await;
+    assert_eq!(reason.as_deref(), Some("newer_format"));
+    assert!(crate::replica::summary(&phone).await.unwrap().needs_update);
+
+    super::retry_held(&phone).await.unwrap();
+    assert!(get_page(&phone, &future.id).await.unwrap().is_none());
+
+    // An update that reads the type finds it under the name it arrived with.
+    sqlx::query("UPDATE replica_pen SET name = ? WHERE name = 'widget:abc'")
+        .bind(future_name.to_string())
+        .execute(&phone)
+        .await
+        .unwrap();
+    super::retry_held(&phone).await.unwrap();
+    assert!(get_page(&phone, &future.id).await.unwrap().is_some());
+}
+
+#[tokio::test]
+async fn a_record_whose_write_fails_waits_and_the_rest_of_its_batch_still_applies() {
+    let (mac, phone) = (device().await, device().await);
+    let kept = create_page_impl(&mac, new_page("Kept")).await.unwrap();
+    let refused = create_page_impl(&mac, new_page("Refused")).await.unwrap();
+    let refused_name = RecordName::live(Entity::Page, refused.id.clone());
+    let names = pending(&mac, 100).await.unwrap();
+    let records: Vec<_> = build(&mac, &names)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|b| {
+            let mut fields = b.fields;
+            if b.name == refused_name {
+                fields.insert(
+                    pikos_replica::codec::column_key("status", 0),
+                    Value::Text("someday".into()),
+                );
+            }
+            (b.name, fields)
+        })
+        .collect();
+
+    apply(&phone, &records).await.unwrap();
+
+    assert!(get_page(&phone, &kept.id).await.unwrap().is_some());
+    assert!(get_page(&phone, &refused.id).await.unwrap().is_none());
+    let (reason, error): (String, Option<String>) =
+        sqlx::query_as("SELECT reason, error FROM replica_pen WHERE name = ?")
+            .bind(refused_name.to_string())
+            .fetch_one(&phone)
+            .await
+            .unwrap();
+    assert_eq!(reason, "failed");
+    assert!(error.unwrap().contains("pages.status"));
 }
 
 #[tokio::test]
@@ -712,6 +925,35 @@ async fn two_devices_that_each_synced_alone_settle_in_one_zone_with_both_pages()
     );
 }
 
+#[tokio::test]
+async fn a_device_turning_sync_on_joins_the_accounts_zone_even_when_its_own_id_sorts_lower() {
+    let mac = device().await;
+    let phone = device().await;
+    create_page_impl(&phone, new_page("Made on the phone"))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE replica_meta SET workspace_id = '0' WHERE id = 1")
+        .execute(&phone)
+        .await
+        .unwrap();
+    let mac_workspace = meta(&mac).await.unwrap().workspace_id;
+    let mac_zone = pikos_replica::zone::zone_name(&mac_workspace);
+
+    let joined = crate::replica::join(&phone, std::slice::from_ref(&mac_zone))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        joined, mac_zone,
+        "the phone never made a zone, so there is none of its own to win"
+    );
+    assert_eq!(meta(&phone).await.unwrap().workspace_id, mac_workspace);
+    assert!(
+        !pending(&phone, 10).await.unwrap().is_empty(),
+        "its page is queued to send into the account's zone"
+    );
+}
+
 // qa: CLOUD-81:2, CLOUD-82:2
 #[tokio::test]
 async fn a_restore_made_offline_before_another_device_empties_the_trash_wins() {
@@ -752,6 +994,29 @@ async fn emptying_the_trash_with_no_restore_anywhere_removes_the_page_everywhere
 }
 
 #[tokio::test]
+async fn emptying_the_trash_of_a_page_ticked_after_it_was_trashed_reaches_the_other_device_when_the_tick_comes_back(
+) {
+    let (mac, phone) = (device().await, device().await);
+    let page = create_page_impl(&mac, new_page("Groceries")).await.unwrap();
+    create_page_reminder(&mac, &page.id, 15).await.unwrap();
+    converge(&mac, &phone).await;
+    soft_delete_page_impl(&phone, &page.id).await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(3)).await;
+    set_pages_status_impl(&mac, std::slice::from_ref(&page.id), "done", None)
+        .await
+        .unwrap();
+    let tick = send_to_own_zone(&mac).await;
+    send(&phone, &mac).await;
+
+    purge_trashed_pages_older_than(&mac, 0).await.unwrap();
+    apply(&mac, &tick).await.unwrap();
+    apply(&phone, &tick).await.unwrap();
+    converge(&mac, &phone).await;
+
+    assert_converged(&mac, &phone).await;
+}
+
+#[tokio::test]
 async fn no_reminders_set_on_one_device_beats_a_reminder_added_on_the_other() {
     let (mac, phone) = (device().await, device().await);
     let page = create_page_impl(&mac, new_page("Dentist")).await.unwrap();
@@ -778,6 +1043,32 @@ async fn the_same_reminder_added_on_both_devices_counts_once() {
 
     assert_eq!(leads(&mac, &page.id).await, vec![15]);
     assert_converged(&mac, &phone).await;
+}
+
+#[tokio::test]
+async fn a_schedule_deleted_on_one_device_clears_its_page_date_on_the_other() {
+    let (mac, phone) = (device().await, device().await);
+    let page = create_page_impl(&mac, new_page("Dentist")).await.unwrap();
+    let block = create_page_schedule_impl(
+        &mac,
+        NewPageSchedule {
+            page_id: page.id.clone(),
+            scheduled_start: "2030-01-05T09:00:00".into(),
+            scheduled_end: None,
+            timezone: Some("UTC".into()),
+            rule_id: None,
+            original_date: None,
+        },
+    )
+    .await
+    .unwrap();
+    converge(&mac, &phone).await;
+
+    delete_page_schedule_impl(&mac, block.id).await.unwrap();
+    send(&mac, &phone).await;
+
+    let on_phone = get_page(&phone, &page.id).await.unwrap().unwrap();
+    assert_eq!(on_phone.scheduled_start, None);
 }
 
 // qa: CLOUD-70:2, CLOUD-104
@@ -937,4 +1228,73 @@ async fn two_versions_held_for_a_missing_page_merge_rather_than_the_later_arriva
     )
     .await;
     assert_eq!(start.as_deref(), Some("2030-01-05T10:00:00"));
+}
+
+/// The Mac restores a backup made before the folder "Home" existed while the phone, not yet synced,
+/// has renamed a page the backup holds and made a new page in "Home".
+#[tokio::test]
+async fn a_restore_wins_over_edits_still_on_their_way_and_keeps_pages_made_meanwhile_in_the_inbox()
+{
+    let (mac, phone) = (device().await, device().await);
+    let kept = create_page_impl(&mac, new_page("Groceries")).await.unwrap();
+    let home = create_folder_impl(
+        &mac,
+        NewFolder {
+            name: "Home".into(),
+            parent_id: None,
+            color: None,
+            icon: None,
+        },
+    )
+    .await
+    .unwrap();
+    converge(&mac, &phone).await;
+    update_page_impl(
+        &phone,
+        kept.id.clone(),
+        PageUpdate {
+            title: Some("Renamed before the restore arrived".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let made = create_page_impl(
+        &phone,
+        NewPage {
+            folder_id: Some(home.id.clone()),
+            ..new_page("Made before the restore arrived")
+        },
+    )
+    .await
+    .unwrap();
+
+    let displaced = crate::replica::before_restore(&mac).await.unwrap().unwrap();
+    let mut backup = crate::replica::Uncaptured::begin(&mac).await.unwrap();
+    sqlx::query("DELETE FROM folders WHERE id = ?")
+        .bind(&home.id)
+        .execute(backup.conn())
+        .await
+        .unwrap();
+    backup.commit().await.unwrap();
+    crate::replica::after_restore(&mac, displaced)
+        .await
+        .unwrap();
+    converge(&mac, &phone).await;
+
+    assert_converged(&mac, &phone).await;
+    for device in [&mac, &phone] {
+        let restored = get_page(device, &kept.id).await.unwrap().unwrap();
+        assert_eq!(restored.title, "Groceries", "the restore's copy wins");
+        let landed = get_page(device, &made.id).await.unwrap().unwrap();
+        assert_eq!(
+            landed.folder_id, None,
+            "a page made meanwhile is kept, in the Inbox"
+        );
+        let pen: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM replica_pen")
+            .fetch_one(device)
+            .await
+            .unwrap();
+        assert_eq!(pen, 0, "nothing waits unseen");
+    }
 }

@@ -1,26 +1,35 @@
+import { Check } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent } from "@/components/ui/popover";
+import { scrollByWheel } from "@/shared/utils/scrollByWheel";
+
+import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
 
 interface SearchablePopoverProps {
+  /** The popover's accessible name; a dialog without one is announced as just "dialog". */
+  label: string;
   trigger: ReactNode;
   placeholder?: string;
   align?: "start" | "center" | "end";
   className?: string;
   onQueryChange?: (query: string) => void;
+  /** Called on Enter keypress in the search input. Receives the trimmed query. */
   onEnter?: (query: string) => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Intercepts Radix's focus-restore on close: when set, the default trigger-refocus is cancelled
-   * and this fires instead (QuickAdd chips bounce focus back to the dialog's main input). */
+  anchored?: AnchoredOpen;
+  /** Cancels Radix's focus-restore on close and calls this instead. */
   onCloseAutoFocus?: () => void;
   children: (opts: { query: string; close: () => void; clearQuery: () => void }) => ReactNode;
 }
 
 export function SearchablePopover({
   align = "start",
+  anchored,
   children,
   className = "w-52",
+  label,
   onCloseAutoFocus,
   onEnter,
   onOpenChange,
@@ -32,12 +41,13 @@ export function SearchablePopover({
   const [internalOpen, setInternalOpen] = useState(false);
   const [query, setQuery] = useState("");
 
-  const open = controlledOpen ?? internalOpen;
+  const open = anchored !== undefined || (controlledOpen ?? internalOpen);
 
   function handleOpenChange(next: boolean) {
     if (!next) setQuery("");
     setInternalOpen(next);
     onOpenChange?.(next);
+    if (!next) anchored?.onClose();
   }
 
   function close() {
@@ -51,10 +61,11 @@ export function SearchablePopover({
 
   return (
     <Popover onOpenChange={handleOpenChange} open={open}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PickerTrigger anchored={anchored}>{trigger}</PickerTrigger>
 
       <PopoverContent
         align={align}
+        aria-label={label}
         className={`${className} p-0`}
         {...(onCloseAutoFocus && {
           onCloseAutoFocus: (e: Event) => {
@@ -83,7 +94,10 @@ export function SearchablePopover({
           />
         </div>
 
-        <div className="max-h-48 overflow-y-auto border-t border-border/40 py-1">
+        <div
+          className="max-h-48 overflow-y-auto border-t border-border/40 py-1"
+          ref={scrollByWheel}
+        >
           {children({ clearQuery: () => setQuery(""), close, query })}
         </div>
       </PopoverContent>
@@ -100,8 +114,8 @@ export function SearchablePopoverItem({
   children: ReactNode;
   className?: string;
   onClick: () => void;
-  /** Marks the current value. `data-selected` is also what a list scrolls to when it opens, so pass
-   *  it even where the styling is not wanted. */
+  /** Marks the current value with a check, the one selected style every Pikos menu shares.
+   *  `data-selected` is also what a list scrolls to when it opens. */
   selected?: boolean;
 }) {
   return (
@@ -117,6 +131,14 @@ export function SearchablePopoverItem({
       onClick={onClick}
     >
       {children}
+      {selected && (
+        <Check
+          aria-hidden
+          className="ml-auto shrink-0 text-foreground"
+          size={12}
+          strokeWidth={2.5}
+        />
+      )}
     </button>
   );
 }

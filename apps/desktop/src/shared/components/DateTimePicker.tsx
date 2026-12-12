@@ -9,7 +9,9 @@ import {
   isAllDayIso,
   parseCustomDurationStr,
   parseCustomTimeStr,
+  parseInput,
   parseLocalISO,
+  type ParseResult,
   TIME_SLOTS,
   toISODateOnly,
   toISODateTime,
@@ -22,7 +24,9 @@ import {
   getHours,
   getMinutes,
   isSameDay,
+  isWeekend,
   nextMonday,
+  nextSaturday,
   startOfDay,
 } from "date-fns";
 import { Calendar, Pencil } from "lucide-react";
@@ -30,19 +34,31 @@ import { useEffect, useRef, useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { useMonthNav } from "@/shared/hooks/useMonthNav";
+import { useNow } from "@/shared/hooks/useNow";
+import { scrollByWheel } from "@/shared/utils/scrollByWheel";
 
 import { CAL_HEIGHT, MiniCalendar } from "./MiniCalendar";
+import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
 
-/** Next week is the coming Monday, as on the phone, so a Monday gives the Monday after. */
+/** The phone's When choices. This weekend is the coming Saturday, or today once the weekend has
+ * begun; next week is the coming Monday, so a Monday gives the Monday after. */
 const QUICK_PICKS: readonly (readonly [string, (today: Date) => Date])[] = [
   ["Today", (today) => today],
   ["Tomorrow", (today) => addDays(today, 1)],
+  ["This weekend", (today) => (isWeekend(today) ? today : nextSaturday(today))],
   ["Next week", (today) => nextMonday(today)],
 ];
 
+function startOf(result: ParseResult): string | undefined {
+  return result.type === "finite" ? result.inputs[0]?.scheduledStart : result.input.scheduledStart;
+}
+
 export interface DateTimePickerProps {
+  /** Opened from a row's menu rather than from its own chip. */
+  anchored?: AnchoredOpen;
   value: string | null;
   onChange: (iso: string | null) => void;
   /** End ISO 8601 datetime — duration is calculated as endValue − value. Optional — hides duration section if absent. */
@@ -51,20 +67,31 @@ export interface DateTimePickerProps {
   onEndChange?: (iso: string | null) => void;
   isDone?: boolean;
   onClose?: () => void;
+  side?: "bottom" | "right";
 }
 
 export function DateTimePicker({
+  anchored,
   endValue,
   isDone = false,
-  onChange,
+  onChange: onChangeProp,
   onClose,
   onEndChange,
+  side = "bottom",
   value,
 }: DateTimePickerProps) {
   const { weekStart } = useAppSettings();
-  const [open, setOpen] = useState(false);
+  function onChange(iso: string | null) {
+    onChangeProp(iso);
+    anchored?.onPicked?.();
+  }
 
-  const monthNav = useMonthNav();
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = anchored !== undefined || ownOpen;
+  const now = useNow();
+
+  const parsedValue = value ? parseLocalISO(value) : null;
+  const monthNav = useMonthNav(anchored ? (parsedValue ?? undefined) : undefined);
 
   const [customTimeEntry, setCustomTimeEntry] = useState<{
     hour24: number;
@@ -82,7 +109,6 @@ export function DateTimePicker({
 
   const timeListRef = useRef<HTMLDivElement>(null);
 
-  const parsedValue = value ? parseLocalISO(value) : null;
   const selectedDate = parsedValue ? startOfDay(parsedValue) : null;
   const selectedTime =
     value && !isAllDayIso(value) && parsedValue
@@ -90,6 +116,11 @@ export function DateTimePicker({
       : null;
 
   function handleOpenChange(next: boolean) {
+    if (anchored) {
+      if (!next) anchored.onClose();
+      return;
+    }
+
     if (next) {
       monthNav.reset(parsedValue ?? new Date());
       setCustomTimeEntry(null);
@@ -101,7 +132,7 @@ export function DateTimePicker({
       setFocusedSlotIdx(null);
       setCustomDurationActive(false);
     }
-    setOpen(next);
+    setOwnOpen(next);
   }
 
   type DisplaySlot = TimeSlot & { isCustom?: true };
@@ -142,26 +173,14 @@ export function DateTimePicker({
     return () => clearTimeout(id);
   }, [open, scrollTargetHour, scrollTargetMinute]);
 
-  // A native non-passive listener is required: React's onWheel is passive, and when this popover
-  // opens from a modal Dialog (Quick Add) react-remove-scroll's wheel lock blocks native scrolling
-  // of content portaled outside the dialog. Attached via a callback ref, not an effect, because
-  // Radix mounts the popover content a tick after `open` flips and an effect would read null.
-  // Scrolling the list ourselves gives one consistent scroll in every context.
-
-  const detachWheel = useRef<(() => void) | null>(null);
-
   function setTimeListNode(node: HTMLDivElement | null) {
     timeListRef.current = node;
-    detachWheel.current?.();
-    detachWheel.current = null;
-    if (!node) return;
-    const onWheel = (event: WheelEvent) => {
-      if (node.scrollHeight <= node.clientHeight) return;
-      event.preventDefault();
-      node.scrollTop += event.deltaY;
+    const detachWheel = scrollByWheel(node);
+
+    return () => {
+      detachWheel?.();
+      timeListRef.current = null;
     };
-    node.addEventListener("wheel", onWheel, { passive: false });
-    detachWheel.current = () => node.removeEventListener("wheel", onWheel);
   }
 
   function selectDate(date: Date) {
@@ -201,27 +220,42 @@ export function DateTimePicker({
     if (selectedDate) onChange(toISODateOnly(selectedDate));
   }
 
-  function applyCustomTimeInput() {
-    if (!customTimeStr.trim()) return;
-    const parsed = parseCustomTimeStr(customTimeStr);
-    if (!parsed) {
-      setCustomTimeStr("");
+  /** A bare time lands on the picked day; anything else is read as Quick Add reads a date, so
+   * "fri 3pm" moves the day and the time together, as the phone's typed line does. */
+  function applyTypedInput() {
+    const typed = customTimeStr.trim();
+    setCustomTimeStr("");
+    if (!typed) return;
+
+    const time = parseCustomTimeStr(typed);
+    if (time) {
+      applyTypedTime(selectedDate ?? startOfDay(new Date()), time.hour24, time.minute);
       return;
     }
-    const { hour24, minute } = parsed;
-    const presetMatch = TIME_SLOTS.find((slot) => slot.hour24 === hour24 && slot.minute === minute);
-    if (presetMatch) {
+
+    const typedStart = startOf(parseInput(typed, now));
+    if (!typedStart) return;
+
+    const start = parseLocalISO(typedStart);
+    monthNav.reset(start);
+    if (isAllDayIso(typedStart)) {
       setCustomTimeEntry(null);
-      applyTime(hour24, minute, false);
-      scrollTimeListToSlot(hour24, minute);
+      onChange(typedStart);
     } else {
-      const label = formatClockTime(hour24, minute);
-      setCustomTimeEntry({ hour24, label, minute });
-      const date = selectedDate ?? startOfDay(new Date());
-      onChange(toISODateTime(date, hour24, minute));
-      scrollTimeListToSlot(hour24, minute);
+      applyTypedTime(startOfDay(start), getHours(start), getMinutes(start));
     }
-    setCustomTimeStr("");
+  }
+
+  function applyTypedTime(date: Date, hour24: number, minute: number) {
+    const isPresetSlot = TIME_SLOTS.some(
+      (slot) => slot.hour24 === hour24 && slot.minute === minute
+    );
+    setFocusedSlotIdx(null);
+    setCustomTimeEntry(
+      isPresetSlot ? null : { hour24, label: formatClockTime(hour24, minute), minute }
+    );
+    onChange(toISODateTime(date, hour24, minute));
+    scrollTimeListToSlot(hour24, minute);
   }
 
   function handleTimeListKeyDown(event: React.KeyboardEvent) {
@@ -298,17 +332,14 @@ export function DateTimePicker({
 
   function handleClearAll() {
     onChange(null);
-    setOpen(false);
+    handleOpenChange(false);
   }
 
   const hasDate = value !== null;
-  const {
-    isDueSoon,
-    isPast,
-    label: triggerLabel,
-  } = value
+  const asChip = useIsPropertyChip();
+  const { isOverdue, label: triggerLabel } = value
     ? formatTriggerLabel(value, endValue, isDone)
-    : { isDueSoon: false, isPast: false, label: "Schedule" };
+    : { isOverdue: false, label: "No date" };
 
   const durationMinutes =
     value && !isAllDayIso(value) && endValue && !isAllDayIso(endValue)
@@ -336,29 +367,30 @@ export function DateTimePicker({
 
   return (
     <Popover onOpenChange={handleOpenChange} open={open}>
-      <PopoverTrigger asChild>
+      <PickerTrigger anchored={anchored}>
         <button
           aria-label={hasDate ? `Scheduled: ${triggerLabel}` : "Set schedule"}
           className={cn(
-            "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap transition-colors focus:outline-none",
-            isPast
-              ? "text-status-overdue hover:text-status-overdue/80"
-              : isDueSoon
-                ? "text-due-soon hover:text-due-soon/80"
-                : hasDate
-                  ? "text-muted-foreground hover:text-foreground"
-                  : "text-subtle hover:text-muted-foreground"
+            asChip
+              ? propertyChipClass(hasDate)
+              : "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            isOverdue
+              ? "text-overdue hover:text-overdue"
+              : hasDate
+                ? "text-muted-foreground hover:text-foreground"
+                : "text-subtle hover:text-muted-foreground"
           )}
         >
           <Calendar aria-hidden="true" size={13} />
-          <span>{triggerLabel}</span>
+          {(hasDate || !asChip) && <span>{triggerLabel}</span>}
         </button>
-      </PopoverTrigger>
+      </PickerTrigger>
 
       <PopoverContent
         align="start"
         aria-label="Schedule picker"
-        className="w-[380px] p-0"
+        className="w-[calc(380px*var(--ui-text-scale,1))] p-0"
+        side={side}
         {...(onClose && {
           onCloseAutoFocus: (e: Event) => {
             e.preventDefault();
@@ -370,7 +402,7 @@ export function DateTimePicker({
           <div className="flex w-full items-start justify-between">
             <div className="mb-3 flex items-center gap-0.5 text-xs">
               {QUICK_PICKS.map(([label, resolve], idx) => {
-                const pickDate = resolve(startOfDay(new Date()));
+                const pickDate = resolve(startOfDay(now));
                 const isActive = selectedDate !== null && isSameDay(selectedDate, pickDate);
                 return (
                   <span className="flex items-center" key={label}>
@@ -416,7 +448,7 @@ export function DateTimePicker({
             </div>
 
             <div
-              className="flex w-32 shrink-0 flex-col gap-1.5 border-l border-border/40 pl-3"
+              className="flex w-[calc(8rem*var(--ui-text-scale,1))] shrink-0 flex-col gap-1.5 border-l border-border/40 pl-3"
               style={{ height: CAL_HEIGHT }}
             >
               <button
@@ -434,7 +466,8 @@ export function DateTimePicker({
 
               <div
                 aria-label="Select start time"
-                className="min-h-0 flex-1 overflow-y-auto rounded-sm focus:outline-none [&::-webkit-scrollbar]:hidden"
+                // eslint-disable-next-line pikos/no-bare-outline-none -- the time list highlights its focused slot instead of ringing the list
+                className="min-h-0 flex-1 overflow-y-auto rounded-sm mask-b-from-80% pb-6 focus:outline-none [&::-webkit-scrollbar]:hidden"
                 onBlur={(event) => {
                   if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
                     setFocusedSlotIdx(null);
@@ -486,27 +519,28 @@ export function DateTimePicker({
                   );
                 })}
               </div>
-
-              <input
-                autoCapitalize="off"
-                autoComplete="off"
-                autoCorrect="off"
-                className="w-full cursor-text border-none bg-transparent px-0.5 py-1 text-xs text-foreground/80 outline-none placeholder:text-subtle"
-                onBlur={applyCustomTimeInput}
-                onChange={(event) => setCustomTimeStr(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    applyCustomTimeInput();
-                  }
-                  if (event.key === "Escape") setCustomTimeStr("");
-                }}
-                placeholder="or type a time…"
-                type="text"
-                value={customTimeStr}
-              />
             </div>
           </div>
+
+          <input
+            aria-label="Type a date"
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            className="mt-2 w-full cursor-text border-none bg-transparent px-0.5 py-1 text-xs text-foreground/80 outline-none placeholder:text-subtle"
+            onBlur={applyTypedInput}
+            onChange={(event) => setCustomTimeStr(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                applyTypedInput();
+              }
+              if (event.key === "Escape") setCustomTimeStr("");
+            }}
+            placeholder="or type a date, like fri 3pm"
+            type="text"
+            value={customTimeStr}
+          />
         </div>
 
         {showDurationSection && (
@@ -530,14 +564,14 @@ export function DateTimePicker({
                 );
               })}
 
-              <div className="flex w-20 shrink-0 items-center whitespace-nowrap">
+              <div className="flex w-[calc(5rem*var(--ui-text-scale,1))] shrink-0 items-center whitespace-nowrap">
                 {customDurationActive ? (
                   <input
                     autoCapitalize="off"
                     autoComplete="off"
                     autoCorrect="off"
                     autoFocus
-                    className="h-6 w-full cursor-text border-none bg-transparent px-0.5 text-xs text-foreground/80 outline-none placeholder:text-subtle"
+                    className="h-[calc(1.5rem*var(--ui-text-scale,1))] w-full cursor-text border-none bg-transparent px-0.5 text-xs text-foreground/80 outline-none placeholder:text-subtle"
                     inputMode="text"
                     onBlur={applyCustomDuration}
                     onChange={(event) => setCustomDurationStr(event.target.value)}
@@ -564,7 +598,7 @@ export function DateTimePicker({
                     }
                     aria-pressed={isCustomDuration}
                     className={cn(
-                      "group inline-flex h-6 w-full items-center gap-1 rounded px-1.5 text-xs transition-colors",
+                      "group inline-flex h-[calc(1.5rem*var(--ui-text-scale,1))] w-full items-center gap-1 rounded px-1.5 text-xs transition-colors",
                       isCustomDuration
                         ? "font-medium text-action"
                         : "text-subtle hover:text-foreground"
@@ -593,7 +627,7 @@ export function DateTimePicker({
               {endTimeLabel !== null && selectedTime !== null && (
                 <p className="ml-auto text-xs text-foreground/60">
                   {formatClockTime(selectedTime.hour24, selectedTime.minute)}
-                  <span className="mx-1 text-foreground/30">→</span>
+                  <span className="mx-1 text-subtle">→</span>
                   {endTimeLabel}
                 </p>
               )}
@@ -638,7 +672,7 @@ export function DateTimePicker({
                     }
                     aria-pressed={isCustomSpan}
                     className={cn(
-                      "group inline-flex h-6 shrink-0 items-center gap-1 rounded px-1.5 text-xs transition-colors",
+                      "group inline-flex h-[calc(1.5rem*var(--ui-text-scale,1))] shrink-0 items-center gap-1 rounded px-1.5 text-xs transition-colors",
                       isCustomSpan ? "font-medium text-action" : "text-subtle hover:text-foreground"
                     )}
                   >
@@ -652,7 +686,7 @@ export function DateTimePicker({
                 </PopoverTrigger>
                 <PopoverContent
                   align="start"
-                  className="w-[260px] p-3"
+                  className="w-[calc(260px*var(--ui-text-scale,1))] p-3"
                   side="bottom"
                   sideOffset={4}
                 >
@@ -674,7 +708,7 @@ export function DateTimePicker({
               {selectedDate && spanDays > 1 && endDate && (
                 <p className="ml-auto text-xs text-foreground/60">
                   {format(selectedDate, "MMM d")}
-                  <span className="mx-1 text-foreground/30">→</span>
+                  <span className="mx-1 text-subtle">→</span>
                   {format(endDate, "MMM d")}
                 </p>
               )}

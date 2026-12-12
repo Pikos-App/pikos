@@ -16,9 +16,11 @@
         private static let fetchEvery: Duration = .seconds(120)
 
         private let store = RustReplicaStore()
-        private var engine: CloudKitSync?
+        private var starter: SyncStarter<CloudKitSync>?
         private var timers: [Task<Void, Never>] = []
         private var focusObserver: NSObjectProtocol?
+        private var lastFailure: SyncStatusLine.Failure?
+        private var progress = SyncProgress()
 
         /// Starts and stops run in the order Rust called them, so turning sync off and straight back
         /// on can't end with it off.
@@ -36,46 +38,54 @@
         }
 
         func start(container: String, zone: String) async {
-            guard engine == nil else { return }
+            guard starter == nil else { return }
             let container = CKContainer(identifier: container)
-            let joined: String
-            let engine: CloudKitSync
-            do {
-                joined = try await CloudKitSync.join(store: store, container: container, ownZone: zone)
-                engine = CloudKitSync(store: store, container: container, zoneName: joined) {
-                    [weak self] status in
-                    Self.log.info("status: \(String(describing: status), privacy: .public)")
-                    Task { await self?.report(status) }
+            let store = store
+            let report: @Sendable (SyncStatus) async -> Void = { [weak self] in await self?.report($0) }
+            let starter = SyncStarter<CloudKitSync> {
+                if let held = try await CloudKitSync.held(store: store, container: container) {
+                    let line = SyncStatusLine(
+                        status: held, queue: .init(toSend: 0, needsUpdate: false, lastFetch: nil))
+                    try await store.report(line, status: held, progress: SyncProgress())
+                    return nil
                 }
-                self.engine = engine
+
+                let joined = try await CloudKitSync.join(store: store, container: container, ownZone: zone)
+                let engine = CloudKitSync(store: store, container: container, zoneName: joined) {
+                    status in
+                    Self.log.info("status: \(String(describing: status), privacy: .public)")
+                    Task { await report(status) }
+                }
                 try await engine.start()
-            } catch {
-                Self.log.error("start failed: \(error.localizedDescription, privacy: .public)")
-                await report(.failed(error.localizedDescription))
-                return
+                Self.log.info("started in \(joined, privacy: .public)")
+                return engine
+            } failed: { error in
+                Self.log.error("\(SyncFailure.logLine("start", error), privacy: .public)")
+                await report(SyncFailure.status(for: error))
             }
-            Self.log.info("started in \(joined, privacy: .public)")
+            self.starter = starter
+
             await MainActor.run {
                 NSApplication.shared.registerForRemoteNotifications()
                 focusObserver = NotificationCenter.default.addObserver(
                     forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
                 ) { _ in
-                    Task { await engine.fetchNow() }
+                    Task { await starter.fetchNow() }
                 }
             }
-            await engine.fetchNow()
+            await starter.fetchNow()
 
             timers = [
                 Task.detached {
                     while !Task.isCancelled {
                         try? await Task.sleep(for: Self.sendEvery)
-                        await engine.localChangesHappened()
+                        await starter.localChangesHappened()
                     }
                 },
                 Task.detached {
                     while !Task.isCancelled {
                         try? await Task.sleep(for: Self.fetchEvery)
-                        await engine.fetchNow()
+                        await starter.fetchNow()
                     }
                 },
             ]
@@ -88,21 +98,40 @@
                 await MainActor.run { NotificationCenter.default.removeObserver(focusObserver) }
             }
             focusObserver = nil
-            await engine?.stop()
-            engine = nil
+            await starter?.stop()
+            starter = nil
         }
 
         private func report(_ status: SyncStatus) async {
-            guard engine != nil else { return }
+            guard starter != nil else { return }
 
-            let summary = try? await store.summary()
+            if case .failed(let message) = status {
+                lastFailure = .init(message: message, at: Date())
+            }
+            var summary: (pending: Int, needsUpdate: Bool, lastFetch: Date?, lastSent: Date?, lastReceived: Date?)?
+            do {
+                summary = try await store.summary()
+            } catch {
+                Self.log.error("reading what waits to send failed: \(error.localizedDescription, privacy: .public)")
+            }
             let line = SyncStatusLine(
                 status: status,
                 queue: .init(
                     toSend: summary?.pending ?? 0,
                     needsUpdate: summary?.needsUpdate ?? false,
-                    lastFetch: summary?.lastFetch))
-            try? await store.report(line)
+                    lastFetch: summary?.lastFetch,
+                    lastSent: summary?.lastSent,
+                    lastReceived: summary?.lastReceived,
+                    lastFailure: lastFailure))
+            progress.update(status, toSend: summary?.pending ?? 0)
+            do {
+                try await store.report(line, status: status, progress: progress)
+            } catch {
+                // The line is how a failure reaches Settings, so the log is all that's left.
+                Self.log.error(
+                    "handing the status line to Settings failed: \(error.localizedDescription, privacy: .public); it would have said: \(line.text, privacy: .public)"
+                )
+            }
         }
     }
 
@@ -118,5 +147,18 @@
     public func pikosSyncStop() {
         guard #available(macOS 14.0, *) else { return }
         MacSync.shared.enqueue { await $0.stop() }
+    }
+
+    /// `state` is newline-separated; the caller frees the reply with `pikos_sync_report_free`.
+    @_cdecl("pikos_sync_report")
+    public func pikosSyncReport(_ state: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
+        let os = "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"
+        let state = String(cString: state).components(separatedBy: "\n") + [os]
+        return strdup(SyncReport.text(state: state, log: SyncReport.readLog()))
+    }
+
+    @_cdecl("pikos_sync_report_free")
+    public func pikosSyncReportFree(_ report: UnsafeMutablePointer<CChar>?) {
+        free(report)
     }
 #endif

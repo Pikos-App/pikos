@@ -4,13 +4,13 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{Days, NaiveDate, NaiveDateTime};
+use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime};
 use serde::Serialize;
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::pages::{Page, PageSummary, PageSummaryRow, SUMMARY_COLUMNS, SYNC_DERIVED_SELECT};
-use crate::views::{utc_of, wall_of, WALL_FORMAT};
+use crate::views::{bound_of, utc_of, wall_of, WALL_FORMAT};
 
 fn midnight(day: NaiveDate) -> String {
     format!("{day}T00:00:00")
@@ -47,12 +47,12 @@ pub(crate) async fn open_starting(
         "SELECT COUNT(*) FROM pages WHERE deleted_at IS NULL AND is_absolute = 1 \
          AND status <> 'done' AND abs_start_utc < ",
     );
-    absolute.push_bind(utc_of(&midnight(before), zone).unwrap_or_default());
+    absolute.push_bind(bound_of(&midnight(before), zone)?);
     if let Some(from) = from {
         floating.push(" AND order_start >= ");
         floating.push_bind(midnight(from));
         absolute.push(" AND abs_start_utc >= ");
-        absolute.push_bind(utc_of(&midnight(from), zone).unwrap_or_default());
+        absolute.push_bind(bound_of(&midnight(from), zone)?);
     }
     let floating: i64 = floating.build_query_scalar().fetch_one(pool).await?;
     let absolute: i64 = absolute.build_query_scalar().fetch_one(pool).await?;
@@ -96,18 +96,30 @@ fn parse_wall(text: &str) -> Option<NaiveDateTime> {
     NaiveDateTime::parse_from_str(text, WALL_FORMAT).ok()
 }
 
+/// A range bound as a wall clock in `zone`, refused rather than read as no range, which shows an
+/// empty calendar for a zone nothing knows.
+fn range_bound(utc: &str, zone: &str) -> AppResult<NaiveDateTime> {
+    wall_of(utc, zone)
+        .and_then(|w| parse_wall(&w))
+        .ok_or_else(|| AppError::Invalid(format!("no wall clock for {utc} in {zone}")))
+}
+
 /// A page's start and end as wall clocks in `zone`, the way the calendar places it: an all-day
 /// page covers its start date through its end date, a timed page with no end is a moment.
 fn interval(page: &PageSummary, start: &str, zone: &str) -> Option<(NaiveDateTime, NaiveDateTime)> {
-    let start = parse_wall(start)?;
     let scheduled = page.scheduled_start.as_deref()?;
     if scheduled.len() == 10 {
+        let first = NaiveDate::parse_from_str(scheduled, "%Y-%m-%d").ok()?;
         let last = match page.scheduled_end.as_deref() {
             Some(end) if end.len() == 10 => NaiveDate::parse_from_str(end, "%Y-%m-%d").ok()?,
-            _ => start.date(),
+            _ => first,
         };
-        return Some((start, (last + Days::new(1)).and_hms_opt(0, 0, 0)?));
+        return Some((
+            first.and_hms_opt(0, 0, 0)?,
+            (last + Days::new(1)).and_hms_opt(0, 0, 0)?,
+        ));
     }
+    let start = parse_wall(start)?;
     let end = match (
         page.scheduled_end.as_deref(),
         page.schedule_locked,
@@ -139,13 +151,8 @@ pub async fn list_range(
     .await?;
     // A day more than the longest span, since a synced page's span is in its own zone's days.
     let reach = Days::new(longest.unwrap_or(0.0).max(0.0).ceil() as u64 + 1);
-    let start_wall = start
-        .and_then(|s| wall_of(s, zone))
-        .and_then(|w| parse_wall(&w));
-    let end_wall = wall_of(end, zone).and_then(|w| parse_wall(&w));
-    let Some(end_wall) = end_wall else {
-        return Ok(Vec::new());
-    };
+    let start_wall = start.map(|s| range_bound(s, zone)).transpose()?;
+    let end_wall = range_bound(end, zone)?;
 
     let mut found: Vec<(NaiveDateTime, PageSummary)> = Vec::new();
     for absolute in [false, true] {
@@ -167,7 +174,14 @@ pub async fn list_range(
         if absolute {
             builder.push_bind(end.to_string());
         } else {
-            builder.push_bind(end_wall.format(WALL_FORMAT).to_string());
+            // An all-day page's key is the end of its day, so a range ending mid-day reads to the
+            // next midnight; `interval` makes the exact test.
+            let reads_to = if end_wall.time() == NaiveTime::MIN {
+                end_wall
+            } else {
+                (end_wall.date() + Days::new(1)).and_time(NaiveTime::MIN)
+            };
+            builder.push_bind(reads_to.format(WALL_FORMAT).to_string());
         }
         if let Some(start_wall) = start_wall {
             let reach_back = start_wall - reach;
@@ -291,10 +305,10 @@ pub async fn pages_changed_since(
     since: i64,
 ) -> AppResult<(Vec<PageSummary>, Vec<String>)> {
     // sql-ok: SUMMARY_COLUMNS and SYNC_DERIVED_SELECT are compile-time constants
-    let live = sqlx::query_as::<_, PageSummaryRow>(&format!(
+    let live = sqlx::query_as::<_, PageSummaryRow>(sqlx::AssertSqlSafe(format!(
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages \
          WHERE row_seq > ? AND deleted_at IS NULL"
-    ))
+    )))
     .bind(since)
     .fetch_all(pool)
     .await?;
@@ -384,12 +398,12 @@ pub async fn list_recent_pages(
 /// The pages, not trashed, whose bodies link to `id`, by title.
 pub async fn list_backlinks(pool: &SqlitePool, id: &str) -> AppResult<Vec<PageSummary>> {
     // sql-ok: SUMMARY_COLUMNS and SYNC_DERIVED_SELECT are compile-time constants
-    let rows = sqlx::query_as::<_, PageSummaryRow>(&format!(
+    let rows = sqlx::query_as::<_, PageSummaryRow>(sqlx::AssertSqlSafe(format!(
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages \
          WHERE links <> '[]' AND deleted_at IS NULL AND id <> ? \
          AND EXISTS (SELECT 1 FROM json_each(pages.links) WHERE value = ?) \
          ORDER BY title COLLATE NOCASE"
-    ))
+    )))
     .bind(id)
     .bind(id)
     .fetch_all(pool)

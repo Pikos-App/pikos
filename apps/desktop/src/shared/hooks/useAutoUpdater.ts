@@ -6,6 +6,12 @@ import { flushPendingWrites } from "@/shared/pendingWrites";
 
 const log = createLogger("AutoUpdater");
 
+/**
+ * How often a running app checks again, so a Mac left open for days still hears about a release.
+ * WebKit pauses timers while the Mac sleeps, so this is awake time, not wall-clock time.
+ */
+export const RECHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
 interface UpdateInfo {
   version: string;
   body: string;
@@ -38,8 +44,7 @@ export function useAutoUpdater(): AutoUpdater {
     if (import.meta.env.DEV) return;
     // The bench relaunches hundreds of times, and GitHub counts each check as a download of the manifest.
     if (__PIKOS_BENCH__) return;
-    // An update is the production app, and installing it would replace staging with it.
-    if (__PIKOS_STAGING__) return;
+    if (__PIKOS_NO_UPDATER__) return;
 
     log.info("Checking for updates");
     setStatus({ state: "checking" });
@@ -72,8 +77,8 @@ export function useAutoUpdater(): AutoUpdater {
         },
       });
     } catch (e: unknown) {
-      // Updater errors can include URLs from the GitHub Releases response, so only the class is logged.
-      log.error("Update check failed", e instanceof Error ? e.name : "unknown");
+      // Updater errors can include URLs from the GitHub Releases response, which formatError scrubs.
+      log.error("Update check failed", e);
       setStatus({
         message: "Couldn't check for updates. Check your network connection and try again.",
         scope: "check",
@@ -104,7 +109,7 @@ export function useAutoUpdater(): AutoUpdater {
       const { relaunch } = await import("@tauri-apps/plugin-process");
       await relaunch();
     } catch (e: unknown) {
-      log.error("Update install failed", e instanceof Error ? e.name : "unknown");
+      log.error("Update install failed", e);
       setStatus({
         message: "Couldn't install the update. Try again, or download the latest from pikos.app.",
         scope: "install",
@@ -121,6 +126,21 @@ export function useAutoUpdater(): AutoUpdater {
     if (!autoUpdateEnabled) return;
     void doCheck();
   }, []);
+
+  // Rearmed whenever these change, so each recheck sees the current skipped version, and one never
+  // replaces an offer on screen or an install under way.
+  const isUpdateInFlight =
+    status.state === "checking" ||
+    status.state === "available" ||
+    status.state === "downloading" ||
+    (status.state === "error" && status.scope === "install");
+  useEffect(() => {
+    if (!autoUpdateEnabled || isUpdateInFlight) return;
+
+    const timer = window.setInterval(() => void doCheck(), RECHECK_INTERVAL_MS);
+
+    return () => window.clearInterval(timer);
+  }, [autoUpdateEnabled, isUpdateInFlight, skippedVersion]);
 
   function checkForUpdates() {
     void doCheck({ ignoreSkip: true });

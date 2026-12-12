@@ -58,8 +58,9 @@ where
     F: Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static,
 {
     #[cfg(feature = "bench")]
-    return builder.invoke_handler(crate::bench::wrap(handler));
-    #[cfg(not(feature = "bench"))]
+    let handler = crate::bench::wrap(handler);
+    #[cfg(feature = "verify-driver")]
+    let handler = crate::verify_driver::guard(handler);
     builder.invoke_handler(handler)
 }
 
@@ -92,7 +93,11 @@ macro_rules! db_commands {
                         $($arg: $arg_ty),*
                     ) -> AppResult<$ret> {
                         let pool = state.get_pool().await?;
-                        $($writer)::+(&pool, $($call),*).await
+                        let result = $($writer)::+(&pool, $($call),*).await;
+                        if let Err(e) = &result {
+                            super::log_failure(stringify!($name), e);
+                        }
+                        result
                     }
                 )*
             }
@@ -206,6 +211,16 @@ fn dispatch_arg<T: serde::de::DeserializeOwned>(
     Ok(serde_json::from_value(value)?)
 }
 
+/// The webview logs every failed command with its kind. This adds what only Rust can see, the
+/// SQLite code, io kind or serde position, for the kinds where that tells failures apart.
+fn log_failure(command: &str, error: &pikos_db::AppError) {
+    let summary = error.log_summary();
+    let adds_detail = summary != error.kind();
+    if adds_detail {
+        log::warn!("command_failed command={command} error={summary}");
+    }
+}
+
 db_commands! {
     // Commands with a real body, registered here but written where they live. None is a plain
     // pool shim: `connect_db` owns the pool, and `toggle_sync_calendar` is generic over the
@@ -222,11 +237,12 @@ db_commands! {
         crate::db::icloud_settings::icloud_sync_state,
         crate::db::icloud_settings::icloud_sync_set,
         crate::db::icloud_settings::icloud_sync_act,
+        crate::db::icloud_settings::icloud_sync_report,
         crate::notifications::scheduler::update_notification_settings,
         crate::notifications::scheduler::request_notification_permission,
         crate::notifications::scheduler::check_notification_permission,
         crate::notifications::scheduler::open_notification_settings,
-        crate::notifications::click::replay_pending_notification_clicks,
+        crate::deep_link::replay_held_opens,
         crate::db::dev::backup_db,
         crate::db::dev::backup_db_before_import,
         crate::db::dev::list_backups,
@@ -238,6 +254,10 @@ db_commands! {
         crate::db::dev::export_page_markdown,
         crate::db::dev::get_usage_stats,
         crate::db::dev::wipe_app_data,
+        crate::menu::set_page_menu_enabled,
+        crate::menu::set_page_list_menu_enabled,
+        crate::menu::set_view_menu_titles,
+        crate::menu::set_focus_menu_item,
     ];
     // Debug builds only. Each deletes or rewrites data on one call, for the developer
     // menu and the seed scripts, and a release has no business answering it.
@@ -278,6 +298,7 @@ db_commands! {
             = complete_recurring_page_impl(data);
         reschedule_virtual_occurrence(data: RescheduleVirtualInput) -> RescheduleVirtualResult
             = reschedule_virtual_occurrence_impl(data);
+        split_series(data: SplitSeriesInput) -> SplitSeriesResult = split_series_impl(data);
         uncomplete_recurring_occurrence(data: UncompleteRecurringInput) -> ()
             = uncomplete_recurring_occurrence_impl(data);
         skip_occurrence(data: SkipOccurrenceInput) -> () = skip_occurrence_impl(data);
@@ -395,9 +416,8 @@ db_commands! {
             base_url: String,
             username: String,
             password: String,
-            display_name: String,
         ) -> AccountWithCalendars
-            = connect_caldav(Keychain::system(), base_url, username, password, display_name);
+            = connect_caldav(Keychain::system(), base_url, username, password);
         reconnect_caldav_account(account_id: String, password: String) -> AccountWithCalendars
             = reconnect_caldav(Keychain::system(), &account_id, password);
         disconnect_sync_account(account_id: String) -> ()

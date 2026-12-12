@@ -1,19 +1,24 @@
-// The editor the iOS app loads into a WKWebView. The document comes from
-// @pikos/editor-schema, so a page written here is byte-identical to one written on desktop.
+// The editor the iOS app loads into a WKWebView. The document comes from @pikos/editor-schema,
+// so a page written here is byte-identical to one written on desktop; behaviour is local and
+// differs on purpose (no Tab key, a keyboard covering half the screen).
 //
-// The webview never talks to the database: it reports what changed and Swift decides what
-// to store.
+// The webview never talks to the database. It reports what changed; Swift decides what to store.
 
-import { extractText } from "@pikos/core";
+import { extractText, withLinkScheme } from "@pikos/core";
 import { createDocumentExtensions, createPikosImageNode } from "@pikos/editor-schema";
-import { Editor } from "@tiptap/core";
+import { createDocument, Editor } from "@tiptap/core";
 
 import { resolveAssetUrl } from "./assetUrl";
 import { debounce, hasHost, send } from "./bridge";
 import { createInputTimings } from "./inputTimings";
 import { parseHostMessage, PROTOCOL_VERSION } from "./protocol";
 
-/** Short enough that a backgrounding flush rarely has anything to do, long enough to collapse a burst of keystrokes. */
+/**
+ * How long to wait after typing stops before sending the document to the host. Every send
+ * serialises the full document plus its plain text across the bridge, so a burst of keystrokes
+ * should collapse into one message, yet stay short enough that a backgrounded-app flush
+ * (`bridge.flush`) rarely has anything to do.
+ */
 const DOC_CHANGE_DEBOUNCE_MS = 300;
 
 let currentPageId: string | null = null;
@@ -21,21 +26,34 @@ let currentPageId: string | null = null;
 /** Guards against echoing the host's own `load` back as a change. */
 let applyingHostDocument = false;
 
+/** docChanged messages sent since the open page loaded, matched against a reload's `changesSeen`. */
+let changesSent = 0;
+
 const inputTimings = createInputTimings();
 
-function mount(): Editor {
+interface Mounted {
+  editor: Editor;
+  /** Typing still inside the debounce, which no docChanged has carried yet. */
+  hasUnsentChange: () => boolean;
+  /** Sends that typing now, so it reaches the host before this evaluation's reply does. */
+  flushChange: () => void;
+}
+
+function mount(): Mounted {
   const element = document.querySelector<HTMLElement>("#editor");
   if (!element) throw new Error("#editor element is missing from the document");
 
   const sendDocChanged = debounce((editor: Editor) => {
     if (currentPageId === null) return;
+    changesSent += 1;
     const doc = editor.getJSON();
     send("docChanged", {
       doc: JSON.stringify(doc),
       pageId: currentPageId,
-      // The desktop's FTS extractor, so search behaves identically on both.
+      // Extracted here with the desktop's FTS function, so search behaves the same on both.
       plainText: extractText(doc),
     });
+    reportWordCount(editor);
     const timing = inputTimings.drain();
     if (timing) send("inputTiming", timing);
   }, DOC_CHANGE_DEBOUNCE_MS);
@@ -50,12 +68,17 @@ function mount(): Editor {
         resolveAssetUrl,
       }),
     ],
-    // Also on focus: tapping in where the caret already sits fires no selection update, and
-    // the native toolbar would keep the last page's state.
+    // Tiptap's selection update fires only when the selection moves, so tapping in where the
+    // caret already sits, or toggling a mark from the toolbar, reported nothing and the button
+    // stayed unlit.
     onFocus: ({ editor: e }) => reportSelection(e),
-    onSelectionUpdate: ({ editor: e }) => reportSelection(e),
+    onTransaction: ({ editor: e, transaction }) => {
+      const mayChangeToolbar =
+        transaction.selectionSet || transaction.storedMarksSet || transaction.docChanged;
+      if (mayChangeToolbar) reportSelection(e);
+    },
     onUpdate: ({ editor: e }) => {
-      // A host-initiated load fires onUpdate too; echoing it makes every page open look like an edit.
+      // A host load fires onUpdate too; echoing it would make every page open look like an edit.
       if (applyingHostDocument) return;
       inputTimings.finishOnNextFrame();
       sendDocChanged(e);
@@ -63,8 +86,8 @@ function mount(): Editor {
     },
   });
 
-  // The schema sets `openOnClick: false`, so a link tap does nothing by itself. The host
-  // opens it: a webview that navigated would replace the editor with a web page.
+  // The schema sets `openOnClick: false`, so a tapped link is inert unless reported. The host
+  // acts on it: a webview that navigated would replace the editor with a web page.
   element.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -75,21 +98,43 @@ function mount(): Editor {
     send("linkTapped", { url: href });
   });
 
+  // iOS can suspend the process soon after backgrounding, taking a pending debounce with it.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") sendDocChanged.flush();
   });
   window.addEventListener("pagehide", () => sendDocChanged.flush());
 
-  return editor;
+  return { editor, flushChange: sendDocChanged.flush, hasUnsentChange: sendDocChanged.isPending };
 }
 
 function reportSelection(editor: Editor): void {
   const { $from, empty } = editor.state.selection;
+  const block = $from.parent;
+  const isHeading = block.type.name === "heading";
+  const href: unknown = editor.getAttributes("link")["href"];
+
   send("selectionChanged", {
+    headingLevel: isHeading ? Number(block.attrs["level"]) : 0,
     isEmpty: empty,
+    linkHref: typeof href === "string" ? href : "",
     marks: Object.keys(editor.schema.marks).filter((mark) => editor.isActive(mark)),
-    nodeType: $from.parent.type.name,
+    nodeType: block.type.name,
   });
+}
+
+const WORD = /\S+/g;
+
+/** The desktop's count: the words of each textblock's text, trimmed. */
+function reportWordCount(editor: Editor): void {
+  let words = 0;
+  editor.state.doc.descendants((node) => {
+    if (!node.isTextblock) return true;
+
+    words += node.textContent.trim().match(WORD)?.length ?? 0;
+    return false;
+  });
+
+  send("wordCount", { words });
 }
 
 let lastReportedHeight = 0;
@@ -108,10 +153,54 @@ function applyTheme(scheme: string, accent: string): void {
   root.style.setProperty("--pikos-accent", accent);
 }
 
-function handleHostMessage(editor: Editor, raw: unknown): void {
+/**
+ * Replaces the document with `doc` by changing only the stretch that differs, so the caret and
+ * scroll stay with the text around them. A full reset with the caret restored at the same offset
+ * would land it in other text whenever the change sat above it.
+ */
+function showInPlace(editor: Editor, doc: string): boolean {
+  const next = parseDocument(editor, doc);
+  if (!next) return false;
+
+  const current = editor.state.doc;
+  const start = current.content.findDiffStart(next.content);
+  if (start === null) return true;
+
+  const ends = current.content.findDiffEnd(next.content);
+  if (!ends) return true;
+
+  // Counted back from the end, a change that repeats the text beside it can end before it starts.
+  const overlap = Math.max(0, start - Math.min(ends.a, ends.b));
+  const tr = editor.state.tr
+    .replace(start, ends.a + overlap, next.slice(start, ends.b + overlap))
+    .setMeta("addToHistory", false);
+
+  applyingHostDocument = true;
+  try {
+    editor.view.dispatch(tr);
+  } finally {
+    applyingHostDocument = false;
+  }
+  return true;
+}
+
+function parseDocument(editor: Editor, doc: string): ReturnType<typeof createDocument> | null {
+  try {
+    return createDocument(JSON.parse(doc) as object, editor.schema, undefined, {
+      errorOnInvalidContent: true,
+    });
+  } catch {
+    // eslint-disable-next-line no-console
+    console.error("[pikos-bridge] could not parse a newer body for", currentPageId);
+    return null;
+  }
+}
+
+function handleHostMessage({ editor, flushChange, hasUnsentChange }: Mounted, raw: unknown): void {
   const parsed = parseHostMessage(raw);
   if (!parsed.ok) {
-    // A throw here is swallowed by the JS evaluation context, so the host would see only a generic failure.
+    // Logged, not thrown: the JS evaluation context swallows a throw and the host sees only a
+    // generic failure.
     // eslint-disable-next-line no-console
     console.error("[pikos-bridge]", parsed.error);
     return;
@@ -121,24 +210,45 @@ function handleHostMessage(editor: Editor, raw: unknown): void {
     case "load": {
       const { doc, pageId } = parsed.payload as { doc: string; pageId: string };
       currentPageId = pageId;
+      changesSent = 0;
       applyingHostDocument = true;
       try {
-        // addToHistory: false keeps undo from reverting a freshly opened page to the empty
-        // document, which shake-to-undo makes easy to hit. applyingHostDocument also covers
-        // the transactions Tiptap runs while normalising, which emitUpdate: false does not.
+        // addToHistory: false keeps undo on a freshly opened page from reverting to the empty
+        // document (shake-to-undo makes that easy to hit). emitUpdate: false stops the load
+        // reporting as a change, and applyingHostDocument covers the transactions Tiptap runs
+        // while normalising, which emitUpdate does not.
         editor
           .chain()
           .setMeta("addToHistory", false)
           .setContent(JSON.parse(doc) as object, { emitUpdate: false })
           .run();
       } catch {
-        // Clear rather than leave the previous page's content showing.
+        // A corrupt document must not leave the previous page's content on screen.
         editor.commands.clearContent();
         // eslint-disable-next-line no-console
         console.error("[pikos-bridge] could not parse the document for", pageId);
       } finally {
         applyingHostDocument = false;
       }
+      reportWordCount(editor);
+      return;
+    }
+    case "reload": {
+      const { changesSeen, doc, pageId } = parsed.payload as {
+        changesSeen: number;
+        doc: string;
+        pageId: string;
+      };
+      const isOpenPage = pageId === currentPageId;
+      const hasHostEveryChange = changesSeen === changesSent && !hasUnsentChange();
+      const applied = isOpenPage && hasHostEveryChange && showInPlace(editor, doc);
+      send("reloadResult", { applied, pageId });
+      if (applied) reportWordCount(editor);
+      return;
+    }
+    case "setLink": {
+      const { href } = parsed.payload as { href: string };
+      setLink(editor, withLinkScheme(href));
       return;
     }
     case "setTheme": {
@@ -148,7 +258,7 @@ function handleHostMessage(editor: Editor, raw: unknown): void {
     }
     case "setEditable": {
       const { editable } = parsed.payload as { editable: boolean };
-      // Blur too: a read-only surface that kept the keyboard would show it for a page that
+      // Blur too: a read-only surface that kept the keyboard would show one for a page that
       // cannot take a keystroke.
       editor.setEditable(editable);
       if (!editable) editor.commands.blur();
@@ -159,6 +269,9 @@ function handleHostMessage(editor: Editor, raw: unknown): void {
       return;
     case "blur":
       editor.commands.blur();
+      return;
+    case "flush":
+      flushChange();
       return;
     case "insertImage": {
       const { assetPath } = parsed.payload as { assetPath: string };
@@ -184,7 +297,7 @@ function handleHostMessage(editor: Editor, raw: unknown): void {
   }
 }
 
-/** An allowlist, since the name arrives from outside the webview and is passed to the editor's chain. */
+/** Marks the host may toggle. An allowlist because the name comes from outside the webview, and `chain()[name]()` on an arbitrary string calls anything the editor exposes. */
 const TOGGLEABLE_MARKS = new Set(["bold", "italic", "underline", "strike", "code"]);
 
 function toggleMark(editor: Editor, mark: string): void {
@@ -193,8 +306,36 @@ function toggleMark(editor: Editor, mark: string): void {
     console.warn("[pikos-bridge] unknown mark:", mark);
     return;
   }
-  // focus() first: the native toolbar takes focus when tapped, leaving no current selection.
+  // focus() first: the native toolbar takes focus when tapped, so the selection is stale otherwise.
   editor.chain().focus().toggleMark(mark).run();
+}
+
+function setLink(editor: Editor, href: string): void {
+  // focus() first, for the reason toggleMark gives.
+  const chain = editor.chain().focus();
+  const isOnLink = editor.isActive("link");
+
+  if (!href) {
+    chain.extendMarkRange("link").unsetLink().run();
+    return;
+  }
+
+  if (isOnLink) {
+    chain.extendMarkRange("link").setLink({ href }).run();
+    return;
+  }
+
+  if (!editor.state.selection.empty) {
+    chain.setLink({ href }).run();
+    return;
+  }
+
+  // Built as nodes, not HTML, so an address holding markup can't become markup. The link is
+  // inclusive while autolink is on, so without the unset the next word typed would join it.
+  chain
+    .insertContent({ marks: [{ attrs: { href }, type: "link" }], text: href, type: "text" })
+    .unsetMark("link")
+    .run();
 }
 
 function toggleBlock(editor: Editor, nodeType: string, headingLevel: number): void {
@@ -204,7 +345,7 @@ function toggleBlock(editor: Editor, nodeType: string, headingLevel: number): vo
       chain.setParagraph().run();
       return;
     case "heading": {
-      // The schema declares levels 1-3; anything else is dropped on the next parse.
+      // The schema declares levels 1-3; another level is dropped on the next parse.
       const level = Math.min(3, Math.max(1, Math.round(headingLevel))) as 1 | 2 | 3;
       chain.toggleHeading({ level }).run();
       return;
@@ -241,17 +382,18 @@ declare global {
 }
 
 function start(): void {
-  const editor = mount();
+  const mounted = mount();
+  const { editor } = mounted;
 
-  // One entry point for the host's evaluateJavaScript, so there is one place to validate.
+  // One entry point for evaluateJavaScript, so there is one place to version and validate.
   window.pikosEditor = {
-    receive: (raw: unknown) => handleHostMessage(editor, raw),
+    receive: (raw: unknown) => handleHostMessage(mounted, raw),
   };
 
   send("ready", { protocolVersion: PROTOCOL_VERSION });
 
   if (!hasHost()) {
-    // Standalone in a browser: something to type into.
+    // Standalone in a browser: give it content so the editor works without the app.
     editor.commands.setContent({
       content: [
         {
