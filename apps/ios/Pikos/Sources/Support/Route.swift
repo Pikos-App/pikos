@@ -2,6 +2,7 @@ import Observation
 import PikosCore
 import PikosSupport
 import SwiftUI
+import os
 
 /// Where the app is, and what an incoming link asks it to do.
 ///
@@ -20,6 +21,8 @@ final class Route {
     nonisolated static let shared = Route()
 
     nonisolated init() {}
+
+    private static let log = Logger(subsystem: "app.pikos", category: "links")
 
     /// Which half of the desktop's right-hand panel fills the phone: the pages, or the calendar.
     enum Pane: String, Hashable {
@@ -318,10 +321,16 @@ final class Route {
         applyPending(to: store)
     }
 
-    /// Act on a deep link. Unrecognised links are ignored: they arrive from outside (a stale
+    /// Act on a deep link. An unrecognised one is logged, not shown: it arrives from outside (a stale
     /// notification, a typed link) and there is nothing useful to tell the user.
     func handle(_ url: URL, store: WorkspaceStore) {
-        guard let link = parseDeepLink(url: url.absoluteString) else { return }
+        guard let link = parseDeepLink(url: url.absoluteString) else {
+            Self.log.notice(
+                "ignored a link Pikos can't read: \(LinkText.shape(url), privacy: .public), query \(url.query() ?? "none", privacy: .private)"
+            )
+            return
+        }
+
         isSwitcherPresented = false
 
         // A link that navigates empties the stack; one that presents leaves the open page alone.
