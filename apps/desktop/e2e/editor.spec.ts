@@ -481,7 +481,7 @@ appTest(
 );
 
 // Ending a session is otherwise invisible, so both outcomes toast. The strings are unit-pinned in
-// useFocusTimer.test.ts; this checks they reach the screen. A recorded session must outrun the 30s
+// useFocusTimer.dom.test.ts; this checks they reach the screen. A recorded session must outrun the 30s
 // discard floor, so the length arm uses the raw `page` fixture: clock.install must land before the first
 // app script reads Date.
 

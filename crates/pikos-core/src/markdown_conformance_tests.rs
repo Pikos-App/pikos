@@ -1,6 +1,6 @@
 //! Export, run against the table the importer also runs.
 //!
-//! The importer must be able to read back what this exporter emits. `roundtrip.test.ts`
+//! The importer must be able to read back what this exporter emits. `roundtrip.dom.test.ts`
 //! does not check that: it serializes with `tiptap-markdown`, a third implementation, so the
 //! two dialects that meet in a vault export could drift apart. The `blocks` column is what the
 //! TS half asserts after importing `markdown`.

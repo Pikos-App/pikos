@@ -1,5 +1,5 @@
 //! What the exports produce. The column order, escaping and frontmatter are a contract with the
-//! importer, which `roundtrip.test.ts` reads back.
+//! importer, which `roundtrip.dom.test.ts` reads back.
 
 use crate::export::*;
 use crate::{insert_test_folder, insert_test_page, insert_test_page_sync, test_pool, TestPage};
@@ -307,7 +307,7 @@ async fn export_csv_leaves_repeat_and_reminder_empty_for_a_plain_page() {
     assert_eq!(csv.lines().nth(1).unwrap().split(',').count(), 13);
 }
 
-// The cross-language fixture; `roundtrip.test.ts` imports the same file.
+// The cross-language fixture; `roundtrip.dom.test.ts` imports the same file.
 const CSV_EXPORT: &str = include_str!("../tests/fixtures/csv-export.csv");
 
 // qa: EXP-06:2
