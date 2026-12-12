@@ -63,6 +63,14 @@ class PikosUITestCase: XCTestCase {
         try await super.tearDown()
     }
 
+    /// Go to the home screen, end the app as iOS ends a suspended one, and open it again.
+    func endInBackgroundAndRelaunch() {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout), "the app is put away")
+        app.terminate()
+        app.launch()
+    }
+
     /// Create a page through quick add, the way a person would. It goes through the real sheet,
     /// because a page in the list proves the parse, the write and the refresh all happened.
     func quickAdd(_ line: String) {

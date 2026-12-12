@@ -298,6 +298,20 @@ final class TierOneTests: PikosUITestCase {
         assertRowExists("Buy milk", "the page outlives the process that wrote it")
     }
 
+    // qa: IOS-114
+    func testThePageBeingReadComesBackAfterTheSystemEndsTheApp() {
+        quickAdd("Trip notes today")
+        assertRowExists("Trip notes")
+        app.staticTexts["Trip notes"].firstMatch.tap()
+        XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout))
+
+        endInBackgroundAndRelaunch()
+
+        let title = textInput("Title")
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "the page is open again")
+        XCTAssertEqual(title.value as? String, "Trip notes")
+    }
+
     // qa: IOS-42
     /// The link New Page's control opens when its words are set to `#home`.
     func testTheNewPageControlsLinkOpensQuickAddHoldingItsWordsAndALineTypedAfterLands() throws {

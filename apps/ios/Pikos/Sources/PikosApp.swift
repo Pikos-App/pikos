@@ -6,6 +6,7 @@ import PikosSupport
 import SwiftUI
 import UserNotifications
 import WidgetKit
+import os
 
 @main
 struct PikosApp: App {
@@ -199,11 +200,10 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.verticalSizeClass) private var heightClass
 
-    /// The page that was open when the app was last put away, and when. Scene storage rather
-    /// than a preference: it is this window's state, one of several on iPad, and is forgotten with
-    /// the scene. See `restoreOpenPage`.
-    @SceneStorage("pikos.openPage") private var openPage = ""
-    @SceneStorage("pikos.openPageAt") private var openPageAt: Double = 0
+    /// Until the last visit has been read back, leaving the app must not write over it.
+    @State private var hasRestored = false
+
+    private static let log = Logger(subsystem: "app.pikos", category: "left-off")
 
     private var seriesMoveTitle: String {
         let title = store.seriesMove.map { $0.page.title.isEmpty ? String(localized: "Untitled") : $0.page.title }
@@ -306,7 +306,10 @@ struct RootView: View {
         )
         // A page added by Siri, a widget or a Shortcut lands while the app is suspended, so coming
         // back to the foreground re-reads the workspace.
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase) { previous, phase in
+            let isLeaving = previous == .active
+            if isLeaving { keepPlace() }
+
             switch phase {
             case .active:
                 guard !store.isLoading else { return }
@@ -370,13 +373,18 @@ struct RootView: View {
             route.menuCommand = nil
             perform(command, in: layout)
         }
-        .onChange(of: route.path) { _, _ in
-            openPage = route.openPageId ?? ""
-            openPageAt = Date().timeIntervalSince1970
+        // `initial` because a push or a background refresh can have opened the workspace before there
+        // was a screen.
+        .onChange(of: store.isLoading, initial: true) { _, loading in
+            guard !loading, !hasRestored else { return }
+            Task {
+                await restorePlace()
+                hasRestored = true
+            }
         }
-        .onChange(of: store.isLoading) { _, loading in
-            guard !loading else { return }
-            Task { await restoreOpenPage() }
+        // Forgotten once back in use, so a page that crashes the app isn't opened again by the next launch.
+        .onChange(of: hasRestored && scenePhase == .active) { _, isInUse in
+            if isInUse { forgetPlace() }
         }
         .preferredColorScheme(settings.colorScheme)
         .environment(\.calendar, settings.calendar)
@@ -416,31 +424,44 @@ struct RootView: View {
         route.openBlank(page: page.id)
     }
 
-    /// Land back on the page that was open, if the app was only just put away.
-    ///
-    /// iOS ends a suspended app without telling it, so the page is restored, but only within a few
-    /// hours: the app opens on Today, and a note from three days ago over the morning's list breaks
-    /// that. A link or intent that arrived during launch has already pushed a page and wins, so a
-    /// non-empty path is left alone. A page trashed since, here or on another device, is not brought
-    /// back.
-    private func restoreOpenPage() async {
-        guard route.path.isEmpty, !openPage.isEmpty, let workspace = store.handle else { return }
-        let saved = Date(timeIntervalSince1970: openPageAt)
-        guard Date().timeIntervalSince(saved) < Self.restoreWindow else {
-            openPage = ""
-            return
+    private func keepPlace() {
+        guard hasRestored else { return }
+
+        do {
+            try LeftOff.file.save(LeftOff(pageId: route.openPageId))
+        } catch {
+            Self.log.error("couldn't keep the open page for next time: \(FailureText.kind(error), privacy: .public)")
         }
-        guard (try? await workspace.getPage(id: openPage)) != nil,
-            let trashed = try? await workspace.listTrashedPages(),
-            !trashed.contains(where: { $0.id == openPage })
-        else {
-            openPage = ""
-            return
-        }
-        // Asked again: one may have arrived during the reads above.
-        guard route.path.isEmpty else { return }
-        route.path = [.page(openPage)]
     }
 
-    private static let restoreWindow: TimeInterval = 4 * 60 * 60
+    private func forgetPlace() {
+        do {
+            try LeftOff.file.clear()
+        } catch {
+            Self.log.error("couldn't forget the page left open: \(FailureText.kind(error), privacy: .public)")
+        }
+    }
+
+    /// Land back on the page that was open, if the app was only just put away.
+    ///
+    /// A link or intent that arrived during launch has already pushed a page and wins, so a
+    /// non-empty path is left alone. A page trashed since, here or on another device, is not brought
+    /// back.
+    private func restorePlace() async {
+        guard let workspace = store.handle else { return }
+
+        do {
+            guard let place = try LeftOff.file.read(), place.isRecent(), let pageId = place.pageId,
+                try await workspace.getPage(id: pageId) != nil,
+                try await !workspace.listTrashedPages().contains(where: { $0.id == pageId })
+            else { return }
+
+            let isElsewhere = !route.path.isEmpty
+            if isElsewhere { return }
+
+            withTransaction(\.disablesAnimations, true) { route.path = [.page(pageId)] }
+        } catch {
+            Self.log.error("couldn't reopen the page left open: \(FailureText.kind(error), privacy: .public)")
+        }
+    }
 }
