@@ -16,6 +16,7 @@ struct ScopeSwitcher: View {
 
     @Environment(WorkspaceStore.self) private var store
     @Environment(Route.self) private var route
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var counts = WorkspaceStore.ViewCounts()
     @State private var isNamingFolder = false
@@ -143,7 +144,12 @@ struct ScopeSwitcher: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 0) {
+        // Side by side at accessibility sizes, each name is cut to a few letters.
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+
+        return layout {
             footerButton("Trash", systemImage: "trash") {
                 route.isSwitcherPresented = false
                 route.isTrashPresented = true
@@ -153,7 +159,6 @@ struct ScopeSwitcher: View {
                 route.isSettingsPresented = true
             }
         }
-        .frame(height: 48)
         .background(ground.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(.borderSecondary).frame(height: 1) }
     }
@@ -165,7 +170,7 @@ struct ScopeSwitcher: View {
             Label(title, systemImage: systemImage)
                 .font(.pkUI)
                 .foregroundStyle(.textSecondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, minHeight: 48)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableRowStyle())
@@ -229,11 +234,13 @@ struct ScopeSwitcher: View {
             icon().frame(width: iconColumn)
             title()
                 .font(.pkBody)
-                .lineLimit(1)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             trailing()
         }
         .padding(.horizontal, 12)
+        .padding(.vertical, 6)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
     }

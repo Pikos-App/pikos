@@ -83,6 +83,16 @@ struct SelectionMark: View {
     }
 }
 
+extension AnyLayout {
+    /// A row's title with its date beside it, or under it at accessibility sizes, where a date beside
+    /// the title leaves it one letter wide.
+    static func titleAndDate(at typeSize: DynamicTypeSize) -> AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    }
+}
+
 /// One page in the list, without its checkbox — see `CompletionToggle`.
 struct PageRow: View {
     let page: PageSummary
@@ -101,12 +111,8 @@ struct PageRow: View {
     private var isDone: Bool { page.status == "done" }
 
     var body: some View {
-        // At accessibility sizes the date goes under the title: beside it, it left the title one letter wide.
         let stacksDate = typeSize.isAccessibilitySize
-        let titleLine =
-            stacksDate
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        let titleLine = AnyLayout.titleAndDate(at: typeSize)
         VStack(alignment: .leading, spacing: 3) {
             titleLine {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {

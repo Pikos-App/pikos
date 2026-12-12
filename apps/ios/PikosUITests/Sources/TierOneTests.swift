@@ -122,6 +122,42 @@ final class TierOneTests: PikosUITestCase {
         })
     }
 
+    // qa: IOS-154
+    func testAtTheLargestTextASearchResultsDateSitsUnderATwoLineTitle() {
+        let title = "Return the library book"
+        quickAdd("\(title) tomorrow")
+        relaunchAtTheLargestText()
+
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.typeText("library")
+        let result = app.buttons[title].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: Self.timeout))
+        let shownTitle = result.staticTexts[title].firstMatch
+        let date = result.staticTexts["Tomorrow"].firstMatch
+
+        XCTAssertGreaterThanOrEqual(date.frame.minY, shownTitle.frame.maxY, "the date is under the title")
+        XCTAssertGreaterThan(shownTitle.frame.height, date.frame.height * 1.8, "and the title takes two lines")
+    }
+
+    // qa: IOS-155
+    func testAtTheLargestTextTheSwitcherGivesAFolderNameTwoLines() {
+        addFolder("Home garden")
+        wait(until: { self.app.buttons["Switch view"].firstMatch.value as? String == "Home garden" })
+        relaunchAtTheLargestText()
+
+        app.buttons["Switch view"].firstMatch.tap()
+        let folder = app.buttons["Home garden"].firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout))
+        let oneLineRow = app.buttons["Inbox"].firstMatch.frame.height
+        XCTAssertGreaterThan(folder.frame.height, oneLineRow * 1.5, "the name runs to a second line")
+
+        let trash = app.buttons["Trash"].firstMatch
+        XCTAssertGreaterThanOrEqual(
+            app.buttons["Settings"].firstMatch.frame.minY, trash.frame.maxY, "Trash and Settings each get a line")
+    }
+
     private func relaunchAtTheLargestText() {
         app.terminate()
         app.launchArguments += [

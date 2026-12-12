@@ -304,6 +304,7 @@ struct SearchToken: Identifiable, Hashable {
 private struct ResultRow: View {
     @Environment(Route.self) private var route
     @Environment(WorkspaceStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     let page: PageFacts
     let titleTerms: [String]
@@ -313,6 +314,7 @@ private struct ResultRow: View {
     private var displayTitle: String { page.title.isEmpty ? String(localized: "Untitled") : page.title }
 
     var body: some View {
+        let titleLine = AnyLayout.titleAndDate(at: typeSize)
         HStack(alignment: .top, spacing: 0) {
             CompletionToggle(isDone: page.isDone, priority: PagePriority(stored: page.priority)) { done in
                 Task { await store.setStatus(pageId: page.id, done: done) }
@@ -321,12 +323,12 @@ private struct ResultRow: View {
                 route.open(page: page.id)
             } label: {
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    titleLine {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             PriorityWithoutColor(page.priority, isDone: page.isDone)
                             Text(highlighted(displayTitle, terms: titleTerms, font: .pkBodyMedium))
                                 .foregroundStyle(page.isDone ? Color.textTertiary : Color.textPrimary)
-                                .lineLimit(1)
+                                .lineLimit(2)
                         }
                         .font(.pkBody)
                         .frame(maxWidth: .infinity, alignment: .leading)
