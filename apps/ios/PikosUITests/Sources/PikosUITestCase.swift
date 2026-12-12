@@ -268,8 +268,7 @@ class PikosUITestCase: XCTestCase {
         guard welcome.exists(within: Self.timeout) else { return }
 
         row(titled: "Welcome to Pikos").buttons["Mark as done"].firstMatch.tap()
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: welcome)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: Self.timeout), .completed, "the welcome page leaves Today")
+        XCTAssertTrue(welcome.isGone(within: Self.timeout), "the welcome page leaves Today")
     }
 
     /// Hold an element until its menu opens, as `press(forDuration:)` does, but without XCTest's wait
@@ -367,13 +366,6 @@ class PikosUITestCase: XCTestCase {
         XCTAssertTrue(delete.exists(within: 5))
         delete.tap()
     }
-
-    /// `exists(within:)` has no opposite, and polling `.exists` in a loop races the query.
-    func waitForDisappearance(of element: XCUIElement) -> Bool {
-        let gone = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"), object: element)
-        return XCTWaiter().wait(for: [gone], timeout: Self.timeout) == .completed
-    }
 }
 
 extension XCUIElement {
@@ -383,6 +375,12 @@ extension XCUIElement {
     /// there. `scripts/source-audit.sh` refuses a call to it anywhere else in these tests.
     func exists(within timeout: TimeInterval) -> Bool {
         exists || waitForExistence(timeout: timeout)
+    }
+
+    /// Whether the element is off screen now, or goes within `timeout`. `waitForNonExistence` has the
+    /// same late first look.
+    func isGone(within timeout: TimeInterval) -> Bool {
+        !exists || waitForNonExistence(timeout: timeout)
     }
 
     func waitForHittable(timeout: TimeInterval = PikosUITestCase.timeout) -> Bool {

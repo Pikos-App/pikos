@@ -119,7 +119,7 @@ final class SelectingTests: PikosUITestCase {
         wait(until: {
             self.scheduledStart(titled: "Alpha errand") == nil && self.scheduledStart(titled: "Beta errand") == today
         })
-        XCTAssertTrue(waitForDisappearance(of: undo))
+        XCTAssertTrue(undo.isGone(within: Self.timeout))
 
         chooseWhen("No date", for: ["Beta errand", "Stretch"])
         XCTAssertTrue(undo.exists(within: 5))

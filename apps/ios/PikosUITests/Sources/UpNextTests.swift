@@ -23,7 +23,7 @@ final class UpNextTests: PikosUITestCase {
         XCTAssertTrue(
             app.buttons["Undo"].exists(within: 5), "the drop schedules the page and offers it back")
         XCTAssertEqual(playedFeedback(), playedBefore + ["success"], "and is felt once")
-        XCTAssertTrue(waitForDisappearance(of: app.staticTexts["Drop on an hour"]), "and the day settles back")
+        XCTAssertTrue(app.staticTexts["Drop on an hour"].isGone(within: Self.timeout), "and the day settles back")
     }
 
     // qa: IOS-85
@@ -50,7 +50,7 @@ final class UpNextTests: PikosUITestCase {
             app.staticTexts["“Call the bank” moved to Today"].exists(within: 5),
             "the drop makes the page all-day today, where an hour would have named its time")
         XCTAssertTrue(
-            waitForDisappearance(of: app.descendants(matching: .any)["All day today"].firstMatch), "and the day settles back")
+            app.descendants(matching: .any)["All day today"].firstMatch.isGone(within: Self.timeout), "and the day settles back")
     }
 
     // qa: IOS-141:2
@@ -86,7 +86,7 @@ final class UpNextTests: PikosUITestCase {
         showView("Inbox")
         XCTAssertTrue(app.buttons["Day peek"].exists(within: Self.timeout), "under the Inbox")
         showView("Upcoming")
-        XCTAssertTrue(waitForDisappearance(of: app.buttons["Day peek"]), "and not under Upcoming")
+        XCTAssertTrue(app.buttons["Day peek"].isGone(within: Self.timeout), "and not under Upcoming")
     }
 
     // qa: IOS-13
@@ -106,7 +106,7 @@ final class UpNextTests: PikosUITestCase {
         ]).perform()
 
         XCTAssertTrue(
-            waitForDisappearance(of: app.staticTexts["Drop on an hour"]), "the day stops waiting for a drop")
+            app.staticTexts["Drop on an hour"].isGone(within: Self.timeout), "the day stops waiting for a drop")
         XCTAssertFalse(app.buttons["Undo"].exists, "and nothing was scheduled")
         XCTAssertFalse(app.buttons["Tomorrow"].exists, "a drag, not a hold that opened the menu")
     }

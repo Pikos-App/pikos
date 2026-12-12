@@ -27,14 +27,14 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertFalse(textInput("Title").isEnabled, "and its title takes no typing")
 
         app.buttons["Restore"].firstMatch.tap()
-        XCTAssertTrue(waitForDisappearance(of: message), "restoring takes the bar away")
+        XCTAssertTrue(message.isGone(within: Self.timeout), "restoring takes the bar away")
         XCTAssertTrue(textInput("Title").isEnabled, "and the page can be written in again")
         XCTAssertNil(pageColumn("deleted_at", titled: "Trip notes"), "the page is out of the trash")
 
         alterWhileAway(trash)
         XCTAssertTrue(message.exists(within: Self.timeout))
         app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(waitForDisappearance(of: textInput("Title")), "closing leaves the page")
+        XCTAssertTrue(textInput("Title").isGone(within: Self.timeout), "closing leaves the page")
         XCTAssertFalse(app.staticTexts["Trip notes"].exists, "which the list no longer shows")
     }
 
@@ -133,7 +133,7 @@ final class OpenPageTests: PikosUITestCase {
 
         tapIntoBody()
         app.typeText(String(repeating: "Day\n", count: 40))
-        XCTAssertTrue(waitForDisappearance(of: title), "the content taking the keyboard gives the header's height back")
+        XCTAssertTrue(title.isGone(within: Self.timeout), "the content taking the keyboard gives the header's height back")
         app.buttons["Hide keyboard"].tap()
         XCTAssertTrue(title.exists(within: 5), "and letting it go brings the header back")
 
@@ -141,7 +141,7 @@ final class OpenPageTests: PikosUITestCase {
         document.swipeUp()
         document.swipeDown()
         document.tap()
-        XCTAssertTrue(waitForDisappearance(of: title), "writing again after a scroll hides it again")
+        XCTAssertTrue(title.isGone(within: Self.timeout), "writing again after a scroll hides it again")
 
         app.navigationBars.buttons["Trip notes"].tap()
         XCTAssertTrue(title.exists(within: 5), "tapping the bar's title brings it back")
@@ -149,7 +149,7 @@ final class OpenPageTests: PikosUITestCase {
             (title.value(forKey: "hasKeyboardFocus") as? Bool) ?? false, "with the title taking the typing")
 
         document.tap()
-        XCTAssertTrue(waitForDisappearance(of: title), "going back to the content hides it again")
+        XCTAssertTrue(title.isGone(within: Self.timeout), "going back to the content hides it again")
     }
 
     func testALongTitleInTheBarStaysOnScreenWhileTheContentIsEdited() {
@@ -161,7 +161,7 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(title.exists(within: Self.timeout))
 
         tapIntoBody()
-        XCTAssertTrue(waitForDisappearance(of: title))
+        XCTAssertTrue(title.isGone(within: Self.timeout))
 
         let bar = app.navigationBars.firstMatch
         let barTitle = bar.buttons[longTitle]
@@ -194,7 +194,7 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(title.exists(within: Self.timeout))
 
         app.buttons["Start timing this page"].tap()
-        XCTAssertTrue(waitForDisappearance(of: title), "starting focus gives the header's height back")
+        XCTAssertTrue(title.isGone(within: Self.timeout), "starting focus gives the header's height back")
 
         app.buttons["Stop timing"].tap()
         let notice = app.alerts["Focus"]
@@ -203,7 +203,7 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(title.exists(within: 5), "stopping brings it back")
 
         app.buttons["Start timing this page"].tap()
-        XCTAssertTrue(waitForDisappearance(of: title))
+        XCTAssertTrue(title.isGone(within: Self.timeout))
         app.navigationBars.buttons["Essay draft"].tap()
         XCTAssertTrue(title.exists(within: 5), "tapping the bar's title brings it back mid-session")
     }
@@ -220,8 +220,7 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(complete.exists(within: 5), "an open page's menu offers Complete")
         XCTAssertFalse(app.buttons["Reopen"].exists, "and not Reopen")
         tapInMenu(complete)
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: title)
-        wait(for: [gone], timeout: 5)
+        XCTAssertTrue(title.isGone(within: 5), "completing takes it off the list")
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Completed'")).firstMatch.tap()
         XCTAssertTrue(title.exists(within: 5), "it's listed under Completed")

@@ -9,7 +9,7 @@ final class SwipeColorTests: PikosUITestCase {
         row(titled: "Old receipt").swipeLeft()
         try assertIsRed(app.collectionViews.buttons["Delete"].firstMatch)
         app.collectionViews.buttons["Delete"].firstMatch.tap()
-        XCTAssertTrue(row(titled: "Old receipt").waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(row(titled: "Old receipt").isGone(within: Self.timeout))
 
         app.buttons["Switch view"].firstMatch.tap()
         app.buttons["Trash"].firstMatch.tap()

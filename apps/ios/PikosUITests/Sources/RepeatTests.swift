@@ -23,7 +23,7 @@ final class RepeatTests: PikosUITestCase {
         XCTAssertTrue(preset.exists(within: Self.timeout), "the week-of-the-month preset is offered")
         let presetLabel = preset.label
         preset.tap()
-        XCTAssertTrue(waitForDisappearance(of: preset), "a preset applies on the tap and closes the sheet")
+        XCTAssertTrue(preset.isGone(within: Self.timeout), "a preset applies on the tap and closes the sheet")
 
         openRepeat("Book club")
         let ends = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ends'")).firstMatch
@@ -74,7 +74,7 @@ final class RepeatTests: PikosUITestCase {
         XCTAssertTrue(title.exists, "the Mac's title, naming the day")
         justThisOne.tap()
 
-        XCTAssertTrue(waitForDisappearance(of: justThisOne))
+        XCTAssertTrue(justThisOne.isGone(within: Self.timeout))
     }
 
     // qa: IOS-105
@@ -90,7 +90,7 @@ final class RepeatTests: PikosUITestCase {
         XCTAssertTrue(noDate.exists(within: 5), "a repeating page offers No date")
         noDate.tap()
 
-        XCTAssertTrue(waitForDisappearance(of: date), "the page has no date")
+        XCTAssertTrue(date.isGone(within: Self.timeout), "the page has no date")
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.exists(within: 5), "and the notice offers the repeat back")
         undo.tap()
@@ -158,7 +158,7 @@ final class RepeatTests: PikosUITestCase {
             let complete = app.buttons["Complete"].firstMatch
             XCTAssertTrue(complete.exists(within: Self.timeout))
             tapInMenu(complete)
-            XCTAssertTrue(waitForDisappearance(of: complete))
+            XCTAssertTrue(complete.isGone(within: Self.timeout))
         }
 
         holdForMenu(title)

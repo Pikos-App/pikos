@@ -341,11 +341,11 @@ else
 fi
 
 hits=$(git ls-files -- 'apps/ios/PikosUITests/**/*.swift' \
-  | xargs grep -nE '\bwaitForExistence\(' 2>/dev/null \
-  | grep -vE 'PikosUITestCase\.swift:[0-9]+:[[:space:]]*exists \|\| waitForExistence\(' || true)
+  | xargs grep -nE '\bwaitFor(Non)?Existence\(|exists == false' 2>/dev/null \
+  | grep -vE 'PikosUITestCase\.swift:[0-9]+:[[:space:]]*!?exists \|\| waitFor(Non)?Existence\(' || true)
 
 if [ -n "$hits" ]; then
-  fail "A phone UI test waits a second for what may already be on screen (call exists(within:), from PikosUITestCase.swift)" "$hits"
+  fail "A phone UI test waits a second for what may already be there or gone (call exists(within:) or isGone(within:), from PikosUITestCase.swift)" "$hits"
 else
   pass "Phone UI tests look before they wait"
 fi

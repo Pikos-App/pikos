@@ -77,7 +77,7 @@ final class ListTests: PikosUITestCase {
             assertRowExists(title)
             row(titled: title).swipeLeft()
             app.buttons["Delete"].firstMatch.tap()
-            XCTAssertTrue(waitForDisappearance(of: row(titled: title)))
+            XCTAssertTrue(row(titled: title).isGone(within: Self.timeout))
         }
         app.buttons["Switch view"].firstMatch.tap()
         app.buttons["Trash"].firstMatch.tap()
@@ -92,7 +92,7 @@ final class ListTests: PikosUITestCase {
         let confirm = app.sheets.buttons["Delete forever"].firstMatch
         XCTAssertTrue(confirm.exists(within: 5), "a permanent delete asks first")
         confirm.tap()
-        XCTAssertTrue(waitForDisappearance(of: receipt), "and the page leaves the trash")
+        XCTAssertTrue(receipt.isGone(within: Self.timeout), "and the page leaves the trash")
         XCTAssertNil(pageId(titled: "Old receipt"), "gone from the workspace, not only the list")
 
         let trashBar = app.navigationBars["Trash"]
@@ -115,7 +115,7 @@ final class ListTests: PikosUITestCase {
         row(titled: "Buy milk").buttons["Mark as done"].firstMatch.tap()
 
         XCTAssertTrue(
-            waitForDisappearance(of: app.staticTexts["Buy milk"]),
+            app.staticTexts["Buy milk"].isGone(within: Self.timeout),
             "a ticked page leaves the open list")
         XCTAssertTrue(
             app.buttons["Completed (1)"].exists(within: Self.timeout),
@@ -154,9 +154,9 @@ final class ListTests: PikosUITestCase {
 
         pullDown(on: trashed)
 
-        XCTAssertTrue(waitForDisappearance(of: trashed), "the pull reads the list again")
+        XCTAssertTrue(trashed.isGone(within: Self.timeout), "the pull reads the list again")
         let spinner = app.collectionViews.activityIndicators.firstMatch
-        XCTAssertTrue(waitForDisappearance(of: spinner), "and the pull ends")
+        XCTAssertTrue(spinner.isGone(within: Self.timeout), "and the pull ends")
     }
 
     // qa: IOS-09:2
@@ -248,7 +248,7 @@ final class ListTests: PikosUITestCase {
         XCTAssertTrue(undo.exists, "the notice waits to be used")
 
         app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(waitForDisappearance(of: undo), "or closed")
+        XCTAssertTrue(undo.isGone(within: Self.timeout), "or closed")
     }
 
     // qa: IOS-67
@@ -263,7 +263,7 @@ final class ListTests: PikosUITestCase {
         delete.tap()
 
         XCTAssertTrue(app.buttons["Undo"].exists(within: 5), "the delete offers itself back")
-        XCTAssertTrue(waitForDisappearance(of: row(titled: "Return the library book")), "and it leaves the Inbox")
+        XCTAssertTrue(row(titled: "Return the library book").isGone(within: Self.timeout), "and it leaves the Inbox")
     }
 
     private func pullDown(on element: XCUIElement) {

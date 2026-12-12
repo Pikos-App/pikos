@@ -164,7 +164,7 @@ final class DateTests: PikosUITestCase {
         schedule.tap()
         app.buttons["Tomorrow"].firstMatch.tap()
 
-        XCTAssertTrue(waitForDisappearance(of: schedule), "the page now has a date")
+        XCTAssertTrue(schedule.isGone(within: Self.timeout), "the page now has a date")
         let reminders = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reminders:'")).firstMatch
         XCTAssertTrue(reminders.exists(within: Self.timeout), "and the header shows what a dated page does")
     }

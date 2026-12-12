@@ -134,7 +134,7 @@ final class LinkTests: PikosUITestCase {
         chooseQuickAction("Search")
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.exists(within: Self.timeout))
-        XCTAssertTrue(waitForDisappearance(of: line), "with no sheet left over search")
+        XCTAssertTrue(line.isGone(within: Self.timeout), "with no sheet left over search")
 
         chooseQuickAction("New Page")
         let title = textInput("Title")
@@ -163,7 +163,11 @@ final class LinkTests: PikosUITestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let icon = springboard.icons["Pikos Dev"].firstMatch
         XCTAssertTrue(icon.exists(within: Self.timeout), "the app is on the home screen")
-        if !icon.isHittable { springboard.swipeLeft() }
+        // Until the home screen has settled, an icon on its first page can't be touched either.
+        if !icon.waitForHittable(timeout: 3) {
+            springboard.swipeLeft()
+            XCTAssertTrue(icon.waitForHittable(), "the app is on the second page")
+        }
         holdForMenu(icon)
 
         XCTAssertTrue(tapInMenu(springboard.buttons[name].firstMatch), "the icon offers \(name)")

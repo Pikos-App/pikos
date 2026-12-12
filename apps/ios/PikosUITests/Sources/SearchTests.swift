@@ -26,7 +26,7 @@ final class SearchTests: PikosUITestCase {
         XCTAssertTrue(result.exists(within: Self.timeout), "and Back returns to the results")
 
         app.navigationBars.buttons["Back"].firstMatch.tap()
-        XCTAssertTrue(waitForDisappearance(of: field), "Back closes search")
+        XCTAssertTrue(field.isGone(within: Self.timeout), "Back closes search")
         XCTAssertTrue(app.buttons["Switch view"].firstMatch.isHittable, "onto the list it was opened from")
     }
 
@@ -35,7 +35,7 @@ final class SearchTests: PikosUITestCase {
         launch(with: ["Quarterly review today", "Quarterly budget today"])
         assertRowExists("Quarterly review")
         row(titled: "Quarterly review").buttons["Mark as done"].firstMatch.tap()
-        XCTAssertTrue(waitForDisappearance(of: app.staticTexts["Quarterly review"]))
+        XCTAssertTrue(app.staticTexts["Quarterly review"].isGone(within: Self.timeout))
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
@@ -51,7 +51,7 @@ final class SearchTests: PikosUITestCase {
         field.typeText(" budget")
         XCTAssertTrue(app.buttons["Quarterly budget"].exists(within: Self.timeout))
         XCTAssertTrue(
-            waitForDisappearance(of: app.buttons["Hide completed (1)"]),
+            app.buttons["Hide completed (1)"].isGone(within: Self.timeout),
             "no toggle once nothing finished matches")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS 'completed ('")).firstMatch.exists)
     }
@@ -106,7 +106,7 @@ final class SearchTests: PikosUITestCase {
 
         edge.press(
             forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
-        XCTAssertTrue(waitForDisappearance(of: field), "a full one leaves it")
+        XCTAssertTrue(field.isGone(within: Self.timeout), "a full one leaves it")
         XCTAssertTrue(app.buttons["Switch view"].firstMatch.isHittable, "for the list it was opened from")
     }
 

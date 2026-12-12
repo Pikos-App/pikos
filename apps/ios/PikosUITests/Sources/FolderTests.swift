@@ -72,7 +72,7 @@ final class FolderTests: PikosUITestCase {
         XCTAssertTrue(
             app.staticTexts["Deleted “Reading” and its 2 pages"].exists(within: 5),
             "the finished page is counted too")
-        XCTAssertTrue(waitForDisappearance(of: more))
+        XCTAssertTrue(more.isGone(within: Self.timeout))
         XCTAssertTrue(isTrashed("Read the essay") && isTrashed("Return the novel"))
 
         let undo = app.buttons["Undo"].firstMatch
@@ -144,7 +144,7 @@ final class FolderTests: PikosUITestCase {
         let folderPoint = CGPoint(x: folderFrame.midX, y: folderFrame.midY)
         // On the strip of list left showing: the middle of the dimmed screen is under the menu.
         app.buttons["Close menu"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        XCTAssertTrue(waitForDisappearance(of: folder), "the menu closes before the drag")
+        XCTAssertTrue(folder.isGone(within: Self.timeout), "the menu closes before the drag")
 
         TouchPath(stops: [
             .init(point: CGPoint(x: page.frame.midX, y: page.frame.midY), hold: 1.2),
@@ -154,7 +154,7 @@ final class FolderTests: PikosUITestCase {
 
         XCTAssertTrue(
             app.staticTexts["Moved to Errands"].exists(within: 5), "the drop files the page and says where")
-        XCTAssertTrue(waitForDisappearance(of: page), "and it leaves the Inbox")
+        XCTAssertTrue(page.isGone(within: Self.timeout), "and it leaves the Inbox")
     }
 
     // qa: IOS-83
@@ -175,7 +175,7 @@ final class FolderTests: PikosUITestCase {
         let todayFrame = try XCTUnwrap(today?.frame, "the menu lists Today")
         let todayPoint = CGPoint(x: todayFrame.midX, y: todayFrame.midY)
         app.buttons["Close menu"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        XCTAssertTrue(waitForDisappearance(of: trash), "the menu closes before the drag")
+        XCTAssertTrue(trash.isGone(within: Self.timeout), "the menu closes before the drag")
 
         TouchPath(stops: [
             .init(point: CGPoint(x: page.frame.midX, y: page.frame.midY), hold: 1.2),
@@ -201,7 +201,7 @@ final class FolderTests: PikosUITestCase {
         XCTAssertTrue(trash.exists(within: Self.timeout), "the menu holds the trash")
         XCTAssertLessThan(trash.frame.maxX, app.frame.maxX - 40, "and leaves a strip of the list beside it")
         app.buttons["Close menu"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        XCTAssertTrue(waitForDisappearance(of: trash), "a tap on the strip closes it")
+        XCTAssertTrue(trash.isGone(within: Self.timeout), "a tap on the strip closes it")
 
         menu.tap()
         app.buttons["Settings"].firstMatch.tap()
@@ -220,7 +220,7 @@ final class FolderTests: PikosUITestCase {
 
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.6)))
-        XCTAssertTrue(waitForDisappearance(of: trash), "and a swipe back closes it")
+        XCTAssertTrue(trash.isGone(within: Self.timeout), "and a swipe back closes it")
     }
 
     // qa: IOS-09:2

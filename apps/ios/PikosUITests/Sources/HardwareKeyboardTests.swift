@@ -11,7 +11,7 @@ final class HardwareKeyboardTests: PikosUITestCase {
 
         line.typeText("Trip notes")
         pressCommandReturn()
-        XCTAssertTrue(line.waitForNonExistence(timeout: Self.timeout), "⌘Return adds and closes")
+        XCTAssertTrue(line.isGone(within: Self.timeout), "⌘Return adds and closes")
         showView("Inbox")
         assertRowExists("Trip notes")
 
@@ -19,7 +19,7 @@ final class HardwareKeyboardTests: PikosUITestCase {
         XCTAssertTrue(line.exists(within: Self.timeout))
         line.typeText("Never mind")
         pressEscape()
-        XCTAssertTrue(line.waitForNonExistence(timeout: Self.timeout), "Escape cancels")
+        XCTAssertTrue(line.isGone(within: Self.timeout), "Escape cancels")
         XCTAssertFalse(app.staticTexts["Never mind"].exists, "and adds nothing")
     }
 
@@ -37,7 +37,7 @@ final class HardwareKeyboardTests: PikosUITestCase {
         body.typeText("Pack the tent")
         pressCommandReturn()
 
-        XCTAssertTrue(line.waitForNonExistence(timeout: Self.timeout), "⌘Return adds from the body")
+        XCTAssertTrue(line.isGone(within: Self.timeout), "⌘Return adds from the body")
         showView("Inbox")
         app.collectionViews.staticTexts["Trip notes"].firstMatch.tap()
         XCTAssertTrue(
@@ -53,7 +53,7 @@ final class HardwareKeyboardTests: PikosUITestCase {
         XCTAssertTrue(field.exists(within: Self.timeout), "⌘K opens search")
 
         app.typeKey("[", modifierFlags: .command)
-        XCTAssertTrue(field.waitForNonExistence(timeout: Self.timeout), "⌘[ leaves it")
+        XCTAssertTrue(field.isGone(within: Self.timeout), "⌘[ leaves it")
     }
 
     // qa: IOS-110:2
@@ -73,7 +73,7 @@ final class HardwareKeyboardTests: PikosUITestCase {
             XCTAssertTrue(app.buttons["Bold"].firstMatch.exists(within: Self.timeout), "writing in the page")
 
             app.typeKey(key, modifierFlags: .command)
-            XCTAssertTrue(body.waitForNonExistence(timeout: Self.timeout), "⌘\(key) leaves the page")
+            XCTAssertTrue(body.isGone(within: Self.timeout), "⌘\(key) leaves the page")
         }
     }
 
@@ -86,7 +86,7 @@ final class HardwareKeyboardTests: PikosUITestCase {
 
         app.typeKey("k", modifierFlags: .command)
         pressEscape()
-        XCTAssertTrue(settings.waitForNonExistence(timeout: Self.timeout), "Escape closes it")
+        XCTAssertTrue(settings.isGone(within: Self.timeout), "Escape closes it")
         XCTAssertFalse(app.searchFields.firstMatch.exists, "with no search opened under it")
     }
 
@@ -100,7 +100,7 @@ final class HardwareKeyboardTests: PikosUITestCase {
             if settings.exists(within: 3) { break }
         }
         settings.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(settings.waitForNonExistence(timeout: Self.timeout), "the keyboard is attached")
+        XCTAssertTrue(settings.isGone(within: Self.timeout), "the keyboard is attached")
     }
 
     /// ⌘. is Escape to iPadOS and reaches the app as that key, where XCTest's own `.escape` never
