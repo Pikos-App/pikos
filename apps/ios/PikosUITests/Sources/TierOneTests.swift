@@ -15,6 +15,19 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(app.buttons["Calendar"].firstMatch.exists, "and the way to the calendar")
     }
 
+    // qa: IOS-170
+    func testListAndCalendarAreOneGroupWithSearchAndCaptureOutsideIt() {
+        let tabs = app.otherElements["Pane tabs"].firstMatch
+        XCTAssertTrue(tabs.waitForExistence(timeout: Self.timeout), "the pair is a group of its own")
+        XCTAssertEqual(Set(tabs.buttons.allElementsBoundByIndex.map(\.label)), ["List", "Calendar"])
+        let list = tabs.buttons["List"].firstMatch
+        let calendar = tabs.buttons["Calendar"].firstMatch
+        XCTAssertTrue(list.isSelected)
+
+        calendar.tap()
+        wait(until: { calendar.isSelected && !list.isSelected })
+    }
+
     // qa: IOS-100
     func testANewWorkspacesWelcomePageIsDatedAsTheMacsIs() {
         let formatter = DateFormatter()
@@ -603,13 +616,14 @@ final class TierOneTests: PikosUITestCase {
 
         let show = app.buttons["Show the bar"]
         XCTAssertTrue(show.waitForExistence(timeout: 5), "scrolling down folds the pane switch into one button")
-        XCTAssertFalse(app.buttons["List"].isHittable, "and the switch is out of the way")
+        let list = app.buttons["List"].firstMatch
+        XCTAssertFalse(list.isHittable, "and the switch is out of the way")
         XCTAssertTrue(app.buttons["Search"].isHittable, "search stays one tap away")
         XCTAssertTrue(app.buttons["New page"].isHittable, "and so does capture")
 
         show.tap()
-        XCTAssertTrue(app.buttons["List"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["List"].isHittable, "one tap brings the bar back")
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        XCTAssertTrue(list.isHittable, "one tap brings the bar back")
     }
 
     // qa: IOS-46

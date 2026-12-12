@@ -29,8 +29,7 @@ struct ShellBar: View {
             if isMinimized, let pane {
                 expandButton(pane.wrappedValue)
             } else if let pane {
-                segment(.list, title: "List", systemImage: "list.bullet", pane: pane)
-                segment(.week, title: "Calendar", systemImage: "calendar", pane: pane)
+                paneSwitch(pane)
             }
             searchButton
                 .padding(.leading, 2)
@@ -44,6 +43,16 @@ struct ShellBar: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .floatingSurface(in: Capsule())
         .sensoryFeedback(.selection, trigger: pane?.wrappedValue)
+    }
+
+    private func paneSwitch(_ pane: Binding<Route.Pane>) -> some View {
+        HStack(spacing: 4) {
+            segment(.list, title: "List", systemImage: "list.bullet", pane: pane)
+            segment(.week, title: "Calendar", systemImage: "calendar", pane: pane)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)
+        .accessibilityIdentifier("Pane tabs")
     }
 
     private func segment(
