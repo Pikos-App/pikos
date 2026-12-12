@@ -863,6 +863,28 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(app.buttons["Renew the visa"].waitForExistence(timeout: Self.timeout))
     }
 
+    // qa: IOS-140
+    func testASwipeInFromTheLeftEdgeLeavesSearch() {
+        quickAdd("Quarterly review today")
+        assertRowExists("Quarterly review")
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.typeText("quarterly")
+        XCTAssertTrue(app.buttons["Quarterly review"].waitForExistence(timeout: Self.timeout))
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.4))
+
+        edge.press(
+            forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.4)),
+            withVelocity: .slow, thenHoldForDuration: 0.5)
+        XCTAssertTrue(app.buttons["Quarterly review"].isHittable, "a swipe let go early stays in search")
+
+        edge.press(
+            forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
+        XCTAssertTrue(waitForDisappearance(of: field), "a full one leaves it")
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.isHittable, "for the list it was opened from")
+    }
+
     // qa: IOS-84
     func testASearchResultHeldMovesToTodayFromItsMenu() {
         showView("Inbox")

@@ -48,17 +48,6 @@ struct SearchScreen: View {
         .navigationTitle("Search")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.surfacePrimary, for: .navigationBar)
-        .navigationBarBackButtonHidden()
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    route.closeSearch()
-                } label: {
-                    Image(systemName: "chevron.backward")
-                }
-                .accessibilityLabel("Back")
-            }
-        }
         .searchable(
             text: $query, tokens: $tokens, isPresented: $isSearchActive, placement: Self.fieldPlacement,
             prompt: "Search pages"
