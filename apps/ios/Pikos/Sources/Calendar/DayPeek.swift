@@ -262,8 +262,7 @@ struct DayPeek: View {
                 .frame(width: max(slot.width, 1), height: placed.height)
                 .onTapGesture { route.open(page: entry.pageId) }
                 .contextMenu { OccurrenceMenu(entry: entry, pageActions: $actions, occurrences: occurrences) }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isButton)
+                .modifier(SpokenCalendarBlock(entry: entry, actions: $actions, occurrences: occurrences))
                 .position(
                     x: Self.gutter + slot.x + max(slot.width, 1) / 2,
                     y: placed.top - origin + placed.height / 2)

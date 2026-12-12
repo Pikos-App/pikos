@@ -199,7 +199,8 @@ struct CalendarGrid: View {
     }
 
     private func allDayBar(_ bar: AllDayBar, columnWidth: CGFloat) -> some View {
-        let entry = entries.first { $0.pageId == bar.pageId }
+        let covered = days[Int(bar.startCol)..<min(Int(bar.startCol + bar.span), days.count)]
+        let entry = allDayEntry(bar, from: covered.first ?? "")
         let tint = entry.map(color(for:)) ?? CalendarPalette.unfiled
         let done = entry?.status == "done"
         let shape = UnevenRoundedRectangle(
@@ -233,11 +234,24 @@ struct CalendarGrid: View {
         .offset(
             x: columnWidth * CGFloat(bar.startCol) + 1.5,
             y: CGFloat(bar.row) * metrics.allDayRowHeight)
+        .contentShape(.accessibility, Rectangle())
         .onTapGesture { if let entry { onOpen(entry.pageId) } }
-        .accessibilityAddTraits(.isButton)
         .contextMenu { if let entry { OccurrenceMenu(entry: entry, pageActions: $actions, occurrences: occurrences) } }
         .modifier(LiftableBlock(page: entry.flatMap { canLift($0) ? PageFacts($0) : nil }))
-        .accessibilityActions { if let entry { occurrenceActions(entry) } }
+        .modifier(SpokenAllDayBar(entry: entry, day: spokenDays(covered), actions: $actions, occurrences: occurrences))
+    }
+
+    /// The occurrence a bar stands for. A Mon/Wed/Fri series is three bars sharing one page id, each
+    /// with a date and a done state of its own.
+    private func allDayEntry(_ bar: AllDayBar, from day: String) -> CalendarEntry? {
+        let ofPage = entries.filter { $0.pageId == bar.pageId }
+        let onDay = ofPage.first { entry in
+            let start = entry.scheduledStart.prefix(10)
+            let end = entry.scheduledEnd?.prefix(10) ?? start
+            return start <= day && day <= max(start, end)
+        }
+
+        return onDay ?? ofPage.first
     }
 
     private func allDayDropGhost(columnWidth: CGFloat, height: CGFloat) -> some View {
@@ -371,6 +385,7 @@ struct CalendarGrid: View {
             Rectangle().fill(.borderSecondary).frame(height: hairline)
         }
         .accessibilityLabel(band == .top ? "Early hours, \(range)" : "Late hours, \(range)")
+        .accessibilityValue(Self.hiddenLabel(hiddenCount(band)))
         .accessibilityHint("Opens them")
     }
 
@@ -379,6 +394,24 @@ struct CalendarGrid: View {
             CalendarGeometry.foldedBand(start: $0.scheduledStart, end: $0.scheduledEnd, on: day, metrics: metrics)
                 == band
         }.count
+    }
+
+    /// Pages, not marks: one that runs overnight can be folded away on two days.
+    private func hiddenCount(_ band: CalendarGeometry.Band) -> Int {
+        timedEntries.filter { entry in
+            days.contains { day in
+                CalendarGeometry.foldedBand(
+                    start: entry.scheduledStart, end: entry.scheduledEnd, on: day, metrics: metrics) == band
+            }
+        }.count
+    }
+
+    private static func hiddenLabel(_ count: Int) -> String {
+        switch count {
+        case 0: return String(localized: "nothing hidden")
+        case 1: return String(localized: "1 page hidden")
+        default: return String(localized: "\(count) pages hidden")
+        }
     }
 
     private func setFolded(_ band: CalendarGeometry.Band, _ folded: Bool) {
@@ -500,11 +533,11 @@ struct CalendarGrid: View {
                     .onTapGesture { onOpen(entry.pageId) }
                     .contextMenu { OccurrenceMenu(entry: entry, pageActions: $actions, occurrences: occurrences) }
                     .modifier(LiftableBlock(page: canLift(entry) ? PageFacts(entry) : nil))
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(accessibleLabel(entry, block: block))
-                    .accessibilityInputLabels([entry.title.isEmpty ? String(localized: "Untitled") : entry.title])
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityActions { occurrenceActions(entry) }
+                    .modifier(
+                        SpokenCalendarBlock(
+                            entry: entry, day: spokenDays([day]),
+                            continuesBefore: block.isContinuationBefore, continuesAfter: block.isContinuationAfter,
+                            actions: $actions, occurrences: occurrences))
                     .offset(x: slot.x + 1.5, y: placed.top)
                 }
             }
@@ -527,6 +560,7 @@ struct CalendarGrid: View {
             delegate: GridDropDelegate(
                 drag: drag, day: day, metrics: metrics, hover: $hover,
                 onDrop: { page, minute in onDrop(page, day, minute) }))
+        .modifier(SpokenColumn(day: days.count > 1 ? Self.accessibleDayLabel(day) : nil))
         .padding(.leading, columnWidth * CGFloat(index))
     }
 
@@ -622,29 +656,6 @@ struct CalendarGrid: View {
 
     // MARK: - What can be done to one block
 
-    @ViewBuilder
-    private func occurrenceActions(_ entry: CalendarEntry) -> some View {
-        Button("Open") { onOpen(entry.pageId) }
-        if entry.isRecurring {
-            if entry.status != "done" {
-                if entry.canCompleteOccurrence {
-                    Button("Complete this one") { complete(entry) }
-                }
-                if entry.canMoveOccurrence {
-                    Button("Move") { occurrences.moving = OccurrenceActions.Moving(entry: entry) }
-                }
-                Button(entry.deleteDateLabel) {
-                    Task { await occurrences.act(.skip, on: entry, in: store) }
-                }
-            }
-            if !entry.scheduleLocked {
-                Button("Delete") { actions.delete(PageFacts(entry), in: store) }
-            }
-        } else {
-            Button(entry.status == "done" ? "Reopen" : "Complete") { onToggleDone(entry) }
-        }
-    }
-
     /// Finish the occurrence this block is, rather than the one the series owes next.
     private func complete(_ entry: CalendarEntry) {
         Task { await occurrences.act(.complete, on: entry, in: store) }
@@ -654,16 +665,12 @@ struct CalendarGrid: View {
         CalendarPalette.tint(folderId: entry.folderId, colors: folderColors)
     }
 
-    private func accessibleLabel(_ entry: CalendarEntry, block: TimedBlock) -> String {
-        var parts = [entry.title.isEmpty ? String(localized: "Untitled") : entry.title]
-        if let time = CalendarPalette.timeLabel(start: entry.scheduledStart, end: entry.scheduledEnd) {
-            parts.append(time)
-        }
-        if block.isContinuationBefore { parts.append(String(localized: "continued from the previous day")) }
-        if block.isContinuationAfter { parts.append(String(localized: "continues into the next day")) }
-        if entry.isVirtual { parts.append(String(localized: "repeating")) }
-        if entry.status == "done" { parts.append(String(localized: "done")) }
-        return parts.joined(separator: ", ")
+    /// The weekdays a block or bar covers, said only where the screen has more than one day.
+    private func spokenDays(_ covered: ArraySlice<String>) -> String? {
+        guard days.count > 1, let first = covered.first, let last = covered.last else { return nil }
+
+        let start = Self.weekdayName(first)
+        return first == last ? start : String(localized: "\(start) to \(Self.weekdayName(last))")
     }
 
     // MARK: - Constants and labels
@@ -704,6 +711,10 @@ struct CalendarGrid: View {
         return date.formatted(.dateTime.weekday(.abbreviated))
     }
 
+    private static func weekdayName(_ day: String) -> String {
+        date(from: day)?.formatted(.dateTime.weekday(.wide)) ?? day
+    }
+
     private static func accessibleDayLabel(_ day: String) -> String {
         guard let date = date(from: day) else { return day }
         return date.formatted(.dateTime.weekday(.wide).month(.wide).day())
@@ -726,6 +737,38 @@ struct CalendarGrid: View {
         guard parts.count == 3 else { return nil }
         return calendar.date(
             from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+}
+
+/// A day's column as a group named by its day, so VoiceOver and Switch Control finish one day before
+/// the next. Nil on a grid of one day, which needs no name.
+private struct SpokenColumn: ViewModifier {
+    let day: String?
+
+    func body(content: Content) -> some View {
+        if let day {
+            content
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(day)
+        } else {
+            content
+        }
+    }
+}
+
+/// A bar whose page has gone from the entries says nothing.
+private struct SpokenAllDayBar: ViewModifier {
+    let entry: CalendarEntry?
+    let day: String?
+    @Binding var actions: PageActionState
+    let occurrences: OccurrenceActions
+
+    func body(content: Content) -> some View {
+        if let entry {
+            content.modifier(SpokenCalendarBlock(entry: entry, day: day, actions: $actions, occurrences: occurrences))
+        } else {
+            content.accessibilityHidden(true)
+        }
     }
 }
 
