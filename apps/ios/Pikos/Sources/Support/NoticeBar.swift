@@ -62,13 +62,18 @@ private extension EnvironmentValues {
 extension View {
     /// Show the store's current notice over this view while `screen` is the one in front.
     func noticeOverlay(on screen: Route.Destination) -> some View {
-        modifier(BottomChrome(screen: screen) { EmptyView() })
+        modifier(BottomChrome(host: .screen(screen)) { EmptyView() })
+    }
+
+    /// Show the store's current notice over the folder manager, whose sheet covers every screen's.
+    func folderManagerNotice() -> some View {
+        modifier(BottomChrome(host: .folderManager) { EmptyView() })
     }
 
     /// The shell's floating bar and its notice, laid out together so the notice sits above the bar
     /// instead of covering it.
     func bottomChrome<Floating: View>(@ViewBuilder floating: @escaping () -> Floating) -> some View {
-        modifier(BottomChrome(screen: nil, floating: floating))
+        modifier(BottomChrome(host: .shell, floating: floating))
     }
 
     /// Announce each notice and clear it when its time is up.
@@ -77,21 +82,34 @@ extension View {
     }
 }
 
+/// Where a notice can be drawn.
+private enum NoticeHost {
+    case shell
+    case screen(Route.Destination)
+    case folderManager
+
+    /// A covered host stays alive, and on an iPad in view, so without this the notice is drawn twice.
+    @MainActor
+    func isInFront(_ route: Route) -> Bool {
+        switch self {
+        case .folderManager: true
+        case .shell: !route.isFolderManagerPresented && route.path.isEmpty
+        case .screen(let screen): !route.isFolderManagerPresented && route.path.last == screen
+        }
+    }
+}
+
 private struct BottomChrome<Floating: View>: ViewModifier {
     @Environment(WorkspaceStore.self) private var store
     @Environment(Route.self) private var route
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Nil for the shell, which is in front when nothing is pushed.
-    let screen: Route.Destination?
+    let host: NoticeHost
     @ViewBuilder let floating: () -> Floating
 
     func body(content: Content) -> some View {
-        // A covered screen stays alive, and on an iPad in view, so without this the notice is drawn twice.
-        let isInFront = route.path.last == screen
-
         content.overlay(alignment: .bottom) {
             VStack(spacing: 10) {
-                if isInFront, let notice = store.notice {
+                if host.isInFront(route), let notice = store.notice {
                     NoticeBar(notice: notice) {
                         store.dismiss(notice, reduceMotion: reduceMotion)
                     }

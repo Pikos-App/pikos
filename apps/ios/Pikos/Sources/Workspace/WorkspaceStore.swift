@@ -1239,18 +1239,59 @@ public final class WorkspaceStore {
         }
     }
 
-    /// Move a folder to the trash, taking its pages with it. If it was the one shown, the scope
-    /// falls back to Today rather than an empty list under a name that no longer exists.
-    public func trashFolder(id: String) async {
+    /// Move a folder to the trash, taking its pages with it, and offer both back. If it was the one
+    /// shown, the scope falls back to Today rather than an empty list under a name that no longer
+    /// exists.
+    public func trashFolder(_ folder: Folder) async {
         guard let workspace else { return }
+        let pageCount = await pageCount(inFolder: folder.id)
+
         do {
-            try await workspace.trashFolder(id: id)
-            if case .folder(let shown, _) = scope, shown == id {
+            try await workspace.trashFolder(id: folder.id)
+            if case .folder(let shown, _) = scope, shown == folder.id {
                 scope = .today
             }
             await refresh()
         } catch {
-            fail("delete the folder", error, id: id)
+            fail("delete the folder", error, id: folder.id)
+            return
+        }
+
+        let message: String
+        switch pageCount {
+        case nil: message = String(localized: "Deleted “\(folder.name)” and any pages in it")
+        case 0: message = String(localized: "Deleted “\(folder.name)”")
+        case 1: message = String(localized: "Deleted “\(folder.name)” and its 1 page")
+        case let count?: message = String(localized: "Deleted “\(folder.name)” and its \(count) pages")
+        }
+        notice = Notice(
+            message,
+            action: Notice.Action(title: String(localized: "Undo")) { [weak self] in
+                await self?.restoreFolder(id: folder.id)
+            })
+    }
+
+    /// Open and finished pages in a folder, counted without reading them. Nil when they couldn't be
+    /// counted, which only costs the delete's notice its number.
+    private func pageCount(inFolder id: String) async -> Int? {
+        guard let workspace else { return nil }
+        do {
+            let open = try await workspace.viewCounts().folders[id] ?? 0
+            let finished = try await workspace.listCompleted(scope: .folder(id: id), limit: 0, offset: 0).total
+            return Int(open) + Int(finished)
+        } catch {
+            logQuietly("count the folder's pages", error, id: id)
+            return nil
+        }
+    }
+
+    private func restoreFolder(id: String) async {
+        guard let workspace else { return }
+        do {
+            try await workspace.restoreFolder(id: id)
+            await refresh()
+        } catch {
+            fail("restore the folder", error, id: id)
         }
     }
 

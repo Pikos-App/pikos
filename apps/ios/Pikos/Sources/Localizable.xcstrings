@@ -254,6 +254,25 @@
     "Deleted %lld pages" : {
 
     },
+    "Deleted “%@”" : {
+
+    },
+    "Deleted “%@” and any pages in it" : {
+
+    },
+    "Deleted “%@” and its %lld pages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Deleted “%1$@” and its %2$lld pages"
+          }
+        }
+      }
+    },
+    "Deleted “%@” and its 1 page" : {
+
+    },
     "Deleted %lld days of “%@”" : {
       "localizations" : {
         "en" : {

@@ -83,6 +83,7 @@ struct FolderManagerSheet: View {
                 }
             }
         }
+        .folderManagerNotice()
         .task { await sync.load() }
     }
 
@@ -129,7 +130,7 @@ struct FolderManagerSheet: View {
             // refuses the delete.
             if !folder.isExternalCalendar {
                 Button(role: .destructive) {
-                    Task { await store.trashFolder(id: folder.id) }
+                    Task { await store.trashFolder(folder) }
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
@@ -193,7 +194,7 @@ struct FolderManagerSheet: View {
             Divider()
 
             Button(role: .destructive) {
-                Task { await store.trashFolder(id: folder.id) }
+                Task { await store.trashFolder(folder) }
             } label: {
                 Label("Delete", systemImage: "trash")
             }

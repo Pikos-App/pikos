@@ -358,6 +358,42 @@ final class TierOneTests: PikosUITestCase {
         XCTAssertTrue(noColor.waitForExistence(timeout: 5), "a colored folder offers No color, spelled so")
     }
 
+    // qa: IOS-133
+    func testDeletingAFolderSaysWhatWentAndUndoBringsTheFolderAndItsPagesBack() {
+        addFolder("Reading")
+        for title in ["Read the essay", "Return the novel"] {
+            quickAdd(title)
+            assertRowExists(title)
+        }
+        select(["Return the novel"])
+        app.buttons["Complete"].firstMatch.tap()
+        wait(until: { self.pageColumn("status", titled: "Return the novel") == "done" })
+        let isTrashed = { (title: String) in self.pageColumn("deleted_at", titled: title) != nil }
+
+        app.buttons["Switch view"].firstMatch.tap()
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.timeout))
+        edit.tap()
+        let more = app.buttons["More for Reading"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: Self.timeout))
+        more.tap()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+
+        XCTAssertTrue(
+            app.staticTexts["Deleted “Reading” and its 2 pages"].waitForExistence(timeout: 5),
+            "the finished page is counted too")
+        XCTAssertTrue(waitForDisappearance(of: more))
+        XCTAssertTrue(isTrashed("Read the essay") && isTrashed("Return the novel"))
+
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.isHittable, "over the folder manager, not under it")
+        undo.tap()
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "the folder is back")
+        XCTAssertFalse(isTrashed("Read the essay") || isTrashed("Return the novel"), "and so are its pages")
+    }
+
     // qa: IOS-21
     func testScrollingTheCalendarDownShrinksTheBarAndTappingBringsItBack() {
         app.buttons["Calendar"].firstMatch.tap()
