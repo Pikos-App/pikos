@@ -295,6 +295,19 @@ struct PageListScreen: View {
                 .accessibilityAddTraits(isSelecting && isSelected ? .isSelected : [])
         }
         .contentShape(Rectangle())
+        .modifier(
+            SpokenPageRow(
+                page: facts, detail: page.subtitle, showsFolder: store.scope.isDateGrouped,
+                isSelected: isSelecting ? isSelected : nil, actions: $actions
+            ) {
+                if isSelecting {
+                    toggleSelection(page.id)
+                } else if layout == .split {
+                    route.path = [.page(page.id)]
+                } else {
+                    route.open(page: page.id)
+                }
+            })
         .modifier(OpensPage(id: page.id, isEnabled: !isSelecting))
         .modifier(SelectsOnTap(isEnabled: isSelecting) { toggleSelection(page.id) })
         .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 16))

@@ -85,6 +85,12 @@ struct PageFacts: Identifiable, Hashable {
     /// A repeating page is sent to a day one date at a time; a calendar's page belongs to the
     /// calendar.
     var canSendToDay: Bool { !scheduleLocked }
+
+    func offers(_ action: PageActionRules.Action) -> Bool {
+        PageActionRules.offers(
+            action, isRecurring: isRecurring, scheduleLocked: scheduleLocked,
+            hasDate: !(scheduledStart ?? "").isEmpty)
+    }
 }
 
 /// What a page menu has asked the screen to show.
@@ -182,12 +188,6 @@ struct PageActionsMenu: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(ExportStore.self) private var exports
 
-    private func offers(_ action: PageActionRules.Action) -> Bool {
-        PageActionRules.offers(
-            action, isRecurring: page.isRecurring, scheduleLocked: page.scheduleLocked,
-            hasDate: !(page.scheduledStart ?? "").isEmpty)
-    }
-
     var body: some View {
         ControlGroup {
             Button {
@@ -228,7 +228,7 @@ struct PageActionsMenu: View {
             }
         }
 
-        if offers(.moveToFolder) {
+        if page.offers(.moveToFolder) {
             Picker(
                 selection: Binding(get: { page.folderId }, set: { move(to: $0) })
             ) {
@@ -275,7 +275,7 @@ struct PageActionsMenu: View {
 
         Divider()
 
-        if showsRename && offers(.rename) {
+        if showsRename && page.offers(.rename) {
             Button {
                 state.renameText = page.title
                 state.renaming = page
@@ -285,7 +285,7 @@ struct PageActionsMenu: View {
         }
 
         Button {
-            Task { await share() }
+            Task { await exports.share(page, from: $state, reportingTo: store) }
         } label: {
             Label("Share…", systemImage: "square.and.arrow.up")
         }
@@ -297,18 +297,21 @@ struct PageActionsMenu: View {
         }
     }
 
-    private func share() async {
-        do {
-            guard let url = try await exports.pageFile(id: page.id) else { return }
+    private func move(to folderId: String?) {
+        Task { await store.file(page, toFolder: folderId) }
+    }
+}
 
-            state.sharing = PageActionState.SharedPage(url: url)
+extension ExportStore {
+    /// Write a page out and hand it to the screen's share sheet.
+    func share(_ page: PageFacts, from state: Binding<PageActionState>, reportingTo store: WorkspaceStore) async {
+        do {
+            guard let url = try await pageFile(id: page.id) else { return }
+
+            state.wrappedValue.sharing = PageActionState.SharedPage(url: url)
         } catch {
             store.failure = FailureNotice(doing: "share the page", error: error)
         }
-    }
-
-    private func move(to folderId: String?) {
-        Task { await store.file(page, toFolder: folderId) }
     }
 }
 
@@ -321,10 +324,7 @@ struct PageWhenItems: View {
     @Environment(WorkspaceStore.self) private var store
 
     var body: some View {
-        let offersClear = PageActionRules.offers(
-            .clearDate, isRecurring: page.isRecurring, scheduleLocked: page.scheduleLocked,
-            hasDate: !(page.scheduledStart ?? "").isEmpty)
-        let clear: (() -> Void)? = offersClear ? { Task { await store.clearDate(page) } } : nil
+        let clear: (() -> Void)? = page.offers(.clearDate) ? { Task { await store.clearDate(page) } } : nil
         let pickTime: (() -> Void)? = page.scheduledStart != nil ? { state.sheet = .time(page) } : nil
 
         if page.canSendToDay {

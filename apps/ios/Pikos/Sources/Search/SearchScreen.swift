@@ -362,6 +362,8 @@ private struct ResultRow: View {
         }
         .padding(.leading, 8)
         .contentShape(Rectangle())
+        .modifier(
+            SpokenPageRow(page: page, detail: detail?.text, actions: $actions) { route.open(page: page.id) })
         .contextMenu { PageActionsMenu(page: page, state: $actions) }
     }
 

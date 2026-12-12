@@ -3,7 +3,7 @@ import SwiftUI
 /// The mark beside an urgent or high page's title while Differentiate Without Colour is on. Only
 /// those two draw a coloured checkbox, so only they need one.
 ///
-/// Hidden from VoiceOver, which hears the priority from the checkbox.
+/// Hidden from VoiceOver, which hears the priority in words.
 public struct PriorityWithoutColor: View {
     @DifferentiatesWithoutColor private var isShown
 
