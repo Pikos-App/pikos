@@ -1752,10 +1752,13 @@ public final class WorkspaceStore {
         }
         await refresh()
         guard moved > 0 || kept > 0 else { return }
-        let verb =
-            day == nil
-            ? String(localized: "Cleared the date on \(moved)")
-            : String(localized: "Scheduled \(moved)")
+        let verb: String
+        switch (day, moved) {
+        case (nil, 1): verb = String(localized: "Cleared the date")
+        case (nil, _): verb = String(localized: "Cleared \(moved) dates")
+        case (_, 1): verb = String(localized: "Scheduled 1 page")
+        default: verb = String(localized: "Scheduled \(moved) pages")
+        }
         let tail =
             kept > 0
             ? " " + String(localized: "(\(kept) repeating or from a calendar, left alone)") : ""
@@ -1802,7 +1805,11 @@ public final class WorkspaceStore {
             ?? String(localized: "Inbox")
         let tail =
             kept > 0 ? " " + String(localized: "(\(kept) from a calendar, left alone)") : ""
-        notice = Notice(String(localized: "Moved \(moved) to \(destination)") + tail)
+        let verb =
+            moved == 1
+            ? String(localized: "Moved 1 page to \(destination)")
+            : String(localized: "Moved \(moved) pages to \(destination)")
+        notice = Notice(verb + tail)
     }
 
     /// Trash every selected page, with one way back for all of them.
@@ -2092,7 +2099,7 @@ public final class WorkspaceStore {
         do {
             try await workspace.removePageRepeat(pageId: pageId)
             await refresh()
-            let name = title.isEmpty ? String(localized: "page") : "“\(title)”"
+            let name = title.isEmpty ? String(localized: "Page") : "“\(title)”"
             var undo: Notice.Action?
             if case .editable(let rule, _) = previous {
                 undo = Notice.Action(title: "Undo") { [weak self] in

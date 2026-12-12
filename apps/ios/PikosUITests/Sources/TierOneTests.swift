@@ -113,6 +113,36 @@ final class TierOneTests: PikosUITestCase {
         wait(for: [settled], timeout: 5)
     }
 
+    // qa: IOS-124
+    func testSelectModesNoticesSayHowManyPagesTheyChanged() {
+        showView("Inbox")
+        for title in ["Alpha errand", "Beta errand"] {
+            quickAdd(title)
+            assertRowExists(title)
+        }
+
+        for (titles, notice) in [
+            (["Alpha errand"], "Scheduled 1 page"), (["Alpha errand", "Beta errand"], "Scheduled 2 pages"),
+        ] {
+            chooseWhen("Today", for: titles)
+            XCTAssertTrue(app.staticTexts[notice].waitForExistence(timeout: 5), notice)
+        }
+
+        chooseWhen("No date", for: ["Alpha errand", "Beta errand"])
+        XCTAssertTrue(app.staticTexts["Cleared 2 dates"].waitForExistence(timeout: 5))
+    }
+
+    private func chooseWhen(_ choice: String, for titles: [String]) {
+        app.buttons["Select"].firstMatch.tap()
+        for title in titles {
+            app.staticTexts[title].firstMatch.tap()
+        }
+        app.buttons["When"].firstMatch.tap()
+        let item = app.buttons[choice].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "When offers \(choice)")
+        item.tap()
+    }
+
     // qa: IOS-91
     func testQuickAddsChipsReadAsTheMacsAndSetARepeatAndATag() {
         showView("Inbox")

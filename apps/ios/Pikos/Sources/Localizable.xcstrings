@@ -158,7 +158,10 @@
     "Clear recent searches" : {
 
     },
-    "Cleared the date on %lld" : {
+    "Cleared %lld dates" : {
+
+    },
+    "Cleared the date" : {
 
     },
     "Close" : {
@@ -452,15 +455,18 @@
     "Move to today" : {
 
     },
-    "Moved %lld to %@" : {
+    "Moved %lld pages to %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Moved %1$lld to %2$@"
+            "value" : "Moved %1$lld pages to %2$@"
           }
         }
       }
+    },
+    "Moved 1 page to %@" : {
+
     },
     "Name" : {
 
@@ -708,7 +714,10 @@
     "Schedule…" : {
 
     },
-    "Scheduled %lld" : {
+    "Scheduled %lld pages" : {
+
+    },
+    "Scheduled 1 page" : {
 
     },
     "Search" : {
