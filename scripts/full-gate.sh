@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Every suite, the slow ones too: the unit suite, the whole Rust workspace, both e2e lanes, and
-# the iPhone's package tests and UI flows. Run it by hand before a release, or whenever you want
+# the iPhone's package tests and UI flows (not its screen tour, ios-screen-tour.sh, or its speed
+# tests, ios-speed.sh). Run it by hand before a release, or whenever you want
 # the whole picture of work held on a branch, which reaches no CI until it is pushed. kit's runner
 # no longer runs it before a run's first task: a start waited most of an hour on it.
 #
@@ -56,15 +57,6 @@ e2e_lane() {  # <report name> <command...>
   return $rc
 }
 
-# The first iPhone the machine lists, preferring the one the screen tour uses.
-simulator() {
-  local devices id
-  devices=$(xcrun simctl list devices available -j)
-  id=$(jq -r '[.devices[][] | select(.name == "iPhone 17 Pro")][0].udid // empty' <<<"$devices")
-  [ -n "$id" ] || id=$(jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last.udid // empty' <<<"$devices")
-  printf '%s' "$id"
-}
-
 # The package suites need no simulator. The UI flows retry a failure once, and a test that
 # failed and then passed is flaky.
 iphone() {
@@ -75,27 +67,9 @@ iphone() {
     && swift test --package-path apps/apple/PikosSync \
     || return 1
 
-  (cd apps/ios/Pikos && xcodegen generate >/dev/null) || return 1
-  local sim
-  sim=$(simulator)
-  [ -n "$sim" ] || { echo "No iPhone simulator is installed; add one in Xcode's Settings › Components."; return 1; }
-  # From a fresh boot, which xcodebuild does itself. A simulator left running stopped turning apps
-  # sideways while still reporting each turn as made, and every landscape test failed until a reboot.
-  xcrun simctl shutdown "$sim" >/dev/null 2>&1
-  xcodebuild test \
-    -project apps/ios/Pikos/Pikos.xcodeproj \
-    -scheme Pikos \
-    -destination "platform=iOS Simulator,id=$sim" \
-    -only-testing:PikosUITests \
-    -retry-tests-on-failure -test-iterations 2 \
-    CODE_SIGNING_ALLOWED=NO >"$OUT/ios-ui.log" 2>&1
+  bash scripts/ios-ui-test.sh --all --retry
   local rc=$?
-  tail -n 40 "$OUT/ios-ui.log"
-  # A case that has both a failed and a passed line needed its retry.
-  grep -oE "Test Case '[^']+' (passed|failed)" "$OUT/ios-ui.log" \
-    | sed -E "s/^Test Case '([^']+)' (passed|failed)$/\2 \1/" | sort -u \
-    | awk '{ t = $0; sub(/^[a-z]+ /, "", t); seen[t] = seen[t] " " $1 } END { for (t in seen) if (seen[t] ~ /passed/ && seen[t] ~ /failed/) print "iPhone › " t }' \
-    >>"$FLAKY"
+  sed 's/^/iPhone › /' target/ios-ui-test/flaky.txt >>"$FLAKY"
   return $rc
 }
 

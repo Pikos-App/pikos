@@ -51,17 +51,22 @@ configuration being built. Each configuration is its own app with its own group.
 
 Three layers, and the cheapest carries the most:
 
-| Layer                                        | Where                                            | Needs                 |
-| -------------------------------------------- | ------------------------------------------------ | --------------------- |
-| The logic under the Swift                    | `crates/`                                        | nothing               |
-| `swift test` for the packages                | `PikosCore`, `PikosSupport`, `PikosEditorBridge` | a Mac, no simulator   |
-| `xcodebuild test -only-testing:PikosUITests` | the tier-1 flows                                 | a Mac and a simulator |
+| Layer                         | Where                                            | Needs                 |
+| ----------------------------- | ------------------------------------------------ | --------------------- |
+| The logic under the Swift     | `crates/`                                        | nothing               |
+| `swift test` for the packages | `PikosCore`, `PikosSupport`, `PikosEditorBridge` | a Mac, no simulator   |
+| `scripts/ios-ui-test.sh`      | the tier-1 flows                                 | a Mac and a simulator |
 
 ```bash
 swift test --package-path apps/ios/PikosCore
 swift test --package-path apps/ios/PikosEditorBridge
 pnpm --filter @pikos/editor-mobile test:e2e   # the editor, in a real browser
+scripts/ios-ui-test.sh SettingsTests SpokenRowTests/testX   # UI tests, any mix of classes and tests
 ```
+
+`scripts/ios-ui-test.sh` is the way to run UI tests. It rebuilds only what changed, the framework
+and editor bundle included, makes and reuses its own simulator, and prints each failure with its
+file and line.
 
 The first `swift test` needs the XCFramework and the second the editor bundle from **First run**;
 without them `Bundle.module` fails naming the file, not the reason. The UI suite covers only

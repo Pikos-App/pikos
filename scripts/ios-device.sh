@@ -20,8 +20,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT_DIR="$ROOT/apps/ios/Pikos"
-XCFRAMEWORK="$ROOT/apps/ios/PikosCore/Frameworks/PikosFFI.xcframework"
-EDITOR_HTML="$ROOT/apps/ios/PikosEditorBridge/Sources/PikosEditorBridge/Resources/editor.html"
 DERIVED="$ROOT/target/ios-device"
 CONFIGURATION=Debug
 BUNDLE_ID="app.pikos.ios.dev"
@@ -34,12 +32,7 @@ fi
 step() { printf '\033[1m▶ %s\033[0m\n' "$1"; }
 fail() { printf '\033[31merror:\033[0m %s\n' "$1" >&2; exit 1; }
 
-stale() {
-  local artifact="$1"
-  shift
-  [ -e "$artifact" ] || return 0
-  [ -n "$(find "$@" -newer "$artifact" -type f -not -path '*/node_modules/*' -print -quit 2>/dev/null)" ]
-}
+. "$ROOT/scripts/lib/ios-build-inputs.sh"
 
 team_id() {
   if [ -n "${PIKOS_TEAM_ID:-}" ]; then
@@ -77,20 +70,17 @@ TEAM="$(team_id)"
 DEVICE="$(device_id "${1:-}")"
 [ -n "$DEVICE" ] || fail "no paired iPhone. Connect it by USB once, trust this Mac, and turn on Developer Mode (Settings › Privacy & Security)."
 
-if stale "$XCFRAMEWORK/Info.plist" "$ROOT/crates" "$ROOT/Cargo.lock"; then
-  step "the Rust changed: rebuilding the framework"
+if framework_stale ios-arm64; then
+  step "the Rust changed, or the last build left the phone out: rebuilding the framework"
   bash "$ROOT/scripts/build-ios-framework.sh"
 fi
 
-if stale "$EDITOR_HTML" "$ROOT/packages/editor-mobile/src" "$ROOT/packages/editor-schema/src"; then
+if editor_stale; then
   step "the editor changed: rebuilding its bundle"
   bash "$ROOT/scripts/build-editor-bundle.sh"
 fi
 
-if stale "$PROJECT_DIR/Pikos.xcodeproj/project.pbxproj" "$PROJECT_DIR/project.yml"; then
-  step "generating the Xcode project"
-  (cd "$PROJECT_DIR" && xcodegen generate --quiet)
-fi
+generate_project
 
 step "building for the phone (team $TEAM)"
 set -o pipefail
