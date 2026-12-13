@@ -8,7 +8,7 @@ import {
 } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { addDays } from "date-fns";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { REPEATING_EXAMPLE, seedTutorial, TIMED_EXAMPLES } from "./tutorial";
 
@@ -69,6 +69,21 @@ describe("seedTutorial", () => {
     const linking = await adapter.getPage(idOf("Link this page to another"));
 
     expect(linkTargets(JSON.parse(linking!.content))).toEqual([idOf("Welcome to Pikos")]);
+  });
+
+  it.each([
+    [true, "Your pages stay on this device unless you turn on iCloud sync."],
+    [false, "Your pages stay on this device."],
+  ])("says where pages are kept when the build's iCloud sync is %s", async (hasSync, line) => {
+    vi.stubGlobal("__PIKOS_ICLOUD_SYNC__", hasSync);
+    const adapter = new MockStorageAdapter();
+    await seedTutorial(adapter);
+    vi.unstubAllGlobals();
+
+    const listed = (await adapter.listPages()).find((page) => page.title === "Welcome to Pikos");
+    const welcome = await adapter.getPage(listed!.id);
+
+    expect(welcome!.content).toContain(line);
   });
 
   it.each(TIMED_EXAMPLES)("gives “%s” a time when it's typed in", (line) => {

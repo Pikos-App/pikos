@@ -32,6 +32,13 @@ export const REPEATING_EXAMPLE = "water the plants every sunday 10am";
 /** A page reminder of this many minutes means it never reminds. */
 const NEVER_REMIND = -1;
 
+/** Names iCloud sync only in a build whose Settings offers it. */
+function privacyLine(): string {
+  const exception = __PIKOS_ICLOUD_SYNC__ ? " unless you turn on iCloud sync" : "";
+
+  return `Your pages stay on this device${exception}. There is no account, and nothing is tracked.`;
+}
+
 /** A combo as running text, written the way the app's own shortcut hints write it: "⌘N" on Mac, "Ctrl+N" elsewhere. */
 function shortcut(combo: string): string {
   return formatCombo(combo).join(IS_MACOS ? "" : "+");
@@ -77,7 +84,7 @@ export async function seedTutorial(adapter: StorageAdapter): Promise<string | nu
     "Every page is a note you can tick off.",
     doc(
       p("Write anything you like here. Then tick its checkbox in the list, and it’s done."),
-      p("Everything stays on your device. No account, no cloud, nothing tracked."),
+      p(privacyLine()),
       p(
         "The other pages in this folder each show you one thing to try. When you’re finished with them, " +
           "right-click “Start here” in the sidebar and choose Delete. The pages go with it."
