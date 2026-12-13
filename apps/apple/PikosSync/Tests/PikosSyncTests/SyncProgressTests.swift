@@ -41,4 +41,12 @@ final class SyncProgressTests: XCTestCase {
         XCTAssertEqual(progress.text, "")
         XCTAssertFalse(progress.isCounted)
     }
+
+    func testABigSendStillCountsDuringACatchUp() {
+        var progress = SyncProgress()
+
+        progress.update(.syncing(), toSend: 4000, isCatchingUp: true)
+
+        XCTAssertEqual(progress.text, "Syncing 0%")
+    }
 }

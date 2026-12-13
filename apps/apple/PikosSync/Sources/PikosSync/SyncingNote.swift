@@ -1,8 +1,8 @@
 import Observation
 
 /// Whether the syncing note shows where the user is working: only once a fetch or send has run past
-/// `shownAfter` and has changes to count, so the routine ones every few seconds show nothing, and
-/// gone as soon as it ends.
+/// `shownAfter` and `SyncProgress` has something to say of it, so the routine ones every few seconds
+/// show nothing, and gone as soon as it ends.
 @MainActor @Observable
 public final class SyncingNote {
     public var isShown: Bool { hasRunLong && progress.isCounted }
@@ -17,9 +17,9 @@ public final class SyncingNote {
         self.shownAfter = shownAfter
     }
 
-    public func update(_ status: SyncStatus?, toSend: Int) {
-        progress.update(status, toSend: toSend)
-        guard case .syncing = status else {
+    public func update(_ status: SyncStatus?, toSend: Int, isCatchingUp: Bool = false) {
+        progress.update(status, toSend: toSend, isCatchingUp: isCatchingUp)
+        guard progress.isUnderWay else {
             waiting?.cancel()
             waiting = nil
             hasRunLong = false
