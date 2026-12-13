@@ -11,6 +11,14 @@ struct CalendarSyncScreen: View {
 
     @State private var isAddPresented = false
     @State private var reconnecting: Reconnecting?
+    @State private var question: Question?
+
+    /// Each of these deletes or overwrites pages, which neither a switch nor a menu item says.
+    private enum Question {
+        case disconnect(SyncAccount)
+        case turnOff(SyncCalendar)
+        case turnBackOn(SyncCalendar)
+    }
 
     /// A wrapper because `sheet(item:)` needs `Identifiable` and `SyncAccount` is a generated
     /// record: a retroactive conformance could collide with a later regeneration, and
@@ -76,6 +84,34 @@ struct CalendarSyncScreen: View {
         .sheet(item: $reconnecting) { target in
             CaldavAccountSheet(mode: .reconnect(target.account))
         }
+        .alert(questionTitle, isPresented: isAsking, presenting: question) { question in
+            switch question {
+            case .disconnect(let account):
+                Button("Disconnect", role: .destructive) {
+                    Task { await sync.disconnect(accountID: account.id) }
+                }
+            case .turnOff(let calendar):
+                Button("Turn off") { setEnabled(calendar, to: false) }
+            case .turnBackOn(let calendar):
+                Button("Turn on") { setEnabled(calendar, to: true) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { question in
+            switch question {
+            case .disconnect:
+                Text(
+                    "Synced calendars will stop updating. Events you've edited or completed are kept; untouched mirror events are removed."
+                )
+            case .turnOff:
+                Text("Its events leave Pikos until you turn it back on. Anything you've changed stays.")
+            case .turnBackOn(let calendar):
+                Text(
+                    calendar.detachedPages == 1
+                        ? "You kept 1 page when this calendar was off. Turning it back on takes back their title, time, and folder. Anything you wrote on them stays."
+                        : "You kept \(calendar.detachedPages) pages when this calendar was off. Turning it back on takes back their title, time, and folder. Anything you wrote on them stays."
+                )
+            }
+        }
         .alert(
             sync.problem?.isRetryable == true ? "Could not reach the server" : "Sync problem",
             isPresented: .init(
@@ -86,6 +122,19 @@ struct CalendarSyncScreen: View {
             actions: { _ in Button("OK", role: .cancel) {} },
             message: { Text($0.message) }
         )
+    }
+
+    private var isAsking: Binding<Bool> {
+        Binding(get: { question != nil }, set: { if !$0 { question = nil } })
+    }
+
+    private var questionTitle: String {
+        switch question {
+        case .disconnect(let account): return String(localized: "Disconnect \(account.displayName)?")
+        case .turnOff(let calendar): return String(localized: "Turn \(calendar.displayName) off?")
+        case .turnBackOn(let calendar): return String(localized: "Turn \(calendar.displayName) back on?")
+        case nil: return ""
+        }
     }
 
     @ViewBuilder
@@ -102,7 +151,7 @@ struct CalendarSyncScreen: View {
             }
 
             ForEach(entry.calendars, id: \.id) { calendar in
-                calendarRow(calendar, account: entry.account)
+                calendarRow(calendar)
             }
 
             Button {
@@ -124,7 +173,7 @@ struct CalendarSyncScreen: View {
                     }
                 }
                 Button(role: .destructive) {
-                    Task { await sync.disconnect(accountID: entry.account.id) }
+                    question = .disconnect(entry.account)
                 } label: {
                     Label("Disconnect", systemImage: "minus.circle")
                 }
@@ -144,34 +193,29 @@ struct CalendarSyncScreen: View {
         }
     }
 
-    private func calendarRow(_ calendar: SyncCalendar, account: SyncAccount) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Toggle(
-                calendar.displayName,
-                isOn: Binding(
-                    get: { calendar.enabled },
-                    set: { on in
-                        Task {
-                            await sync.setEnabled(
-                                calendarID: calendar.id, accountID: account.id, enabled: on)
-                        }
-                    })
-            )
-            .tint(.interactiveFill)
-            .disabled(sync.isBusy)
+    private func calendarRow(_ calendar: SyncCalendar) -> some View {
+        Toggle(
+            calendar.displayName,
+            isOn: Binding(get: { calendar.enabled }, set: { toggle(calendar, to: $0) })
+        )
+        .tint(.interactiveFill)
+        .disabled(sync.isBusy)
+    }
 
-            // Said before the switch is flipped: turning a calendar off deletes untouched mirrors and
-            // detaches edited pages, and turning it on lets the calendar's values win. Nothing at zero.
-            if calendar.detachedPages > 0 {
-                Text(
-                    calendar.detachedPages == 1
-                        ? "1 page you edited was kept when this was switched off. Switching it back on will let the calendar's version win."
-                        : "\(calendar.detachedPages) pages you edited were kept when this was switched off. Switching it back on will let the calendar's versions win."
-                )
-                .font(.caption)
-                .foregroundStyle(.textSecondary)
-            }
+    private func toggle(_ calendar: SyncCalendar, to enabled: Bool) {
+        let hasKeptPages = calendar.detachedPages > 0
+
+        if !enabled {
+            question = .turnOff(calendar)
+        } else if hasKeptPages {
+            question = .turnBackOn(calendar)
+        } else {
+            setEnabled(calendar, to: true)
         }
+    }
+
+    private func setEnabled(_ calendar: SyncCalendar, to enabled: Bool) {
+        Task { await sync.setEnabled(calendarID: calendar.id, accountID: calendar.accountId, enabled: enabled) }
     }
 
     private func workLine(for account: SyncAccount) -> String? {

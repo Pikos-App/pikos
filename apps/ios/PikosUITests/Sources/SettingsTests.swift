@@ -69,12 +69,7 @@ final class SettingsTests: PikosUITestCase {
         let server = try silentServer()
         defer { server.cancel() }
         let port = try XCTUnwrap(server.port)
-        openSettings()
-        let calendars = app.collectionViews.buttons
-            .matching(NSPredicate(format: "label BEGINSWITH 'Calendar accounts'")).firstMatch
-        XCTAssertTrue(app.collectionViews.firstMatch.exists(within: Self.timeout), "Settings is open")
-        for _ in 0..<6 where !calendars.isHittable { app.collectionViews.firstMatch.swipeUp() }
-        calendars.tap()
+        openCalendarAccounts()
         app.buttons["Add CalDAV account"].firstMatch.tap()
         let address = app.textFields.firstMatch
         XCTAssertTrue(address.exists(within: Self.timeout), "the account sheet is open")
@@ -90,6 +85,46 @@ final class SettingsTests: PikosUITestCase {
         let stillGoing = app.staticTexts["Still connecting to the server…"].firstMatch
         XCTAssertFalse(stillGoing.exists, "a quick answer needs no line")
         XCTAssertTrue(stillGoing.exists(within: 20), "a slow one says what is happening")
+    }
+
+    // qa: IOS-202
+    func testTurningACalendarOffAndDisconnectingItsAccountAskFirst() {
+        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
+        app.terminate()
+        alterWorkspace(
+            """
+            INSERT INTO sync_account (id, provider, display_name, auth_kind, created_at, updated_at)
+            VALUES ('account', 'caldav', 'Work', 'basic', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+            INSERT INTO sync_calendar (id, account_id, calendar_id, display_name, enabled, created_at, updated_at)
+            VALUES ('meetings', 'account', 'work', 'Meetings', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')
+            """)
+        app.launch()
+        openCalendarAccounts()
+        let meetings = app.switches["Meetings"].firstMatch
+        XCTAssertTrue(meetings.exists(within: Self.timeout), "the account's calendar is listed")
+        wait(until: { meetings.isEnabled })
+
+        meetings.switches.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Turn Meetings off?"].exists(within: 5), "turning off asks first")
+        app.alerts.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.alerts.firstMatch.isGone(within: 5))
+        XCTAssertEqual(meetings.value as? String, "1", "Cancel leaves the calendar on")
+
+        // Only the menu's words open it, not the rest of its row.
+        app.buttons["More…"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        let disconnect = app.buttons["Disconnect"].firstMatch
+        XCTAssertTrue(disconnect.exists(within: 5), "the account's menu opens")
+        disconnect.tap()
+        XCTAssertTrue(app.staticTexts["Disconnect Work?"].exists(within: 5), "disconnecting asks first")
+        app.alerts.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.alerts.firstMatch.isGone(within: 5))
+        XCTAssertTrue(meetings.exists, "Cancel leaves the account connected")
+
+        meetings.switches.firstMatch.tap()
+        let turnOff = app.alerts.buttons["Turn off"].firstMatch
+        XCTAssertTrue(turnOff.exists(within: 5))
+        turnOff.tap()
+        wait(until: { meetings.value as? String == "0" })
     }
 
     // qa: IOS-104:2
@@ -161,6 +196,15 @@ final class SettingsTests: PikosUITestCase {
         XCTAssertTrue(menu.exists(within: Self.timeout), "the list is up")
         menu.tap()
         app.buttons["Settings"].firstMatch.tap()
+    }
+
+    private func openCalendarAccounts() {
+        openSettings()
+        let calendars = app.collectionViews.buttons
+            .matching(NSPredicate(format: "label BEGINSWITH 'Calendar accounts'")).firstMatch
+        XCTAssertTrue(app.collectionViews.firstMatch.exists(within: Self.timeout), "Settings is open")
+        for _ in 0..<6 where !calendars.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        calendars.tap()
     }
 
     private func openYourData() {

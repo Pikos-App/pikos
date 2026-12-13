@@ -4,6 +4,33 @@
     "" : {
 
     },
+    "Disconnect %@?" : {
+
+    },
+    "Its events leave Pikos until you turn it back on. Anything you've changed stays." : {
+
+    },
+    "Synced calendars will stop updating. Events you've edited or completed are kept; untouched mirror events are removed." : {
+
+    },
+    "Turn %@ back on?" : {
+
+    },
+    "Turn %@ off?" : {
+
+    },
+    "Turn off" : {
+
+    },
+    "Turn on" : {
+
+    },
+    "You kept %lld pages when this calendar was off. Turning it back on takes back their title, time, and folder. Anything you wrote on them stays." : {
+
+    },
+    "You kept 1 page when this calendar was off. Turning it back on takes back their title, time, and folder. Anything you wrote on them stays." : {
+
+    },
     "—" : {
 
     },
@@ -40,9 +67,6 @@
     "%lld pages" : {
 
     },
-    "%lld pages you edited were kept when this was switched off. Switching it back on will let the calendar's versions win." : {
-
-    },
     "%lld syncing" : {
 
     },
@@ -56,9 +80,6 @@
 
     },
     "1 page" : {
-
-    },
-    "1 page you edited was kept when this was switched off. Switching it back on will let the calendar's version win." : {
 
     },
     "3 Days" : {
