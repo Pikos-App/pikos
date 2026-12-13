@@ -718,6 +718,30 @@ test.describe("host commands", () => {
     expect(await blink()).toBe("ProseMirror-cursor-blink");
   });
 
+  for (const { accent, scheme } of [
+    { accent: "rgb(17, 122, 96)", scheme: "light" },
+    { accent: "rgb(45, 212, 168)", scheme: "dark" },
+  ] as const) {
+    test(`the cursor beside a block with no text is the text cursor's colour in ${scheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await sendToEditor(page, "load", {
+        doc: JSON.stringify({ content: [{ type: "horizontalRule" }], type: "doc" }),
+        pageId: "p1",
+      });
+      await page.locator(".ProseMirror").focus();
+      await page.keyboard.press("ArrowLeft");
+
+      const cursor = page.locator(".ProseMirror-gapcursor");
+      await expect(cursor).toHaveCSS("display", "block");
+      await expect(page.locator(".ProseMirror")).toHaveCSS("caret-color", accent);
+      expect(
+        await cursor.evaluate((element) => getComputedStyle(element, "::after").borderTopColor)
+      ).toBe(accent);
+    });
+  }
+
   test("inserts an image by its asset path", async ({ page }) => {
     await sendToEditor(page, "load", { doc: docWithText("Before"), pageId: "p1" });
     await page.locator(".ProseMirror").click();

@@ -72,6 +72,11 @@ body {
   caret-color: var(--pikos-accent);
 }
 
+/* The editor adds its own black rule after this sheet, so this one has to be more specific. */
+.ProseMirror .ProseMirror-gapcursor::after {
+  border-top-color: var(--pikos-accent);
+}
+
 :root[data-cursor-blinks="false"] .ProseMirror-gapcursor::after {
   animation: none;
 }
