@@ -116,11 +116,11 @@ struct CalendarSyncScreen: View {
                 Button {
                     Task { await sync.sync(accountID: entry.account.id, full: true) }
                 } label: {
-                    Label("Re-read everything", systemImage: "arrow.clockwise")
+                    Label("Refresh from calendar", systemImage: "arrow.clockwise")
                 }
                 if !entry.account.reconnectNeeded {
                     Button { reconnecting = Reconnecting(account: entry.account) } label: {
-                        Label("Change password", systemImage: "key")
+                        Label("Reconnect…", systemImage: "key")
                     }
                 }
                 Button(role: .destructive) {

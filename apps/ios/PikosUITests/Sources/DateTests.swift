@@ -13,7 +13,8 @@ final class DateTests: PikosUITestCase {
         let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reminders:'")).firstMatch
         XCTAssertTrue(chip.exists(within: Self.timeout), "a scheduled page shows its reminders")
         chip.tap()
-        app.buttons["30 min before"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["At the time"].exists(within: Self.timeout), "leads read as the Mac's do")
+        app.buttons["30 minutes before"].firstMatch.tap()
         XCTAssertTrue(
             app.buttons["Reminders: 30 min"].exists(within: Self.timeout), "the chip names the new lead")
 

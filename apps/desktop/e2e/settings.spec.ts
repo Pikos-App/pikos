@@ -58,8 +58,10 @@ appTest(
     await centreInView(trigger);
     await trigger.click();
 
-    await expect(app.getByRole("alertdialog", { name: "Delete all Pikos data?" })).toBeVisible();
-    const confirm = app.getByRole("button", { name: "Delete everything" });
+    await expect(
+      app.getByRole("alertdialog", { name: "Delete everything on this device?" })
+    ).toBeVisible();
+    const confirm = app.getByRole("button", { name: "Delete all data" });
     await expect(confirm).toBeDisabled();
 
     const input = app.getByRole("textbox");
@@ -73,7 +75,7 @@ appTest(
     // Cancel out: confirming would wipe the workspace and break later tests.
     await app.getByRole("button", { name: "Cancel" }).click();
     await expect(
-      app.getByRole("alertdialog", { name: "Delete all Pikos data?" })
+      app.getByRole("alertdialog", { name: "Delete everything on this device?" })
     ).not.toBeVisible();
   }
 );

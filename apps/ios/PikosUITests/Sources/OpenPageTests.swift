@@ -79,7 +79,7 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(any.matching(NSPredicate(format: "label == '< 1 min read'")).firstMatch.exists)
 
         app.buttons["Reminder"].firstMatch.tap()
-        app.buttons["30 min before"].firstMatch.tap()
+        app.buttons["30 minutes before"].firstMatch.tap()
         XCTAssertTrue(
             app.buttons["Reminders: 30 min"].exists(within: Self.timeout),
             "a lead picked from the page menu reaches the header's chip")

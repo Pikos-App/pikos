@@ -23,7 +23,7 @@ struct FormattingToolbar: View {
         HStack(spacing: 0) {
             markButton(.bold, systemImage: "bold")
             markButton(.italic, systemImage: "italic")
-            blockButton(.bulletList, label: "Bulleted list", systemImage: "list.bullet")
+            blockButton(.bulletList, label: "Bullet list", systemImage: "list.bullet")
             blockButton(.taskList, label: "Task list", systemImage: "checklist")
 
             Divider().frame(height: 22).padding(.horizontal, 2)

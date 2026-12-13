@@ -102,7 +102,7 @@ export function SyncAccountCard({
           <DropdownMenuContent align="end">
             <DropdownMenuItem disabled={busy} onSelect={onResync}>
               <RefreshCw className="size-3.5" />
-              Resync now
+              Sync now
             </DropdownMenuItem>
             <DropdownMenuItem disabled={busy} onSelect={onRefresh}>
               <CalendarSync className="size-3.5" />

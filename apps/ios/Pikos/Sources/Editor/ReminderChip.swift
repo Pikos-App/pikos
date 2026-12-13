@@ -73,12 +73,12 @@ struct ReminderChip: View {
     static func label(_ minutes: Int64) -> String {
         switch minutes {
         case PageReminders.dayBefore: return String(localized: "Day before at 9:00")
-        case 0: return String(localized: "At time of event")
+        case 0: return String(localized: "At the time")
         case 1440: return String(localized: "1 day before")
         case 60: return String(localized: "1 hour before")
         case let hours where hours > 0 && hours % 60 == 0:
             return String(localized: "\(hours / 60) hours before")
-        default: return String(localized: "\(minutes) min before")
+        default: return String(localized: "\(minutes) minutes before")
         }
     }
 }
@@ -153,7 +153,7 @@ struct ReminderMenuItems: View {
         }
         if reminders.hasOwn || reminders.isNever {
             Divider()
-            Button(isAllDay ? "Clear" : "Reset to Default") {
+            Button(isAllDay ? "Clear" : "Reset to default") {
                 Task { reminders = await store.clearReminders(pageId: pageId) }
             }
         }

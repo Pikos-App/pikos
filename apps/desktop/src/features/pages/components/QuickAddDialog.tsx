@@ -77,7 +77,7 @@ function firstParsed(result: ParseResult): ParsedInput | undefined {
 
 function reminderChipLabel(minutes: number): string {
   if (minutes === DAY_BEFORE_MINUTES) return "Day before";
-  if (minutes === 0) return "At time";
+  if (minutes === 0) return "At the time";
   if (minutes < 60) return `${minutes} min before`;
   if (minutes % 1440 === 0) {
     const days = minutes / 1440;

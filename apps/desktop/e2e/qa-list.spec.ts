@@ -630,7 +630,7 @@ appTest(
         await folder("Chores").click({ button: "right" });
         await app.getByRole("menuitem", { name: "Delete" }).click();
         await expect(
-          app.getByRole("alert", { name: "Deleted “Chores” and 2 pages" })
+          app.getByRole("alert", { name: "Deleted “Chores” and its 2 pages" })
         ).toBeVisible();
         await expect(folder("Chores")).toHaveCount(0);
       }
@@ -892,7 +892,7 @@ appTest(
         .getByRole("button", { exact: true, name: "No date" })
         .click();
       await expect(date).toHaveCount(0);
-      await undoOn("Cleared the date").click();
+      await undoOn("“dated page” no longer has a date").click();
       await expect(date).toBeVisible();
     });
 
@@ -904,7 +904,7 @@ appTest(
         await filed.click({ button: "right" });
         await app.getByRole("menuitem", { exact: true, name: "Complete" }).click();
         await expect(list.getByRole("checkbox", { name: /^Complete / })).toHaveCount(0);
-        await undoOn("Marked 2 done").click();
+        await undoOn("Completed 2 pages").click();
         await expect(list.getByRole("checkbox", { name: /^Complete / })).toHaveCount(2);
       }
     );
@@ -1269,7 +1269,7 @@ appTest(
         await question.getByRole("button", { name: "Delete this date" }).click();
         await expect(question).toHaveCount(0);
         await expect(schedule("Tomorrow")).toBeVisible();
-        const toast = app.getByRole("alert", { name: /Deleted one day of “water plants”/ });
+        const toast = app.getByRole("alert", { name: /Deleted this date of “water plants”/ });
         await toast.getByRole("button", { name: "Undo" }).click();
         await expect(schedule("Today")).toBeVisible();
       }

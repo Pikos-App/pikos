@@ -375,7 +375,7 @@ appTest(
     await appTest.step("EDIT-32 More moves the open page to tomorrow", async () => {
       await more.click();
       await app.getByRole("menuitem", { name: "Tomorrow" }).click();
-      await expect(app.getByText("Moved to tomorrow")).toBeVisible();
+      await expect(app.getByText("“Deep work” moved to tomorrow")).toBeVisible();
     });
 
     await appTest.step("EDIT-32 More files the open page in a folder", async () => {

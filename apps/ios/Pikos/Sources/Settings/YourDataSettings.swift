@@ -202,7 +202,7 @@ struct YourDataSettings: View {
             // Only when there is a calendar to include. Without one the toggle
             // is a question about something the reader does not have.
             if hasCalendars {
-                Toggle("Include calendar events", isOn: $includeSyncedInExport)
+                Toggle("Include synced calendar events", isOn: $includeSyncedInExport)
                     .tint(.interactiveFill)
             }
         } header: {

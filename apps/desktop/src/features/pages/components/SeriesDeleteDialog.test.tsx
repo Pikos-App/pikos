@@ -97,7 +97,7 @@ describe("SeriesDeleteDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete this date" }));
 
     await waitFor(() =>
-      expect(toasts().getByText("Deleted one day of “Standup”")).toBeInTheDocument()
+      expect(toasts().getByText("Deleted this date of “Standup”")).toBeInTheDocument()
     );
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });

@@ -92,7 +92,7 @@ runRows(() => {
   openDataSettings();
   drive("click", "Delete", "button");
   drive("type", "delete");
-  drive("click", "Delete everything", "button");
+  drive("click", "Delete all data", "button");
   const afterDelete = pidOf(drive("wait", "--restart-from", String(pid)));
   check("TRASH-09", `the app relaunched (pid ${pid} → ${afterDelete})`, afterDelete !== pid);
   check("TRASH-09", "the marker page is gone", pagesTitled("TRASH-09 marker") === 0);

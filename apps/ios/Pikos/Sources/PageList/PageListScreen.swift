@@ -437,7 +437,7 @@ struct PageListScreen: View {
 
         if store.isCompletedExpanded {
             if store.completedPages.isEmpty {
-                Text(store.hasLoadedCompleted ? "Nothing finished here yet." : "Loading…")
+                Text(store.hasLoadedCompleted ? "No completed pages" : "Loading…")
                     .font(.pkBodySm)
                     .foregroundStyle(.textTertiary)
                     .padding(.leading, 38)
@@ -448,7 +448,7 @@ struct PageListScreen: View {
                     row(page)
                 }
                 if store.hasMoreCompleted {
-                    Button("Show more") {
+                    Button("Show more completed") {
                         Task { await store.loadMoreCompleted() }
                     }
                     .font(.pkUI)
@@ -586,7 +586,7 @@ struct PageListScreen: View {
         case .today:
             return String(
                 localized: "Pages scheduled for today appear here. Type a sentence and Pikos reads the date, time, priority and tags out of it.")
-        case .upcoming: return String(localized: "Pages scheduled in the next week will appear here.")
+        case .upcoming: return String(localized: "Pages scheduled in the next 7 days will appear here.")
         case .inbox:
             return String(
                 localized: "Pages you haven't filed or dated wait here. Swipe one to send it to today or tomorrow.")
