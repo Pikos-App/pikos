@@ -82,6 +82,13 @@ extension View {
             .background(.surfaceTertiary)
     }
 
+    /// The tint for a date picker showing `day`. iOS fills a chosen today with the tint and writes on it
+    /// in white, which dark's own accent is too light for. Any other day keeps that accent, since the
+    /// darker one is too dim as the number of a today that isn't chosen.
+    func datePickerTint(showing day: Date) -> some View {
+        self.tint(Calendar.current.isDateInToday(day) ? .interactiveFill : .textAction)
+    }
+
     /// A 44pt touch target around a control drawn smaller, laid out at its drawn size: the extra area
     /// is added for hit testing and then taken back, so a compact byline or header keeps its spacing.
     func touchTarget(vertical: CGFloat = 14, horizontal: CGFloat = 6) -> some View {

@@ -72,6 +72,7 @@ struct SchedulePageSheet: View {
                         displayedComponents: .date
                     )
                     .datePickerStyle(.graphical)
+                    .datePickerTint(showing: shownDay)
                     .environment(\.calendar, settings.calendar)
                     if !isBatch, let start {
                         lastDayControls(start: start)
@@ -236,6 +237,7 @@ struct SchedulePageSheet: View {
                         get: { DayLabel.date(from: lastDay) ?? dayAfter },
                         set: { setLastDay(WallClockDay.string(from: $0)) }),
                     in: dayAfter..., displayedComponents: .date)
+                    .datePickerTint(showing: DayLabel.date(from: lastDay) ?? dayAfter)
                 if CalendarGeometry.isAllDay(start) {
                     // Worth saying: a reader who means "the 1st to the 7th" and gets six days would
                     // assume a bug rather than a convention.

@@ -206,6 +206,7 @@ struct RepeatSheet: View {
                 EmptyView()
             case .onDay:
                 DatePicker("Last day", selection: endDay, in: anchor.date..., displayedComponents: .date)
+                    .datePickerTint(showing: endDay.wrappedValue)
             case .afterCount(let count):
                 Stepper(
                     count == 1 ? String(localized: "Once") : String(localized: "\(count) times"),

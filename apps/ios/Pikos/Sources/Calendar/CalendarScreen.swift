@@ -408,6 +408,7 @@ struct CalendarScreen: View {
                 displayedComponents: .date
             )
             .datePickerStyle(.graphical)
+            .datePickerTint(showing: anchor)
         }
         .padding(.horizontal, 12)
         .padding(.top, 12)

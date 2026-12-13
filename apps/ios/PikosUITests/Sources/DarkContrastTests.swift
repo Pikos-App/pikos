@@ -1,0 +1,80 @@
+import XCTest
+
+/// Text iOS draws for the app, read off the screen in dark: contrast the colour tokens' own tests can't see.
+final class DarkContrastTests: PikosUITestCase {
+    private static let dark = ["-pikos.theme", "dark"]
+    private static let readable = 4.5
+
+    // qa: IOS-207
+    func testTodayChosenInADatePickerReadsInDark() throws {
+        launch(with: ["Pay the rent today"], arguments: Self.dark)
+        assertRowExists("Pay the rent")
+        openTheWhenSheet()
+        try assertTodayReads("in the When sheet")
+        app.navigationBars["When"].buttons["Done"].firstMatch.tap()
+
+        app.buttons["Calendar"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch.tap()
+        try assertTodayReads("in the calendar's panel")
+    }
+
+    private func openTheWhenSheet() {
+        app.buttons["When: Today"].firstMatch.tap()
+        let pickADate = app.buttons["Pick a date…"].firstMatch
+        XCTAssertTrue(pickADate.exists(within: 5))
+        pickADate.tap()
+    }
+
+    private func assertTodayReads(_ place: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        let today = app.datePickers.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch
+        XCTAssertTrue(today.exists(within: 5), "today is \(place)", file: file, line: line)
+        try assertReads(today, croppedToItsMiddle: true, file: file, line: line)
+    }
+
+    private func assertReads(
+        _ element: XCUIElement, croppedToItsMiddle: Bool = false, file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        XCTAssertTrue(element.exists(within: 5), file: file, line: line)
+        _ = element.settledFrame()
+        let contrast = try textContrast(in: element, croppedToItsMiddle: croppedToItsMiddle)
+
+        XCTAssertGreaterThanOrEqual(contrast, Self.readable, "\(element.label)", file: file, line: line)
+    }
+
+    /// The most common colour is the ground, and the one furthest from it is the text. Cropping keeps
+    /// what is around a filled shape from counting as its text.
+    private func textContrast(in element: XCUIElement, croppedToItsMiddle: Bool) throws -> Double {
+        var image = try XCTUnwrap(element.screenshot().image.cgImage)
+        if croppedToItsMiddle {
+            let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            image = try XCTUnwrap(
+                image.cropping(to: bounds.insetBy(dx: bounds.width * 0.25, dy: bounds.height * 0.25)))
+        }
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let context = try XCTUnwrap(
+            CGContext(
+                data: &pixels, width: image.width, height: image.height, bitsPerComponent: 8,
+                bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+
+        var counts: [[UInt8]: Int] = [:]
+        for start in stride(from: 0, to: pixels.count, by: 4) {
+            counts[Array(pixels[start..<start + 3]), default: 0] += 1
+        }
+        let ground = Self.luminance(try XCTUnwrap(counts.max { $0.value < $1.value }?.key))
+
+        return counts.keys.map { color in
+            let ink = Self.luminance(color)
+            return (max(ink, ground) + 0.05) / (min(ink, ground) + 0.05)
+        }.max() ?? 1
+    }
+
+    private static func luminance(_ color: [UInt8]) -> Double {
+        let linear = color.map { channel -> Double in
+            let value = Double(channel) / 255
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    }
+}
