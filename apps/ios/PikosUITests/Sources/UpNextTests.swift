@@ -85,6 +85,19 @@ final class UpNextTests: PikosUITestCase {
         wait(until: { self.finished("Standup", on: firstDay) == "1" })
     }
 
+    // qa: IOS-184
+    func testARepeatingBlocksCheckboxInUpNextFinishesThatDate() {
+        launch(with: ["Standup every day at \(soon)"])
+        showView("Inbox")
+        allowNotificationsIfAsked()
+        let block = upNextBlock("Standup")
+        let firstDay = scheduledStart(titled: "Standup")
+
+        let checkbox = CGVector(dx: 14, dy: 12)
+        block.coordinate(withNormalizedOffset: .zero).withOffset(checkbox).tap()
+        wait(until: { self.finished("Standup", on: firstDay) == "1" })
+    }
+
     private func finished(_ title: String, on start: String?) -> String? {
         pageColumn(
             "(SELECT COUNT(*) FROM pages p WHERE p.title = pages.title AND p.status = 'done' AND p.scheduled_start = '\(start ?? "")')",

@@ -250,11 +250,10 @@ struct DayPeek: View {
                     tint: CalendarPalette.tint(folderId: entry.folderId, colors: colors),
                     isDone: entry.status == "done",
                     height: placed.height,
-                    showsCheckbox: !entry.isRecurring || entry.isSyncedOrigin || !entry.isVirtual,
+                    showsCheckbox: !PageFacts(entry).waitsForEarlierDay,
                     isRecurring: entry.isRecurring,
                     onToggle: {
-                        guard !entry.isRecurring else { return }
-                        Task { await store.setStatus(pageId: entry.pageId, done: entry.status != "done") }
+                        Task { await OccurrenceActions.toggleDone(PageFacts(entry), asking: $actions, in: store) }
                     }
                 )
                 .frame(width: max(slot.width, 1), height: placed.height)
