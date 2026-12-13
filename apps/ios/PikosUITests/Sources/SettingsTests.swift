@@ -43,6 +43,26 @@ final class SettingsTests: PikosUITestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: database.path), "holding the workspace")
     }
 
+    // qa: IOS-193
+    func testAnExportsFileIsGoneOnceTheShareSheetCloses() throws {
+        let exports = try appContainer().appendingPathComponent("tmp/pikos-export", isDirectory: true)
+        try? FileManager.default.removeItem(at: exports)
+        openYourData()
+        let markdown = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Markdown'")).firstMatch
+        XCTAssertTrue(markdown.exists(within: Self.timeout), "Your data is open")
+        for _ in 0..<6 where !markdown.isHittable { app.collectionViews.firstMatch.swipeUp() }
+
+        markdown.tap()
+        let shareSheet = app.otherElements["ActivityListView"].firstMatch
+        XCTAssertTrue(shareSheet.exists(within: Self.timeout), "the system share sheet opens")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: exports.path), "holding the exported file")
+        app.buttons["Close"].firstMatch.tap()
+
+        let removed = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in !FileManager.default.fileExists(atPath: exports.path) }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [removed], timeout: 10), .completed, "nothing of the export stays behind")
+    }
+
     // qa: IOS-104:2
     func testRestoringABackupPutsItsPagesBackAndKeepsWhatWasThereAsABackup() throws {
         let backups = try appDocuments().appendingPathComponent("Backups", isDirectory: true)
@@ -122,8 +142,13 @@ final class SettingsTests: PikosUITestCase {
     }
 
     /// The app's own Documents, where backups go rather than the workspace directory a test hands
-    /// the app: the simulator's container for the app's bundle id, a sibling of the runner's own.
+    /// the app.
     private func appDocuments() throws -> URL {
+        try appContainer().appendingPathComponent("Documents", isDirectory: true)
+    }
+
+    /// The simulator's container for the app's bundle id, a sibling of the runner's own.
+    private func appContainer() throws -> URL {
         let bundleId = try XCTUnwrap(app.value(forKey: "bundleID") as? String, "XCTest no longer names the app")
         let containers = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
         let container = try FileManager.default.contentsOfDirectory(at: containers, includingPropertiesForKeys: nil)
@@ -131,6 +156,6 @@ final class SettingsTests: PikosUITestCase {
                 let metadata = $0.appendingPathComponent(".com.apple.mobile_container_manager.metadata.plist")
                 return NSDictionary(contentsOf: metadata)?["MCMMetadataIdentifier"] as? String == bundleId
             }
-        return try XCTUnwrap(container, "the app's container").appendingPathComponent("Documents", isDirectory: true)
+        return try XCTUnwrap(container, "the app's container")
     }
 }

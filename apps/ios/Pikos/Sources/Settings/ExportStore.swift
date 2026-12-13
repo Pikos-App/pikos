@@ -143,6 +143,8 @@ public final class ExportStore {
         guard let workspace = workspace(), isExporting == nil else { return }
         isExporting = format
         defer { isExporting = nil }
+        // One left by an export the app was closed on.
+        removeExport()
 
         do {
             let url = try await write(format, from: workspace, includeSynced: includeSynced)
@@ -151,9 +153,19 @@ public final class ExportStore {
             Self.log.error(
                 "exporting \(format.rawValue, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
             )
+            removeExport()
             errorMessage = FailureText.message(error)
         }
     }
+
+    /// Called once the share sheet has gone, shared or not. Takes the whole folder, since only one
+    /// export runs at a time and none starts while its sheet is up.
+    func removeExport() {
+        Self.removeTemporary(Self.exportsFolder, holding: "an export's file")
+    }
+
+    private static let exportsFolder = FileManager.default.temporaryDirectory
+        .appendingPathComponent("pikos-export", isDirectory: true)
 
     /// One page as a file to share: its `.md`, or a zip of the `.md` and its images when it has any.
     /// Nil before the workspace opens.
@@ -186,22 +198,24 @@ public final class ExportStore {
     func removeSharedPage() {
         guard let folder = sharedPageFolder else { return }
         sharedPageFolder = nil
+        Self.removeTemporary(folder, holding: "a shared page's file")
+    }
 
+    private static func removeTemporary(_ folder: URL, holding contents: String) {
         let isWritten = FileManager.default.fileExists(atPath: folder.path)
         guard isWritten else { return }
 
         do {
             try FileManager.default.removeItem(at: folder)
         } catch {
-            Self.log.error("removing a shared page's file failed: \(FailureText.kind(error), privacy: .public)")
+            log.error("removing \(contents, privacy: .public) failed: \(FailureText.kind(error), privacy: .public)")
         }
     }
 
     private func write(
         _ format: Format, from workspace: Workspace, includeSynced: Bool
     ) async throws -> URL {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pikos-export", isDirectory: true)
+        let root = Self.exportsFolder
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let stamp = Self.stamp()

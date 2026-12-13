@@ -38,7 +38,7 @@ struct YourDataSettings: View {
             deleteSection
         }
         .task { exports.refreshDataFacts() }
-        .sheet(item: exportReady) { ready in
+        .sheet(item: exportReady, onDismiss: exports.removeExport) { ready in
             ShareSheet(url: ready.url) { exports.ready = nil }
         }
         .alert(
