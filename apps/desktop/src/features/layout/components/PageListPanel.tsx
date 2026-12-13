@@ -435,13 +435,13 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     const isNothingFlipped = completed.length === 0 && reopened.length === 0;
     if (isNothingFlipped) return;
 
-    const count = (ids: string[]) => (ids.length === 1 ? "" : ` ${ids.length}`);
+    const count = (ids: string[]) => `${ids.length} ${ids.length === 1 ? "page" : "pages"}`;
     const label =
       reopened.length === 0
-        ? `Marked${count(completed)} done`
+        ? `Completed ${count(completed)}`
         : completed.length === 0
-          ? `Marked${count(reopened)} not done`
-          : `Marked ${completed.length} done, ${reopened.length} not done`;
+          ? `Reopened ${count(reopened)}`
+          : `Completed ${count(completed)}, reopened ${reopened.length}`;
     requestUndoableAction(
       `flip-status:${crypto.randomUUID()}`,
       label,

@@ -36,6 +36,10 @@ interface ScheduleEntry {
   end: string | undefined;
 }
 
+function nameOf(page: PageSummary): string {
+  return page.title ? quoteTitle(page.title) : "Page";
+}
+
 function countOf(pages: unknown[]): string {
   return pages.length === 1 ? "" : ` ${pages.length} pages`;
 }
@@ -82,11 +86,12 @@ export function usePageRowActions() {
     }));
     void apply(moves);
 
-    requestUndoableAction(
-      `send-to-day:${crypto.randomUUID()}`,
-      `Moved${countOf(movable)} to ${DAY_NAMES[day]}`,
-      () => void apply(previous)
-    );
+    const [only] = movable;
+    const label =
+      only && movable.length === 1
+        ? `${nameOf(only)} moved to ${DAY_NAMES[day]}`
+        : `Moved ${movable.length} pages to ${DAY_NAMES[day]}`;
+    requestUndoableAction(`send-to-day:${crypto.randomUUID()}`, label, () => void apply(previous));
   }
 
   /** Clears each page's date, ending a repeating page's repeat first. Undo gives a
@@ -105,7 +110,10 @@ export function usePageRowActions() {
       pageId: p.id,
       start: p.scheduledStart ?? null,
     }));
-    const label = dated.length === 1 ? "Cleared the date" : `Cleared ${dated.length} dates`;
+    const [only] = dated;
+    const lost = rules.length > 0 ? "no longer repeats or has a date" : "no longer has a date";
+    const label =
+      only && dated.length === 1 ? `${nameOf(only)} ${lost}` : `Cleared ${dated.length} dates`;
     requestUndoableAction(`clear-date:${crypto.randomUUID()}`, label, () => {
       void apply(previous);
       for (const rule of rules) void recreateRule(rule);
@@ -183,10 +191,9 @@ export function usePageRowActions() {
     if (!rule) return;
 
     await deleteRecurrence(rule.id);
-    const name = page.title ? quoteTitle(page.title) : "Page";
     requestUndoableAction(
       `stop-repeating:${crypto.randomUUID()}`,
-      `${name} no longer repeats`,
+      `${nameOf(page)} no longer repeats`,
       () => void recreateRule(rule)
     );
   }

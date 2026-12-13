@@ -193,8 +193,8 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
     const undo = await skipOccurrences(page.id, dates);
     const label =
       dates.length === 1
-        ? `Deleted one day of ${quoteTitle(page.title)}`
-        : `Deleted ${dates.length} days of ${quoteTitle(page.title)}`;
+        ? `Deleted this date of ${quoteTitle(page.title)}`
+        : `Deleted ${dates.length} dates of ${quoteTitle(page.title)}`;
     requestUndoableAction(`skip:${page.id}:${gesturedDate}`, label, undo);
   }
 

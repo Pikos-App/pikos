@@ -255,7 +255,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
 
         {subtitleFocused ? (
           <textarea
-            aria-label="Page description"
+            aria-label="Page subtitle"
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
@@ -279,14 +279,14 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
                 onFocusEditor();
               }
             }}
-            placeholder="Add a description…"
+            placeholder="Add a subtitle…"
             ref={subtitleRef}
             rows={1}
             value={subtitleValue}
           />
         ) : (
           <div
-            aria-label="Page description"
+            aria-label="Page subtitle"
             // eslint-disable-next-line pikos/no-bare-outline-none -- focus swaps this for the description field, where the caret shows it
             className="mt-0.5 min-h-[1.6em] w-full cursor-text text-lg leading-[1.6] font-normal text-muted-foreground outline-none"
             onClick={handleSubtitleFocus}
@@ -304,7 +304,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
             {subtitleValue ? (
               <span className="line-clamp-3">{subtitleValue}</span>
             ) : (
-              <span className="text-subtle">Add a description…</span>
+              <span className="text-subtle">Add a subtitle…</span>
             )}
           </div>
         )}

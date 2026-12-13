@@ -819,7 +819,7 @@ appTest(
         await virtuals.first().click();
         await app.getByRole("button", { name: "Delete this date" }).click();
         await expect(virtuals).toHaveCount(before - 1);
-        const toast = app.getByRole("alert", { name: /Deleted one day of/ });
+        const toast = app.getByRole("alert", { name: /Deleted this date of/ });
         await toast.getByRole("button", { name: /Undo/ }).click();
         await expect(virtuals).toHaveCount(before);
       }

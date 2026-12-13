@@ -145,7 +145,7 @@ describe("usePageRowActions", () => {
 
     act(() => hook.result.current.actions.clearDates([pageNow(hook, id)]));
     await waitFor(() => expect(pageNow(hook, id).scheduledStart).toBeNull());
-    pressUndo(hook, "Cleared the date");
+    pressUndo(hook, "“Dentist” no longer has a date");
 
     await waitFor(() => expect(pageNow(hook, id).scheduledStart).toBe("2099-03-04T09:00:00"));
     expect(pageNow(hook, id).scheduledEnd).toBe("2099-03-04T10:00:00");

@@ -217,13 +217,13 @@ export function NotificationSettings() {
           >
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-medium">Default reminder time</p>
+                <p className="text-sm font-medium">Default reminder</p>
                 <p className="text-xs text-muted-foreground">
                   Applied to all scheduled pages unless overridden per-page.
                 </p>
               </div>
               <SettingPicker
-                label="Default reminder time"
+                label="Default reminder"
                 listClassName="w-40"
                 onChange={setDefaultReminderMinutes}
                 options={LEAD_TIME_OPTIONS}

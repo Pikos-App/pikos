@@ -292,7 +292,7 @@ appTest(
 
     // Cmd+Z fires the most recent undoable toast, which exists only once the delete
     // has been written; the occurrence leaves the calendar before that.
-    await expect(app.getByRole("alert", { name: /Deleted one day of/ })).toBeVisible();
+    await expect(app.getByRole("alert", { name: /Deleted this date of/ })).toBeVisible();
     await app.keyboard.press(mod("Mod+z"));
     await expect(calendar.getByLabel("Recurring")).toHaveCount(virtualsBefore);
   }
@@ -612,7 +612,7 @@ appTest(
     await expect(app.getByRole("button", { name: "Set schedule" })).toBeVisible();
 
     await app
-      .getByRole("alert", { name: /Cleared the date/ })
+      .getByRole("alert", { name: /no longer repeats or has a date/ })
       .getByRole("button", { name: "Undo" })
       .click();
 

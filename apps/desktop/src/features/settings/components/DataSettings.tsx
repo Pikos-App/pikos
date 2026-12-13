@@ -287,13 +287,13 @@ export function DataSettings({
       <TypedConfirmDialog
         busy={deleting}
         cancelLabel="Cancel"
-        confirmLabel="Delete everything"
+        confirmLabel="Delete all data"
         confirmPhrase="delete"
         description={DELETE_ALL_WARNING}
         onConfirm={() => void handleDeleteAll()}
         onOpenChange={setDeleteOpen}
         open={deleteOpen}
-        title="Delete all Pikos data?"
+        title="Delete everything on this device?"
         variant="destructive"
       />
     </div>

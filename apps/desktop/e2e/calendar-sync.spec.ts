@@ -184,7 +184,7 @@ appTest("resync then disconnect removes the account and its folder @mock-only", 
 
   const menu = app.getByRole("button", { name: /Account actions for/ });
   await menu.click();
-  await app.getByRole("menuitem", { name: "Resync now" }).click();
+  await app.getByRole("menuitem", { name: "Sync now" }).click();
 
   await menu.click();
   await app.getByRole("menuitem", { name: "Disconnect" }).click();

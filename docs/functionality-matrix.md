@@ -867,7 +867,7 @@ body silently.
 | F114 | Connect                                | ✅ app password; discovery validates first                  | ✅ OAuth PKCE loopback ⁷⁴                 | ⚠️ CalDAV only                        | 🚫 accounts stay on the device                         |
 | F115 | Reconnect the same account             | ✅ reuses the row, re-links dormant pages ⁷⁵                | ✅ same ⁷⁵                                | ⚠️ CalDAV only                        | 🚫 same                                                |
 | F116 | Disconnect                             | ⚠️ teardown per calendar, then dormant ⁷⁶                   | ⚠️ same + token revoke ⁷⁶                 | ✅ either provider                    | ⚠️ detached pages join                                 |
-| F117 | Manual resync ("Resync now")           | ✅ incremental poll from the stored cursor ⁷⁷               | ✅ same; `410 Gone` → full re-enumerate   | ✅ only when asked                    | — per device                                           |
+| F117 | Manual resync ("Sync now")             | ✅ incremental poll from the stored cursor ⁷⁷               | ✅ same; `410 Gone` → full re-enumerate   | ✅ only when asked                    | — per device                                           |
 | F118 | Full refresh ("Refresh from calendar") | ✅ re-enumerates + re-arms the deletion sweep ⁷⁷            | ⚠️ re-enumerates, sweep stays disarmed ⁷⁷ | ✅ same                               | — per device                                           |
 | F119 | Credentials expire / rotate            | ⚠️ banner + badge, polling stops ⁷⁸                         | ⚠️ same ⁷⁸                                | ⚠️ badge shown; repair is CalDAV only | — per device                                           |
 | F120 | Offline / unreachable                  | ✅ stale dot, cursor kept, retries; banner after an hour ⁷⁸ | ✅ same; rate limits map here too         | ✅ reported, nothing changed          | — per device                                           |
@@ -883,7 +883,7 @@ name can collide).
 ⁷⁶ Disconnect runs the per-calendar teardown (⁴⁹: mirrors delete, owned pages detach, folder
 de-flags or deletes), marks the account dormant, and deletes its keychain entry. Revoke and
 keychain delete are best-effort. An unreachable provider never blocks disconnecting.
-⁷⁷ Two different polls, split into the two rows above. "Resync now" runs exactly what a
+⁷⁷ Two different polls, split into the two rows above. "Sync now" runs exactly what a
 background pass runs, so with a cursor stored it cannot repair a drifted mirror. "Refresh from
 calendar" clears `sync_token` + `ctag` first, which is what forces the re-enumerate, and for
 CalDAV that arms the `authoritative_from` sweep. The only path that removes a mirror whose
@@ -894,7 +894,7 @@ stays false on a refresh: the engine reserves that flag for a cursor the
 _provider_ rejected.
 ⁷⁸ A dead credential is a state, not an error: the badge shows and the sync cursor survives.
 The account **stops being polled**. `load_accounts` selects `WHERE reconnect_needed = 0`, so
-the background pass skips it outright rather than spending a 401 per pass. "Resync now" runs
+the background pass skips it outright rather than spending a 401 per pass. "Sync now" runs
 regardless of the flag and clears it on the first clean sync, so a manual retry is what takes
 the badge down. On the desktop a banner over the editor and the calendar names the account,
 with Reconnect, from the moment the flag is set; it also shows for a calendar a sync pass has

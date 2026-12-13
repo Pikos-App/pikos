@@ -127,7 +127,8 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     const activePage = activePageId ? lookup(activePageId) : null;
     if (activePage && activePage.folderId === folder.id) setActivePage(null);
     setHiddenFolderIds((prev) => new Set([...prev, folder.id]));
-    const suffix = pageCount > 0 ? ` and ${pageCount} ${pageCount === 1 ? "page" : "pages"}` : "";
+    const suffix =
+      pageCount > 0 ? ` and its ${pageCount} ${pageCount === 1 ? "page" : "pages"}` : "";
     setToastItems((prev) => [
       ...prev,
       {

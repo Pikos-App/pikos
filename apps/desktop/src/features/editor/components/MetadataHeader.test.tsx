@@ -395,7 +395,7 @@ describe("MetadataHeader — the caret stays where you put it", () => {
   });
 
   it("does not move the caret while you type in the description", async () => {
-    const { field, setSelectionRange } = await focusField("Page description");
+    const { field, setSelectionRange } = await focusField("Page subtitle");
 
     fireEvent.change(field, { target: { value: "WeXekly" } });
 
@@ -414,7 +414,7 @@ describe("MetadataHeader — the caret stays where you put it", () => {
 
 describe.each([
   { field: "title", label: "Page title" },
-  { field: "subtitle", label: "Page description" },
+  { field: "subtitle", label: "Page subtitle" },
 ] as const)("MetadataHeader — a $field synced in while its field is open", ({ field, label }) => {
   const page = makePage({ scheduleLocked: false, subtitle: "Weekly", syncState: null });
 
@@ -487,7 +487,7 @@ describe("MetadataHeader — leaving a field commits it", () => {
   });
 
   it("writes the description on blur", async () => {
-    const { field, updatePage } = await editField("Page description", "the quarterly one");
+    const { field, updatePage } = await editField("Page subtitle", "the quarterly one");
 
     await act(async () => {
       fireEvent.blur(field);

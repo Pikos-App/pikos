@@ -36,9 +36,9 @@ appTest("open page and edit content @smoke", async ({ app }) => {
     "renamed page"
   );
 
-  const descDisplay = app.getByLabel("Page description");
+  const descDisplay = app.getByLabel("Page subtitle");
   await descDisplay.click();
-  const descInput = app.getByRole("textbox", { name: "Page description" });
+  const descInput = app.getByRole("textbox", { name: "Page subtitle" });
   await app.keyboard.type("A short summary");
   await expect(descInput).toHaveValue("A short summary");
 
@@ -50,7 +50,7 @@ appTest("open page and edit content @smoke", async ({ app }) => {
   await app.locator("[data-page-list-item]").getByText("other page").click();
   await app.locator("[data-page-list-item]").getByText("renamed page").click();
   await expect(app.getByLabel("Page title")).toHaveText("renamed page");
-  await expect(app.getByLabel("Page description")).toHaveText("A short summary");
+  await expect(app.getByLabel("Page subtitle")).toHaveText("A short summary");
   await expect(editor).toContainText("Hello world");
 });
 
@@ -70,8 +70,8 @@ appTest("typing into the middle of a title or description stays there @smoke", a
   await app.keyboard.type("XY");
   await expect(titleInput).toHaveValue("abcXYdef");
 
-  await app.getByLabel("Page description").click();
-  const descInput = app.getByRole("textbox", { name: "Page description" });
+  await app.getByLabel("Page subtitle").click();
+  const descInput = app.getByRole("textbox", { name: "Page subtitle" });
   await app.keyboard.type("abcdef");
   await app.keyboard.press("ArrowLeft");
   await app.keyboard.press("ArrowLeft");

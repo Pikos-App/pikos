@@ -60,10 +60,8 @@ appTest(
       async () => {
         await quickAdd(app, "budget plan");
         await openEditorForPage(app, "budget plan");
-        await app.getByRole("button", { name: "Page description" }).click();
-        await app
-          .getByRole("textbox", { name: "Page description" })
-          .fill("Review the harbour lease");
+        await app.getByRole("button", { name: "Page subtitle" }).click();
+        await app.getByRole("textbox", { name: "Page subtitle" }).fill("Review the harbour lease");
         await app.keyboard.press("Enter");
         await search(app, "harbour");
         const row = result(app, "budget plan");
