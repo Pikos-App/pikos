@@ -711,7 +711,7 @@ struct CalendarGrid: View {
 
     private static func accessibleDayLabel(_ day: String) -> String {
         guard let date = date(from: day) else { return day }
-        return date.formatted(.dateTime.weekday(.wide).month(.wide).day())
+        return date.formatted(.gregorianDay.weekday(.wide).month(.wide).day())
     }
 
     /// Stepped from a real midnight: a bare hour component has no date to be an hour of.

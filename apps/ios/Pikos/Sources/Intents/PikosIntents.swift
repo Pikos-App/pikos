@@ -239,7 +239,7 @@ struct PageEntity: AppEntity, Identifiable {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Page"
 
     var displayRepresentation: DisplayRepresentation {
-        let place = [folder, date.map { $0.formatted(date: .abbreviated, time: .omitted) }]
+        let place = [folder, date.map { $0.formatted(.gregorianDay.day().month(.abbreviated).year()) }]
             .compactMap { $0 }
             .joined(separator: " · ")
         return DisplayRepresentation(

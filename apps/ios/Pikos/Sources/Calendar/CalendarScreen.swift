@@ -356,8 +356,8 @@ struct CalendarScreen: View {
         guard let first = days.first, let last = days.last else { return title }
 
         switch effectiveSpan {
-        case .day: return first.formatted(.dateTime.weekday(.wide).month(.wide).day())
-        case .month: return anchor.formatted(.dateTime.month(.wide).year())
+        case .day: return first.formatted(.gregorianDay.weekday(.wide).month(.wide).day())
+        case .month: return anchor.formatted(.gregorianDay.month(.wide).year())
         case .threeDays, .week: return String(localized: "\(Self.monthDay(first)) to \(endLabel(from: first, to: last))")
         }
     }
@@ -365,26 +365,26 @@ struct CalendarScreen: View {
     private var title: String {
         guard let first = days.first, let last = days.last else { return String(localized: "Calendar") }
         if effectiveSpan == .day {
-            return first.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+            return first.formatted(.gregorianDay.weekday(.abbreviated).month(.abbreviated).day())
         }
         if effectiveSpan == .month {
-            return anchor.formatted(.dateTime.month(.wide))
+            return anchor.formatted(.gregorianDay.month(.wide))
         }
         return "\(Self.monthDay(first)) – \(endLabel(from: first, to: last))"
     }
 
     private static func monthDay(_ date: Date) -> String {
-        date.formatted(.dateTime.month(.abbreviated).day())
+        date.formatted(.gregorianDay.month(.abbreviated).day())
     }
 
     /// The range's last day, without its month where the first day has said it.
     private func endLabel(from first: Date, to last: Date) -> String {
         let sameMonth = calendar.isDate(first, equalTo: last, toGranularity: .month)
-        return sameMonth ? last.formatted(.dateTime.day()) : Self.monthDay(last)
+        return sameMonth ? last.formatted(.gregorianDay.day()) : Self.monthDay(last)
     }
 
     private var subline: String {
-        let year = (days.first ?? anchor).formatted(.dateTime.year())
+        let year = (days.first ?? anchor).formatted(.gregorianDay.year())
         return "\(year) · \(effectiveSpan.label)"
     }
 

@@ -277,10 +277,10 @@ struct ScheduleLabel: View {
     private var formatted: String {
         guard let parsed else { return iso }
         if let rangeEnd {
-            return parsed.formatted(.dateTime.month(.abbreviated).day()) + " – "
-                + rangeEnd.formatted(.dateTime.month(.abbreviated).day())
+            return parsed.formatted(.gregorianDay.month(.abbreviated).day()) + " – "
+                + rangeEnd.formatted(.gregorianDay.month(.abbreviated).day())
         }
-        let calendar = Calendar.current
+        let calendar = Calendar.current.withGregorianMonths
         let time = ClockTime.string(parsed)
         let daysAway = calendar.dateComponents(
             [.day], from: calendar.startOfDay(for: today), to: calendar.startOfDay(for: parsed)
@@ -296,8 +296,8 @@ struct ScheduleLabel: View {
         let sameYear = calendar.isDate(parsed, equalTo: today, toGranularity: .year)
         let day =
             sameYear
-            ? parsed.formatted(.dateTime.month(.abbreviated).day())
-            : parsed.formatted(.dateTime.day().month(.abbreviated).year())
+            ? parsed.formatted(.gregorianDay.month(.abbreviated).day())
+            : parsed.formatted(.gregorianDay.day().month(.abbreviated).year())
         return isAllDay ? day : "\(day), \(time)"
     }
 }

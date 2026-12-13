@@ -229,7 +229,8 @@ struct RepeatSheet: View {
                 switch kind {
                 case .never: setEnds(.never)
                 case .onDay:
-                    let monthOut = Calendar.current.date(byAdding: .month, value: 1, to: anchor.date) ?? anchor.date
+                    let calendar = Calendar.current.withGregorianMonths
+                    let monthOut = calendar.date(byAdding: .month, value: 1, to: anchor.date) ?? anchor.date
                     setEnds(.onDay(day: DayLabel.today(now: monthOut)))
                 case .afterCount: setEnds(.afterCount(count: 10))
                 }

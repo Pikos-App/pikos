@@ -1,4 +1,5 @@
 import PikosCore
+import PikosSupport
 import SwiftUI
 
 /// A repeat people pick by name, the desktop's presets, each named from the page's own day so
@@ -43,49 +44,8 @@ struct RepeatPreset {
                 title: String(localized: "Every month \(anchor.weekOfMonthLabel)"),
                 rule: rule(.monthly, weekdays: [anchor.weekday], monthWeek: anchor.weekOfMonth)),
             RepeatPreset(
-                title: String(localized: "Every year on \(anchor.date.formatted(.dateTime.month(.abbreviated).day()))"),
+                title: String(localized: "Every year on \(anchor.dayOfYearLabel)"),
                 rule: rule(.yearly)),
         ]
-    }
-}
-
-/// What the presets are named from: the day a page's repeat starts on.
-struct RepeatAnchor {
-    let date: Date
-
-    init(_ date: Date) { self.date = date }
-
-    /// Monday-first, as the rule layer numbers weekdays.
-    var weekday: UInt32 {
-        UInt32((Calendar.current.component(.weekday, from: date) + 5) % 7)
-    }
-
-    var weekdayName: String { date.formatted(.dateTime.weekday(.wide)) }
-
-    /// "on the 17th".
-    var dayOfMonthLabel: String {
-        String(localized: "on the \(Self.ordinal(Calendar.current.component(.day, from: date)))")
-    }
-
-    /// The desktop's reading of the start's week: a day in its month's last seven is "the last",
-    /// since that late it almost always means month end, and a fifth week would skip most months.
-    var weekOfMonth: Int32 {
-        let calendar = Calendar.current
-        let day = calendar.component(.day, from: date)
-        let length = calendar.range(of: .day, in: .month, for: date)?.count ?? 31
-        return day + 7 > length ? -1 : Int32((day + 6) / 7)
-    }
-
-    /// "on the 3rd Tuesday", "on the last Friday".
-    var weekOfMonthLabel: String {
-        let week = weekOfMonth
-        let position = week == -1 ? String(localized: "last") : Self.ordinal(Int(week))
-        return String(localized: "on the \(position) \(weekdayName)")
-    }
-
-    private static func ordinal(_ number: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .ordinal
-        return formatter.string(from: NSNumber(value: number)) ?? "\(number)"
     }
 }

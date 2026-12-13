@@ -118,7 +118,7 @@ struct MonthGrid: View {
 
     private static func accessibleLabel(_ day: String, count: Int, isToday: Bool) -> String {
         guard let date = StorageTimestamp.wallClock(day) else { return day }
-        var parts = [date.formatted(.dateTime.weekday(.wide).month(.wide).day())]
+        var parts = [date.formatted(.gregorianDay.weekday(.wide).month(.wide).day())]
         if isToday { parts.append(String(localized: "today")) }
         switch count {
         case 0: parts.append(String(localized: "nothing scheduled"))

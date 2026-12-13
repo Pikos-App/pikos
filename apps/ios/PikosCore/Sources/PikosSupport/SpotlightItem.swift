@@ -32,6 +32,6 @@ public enum SpotlightItem {
     /// Never "Today" or "Tomorrow": an entry is rewritten only when its page is, so either would
     /// outlive its day.
     private static func dayLabel(_ date: Date) -> String {
-        date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        date.formatted(.gregorianDay.weekday(.abbreviated).day().month(.abbreviated))
     }
 }

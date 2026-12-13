@@ -92,9 +92,8 @@ public final class SettingsStore {
     }
 
     /// The reader's calendar with their week start applied, put in the environment at the root.
-    /// Built from `Calendar.current` so only the first weekday changes.
     public var calendar: Calendar {
-        var calendar = Calendar.current
+        var calendar = Calendar.current.withGregorianMonths
         calendar.firstWeekday = weekStart.rawValue
         return calendar
     }

@@ -116,6 +116,20 @@ final class CalendarTests: PikosUITestCase {
         XCTAssertFalse(back.exists)
     }
 
+    func testAPhoneOnTheHebrewCalendarNamesMonthAndItsDaysAsTheyAreNumbered() {
+        launch(arguments: ["-AppleLocale", "en_US@calendar=hebrew"])
+        app.buttons["Calendar"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch.tap()
+        app.buttons["Month"].firstMatch.tap()
+
+        let month = Date().formatted(.dateTime.month(.wide))
+        let monthTitle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Visible days, \(month)"))
+        XCTAssertTrue(monthTitle.firstMatch.exists(within: Self.timeout))
+        let today = Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) + ", today"
+        let todayCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", today)).firstMatch
+        XCTAssertTrue(todayCell.exists(within: Self.timeout))
+    }
+
     // qa: IOS-102
     func testMonthMarksTheDayTheBarsAddLandsOn() {
         app.buttons["Calendar"].firstMatch.tap()

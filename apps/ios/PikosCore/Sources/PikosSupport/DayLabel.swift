@@ -7,10 +7,10 @@ import Foundation
 ///
 /// A `YYYY-MM-DD` in this app is always a proleptic Gregorian date, because
 /// that is what SQLite holds and what the Rust compares. The reader's calendar
-/// decides how a date is shown, never how one is parsed or written: a device
-/// on the Buddhist calendar numbers 2026 as 2569, and a key built from that
-/// matches no row and empties the view with nothing logged. Hence
-/// [`gregorian(like:)`], which borrows only the time zone from the caller's calendar.
+/// never decides how one is parsed or written: a device on the Buddhist calendar
+/// numbers 2026 as 2569, and a key built from that matches no row and empties the
+/// view with nothing logged. Hence [`gregorian(like:)`], which borrows only the
+/// time zone from the caller's calendar.
 public enum DayLabel {
     /// "Today", "Tomorrow", or a short date in the reader's locale.
     ///
@@ -33,8 +33,7 @@ public enum DayLabel {
             return "Tomorrow"
         }
 
-        // The one place that should follow a non-Gregorian device setting.
-        return day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        return day.formatted(.gregorianDay(in: calendar).weekday(.abbreviated).day().month(.abbreviated))
     }
 
     /// A bare day for listing several at once, in the reader's locale order.
@@ -43,7 +42,7 @@ public enum DayLabel {
     /// Falls back to the raw date, like [`relative`].
     public static func short(_ date: String, calendar: Calendar = .current) -> String {
         guard let day = self.date(from: date, in: calendar) else { return date }
-        return day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        return day.formatted(.gregorianDay(in: calendar).weekday(.abbreviated).day().month(.abbreviated))
     }
 
     /// Today, as the `YYYY-MM-DD` key the shared Rust compares against.
