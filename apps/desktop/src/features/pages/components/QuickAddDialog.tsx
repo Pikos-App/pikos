@@ -4,8 +4,9 @@
 // A thin shell plus a body that unmounts on close, so reopening resets all state via useState
 // initializers with no reset effect.
 
-import type { PagePriority, ParsedInput, ParseResult } from "@pikos/core";
+import type { Page, PagePriority, ParsedInput, ParseResult } from "@pikos/core";
 import {
+  belongsToView,
   datesNewPageToday,
   DAY_BEFORE_MINUTES,
   folderIdForNewPage,
@@ -15,6 +16,7 @@ import {
   NLP_PRIORITY_MAP,
   parseInput,
   quickAddHighlightTokens,
+  shouldOverlayPageList,
   snapScheduleToRule,
   storageErrorUserMessage,
   toStorageError,
@@ -36,9 +38,11 @@ import { MOD_KEY_SPOKEN } from "@/shared/constants/platform";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
+import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import type { NewPageFields } from "@/shared/context/usePageWrites";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { useCalendarDayInView } from "@/shared/hooks/useCalendarDays";
+import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { createLogger } from "@/shared/logger";
 
@@ -124,6 +128,12 @@ export function QuickAddDialog() {
   );
 }
 
+interface Added {
+  /** The first page the line made, on the date it was given. */
+  page: Page;
+  count: number;
+}
+
 interface QuickAddDialogBodyProps {
   onClose: () => void;
 }
@@ -131,7 +141,18 @@ interface QuickAddDialogBodyProps {
 function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
   const { createPage, createRecurrence, folders, scheduleOnce, tags, updatePage } = usePages();
   const allTagNames = tags.map((t) => t.name);
-  const { activeViewId, dialogPrefill, openPage, rightPanel } = useUI();
+  const {
+    activeViewId,
+    dialogPrefill,
+    openPage,
+    rightPanel,
+    setActiveViewId,
+    setFocusZen,
+    setPageListDrawerOpen,
+    setSidebarCollapsed,
+  } = useUI();
+  const { showNoticeWithAction } = useUndoDelete();
+  const isPageListOverlaid = shouldOverlayPageList(useLayoutMode());
   const calendarDay = useCalendarDayInView();
   const { defaultFolderId: settingsDefaultFolder } = useAppSettings();
   // Reminder rows are raw CRUD — PagesContext doesn't carry them, so the new
@@ -298,9 +319,8 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     }
   }
 
-  /** Shared submission logic. Returns the created page's id + title, or null on validation fail.
-   *  For finite-recurrence input, `id` is the first created page. */
-  async function submitPage(): Promise<{ id: string; title: string } | null> {
+  /** Shared submission logic. Null when the line was empty or the write was refused. */
+  async function submitPage(): Promise<Added | null> {
     const trimmed = inputValue.trim();
     if (!trimmed) {
       setShake(true);
@@ -322,7 +342,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     }
   }
 
-  async function executeCreate(result: ParseResult): Promise<{ id: string; title: string } | null> {
+  async function executeCreate(result: ParseResult): Promise<Added | null> {
     const parsed = firstParsed(result);
 
     let resolvedFolderId = folderValue;
@@ -396,11 +416,11 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
         ...(ruleEnd ? { scheduledEnd: ruleEnd } : {}),
       });
       await writeReminders(page.id, parsed);
-      return { id: page.id, title };
+      return { count: 1, page: { ...page, scheduledStart: ruleStart } };
     }
 
     if (result.type === "finite") {
-      let firstId: string | null = null;
+      let first: Page | null = null;
       for (const inp of result.inputs) {
         const finPatch: NewPageFields = {};
         if (resolvedPriority !== 0) finPatch.priority = resolvedPriority;
@@ -414,13 +434,13 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
           title: inp.title || title,
           ...finPatch,
         });
-        if (firstId === null) firstId = pg.id;
+        first ??= { ...pg, scheduledStart: inp.scheduledStart ?? null };
         if (inp.scheduledStart) {
           await scheduleOnce(pg.id, inp.scheduledStart, inp.scheduledEnd);
         }
         await writeReminders(pg.id, inp);
       }
-      return firstId ? { id: firstId, title } : null;
+      return first ? { count: result.inputs.length, page: first } : null;
     }
 
     const page = await createPage({ folderId: resolvedFolderId, title, ...patch });
@@ -431,18 +451,48 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     }
     await writeReminders(page.id, parsed);
 
-    return { id: page.id, title };
+    return { count: 1, page: { ...page, scheduledStart: resolvedDate } };
   }
 
   async function handleSubmit() {
-    const result = await submitPage();
-    if (result !== null) onClose();
+    const added = await submitPage();
+    if (added === null) return;
+
+    onClose();
+    sayWhereItWent(added);
+  }
+
+  /** Silent when the page landed in the list on screen. Names the folder or the Inbox, never
+   *  Upcoming, whose week a later date falls outside. */
+  function sayWhereItWent({ count, page }: Added) {
+    const isInView = belongsToView(page, activeViewId, localToday());
+    if (isInView) return;
+
+    const folder = folders.find((f) => f.id === page.folderId);
+    const place = folder ? folder.name || "Untitled" : "Inbox";
+    const label = count === 1 ? `Added to ${place}` : `Added ${count} pages to ${place}`;
+    showNoticeWithAction(label, {
+      label: "View",
+      onClick: () => showList(folder?.id ?? "inbox"),
+    });
+  }
+
+  function showList(viewId: string) {
+    setActiveViewId(viewId);
+
+    if (isPageListOverlaid) {
+      setPageListDrawerOpen(true);
+      return;
+    }
+
+    setFocusZen(false);
+    setSidebarCollapsed(false);
   }
 
   async function handleSubmitAndOpen() {
     const result = await submitPage();
     if (result === null) return;
-    openPage(result.id, { focusBody: true });
+    openPage(result.page.id, { focusBody: true });
     onClose();
   }
 
@@ -451,7 +501,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     const result = await submitPage();
     if (result === null) return;
 
-    setAddedFeedback(result.title);
+    setAddedFeedback(result.page.title);
     setInputValue("");
     setDateValue(null);
     setEndDateValue(null);

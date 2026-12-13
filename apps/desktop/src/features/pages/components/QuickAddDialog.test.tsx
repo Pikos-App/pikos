@@ -5,7 +5,7 @@
 import { formatDateOnly, localToday } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { addDays } from "date-fns";
+import { addDays, format } from "date-fns";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -13,6 +13,7 @@ import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { AppSettingsProvider } from "@/shared/context/AppSettingsContext";
 import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
+import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 import { QuickAddDialog } from "./QuickAddDialog";
@@ -25,11 +26,20 @@ afterEach(() => {
 });
 
 function Harness() {
-  const { activePageId, setOpenDialog } = useUI();
+  const { activePageId, activeViewId, setOpenDialog, sidebarCollapsed } = useUI();
+  const { toastItems } = useUndoDelete();
   return (
     <>
       <button onClick={() => setOpenDialog("quick-add")}>open quick add</button>
       <output data-testid="open-page">{activePageId}</output>
+      <output data-testid="view">{activeViewId}</output>
+      <output data-testid="list">{sidebarCollapsed ? "hidden" : "shown"}</output>
+      {toastItems.map((item) => (
+        <div key={item.id} role="alert">
+          <p>{item.label}</p>
+          <button onClick={item.action?.onClick}>{item.action?.label}</button>
+        </div>
+      ))}
       <QuickAddDialog />
     </>
   );
@@ -127,6 +137,55 @@ describe("QuickAddDialog — the day a dateless line lands on", () => {
 
     await waitFor(() => expect(createSchedule).toHaveBeenCalledOnce());
     expect(createSchedule.mock.calls[0]![0].scheduledStart).toBe(localToday());
+  });
+});
+
+describe("QuickAddDialog — where the page went", () => {
+  function showView(viewId: string) {
+    localStorage.setItem(STORAGE_KEYS.lastActiveViewId, JSON.stringify(viewId));
+  }
+
+  async function expectClosedWithNoNotice() {
+    await waitFor(() => expect(screen.queryByLabelText("Quick add input")).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+  }
+
+  // qa: QADD-15
+  it("says the Inbox took a page dated past the view, and View shows the list it's in", async () => {
+    showView("today");
+    localStorage.setItem(STORAGE_KEYS.sidebarCollapsed, "true");
+    await quickAdd("Renew the lease in 30 days");
+
+    expect(await screen.findByText("Added to Inbox")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+
+    expect(screen.getByTestId("view").textContent).toBe("inbox");
+    expect(screen.getByTestId("list").textContent).toBe("shown");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("counts the pages when the line made several", async () => {
+    showView("today");
+    const [first, second] = [2, 3].map((days) => format(addDays(new Date(), days), "EEE"));
+    await quickAdd(`Swim ${first}/${second}`);
+
+    expect(await screen.findByText("Added 2 pages to Inbox")).toBeTruthy();
+  });
+
+  it("says nothing when the page is in the view on screen", async () => {
+    showView("inbox");
+    await quickAdd("Renew the lease in 30 days");
+
+    await expectClosedWithNoNotice();
+  });
+
+  it("says nothing when Shift+Enter opens the page", async () => {
+    showView("today");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Renew the lease in 30 days" } });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+
+    await expectClosedWithNoNotice();
   });
 });
 

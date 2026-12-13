@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { FocusEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 
-interface ToastAction {
+export interface ToastAction {
   label: string;
   onClick: () => void;
 }
