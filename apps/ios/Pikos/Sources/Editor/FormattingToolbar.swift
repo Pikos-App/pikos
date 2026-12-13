@@ -37,6 +37,7 @@ struct FormattingToolbar: View {
             .buttonStyle(.plain)
             .foregroundStyle(Color.textSecondary)
             .accessibilityLabel("Insert photo")
+            .accessibilityShowsLargeContentViewer { Label("Insert photo", systemImage: "photo") }
 
             moreMenu
 
@@ -52,8 +53,14 @@ struct FormattingToolbar: View {
             .buttonStyle(.plain)
             .foregroundStyle(Color.textSecondary)
             .accessibilityLabel("Hide keyboard")
+            .accessibilityShowsLargeContentViewer {
+                Label("Hide keyboard", systemImage: "keyboard.chevron.compact.down")
+            }
         }
         .padding(.horizontal, 4)
+        // Eight icons share the screen's width: past this size they overlap and push the last one off
+        // it, so a hold on a button shows it large instead.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     /// The rest of the formatting, with the current state ticked. A menu, not a second row, which
@@ -84,6 +91,7 @@ struct FormattingToolbar: View {
         }
         .foregroundStyle(hasActiveExtra ? Color.textAction : Color.textSecondary)
         .accessibilityLabel("More formatting")
+        .accessibilityShowsLargeContentViewer { Label("More formatting", systemImage: "textformat") }
     }
 
     /// Whether something behind the menu is active at the caret, so the button shows it unopened.
@@ -111,6 +119,7 @@ struct FormattingToolbar: View {
         .foregroundStyle(active ? Color.textAction : Color.textSecondary)
         .accessibilityLabel("Link")
         .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Label("Link", systemImage: "link") }
     }
 
     private func markButton(_ mark: EditorController.Mark, systemImage: String) -> some View {
@@ -128,6 +137,7 @@ struct FormattingToolbar: View {
         .foregroundStyle(active ? Color.textAction : Color.textSecondary)
         .accessibilityLabel(label(for: mark))
         .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Label(label(for: mark), systemImage: systemImage) }
     }
 
     private func blockButton(
@@ -147,6 +157,7 @@ struct FormattingToolbar: View {
         .foregroundStyle(active ? Color.textAction : Color.textSecondary)
         .accessibilityLabel(label)
         .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: systemImage) }
     }
 
     // MARK: - Menu items

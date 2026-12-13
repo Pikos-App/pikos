@@ -94,6 +94,34 @@ final class LargeTextTests: PikosUITestCase {
         XCTAssertFalse(more.exists)
     }
 
+    // qa: IOS-213
+    func testAtTheLargestTextTheFormattingBarFitsAndAHeldButtonShowsLarge() {
+        launch(with: ["Trip notes today"], arguments: Self.largestText)
+        showView("Inbox")
+        openPage("Trip notes")
+        tapIntoBody()
+        XCTAssertTrue(app.buttons["Hide keyboard"].firstMatch.exists(within: Self.timeout))
+
+        let labels = [
+            "Bold", "Italic", "Bullet list", "Task list", "Link", "Insert photo", "More formatting", "Hide keyboard",
+        ]
+        var previousEdge = app.windows.firstMatch.frame.minX
+        for label in labels {
+            let frame = app.buttons[label].firstMatch.frame
+            XCTAssertGreaterThanOrEqual(frame.minX, previousEdge - 0.5, "\(label) is clear of what's before it")
+            XCTAssertLessThanOrEqual(frame.width, 48, "\(label)'s icon stays in its space")
+            previousEdge = frame.maxX
+        }
+        XCTAssertLessThanOrEqual(previousEdge, app.windows.firstMatch.frame.maxX, "the last button is whole")
+
+        let bold = app.buttons["Bold"].firstMatch.frame
+        let enlarged = app.staticTexts["Bold"].firstMatch
+        XCTAssertFalse(enlarged.exists)
+        TouchPath(stops: [.init(point: CGPoint(x: bold.midX, y: bold.midY), hold: 4)]).perform(whileDown: {
+            XCTAssertTrue(enlarged.exists(within: 3), "the held button's name shows in the middle of the screen")
+        })
+    }
+
     // qa: IOS-155
     func testAtTheLargestTextTheSwitcherGivesAFolderNameTwoLines() {
         addFolder("Home garden")
