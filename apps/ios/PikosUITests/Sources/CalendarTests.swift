@@ -212,62 +212,76 @@ final class CalendarTests: PikosUITestCase {
     }
 
     // qa: IOS-28
-    func testTheCalendarButtonOpensOnTodayAtTheHourBeforeNow() throws {
-        try XCTSkipIf(Calendar.current.component(.hour, from: Date()) >= 15, "late in the day the grid opens near the evening anyway")
-        launch(with: ["Late swim today at 9pm"])
-        assertRowExists("Late swim")
+    func testTheCalendarButtonOpensOnTodayAtTheHourBeforeNow() {
+        let far = FarHour()
+        launch(with: ["Swim today at \(far.clock)"])
+        assertRowExists("Swim")
         app.buttons["Calendar"].firstMatch.tap()
 
         let grid = app.scrollViews.firstMatch
         XCTAssertTrue(grid.exists(within: Self.timeout))
-        let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late swim'")).firstMatch
-        for _ in 0..<6 where !block.isHittable { grid.swipeUp(velocity: .fast) }
-        XCTAssertTrue(block.isHittable, "scrolled down to the evening")
+        let block = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Swim'")).firstMatch
+        for _ in 0..<6 where !block.isHittable { far.scroll(grid) }
+        XCTAssertTrue(block.isHittable, "scrolled to the far hour")
         app.buttons["Next"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Today"].firstMatch.isEnabled, "and moved off today")
 
-        // Scrolling down folded the bar.
-        app.buttons["Show the bar"].firstMatch.tap()
+        // Only scrolling down folds the bar.
+        let show = app.buttons["Show the bar"].firstMatch
+        if show.exists { show.tap() }
         app.buttons["List"].firstMatch.tap()
-        assertRowExists("Late swim")
+        assertRowExists("Swim")
         app.buttons["Calendar"].firstMatch.tap()
         XCTAssertTrue(block.exists(within: Self.timeout), "back on today")
         XCTAssertFalse(app.buttons["Today"].firstMatch.isEnabled, "with today on screen")
-        XCTAssertFalse(block.isHittable, "at the hour before now rather than in the evening")
+        XCTAssertFalse(block.isHittable, "at the hour before now rather than the far hour")
     }
 
     // qa: IOS-76
-    func testPagingTheCalendarKeepsTheHoursOnScreen() throws {
-        try XCTSkipIf(Calendar.current.component(.hour, from: Date()) >= 15, "late in the day the grid opens near the evening anyway")
-        // The week strip shows the week of the day on screen, so the second evening is on the
+    func testPagingTheCalendarKeepsTheHoursOnScreen() {
+        let far = FarHour()
+        // The week strip shows the week of the day on screen, so the second page is on the
         // neighbour that shares today's week: tomorrow, or yesterday when today ends the week.
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
         let forward = Calendar.current.isDate(tomorrow, equalTo: Date(), toGranularity: .weekOfYear)
-        launch(with: ["Late swim today at 9pm", "Late run \(forward ? "tomorrow" : "yesterday") at 9pm"], animated: true)
+        launch(with: ["Swim today at \(far.clock)", "Run \(forward ? "tomorrow" : "yesterday") at \(far.clock)"], animated: true)
         let step = app.buttons[forward ? "Next" : "Previous"].firstMatch
         app.buttons["Calendar"].firstMatch.tap()
 
         let grid = app.scrollViews.firstMatch
         XCTAssertTrue(grid.exists(within: Self.timeout))
-        let swim = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late swim'")).firstMatch
+        let swim = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Swim'")).firstMatch
         XCTAssertTrue(swim.exists(within: Self.timeout))
-        XCTAssertFalse(swim.isHittable, "the grid opens away from the evening")
-        for _ in 0..<6 where !swim.isHittable { grid.swipeUp(velocity: .fast) }
-        XCTAssertTrue(swim.isHittable, "scrolled down to the evening")
+        XCTAssertFalse(swim.isHittable, "the grid opens away from the far hour")
+        for _ in 0..<6 where !swim.isHittable { far.scroll(grid) }
+        XCTAssertTrue(swim.isHittable, "scrolled to the far hour")
 
         step.tap()
-        let run = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Late run'")).firstMatch
+        let run = app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Run'")).firstMatch
         XCTAssertTrue(run.exists(within: Self.timeout), "the neighbouring day is on screen")
-        XCTAssertTrue(run.isHittable, "still in the evening")
+        XCTAssertTrue(run.isHittable, "still at the far hour")
 
         if forward { grid.swipeRight() } else { grid.swipeLeft() }
         XCTAssertTrue(swim.exists(within: Self.timeout), "a swipe goes back to today")
-        XCTAssertTrue(swim.isHittable, "still in the evening after a swipe")
+        XCTAssertTrue(swim.isHittable, "still at the far hour after a swipe")
 
         step.tap()
         XCTAssertTrue(run.exists(within: Self.timeout))
         app.otherElements["Week"].buttons.matching(NSPredicate(format: "label CONTAINS ', today'")).firstMatch.tap()
         XCTAssertTrue(swim.exists(within: Self.timeout), "the week strip goes back to today")
-        XCTAssertTrue(swim.isHittable, "still in the evening after picking a day")
+        XCTAssertTrue(swim.isHittable, "still at the far hour after picking a day")
+    }
+
+    /// An hour the grid doesn't show when it opens on the hour before now: the evening until noon, and
+    /// the early morning after, when the evening is already on screen.
+    @MainActor
+    private struct FarHour {
+        private let isEvening = Calendar.current.component(.hour, from: Date()) < 12
+
+        var clock: String { isEvening ? "9pm" : "7am" }
+
+        func scroll(_ grid: XCUIElement) {
+            if isEvening { grid.swipeUp(velocity: .fast) } else { grid.swipeDown(velocity: .fast) }
+        }
     }
 }
