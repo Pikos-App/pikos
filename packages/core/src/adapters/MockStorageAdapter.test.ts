@@ -1397,6 +1397,36 @@ describe("schedule and rule updates", () => {
     expect(await adapter.getRecurrenceRule(page.id)).toBeNull();
   });
 
+  it("deleteRecurrenceRule takes the date of a page that has no schedule of its own", async () => {
+    const page = await createTestPage();
+    const rule = await adapter.createRecurrenceRule({
+      pageId: page.id,
+      rrule: "FREQ=DAILY",
+      scheduledStart: "2026-01-01T09:00:00",
+      timezone: "America/Los_Angeles",
+    });
+
+    await adapter.deleteRecurrenceRule(rule.id);
+
+    expect((await adapter.getPage(page.id))?.scheduledStart).toBeUndefined();
+  });
+
+  it("deleteRecurrenceRule leaves a page with its own schedule on the date its repeat reached", async () => {
+    const page = await createTestPage();
+    await adapter.createPageSchedule({ pageId: page.id, scheduledStart: "2026-01-01T09:00:00" });
+    const rule = await adapter.createRecurrenceRule({
+      pageId: page.id,
+      rrule: "FREQ=DAILY",
+      scheduledStart: "2026-01-01T09:00:00",
+      timezone: "America/Los_Angeles",
+    });
+    await adapter.completeRecurringPage({ pageId: page.id });
+
+    await adapter.deleteRecurrenceRule(rule.id);
+
+    expect((await adapter.getPage(page.id))?.scheduledStart).toBe("2026-01-02T09:00:00");
+  });
+
   it("completeRecurringPage records the set and leaves rule exdates untouched", async () => {
     const page = await createTestPage();
     await adapter.updatePage(page.id, { scheduledStart: "2026-01-01T09:00:00" });
