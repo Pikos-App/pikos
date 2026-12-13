@@ -103,9 +103,10 @@ final class ScreenShapeTests: PikosUITestCase {
         XCTAssertTrue(switcher.waitForHittable())
         XCTAssertFalse(app.buttons["Calendar"].exists, "it starts in the split view")
 
+        let thisWeek = visibleDays.label
         app.buttons["Next"].firstMatch.tap()
-        let weekOn = Calendar.current.date(byAdding: .day, value: 7, to: Date())!
-        let dayShown = weekOn.formatted(.dateTime.month(.abbreviated).day())
+        let nextWeek = visibleDays.label
+        XCTAssertNotEqual(nextWeek, thisWeek, "the calendar moved on")
 
         showView("Inbox")
         let row = app.collectionViews.staticTexts["Trip notes"].firstMatch
@@ -132,12 +133,12 @@ final class ScreenShapeTests: PikosUITestCase {
         XCTAssertFalse(switcher.isHittable, "pushed over the list, in the phone's shell")
 
         app.navigationBars.buttons.firstMatch.tap()
-        let calendarPane = app.buttons["Calendar"].firstMatch
-        XCTAssertTrue(calendarPane.exists(within: Self.timeout), "the bar switches panes again")
-        calendarPane.tap()
-        let visibleDays = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Visible days'")).firstMatch
-        XCTAssertTrue(visibleDays.waitForHittable())
-        XCTAssertTrue(visibleDays.label.contains(dayShown), "the calendar is still a week on: \(visibleDays.label)")
+        XCTAssertTrue(app.buttons["Calendar"].firstMatch.exists(within: Self.timeout), "the bar switches panes again")
+
+        // Widened rather than switched to: the bar's Calendar button opens on today.
+        dragWindowCorner(to: Self.fullScreenCorner)
+        XCTAssertTrue(visibleDays.waitForHittable(), "the calendar is beside the list again")
+        XCTAssertEqual(visibleDays.label, nextWeek, "still a week on")
     }
 
     private var visibleDays: XCUIElement {
@@ -158,14 +159,19 @@ final class ScreenShapeTests: PikosUITestCase {
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
     }
 
-    /// Drags the corner handle iPadOS draws on a windowed app. Restored to the full screen after,
-    /// since the system remembers a window's size across launches.
+    private static let fullScreenCorner = CGVector(dx: 1, dy: 1)
+
+    /// Restored to the full screen after, since the system remembers a window's size across launches.
     private func resizeWindow(toWidth fraction: CGFloat) {
+        dragWindowCorner(to: CGVector(dx: fraction, dy: 0.95))
+        addTeardownBlock { @MainActor in self.dragWindowCorner(to: Self.fullScreenCorner) }
+    }
+
+    /// Drags the corner handle iPadOS draws on a windowed app to a point on the screen.
+    private func dragWindowCorner(to point: CGVector) {
         let screen = XCUIApplication(bundleIdentifier: "com.apple.springboard").windows.firstMatch
-        let handle = { self.app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -8, dy: -8)) }
-        handle().press(forDuration: 0.6, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.95)))
-        addTeardownBlock { @MainActor in
-            handle().press(forDuration: 0.6, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)))
-        }
+        let handle = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+            .withOffset(CGVector(dx: -8, dy: -8))
+        handle.press(forDuration: 0.6, thenDragTo: screen.coordinate(withNormalizedOffset: point))
     }
 }
