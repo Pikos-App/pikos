@@ -169,6 +169,7 @@ struct QuickAddSheet: View {
             .padding(.horizontal, 20)
             .padding(.top, 4)
             .padding(.bottom, 8)
+            .layoutPriority(1)
 
             if let parsed, parsed.hasAnything {
                 ExtrasRow(parsed: parsed, unmatchedFolder: unmatchedFolder)

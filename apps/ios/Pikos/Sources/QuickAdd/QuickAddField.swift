@@ -54,7 +54,6 @@ struct QuickAddField: UIViewRepresentable {
         view.backgroundColor = .clear
         view.textContainerInset = .zero
         view.textContainer.lineFragmentPadding = 0
-        view.isScrollEnabled = false
         view.returnKeyType = .done
         view.autocorrectionType = .default
         view.accessibilityLabel = Self.placeholder
@@ -101,12 +100,15 @@ struct QuickAddField: UIViewRepresentable {
         context.coordinator.restyle(view)
     }
 
+    /// As tall as its text up to five lines, or the height offered when that's less: at the largest
+    /// text five lines don't fit over the keyboard, and the overflow would sit under the sheet's title.
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
         let width = proposal.width ?? 320
         let shown: UIView = text.isEmpty ? context.coordinator.placeholder ?? uiView : uiView
         let fitted = shown.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        let line = Coordinator.font.lineHeight
-        return CGSize(width: width, height: min(max(fitted.height, line), line * 5))
+        let line = Coordinator.font.lineHeight + Coordinator.font.leading
+        let tallest = max(min(proposal.height ?? .infinity, line * 5), line)
+        return CGSize(width: width, height: min(max(fitted.height, line), tallest))
     }
 
     @MainActor

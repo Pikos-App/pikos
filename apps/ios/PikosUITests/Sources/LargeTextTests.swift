@@ -229,6 +229,23 @@ final class LargeTextTests: PikosUITestCase {
         wait(until: { emptyHeight > line.frame.height * 1.5 })
     }
 
+    // qa: IOS-216
+    func testAtTheLargestTextALongSentenceInQuickAddStaysUnderItsTitle() {
+        relaunchAtTheLargestText()
+        app.buttons["New page"].firstMatch.tap()
+        let line = textInput("What needs doing?")
+        XCTAssertTrue(line.exists(within: Self.timeout))
+        let bar = app.navigationBars["New page"].firstMatch
+
+        for words in ["Return the library book and the two films", " before the weekend trip to the coast"] {
+            line.typeText(words)
+
+            let chips = app.buttons["Folder: Inbox"].firstMatch
+            XCTAssertGreaterThanOrEqual(line.frame.minY, bar.frame.maxY, "the first line is clear of Cancel and Add")
+            XCTAssertLessThanOrEqual(line.frame.maxY, chips.frame.minY, "and the last of the chips")
+        }
+    }
+
     // qa: IOS-159
     func testAtTheLargestTextQuickAddsChipsStayOnScreenAroundTheirText() {
         let folder = "Home garden and greenhouse"
