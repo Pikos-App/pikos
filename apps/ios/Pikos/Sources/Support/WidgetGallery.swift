@@ -35,6 +35,7 @@
             .padding(.horizontal, 32)
             .padding(.top, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // access-ok: stands in for a wallpaper.
             .background(board == "lock" ? Color(white: 0.12) : Color(white: Self.isDark ? 0.2 : 0.82))
             .preferredColorScheme(Self.isDark || board == "lock" ? .dark : .light)
         }
@@ -190,6 +191,7 @@
                 .frame(width: size.width, height: size.height, alignment: family == .accessoryInline ? .center : .leading)
                 .overlay {
                     RoundedRectangle(cornerRadius: family == .accessoryCircular ? size.width / 2 : 10)
+                        // access-ok: an outline on the lock board, which is always dark.
                         .strokeBorder(.white.opacity(0.15), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 }
         }

@@ -340,6 +340,17 @@ else
   pass "No silent or raw Swift failures"
 fi
 
+hits=$(git ls-files -- 'apps/ios/**/*.swift' 'apps/apple/**/*.swift' \
+  | grep -vE '(Tests/|Tests\.swift$|UITests/|/PikosCore/Sources/PikosCore/PikosCore\.swift$)' \
+  | python3 scripts/lib/swift_access_rules.py) \
+  || hits="${hits:-scripts/lib/swift_access_rules.py failed; its error is above}"
+
+if [ -n "$hits" ]; then
+  fail "Swift that ignores how someone reads the screen (name the icon's action, use a text style or symbolSize, use a token colour, or add '// access-ok: <why>')" "$hits"
+else
+  pass "Icons named, fonts grow, colours are tokens"
+fi
+
 hits=$(git ls-files -- 'apps/ios/PikosUITests/**/*.swift' \
   | xargs grep -nE '\bwaitFor(Non)?Existence\(|exists == false' 2>/dev/null \
   | grep -vE 'PikosUITestCase\.swift:[0-9]+:[[:space:]]*!?exists \|\| waitFor(Non)?Existence\(' || true)

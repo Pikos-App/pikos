@@ -536,6 +536,7 @@ struct PageListScreen: View {
     private var emptyMessage: some View {
         VStack(spacing: 12) {
             Image(systemName: emptyIcon)
+                // access-ok: decoration, and growing it pushes the message down at the largest sizes.
                 .font(.system(size: 30, weight: .light))
                 .foregroundStyle(.textDisabled)
                 .padding(.bottom, 4)

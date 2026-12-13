@@ -34,6 +34,7 @@ extension ShapeStyle where Self == Color {
 
     /// The system's red, for a swipe that deletes. Set as a tint on each one, since the app's own tint
     /// overrides what a destructive role would draw.
+    /// access-ok: the system's red has its own dark value.
     static var swipeDestructive: Color { .red }
 
     static var statusOverdue: Color { Color(PikosToken.statusOverdue) }
@@ -169,6 +170,7 @@ struct TaskCheckboxMark: View {
                 if isDone {
                     Image(systemName: "checkmark")
                         .font(.system(size: size * 0.55, weight: .bold))
+                        // access-ok: on the tick's grey fill, as the desktop draws it.
                         .foregroundStyle(.white)
                         .transition(
                             reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))

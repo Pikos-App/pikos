@@ -41,8 +41,9 @@ restore() {
 }
 trap restore EXIT
 
-# A surface the tour could not reach fails the run, which is not a reason to skip the PDF: the
-# attachments are exported whenever the bundle exists, and the PDF lists what was missed.
+# A surface the tour could not reach, or an accessibility issue it doesn't know, fails the run once the
+# PDF is made: the PDF is how either one is looked at.
+tour=0
 xcodebuild test \
   -project "$ROOT/apps/ios/Pikos/Pikos.xcodeproj" \
   -scheme Pikos \
@@ -50,7 +51,8 @@ xcodebuild test \
   -only-testing:PikosUITests/ScreenTour \
   -resultBundlePath "$OUT/tour.xcresult" \
   CODE_SIGNING_ALLOWED=NO \
-  | grep -E "Test Case .*(passed|failed)|error:|\*\* TEST" || true
+  >"$OUT/tour.log" 2>&1 || tour=$?
+grep -E "Test Case .*(passed|failed)|error:|\*\* TEST" "$OUT/tour.log" || true
 
 xcrun xcresulttool export attachments --path "$OUT/tour.xcresult" --output-path "$OUT/attachments" >/dev/null
 
@@ -61,3 +63,8 @@ if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then DIRTY=" plus uncommitted 
 python3 "$ROOT/scripts/screen-tour-pdf.py" "$OUT/attachments" "$OUT/Pikos iOS screens.pdf" \
   --subtitle "$DEVICE · $APPEARANCE · text $TEXT_SIZE · contrast $CONTRAST · $BRANCH @ $COMMIT$DIRTY"
 echo "$OUT/Pikos iOS screens.pdf"
+
+if [ "$tour" != 0 ]; then
+  echo "The tour failed: each failure is above, and in full in $OUT/tour.log" >&2
+fi
+exit "$tour"

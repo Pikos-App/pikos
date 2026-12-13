@@ -81,7 +81,7 @@ struct ShellBar: View {
         } label: {
             HStack(spacing: 7) {
                 Image(systemName: systemImage)
-                    // Fixed, since a growing icon leaves "Calendar" too little room on a narrow phone.
+                    // access-ok: a growing icon leaves "Calendar" too little room on a narrow phone.
                     .font(.system(size: 15, weight: .medium))
                 Text(title)
                     .font(.pkUI)

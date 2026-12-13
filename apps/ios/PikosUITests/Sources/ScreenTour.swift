@@ -6,9 +6,8 @@ import XCTest
 /// and export the attachments. Each screenshot is named `section|order|title`, which is what the
 /// PDF script sorts and captions by. A surface the tour cannot reach is recorded in a `missed`
 /// attachment and fails the run at the end, so one moved label does not cost the other sixty shots
-/// but does not pass either. Each surface also gets the system accessibility audit, its findings
-/// in an `accessibility` attachment and reported rather than failing: the touch-target and contrast
-/// findings are mostly the widget gallery and glass surfaces, too noisy to gate on.
+/// but does not pass either. Each surface also gets the system accessibility audit, its findings in an
+/// `accessibility` attachment, and one `KnownAuditIssue` doesn't list fails the run the same way.
 final class ScreenTour: PikosUITestCase {
     override class var launchEnvironment: [String: String] { ["PIKOS_DEMO": "1"] }
 
@@ -21,7 +20,7 @@ final class ScreenTour: PikosUITestCase {
     ]
 
     private var missed: [String] = []
-    private var accessibility: [String] = []
+    private var findings: [AuditFinding] = []
 
     override func setUp() async throws {
         try await super.setUp()
@@ -31,12 +30,22 @@ final class ScreenTour: PikosUITestCase {
     }
 
     override func tearDown() async throws {
-        if !accessibility.isEmpty {
-            let report = XCTAttachment(string: accessibility.joined(separator: "\n"))
+        if !findings.isEmpty {
+            let report = XCTAttachment(string: findings.map(\.description).joined(separator: "\n"))
             report.name = "accessibility"
             report.lifetime = .keepAlways
             add(report)
         }
+
+        let unknown = findings.filter { KnownAuditIssue.covering($0) == nil }
+        if !unknown.isEmpty {
+            XCTFail(
+                """
+                the accessibility audit found what KnownAuditIssue doesn't list; fix it, or list it with why:
+                \(unknown.map(\.description).joined(separator: "\n"))
+                """)
+        }
+
         if !missed.isEmpty {
             let note = XCTAttachment(string: missed.joined(separator: "\n"))
             note.name = "missed"
@@ -645,7 +654,7 @@ final class ScreenTour: PikosUITestCase {
     /// check of them resizes text in place and reports every fixed-size calendar label.
     private static let auditTypes = XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .textClipped])
 
-    /// Notes what the system audit finds on the surface on screen, without failing on it. An alert
+    /// Notes what the system audit finds on the surface on screen. An alert
     /// or action sheet is skipped: the audit resizes its text whatever types it is given, and on an
     /// alert that crashes UIKit itself (an index out of range in the alert's flow layout), taking
     /// the rest of the tour with it. Both are the system's own views.
@@ -653,24 +662,17 @@ final class ScreenTour: PikosUITestCase {
         let isSystemDialog = app.alerts.firstMatch.exists || app.sheets.firstMatch.exists
         guard !isSystemDialog else { return }
 
-        try? app.performAccessibilityAudit(for: Self.auditTypes) { issue in
-            let element = issue.element.map(Self.describe) ?? "?"
-            self.accessibility.append("\(surface): \(issue.compactDescription) [\(element)]")
-            return true
+        do {
+            try app.performAccessibilityAudit(for: Self.auditTypes) { issue in
+                self.findings.append(
+                    AuditFinding(
+                        surface: surface, type: issue.auditType, issue: issue.compactDescription,
+                        element: try? issue.element?.snapshot()))
+                return true
+            }
+        } catch {
+            missed.append("\(name): the accessibility audit of \(surface): \(error)")
         }
-    }
-
-    /// An element's label, or, for one with neither label nor identifier, its type and frame so it
-    /// can be found at all. Read from one snapshot, which may find nothing: a notice can time out
-    /// between the audit finding it and this describing it, and reading a property of a gone element
-    /// fails the test.
-    private static func describe(_ element: XCUIElement) -> String {
-        guard let found = try? element.snapshot() else { return "an element that has since gone" }
-        let name = found.label.isEmpty ? found.identifier : found.label
-        guard name.isEmpty else { return name }
-
-        let frame = found.frame
-        return "\(found.elementType.rawValue) at \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))×\(Int(frame.height))"
     }
 
     private func settle(_ seconds: TimeInterval) {
