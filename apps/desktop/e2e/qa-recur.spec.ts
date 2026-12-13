@@ -371,6 +371,9 @@ appTest(
           .getByRole("option", { exact: true, name: "11:00am" })
           .click();
         await answerMove(app, "This and following");
+        await expect(
+          app.getByRole("status", { name: "“standup” moved from this date on" })
+        ).toBeVisible();
         await expect(calendarOf(app).getByRole("button", { name: /^standup, 9/ })).toHaveCount(0);
         await expect(virtuals.first()).toHaveAccessibleName(/^standup, 11/);
       }

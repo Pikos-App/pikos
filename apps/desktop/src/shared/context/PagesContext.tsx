@@ -77,7 +77,8 @@ export interface PagesContextValue {
   reorderFolders: (orderedIds: string[]) => Promise<void>;
   scheduleOnce: (pageId: string, start: string, end?: string) => Promise<void>;
   /** A repeating page moves only the head's date, and the series goes on from its next one; a
-   *  plain page goes to scheduleOnce. A person's move asks first, through useSeriesMove. */
+   *  plain page goes to scheduleOnce. A person's move asks first, through useSeriesMove. A failure
+   *  is posted as a notice, then thrown. */
   moveToDate: (pageId: string, start: string, end?: string) => Promise<void>;
   clearSchedule: (pageId: string) => Promise<void>;
   createRecurrence: (data: NewRecurrenceRule) => Promise<PageRecurrenceRule>;
@@ -90,6 +91,7 @@ export interface PagesContextValue {
     rangeStart: string,
     rangeEnd: string
   ) => Promise<import("@pikos/core").RawRuleExpansion[]>;
+  /** A failure is posted as a notice, then thrown. */
   rescheduleVirtualOccurrence: (
     ruleId: string,
     originalDate: string,
@@ -122,7 +124,7 @@ export interface PagesContextValue {
   ) => Promise<PageSummary | undefined>;
   skipOccurrences: (pageId: string, dates: string[]) => Promise<() => void>;
   /** This and following: the series ends before `originalDate`, and a copy of its page repeats
-   *  from the moved date. A failure is posted as a notice. */
+   *  from the moved date. A failure is posted as a notice, then thrown. */
   splitSeries: (ruleId: string, originalDate: string, start: string, end?: string) => Promise<void>;
   /**
    * Uncomplete a recurring done clone (native or synced) rather than flip its status, which a
@@ -278,6 +280,12 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  function reportFailedMove(what: string, doing: string, err: unknown): void {
+    const error = toStorageError(err);
+    log.error(`moving ${what} failed`, error);
+    postNotice(storageErrorUserMessage(error, doing));
+  }
+
   async function moveToDate(pageId: string, start: string, end?: string): Promise<void> {
     const rule = recurrenceRulesRef.current.find((r) => r.pageId === pageId);
     const headStart = pagesRef.current.find((p) => p.id === pageId)?.scheduledStart;
@@ -289,9 +297,22 @@ export function PagesProvider({ children }: { children: ReactNode }) {
         await recurring.patchRecomputedHead(pageId);
       });
     } catch (err) {
-      const error = toStorageError(err);
-      log.error(`moving one date of page ${pageId} failed`, error);
-      postNotice(storageErrorUserMessage(error, "moving this date"));
+      reportFailedMove(`one date of page ${pageId}`, "moving this date", err);
+      throw err;
+    }
+  }
+
+  async function rescheduleVirtualOccurrence(
+    ruleId: string,
+    originalDate: string,
+    start: string,
+    end?: string
+  ): Promise<void> {
+    try {
+      await recurring.rescheduleVirtualOccurrence(ruleId, originalDate, start, end);
+    } catch (err) {
+      reportFailedMove(`${originalDate} of rule ${ruleId}`, "moving this date", err);
+      throw err;
     }
   }
 
@@ -304,17 +325,19 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     const pageId = recurrenceRulesRef.current.find((r) => r.id === ruleId)?.pageId;
 
     if (!pageId) {
-      log.error(`splitting the series of rule ${ruleId} failed: the rule isn't loaded`);
       postNotice("Couldn't move this and the following dates, since the series isn't loaded.");
-      return;
+      throw new Error(`splitting the series of rule ${ruleId} failed: the rule isn't loaded`);
     }
 
     try {
       await enqueue(pageId, () => recurring.splitSeries(ruleId, originalDate, start, end));
     } catch (err) {
-      const error = toStorageError(err);
-      log.error(`splitting the series of rule ${ruleId} at ${originalDate} failed`, error);
-      postNotice(storageErrorUserMessage(error, "moving this and the following dates"));
+      reportFailedMove(
+        `${originalDate} and later of rule ${ruleId}`,
+        "moving this and the following dates",
+        err
+      );
+      throw err;
     }
   }
 
@@ -331,7 +354,6 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     listOverridesForRules,
     maybeUncompleteRecurringClone,
     overridesVersion,
-    rescheduleVirtualOccurrence,
     skipOccurrences,
     uncompleteRecurringHead,
     uncompleteRecurringOrFlip,

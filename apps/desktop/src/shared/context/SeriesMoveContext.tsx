@@ -2,7 +2,8 @@
 // page asks the same question in the same words wherever it is moved: This date moves
 // that one date and the series goes on from its next one, This and following ends the series
 // there and starts a copy of it from the moved date, All dates moves the series' start and
-// time. A plain page moves at once.
+// time. A plain page moves at once. Each says what moved once its write lands; a write that fails
+// has already posted its own notice, so nothing here claims it.
 
 import { dateKey, type PageRecurrenceRule, type PageSummary } from "@pikos/core";
 import { createContext, type ReactNode, useContext, useState } from "react";
@@ -12,6 +13,14 @@ import { usePages } from "@/shared/context/PagesContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { postNotice } from "@/shared/events/noticeBus";
 import { createLogger } from "@/shared/logger";
+import {
+  dayInSentence,
+  everyDateNotice,
+  followingNotice,
+  type MovedDate,
+  movedWords,
+  oneDateNotice,
+} from "@/shared/utils/dateMoveWords";
 import { quoteTitle } from "@/shared/utils/quoteTitle";
 import { seriesMoveFromOccurrence } from "@/shared/utils/seriesMoveFromOccurrence";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
@@ -53,6 +62,22 @@ function canSplit(
   return isNative && originalDate > firstDay && dateKey(start) > firstDay;
 }
 
+/** The moves whose writes landed. */
+async function landedOf<T extends DateMove>(
+  moves: T[],
+  write: (move: T) => Promise<void>
+): Promise<T[]> {
+  const results = await Promise.allSettled(moves.map((move) => write(move)));
+
+  return moves.filter((move, i) => {
+    const result = results[i];
+    if (result?.status === "rejected")
+      log.error(`moving page ${move.pageId} failed`, result.reason);
+
+    return result?.status === "fulfilled";
+  });
+}
+
 export interface SeriesMoveContextValue {
   /** Pages put on new dates by one gesture. However many repeat, the question is asked once. */
   moveDates: (moves: DateMove[]) => void;
@@ -80,7 +105,7 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
     scheduleOnce,
     splitSeries,
   } = usePages();
-  const { requestUndoableAction } = useUndoDelete();
+  const { requestUndoableAction, showNotice } = useUndoDelete();
   const lookup = usePageLookup();
   const [pending, setPending] = useState<PendingMove | null>(null);
 
@@ -95,31 +120,54 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const repeats = (move: DateMove) => recurrenceRules.some((r) => r.pageId === move.pageId);
+
   function dropDates(moves: DateMove[]): void {
-    const plain = moves
-      .filter((move) => !recurrenceRules.some((r) => r.pageId === move.pageId))
-      .flatMap((move) => lookup(move.pageId) ?? []);
+    askWhichDates(moves.filter(repeats));
 
-    moveDates(moves);
+    const plain = moves.filter((move) => !repeats(move));
+    void dropPlain(plain.map((move) => ({ ...move, page: lookup(move.pageId) })));
+  }
 
-    if (plain.length === 0) return;
+  async function dropPlain(drops: (DateMove & { page: PageSummary | undefined })[]): Promise<void> {
+    const written = await landedOf(drops, (d) => scheduleOnce(d.pageId, d.start, d.end));
+    const landed = written.flatMap((d) => (d.page ? [{ ...d, page: d.page }] : []));
+    const [first] = landed;
+    if (!first) return;
 
-    const [only] = plain;
+    const { end, page, start } = first;
+    const from = page.scheduledStart ?? undefined;
+    const day = dateKey(start);
+    const isOneDay = landed.every((d) => dateKey(d.start) === day);
     const label =
-      only && plain.length === 1
-        ? `Moved ${quoteTitle(only.title)}`
-        : `Moved ${plain.length} pages`;
-    requestUndoableAction(`drop:${crypto.randomUUID()}`, label, () => void restoreDates(plain));
+      landed.length === 1
+        ? `${quoteTitle(page.title)} ${movedWords({ end, from, start })}`
+        : `Moved ${landed.length} pages${isOneDay ? ` to ${dayInSentence(day)}` : ""}`;
+
+    requestUndoableAction(
+      `drop:${crypto.randomUUID()}`,
+      label,
+      () => void restoreDates(landed.map((d) => d.page))
+    );
   }
 
   function moveDates(moves: DateMove[]): void {
-    const repeats = (move: DateMove) => recurrenceRules.some((r) => r.pageId === move.pageId);
-    const repeating = moves.filter(repeats);
+    const plain = moves.filter((move) => !repeats(move));
+    void landedOf(plain, (m) => scheduleOnce(m.pageId, m.start, m.end));
 
-    for (const move of moves) {
-      if (!repeats(move)) void scheduleOnce(move.pageId, move.start, move.end);
-    }
+    askWhichDates(moves.filter(repeats));
+  }
 
+  async function writeThenSay<T extends DateMove>(
+    moves: T[],
+    write: (move: T) => Promise<void>,
+    say: (landed: T[]) => string
+  ): Promise<void> {
+    const landed = await landedOf(moves, write);
+    if (landed.length > 0) showNotice(say(landed));
+  }
+
+  function askWhichDates(repeating: DateMove[]): void {
     if (repeating.length === 0) return;
 
     const single = repeating.length === 1 ? repeating[0] : undefined;
@@ -131,11 +179,26 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
 
       return splittable ? [{ ...m, originalDate, ruleId: rule.id }] : [];
     });
+    const heads = new Map(repeating.map((m) => [m.pageId, lookup(m.pageId)]));
+    const sayLanded =
+      (one: (title: string, move: MovedDate) => string, many: (count: number) => string) =>
+      (landed: DateMove[]) => {
+        const [first] = landed;
+        if (!first || landed.length > 1) return many(landed.length);
+
+        const head = heads.get(first.pageId);
+        const { end, start } = first;
+        return one(head?.title ?? "", { end, from: head?.scheduledStart ?? undefined, start });
+      };
     const everyOneSplits = splits.length === repeating.length;
 
     setPending({
       allDates: () => {
-        for (const m of repeating) void scheduleOnce(m.pageId, m.start, m.end);
+        void writeThenSay(
+          repeating,
+          (m) => scheduleOnce(m.pageId, m.start, m.end),
+          sayLanded(everyDateNotice, (count) => `Moved every date of ${count} pages`)
+        );
       },
       description: single
         ? everyOneSplits
@@ -146,11 +209,19 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
           : "They repeat. Move just these dates, or every date each one has.",
       thisAndFollowing: everyOneSplits
         ? () => {
-            for (const s of splits) void splitSeries(s.ruleId, s.originalDate, s.start, s.end);
+            void writeThenSay(
+              splits,
+              (m) => splitSeries(m.ruleId, m.originalDate, m.start, m.end),
+              sayLanded(followingNotice, (count) => `Moved ${count} pages from these dates on`)
+            );
           }
         : undefined,
       thisDate: () => {
-        for (const m of repeating) void moveToDate(m.pageId, m.start, m.end);
+        void writeThenSay(
+          repeating,
+          (m) => moveToDate(m.pageId, m.start, m.end),
+          sayLanded(oneDateNotice, (count) => `Moved one date of ${count} pages`)
+        );
       },
       title: single
         ? `Move ${quoteTitle(lookup(single.pageId)?.title ?? "")}?`
@@ -163,6 +234,9 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
     const headStart = head?.scheduledStart;
     const rule = recurrenceRules.find((r) => r.id === move.ruleId);
     const splittable = rule !== undefined && canSplit(head, rule, move.originalDate, move.start);
+    const title = head?.title ?? "";
+    const from = headStart ? `${move.originalDate}${headStart.slice(10)}` : undefined;
+    const moved = { end: move.end, from, start: move.start };
 
     setPending({
       allDates: () => {
@@ -173,18 +247,31 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
         }
 
         const next = seriesMoveFromOccurrence(headStart, move.originalDate, move.start, move.end);
-        void scheduleOnce(move.pageId, next.start, next.end);
+        void writeThenSay(
+          [move],
+          () => scheduleOnce(move.pageId, next.start, next.end),
+          () => everyDateNotice(title, moved)
+        );
       },
       description: splittable
         ? "It repeats. Move just this date, this and the dates after it, or every date it has."
         : "It repeats. Move just this date, or every date it has.",
       thisAndFollowing: splittable
-        ? () => void splitSeries(move.ruleId, move.originalDate, move.start, move.end)
+        ? () =>
+            void writeThenSay(
+              [move],
+              (m) => splitSeries(m.ruleId, m.originalDate, m.start, m.end),
+              () => followingNotice(title, moved)
+            )
         : undefined,
       thisDate: () => {
-        void rescheduleVirtualOccurrence(move.ruleId, move.originalDate, move.start, move.end);
+        void writeThenSay(
+          [move],
+          (m) => rescheduleVirtualOccurrence(m.ruleId, m.originalDate, m.start, m.end),
+          () => oneDateNotice(title, moved)
+        );
       },
-      title: `Move ${quoteTitle(head?.title ?? "")}?`,
+      title: `Move ${quoteTitle(title)}?`,
     });
   }
 

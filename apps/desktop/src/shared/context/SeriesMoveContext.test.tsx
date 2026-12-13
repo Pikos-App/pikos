@@ -12,6 +12,7 @@ import { usePagesNow } from "@/test/usePagesNow";
 import { useSeriesMove } from "./SeriesMoveContext";
 
 interface Seeded {
+  other: string;
   plain: string;
   ruleId: string;
   series: string;
@@ -43,7 +44,14 @@ function Harness() {
     const series = await daily("Standup", "2099-01-05T09:00:00");
     const walk = await daily("Walk", "2099-01-05T18:00:00");
     const plain = await pages.createPage({ title: "Groceries" });
-    setIds({ plain: plain.id, ruleId: series.ruleId, series: series.id, walk: walk.id });
+    const other = await pages.createPage({ title: "Laundry" });
+    setIds({
+      other: other.id,
+      plain: plain.id,
+      ruleId: series.ruleId,
+      series: series.id,
+      walk: walk.id,
+    });
   }
 
   const startOf = (id: string) => held?.find((p) => p.id === id)?.scheduledStart ?? "none";
@@ -76,6 +84,16 @@ function Harness() {
           <button onClick={() => dropDates([{ pageId: ids.series, start: "2099-01-07T10:00:00" }])}>
             Drop the series
           </button>
+          <button
+            onClick={() =>
+              dropDates([
+                { pageId: ids.plain, start: "2099-02-01" },
+                { pageId: ids.other, start: "2099-02-01" },
+              ])
+            }
+          >
+            Drop two plain pages
+          </button>
           {toastItems.map((toast) => (
             <button key={toast.id} onClick={toast.action?.onClick}>
               {toast.label}
@@ -100,6 +118,27 @@ function Harness() {
       )}
     </>
   );
+}
+
+/** The split runs on the real writer only, so the mock answers with what it would return. */
+function stubSplit() {
+  vi.spyOn(MockStorageAdapter.prototype, "splitSeries").mockImplementation(async function (
+    this: MockStorageAdapter,
+    { ruleId }
+  ) {
+    const endedRule = (await this.listRecurrenceRules()).find((rule) => rule.id === ruleId);
+    if (!endedRule) throw new Error(`no rule ${ruleId}`);
+    const page = await this.createPage({
+      content: "",
+      folderId: null,
+      priority: 0,
+      status: "not_started",
+      tags: [],
+      title: "Standup",
+    });
+
+    return { endedRule, page, restRule: { ...endedRule, id: "rest", pageId: page.id } };
+  });
 }
 
 async function setup() {
@@ -234,7 +273,7 @@ describe("SeriesMoveProvider", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Drop the plain page" }));
     expect(await screen.findByText("Groceries 2099-02-01")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Moved “Groceries”" }));
+    fireEvent.click(screen.getByRole("button", { name: /^“Groceries” moved to .*Feb/ }));
 
     expect(await screen.findByText("Groceries none")).toBeInTheDocument();
   });
@@ -245,8 +284,9 @@ describe("SeriesMoveProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "Drop the series" }));
     fireEvent.click(await screen.findByRole("button", { name: "All dates" }));
 
-    expect(await screen.findByText("Standup 2099-01-07T10:00:00")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Moved/ })).not.toBeInTheDocument();
+    const notice = await screen.findByRole("button", { name: "Every date of “Standup” moved" });
+    fireEvent.click(notice);
+    expect(screen.getByText("Standup 2099-01-07T10:00:00")).toBeInTheDocument();
   });
 
   it("offers no Undo for a move that isn't a drop", async () => {
@@ -255,6 +295,55 @@ describe("SeriesMoveProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "Move the plain page" }));
 
     expect(await screen.findByText("Groceries 2099-02-01")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Moved/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Groceries/ })).not.toBeInTheDocument();
   });
+
+  it("names the day when several plain pages are dropped on it, with one Undo", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Drop two plain pages" }));
+
+    const notice = await screen.findByRole("button", { name: /^Moved 2 pages to .*Feb/ });
+    fireEvent.click(notice);
+    expect(await screen.findByText("Groceries none")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Move the series", "This date", /^This date of “Standup” moved to .*Jan.*, 10:00am$/],
+    ["Move the series", "All dates", "Every date of “Standup” moved"],
+    ["Move a later date", "This date", /^This date of “Standup” moved to .*Jan.*, 11:00am$/],
+    ["Move a later date", "All dates", "Every date of “Standup” moved"],
+    ["Move a later date", "This and following", "“Standup” moved from this date on"],
+    ["Move all three", "This date", "Moved one date of 2 pages"],
+    ["Move all three", "All dates", "Moved every date of 2 pages"],
+  ])("%s, answered %s, says what moved", async (gesture, choice, notice) => {
+    stubSplit();
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: gesture }));
+    fireEvent.click(await screen.findByRole("button", { name: choice }));
+
+    expect(await screen.findByRole("button", { name: notice })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Move the series", "This date", "rescheduleVirtualOccurrence"],
+    ["Move the series", "All dates", "updateRecurrenceRule"],
+    ["Move a later date", "This date", "rescheduleVirtualOccurrence"],
+    ["Move a later date", "This and following", "splitSeries"],
+  ] as const)(
+    "%s, answered %s, says only that it failed when the write does",
+    async (gesture, choice, write) => {
+      await setup();
+      vi.spyOn(MockStorageAdapter.prototype, write).mockRejectedValue(new Error("disk full"));
+
+      fireEvent.click(screen.getByRole("button", { name: gesture }));
+      fireEvent.click(await screen.findByRole("button", { name: choice }));
+
+      expect(
+        await screen.findByRole("button", { name: /^Couldn.t|went wrong|failed/i })
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Standup.* moved/ })).not.toBeInTheDocument();
+    }
+  );
 });
