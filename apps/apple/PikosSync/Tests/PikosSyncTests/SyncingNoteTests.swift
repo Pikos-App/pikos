@@ -62,4 +62,30 @@ final class SyncingNoteTests: XCTestCase {
 
         XCTAssertFalse(note.isShown)
     }
+
+    // qa: CLOUD-149:3
+    func testACatchUpBringingLittleShowsUntilItsFetchEndsNotItsFirstSend() async throws {
+        let note = SyncingNote(shownAfter: shownAfter)
+
+        note.update(.syncing(), toSend: 0, isCatchingUp: true)
+        note.update(.upToDate, toSend: 0, isCatchingUp: true)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertTrue(note.isShown)
+        XCTAssertEqual(note.progress.text, "Syncing…")
+
+        note.update(.upToDate, toSend: 0)
+        XCTAssertFalse(note.isShown)
+    }
+
+    func testACatchUpThatFailsOrIsSwitchedOffShowsNothing() async throws {
+        for ended in [SyncStatus.failed("The network went away"), nil] {
+            let note = SyncingNote(shownAfter: shownAfter)
+
+            note.update(.syncing(), toSend: 0, isCatchingUp: true)
+            try await Task.sleep(for: .milliseconds(200))
+            note.update(ended, toSend: 0, isCatchingUp: true)
+
+            XCTAssertFalse(note.isShown)
+        }
+    }
 }

@@ -18,9 +18,13 @@
         private let store = RustReplicaStore()
         private var starter: SyncStarter<CloudKitSync>?
         private var timers: [Task<Void, Never>] = []
-        private var focusObserver: NSObjectProtocol?
-        private var lastFailure: SyncStatusLine.Failure?
-        private var progress = SyncProgress()
+        private var focusObservers: [NSObjectProtocol] = []
+        @MainActor private var status: SyncStatus?
+        @MainActor private var lastFailure: SyncStatusLine.Failure?
+        @MainActor private var progress = SyncProgress()
+        @MainActor private var catchUp = CatchUp()
+        /// Lines are written in the order they were asked for, so the last one written is current.
+        @MainActor private var writing: Task<Void, Never>?
 
         /// Starts and stops run in the order Rust called them, so turning sync off and straight back
         /// on can't end with it off.
@@ -44,9 +48,7 @@
             let report: @Sendable (SyncStatus) async -> Void = { [weak self] in await self?.report($0) }
             let starter = SyncStarter<CloudKitSync> {
                 if let held = try await CloudKitSync.held(store: store, container: container) {
-                    let line = SyncStatusLine(
-                        status: held, queue: .init(toSend: 0, needsUpdate: false, lastFetch: nil))
-                    try await store.report(line, status: held, progress: SyncProgress())
+                    await report(held)
                     return nil
                 }
 
@@ -64,16 +66,24 @@
                 await report(SyncFailure.status(for: error))
             }
             self.starter = starter
+            await report(.syncing())
 
             await MainActor.run {
                 NSApplication.shared.registerForRemoteNotifications()
-                focusObserver = NotificationCenter.default.addObserver(
-                    forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
-                ) { _ in
-                    Task { await starter.fetchNow() }
-                }
+                focusObservers = [
+                    NotificationCenter.default.addObserver(
+                        forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+                    ) { [weak self] _ in
+                        Task { await self?.fetch(with: starter) }
+                    },
+                    NotificationCenter.default.addObserver(
+                        forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+                    ) { [weak self] _ in
+                        Task { @MainActor in self?.catchUp.appLeft() }
+                    },
+                ]
             }
-            await starter.fetchNow()
+            await fetch(with: starter)
 
             timers = [
                 Task.detached {
@@ -82,10 +92,10 @@
                         await starter.localChangesHappened()
                     }
                 },
-                Task.detached {
+                Task.detached { [weak self] in
                     while !Task.isCancelled {
                         try? await Task.sleep(for: Self.fetchEvery)
-                        await starter.fetchNow()
+                        await self?.fetch(with: starter)
                     }
                 },
             ]
@@ -94,26 +104,59 @@
         func stop() async {
             timers.forEach { $0.cancel() }
             timers = []
-            if let focusObserver {
-                await MainActor.run { NotificationCenter.default.removeObserver(focusObserver) }
+            await MainActor.run {
+                focusObservers.forEach { NotificationCenter.default.removeObserver($0) }
+                focusObservers = []
+                status = nil
             }
-            focusObserver = nil
             await starter?.stop()
             starter = nil
         }
 
-        private func report(_ status: SyncStatus) async {
+        @MainActor private func fetch(with starter: SyncStarter<CloudKitSync>) async {
+            catchUp.fetchStarted(isInUse: NSApplication.shared.isActive)
+            if catchUp.isRunning {
+                Task { await writeLine() }
+            }
+
+            await starter.fetchNow()
+
+            let wasCatchingUp = catchUp.isRunning
+            catchUp.fetchEnded(isInUse: NSApplication.shared.isActive)
+            if wasCatchingUp {
+                await writeLine()
+            }
+        }
+
+        @MainActor private func report(_ status: SyncStatus) async {
             guard starter != nil else { return }
 
+            self.status = status
             if case .failed(let message) = status {
                 lastFailure = .init(message: message, at: Date())
             }
+            await writeLine()
+        }
+
+        @MainActor private func writeLine() async {
+            let previous = writing
+            let next = Task {
+                await previous?.value
+                await writeCurrentLine()
+            }
+            writing = next
+            await next.value
+        }
+
+        @MainActor private func writeCurrentLine() async {
             var summary: (pending: Int, needsUpdate: Bool, lastFetch: Date?, lastSent: Date?, lastReceived: Date?)?
             do {
                 summary = try await store.summary()
             } catch {
                 Self.log.error("reading what waits to send failed: \(error.localizedDescription, privacy: .public)")
             }
+            guard starter != nil, let status else { return }
+
             let line = SyncStatusLine(
                 status: status,
                 queue: .init(
@@ -123,7 +166,7 @@
                     lastSent: summary?.lastSent,
                     lastReceived: summary?.lastReceived,
                     lastFailure: lastFailure))
-            progress.update(status, toSend: summary?.pending ?? 0)
+            progress.update(status, toSend: summary?.pending ?? 0, isCatchingUp: catchUp.isRunning)
             do {
                 try await store.report(line, status: status, progress: progress)
             } catch {

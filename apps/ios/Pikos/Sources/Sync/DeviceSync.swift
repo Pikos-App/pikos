@@ -32,6 +32,7 @@ final class DeviceSync {
     private static let nothingQueued = SyncStatusLine.Queue(toSend: 0, needsUpdate: false, lastFetch: nil)
     private var status: SyncStatus?
     private var lastFailure: SyncStatusLine.Failure?
+    private var catchUp = CatchUp()
     private var batchesApplied = 0
     private let workspace: () -> Workspace?
     private let onApplied: @MainActor () async -> Void
@@ -139,8 +140,31 @@ final class DeviceSync {
     }
 
     func fetchNow() async {
-        await starter?.fetchNow()
+        guard let starter else { return }
+
+        await fetch(with: starter)
     }
+
+    func appLeft() {
+        catchUp.appLeft()
+    }
+
+    private func fetch(with starter: SyncStarter<CloudKitSync>) async {
+        catchUp.fetchStarted(isInUse: isInUse)
+        if catchUp.isRunning {
+            Task { await refreshLine() }
+        }
+
+        await starter.fetchNow()
+
+        let wasCatchingUp = catchUp.isRunning
+        catchUp.fetchEnded(isInUse: isInUse)
+        if wasCatchingUp {
+            await refreshLine()
+        }
+    }
+
+    private var isInUse: Bool { UIApplication.shared.applicationState == .active }
 
     func report() async -> String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
@@ -168,7 +192,8 @@ final class DeviceSync {
             await self?.show(SyncFailure.status(for: error))
         }
         self.starter = starter
-        await starter.fetchNow()
+        show(.syncing())
+        await fetch(with: starter)
     }
 
     private func start(_ workspace: Workspace, container: String) async throws -> CloudKitSync? {
@@ -232,7 +257,7 @@ final class DeviceSync {
                 lastFailure: lastFailure)
         }
         line = SyncStatusLine(status: status, queue: queue ?? Self.nothingQueued)
-        syncingNote.update(status, toSend: queue?.toSend ?? 0)
+        syncingNote.update(status, toSend: queue?.toSend ?? 0, isCatchingUp: catchUp.isRunning)
         notSyncingBanner.update(status, line: line)
         if let summary {
             counts =

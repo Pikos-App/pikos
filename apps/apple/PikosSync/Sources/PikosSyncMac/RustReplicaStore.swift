@@ -108,9 +108,9 @@
                 case .useThisAccount: "useThisAccount"
                 case .uploadAgain: "uploadAgain"
                 }
-            let isSyncing = if case .syncing = status { true } else { false }
             let wire = WireStatus(
-                text: line.text, action: action, syncing: isSyncing, progress: progress.text, stopped: status.isStopped)
+                text: line.text, action: action, syncing: progress.isUnderWay, progress: progress.text,
+                stopped: status.isStopped)
             let _: Empty? = try call("status", wire)
         }
 

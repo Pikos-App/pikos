@@ -161,6 +161,7 @@ struct PikosApp: App {
             .onReceive(
                 NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
             ) { _ in
+                deviceSync.appLeft()
                 Task { await deviceSync.localChangesHappened() }
             }
             // Opening the workspace runs migrations, so it happens once, in the app process: a
