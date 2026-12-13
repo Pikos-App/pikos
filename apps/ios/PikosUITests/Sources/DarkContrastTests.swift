@@ -18,6 +18,19 @@ final class DarkContrastTests: PikosUITestCase {
         try assertTodayReads("in the calendar's panel")
     }
 
+    // qa: IOS-208
+    func testPlaceholdersReadInDark() throws {
+        launch(with: ["Pay the rent today"], arguments: Self.dark)
+        assertRowExists("Pay the rent")
+        openTheWhenSheet()
+        try assertReads(app.textFields["Type a date"].firstMatch)
+        app.navigationBars["When"].buttons["Done"].firstMatch.tap()
+
+        app.buttons["New page"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Add"].firstMatch.exists(within: Self.timeout))
+        try assertReads(textInput("Subtitle"))
+    }
+
     private func openTheWhenSheet() {
         app.buttons["When: Today"].firstMatch.tap()
         let pickADate = app.buttons["Pick a date…"].firstMatch

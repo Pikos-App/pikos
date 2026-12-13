@@ -115,7 +115,10 @@ struct SchedulePageSheet: View {
 
     private var typedLine: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TextField(isBatch ? "Type a day, like friday" : "Type a date, like fri 3pm", text: $typed)
+            TextField(
+                "Type a date", text: $typed,
+                prompt: .placeholder(isBatch ? "Type a day, like friday" : "Type a date, like fri 3pm")
+            )
                 .font(.pkBody)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()

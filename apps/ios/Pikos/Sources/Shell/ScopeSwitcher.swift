@@ -70,7 +70,7 @@ struct ScopeSwitcher: View {
                             .symbolSize(14, weight: .medium, beside: .callout)
                             .foregroundStyle(.textAction)
                     } title: {
-                        TextField("Folder name", text: $newFolderName)
+                        TextField("Folder name", text: $newFolderName, prompt: .placeholder("Folder name"))
                             .focused($isNameFocused)
                             .submitLabel(.done)
                             .onSubmit(createFolder)

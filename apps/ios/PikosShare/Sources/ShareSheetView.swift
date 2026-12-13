@@ -49,7 +49,7 @@ struct ShareSheetView: View {
     private var form: some View {
         Form {
             Section {
-                TextField("Title", text: title, axis: .vertical)
+                TextField("Title", text: title, prompt: .placeholder("Title"), axis: .vertical)
                     .font(.headline)
                 if let link = item?.link {
                     Text(link.absoluteString)

@@ -128,7 +128,7 @@ struct PageTimeSheet: View {
     private var typedLine: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                TextField("9:05 or 3pm for 45m", text: $typed)
+                TextField("9:05 or 3pm for 45m", text: $typed, prompt: .placeholder("9:05 or 3pm for 45m"))
                     .font(.pkBody)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()

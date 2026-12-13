@@ -44,7 +44,7 @@ struct CaldavAccountSheet: View {
                             // No autocapitalisation or autocorrect: a capitalised username is a failed login with no
                             // visible cause.
                             // Verbatim: a localized prompt is Markdown, which turns a URL into a system-blue link.
-                            TextField(text: $baseURL, prompt: Text(verbatim: "https://caldav.example.com")) {
+                            TextField(text: $baseURL, prompt: .placeholder(Text(verbatim: "https://caldav.example.com"))) {
                                 Text("Server URL")
                             }
                                 .keyboardType(.URL)
@@ -55,7 +55,7 @@ struct CaldavAccountSheet: View {
                                 .submitLabel(.next)
                                 .onSubmit { focus = .username }
 
-                            TextField("Username", text: $username)
+                            TextField("Username", text: $username, prompt: .placeholder("Username"))
                                 .textContentType(.username)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
@@ -70,7 +70,7 @@ struct CaldavAccountSheet: View {
                     }
 
                     Section {
-                        SecureField("App password", text: $password)
+                        SecureField("App password", text: $password, prompt: .placeholder("App password"))
                             .textContentType(.password)
                             .focused($focus, equals: .password)
                             .submitLabel(.done)

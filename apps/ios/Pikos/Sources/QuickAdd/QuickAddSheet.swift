@@ -177,7 +177,7 @@ struct QuickAddSheet: View {
                     .transition(.opacity)
             }
 
-            TextField("Add a subtitle", text: $subtitle, axis: .vertical)
+            TextField("Add a subtitle", text: $subtitle, prompt: .placeholder("Add a subtitle"), axis: .vertical)
                 .font(.pkBody)
                 .foregroundStyle(.textSecondary)
                 .lineLimit(1...3)

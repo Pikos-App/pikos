@@ -27,7 +27,7 @@ struct TagsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    TextField("Add a tag", text: $entry)
+                    TextField("Add a tag", text: $entry, prompt: .placeholder("Add a tag"))
                         .font(.pkBody)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()

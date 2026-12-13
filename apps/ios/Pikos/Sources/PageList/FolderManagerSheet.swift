@@ -27,7 +27,7 @@ struct FolderManagerSheet: View {
                 Group {
                     Section {
                         HStack {
-                            TextField("New folder", text: $newName)
+                            TextField("New folder", text: $newName, prompt: .placeholder("New folder"))
                                 .focused($newFieldFocused)
                                 .submitLabel(.done)
                                 .onSubmit { Task { await create() } }
@@ -106,7 +106,8 @@ struct FolderManagerSheet: View {
                     "Name",
                     text: Binding(
                         get: { names[folder.id] ?? folder.name },
-                        set: { names[folder.id] = $0 })
+                        set: { names[folder.id] = $0 }),
+                    prompt: .placeholder("Name")
                 )
                 .focused($focusedFolder, equals: folder.id)
                 .submitLabel(.done)

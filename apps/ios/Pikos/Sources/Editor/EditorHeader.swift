@@ -77,7 +77,7 @@ struct EditorHeader: View {
                 .frame(width: checkboxSide, height: checkboxSide)
                 .padding(.top, checkboxTop)
                 .padding(.leading, -4)
-                TextField("Untitled", text: $title, axis: .vertical)
+                TextField("Untitled", text: $title, prompt: .placeholder("Untitled"), axis: .vertical)
                     .font(.pkDisplay)
                     .tracking(-0.4)
                     .foregroundStyle(isDone ? Color.textTertiary : Color.textPrimary)
@@ -89,7 +89,7 @@ struct EditorHeader: View {
                     .accessibilityLabel("Title")
             }
 
-            TextField("Add a subtitle", text: $subtitle, axis: .vertical)
+            TextField("Add a subtitle", text: $subtitle, prompt: .placeholder("Add a subtitle"), axis: .vertical)
                 .font(.pkBody)
                 .foregroundStyle(.textSecondary)
                 .lineLimit(1...3)
