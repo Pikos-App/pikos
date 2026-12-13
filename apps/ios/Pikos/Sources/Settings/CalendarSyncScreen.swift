@@ -13,6 +13,8 @@ struct CalendarSyncScreen: View {
     @State private var reconnecting: Reconnecting?
     @State private var question: Question?
 
+    private static let rowPadding: CGFloat = 14
+
     /// Each of these deletes or overwrites pages, which neither a switch nor a menu item says.
     private enum Question {
         case disconnect(SyncAccount)
@@ -179,7 +181,12 @@ struct CalendarSyncScreen: View {
                 }
             } label: {
                 Label("More…", systemImage: "ellipsis.circle")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(Self.rowPadding)
+                    .contentShape(Rectangle())
             }
+            // A menu takes taps only within its own size, so it fills the row and gives the space back.
+            .padding(-Self.rowPadding)
             .disabled(sync.isBusy)
         } header: {
             HStack {

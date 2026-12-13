@@ -110,8 +110,9 @@ final class SettingsTests: PikosUITestCase {
         XCTAssertTrue(app.alerts.firstMatch.isGone(within: 5))
         XCTAssertEqual(meetings.value as? String, "1", "Cancel leaves the calendar on")
 
-        // Only the menu's words open it, not the rest of its row.
-        app.buttons["More…"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        // The row's far corner, away from the menu's words.
+        app.cells.containing(.button, identifier: "More…").firstMatch
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.15)).tap()
         let disconnect = app.buttons["Disconnect"].firstMatch
         XCTAssertTrue(disconnect.exists(within: 5), "the account's menu opens")
         disconnect.tap()
