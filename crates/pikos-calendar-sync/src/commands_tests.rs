@@ -530,7 +530,7 @@ async fn a_google_disconnect_completes_even_when_the_revoke_fails() {
 
 // The wipe deletes the DB, and its account ids are the keychain keys, so a credential missed
 // here can never be found again, only used. Dormant accounts are swept too.
-// qa: TRASH-08:3
+// qa: TRASH-08:4
 #[tokio::test]
 async fn releasing_credentials_clears_every_account_including_dormant_ones() {
     let pool = test_pool().await;
