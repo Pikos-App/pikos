@@ -42,6 +42,23 @@ final class DarkContrastTests: PikosUITestCase {
         try assertReads(field.otherElements["Work"].firstMatch, croppedToItsMiddle: true)
     }
 
+    // qa: IOS-210
+    func testMoveToFolderIsDrawnOnTheAppsWarmDark() throws {
+        launch(with: ["Buy stamps"], inFolders: ["Errands": []], arguments: Self.dark)
+        showView("Inbox")
+        assertRowExists("Buy stamps")
+        row(titled: "Buy stamps").swipeLeft()
+        app.buttons["Folder"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Move to folder"].exists(within: 5))
+        let folder = app.buttons["Errands"].firstMatch
+        XCTAssertTrue(folder.exists(within: 5))
+        _ = folder.settledFrame()
+        let list = app.collectionViews.containing(NSPredicate(format: "label == 'Errands'")).firstMatch
+
+        try assertWarm(folder, "a folder's row")
+        try assertWarm(list, "the list behind the rows")
+    }
+
     private func openTheWhenSheet() {
         app.buttons["When: Today"].firstMatch.tap()
         let pickADate = app.buttons["Pick a date…"].firstMatch
@@ -65,8 +82,16 @@ final class DarkContrastTests: PikosUITestCase {
         XCTAssertGreaterThanOrEqual(contrast, Self.readable, "\(element.label)", file: file, line: line)
     }
 
-    /// The most common colour is the ground, and the one furthest from it is the text. Cropping keeps
-    /// what is around a filled shape from counting as its text.
+    /// The system's dark greys lean blue, and the app's lean red.
+    private func assertWarm(
+        _ element: XCUIElement, _ name: String, file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        let ground = try ground(of: colorCounts(in: XCTUnwrap(element.screenshot().image.cgImage)))
+
+        XCTAssertGreaterThan(ground[0], ground[2], "\(name) is \(ground)", file: file, line: line)
+    }
+
+    /// Cropping keeps what is around a filled shape from counting as its text.
     private func textContrast(in element: XCUIElement, croppedToItsMiddle: Bool) throws -> Double {
         var image = try XCTUnwrap(element.screenshot().image.cgImage)
         if croppedToItsMiddle {
@@ -74,6 +99,26 @@ final class DarkContrastTests: PikosUITestCase {
             image = try XCTUnwrap(
                 image.cropping(to: bounds.insetBy(dx: bounds.width * 0.25, dy: bounds.height * 0.25)))
         }
+
+        return try textContrast(in: image)
+    }
+
+    /// The colour furthest from the ground is the text.
+    private func textContrast(in image: CGImage) throws -> Double {
+        let counts = try colorCounts(in: image)
+        let ground = Self.luminance(try ground(of: counts))
+
+        return counts.keys.map { color in
+            let ink = Self.luminance(color)
+            return (max(ink, ground) + 0.05) / (min(ink, ground) + 0.05)
+        }.max() ?? 1
+    }
+
+    private func ground(of counts: [[UInt8]: Int]) throws -> [UInt8] {
+        try XCTUnwrap(counts.max { $0.value < $1.value }?.key)
+    }
+
+    private func colorCounts(in image: CGImage) throws -> [[UInt8]: Int] {
         var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
         let context = try XCTUnwrap(
             CGContext(
@@ -86,12 +131,8 @@ final class DarkContrastTests: PikosUITestCase {
         for start in stride(from: 0, to: pixels.count, by: 4) {
             counts[Array(pixels[start..<start + 3]), default: 0] += 1
         }
-        let ground = Self.luminance(try XCTUnwrap(counts.max { $0.value < $1.value }?.key))
 
-        return counts.keys.map { color in
-            let ink = Self.luminance(color)
-            return (max(ink, ground) + 0.05) / (min(ink, ground) + 0.05)
-        }.max() ?? 1
+        return counts
     }
 
     private static func luminance(_ color: [UInt8]) -> Double {

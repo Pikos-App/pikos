@@ -502,23 +502,28 @@ private struct FolderPickerSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if let newName {
-                    Button {
-                        create(named: newName)
-                    } label: {
-                        Label("Create “\(newName)”", systemImage: "folder.badge.plus")
+                Group {
+                    if let newName {
+                        Button {
+                            create(named: newName)
+                        } label: {
+                            Label("Create “\(newName)”", systemImage: "folder.badge.plus")
+                        }
                     }
-                }
-                Picker("Folder", selection: choice) {
-                    if trimmedQuery.isEmpty {
-                        FolderChoices(folders: store.fileableFolders)
-                    } else {
-                        FolderChoices(folders: matches, showsInbox: Self.inbox.localizedStandardContains(trimmedQuery))
+                    Picker("Folder", selection: choice) {
+                        if trimmedQuery.isEmpty {
+                            FolderChoices(folders: store.fileableFolders)
+                        } else {
+                            FolderChoices(
+                                folders: matches, showsInbox: Self.inbox.localizedStandardContains(trimmedQuery))
+                        }
                     }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
+                .pikosFormRows()
             }
+            .pikosFormStyle()
             .searchable(
                 text: $query, placement: .navigationBarDrawer(displayMode: .always),
                 prompt: "Search or create…")
@@ -533,7 +538,6 @@ private struct FolderPickerSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(.surfaceElevated)
     }
 
     private static let inbox = String(localized: "Inbox")
