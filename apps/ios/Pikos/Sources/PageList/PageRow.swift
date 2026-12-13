@@ -215,6 +215,9 @@ struct PageRow: View {
 struct ScheduleLabel: View {
     let iso: String
     let tone: RowDateTone
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     /// Any time in the day "Today" names.
     private let today: Date
 
@@ -239,12 +242,15 @@ struct ScheduleLabel: View {
     }
 
     var body: some View {
+        // Beside a title the date keeps its width. On a line of its own it can be wider than the screen.
+        let wraps = typeSize.isAccessibilitySize
         HStack(alignment: .firstTextBaseline, spacing: 3) {
             LateWithoutColor(tone: tone)
             Text(formatted)
                 .monospacedDigit()
-                .lineLimit(1)
-                .fixedSize()
+                .multilineTextAlignment(.leading)
+                .lineLimit(wraps ? nil : 1)
+                .fixedSize(horizontal: !wraps, vertical: true)
                 .accessibilityLabel(spokenLabel)
         }
         .font(.pkUISm)

@@ -122,6 +122,21 @@ final class LargeTextTests: PikosUITestCase {
         })
     }
 
+    // qa: IOS-214
+    func testAtTheLargestTextARowWithADayAndATimeStaysOnScreen() {
+        launch(with: ["Errand tomorrow 9am"], arguments: Self.largestText)
+        allowNotificationsIfAsked()
+        showView("Inbox")
+        assertRowExists("Errand")
+
+        let screen = app.windows.firstMatch.frame
+        let checkbox = app.buttons["Mark as done"].firstMatch
+        let date = app.buttons["When: Tomorrow 9:00am"].firstMatch
+        XCTAssertTrue(date.exists(within: Self.timeout))
+        XCTAssertGreaterThanOrEqual(checkbox.frame.minX, screen.minX, "the checkbox is whole")
+        XCTAssertLessThanOrEqual(date.frame.maxX, screen.maxX, "and so is the time")
+    }
+
     // qa: IOS-155
     func testAtTheLargestTextTheSwitcherGivesAFolderNameTwoLines() {
         addFolder("Home garden")
