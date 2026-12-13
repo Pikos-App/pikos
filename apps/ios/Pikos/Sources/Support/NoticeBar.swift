@@ -32,8 +32,11 @@ struct NoticeBar: View {
                 .foregroundStyle(.textAction)
                 .buttonStyle(.borderless)
             }
-            if waits {
-                Button("Close", action: onDismiss)
+            if waits || notice.onClose != nil {
+                Button("Close") {
+                    notice.onClose?()
+                    onDismiss()
+                }
                     .font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(.textSecondary)
                     .buttonStyle(.borderless)
@@ -128,7 +131,7 @@ private struct BottomChrome<Floating: View>: ViewModifier {
 ///
 /// The countdown is the desktop's eight seconds. A notice clears itself because every action it
 /// describes is reversible from elsewhere in the app, so a bar waiting to be dismissed is worse than
-/// a missed undo.
+/// a missed undo. One with `onClose` describes no such action, and waits.
 private struct NoticeLifetime: ViewModifier {
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -142,7 +145,7 @@ private struct NoticeLifetime: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task(id: Countdown(notice: store.notice, waits: waits)) {
-                guard let notice = store.notice, !waits else { return }
+                guard let notice = store.notice, !waits, notice.onClose == nil else { return }
 
                 try? await Task.sleep(for: .seconds(8))
                 guard !Task.isCancelled else { return }

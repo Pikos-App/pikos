@@ -176,6 +176,33 @@ public final class WorkspaceStore {
     /// each, so a surface that starts one of these writes plays nothing of its own.
     public private(set) var landings = 0
 
+    /// Counts what the person did here that can make a reminder ring: setting one, or giving a page a
+    /// time. Sync and calendars write without passing through these, so they never count.
+    public private(set) var reminderActions = 0
+
+    private func countTime(_ start: String?) {
+        let isTimed = start?.contains("T") == true
+        if isTimed { reminderActions += 1 }
+    }
+
+    /// A typed line can give an all-day page a reminder too, which its date alone doesn't show.
+    private func countReminder(addedWith created: [Page]) async {
+        guard let workspace, let first = created.first, let start = first.scheduledStart else { return }
+
+        let isAllDay = !start.contains("T")
+        guard isAllDay else {
+            countTime(start)
+            return
+        }
+
+        do {
+            let reminders = try await workspace.listPageReminders(pageId: first.id)
+            if !reminders.isEmpty { reminderActions += 1 }
+        } catch {
+            logQuietly("read the new page's reminders", error, id: first.id)
+        }
+    }
+
     private static let log = Logger(subsystem: "app.pikos", category: "workspace")
 
     /// Shows what failed and why, and logs the same naming the page or folder `id` and the error's
@@ -201,6 +228,8 @@ public final class WorkspaceStore {
         public let id = UUID()
         public let message: String
         public let action: Action?
+        /// Set on a notice that stays until it's used or closed, and run when it's closed.
+        public let onClose: (@MainActor () -> Void)?
 
         /// The one thing worth offering on a notice, usually "Undo".
         public struct Action {
@@ -208,9 +237,10 @@ public final class WorkspaceStore {
             public let perform: @MainActor () async -> Void
         }
 
-        public init(_ message: String, action: Action? = nil) {
+        public init(_ message: String, action: Action? = nil, onClose: (@MainActor () -> Void)? = nil) {
             self.message = message
             self.action = action
+            self.onClose = onClose
         }
 
         // By identity: a closure has no equality, and two notices with the
@@ -993,6 +1023,7 @@ public final class WorkspaceStore {
         guard let workspace else { return nil }
         do {
             let created = try await workspace.createPage(page: page)
+            countTime(created.scheduledStart)
             await refresh()
             noticeIfOutOfView([created])
             return created
@@ -1041,6 +1072,7 @@ public final class WorkspaceStore {
         guard let workspace else { return }
         do {
             try await workspace.addPageReminder(pageId: pageId, minutesBefore: minutesBefore)
+            reminderActions += 1
         } catch {
             fail("add the reminder", error, id: pageId)
         }
@@ -1082,6 +1114,7 @@ public final class WorkspaceStore {
             case .add(let lead, let clearingNever):
                 if clearingNever { try await workspace.clearPageReminders(pageId: pageId) }
                 try await workspace.addPageReminder(pageId: pageId, minutesBefore: lead)
+                reminderActions += 1
             }
         }
     }
@@ -1371,6 +1404,7 @@ public final class WorkspaceStore {
         do {
             _ = try await workspace.setPageSchedule(
                 pageId: pageId, scheduledStart: start, scheduledEnd: end)
+            countTime(start)
             await refresh()
         } catch {
             fail("change the date", error, id: pageId)
@@ -1419,6 +1453,7 @@ public final class WorkspaceStore {
         do {
             _ = try await workspace.setPageSchedule(
                 pageId: pageId, scheduledStart: start, scheduledEnd: end)
+            countTime(start)
             landings += 1
             await refresh()
             let name = title.isEmpty ? String(localized: "Untitled") : title
@@ -1711,6 +1746,7 @@ public final class WorkspaceStore {
                 folderId: folderId,
                 timezone: TimeZone.current.identifier
             )
+            await countReminder(addedWith: created)
             await refresh()
             noticeIfOutOfView(created)
             return created
@@ -1933,6 +1969,7 @@ public final class WorkspaceStore {
                     let moved = ScheduleShift.move(start: page.scheduledStart, end: page.scheduledEnd, toDay: day)
                     _ = try await workspace.setPageSchedule(
                         pageId: page.id, scheduledStart: moved.start, scheduledEnd: moved.end)
+                    countTime(moved.start)
                 } else {
                     _ = try await workspace.clearPageSchedule(pageId: page.id)
                 }
@@ -2159,6 +2196,7 @@ public final class WorkspaceStore {
             try await workspace.movePageDate(
                 pageId: page.id, originalDate: date, scheduledStart: start, scheduledEnd: end,
                 timezone: TimeZone.current.identifier)
+            countTime(start)
             landings += 1
             await refresh()
             let name = page.title.isEmpty ? String(localized: "Untitled") : page.title
@@ -2185,6 +2223,7 @@ public final class WorkspaceStore {
                 headStart: headStart, originalDate: date, start: move.start, end: move.end)
             _ = try await workspace.setPageSchedule(
                 pageId: move.page.id, scheduledStart: next.start, scheduledEnd: next.end)
+            countTime(next.start)
             landings += 1
             await refresh()
             let name = move.page.title.isEmpty ? String(localized: "Untitled") : move.page.title
@@ -2202,6 +2241,7 @@ public final class WorkspaceStore {
             try await workspace.splitPageSeries(
                 pageId: move.page.id, originalDate: date, scheduledStart: move.start,
                 scheduledEnd: move.end, timezone: TimeZone.current.identifier)
+            countTime(move.start)
             landings += 1
             await refresh()
             let name = move.page.title.isEmpty ? String(localized: "Untitled") : move.page.title

@@ -32,6 +32,10 @@ public final class ReminderScheduler {
     /// cannot.
     public private(set) var nextPlanned: UpcomingReminder?
 
+    /// Reminders are due and nobody has been asked whether Pikos may ring them, because they came
+    /// from sync or a calendar rather than from something done here (PKOS-0238).
+    public private(set) var isWaitingForPermission = false
+
     /// The task identifier the OS wakes the app under. Declared once here and
     /// once in `project.yml`; a mismatch means the registration throws and no
     /// refresh ever lands.
@@ -58,13 +62,45 @@ public final class ReminderScheduler {
     // MARK: - Permission
 
     public func refreshAuthorization() async {
+        #if DEBUG
+            if let permissionStandIn {
+                authorization = permissionStandIn
+                return
+            }
+        #endif
         authorization = await UNUserNotificationCenter.current().notificationSettings()
             .authorizationStatus
     }
 
-    /// Ask the system. Asked lazily, not at launch: a permission prompt on first launch is one
-    /// nobody has a reason to accept yet.
-    public func requestAuthorization() async {
+    /// Ask because the person chose Allow, then plan what may now ring.
+    public func allow() async {
+        await requestAuthorization()
+        await sync()
+    }
+
+    /// Re-plan after the person set a reminder or a time, the one plan that may ask.
+    public func reminderActionHappened() async {
+        mayAsk = true
+        await sync()
+    }
+
+    private var mayAsk = false
+
+    #if DEBUG
+        /// The system's answer in a UI test, which can't take back one a simulator already has.
+        /// `PIKOS_NOTIFICATIONS_UNASKED` starts it unasked, and asking allows.
+        private var permissionStandIn: UNAuthorizationStatus? =
+            ProcessInfo.processInfo.environment["PIKOS_NOTIFICATIONS_UNASKED"] == "1" ? .notDetermined : nil
+    #endif
+
+    private func requestAuthorization() async {
+        #if DEBUG
+            if permissionStandIn != nil {
+                permissionStandIn = .authorized
+                await refreshAuthorization()
+                return
+            }
+        #endif
         do {
             _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [
                 .alert, .sound, .badge,
@@ -120,6 +156,8 @@ public final class ReminderScheduler {
 
     private func plan() async {
         let center = UNUserNotificationCenter.current()
+        let asks = mayAsk
+        mayAsk = false
         await refreshAuthorization()
 
         let settings = preferences()
@@ -127,6 +165,7 @@ public final class ReminderScheduler {
             center.removeAllPendingNotificationRequests()
             plannedCount = 0
             nextPlanned = nil
+            isWaitingForPermission = false
             return
         }
 
@@ -145,10 +184,10 @@ public final class ReminderScheduler {
             return
         }
 
-        // Permission is asked for only once there is something to deliver.
-        if authorization == .notDetermined, !upcoming.isEmpty {
-            await requestAuthorization()
-        }
+        let isUnasked = authorization == .notDetermined && !upcoming.isEmpty
+        if isUnasked, asks { await requestAuthorization() }
+        isWaitingForPermission = isUnasked && authorization == .notDetermined
+
         guard authorization == .authorized || authorization == .provisional else {
             center.removeAllPendingNotificationRequests()
             plannedCount = 0

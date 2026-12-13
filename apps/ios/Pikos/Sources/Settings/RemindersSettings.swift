@@ -39,7 +39,7 @@ struct RemindersSettings: View {
                         }
                     case .notDetermined:
                         Button("Allow notifications") {
-                            Task { await reminders.requestAuthorization() }
+                            Task { await reminders.allow() }
                         }
                     default:
                         // The next one, not a count: "Dentist, today at 2:30 PM"

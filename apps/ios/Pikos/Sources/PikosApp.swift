@@ -249,6 +249,7 @@ struct RootView: View {
         .environment(\.shellLayout, layout)
         .tint(.textAction)
         .noticeLifetime()
+        .reminderOffer()
         .writeFeedback()
         // Above the shell rather than in it, so a sheet stays up when the window changes shape.
         .sheet(isPresented: $route.isSettingsPresented) { SettingsScreen() }
@@ -374,6 +375,7 @@ struct RootView: View {
             guard !Task.isCancelled else { return }
             await spotlight.reindex()
         }
+        .onChange(of: store.reminderActions) { _, _ in Task { await reminders.reminderActionHappened() } }
         // The two preferences that change the plan without a write.
         .onChange(of: settings.remindersEnabled) { _, _ in Task { await reminders.sync() } }
         .onChange(of: settings.defaultReminderMinutes) { _, _ in
