@@ -39,6 +39,9 @@ public struct EditorWebView: UIViewRepresentable {
     /// Fired when the selection moves; drives a native formatting toolbar.
     public var onSelectionChanged: (EditorBridge.IncomingSelectionChangedPayload) -> Void
 
+    /// Fired when the document takes or loses the caret.
+    public var onFocusChanged: (_ focused: Bool) -> Void
+
     /// Fired with the open page's word count when it loads and as it is typed in.
     public var onWordCount: (_ words: Int) -> Void
 
@@ -68,6 +71,7 @@ public struct EditorWebView: UIViewRepresentable {
         isEditable: Bool = true,
         onDocumentChanged: @escaping (String, String, String) -> Void,
         onSelectionChanged: @escaping (EditorBridge.IncomingSelectionChangedPayload) -> Void = { _ in },
+        onFocusChanged: @escaping (Bool) -> Void = { _ in },
         onWordCount: @escaping (Int) -> Void = { _ in },
         onLinkTapped: @escaping (URL) -> Void = { _ in },
         onImageRequested: @escaping () -> Void = {},
@@ -85,6 +89,7 @@ public struct EditorWebView: UIViewRepresentable {
         self.isEditable = isEditable
         self.onDocumentChanged = onDocumentChanged
         self.onSelectionChanged = onSelectionChanged
+        self.onFocusChanged = onFocusChanged
         self.onWordCount = onWordCount
         self.onLinkTapped = onLinkTapped
         self.onImageRequested = onImageRequested
@@ -337,6 +342,9 @@ public struct EditorWebView: UIViewRepresentable {
 
             case .selectionChanged(let payload):
                 parent.onSelectionChanged(payload)
+
+            case .focusChanged(let payload):
+                parent.onFocusChanged(payload.focused)
 
             case .wordCount(let payload):
                 parent.onWordCount(payload.words)

@@ -509,6 +509,21 @@ test.describe("headings and counts", () => {
   });
 });
 
+test.describe("focus", () => {
+  test("the host hears when the document takes the caret and when it lets go", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docWithText("hello"), pageId: "p1" });
+    const focusReports = async () =>
+      (await messagesOfType(page, "focusChanged")).map((m) => m.payload["focused"]);
+
+    await page.locator(".ProseMirror").click();
+    await page.keyboard.type("x");
+    await expect.poll(focusReports).toEqual([true]);
+
+    await sendToEditor(page, "blur", {});
+    await expect.poll(focusReports).toEqual([true, false]);
+  });
+});
+
 test.describe("document fidelity", () => {
   // A document must round-trip desktop and iOS with zero diff; the editor half is testable here.
   const documents: [name: string, doc: unknown][] = [

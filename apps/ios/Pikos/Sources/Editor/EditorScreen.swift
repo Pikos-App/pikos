@@ -30,6 +30,7 @@ struct EditorScreen: View {
     @State private var typing = TypingTimes()
     @State private var actions = PageActionState()
     @State private var isKeyboardVisible = false
+    @State private var documentHasCaret = false
     /// The header asked back by tapping the bar's title. Cleared when the title and subtitle let go
     /// of the keyboard, the keyboard goes, or a focus session starts or stops.
     @State private var isHeaderRevealed = false
@@ -135,6 +136,9 @@ struct EditorScreen: View {
                 },
                 onSelectionChanged: { report in
                     Task { @MainActor in selection = EditorSelection(report) }
+                },
+                onFocusChanged: { focused in
+                    Task { @MainActor in documentHasCaret = focused }
                 },
                 onWordCount: { words in
                     Task { @MainActor in wordCount = words }
@@ -268,7 +272,7 @@ struct EditorScreen: View {
     }
 
     private var isDocumentFocused: Bool {
-        isKeyboardVisible && headerFocus == nil
+        (isKeyboardVisible || documentHasCaret) && headerFocus == nil
     }
 
     private var isHeaderHidden: Bool {

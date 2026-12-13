@@ -71,6 +71,8 @@ final class HardwareKeyboardTests: PikosUITestCase {
             let body = app.webViews.firstMatch
             tapIntoBody()
             XCTAssertTrue(app.buttons["Bold"].firstMatch.exists(within: Self.timeout), "writing in the page")
+            app.typeText("Pack")
+            XCTAssertTrue(app.buttons["Bold"].firstMatch.exists, "and the bar stays once typing starts")
 
             app.typeKey(key, modifierFlags: .command)
             XCTAssertTrue(body.isGone(within: Self.timeout), "⌘\(key) leaves the page")

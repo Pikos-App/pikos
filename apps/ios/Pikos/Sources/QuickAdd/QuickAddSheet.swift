@@ -46,6 +46,7 @@ struct QuickAddSheet: View {
     @State private var assetsURL: URL?
     @State private var selection = EditorSelection()
     @State private var isKeyboardVisible = false
+    @State private var documentHasCaret = false
     @State private var contentHeight: CGFloat = 0
     @State private var isLineFocused = false
     @FocusState private var isSubtitleFocused: Bool
@@ -287,6 +288,9 @@ struct QuickAddSheet: View {
             onSelectionChanged: { report in
                 Task { @MainActor in selection = EditorSelection(report) }
             },
+            onFocusChanged: { focused in
+                Task { @MainActor in documentHasCaret = focused }
+            },
             onLinkTapped: { url in Task { @MainActor in openURL(url) } },
             onImageRequested: { Task { @MainActor in isPickingPhoto = true } }
         )
@@ -334,7 +338,7 @@ struct QuickAddSheet: View {
     }
 
     private var isDocumentFocused: Bool {
-        isKeyboardVisible && !isLineFocused && !isSubtitleFocused && !isUnderASheet
+        (isKeyboardVisible || documentHasCaret) && !isLineFocused && !isSubtitleFocused && !isUnderASheet
     }
 
     // MARK: - When the page is, and how it repeats

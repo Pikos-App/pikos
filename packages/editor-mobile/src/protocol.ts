@@ -88,6 +88,10 @@ export const WEBVIEW_TO_HOST = {
     doc: "The document changed. Debounced in the webview. `plainText` is the extracted text for the search index, sent alongside so the host does not have to re-derive it.",
     fields: { doc: "json", pageId: "string", plainText: "string" },
   },
+  focusChanged: {
+    doc: "The document took or lost the caret. The host can't tell from the keyboard alone: with a hardware keyboard attached, iOS can report the keyboard hidden while the document is still being typed in.",
+    fields: { focused: "boolean" },
+  },
   heightChanged: {
     doc: "The content's height in CSS pixels, for hosts sizing the webview inline rather than letting it scroll itself.",
     fields: { px: "number" },

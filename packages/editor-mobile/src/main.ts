@@ -72,10 +72,14 @@ function mount(): Mounted {
         resolveAssetUrl,
       }),
     ],
+    onBlur: () => send("focusChanged", { focused: false }),
     // Tiptap's selection update fires only when the selection moves, so tapping in where the
     // caret already sits, or toggling a mark from the toolbar, reported nothing and the button
     // stayed unlit.
-    onFocus: ({ editor: e }) => reportSelection(e),
+    onFocus: ({ editor: e }) => {
+      send("focusChanged", { focused: true });
+      reportSelection(e);
+    },
     onTransaction: ({ editor: e, transaction }) => {
       const mayChangeToolbar =
         transaction.selectionSet || transaction.storedMarksSet || transaction.docChanged;

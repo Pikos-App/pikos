@@ -239,6 +239,17 @@ public enum EditorBridge {
         }
     }
 
+    /// The document took or lost the caret. The host can't tell from the keyboard
+    /// alone: with a hardware keyboard attached, iOS can report the keyboard hidden
+    /// while the document is still being typed in.
+    public struct IncomingFocusChangedPayload: Codable, Equatable {
+        public let focused: Bool
+
+        public init(focused: Bool) {
+            self.focused = focused
+        }
+    }
+
     /// The content's height in CSS pixels, for hosts sizing the webview inline
     /// rather than letting it scroll itself.
     public struct IncomingHeightChangedPayload: Codable, Equatable {
@@ -335,6 +346,7 @@ public enum EditorBridge {
     /// A message the editor sends to the host.
     public enum Incoming: Decodable {
         case docChanged(IncomingDocChangedPayload)
+        case focusChanged(IncomingFocusChangedPayload)
         case heightChanged(IncomingHeightChangedPayload)
         case inputTiming(IncomingInputTimingPayload)
         case linkTapped(IncomingLinkTappedPayload)
@@ -367,6 +379,8 @@ public enum EditorBridge {
             switch type {
             case "docChanged":
                 self = .docChanged(try container.decode(IncomingDocChangedPayload.self, forKey: .payload))
+            case "focusChanged":
+                self = .focusChanged(try container.decode(IncomingFocusChangedPayload.self, forKey: .payload))
             case "heightChanged":
                 self = .heightChanged(try container.decode(IncomingHeightChangedPayload.self, forKey: .payload))
             case "inputTiming":
