@@ -48,8 +48,6 @@ final class ListTests: PikosUITestCase {
         let neverReminds = "(SELECT group_concat(minutes_before) FROM page_reminders r WHERE r.page_id = pages.id)"
         XCTAssertEqual(pageColumn(neverReminds, titled: "Welcome to Pikos"), "-1", "the dated pages never remind")
         XCTAssertEqual(pageColumn(neverReminds, titled: "How it works"), "-1")
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        XCTAssertFalse(allow.exists(within: 3), "so a first launch asks nothing")
     }
 
     // qa: IOS-158

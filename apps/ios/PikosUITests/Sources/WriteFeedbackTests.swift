@@ -8,7 +8,6 @@ final class WriteFeedbackTests: PikosUITestCase {
         let hour = min(max(Calendar.current.component(.hour, from: Date()) + 1, 7), 21)
         let clock = "\(hour % 12 == 0 ? 12 : hour % 12)\(hour < 12 ? "am" : "pm")"
         launch(with: ["Stretch every day", "Water the fern today", "Dentist today at \(clock) for 1h"])
-        allowNotificationsIfAsked()
         assertRowExists("Stretch")
         row(titled: "Stretch").buttons["Mark as done"].firstMatch.tap()
         wait(until: { self.playedFeedback() == ["success"] })

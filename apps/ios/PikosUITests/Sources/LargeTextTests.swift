@@ -125,7 +125,6 @@ final class LargeTextTests: PikosUITestCase {
     // qa: IOS-214
     func testAtTheLargestTextARowWithADayAndATimeStaysOnScreen() {
         launch(with: ["Errand tomorrow 9am"], arguments: Self.largestText)
-        allowNotificationsIfAsked()
         showView("Inbox")
         assertRowExists("Errand")
 

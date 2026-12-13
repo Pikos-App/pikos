@@ -251,7 +251,6 @@ final class RepeatTests: PikosUITestCase {
     func testDeletingARepeatingPageAsksAndCanDeleteJustOneDate() {
         launch(with: ["Standup every day at 9am"])
         showView("Upcoming")
-        allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
         holdForMenu(title)
@@ -271,7 +270,6 @@ final class RepeatTests: PikosUITestCase {
     func testARepeatingPageSentToTomorrowMovesJustThatDate() {
         launch(with: ["Standup every day at 9am"])
         showView("Upcoming")
-        allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
         holdForMenu(title)
@@ -298,7 +296,6 @@ final class RepeatTests: PikosUITestCase {
     func testALaterDateSentBackToTomorrowWithThisAndFollowingSplitsTheSeries() {
         launch(with: ["Standup today every day at 9am"])
         showView("Upcoming")
-        allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
         for _ in 0..<2 {
@@ -333,7 +330,6 @@ final class RepeatTests: PikosUITestCase {
     func testARepeatingPageSentToTomorrowWithAllDatesMovesTheSeries() {
         launch(with: ["Standup every day at 9am"])
         showView("Upcoming")
-        allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
         holdForMenu(title)
@@ -362,7 +358,6 @@ final class RepeatTests: PikosUITestCase {
     func testARepeatingPageGivenADayInTheWhenSheetAsksOnceTheSheetCloses() {
         launch(with: ["Standup every day at 9am"])
         showView("Upcoming")
-        allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
         holdForMenu(title)

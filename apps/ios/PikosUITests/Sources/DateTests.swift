@@ -5,7 +5,6 @@ final class DateTests: PikosUITestCase {
     // qa: IOS-06
     func testAReminderSetInThePageHeaderIsKept() {
         launch(with: ["Call the dentist today at 11pm"])
-        allowNotificationsIfAsked()
         assertRowExists("Call the dentist")
         app.collectionViews.staticTexts["Call the dentist"].firstMatch.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
@@ -105,7 +104,6 @@ final class DateTests: PikosUITestCase {
         XCTAssertTrue(line.exists(within: 5))
         line.tap()
         line.typeText("3pm\n")
-        allowNotificationsIfAsked()
 
         let time = app.buttons["Time: 3:00pm"].firstMatch
         XCTAssertTrue(time.exists(within: 5), "the page is at a time on the day it had")
@@ -138,7 +136,6 @@ final class DateTests: PikosUITestCase {
         launch(with: ["Water the plants today at 11:30pm"])
         showView("Inbox")
         assertRowExists("Water the plants")
-        allowNotificationsIfAsked()
         let before = scheduledStart(titled: "Water the plants")
         XCTAssertNotNil(before)
 
@@ -172,7 +169,6 @@ final class DateTests: PikosUITestCase {
 
     private func openPageAtThree(animated: Bool = false) {
         launch(with: ["Pay the rent today at 3pm"], animated: animated)
-        allowNotificationsIfAsked()
         openPage("Pay the rent")
     }
 

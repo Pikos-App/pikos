@@ -55,6 +55,7 @@ class PikosUITestCase: XCTestCase {
 
         preparedApp = XCUIApplication()
         preparedApp.launchEnvironment["PIKOS_WORKSPACE_DIRECTORY"] = workspaceDirectory.path
+        preparedApp.launchEnvironment["PIKOS_NOTIFICATIONS"] = "allowed"
         // Tests that read the clock are tried at another hour by moving both processes to a time
         // zone where it is that hour: `TEST_RUNNER_TZ=Asia/Tokyo xcodebuild test …` sets the
         // runner's, and the app is handed the same one.
@@ -155,13 +156,6 @@ class PikosUITestCase: XCTestCase {
             app.staticTexts[title].exists(within: Self.timeout),
             message.isEmpty ? "expected a row for \(title)" : message,
             file: file, line: line)
-    }
-
-    /// Accept the system's notification prompt if it is up. It appears the first time a page has
-    /// a time to remind at, and covers the screen until answered.
-    func allowNotificationsIfAsked() {
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.exists(within: 3) { allow.tap() }
     }
 
     /// Switch the page list to one of its views, through the title's switcher.

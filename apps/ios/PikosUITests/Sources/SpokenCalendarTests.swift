@@ -10,7 +10,6 @@ final class SpokenCalendarTests: PikosUITestCase {
             "Dentist today at 10am for 1h", "Pay rent today", "Early swim today at 3am for 30m",
             "Early run today at 4am for 30m",
         ])
-        allowNotificationsIfAsked()
         openCalendarOnThreeDays()
 
         let column = app.otherElements[Date().formatted(.dateTime.weekday(.wide).month(.wide).day())].firstMatch

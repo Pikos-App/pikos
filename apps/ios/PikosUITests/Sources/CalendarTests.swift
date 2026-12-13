@@ -209,7 +209,6 @@ final class CalendarTests: PikosUITestCase {
         app.launchArguments += ["-AppleICUForce24HourTime", "<true/>"]
         app.launch()
         quickAdd("Late swim today at 9pm")
-        allowNotificationsIfAsked()
 
         let time = NSPredicate(format: "label CONTAINS '21:00'")
         XCTAssertTrue(

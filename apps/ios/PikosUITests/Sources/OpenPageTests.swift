@@ -74,7 +74,6 @@ final class OpenPageTests: PikosUITestCase {
     // qa: IOS-92
     func testThePageMenuOffersARemindersAndThePagesInfo() {
         launch(with: ["Renew the passport today at 11pm"])
-        allowNotificationsIfAsked()
         assertRowExists("Renew the passport")
         app.collectionViews.staticTexts["Renew the passport"].firstMatch.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
@@ -353,7 +352,6 @@ final class OpenPageTests: PikosUITestCase {
 
     private func openPageAlteredElsewhere(_ title: String, from line: String, _ sql: String) {
         launch(with: [line])
-        allowNotificationsIfAsked()
         assertRowExists(title)
         app.collectionViews.staticTexts[title].firstMatch.tap()
         XCTAssertTrue(textInput("Title").exists(within: Self.timeout))

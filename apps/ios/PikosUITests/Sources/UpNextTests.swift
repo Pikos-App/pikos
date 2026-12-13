@@ -57,7 +57,6 @@ final class UpNextTests: PikosUITestCase {
     func testHoldingABlockInUpNextOpensTheMenuItHasOnTheCalendarAndItSaysOnceItIsDone() {
         launch(with: ["Call the bank today at \(soon)", "Water the fern today at \(soon)"])
         showView("Inbox")
-        allowNotificationsIfAsked()
 
         let playedBefore = playedFeedback()
         holdForMenu(upNextBlock("Call the bank"))
@@ -73,7 +72,6 @@ final class UpNextTests: PikosUITestCase {
     func testARepeatingBlockInUpNextHasThePagesMenu() {
         launch(with: ["Standup every day at \(soon)"])
         showView("Inbox")
-        allowNotificationsIfAsked()
         let block = upNextBlock("Standup")
         let firstDay = scheduledStart(titled: "Standup")
 
@@ -89,7 +87,6 @@ final class UpNextTests: PikosUITestCase {
     func testARepeatingBlocksCheckboxInUpNextFinishesThatDate() {
         launch(with: ["Standup every day at \(soon)"])
         showView("Inbox")
-        allowNotificationsIfAsked()
         let block = upNextBlock("Standup")
         let firstDay = scheduledStart(titled: "Standup")
 

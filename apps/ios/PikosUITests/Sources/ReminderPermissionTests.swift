@@ -6,7 +6,13 @@ final class ReminderPermissionTests: PikosUITestCase {
     private var offer: XCUIElement { app.staticTexts["Reminders can ring here"].firstMatch }
 
     // qa: IOS-190
-    func testGivingAPageATimeAsksToSendNotifications() {
+    func testAFirstLaunchAsksNothingAndGivingAPageATimeAsksToSendNotifications() {
+        openReminderSettings()
+        XCTAssertTrue(
+            app.buttons["Allow notifications"].exists(within: Self.timeout), "the welcome pages' dates ask nothing")
+        closeSettings()
+        XCTAssertFalse(offer.exists, "and offer nothing")
+
         quickAdd("Dentist tomorrow 3pm")
 
         openReminderSettings()
@@ -21,8 +27,7 @@ final class ReminderPermissionTests: PikosUITestCase {
 
         openReminderSettings()
         XCTAssertTrue(app.buttons["Allow notifications"].exists(within: Self.timeout), "nothing has asked yet")
-        app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["Done"].firstMatch.tap()
+        closeSettings()
 
         app.buttons["Allow"].firstMatch.tap()
         XCTAssertTrue(offer.isGone(within: Self.timeout))
@@ -61,5 +66,10 @@ final class ReminderPermissionTests: PikosUITestCase {
         let reminders = app.collectionViews.buttons["Reminders"].firstMatch
         XCTAssertTrue(reminders.exists(within: Self.timeout), "Settings lists Reminders")
         reminders.tap()
+    }
+
+    private func closeSettings() {
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
     }
 }

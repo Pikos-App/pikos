@@ -113,7 +113,6 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertTrue(app.buttons["Repeat: Every 2 weeks for 10 times"].exists(within: 5))
 
         app.buttons["Add"].firstMatch.tap()
-        allowNotificationsIfAsked()
         wait { self.storedRule(titled: "Water plants") == "FREQ=WEEKLY;INTERVAL=2;COUNT=10" }
         XCTAssertEqual(scheduledStart(titled: "Water plants"), "\(tomorrow)T15:00:00")
         XCTAssertEqual(pageColumn("scheduled_end", titled: "Water plants"), "\(tomorrow)T15:45:00")
@@ -138,7 +137,6 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertTrue(app.buttons["Time: 7:00am"].exists(within: 5))
         XCTAssertTrue(app.buttons["Repeat: Every day"].exists, "the typed repeat stays")
         app.buttons["Add"].firstMatch.tap()
-        allowNotificationsIfAsked()
 
         wait { self.storedRule(titled: "Stretch") == "FREQ=DAILY" }
         XCTAssertEqual(scheduledStart(titled: "Stretch")?.suffix(9), "T07:00:00", "the hand's time, on the line's repeat")
