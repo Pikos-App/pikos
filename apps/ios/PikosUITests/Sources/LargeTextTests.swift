@@ -137,6 +137,33 @@ final class LargeTextTests: PikosUITestCase {
         XCTAssertLessThanOrEqual(date.frame.maxX, screen.maxX, "and so is the time")
     }
 
+    // qa: IOS-215
+    func testAtTheLargestTextATrashedPagesFolderDayAndRestoreEachGetALine() {
+        launch(inFolders: ["Projects": ["Errand"]], arguments: Self.largestText)
+        showView("Projects")
+        assertRowExists("Errand")
+        row(titled: "Errand").swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.exists(within: 5))
+        delete.tap()
+
+        app.buttons["Switch view"].firstMatch.tap()
+        let trash = app.buttons["Trash"].firstMatch
+        XCTAssertTrue(trash.exists(within: Self.timeout))
+        trash.tap()
+        let errand = app.cells.containing(.staticText, identifier: "Errand").firstMatch
+        XCTAssertTrue(errand.exists(within: Self.timeout))
+
+        let lines = [
+            errand.staticTexts["Errand"], errand.staticTexts["Projects"], errand.staticTexts["Deleted today"],
+            errand.buttons["Restore"],
+        ].map(\.firstMatch)
+        for (line, next) in zip(lines, lines.dropFirst()) {
+            XCTAssertGreaterThanOrEqual(next.frame.minY, line.frame.maxY, "\(next.label) is under \(line.label)")
+            XCTAssertEqual(next.frame.minX, line.frame.minX, accuracy: 4, "and starts where it does")
+        }
+    }
+
     // qa: IOS-155
     func testAtTheLargestTextTheSwitcherGivesAFolderNameTwoLines() {
         addFolder("Home garden")

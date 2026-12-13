@@ -10,6 +10,7 @@ import SwiftUI
 struct TrashSheet: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var pages: [TrashedPage] = []
     @State private var isLoading = true
@@ -88,11 +89,19 @@ struct TrashSheet: View {
     }
 
     private func row(_ page: TrashedPage) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        let stacks = typeSize.isAccessibilitySize
+        let rowLayout =
+            stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        let detailLayout =
+            stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
+
+        return rowLayout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(page.displayTitle)
                     .lineLimit(2)
-                HStack(spacing: 6) {
+                detailLayout {
                     // Marked visibly, not only to VoiceOver: the retention sentence in the footer isn't true of
                     // these rows.
                     if page.isSynced {
@@ -107,7 +116,9 @@ struct TrashSheet: View {
                 .font(.caption)
                 .foregroundStyle(.textSecondary)
             }
-            Spacer(minLength: 8)
+            if !stacks {
+                Spacer(minLength: 8)
+            }
             Button("Restore") { askOrRestore(page) }
                 .font(.callout)
                 .buttonStyle(.borderless)
