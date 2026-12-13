@@ -111,6 +111,33 @@ final class RepeatTests: PikosUITestCase {
         XCTAssertTrue(justThisOne.isGone(within: Self.timeout))
     }
 
+    // qa: IOS-195
+    func testTickingAnOverdueRepeatAsksHowFarItGoesInTheListInSearchAndOnThePage() {
+        launch(with: ["Water the plants \(day(-4)) every day"])
+        assertRowExists("Water the plants")
+        XCTAssertEqual(scheduledStart(titled: "Water the plants"), day(-4))
+
+        row(titled: "Water the plants").buttons["Mark as done"].firstMatch.tap()
+        choose("Just this one")
+        wait(until: { self.scheduledStart(titled: "Water the plants") == self.day(-3) })
+
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        field.typeText("water")
+        let result = app.buttons["Water the plants"].firstMatch
+        XCTAssertTrue(result.exists(within: Self.timeout))
+        tapTheCheckboxOnScreen()
+        choose("Just this one")
+        wait(until: { self.scheduledStart(titled: "Water the plants") == self.day(-2) })
+
+        result.tap()
+        XCTAssertTrue(textInput("Title").exists(within: Self.timeout))
+        tapTheCheckboxOnScreen()
+        choose("This and everything before today")
+        wait(until: { self.scheduledStart(titled: "Water the plants") == self.day(0) })
+    }
+
     // qa: IOS-182
     func testALaterDateOnTheCalendarHasTheListsMenuAndMovesTakesATimeAndDeletesAlone() {
         launch(with: ["Water the plants today every day"])
@@ -401,6 +428,16 @@ final class RepeatTests: PikosUITestCase {
             .init(point: CGPoint(x: from.midX, y: from.midY), hold: 0),
             .init(point: CGPoint(x: from.midX, y: from.midY - 250), hold: 0.1),
         ]).perform()
+    }
+
+    /// XCTest also finds the checkboxes of the screens behind this one.
+    private func tapTheCheckboxOnScreen() {
+        let checkboxes = app.buttons.matching(identifier: "Mark as done").allElementsBoundByIndex
+        guard let checkbox = checkboxes.last(where: \.isHittable) else {
+            XCTFail("a checkbox is on screen")
+            return
+        }
+        checkbox.tap()
     }
 
     private func choose(_ answer: String) {

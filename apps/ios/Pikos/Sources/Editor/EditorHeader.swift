@@ -66,7 +66,11 @@ struct EditorHeader: View {
                     // A repeating page advances instead of finishing, so it waits for the write.
                     if !facts.isRecurring { tickedTo = done }
                     Task {
-                        await store.setStatus(pageId: page.id, done: done)
+                        if facts.isRecurring {
+                            await OccurrenceActions.toggleDone(facts, asking: $actions, in: store)
+                        } else {
+                            await store.setStatus(pageId: page.id, done: done)
+                        }
                         tickedTo = await store.page(id: page.id).map { $0.status == "done" }
                     }
                 }

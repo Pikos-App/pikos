@@ -2,7 +2,7 @@ import PikosCore
 import PikosSupport
 import SwiftUI
 
-/// Finishing a page from a block's checkbox or any hold menu. One date of a series is finished as
+/// Finishing a page from any checkbox or hold menu. One date of a series is finished as
 /// that date, and asks first when earlier days are still open.
 @MainActor
 enum OccurrenceActions {

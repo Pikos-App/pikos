@@ -285,8 +285,8 @@ struct PageListScreen: View {
             if isSelecting {
                 SelectionMark(isSelected: isSelected)
             } else {
-                CompletionToggle(pageTitle: page.title, isDone: done, priority: PagePriority(stored: page.priority)) { done in
-                    Task { await store.setStatus(pageId: page.id, done: done) }
+                CompletionToggle(pageTitle: page.title, isDone: done, priority: PagePriority(stored: page.priority)) { _ in
+                    Task { await OccurrenceActions.toggleDone(facts, asking: $actions, in: store) }
                 }
             }
             PageRow(

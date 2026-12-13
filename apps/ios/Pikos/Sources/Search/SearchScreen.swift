@@ -268,8 +268,8 @@ private struct ResultRow: View {
     var body: some View {
         let titleLine = AnyLayout.titleAndDate(at: typeSize)
         HStack(alignment: .top, spacing: 0) {
-            CompletionToggle(pageTitle: page.title, isDone: page.isDone, priority: PagePriority(stored: page.priority)) { done in
-                Task { await store.setStatus(pageId: page.id, done: done) }
+            CompletionToggle(pageTitle: page.title, isDone: page.isDone, priority: PagePriority(stored: page.priority)) { _ in
+                Task { await OccurrenceActions.toggleDone(page, asking: $actions, in: store) }
             }
             Button {
                 route.open(page: page.id)
