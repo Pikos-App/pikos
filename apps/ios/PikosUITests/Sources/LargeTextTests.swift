@@ -59,6 +59,41 @@ final class LargeTextTests: PikosUITestCase {
         XCTAssertGreaterThan(shownTitle.frame.height, date.frame.height * 1.8, "and the title takes two lines")
     }
 
+    // qa: IOS-200
+    func testAtTheLargestTextARowsDateSitsUnderItsTitle() {
+        launch(with: ["Errand tomorrow"], arguments: Self.largestText)
+        showView("Inbox")
+        assertRowExists("Errand")
+        let title = app.staticTexts["Errand"].firstMatch
+        let date = app.buttons["When: Tomorrow"].firstMatch
+        XCTAssertTrue(date.exists(within: Self.timeout))
+
+        XCTAssertGreaterThan(date.frame.midY, title.frame.maxY, "the date is under the title")
+        XCTAssertEqual(date.frame.minX, title.frame.minX, accuracy: 4, "and starts where it does")
+    }
+
+    // qa: IOS-201
+    func testAtTheLargestTextAnOpenPagesDetailsFoldUntilMore() {
+        launch(with: ["Errand tomorrow"], arguments: Self.largestText)
+        showView("Inbox")
+        openPage("Errand")
+        let more = app.buttons["More"].firstMatch
+        XCTAssertTrue(more.exists(within: Self.timeout))
+        XCTAssertTrue(app.buttons["Folder: Inbox"].exists)
+        XCTAssertFalse(app.buttons["Add time"].exists, "only the folder shows at first")
+
+        more.tap()
+
+        let screen = app.windows.firstMatch.frame
+        for label in ["When: Tomorrow", "Add time", "Repeat: Does not repeat"] {
+            let chip = app.buttons[label].firstMatch
+            XCTAssertTrue(chip.exists(within: 5), label)
+            XCTAssertGreaterThanOrEqual(chip.frame.minX, screen.minX, label)
+            XCTAssertLessThanOrEqual(chip.frame.maxX, screen.maxX, label)
+        }
+        XCTAssertFalse(more.exists)
+    }
+
     // qa: IOS-155
     func testAtTheLargestTextTheSwitcherGivesAFolderNameTwoLines() {
         addFolder("Home garden")

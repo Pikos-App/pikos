@@ -9,6 +9,9 @@
 # PIKOS_TOUR_APPEARANCE is light or dark. PIKOS_TOUR_TEXT_SIZE takes a simctl content size, such as
 # accessibility-extra-large, and PIKOS_TOUR_CONTRAST=enabled turns on Increase Contrast; all three are put
 # back when the run ends. Reduce Transparency has no simctl switch, so it is not covered.
+#
+# A release is read at three text sizes: the default, accessibility-extra-extra-extra-large and extra-small.
+# Give each its own output-dir, since a run clears the one it writes to.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

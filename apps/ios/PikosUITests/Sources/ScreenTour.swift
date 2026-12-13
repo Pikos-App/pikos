@@ -58,13 +58,15 @@ final class ScreenTour: PikosUITestCase {
         shot(section, 3, "Inbox")
         relaunch(["PIKOS_DEMO_SCOPE": "Projects"])
         shot(section, 4, "A folder")
-        if tap(button("Completed (1)"), "completed toggle") {
+        if tap(scrolledTo(button("Completed (1)")), "completed toggle") {
             app.collectionViews.firstMatch.swipeUp()
             shot(section, 5, "A folder with its completed pages open")
         }
 
         relaunch(["PIKOS_DEMO_SWITCHER": "1"])
         shot(section, 6, "View switcher")
+        let drawer = app.scrollViews.containing(.button, identifier: "New folder").firstMatch
+        scroll(drawer, to: button("New folder"), clearOf: button("Trash"))
         if tap(button("New folder"), "new folder") {
             app.typeText("Errands")
             shot(section, 7, "New folder, named in place")
@@ -125,7 +127,11 @@ final class ScreenTour: PikosUITestCase {
         if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["When"].firstMatch, "when submenu"),
             tapMenuItem(app.buttons["Pick a date…"].firstMatch, "pick a date")
         {
-            shot(section, 21, "When sheet")
+            if app.navigationBars["When"].firstMatch.exists(within: 5) {
+                shot(section, 21, "When sheet")
+            } else {
+                missed.append("\(name): when sheet")
+            }
         }
         relaunch()
         if longPressRow("Order FlexiSpot E7 frame"), tapMenuItem(app.buttons["Repeat…"].firstMatch, "repeat") {
@@ -210,7 +216,6 @@ final class ScreenTour: PikosUITestCase {
         relaunch(["PIKOS_DEMO_PANE": "week"])
         if longPressBlock("Water the plants") {
             shot(section, 8, "Repeating block menu")
-            scrollTheMenuToItsEnd()
             if tapMenuItem(app.buttons["Delete"].firstMatch, "delete") {
                 if app.buttons["Delete This Date"].firstMatch.exists(within: 5) {
                     shot(section, 9, "Delete a repeating page, asked which dates")
@@ -261,16 +266,17 @@ final class ScreenTour: PikosUITestCase {
             shot(section, 2, "Folder menu")
         }
         relaunch(page)
+        unfoldByline()
         if tap(buttonStarting("Priority:"), "priority chip") {
             shot(section, 3, "Priority menu")
         }
         relaunch(page)
+        unfoldByline()
         if tap(buttonStarting("Reminders:"), "reminder chip") {
             shot(section, 4, "Reminder menu")
         }
         relaunch(page)
-        let foldedByline = button("More")
-        if foldedByline.exists { foldedByline.tap() }
+        unfoldByline()
         if tap(buttonStarting("Time:"), "time chip") {
             shot(section, 10, "Time, on the page's day")
         }
@@ -311,7 +317,7 @@ final class ScreenTour: PikosUITestCase {
         let section = "6 Settings"
         relaunch(["PIKOS_DEMO_SETTINGS": "1"])
         shot(section, 1, "Settings")
-        if tap(button("Reset preferences"), "reset") {
+        if tap(scrolledTo(button("Reset preferences")), "reset") {
             shot(section, 2, "Reset preferences")
         }
 
@@ -319,7 +325,7 @@ final class ScreenTour: PikosUITestCase {
         for (number, page) in [(3, "Appearance"), (4, "Calendar"), (5, "Reminders"), (6, "New pages"), (7, "About")] {
             relaunch(["PIKOS_DEMO_SETTINGS": "1"])
             // In the list, since the calendar tab behind the sheet is also a button named Calendar.
-            if tap(app.collectionViews.buttons[page].firstMatch, page) {
+            if tap(scrolledTo(app.collectionViews.buttons[page].firstMatch), page) {
                 shot(section, number, page)
             }
         }
@@ -330,7 +336,7 @@ final class ScreenTour: PikosUITestCase {
         }
 
         relaunch(["PIKOS_DEMO_SETTINGS": "1"])
-        if tap(button("Your data"), "your data") {
+        if tap(scrolledTo(button("Your data")), "your data") {
             shot(section, 10, "Your data")
             app.collectionViews.firstMatch.swipeUp()
             settle(0.5)
@@ -341,16 +347,16 @@ final class ScreenTour: PikosUITestCase {
         }
 
         relaunch(["PIKOS_DEMO_SETTINGS": "1"])
-        if tap(buttonStarting("Calendar accounts"), "calendars") {
+        if tap(scrolledTo(buttonStarting("Calendar accounts")), "calendars") {
             settle(1)
             shot(section, 13, "Calendar accounts")
-            if tap(button("Add CalDAV account"), "add account") {
+            if tap(scrolledTo(button("Add CalDAV account")), "add account") {
                 shot(section, 14, "Add a CalDAV account")
             }
         }
 
         relaunch(["PIKOS_DEMO_SETTINGS": "1"])
-        if tap(button("Your data"), "your data"), tap(scrolledTo(buttonStarting("Markdown")), "export markdown") {
+        if tap(scrolledTo(button("Your data")), "your data"), tap(scrolledTo(buttonStarting("Markdown")), "export markdown") {
             settle(3)
             shot(section, 15, "Export share sheet")
         }
@@ -695,12 +701,35 @@ final class ScreenTour: PikosUITestCase {
     /// `tap` for an item in a menu that `longPressRow` or `longPressBlock` opened.
     @discardableResult
     private func tapMenuItem(_ item: XCUIElement, _ what: String) -> Bool {
+        scrollTheMenu(to: item)
         guard tapInMenu(item, timeout: 8) else {
             missed.append("\(name): \(what)")
             return false
         }
         settle(0.8)
         return true
+    }
+
+    private func unfoldByline() {
+        let more = button("More")
+        if more.exists { more.tap() }
+    }
+
+    /// Scrolls only a menu too long to show the item, since a drag across one that fits chooses from it.
+    /// At the largest text sizes a menu shows about four items and has no element for the rest. One that
+    /// long covers the middle of the screen, so the drag starts there.
+    private func scrollTheMenu(to item: XCUIElement) {
+        let middle = CGPoint(x: app.frame.midX, y: app.frame.midY)
+        // iOS keeps a menu about 50 points off the foot of the screen, and an item with only its top
+        // edge showing above that still counts as hittable.
+        let lowestTap = app.frame.maxY - 54
+        for _ in 0..<6 where !(item.exists(within: 2) && item.isHittable && item.frame.midY < lowestTap) {
+            TouchPath(stops: [
+                .init(point: middle, hold: 0),
+                .init(point: CGPoint(x: middle.x, y: middle.y - 200), hold: 0.1),
+            ]).perform()
+            settle(0.6)
+        }
     }
 
     private func button(_ label: String) -> XCUIElement {
@@ -713,6 +742,7 @@ final class ScreenTour: PikosUITestCase {
 
     private func cell(_ title: String) -> XCUIElement? {
         let row = app.collectionViews.cells.containing(.staticText, identifier: title).firstMatch
+        scrollTheList(to: app.collectionViews.staticTexts[title].firstMatch)
         guard row.exists(within: 8) else {
             missed.append("\(name): row \(title)")
             return nil
@@ -726,13 +756,33 @@ final class ScreenTour: PikosUITestCase {
 
     private func longPressRow(_ title: String) -> Bool {
         let text = app.collectionViews.staticTexts[title].firstMatch
+        scrollTheList(to: text)
         guard text.exists(within: 8) else {
             missed.append("\(name): hold row \(title)")
             return false
         }
         holdForMenu(text)
+        guard app.buttons["Complete"].firstMatch.exists(within: 5) else {
+            missed.append("\(name): menu of row \(title)")
+            return false
+        }
         settle(0.8)
         return true
+    }
+
+    private func scrollTheList(to text: XCUIElement) {
+        scroll(app.collectionViews.firstMatch, to: text, clearOf: button("New page"))
+    }
+
+    /// Brings an element clear of a bar drawn over the foot of its list: one half under the bar counts
+    /// as hittable, and a touch at its middle lands on the bar.
+    private func scroll(_ list: XCUIElement, to element: XCUIElement, clearOf bar: XCUIElement) {
+        let bottom = bar.exists ? bar.frame.minY : app.frame.maxY
+        for _ in 0..<8 where !(element.exists && element.isHittable && element.frame.maxY <= bottom) {
+            let isAbove = element.exists && element.frame.midY < list.frame.midY
+            if isAbove { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
+            settle(0.4)
+        }
     }
 
     /// The day opens on the current hour, and the demo's blocks sit around it.
