@@ -183,6 +183,10 @@ struct ListWidgetView: View {
     var family: WidgetFamily? = nil
 
     var body: some View {
+        content.dynamicTypeSize(...WidgetText.largest)
+    }
+
+    @ViewBuilder private var content: some View {
         switch family ?? widgetFamily {
         case .accessoryInline:
             InlineView(entry: entry)
@@ -202,15 +206,13 @@ private struct HomeScreenView: View {
     let entry: ListEntry
     let family: WidgetFamily
 
-    /// Trimmed to what fits, since a widget can't scroll. One line a row, so the small size fits
-    /// as many as the medium; the count in the header says how many more there are.
-    private var visible: [PageSummary] {
-        let limit: Int
+    /// The most rows shown, since a widget can't scroll; large text fits fewer. One line a row, so the
+    /// small size fits as many as the medium; the count in the header says how many more there are.
+    private var mostRows: Int {
         switch family {
-        case .systemSmall, .systemMedium: limit = 4
-        default: limit = 10
+        case .systemSmall, .systemMedium: 4
+        default: 10
         }
-        return Array(entry.pages.prefix(limit))
     }
 
     /// "Today" beside a page with no time says nothing in the Today list; an earlier day does.
@@ -227,8 +229,27 @@ private struct HomeScreenView: View {
             start: start, isDone: page.status == "done", isNextDue: page.id == nextDueId, today: entry.today)
     }
 
-    var body: some View {
+    private func rows(_ count: Int) -> some View {
         let nextDueId = RowDateTone.nextDueTodayId(in: entry.pages, now: WidgetClock.now(entry.date))
+
+        return VStack(alignment: .leading, spacing: 4) {
+            ForEach(entry.pages.prefix(count), id: \.id) { page in
+                WidgetPageRow(
+                    page: page,
+                    linksToPage: family != .systemSmall,
+                    detail: detail(page),
+                    detailTone: tone(page, nextDueId: nextDueId),
+                    size: .list)
+            }
+            if family == .systemLarge, entry.pages.count > count {
+                Text("+\(entry.pages.count - count) more")
+                    .font(.caption2)
+                    .foregroundStyle(WidgetInk.secondary)
+            }
+        }
+    }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
                 Text(entry.list.name)
@@ -255,18 +276,10 @@ private struct HomeScreenView: View {
             } else if entry.pages.isEmpty {
                 WidgetNote(text: "Nothing open")
             } else {
-                ForEach(visible, id: \.id) { page in
-                    WidgetPageRow(
-                        page: page,
-                        linksToPage: family != .systemSmall,
-                        detail: detail(page),
-                        detailTone: tone(page, nextDueId: nextDueId),
-                        size: .list)
-                }
-                if family == .systemLarge, entry.pages.count > visible.count {
-                    Text("+\(entry.pages.count - visible.count) more")
-                        .font(.caption2)
-                        .foregroundStyle(WidgetInk.secondary)
+                ViewThatFits(in: .vertical) {
+                    ForEach((1...min(mostRows, entry.pages.count)).reversed(), id: \.self) { count in
+                        rows(count)
+                    }
                 }
             }
 

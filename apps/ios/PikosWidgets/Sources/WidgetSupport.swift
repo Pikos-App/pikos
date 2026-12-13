@@ -86,6 +86,14 @@ enum WidgetSample {
     }
 }
 
+// MARK: - Text size
+
+enum WidgetText {
+    /// The largest size iOS draws a home-screen widget's text at. Past it iOS still reports the
+    /// phone's own size, so without this cap a `@ScaledMetric` outgrows the text it was scaled for.
+    static let largest = DynamicTypeSize.xxxLarge
+}
+
 // MARK: - Drawing a page
 
 /// What every home-screen widget is drawn on, and the app's debug widget gallery with it: the app's

@@ -168,6 +168,10 @@ struct NowWidgetView: View {
     var family: WidgetFamily? = nil
 
     var body: some View {
+        content.dynamicTypeSize(...WidgetText.largest)
+    }
+
+    @ViewBuilder private var content: some View {
         switch family ?? widgetFamily {
         case .accessoryInline:
             NowInline(entry: entry)

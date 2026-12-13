@@ -322,10 +322,6 @@ final class LargeTextTests: PikosUITestCase {
     /// a 402-point screen, and the frames a test reads are the shrunken ones.
     private static let insetSheetScale = 0.95
 
-    private static let largestText = [
-        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
-    ]
-
     private func relaunchAtTheLargestText() {
         app.terminate()
         app.launchArguments += Self.largestText

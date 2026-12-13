@@ -26,9 +26,52 @@ final class WidgetGalleryTests: PikosUITestCase {
         }
     }
 
-    private func openGallery(_ board: String) {
+    // qa: IOS-217
+    func testAtTheLargestTextAListWidgetsRowsStayInsideIt() {
+        openGallery("list-long", arguments: Self.largestText)
+
+        // The gallery's tile heights, since rows that overflow a widget stretch its element's frame.
+        for (family, height) in [("systemSmall", 158.0), ("systemMedium", 158), ("systemLarge", 354)] {
+            let widget = app.otherElements["\(family) widget"].firstMatch
+            XCTAssertTrue(widget.exists(within: Self.timeout))
+            let boxes = widget.buttons.matching(identifier: "Mark as done").allElementsBoundByIndex
+            XCTAssertGreaterThan(boxes.count, 1, "\(family) has rows")
+
+            let contentBottom = widget.frame.minY + height - Self.contentMargin
+            for box in boxes {
+                XCTAssertLessThanOrEqual(box.frame.maxY, contentBottom + 1, "\(family)'s rows")
+            }
+        }
+    }
+
+    // qa: IOS-218
+    func testAtTheLargestTextACalendarWidgetsBlocksAreNotDrawnOverEachOther() {
+        openGallery("placeholder", arguments: Self.largestText)
+
+        let small = app.otherElements.matching(identifier: "systemSmall widget").element(boundBy: 1)
+        let large = app.otherElements["systemLarge widget"].firstMatch
+        XCTAssertTrue(large.exists(within: Self.timeout))
+
+        for widget in [small, large] {
+            let titles = widget.staticTexts.allElementsBoundByIndex.filter { $0.isHittable }.map(\.frame)
+            XCTAssertGreaterThan(titles.count, 2, "\(widget.identifier) has blocks")
+            for (index, title) in titles.enumerated() {
+                for other in titles[(index + 1)...] {
+                    let overlap = title.intersection(other)
+                    XCTAssertTrue(
+                        overlap.isNull || overlap.height < 1 || overlap.width < 1,
+                        "\(widget.identifier): \(title) is over \(other)")
+                }
+            }
+        }
+    }
+
+    /// What the gallery, as the system does, leaves around a home-screen widget's content.
+    private static let contentMargin: CGFloat = 16
+
+    private func openGallery(_ board: String, arguments: [String] = []) {
         app.terminate()
-        app.launchArguments = ["-PikosWidgetGallery", board]
+        app.launchArguments = ["-PikosWidgetGallery", board] + arguments
         app.launch()
     }
 }

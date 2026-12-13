@@ -332,6 +332,11 @@ class PikosUITestCase: XCTestCase {
         return view.exists(within: 2) ? view : app.textFields[label].firstMatch
     }
 
+    /// Launch arguments for the largest accessibility text size.
+    static let largestText = [
+        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+    ]
+
     /// An element's pixels averaged into one colour, each channel 0 to 255.
     func averageColor(of element: XCUIElement) throws -> (red: Int, green: Int, blue: Int) {
         let image = try XCTUnwrap(element.screenshot().image.cgImage)

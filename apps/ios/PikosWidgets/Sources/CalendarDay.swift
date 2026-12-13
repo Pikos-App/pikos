@@ -11,19 +11,16 @@ import WidgetKit
 /// calendar. Only the drawing is the widget's, at a size that fits a window of a few hours.
 struct CalendarDay: View {
     let entry: NowEntry
-    /// How many hours the window shows.
+    /// The most hours the window shows; see `CalendarHours.hours(in:)`.
     let hours: Int
     /// How many all-day pages get a row before the rest fold into a count.
     let allDayRows: Int
     /// The small size: no hour labels and no summary, so a title has the width to be read.
     var isNarrow = false
 
-    private var allDay: [PageSummary] { entry.showsAllDay ? entry.untimed : [] }
+    @ScaledMetric(relativeTo: .caption) private var rowHeight = CalendarBlockMark.rowHeight
 
-    private var firstHour: Int {
-        let hour = Calendar.current.component(.hour, from: entry.date)
-        return min(hour, 24 - hours)
-    }
+    private var allDay: [PageSummary] { entry.showsAllDay ? entry.untimed : [] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -33,7 +30,7 @@ struct CalendarDay: View {
                 Spacer(minLength: 0)
             } else {
                 if !allDay.isEmpty { allDaySection }
-                CalendarHours(entry: entry, firstHour: firstHour, hours: hours, showsLabels: !isNarrow)
+                CalendarHours(entry: entry, mostHours: hours, showsLabels: !isNarrow)
             }
         }
         .widgetURL(URL(string: "pikos://calendar"))
@@ -70,8 +67,8 @@ struct CalendarDay: View {
         VStack(alignment: .leading, spacing: 3) {
             ForEach(allDay.prefix(allDayRows), id: \.id) { page in
                 CalendarBlockMark(
-                    page: page, tint: blockTint(page, in: entry), time: nil, height: CalendarBlockMark.rowHeight)
-                    .frame(height: CalendarBlockMark.rowHeight)
+                    page: page, tint: blockTint(page, in: entry), time: nil, height: rowHeight)
+                    .frame(height: rowHeight)
             }
             if allDay.count > allDayRows {
                 Text("+\(allDay.count - allDayRows) more all day")
@@ -86,17 +83,32 @@ struct CalendarDay: View {
 /// line. Each hour's empty space opens quick add at that hour.
 private struct CalendarHours: View {
     let entry: NowEntry
-    let firstHour: Int
-    let hours: Int
+    let mostHours: Int
     let showsLabels: Bool
 
-    private var gutterWidth: CGFloat { showsLabels ? 40 : 0 }
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .caption2) private var labelGutter: CGFloat = 40
+    /// A title's line and the padding over it.
+    @ScaledMetric(relativeTo: .caption) private var minBlockHeight: CGFloat = 18
+
+    private var gutterWidth: CGFloat { showsLabels ? labelGutter : 0 }
+
+    /// Fewer than `mostHours` when large text needs it: an hour shorter than a title puts pages an
+    /// hour apart in columns too narrow to read.
+    private func hours(in height: CGFloat) -> Int {
+        let isLargeText = typeSize > .large
+        guard isLargeText else { return mostHours }
+
+        return min(mostHours, max(Int(height / minBlockHeight), 1))
+    }
 
     var body: some View {
         GeometryReader { proxy in
+            let hours = hours(in: proxy.size.height)
+            let firstHour = min(Calendar.current.component(.hour, from: entry.date), 24 - hours)
             let hourHeight = proxy.size.height / CGFloat(hours)
             let columnWidth = max(proxy.size.width - gutterWidth, 1)
-            let metrics = CalendarGeometry.Metrics(hourHeight: hourHeight, minBlockHeight: 18)
+            let metrics = CalendarGeometry.Metrics(hourHeight: hourHeight, minBlockHeight: minBlockHeight)
             let windowTop = CGFloat(firstHour) * hourHeight
 
             ZStack(alignment: .topLeading) {
@@ -207,9 +219,11 @@ struct CalendarBlockMark: View {
     let time: String?
     let height: CGFloat
 
-    /// An all-day row's height, and the shortest block that shows its time under the title.
+    /// An all-day row's height at the default text size.
     static let rowHeight: CGFloat = 22
-    private static let timeLineHeight: CGFloat = 34
+    /// The shortest block that shows its time under the title.
+    @ScaledMetric(relativeTo: .caption) private var timeLineHeight: CGFloat = 34
+    @ScaledMetric(relativeTo: .caption) private var boxSize: CGFloat = 16
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -222,7 +236,7 @@ struct CalendarBlockMark: View {
                     .font(.caption)
                     .foregroundStyle(tint)
                     .invalidatableContent()
-                    .frame(width: 16, height: 16)
+                    .frame(width: boxSize, height: boxSize)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -233,7 +247,7 @@ struct CalendarBlockMark: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(WidgetInk.primary)
                     .lineLimit(1)
-                if height >= Self.timeLineHeight, let time {
+                if height >= timeLineHeight, let time {
                     Text(time)
                         .font(.caption2)
                         .foregroundStyle(Color(CalendarBlockColor.detail))
