@@ -134,7 +134,8 @@ struct FolderManagerSheet: View {
                 "Name",
                 text: Binding(
                     get: { names[folder.id] ?? folder.name },
-                    set: { type($0, as: folder) }),
+                    set: { names[folder.id] = $0 }
+                ).returnSubmits { focusedFolder = nil },
                 prompt: .placeholder("Name"),
                 axis: typeSize.isAccessibilitySize ? .vertical : .horizontal
             )
@@ -143,13 +144,6 @@ struct FolderManagerSheet: View {
             .onSubmit { Task { await commitRename(folder) } }
             .accessibilityLabel(accessibleLabel(folder))
         }
-    }
-
-    /// A field that wraps takes Return as a new line rather than submitting, so here it ends the
-    /// typing, which saves the name.
-    private func type(_ text: String, as folder: Folder) {
-        names[folder.id] = text.replacing("\n", with: " ")
-        if text.contains("\n") { focusedFolder = nil }
     }
 
     private func swatch(_ folder: Folder) -> some View {

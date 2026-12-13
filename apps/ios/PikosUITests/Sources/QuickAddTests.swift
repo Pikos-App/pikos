@@ -175,6 +175,23 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend", "under its subtitle")
     }
 
+    // qa: IOS-224
+    func testReturnInQuickAddsSubtitleGoesToTheBody() {
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.exists(within: Self.timeout))
+        input.tap()
+        input.typeText("Trip notes today")
+        let subtitle = textInput("Subtitle")
+        subtitle.tap()
+        subtitle.typeText("For the weekend\n")
+        wait(until: { !((subtitle.value(forKey: "hasKeyboardFocus") as? Bool) ?? true) })
+        app.typeText("Pack the charger")
+
+        XCTAssertEqual(subtitle.value as? String, "For the weekend")
+        XCTAssertTrue(app.webViews.firstMatch.staticTexts["Pack the charger"].exists(within: Self.timeout))
+    }
+
     // qa: IOS-117
     func testAHalfTypedQuickAddIsOfferedAgainAfterTheSystemEndsTheApp() {
         app.buttons["New page"].firstMatch.tap()

@@ -77,26 +77,30 @@ struct EditorHeader: View {
                 .frame(width: checkboxSide, height: checkboxSide)
                 .padding(.top, checkboxTop)
                 .padding(.leading, -4)
-                TextField("Untitled", text: $title, prompt: .placeholder("Untitled"), axis: .vertical)
-                    .font(.pkDisplay)
-                    .tracking(-0.4)
-                    .foregroundStyle(isDone ? Color.textTertiary : Color.textPrimary)
-                    .lineLimit(1...4)
-                    .focused(focus, equals: .title)
-                    .submitLabel(.next)
-                    .disabled(page.scheduleLocked)
-                    .onSubmit { focus.wrappedValue = .subtitle }
-                    .accessibilityLabel("Title")
+                TextField(
+                    "Untitled", text: $title.returnSubmits { focus.wrappedValue = .subtitle },
+                    prompt: .placeholder("Untitled"), axis: .vertical
+                )
+                .font(.pkDisplay)
+                .tracking(-0.4)
+                .foregroundStyle(isDone ? Color.textTertiary : Color.textPrimary)
+                .lineLimit(1...4)
+                .focused(focus, equals: .title)
+                .submitLabel(.next)
+                .disabled(page.scheduleLocked)
+                .accessibilityLabel("Title")
             }
 
-            TextField("Add a subtitle", text: $subtitle, prompt: .placeholder("Add a subtitle"), axis: .vertical)
-                .font(.pkBody)
-                .foregroundStyle(.textSecondary)
-                .lineLimit(1...3)
-                .focused(focus, equals: .subtitle)
-                .submitLabel(.done)
-                .onSubmit { focus.wrappedValue = nil }
-                .accessibilityLabel("Subtitle")
+            TextField(
+                "Add a subtitle", text: $subtitle.returnSubmits { focus.wrappedValue = nil },
+                prompt: .placeholder("Add a subtitle"), axis: .vertical
+            )
+            .font(.pkBody)
+            .foregroundStyle(.textSecondary)
+            .lineLimit(1...3)
+            .focused(focus, equals: .subtitle)
+            .submitLabel(.done)
+            .accessibilityLabel("Subtitle")
 
             byline
                 .padding(.top, 6)

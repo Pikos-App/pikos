@@ -10,6 +10,7 @@ struct ShareSheetView: View {
     @State private var item: SharedItem?
     @State private var leavesSomethingOut = false
     @State private var failure: FailureNotice?
+    @FocusState private var isTitleFocused: Bool
 
     private static let log = Logger(subsystem: "app.pikos", category: "share")
 
@@ -49,8 +50,13 @@ struct ShareSheetView: View {
     private var form: some View {
         Form {
             Section {
-                TextField("Title", text: title, prompt: .placeholder("Title"), axis: .vertical)
-                    .font(.headline)
+                TextField(
+                    "Title", text: title.returnSubmits { isTitleFocused = false },
+                    prompt: .placeholder("Title"), axis: .vertical
+                )
+                .font(.headline)
+                .focused($isTitleFocused)
+                .submitLabel(.done)
                 if let link = item?.link {
                     Text(link.absoluteString)
                         .lineLimit(2)

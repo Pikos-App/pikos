@@ -178,16 +178,18 @@ struct QuickAddSheet: View {
                     .transition(.opacity)
             }
 
-            TextField("Add a subtitle", text: $subtitle, prompt: .placeholder("Add a subtitle"), axis: .vertical)
-                .font(.pkBody)
-                .foregroundStyle(.textSecondary)
-                .lineLimit(1...3)
-                .focused($isSubtitleFocused)
-                .submitLabel(.next)
-                .onSubmit { controller.focus() }
-                .accessibilityLabel("Subtitle")
-                .padding(.horizontal, 20)
-                .padding(.bottom, 4)
+            TextField(
+                "Add a subtitle", text: $subtitle.returnSubmits { controller.focus() },
+                prompt: .placeholder("Add a subtitle"), axis: .vertical
+            )
+            .font(.pkBody)
+            .foregroundStyle(.textSecondary)
+            .lineLimit(1...3)
+            .focused($isSubtitleFocused)
+            .submitLabel(.next)
+            .accessibilityLabel("Subtitle")
+            .padding(.horizontal, 20)
+            .padding(.bottom, 4)
 
             if let assetsURL {
                 editor(assetsURL: assetsURL)

@@ -155,6 +155,27 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(kept.exists(within: Self.timeout), "the edit was saved on the way out")
     }
 
+    // qa: IOS-223
+    func testReturnInTheTitleGoesToTheSubtitleAndInTheSubtitleEndsTyping() {
+        launch(with: ["Errand today"])
+        openPage("Errand")
+        let title = textInput("Title")
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        title.typeText("s")
+
+        app.typeKey(.leftArrow, modifierFlags: [])
+        app.typeText("\n")
+
+        let subtitle = textInput("Subtitle")
+        wait(until: { (subtitle.value(forKey: "hasKeyboardFocus") as? Bool) ?? false })
+        XCTAssertEqual(title.value as? String, "Errands", "Return inside a word leaves it whole")
+        app.typeText("Before noon\n")
+        XCTAssertTrue(app.keyboards.firstMatch.isGone(within: Self.timeout), "Return in the subtitle ends typing")
+        XCTAssertEqual(subtitle.value as? String, "Before noon")
+        wait(until: { self.pageColumn("subtitle", titled: "Errands") == "Before noon" })
+    }
+
     // qa: IOS-65
     func testTheHeaderHidesInTheContentAndTheBarTitleBringsItBack() {
         launch(with: ["Trip notes today"])
