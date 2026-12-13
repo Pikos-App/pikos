@@ -106,6 +106,40 @@ final class ListTests: PikosUITestCase {
         XCTAssertNil(pageId(titled: "Old flyer"))
     }
 
+    // qa: IOS-203
+    func testRestoringACalendarsPageFromTheTrashAsksFirst() {
+        launch(with: ["Standup today"])
+        assertRowExists("Standup")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout))
+        alterWorkspace(
+            """
+            INSERT INTO sync_account (id, provider, display_name, auth_kind, created_at, updated_at)
+            VALUES ('account', 'caldav', 'Work', 'basic', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+            INSERT INTO page_sync (id, page_id, account_id, provider, calendar_id, external_id, ical_uid, created_at)
+            SELECT 'link', id, 'account', 'caldav', 'work', 'standup', 'standup', created_at
+            FROM pages WHERE title = 'Standup';
+            UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Standup'
+            """)
+        app.terminate()
+        app.launch()
+        app.buttons["Switch view"].firstMatch.tap()
+        let trash = app.buttons["Trash"].firstMatch
+        XCTAssertTrue(trash.exists(within: Self.timeout))
+        trash.tap()
+        let standup = app.cells.containing(.staticText, identifier: "Standup").firstMatch
+        XCTAssertTrue(standup.exists(within: Self.timeout))
+
+        standup.swipeRight()
+        app.buttons["Restore"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Restore “Standup”?"].exists(within: 5), "a calendar's page asks first")
+        XCTAssertNotNil(pageColumn("deleted_at", titled: "Standup"), "and stays in the trash meanwhile")
+        app.sheets.buttons["Restore"].firstMatch.tap()
+
+        XCTAssertTrue(app.staticTexts["Nothing deleted"].exists(within: Self.timeout))
+        XCTAssertNil(pageColumn("deleted_at", titled: "Standup"), "the page is out of the trash")
+    }
+
     // qa: IOS-04:2
     /// The checkbox sits beside the link rather than inside it, so it has to be proven to land.
     func testTickingAPageMovesItOutOfTheOpenList() {

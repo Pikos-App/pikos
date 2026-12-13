@@ -751,6 +751,12 @@
     "Restore" : {
 
     },
+    "Restore “%@”?" : {
+
+    },
+    "Restoring gives this page back to its calendar, which takes back its title, time, and folder. Anything you wrote on it stays." : {
+
+    },
     "Returns the settings above to their defaults. Your pages are not touched." : {
 
     },

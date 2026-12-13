@@ -14,6 +14,7 @@ struct TrashSheet: View {
     @State private var pages: [TrashedPage] = []
     @State private var isLoading = true
     @State private var deletingForever: TrashedPage?
+    @State private var restoringToCalendar: TrashedPage?
     @State private var isAskingToEmpty = false
 
     var body: some View {
@@ -70,6 +71,17 @@ struct TrashSheet: View {
             } message: { page in
                 Text("“\(displayTitle(page))” will be gone for good. This cannot be undone.")
             }
+            .confirmationDialog(
+                restoreTitle, isPresented: isAskingToRestore, titleVisibility: .visible,
+                presenting: restoringToCalendar
+            ) { page in
+                Button("Restore") { restore(page) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text(
+                    "Restoring gives this page back to its calendar, which takes back its title, time, and folder. Anything you wrote on it stays."
+                )
+            }
             .confirmationDialog("Empty the trash?", isPresented: $isAskingToEmpty, titleVisibility: .visible) {
                 Button("Empty trash", role: .destructive) {
                     Task {
@@ -106,7 +118,7 @@ struct TrashSheet: View {
                 .foregroundStyle(.textSecondary)
             }
             Spacer(minLength: 8)
-            Button("Restore") { restore(page) }
+            Button("Restore") { askOrRestore(page) }
                 .font(.callout)
                 .buttonStyle(.borderless)
         }
@@ -116,7 +128,7 @@ struct TrashSheet: View {
         // does not swipe.
         .swipeActions(edge: .leading) {
             Button {
-                restore(page)
+                askOrRestore(page)
             } label: {
                 Label("Restore", systemImage: "arrow.uturn.backward")
             }
@@ -134,7 +146,7 @@ struct TrashSheet: View {
         }
         .contextMenu {
             Button {
-                restore(page)
+                askOrRestore(page)
             } label: {
                 Label("Restore", systemImage: "arrow.uturn.backward")
             }
@@ -150,6 +162,14 @@ struct TrashSheet: View {
 
     private var isAskingToDeleteForever: Binding<Bool> {
         Binding(get: { deletingForever != nil }, set: { if !$0 { deletingForever = nil } })
+    }
+
+    private var isAskingToRestore: Binding<Bool> {
+        Binding(get: { restoringToCalendar != nil }, set: { if !$0 { restoringToCalendar = nil } })
+    }
+
+    private var restoreTitle: String {
+        String(localized: "Restore “\(restoringToCalendar.map(displayTitle) ?? "")”?")
     }
 
     private var hasDestroyablePages: Bool {
@@ -185,6 +205,15 @@ struct TrashSheet: View {
         let base = String(localized: "Pages are removed permanently after \(store.trashRetentionDays) days.")
         guard pages.contains(where: \.isSynced) else { return base }
         return base + " " + String(localized: "Pages from a calendar stay here until they're deleted in the calendar.")
+    }
+
+    /// Any other page comes back as it was, so only a calendar's page has something to ask about.
+    private func askOrRestore(_ page: TrashedPage) {
+        if page.isSynced {
+            restoringToCalendar = page
+        } else {
+            restore(page)
+        }
     }
 
     private func restore(_ page: TrashedPage) {
