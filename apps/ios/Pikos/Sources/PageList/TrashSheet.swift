@@ -69,19 +69,9 @@ struct TrashSheet: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { page in
-                Text("“\(displayTitle(page))” will be gone for good. This cannot be undone.")
+                Text("“\(page.displayTitle)” will be gone for good. This cannot be undone.")
             }
-            .confirmationDialog(
-                restoreTitle, isPresented: isAskingToRestore, titleVisibility: .visible,
-                presenting: restoringToCalendar
-            ) { page in
-                Button("Restore") { restore(page) }
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text(
-                    "Restoring gives this page back to its calendar, which takes back its title, time, and folder. Anything you wrote on it stays."
-                )
-            }
+            .restoreToCalendarQuestion($restoringToCalendar, onRestore: restore)
             .confirmationDialog("Empty the trash?", isPresented: $isAskingToEmpty, titleVisibility: .visible) {
                 Button("Empty trash", role: .destructive) {
                     Task {
@@ -100,7 +90,7 @@ struct TrashSheet: View {
     private func row(_ page: TrashedPage) -> some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(displayTitle(page))
+                Text(page.displayTitle)
                     .lineLimit(2)
                 HStack(spacing: 6) {
                     // Marked visibly, not only to VoiceOver: the retention sentence in the footer isn't true of
@@ -164,14 +154,6 @@ struct TrashSheet: View {
         Binding(get: { deletingForever != nil }, set: { if !$0 { deletingForever = nil } })
     }
 
-    private var isAskingToRestore: Binding<Bool> {
-        Binding(get: { restoringToCalendar != nil }, set: { if !$0 { restoringToCalendar = nil } })
-    }
-
-    private var restoreTitle: String {
-        String(localized: "Restore “\(restoringToCalendar.map(displayTitle) ?? "")”?")
-    }
-
     private var hasDestroyablePages: Bool {
         pages.contains { !$0.isSynced }
     }
@@ -184,12 +166,8 @@ struct TrashSheet: View {
             : String(localized: "Every page in the trash will be gone for good. This cannot be undone.")
     }
 
-    private func displayTitle(_ page: TrashedPage) -> String {
-        page.title.isEmpty ? String(localized: "Untitled") : page.title
-    }
-
     private func accessibleLabel(_ page: TrashedPage) -> String {
-        var parts = [displayTitle(page)]
+        var parts = [page.displayTitle]
         if let folder = page.folderName { parts.append("in \(folder)") }
         parts.append(Self.deletedLabel(page.deletedAt))
         if page.isSynced { parts.append("from a calendar, kept until it is deleted there") }
@@ -241,5 +219,33 @@ struct TrashSheet: View {
         case 1: return String(localized: "Deleted yesterday")
         default: return String(localized: "Deleted \(days) days ago")
         }
+    }
+}
+
+extension View {
+    /// Asks before a calendar's page leaves the trash, while `page` is set.
+    func restoreToCalendarQuestion(
+        _ page: Binding<TrashedPage?>, onRestore: @escaping (TrashedPage) -> Void
+    ) -> some View {
+        let isAsking = Binding(get: { page.wrappedValue != nil }, set: { if !$0 { page.wrappedValue = nil } })
+        let title = page.wrappedValue?.displayTitle ?? ""
+
+        return confirmationDialog(
+            String(localized: "Restore “\(title)”?"), isPresented: isAsking, titleVisibility: .visible,
+            presenting: page.wrappedValue
+        ) { page in
+            Button("Restore") { onRestore(page) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text(
+                "Restoring gives this page back to its calendar, which takes back its title, time, and folder. Anything you wrote on it stays."
+            )
+        }
+    }
+}
+
+extension TrashedPage {
+    fileprivate var displayTitle: String {
+        title.isEmpty ? String(localized: "Untitled") : title
     }
 }

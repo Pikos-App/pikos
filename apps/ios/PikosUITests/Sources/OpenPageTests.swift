@@ -38,17 +38,28 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertFalse(app.staticTexts["Trip notes"].exists, "which the list no longer shows")
     }
 
+    // qa: IOS-204
+    func testRestoringACalendarsPageFromItsOwnBarAsksFirst() {
+        openPageAlteredElsewhere(
+            "Standup", from: "Standup today",
+            Self.standupComesFromACalendar
+                + "; UPDATE pages SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE title = 'Standup'")
+        let message = app.staticTexts["This page is in the Trash."]
+        XCTAssertTrue(message.exists(within: Self.timeout), "the open page says it was trashed")
+
+        app.buttons["Restore"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Restore “Standup”?"].exists(within: 5), "a calendar's page asks first")
+        XCTAssertNotNil(pageColumn("deleted_at", titled: "Standup"), "and stays in the trash meanwhile")
+        app.sheets.buttons["Restore"].firstMatch.tap()
+
+        XCTAssertTrue(message.isGone(within: Self.timeout), "restoring takes the bar away")
+        XCTAssertNil(pageColumn("deleted_at", titled: "Standup"), "the page is out of the trash")
+    }
+
     // qa: IOS-181
     func testACalendarsPageShowsItsDateTimeAndRepeatWithoutOpeningThem() {
         openPageAlteredElsewhere(
-            "Standup", from: "Standup every day at 11pm",
-            """
-            INSERT INTO sync_account (id, provider, display_name, auth_kind, created_at, updated_at)
-            VALUES ('account', 'caldav', 'Work', 'basic', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
-            INSERT INTO page_sync (id, page_id, account_id, provider, calendar_id, external_id, ical_uid, created_at)
-            SELECT 'link', id, 'account', 'caldav', 'work', 'standup', 'standup', created_at
-            FROM pages WHERE title = 'Standup'
-            """)
+            "Standup", from: "Standup every day at 11pm", Self.standupComesFromACalendar)
 
         let repeats = app.descendants(matching: .any)["Repeat: Every day"].firstMatch
         XCTAssertTrue(repeats.exists(within: Self.timeout), "the rule is said")
@@ -287,6 +298,14 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(tags.exists(within: Self.timeout), "the tags button is still there to tap")
         XCTAssertLessThan(tags.frame.width, tags.frame.height,"and it is the icon alone, with no words beside it")
     }
+
+    private static let standupComesFromACalendar = """
+        INSERT INTO sync_account (id, provider, display_name, auth_kind, created_at, updated_at)
+        VALUES ('account', 'caldav', 'Work', 'basic', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+        INSERT INTO page_sync (id, page_id, account_id, provider, calendar_id, external_id, ical_uid, created_at)
+        SELECT 'link', id, 'account', 'caldav', 'work', 'standup', 'standup', created_at
+        FROM pages WHERE title = 'Standup'
+        """
 
     private func openPageAlteredElsewhere(_ title: String, from line: String, _ sql: String) {
         launch(with: [line])

@@ -1,3 +1,4 @@
+import PikosCore
 import SwiftUI
 
 /// Says the open page is in the trash, usually because another device deleted it, and offers the
@@ -8,6 +9,7 @@ struct TrashedPageBar: View {
     let onClose: () -> Void
 
     @Environment(WorkspaceStore.self) private var store
+    @State private var restoringToCalendar: TrashedPage?
 
     private static let message = String(localized: "This page is in the Trash.")
 
@@ -28,6 +30,7 @@ struct TrashedPageBar: View {
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.statusDueSoon.opacity(0.14))
+        .restoreToCalendarQuestion($restoringToCalendar) { _ in restore() }
         .onAppear { AccessibilityNotification.Announcement(Self.message).post() }
     }
 
@@ -39,12 +42,27 @@ struct TrashedPageBar: View {
 
     private var buttons: some View {
         HStack(spacing: 20) {
-            Button("Restore") { Task { await store.restore(pageId: pageId) } }
+            Button("Restore") { Task { await askOrRestore() } }
             Button("Close", action: onClose)
         }
         .font(.system(.subheadline, weight: .semibold))
         .foregroundStyle(.textAction)
         .buttonStyle(.borderless)
         .frame(minHeight: 44)
+    }
+
+    private func askOrRestore() async {
+        // Missing when the trash couldn't be read, which the store has already said.
+        guard let page = await store.trashedPages().first(where: { $0.id == pageId }) else { return }
+
+        if page.isSynced {
+            restoringToCalendar = page
+        } else {
+            restore()
+        }
+    }
+
+    private func restore() {
+        Task { await store.restore(pageId: pageId) }
     }
 }
