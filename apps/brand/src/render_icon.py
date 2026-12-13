@@ -1,23 +1,32 @@
 #!/usr/bin/env python3
 """
-Write the Mac app's Icon Composer icons from src/pikos-master.svg.
+Write the Mac app's Icon Composer icons, and the phone's dark and tinted icons,
+from src/pikos-master.svg.
 
 An Icon Composer icon keeps the ground and each page as separate layers, so
 macOS 26 can draw its dark, clear and tinted styles from them, where a flat
 .icns shows the same picture in every style. The bundler compiles each one
 into the app with actool; older macOS keeps using the .icns.
 
-Standard library only, unlike render.py, so it runs without cairosvg.
+The phone's icon sets hold a picture per style instead, so iOS 18 shows the
+same ones iOS 26 does. Their light AppIcon.png isn't written here.
+
+Standard library and macOS's sips only, unlike render.py, so it runs without
+cairosvg.
 """
 
 import json
 import shutil
+import subprocess
+import tempfile
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MASTER = ROOT / "src" / "pikos-master.svg"
 ICONS = ROOT.parent / "desktop" / "src-tauri" / "icons"
+IOS_ASSETS = ROOT.parent / "ios" / "Pikos" / "Sources" / "Assets.xcassets"
 SVG_NS = "http://www.w3.org/2000/svg"
 GROUND = "#161613"
 LAYER_NAMES = ("back", "middle", "front")
@@ -25,6 +34,11 @@ LAYER_NAMES = ("back", "middle", "front")
 TERRACOTTA = "#c06a58"
 DEV_BLUE = "#587cc0"
 STAGING_AMBER = "#f0bc49"
+
+# iOS colours a tinted icon by its brightness, so white pages take the tint at
+# full strength. It has to be opaque and grey, so its ground is GROUND's grey.
+TINTED_PAGES = "#ffffff"
+TINTED_GROUND = "#161616"
 
 
 def band(near: float, far: float, colour: str) -> str:
@@ -70,13 +84,14 @@ def stripes(colour: str) -> str:
 
 
 # The test builds keep the release's ground and pages, recoloured, with a mark
-# in the corner, so each is told apart from the release in every icon style.
-BUILDS = {
-    ICONS: (TERRACOTTA, None),
-    ICONS / "beta": (TERRACOTTA, banner(TERRACOTTA, "BETA")),
-    ICONS / "dev": (DEV_BLUE, banner(DEV_BLUE, "DEV")),
-    ICONS / "staging": (STAGING_AMBER, stripes(STAGING_AMBER)),
-}
+# in the corner, so each is told apart from the release in every icon style:
+# (Mac icon folder, phone icon set, colour, corner mark).
+BUILDS: list[tuple[Path, str, str, Callable[[str], str] | None]] = [
+    (ICONS, "AppIcon", TERRACOTTA, None),
+    (ICONS / "beta", "AppIconBeta", TERRACOTTA, lambda colour: banner(colour, "BETA")),
+    (ICONS / "dev", "AppIconDev", DEV_BLUE, lambda colour: banner(colour, "DEV")),
+    (ICONS / "staging", "AppIconStaging", STAGING_AMBER, stripes),
+]
 
 
 def master_pages() -> list[ET.Element]:
@@ -93,13 +108,13 @@ def layer_svg(body: str) -> str:
     return f'<svg xmlns="{SVG_NS}" viewBox="0 0 200 200" width="1024" height="1024">{body}</svg>\n'
 
 
-def page_svg(page: ET.Element, colour: str) -> str:
+def page_rect(page: ET.Element, colour: str) -> str:
     attrs = dict(page.attrib)
     paint = "stroke" if attrs.get("fill") == "none" else "fill"
     attrs[paint] = colour
     rect = " ".join(f'{k}="{v}"' for k, v in attrs.items())
 
-    return layer_svg(f"<rect {rect}/>")
+    return f"<rect {rect}/>"
 
 
 def srgb(hex_colour: str) -> str:
@@ -114,7 +129,7 @@ def write_icon(folder: Path, colour: str, corner: str | None, pages: list[ET.Ele
         shutil.rmtree(icon)
     (icon / "Assets").mkdir(parents=True)
 
-    layers = {name: page_svg(page, colour) for name, page in zip(LAYER_NAMES, pages)}
+    layers = {name: layer_svg(page_rect(page, colour)) for name, page in zip(LAYER_NAMES, pages)}
     if corner:
         layers["corner"] = layer_svg(corner)
 
@@ -138,6 +153,33 @@ def write_icon(folder: Path, colour: str, corner: str | None, pages: list[ET.Ele
     print(f"  wrote {icon.relative_to(ROOT.parent.parent)}")
 
 
+def write_png(svg: str, out: Path) -> None:
+    with tempfile.TemporaryDirectory() as work:
+        source = Path(work) / "icon.svg"
+        source.write_text(svg)
+        subprocess.run(
+            ["sips", "-s", "format", "png", source, "--out", out],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+    print(f"  wrote {out.relative_to(ROOT.parent.parent)}")
+
+
+def write_phone_icons(
+    icon_set: Path, colour: str, mark: Callable[[str], str] | None, pages: list[ET.Element]
+) -> None:
+    def picture(paint: str) -> str:
+        corner = mark(paint) if mark else ""
+        return "".join(page_rect(page, paint) for page in pages) + corner
+
+    # The dark icon has no ground of its own: iOS draws its dark one behind it.
+    write_png(layer_svg(picture(colour)), icon_set / "AppIconDark.png")
+
+    ground = f'<rect width="200" height="200" fill="{TINTED_GROUND}"/>'
+    write_png(layer_svg(ground + picture(TINTED_PAGES)), icon_set / "AppIconTinted.png")
+
+
 pages = master_pages()
-for folder, (colour, corner) in BUILDS.items():
-    write_icon(folder, colour, corner, pages)
+for folder, icon_set, colour, mark in BUILDS:
+    write_icon(folder, colour, mark(colour) if mark else None, pages)
+    write_phone_icons(IOS_ASSETS / f"{icon_set}.appiconset", colour, mark, pages)

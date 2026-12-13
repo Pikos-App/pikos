@@ -2,7 +2,7 @@
 
 The Pikos mark and the rules for using it. Everything derives from `src/pikos-master.svg`.
 
-- `src/`: the master SVG, `render.py`, which renders the raster outputs from it, and `render_icon.py`, which writes the Mac app's Icon Composer icons for every build from it. Rerun `render_icon.py` after changing the master.
+- `src/`: the master SVG, `render.py`, which renders the raster outputs from it, and `render_icon.py`, which writes the Mac app's Icon Composer icons and the phone's dark and tinted icons for every build from it. Rerun `render_icon.py` after changing the master.
 - `svg/`: the mark on a transparent ground, in the variants below.
 - `oauth/`: the consent-screen image. It's committed because it's uploaded to a third party and reviewed there, so the exact bytes stay in the repo.
 - `contact-sheet.html`: every variant side by side, for review in a browser.
@@ -39,7 +39,7 @@ Three rounded-rectangle pages stacked diagonally, with opacity 0.45, 0.75, and 1
 
 The transparent variants go on the app's or site's own surface. Wherever the mark has to carry its own background, use the master with the `#161613` container.
 
-The macOS menu bar tints template images to match the system appearance. Use `pikos-mono.svg` there, never terracotta.
+The macOS menu bar tints template images to match the system appearance. Use `pikos-mono.svg` there, never terracotta. The phone's tinted icon is white for the same reason: iOS lays the person's tint over it.
 
 The Google consent screen needs a square image of at least 120 px. Use `oauth/pikos-oauth-120.png`, which has the container, because the mark alone reads as floating debris on the white consent card.
 
