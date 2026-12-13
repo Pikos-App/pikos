@@ -58,7 +58,9 @@ export function GeneralSettingsFeedback() {
           <div>
             <p className="text-sm font-medium">Privacy</p>
             <p className="text-xs text-muted-foreground">
-              What Pikos stores, and that none of it leaves your device.
+              {__PIKOS_ICLOUD_SYNC__
+                ? "What Pikos stores, and that it stays on this device unless you turn on iCloud sync."
+                : "What Pikos stores, and that it stays on this device."}
             </p>
           </div>
           <button

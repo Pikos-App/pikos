@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "@/test/renderWithProviders";
 
@@ -7,7 +7,10 @@ import { CalendarSyncSettings } from "./CalendarSyncSettings";
 
 // globals: false in vitest config → @testing-library's auto-cleanup never runs,
 // so this file unmounts between tests by hand.
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 async function connectAccount() {
   fireEvent.click(await screen.findByRole("button", { name: "Add account" }));
@@ -26,6 +29,16 @@ async function connectGoogleAccount() {
 }
 
 describe("CalendarSyncSettings", () => {
+  it.each([
+    [true, /Your pages stay on this device unless you turn on iCloud sync\.$/],
+    [false, /Your pages stay on this device\.$/],
+  ])("says where pages are kept when the build's iCloud sync is %s", async (hasSync, line) => {
+    vi.stubGlobal("__PIKOS_ICLOUD_SYNC__", hasSync);
+    renderWithProviders(<CalendarSyncSettings />);
+
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
+
   it("shows the empty state before any account is connected", async () => {
     renderWithProviders(<CalendarSyncSettings />);
     expect(await screen.findByText(/No accounts connected yet/)).toBeInTheDocument();
