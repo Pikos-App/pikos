@@ -702,6 +702,15 @@ pub async fn delete_recurrence_rule_impl(pool: &sqlx::SqlitePool, id: &str) -> A
             .await?;
 
         if let Some((Some(start), end, timezone)) = head {
+            let moved: Vec<String> = sqlx::query_scalar(
+                "SELECT id FROM page_schedules
+                 WHERE page_id = ? AND rule_id IS NULL AND scheduled_start != ?",
+            )
+            .bind(&page_id)
+            .bind(&start)
+            .fetch_all(&mut *tx)
+            .await?;
+
             let carried = sqlx::query(
                 "UPDATE page_schedules SET scheduled_start = ?, scheduled_end = ?
                  WHERE page_id = ? AND rule_id IS NULL",
@@ -711,6 +720,11 @@ pub async fn delete_recurrence_rule_impl(pool: &sqlx::SqlitePool, id: &str) -> A
             .bind(&page_id)
             .execute(&mut *tx)
             .await?;
+
+            // Only a moved date re-arms: one that stayed put has already reminded.
+            for schedule_id in &moved {
+                crate::notification_log::clear_reminder_log_tx(&mut tx, schedule_id).await?;
+            }
 
             let has_own_schedule = carried.rows_affected() > 0;
             if !has_own_schedule {

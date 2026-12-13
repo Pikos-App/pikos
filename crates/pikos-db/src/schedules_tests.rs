@@ -928,6 +928,79 @@ async fn stopping_a_repeat_again_re_arms_a_reminder_fired_for_the_date_it_left_b
     assert_eq!(fired, 0);
 }
 
+/// Dates a page on 2099-03-16, logs the reminder for that date as fired, sets the page repeating,
+/// and returns the rule's id.
+async fn reminded_once_then_set_repeating(pool: &sqlx::SqlitePool) -> String {
+    insert_test_page(pool, TestPage::new("p1", "Yoga"))
+        .await
+        .unwrap();
+    let own = create_page_schedule_impl(
+        pool,
+        NewPageSchedule {
+            page_id: "p1".into(),
+            scheduled_start: "2099-03-16T07:00:00".into(),
+            scheduled_end: None,
+            timezone: None,
+            rule_id: None,
+            original_date: None,
+        },
+    )
+    .await
+    .unwrap();
+    crate::notification_log::log_reminder_fired(pool, "p1", &own.id, "2099-03-16 07:00:00")
+        .await
+        .unwrap();
+
+    create_recurrence_rule_impl(pool, new_rule("p1", "2099-03-16T07:00:00"))
+        .await
+        .unwrap()
+        .id
+}
+
+async fn reminders_due_at(
+    pool: &sqlx::SqlitePool,
+    at: &str,
+) -> Vec<crate::notification_log::DueReminder> {
+    let at: chrono::NaiveDateTime = at.parse().unwrap();
+    crate::notification_log::due_default_reminders(
+        pool,
+        0,
+        &crate::notification_log::ReminderWindow::for_test(at, at.and_utc()),
+    )
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn stopping_a_repeat_reminds_for_the_date_it_had_reached() {
+    let pool = test_pool().await;
+    let rule_id = reminded_once_then_set_repeating(&pool).await;
+    sqlx::query("UPDATE pages SET scheduled_start = '2099-03-23T07:00:00' WHERE id = 'p1'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    delete_recurrence_rule_impl(&pool, &rule_id).await.unwrap();
+
+    assert_eq!(
+        reminders_due_at(&pool, "2099-03-23T07:00:00").await.len(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn stopping_a_repeat_that_never_moved_does_not_remind_twice() {
+    let pool = test_pool().await;
+    let rule_id = reminded_once_then_set_repeating(&pool).await;
+
+    delete_recurrence_rule_impl(&pool, &rule_id).await.unwrap();
+
+    assert_eq!(
+        reminders_due_at(&pool, "2099-03-16T07:00:00").await.len(),
+        0
+    );
+}
+
 #[tokio::test]
 async fn list_recurrence_rules_skips_soft_deleted_pages() {
     let pool = test_pool().await;
