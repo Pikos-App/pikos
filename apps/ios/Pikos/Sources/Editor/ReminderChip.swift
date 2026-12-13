@@ -14,6 +14,7 @@ struct ReminderChip: View {
     @Binding var reminders: PageReminders
 
     @Environment(SettingsStore.self) private var settings
+    @Environment(ReminderScheduler.self) private var scheduler
 
     var body: some View {
         Menu {
@@ -21,7 +22,7 @@ struct ReminderChip: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: symbol)
-                Text(summary).lineLimit(1)
+                Text(summary).lineLimit(silence == nil ? 1 : nil)
             }
             .foregroundStyle(.textTertiary)
             .touchTarget()
@@ -33,16 +34,28 @@ struct ReminderChip: View {
         reminders.effective(allDay: isAllDay, defaultMinutes: settings.defaultReminderMinutes)
     }
 
+    /// Why the page's reminder won't ring, or nil when it will or the page has none.
+    private var silence: ReminderSilence? {
+        effective.isEmpty ? nil : ReminderSilence(settings: settings, scheduler: scheduler)
+    }
+
     private var symbol: String {
-        if reminders.isNever { return "bell.slash" }
+        if reminders.isNever || silence != nil { return "bell.slash" }
         return reminders.hasOwn ? "bell.fill" : "bell"
     }
 
     private var summary: String {
         if reminders.isNever { return String(localized: "No reminder") }
         guard let first = effective.first else { return String(localized: "Remind") }
+
         let lead = Self.shortLabel(first)
-        return effective.count == 1 ? lead : "\(lead) +\(effective.count - 1)"
+        let leads = effective.count == 1 ? lead : "\(lead) +\(effective.count - 1)"
+
+        switch silence {
+        case .remindersOff: return String(localized: "\(leads), reminders off")
+        case .notificationsOff: return String(localized: "\(leads), notifications off")
+        case nil: return leads
+        }
     }
 
     /// Short enough to sit in the byline beside the date.
@@ -70,6 +83,31 @@ struct ReminderChip: View {
     }
 }
 
+/// The switch that keeps every reminder on this phone from ringing, in the order Settings ›
+/// Reminders shows them.
+private enum ReminderSilence {
+    case remindersOff
+    case notificationsOff
+
+    @MainActor
+    init?(settings: SettingsStore, scheduler: ReminderScheduler) {
+        if !settings.remindersEnabled {
+            self = .remindersOff
+        } else if scheduler.authorization == .denied {
+            self = .notificationsOff
+        } else {
+            return nil
+        }
+    }
+
+    var explanation: LocalizedStringKey {
+        switch self {
+        case .remindersOff: "Reminders are off"
+        case .notificationsOff: "Notifications are off"
+        }
+    }
+}
+
 /// A scheduled page's reminder choices, as menu rows: the byline's chip and the page menu's Reminder.
 struct ReminderMenuItems: View {
     let pageId: String
@@ -78,10 +116,19 @@ struct ReminderMenuItems: View {
 
     @Environment(WorkspaceStore.self) private var store
     @Environment(SettingsStore.self) private var settings
+    @Environment(ReminderScheduler.self) private var scheduler
+    @Environment(Route.self) private var route
 
     var body: some View {
-        if !settings.remindersEnabled {
-            Text("Reminders are off in Settings")
+        if let silence = ReminderSilence(settings: settings, scheduler: scheduler) {
+            Button {
+                route.openReminderSettings()
+            } label: {
+                Text("Reminder settings")
+                Text(silence.explanation)
+                Image(systemName: "gearshape")
+            }
+            Divider()
         }
         Button {
             Task {

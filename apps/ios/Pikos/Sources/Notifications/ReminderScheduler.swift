@@ -88,9 +88,14 @@ public final class ReminderScheduler {
 
     #if DEBUG
         /// The system's answer in a UI test, which can't take back one a simulator already has.
-        /// `PIKOS_NOTIFICATIONS_UNASKED` starts it unasked, and asking allows.
-        private var permissionStandIn: UNAuthorizationStatus? =
-            ProcessInfo.processInfo.environment["PIKOS_NOTIFICATIONS_UNASKED"] == "1" ? .notDetermined : nil
+        /// `PIKOS_NOTIFICATIONS` starts it `unasked`, where asking allows, or `refused`.
+        private var permissionStandIn: UNAuthorizationStatus? = {
+            switch ProcessInfo.processInfo.environment["PIKOS_NOTIFICATIONS"] {
+            case "unasked": .notDetermined
+            case "refused": .denied
+            default: nil
+            }
+        }()
     #endif
 
     private func requestAuthorization() async {

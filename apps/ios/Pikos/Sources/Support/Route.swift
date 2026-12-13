@@ -162,6 +162,8 @@ final class Route {
 
     var isSwitcherPresented = false
     var isSettingsPresented = false
+    /// Settings opens on its Reminders page rather than its list. Cleared when the sheet closes.
+    var settingsOpensReminders = false
     var isTrashPresented = false
     var isFolderManagerPresented = false
 
@@ -255,6 +257,11 @@ final class Route {
 
     func open(page id: String) {
         path.append(.page(id))
+    }
+
+    func openReminderSettings() {
+        settingsOpensReminders = true
+        isSettingsPresented = true
     }
 
     /// Take down the root's sheets, which would cover a page or search opened beneath them.

@@ -252,7 +252,9 @@ struct RootView: View {
         .reminderOffer()
         .writeFeedback()
         // Above the shell rather than in it, so a sheet stays up when the window changes shape.
-        .sheet(isPresented: $route.isSettingsPresented) { SettingsScreen() }
+        .sheet(isPresented: $route.isSettingsPresented, onDismiss: { route.settingsOpensReminders = false }) {
+            SettingsScreen(showsReminders: route.settingsOpensReminders)
+        }
         .sheet(isPresented: $route.isTrashPresented) { TrashSheet() }
         .sheet(isPresented: $route.isFolderManagerPresented) { FolderManagerSheet() }
         // One sheet for quick add, wherever it was asked for, so the prefill is read and cleared

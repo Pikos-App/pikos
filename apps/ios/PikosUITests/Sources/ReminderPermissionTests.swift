@@ -1,7 +1,7 @@
 import XCTest
 
 final class ReminderPermissionTests: PikosUITestCase {
-    override class var launchEnvironment: [String: String] { ["PIKOS_NOTIFICATIONS_UNASKED": "1"] }
+    override class var launchEnvironment: [String: String] { ["PIKOS_NOTIFICATIONS": "unasked"] }
 
     private var offer: XCUIElement { app.staticTexts["Reminders can ring here"].firstMatch }
 

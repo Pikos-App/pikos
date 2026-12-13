@@ -11,6 +11,11 @@ struct SettingsScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var isResetConfirmed = false
+    @State private var showsReminders: Bool
+
+    init(showsReminders: Bool) {
+        _showsReminders = State(initialValue: showsReminders)
+    }
 
     var body: some View {
         NavigationStack {
@@ -94,6 +99,7 @@ struct SettingsScreen: View {
             }
             .task { await sync.load() }
             .navigationTitle("Settings")
+            .navigationDestination(isPresented: $showsReminders) { RemindersSettings() }
             .pikosFormStyle()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
