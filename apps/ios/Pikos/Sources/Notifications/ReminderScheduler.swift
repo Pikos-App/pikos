@@ -102,9 +102,7 @@ public final class ReminderScheduler {
             }
         #endif
         do {
-            _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [
-                .alert, .sound, .badge,
-            ])
+            _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         } catch {
             // Denied, or the prompt could not be shown. The status read below
             // says which, and the settings row shows it.
