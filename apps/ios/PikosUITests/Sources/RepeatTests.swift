@@ -77,20 +77,11 @@ final class RepeatTests: PikosUITestCase {
 
     // qa: IOS-98
     func testTickingALaterPastDateOfARepeatAsksTheMacsQuestion() {
+        launch(with: ["Standup \(day(-2)) every day"])
+        assertRowExists("Standup")
         app.buttons["Calendar"].firstMatch.tap()
         XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
         app.buttons["Previous"].firstMatch.tap()
-        app.buttons["Previous"].firstMatch.tap()
-        app.buttons["New page"].firstMatch.tap()
-        let input = textInput("What needs doing?")
-        XCTAssertTrue(input.exists(within: Self.timeout))
-        input.tap()
-        input.typeText("Standup")
-        app.buttons["Repeat: Does not repeat"].firstMatch.tap()
-        app.buttons["Every day"].firstMatch.tap()
-        app.buttons["Add"].firstMatch.tap()
-        allowNotificationsIfAsked()
-        app.buttons["Next"].firstMatch.tap()
 
         let blocks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Standup'"))
         XCTAssertTrue(blocks.firstMatch.exists(within: Self.timeout), "yesterday's date of the series")
@@ -104,8 +95,8 @@ final class RepeatTests: PikosUITestCase {
         let justThisOne = app.buttons["Just this one"].firstMatch
         XCTAssertTrue(justThisOne.exists(within: 5), "the earlier open day makes it ask")
         XCTAssertTrue(app.buttons["This and everything before today"].exists)
-        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Mark “Standup” done for'")).firstMatch
-        XCTAssertTrue(title.exists, "the Mac's title, naming the day")
+        XCTAssertTrue(
+            app.staticTexts["Mark “Standup” done for \(shortDay(-1))?"].exists, "the Mac's title, naming yesterday")
         justThisOne.tap()
 
         XCTAssertTrue(justThisOne.isGone(within: Self.timeout))
