@@ -33,6 +33,12 @@ struct PikosApp: App {
         // here because an intent may be what launched the app.
         AppDependencyManager.shared.add { Route.shared }
 
+        // SwiftUI can't set a search token's ground, and the system's grey is too light for its white
+        // text in dark. The app's own is light in light, which only iOS 26 is known to write on in dark ink.
+        if #available(iOS 26.0, *) {
+            UISearchTextField.appearance().tokenBackgroundColor = UIColor(Color.surfaceActive)
+        }
+
         // The sync store reads the workspace through a closure: `WorkspaceStore.start()` opens it
         // asynchronously, so capturing nil once would leave sync permanently unable to do anything.
         let pages = WorkspaceStore()

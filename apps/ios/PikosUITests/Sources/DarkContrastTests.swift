@@ -31,6 +31,17 @@ final class DarkContrastTests: PikosUITestCase {
         try assertReads(textInput("Subtitle"))
     }
 
+    // qa: IOS-209
+    func testAFilterInTheSearchFieldReadsInDark() throws {
+        launch(inFolders: ["Work": ["Ship the build"]], arguments: Self.dark)
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.exists(within: Self.timeout))
+        app.buttons["Work"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Ship the build"].exists(within: Self.timeout))
+        try assertReads(field.otherElements["Work"].firstMatch, croppedToItsMiddle: true)
+    }
+
     private func openTheWhenSheet() {
         app.buttons["When: Today"].firstMatch.tap()
         let pickADate = app.buttons["Pick a date…"].firstMatch
