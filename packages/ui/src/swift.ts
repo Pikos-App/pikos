@@ -233,7 +233,7 @@ const EDITOR_VARIABLES = [
   ["--pikos-accent", "text-action"],
   ["--pikos-fg", "text-primary"],
   ["--pikos-muted", "text-tertiary"],
-  ["--pikos-placeholder", "text-disabled"],
+  ["--pikos-placeholder", "text-tertiary"],
   ["--pikos-rule", "border-secondary"],
   ["--pikos-inset", "surface-inset"],
   ["--pikos-check", "border-control"],

@@ -85,7 +85,7 @@ describe("editor stylesheet block", () => {
 
     expect(light.match(/--pikos-[a-z]+: #[0-9a-f]{6}/g)).toEqual([
       "--pikos-muted: #53524f",
-      "--pikos-placeholder: #62615d",
+      "--pikos-placeholder: #53524f",
       "--pikos-rule: #b5b4af",
       "--pikos-check: #7a7975",
     ]);

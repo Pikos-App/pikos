@@ -1,8 +1,9 @@
 import XCTest
 
-/// Text iOS draws for the app, read off the screen in dark: contrast the colour tokens' own tests can't see.
+/// Text iOS draws for the app, read off the screen, mostly in dark: contrast the colour tokens' own tests can't see.
 final class DarkContrastTests: PikosUITestCase {
     private static let dark = ["-pikos.theme", "dark"]
+    private static let light = ["-pikos.theme", "light"]
     private static let readable = 4.5
 
     // qa: IOS-207
@@ -20,7 +21,16 @@ final class DarkContrastTests: PikosUITestCase {
 
     // qa: IOS-208
     func testPlaceholdersReadInDark() throws {
-        launch(with: ["Pay the rent today"], arguments: Self.dark)
+        try assertPlaceholdersRead(in: Self.dark)
+    }
+
+    // qa: IOS-222
+    func testPlaceholdersReadInLight() throws {
+        try assertPlaceholdersRead(in: Self.light)
+    }
+
+    private func assertPlaceholdersRead(in theme: [String]) throws {
+        launch(with: ["Pay the rent today"], arguments: theme)
         assertRowExists("Pay the rent")
         openTheWhenSheet()
         try assertReads(app.textFields["Type a date"].firstMatch)
@@ -29,6 +39,8 @@ final class DarkContrastTests: PikosUITestCase {
         app.buttons["New page"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Add"].firstMatch.exists(within: Self.timeout))
         try assertReads(textInput("Subtitle"))
+        // Its middle leaves out the caret, which would count as its text.
+        try assertReads(textInput("What needs doing?"), croppedToItsMiddle: true)
     }
 
     // qa: IOS-209

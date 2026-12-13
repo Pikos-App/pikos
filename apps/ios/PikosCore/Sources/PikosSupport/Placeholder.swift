@@ -8,6 +8,6 @@ extension Text {
     }
 
     public static func placeholder(_ text: Text) -> Text {
-        text.foregroundStyle(Color(PikosToken.textDisabled))
+        text.foregroundStyle(Color(PikosToken.textTertiary))
     }
 }

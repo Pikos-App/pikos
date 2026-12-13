@@ -64,7 +64,7 @@ struct QuickAddField: UIViewRepresentable {
         placeholder.font = Coordinator.font
         placeholder.adjustsFontForContentSizeCategory = true
         placeholder.numberOfLines = 0
-        placeholder.textColor = UIColor(Color.textDisabled)
+        placeholder.textColor = UIColor(Color.textTertiary)
         placeholder.translatesAutoresizingMaskIntoConstraints = false
         placeholder.isAccessibilityElement = false
         view.addSubview(placeholder)
