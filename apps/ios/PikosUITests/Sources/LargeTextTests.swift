@@ -141,10 +141,11 @@ final class LargeTextTests: PikosUITestCase {
             forTextStyle: .subheadline,
             compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
         ).lineHeight
+        let shortestWholeLine = lineHeight * Self.insetSheetScale
         for chip in chips {
             XCTAssertGreaterThanOrEqual(chip.frame.minX, screen.minX, chip.label)
             XCTAssertLessThanOrEqual(chip.frame.maxX, screen.maxX, chip.label)
-            XCTAssertGreaterThanOrEqual(chip.frame.height, lineHeight.rounded(.down), chip.label)
+            XCTAssertGreaterThanOrEqual(chip.frame.height, shortestWholeLine, chip.label)
         }
         XCTAssertGreaterThanOrEqual(
             textInput("What needs doing?").frame.maxY, app.buttons["Cancel"].firstMatch.frame.maxY + lineHeight * 0.8,
@@ -194,6 +195,10 @@ final class LargeTextTests: PikosUITestCase {
         XCTAssertGreaterThan(message.frame.height, undo.frame.height * 3, "which runs past two lines")
         XCTAssertTrue(undo.isHittable)
     }
+
+    /// iOS draws a sheet short of full height inset from the screen's edges by shrinking it, to 96% on
+    /// a 402-point screen, and the frames a test reads are the shrunken ones.
+    private static let insetSheetScale = 0.95
 
     private static let largestText = [
         "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
