@@ -112,6 +112,18 @@ final class LargeTextTests: PikosUITestCase {
         XCTAssertEqual(input.value as? String, "Ideas for the garden #home")
     }
 
+    // qa: IOS-196
+    func testAtTheLargestTextQuickAddsPlaceholderWrapsOntoMoreLines() {
+        relaunchAtTheLargestText()
+        app.buttons["New page"].firstMatch.tap()
+        let line = textInput("What needs doing?")
+        XCTAssertTrue(line.exists(within: Self.timeout))
+        let emptyHeight = line.frame.height
+
+        line.typeText("a")
+        wait(until: { emptyHeight > line.frame.height * 1.5 })
+    }
+
     // qa: IOS-159
     func testAtTheLargestTextQuickAddsChipsStayOnScreenAroundTheirText() {
         let folder = "Home garden and greenhouse"

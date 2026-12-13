@@ -64,6 +64,7 @@ struct QuickAddField: UIViewRepresentable {
         placeholder.text = Self.placeholder
         placeholder.font = Coordinator.font
         placeholder.adjustsFontForContentSizeCategory = true
+        placeholder.numberOfLines = 0
         placeholder.textColor = UIColor(Color.textDisabled)
         placeholder.translatesAutoresizingMaskIntoConstraints = false
         placeholder.isAccessibilityElement = false
@@ -71,6 +72,7 @@ struct QuickAddField: UIViewRepresentable {
         NSLayoutConstraint.activate([
             placeholder.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             placeholder.topAnchor.constraint(equalTo: view.topAnchor),
+            placeholder.widthAnchor.constraint(lessThanOrEqualTo: view.frameLayoutGuide.widthAnchor),
         ])
         context.coordinator.placeholder = placeholder
         keyboard.view = view
@@ -101,7 +103,8 @@ struct QuickAddField: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
         let width = proposal.width ?? 320
-        let fitted = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        let shown: UIView = text.isEmpty ? context.coordinator.placeholder ?? uiView : uiView
+        let fitted = shown.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
         let line = Coordinator.font.lineHeight
         return CGSize(width: width, height: min(max(fitted.height, line), line * 5))
     }
