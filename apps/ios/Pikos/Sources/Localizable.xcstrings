@@ -562,6 +562,9 @@
     "No pages matched %@." : {
 
     },
+    "No priority" : {
+
+    },
     "No tags." : {
 
     },
@@ -796,7 +799,20 @@
     "Server" : {
 
     },
+    "Set %lld pages to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Set %1$lld pages to %2$@"
+          }
+        }
+      }
+    },
     "Set an end time" : {
+
+    },
+    "Set to %@" : {
 
     },
     "Settings" : {

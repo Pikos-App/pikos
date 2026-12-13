@@ -742,9 +742,9 @@ struct PageListScreen: View {
     }
 
     private func setPriority(_ stored: Int64) {
-        let ids = orderedSelection.map(\.id)
+        let pages = orderedSelection.map { PageFacts($0) }
         Task {
-            await store.setPriority(ids: ids, stored: stored)
+            await store.changePriority(of: pages, to: PagePriority(stored: stored))
             leaveSelection()
         }
     }

@@ -300,7 +300,7 @@ struct PageActionsMenu: View {
             selection: Binding(
                 get: { PagePriority(stored: page.priority)?.stored ?? 0 },
                 set: { stored in
-                    Task { await store.setPriority(pageId: page.id, priority: PagePriority(stored: stored)?.value) }
+                    Task { await store.changePriority(of: [page], to: PagePriority(stored: stored)) }
                 })
         ) {
             PriorityChoices()

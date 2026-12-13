@@ -1985,16 +1985,46 @@ public final class WorkspaceStore {
             SelectedDates.notice(changed: moved, leftAlone: kept, toADay: day != nil), action: undoDates(previous))
     }
 
-    /// Give every selected page one priority, by its stored value, 0 for none.
-    public func setPriority(ids: [String], stored: Int64) async {
-        guard let workspace, !ids.isEmpty else { return }
-        for id in ids {
+    /// Give pages one priority from a menu, nil for none, with one way back to each page's own.
+    func changePriority(of pages: [PageFacts], to priority: PagePriority?) async {
+        guard let workspace else { return }
+        let stored = priority?.stored ?? 0
+        var changed: [PageFacts] = []
+
+        for page in pages where page.priority != stored {
             do {
-                _ = try await workspace.updatePage(id: id, edit: PageEdit(priority: stored))
+                _ = try await workspace.updatePage(id: page.id, edit: PageEdit(priority: stored))
+                changed.append(page)
             } catch {
-                fail("change the priority", error, id: id)
+                fail("change the priority", error, id: page.id)
             }
         }
+
+        await refresh()
+        guard !changed.isEmpty else { return }
+
+        let name = priority.map { String(localized: "\($0.name) priority") } ?? String(localized: "No priority")
+        notice = Notice(
+            changed.count == 1
+                ? String(localized: "Set to \(name)")
+                : String(localized: "Set \(changed.count) pages to \(name)"),
+            action: Notice.Action(title: String(localized: "Undo")) { [weak self, changed] in
+                await self?.returnToPriorities(changed)
+            })
+    }
+
+    /// Give pages back the priority these facts, read before a change, say they had.
+    private func returnToPriorities(_ pages: [PageFacts]) async {
+        guard let workspace else { return }
+
+        for page in pages {
+            do {
+                _ = try await workspace.updatePage(id: page.id, edit: PageEdit(priority: page.priority))
+            } catch {
+                fail("put a page's priority back", error, id: page.id)
+            }
+        }
+
         await refresh()
     }
 

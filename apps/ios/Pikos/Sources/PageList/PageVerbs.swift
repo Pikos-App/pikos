@@ -63,14 +63,14 @@ struct PageVerbs {
         let current = PagePriority(stored: page.priority)
         var verbs = PagePriority.allCases.filter { $0 != current }.map { priority in
             Verb(name: String(localized: "\(priority.name) priority")) {
-                Task { await store.setPriority(pageId: page.id, priority: priority.value) }
+                Task { await store.changePriority(of: [page], to: priority) }
             }
         }
 
         if current != nil {
             verbs.append(
                 Verb(name: String(localized: "No priority")) {
-                    Task { await store.setPriority(pageId: page.id, priority: nil) }
+                    Task { await store.changePriority(of: [page], to: nil) }
                 })
         }
 

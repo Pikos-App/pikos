@@ -141,6 +141,38 @@ final class SelectingTests: PikosUITestCase {
         })
     }
 
+    // qa: IOS-205
+    func testAPriorityChosenFromAMenuCanBeTakenBackToEachPagesOwn() {
+        launch(with: ["Alpha errand !urgent", "Beta errand"])
+        showView("Inbox")
+        assertRowExists("Beta errand")
+        let undo = app.buttons["Undo"].firstMatch
+
+        select(["Alpha errand", "Beta errand"])
+        app.buttons["More"].firstMatch.tap()
+        choosePriority("Low")
+        XCTAssertTrue(app.staticTexts["Set 2 pages to Low priority"].exists(within: 5))
+        XCTAssertEqual(storedPriority(titled: "Alpha errand"), "4")
+        XCTAssertEqual(storedPriority(titled: "Beta errand"), "4")
+        undo.tap()
+        wait(until: {
+            self.storedPriority(titled: "Alpha errand") == "1" && self.storedPriority(titled: "Beta errand") == "0"
+        })
+        XCTAssertTrue(undo.isGone(within: Self.timeout))
+
+        holdForMenu(app.staticTexts["Alpha errand"].firstMatch)
+        choosePriority("No priority")
+        XCTAssertTrue(app.staticTexts["Set to No priority"].exists(within: 5))
+        XCTAssertEqual(storedPriority(titled: "Alpha errand"), "0")
+        undo.tap()
+        wait(until: { self.storedPriority(titled: "Alpha errand") == "1" })
+    }
+
+    private func choosePriority(_ name: String) {
+        XCTAssertTrue(tapInMenu(app.buttons["Priority"].firstMatch), "the menu holds Priority")
+        XCTAssertTrue(tapInMenu(app.buttons[name].firstMatch), "Priority offers \(name)")
+    }
+
     private func chooseWhen(_ choice: String, for titles: [String]) {
         select(titles)
         app.buttons["When"].firstMatch.tap()
