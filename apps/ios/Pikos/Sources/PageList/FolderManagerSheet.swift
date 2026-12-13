@@ -125,18 +125,6 @@ struct FolderManagerSheet: View {
             .accessibilityLabel("More for \(folder.name)")
         }
         .contextMenu { folderMenu(folder) }
-        .swipeActions(edge: .trailing) {
-            // No swipe action on a calendar's folder rather than one that fails: the workspace
-            // refuses the delete.
-            if !folder.isExternalCalendar {
-                Button(role: .destructive) {
-                    Task { await store.trashFolder(folder) }
-                } label: {
-                    Label("Delete", systemImage: "trash")
-                }
-                .tint(.statusOverdue)
-            }
-        }
         .onChange(of: focusedFolder) { old, _ in
             guard old == folder.id else { return }
             Task { await commitRename(folder) }
