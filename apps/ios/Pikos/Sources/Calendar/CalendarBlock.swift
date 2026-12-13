@@ -38,7 +38,7 @@ struct CalendarBlockView: View {
                     if !isCompact, let time {
                         Text(time)
                             .font(.system(.caption2, weight: .medium))
-                            .foregroundStyle(.textTertiary)
+                            .foregroundStyle(Color(CalendarBlockColor.detail))
                             .lineLimit(1)
                     }
                 }
@@ -51,7 +51,7 @@ struct CalendarBlockView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             shape.fill(.surfacePrimary)
-            shape.fill(tint.opacity(0.24))
+            shape.fill(tint.opacity(CalendarBlockColor.tintOpacity))
         }
         .overlay(alignment: .leading) {
             Rectangle().fill(tint).frame(width: 2)
@@ -66,7 +66,7 @@ struct CalendarBlockView: View {
         if isRecurring && !showsCheckbox {
             Image(systemName: "repeat")
                 .symbolSize(9, weight: .semibold, beside: .caption)
-                .foregroundStyle(.textTertiary)
+                .foregroundStyle(Color(CalendarBlockColor.detail))
                 .frame(width: markSize, height: markSize)
         } else if showsCheckbox {
             TaskCheckboxMark(isDone: isDone, stroke: tint, size: 12, beside: .caption)

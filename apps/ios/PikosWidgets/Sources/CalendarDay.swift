@@ -236,7 +236,7 @@ struct CalendarBlockMark: View {
                 if height >= Self.timeLineHeight, let time {
                     Text(time)
                         .font(.caption2)
-                        .foregroundStyle(WidgetInk.secondary)
+                        .foregroundStyle(Color(CalendarBlockColor.detail))
                         .lineLimit(1)
                 }
             }
@@ -248,7 +248,7 @@ struct CalendarBlockMark: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             shape.fill(WidgetGround.style)
-            shape.fill(tint.opacity(colorScheme == .dark ? 0.24 : 0.2))
+            shape.fill(tint.opacity(colorScheme == .dark ? CalendarBlockColor.tintOpacity : 0.2))
         }
         .overlay(alignment: .leading) {
             Rectangle().fill(tint).frame(width: 2)
