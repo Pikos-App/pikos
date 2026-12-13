@@ -1,5 +1,6 @@
 import type { Page } from "@pikos/core";
 import {
+  belongsToView,
   dateKey,
   datesNewPageToday,
   formatCompactTime,
@@ -7,13 +8,16 @@ import {
   isTimedIso,
   localToday,
   parseLocalISO,
+  shouldOverlayPageList,
   upcomingDayLabel,
 } from "@pikos/core";
 import { useEffect, useRef } from "react";
 
+import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useCalendarDays } from "@/shared/hooks/useCalendarDays";
+import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 import { useShowInCalendar } from "@/shared/hooks/useShowInCalendar";
 
 export interface Added {
@@ -32,12 +36,23 @@ function dayAndTime(start: string): string {
 }
 
 /**
- * Shows where a page just added with a date landed: its block is marked when the calendar is on
- * that day, and otherwise a notice names the day. Call it from a component that stays mounted,
- * since the notice outlives the dialog.
+ * Shows where a page just added landed. With a date, its block is marked when the calendar is on
+ * that day, and otherwise a notice names the day. With none, a notice names its list unless that
+ * list is on screen. Call it from a component that stays mounted, since the notice outlives the
+ * dialog.
  */
 export function useShowWhereAdded() {
-  const { activeViewId, flashPageBlock, rightPanel } = useUI();
+  const {
+    activeViewId,
+    flashPageBlock,
+    rightPanel,
+    setActiveViewId,
+    setFocusZen,
+    setPageListDrawerOpen,
+    setSidebarCollapsed,
+  } = useUI();
+  const { folders } = usePages();
+  const isPageListOverlaid = shouldOverlayPageList(useLayoutMode());
   const { days } = useCalendarDays();
   const { showNoticeWithAction } = useUndoDelete();
   const showInCalendar = useShowInCalendar();
@@ -59,11 +74,41 @@ export function useShowWhereAdded() {
     return isDayShown;
   }
 
+  function showList(viewId: string) {
+    setActiveViewId(viewId);
+
+    if (isPageListOverlaid) {
+      setPageListDrawerOpen(true);
+      return;
+    }
+
+    setFocusZen(false);
+    setSidebarCollapsed(false);
+  }
+
+  function nameList({ count, page }: Added) {
+    const isInView = belongsToView(page, activeViewId, localToday());
+    if (isInView) return;
+
+    const folder = folders.find((f) => f.id === page.folderId);
+    const place = folder ? folder.name || "Untitled" : "Inbox";
+    const label = count === 1 ? `Added to ${place}` : `Added ${count} pages to ${place}`;
+    showNoticeWithAction(label, {
+      label: "View",
+      onClick: () => showList(folder?.id ?? "inbox"),
+    });
+  }
+
   function showWhereAdded(added: Added) {
-    const isMarked = markInCalendar(added);
     const { count, page } = added;
     const start = page.scheduledStart;
-    if (isMarked || !start) return;
+    if (!start) {
+      nameList(added);
+      return;
+    }
+
+    const isMarked = markInCalendar(added);
+    if (isMarked) return;
 
     // Today gives every line its own day, so naming it would answer each one typed there.
     const isListsOwnDay = datesNewPageToday(activeViewId) && start === localToday();

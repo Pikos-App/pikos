@@ -29,14 +29,24 @@ afterEach(() => {
 
 function Harness() {
   useKeyboardListener();
-  const { activePageId, highlightedPageId, lastEditorPageId, openPage, rightPanel, setOpenDialog } =
-    useUI();
+  const {
+    activePageId,
+    activeViewId,
+    highlightedPageId,
+    lastEditorPageId,
+    openPage,
+    rightPanel,
+    setOpenDialog,
+    sidebarCollapsed,
+  } = useUI();
   const { referenceDate } = useCalendarDate();
   const { toastItems } = useUndoDelete();
   return (
     <>
       <button onClick={() => setOpenDialog("quick-add")}>open quick add</button>
       <output data-testid="open-page">{activePageId}</output>
+      <output data-testid="view">{activeViewId}</output>
+      <output data-testid="list">{sidebarCollapsed ? "hidden" : "shown"}</output>
       <output data-testid="marked">{highlightedPageId ? "marked" : "none"}</output>
       <output data-testid="panel">{rightPanel}</output>
       <output data-testid="calendar-day">{formatDateOnly(referenceDate)}</output>
@@ -374,6 +384,55 @@ describe("QuickAddDialog — where a dated page landed", () => {
 
     await waitFor(() => expect(marked()).toBe("marked"));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("QuickAddDialog — where the page went", () => {
+  function showView(viewId: string) {
+    localStorage.setItem(STORAGE_KEYS.lastActiveViewId, JSON.stringify(viewId));
+  }
+
+  async function expectClosedWithNoNotice() {
+    await waitFor(() => expect(screen.queryByLabelText("Quick add input")).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+  }
+
+  // qa: QADD-15
+  it("says the Inbox took a page the view doesn't show, and View shows the list it's in", async () => {
+    showView("trash");
+    localStorage.setItem(STORAGE_KEYS.sidebarCollapsed, "true");
+    await quickAdd("Renew the lease");
+
+    expect(await screen.findByText("Added to Inbox")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+
+    expect(screen.getByTestId("view").textContent).toBe("inbox");
+    expect(screen.getByTestId("list").textContent).toBe("shown");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("names the day, not the list, when the page has a date", async () => {
+    showView("trash");
+    await quickAdd("Renew the lease tomorrow");
+
+    expect(await screen.findByText("Added for tomorrow")).toBeTruthy();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("says nothing when the page is in the view on screen", async () => {
+    showView("inbox");
+    await quickAdd("Renew the lease");
+
+    await expectClosedWithNoNotice();
+  });
+
+  it("says nothing when Shift+Enter opens the page", async () => {
+    showView("trash");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Renew the lease" } });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+
+    await expectClosedWithNoNotice();
   });
 });
 
