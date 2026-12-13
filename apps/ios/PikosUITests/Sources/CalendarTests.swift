@@ -61,6 +61,9 @@ final class CalendarTests: PikosUITestCase {
         app.buttons["Calendar"].firstMatch.tap()
         let grid = app.scrollViews.firstMatch
         XCTAssertTrue(grid.exists(within: Self.timeout))
+        // Yesterday is always empty: the welcome page's block sits two hours from now, where the press can land on it.
+        app.buttons["Previous"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Today"].firstMatch.isEnabled, "moved off today")
 
         let press = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25))
         press.press(
