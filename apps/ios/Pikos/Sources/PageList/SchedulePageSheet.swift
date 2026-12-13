@@ -115,23 +115,15 @@ struct SchedulePageSheet: View {
 
     private var typedLine: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TextField(
-                "Type a date", text: $typed,
-                prompt: .placeholder(isBatch ? "Type a day, like friday" : "Type a date, like fri 3pm")
+            TypedLineField(
+                label: "Type a date",
+                prompt: isBatch ? "Type a day, like friday" : "Type a date, like fri 3pm", text: $typed
             )
-                .font(.pkBody)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.done)
-                .onSubmit {
-                    guard understood != nil else { return }
-                    saveAndClose()
-                }
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(.surfaceHover, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .onChange(of: typed) { _, text in readTyped(text) }
-                .accessibilityLabel("Type a date")
+            .onSubmit {
+                guard understood != nil else { return }
+                saveAndClose()
+            }
+            .onChange(of: typed) { _, text in readTyped(text) }
             if let understood {
                 Label(understood, systemImage: "checkmark")
                     .font(.pkUISm)

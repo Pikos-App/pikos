@@ -9,7 +9,9 @@ struct NewPagesSettings: View {
 
         SettingsPage(title: "New pages") {
             Section {
-                Picker("Default folder", selection: $settings.defaultFolderID) {
+                SettingsPicker(
+                    title: "Default folder", selection: $settings.defaultFolderID, shownValue: defaultFolderName
+                ) {
                     Text("Inbox").tag(String?.none)
                     ForEach(store.fileableFolders, id: \.id) { folder in
                         Text(folder.name).tag(String?.some(folder.id))
@@ -19,6 +21,10 @@ struct NewPagesSettings: View {
                 Text(defaultFolderFooter)
             }
         }
+    }
+
+    private var defaultFolderName: String {
+        store.fileableFolders.first { $0.id == settings.defaultFolderID }?.name ?? String(localized: "Inbox")
     }
 
     /// Says out loud when the stored folder no longer exists.

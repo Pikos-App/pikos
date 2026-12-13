@@ -14,6 +14,7 @@ struct FolderManagerSheet: View {
     /// Only for the account headings; connected calendars are that store's subject.
     @Environment(CalendarSyncStore.self) private var sync
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var newName = ""
     /// Names being typed, by folder id, until the field lets go.
@@ -90,29 +91,14 @@ struct FolderManagerSheet: View {
     // MARK: - Rows
 
     private func row(_ folder: Folder) -> some View {
-        HStack(spacing: 10) {
-            swatch(folder)
-            if folder.isExternalCalendar {
-                Text(folder.name)
-                Spacer()
-                Image(systemName: "calendar")
-                    .font(.caption)
-                    .foregroundStyle(.textSecondary)
-                    .accessibilityLabel("Managed by a calendar")
-            } else {
-                // The name is its own field, as Reminders edits a list's name: renaming is typing
-                // where the name already is, with no alert in between.
-                TextField(
-                    "Name",
-                    text: Binding(
-                        get: { names[folder.id] ?? folder.name },
-                        set: { names[folder.id] = $0 }),
-                    prompt: .placeholder("Name")
-                )
-                .focused($focusedFolder, equals: folder.id)
-                .submitLabel(.done)
-                .onSubmit { Task { await commitRename(folder) } }
-                .accessibilityLabel(accessibleLabel(folder))
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 10))
+
+        return layout {
+            HStack(spacing: 10) {
+                swatch(folder)
+                name(folder)
             }
             // A hold on the name selects its text, so the folder's menu also has a button.
             Menu {
@@ -130,6 +116,40 @@ struct FolderManagerSheet: View {
             guard old == folder.id else { return }
             Task { await commitRename(folder) }
         }
+    }
+
+    @ViewBuilder
+    private func name(_ folder: Folder) -> some View {
+        if folder.isExternalCalendar {
+            Text(folder.name)
+            Spacer()
+            Image(systemName: "calendar")
+                .font(.caption)
+                .foregroundStyle(.textSecondary)
+                .accessibilityLabel("Managed by a calendar")
+        } else {
+            // The name is its own field, as Reminders edits a list's name: renaming is typing
+            // where the name already is, with no alert in between.
+            TextField(
+                "Name",
+                text: Binding(
+                    get: { names[folder.id] ?? folder.name },
+                    set: { type($0, as: folder) }),
+                prompt: .placeholder("Name"),
+                axis: typeSize.isAccessibilitySize ? .vertical : .horizontal
+            )
+            .focused($focusedFolder, equals: folder.id)
+            .submitLabel(.done)
+            .onSubmit { Task { await commitRename(folder) } }
+            .accessibilityLabel(accessibleLabel(folder))
+        }
+    }
+
+    /// A field that wraps takes Return as a new line rather than submitting, so here it ends the
+    /// typing, which saves the name.
+    private func type(_ text: String, as folder: Folder) {
+        names[folder.id] = text.replacing("\n", with: " ")
+        if text.contains("\n") { focusedFolder = nil }
     }
 
     private func swatch(_ folder: Folder) -> some View {

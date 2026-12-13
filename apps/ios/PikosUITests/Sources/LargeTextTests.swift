@@ -303,6 +303,78 @@ final class LargeTextTests: PikosUITestCase {
         XCTAssertTrue(app.buttons["Every day"].exists(within: 5), "and the repeat can be reached and opened")
     }
 
+    // qa: IOS-219
+    func testAtTheLargestTextAFoldersNameWrapsWhereItIsRenamed() {
+        launch(inFolders: ["Personal": ["Errand"], "Winter reading list": ["Essay"]], arguments: Self.largestText)
+        app.buttons["Switch view"].firstMatch.tap()
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.exists(within: Self.timeout))
+        edit.tap()
+
+        let short = textInput("Personal")
+        XCTAssertTrue(short.exists(within: Self.timeout))
+        XCTAssertLessThanOrEqual(
+            short.frame.maxY, app.buttons["More for Personal"].firstMatch.frame.minY, "the name has the row's width")
+        let long = textInput("Winter reading list")
+        XCTAssertGreaterThan(long.frame.height, short.frame.height * 1.5, "a longer name runs to a second line")
+
+        let typed = String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Personal".count) + "Home\n"
+        short.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        short.typeText(typed)
+        XCTAssertTrue(textInput("Home").exists(within: 5), "Return still saves the name")
+        XCTAssertEqual(textInput("Home").value as? String, "Home")
+    }
+
+    // qa: IOS-220
+    func testAtTheLargestTextTheDateAndTimeSheetsAreReadWhole() {
+        launch(with: ["Errand tomorrow"], arguments: Self.largestText)
+        showView("Inbox")
+        app.buttons["When: Tomorrow"].firstMatch.tap()
+        let pickADate = app.buttons["Pick a date…"].firstMatch
+        XCTAssertTrue(pickADate.exists(within: 5))
+        pickADate.tap()
+        let weekend = app.buttons["This weekend"].firstMatch
+        XCTAssertTrue(weekend.exists(within: 5))
+        let today = app.scrollViews.containing(.button, identifier: "This weekend").buttons["Today"].firstMatch
+        let oneLine = today.frame.height
+        XCTAssertGreaterThan(weekend.frame.height, oneLine * 1.5, "This weekend runs to a second line")
+        assertPromptWraps(in: textInput("Type a date"), above: today)
+        app.navigationBars["When"].buttons["Done"].firstMatch.tap()
+
+        openPage("Errand")
+        app.buttons["More"].firstMatch.tap()
+        app.buttons["Add time"].firstMatch.tap()
+        let time = textInput("Type a time")
+        XCTAssertTrue(time.exists(within: 5))
+        XCTAssertLessThanOrEqual(
+            time.frame.maxY, app.buttons["All day"].firstMatch.frame.minY, "All day is under the typed line")
+        assertPromptWraps(in: time, above: app.buttons["All day"].firstMatch)
+        time.tap()
+        time.typeText("9am\n")
+        XCTAssertTrue(time.isGone(within: 5), "Return still closes the sheet")
+        wait(until: { self.scheduledStart(titled: "Errand")?.hasSuffix("T09:00:00") == true })
+    }
+
+    // qa: IOS-221
+    func testAtTheLargestTextASettingsValueIsReadWhole() {
+        launch(inFolders: ["Winter reading list": ["Essay"]], arguments: Self.largestText)
+        app.buttons["Switch view"].firstMatch.tap()
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.exists(within: Self.timeout))
+        settings.tap()
+        let reminders = app.collectionViews.buttons["Reminders"].firstMatch
+        XCTAssertTrue(reminders.exists(within: Self.timeout))
+        reminders.tap()
+
+        let reminder = app.buttons["Default reminder, 10 minutes before"].firstMatch
+        XCTAssertTrue(reminder.exists(within: 5))
+        let oneLine = app.switches["Remind me"].firstMatch.frame.height
+        XCTAssertGreaterThan(reminder.frame.height, oneLine * 2.9, "the name and the value get two lines each")
+        reminder.tap()
+        app.buttons["5 minutes before"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Default reminder, 5 minutes before"].exists(within: 5))
+    }
+
     // qa: IOS-126
     func testAtTheLargestTextUndoSitsUnderTheWholeNotice() {
         let title = "Return the library book and the two films"
@@ -316,6 +388,15 @@ final class LargeTextTests: PikosUITestCase {
         XCTAssertGreaterThanOrEqual(undo.frame.minY, message.frame.maxY, "Undo is under the message")
         XCTAssertGreaterThan(message.frame.height, undo.frame.height * 3, "which runs past two lines")
         XCTAssertTrue(undo.isHittable)
+    }
+
+    /// The prompt is hidden from accessibility, so what its second line pushes down stands in for it.
+    private func assertPromptWraps(
+        in field: XCUIElement, above next: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertGreaterThan(
+            next.frame.minY - field.frame.midY, field.frame.height * 1.1, "the prompt runs to a second line",
+            file: file, line: line)
     }
 
     /// iOS draws a sheet short of full height inset from the screen's edges by shrinking it, to 96% on

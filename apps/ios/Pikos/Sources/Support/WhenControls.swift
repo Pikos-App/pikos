@@ -180,12 +180,50 @@ struct FlowLayout: Layout {
     }
 }
 
+/// The line the When and time sheets read a date or a time from. At accessibility sizes its prompt is
+/// drawn here, since a field shrinks or cuts one too long for a single line.
+struct TypedLineField: View {
+    let label: LocalizedStringKey
+    let prompt: LocalizedStringKey
+    @Binding var text: String
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        let wrapsPrompt = typeSize.isAccessibilitySize
+
+        ZStack(alignment: .leading) {
+            if wrapsPrompt && text.isEmpty {
+                Text.placeholder(prompt)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 8)
+                    .onTapGesture { isFocused = true }
+                    .accessibilityHidden(true)
+            }
+            TextField(label, text: $text, prompt: wrapsPrompt ? Text(verbatim: "") : .placeholder(prompt))
+                .focused($isFocused)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .accessibilityLabel(label)
+                .accessibilityHint(wrapsPrompt ? Text(prompt) : Text(verbatim: ""))
+        }
+        .font(.pkBody)
+        .padding(.horizontal, 14)
+        .frame(minHeight: 44)
+        .background(.surfaceHover, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
 /// A small rounded choice: a day in the When sheet, a tag, a search filter.
 struct Pill: View {
     let title: String
     var systemImage: String?
     var dot: Color?
     var isOn = false
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 6) {
@@ -194,7 +232,9 @@ struct Pill: View {
             } else if let systemImage {
                 Image(systemName: systemImage).symbolSize(12, weight: .medium, beside: .subheadline)
             }
-            Text(title).lineLimit(1)
+            Text(title)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .multilineTextAlignment(.leading)
         }
         .font(.pkUI)
         .foregroundStyle(isOn ? Color.textInverse : Color.textSecondary)

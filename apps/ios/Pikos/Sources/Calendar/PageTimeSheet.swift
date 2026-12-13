@@ -26,6 +26,7 @@ struct PageTimeSheet: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var start: String
@@ -126,19 +127,15 @@ struct PageTimeSheet: View {
     // MARK: - Typing a time
 
     private var typedLine: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                TextField("9:05 or 3pm for 45m", text: $typed, prompt: .placeholder("9:05 or 3pm for 45m"))
-                    .font(.pkBody)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.done)
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+
+        return VStack(alignment: .leading, spacing: 6) {
+            layout {
+                TypedLineField(label: "Type a time", prompt: "9:05 or 3pm for 45m", text: $typed)
                     .onSubmit { if isUnderstood { dismiss() } }
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .background(.surfaceHover, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .onChange(of: typed) { previous, text in readTyped(text, after: previous) }
-                    .accessibilityLabel("Type a time")
                 Button(action: makeAllDay) {
                     Pill(title: String(localized: "All day"), isOn: !isTimed)
                         .frame(minHeight: 44)

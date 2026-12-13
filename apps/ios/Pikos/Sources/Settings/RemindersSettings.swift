@@ -23,7 +23,10 @@ struct RemindersSettings: View {
                     .tint(.interactiveFill)
 
                 if settings.remindersEnabled {
-                    Picker("Default reminder", selection: $settings.defaultReminderMinutes) {
+                    SettingsPicker(
+                        title: "Default reminder", selection: $settings.defaultReminderMinutes,
+                        shownValue: SettingsStore.leadLabel(settings.defaultReminderMinutes)
+                    ) {
                         ForEach(Preferences.reminderLeadChoices, id: \.self) { minutes in
                             Text(SettingsStore.leadLabel(minutes)).tag(minutes)
                         }
