@@ -1461,7 +1461,11 @@ impl Workspace {
         scheduled_end: Option<String>,
         timezone: String,
     ) -> Result<(), WorkspaceError> {
-        let anchor = pikos_recurrence::snap_anchor_to_rule(&rrule, &scheduled_start);
+        let (anchor, scheduled_end) = pikos_recurrence::snap_schedule_to_rule(
+            &rrule,
+            &scheduled_start,
+            scheduled_end.as_deref(),
+        );
 
         pikos_db::create_recurrence_rule_impl(
             &self.pool,
@@ -2151,21 +2155,17 @@ impl Workspace {
         let Some(rule) = pikos_db::get_recurrence_rule_impl(&self.pool, &page_id).await? else {
             return Ok(PageRepeat::Never);
         };
-        let label = repeat_label(&rule.rrule);
 
-        // Two reasons to lock, both checked: the guard covers what the picker can't express,
-        // the sync lock what isn't ours to express. `schedule_locked` comes with the summary.
         let locked = pikos_db::get_page(&self.pool, &page_id)
             .await?
             .is_some_and(|page| page.schedule_locked);
-        if locked || pikos_recurrence::rrule_edit_would_degrade(&rule.rrule) {
-            return Ok(PageRepeat::Fixed { label });
+        if locked {
+            return Ok(PageRepeat::Fixed {
+                label: repeat_label(&rule.rrule),
+            });
         }
 
-        match pikos_recurrence::parse_rrule(&rule.rrule).and_then(repeat_from) {
-            Some(repeat) => Ok(PageRepeat::Editable { repeat, label }),
-            None => Ok(PageRepeat::Fixed { label }),
-        }
+        Ok(read_repeat(rule.rrule))
     }
 
     /// Make a page repeat, or change how it already does.
@@ -2201,94 +2201,10 @@ impl Workspace {
                     .to_string(),
             });
         };
-        if pattern.interval == 0 {
-            return Err(WorkspaceError::InvalidInput {
-                message: "a repeat has to happen at least every 1".to_string(),
-            });
-        }
-        if pattern.weekdays.iter().any(|day| *day > 6) {
-            return Err(WorkspaceError::InvalidInput {
-                message: "weekdays are 0 (Monday) through 6 (Sunday)".to_string(),
-            });
-        }
-        if let Some(week) = pattern.month_week {
-            if pattern.freq != RepeatFreq::Monthly
-                || pattern.weekdays.len() != 1
-                || !MONTH_WEEKS.contains(&week)
-            {
-                return Err(WorkspaceError::InvalidInput {
-                    message: "a week of the month is 1 to 4 or -1, on a monthly repeat naming one weekday"
-                        .to_string(),
-                });
-            }
-        }
-        let (count, until) = match &pattern.ends {
-            RepeatEnds::Never => (None, None),
-            RepeatEnds::AfterCount { count: 0 } => {
-                return Err(WorkspaceError::InvalidInput {
-                    message: "a repeat that ends has to happen at least once".to_string(),
-                });
-            }
-            RepeatEnds::AfterCount { count } => (Some(*count), None),
-            RepeatEnds::OnDay { day } => {
-                if chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").is_err() {
-                    return Err(WorkspaceError::InvalidInput {
-                        message: format!("an end day is YYYY-MM-DD, not {day:?}"),
-                    });
-                }
-                (None, Some(day.clone()))
-            }
-        };
-
-        let mut options = pikos_recurrence::RecurrenceOptions {
-            freq: Some(match pattern.freq {
-                RepeatFreq::Daily => pikos_recurrence::Freq::Daily,
-                RepeatFreq::Weekly => pikos_recurrence::Freq::Weekly,
-                RepeatFreq::Monthly => pikos_recurrence::Freq::Monthly,
-                RepeatFreq::Yearly => pikos_recurrence::Freq::Yearly,
-            }),
-            interval: pattern.interval,
-            byweekday: match (pattern.freq, pattern.month_week) {
-                // The engine rejects bare weekdays on a monthly or yearly rule, so they are dropped
-                // and a weekly-to-monthly switch can't produce a rule that fails to enumerate.
-                (RepeatFreq::Weekly, _) if !pattern.weekdays.is_empty() => {
-                    Some(pattern.weekdays.iter().map(|d| *d as u8).collect())
-                }
-                (RepeatFreq::Monthly, Some(_)) => {
-                    Some(pattern.weekdays.iter().map(|d| *d as u8).collect())
-                }
-                _ => None,
-            },
-            byweekday_ordinals: match (pattern.freq, pattern.month_week) {
-                (RepeatFreq::Monthly, Some(week)) => Some(vec![Some(week)]),
-                _ => None,
-            },
-            count,
-            until,
-            ..Default::default()
-        };
 
         match pikos_db::get_recurrence_rule_impl(&self.pool, &page_id).await? {
             Some(existing) => {
-                // The read's test, so a stale row can't edit what the sheet showed as locked.
-                let stored = pikos_recurrence::parse_rrule(&existing.rrule)
-                    .filter(|_| !pikos_recurrence::rrule_edit_would_degrade(&existing.rrule))
-                    .filter(|stored| repeat_from(stored.clone()).is_some());
-                let Some(stored) = stored else {
-                    return Err(WorkspaceError::Refused {
-                        message: "This repeat is more detailed than Pikos can edit here. Change it on the desktop."
-                            .to_string(),
-                    });
-                };
-                if pattern.keeps_pattern && stored.freq == options.freq {
-                    options.byweekday = stored.byweekday;
-                    options.byweekday_ordinals = stored.byweekday_ordinals;
-                    options.bysetpos = stored.bysetpos;
-                    options.bymonthday = stored.bymonthday;
-                    options.bymonth = stored.bymonth;
-                    options.wkst = stored.wkst;
-                }
-                let rrule = pikos_recurrence::build_rrule(&options);
+                let rrule = write_repeat(pattern, Some(existing.rrule))?;
                 // The anchor moves with the rule, or the derivation drags the head back on the
                 // next recompute.
                 let (start, end) = pikos_recurrence::snap_schedule_to_rule(
@@ -2314,7 +2230,7 @@ impl Workspace {
             None => {
                 self.set_recurrence(
                     page_id,
-                    pikos_recurrence::build_rrule(&options),
+                    write_repeat(pattern, None)?,
                     anchor,
                     page.scheduled_end.clone(),
                     pikos_db::device_zone().to_string(),
@@ -3266,6 +3182,164 @@ impl Workspace {
             pool: self.pool.clone(),
         })
     }
+}
+
+/// What a rule repeats as, and whether the editor may change it.
+#[uniffi::export]
+pub fn read_repeat(rrule: String) -> PageRepeat {
+    let label = repeat_label(&rrule);
+    match editable_options(&rrule).and_then(repeat_from) {
+        Some(repeat) => PageRepeat::Editable { repeat, label },
+        None => PageRepeat::Fixed { label },
+    }
+}
+
+/// The rule an editor's choice makes. `replacing` is the rule it was made from, whose own pattern
+/// [`Repeat::keeps_pattern`] carries over, and which is refused when it's one the editor can't hold.
+#[uniffi::export]
+pub fn write_repeat(pattern: Repeat, replacing: Option<String>) -> Result<String, WorkspaceError> {
+    if pattern.interval == 0 {
+        return Err(WorkspaceError::InvalidInput {
+            message: "a repeat has to happen at least every 1".to_string(),
+        });
+    }
+    if pattern.weekdays.iter().any(|day| *day > 6) {
+        return Err(WorkspaceError::InvalidInput {
+            message: "weekdays are 0 (Monday) through 6 (Sunday)".to_string(),
+        });
+    }
+    if let Some(week) = pattern.month_week {
+        if pattern.freq != RepeatFreq::Monthly
+            || pattern.weekdays.len() != 1
+            || !MONTH_WEEKS.contains(&week)
+        {
+            return Err(WorkspaceError::InvalidInput {
+                message:
+                    "a week of the month is 1 to 4 or -1, on a monthly repeat naming one weekday"
+                        .to_string(),
+            });
+        }
+    }
+    let (count, until) = match &pattern.ends {
+        RepeatEnds::Never => (None, None),
+        RepeatEnds::AfterCount { count: 0 } => {
+            return Err(WorkspaceError::InvalidInput {
+                message: "a repeat that ends has to happen at least once".to_string(),
+            });
+        }
+        RepeatEnds::AfterCount { count } => (Some(*count), None),
+        RepeatEnds::OnDay { day } => {
+            if chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").is_err() {
+                return Err(WorkspaceError::InvalidInput {
+                    message: format!("an end day is YYYY-MM-DD, not {day:?}"),
+                });
+            }
+            (None, Some(day.clone()))
+        }
+    };
+
+    let mut options = pikos_recurrence::RecurrenceOptions {
+        freq: Some(match pattern.freq {
+            RepeatFreq::Daily => pikos_recurrence::Freq::Daily,
+            RepeatFreq::Weekly => pikos_recurrence::Freq::Weekly,
+            RepeatFreq::Monthly => pikos_recurrence::Freq::Monthly,
+            RepeatFreq::Yearly => pikos_recurrence::Freq::Yearly,
+        }),
+        interval: pattern.interval,
+        byweekday: match (pattern.freq, pattern.month_week) {
+            // The engine rejects bare weekdays on a monthly or yearly rule, so they are dropped
+            // and a weekly-to-monthly switch can't produce a rule that fails to enumerate.
+            (RepeatFreq::Weekly, _) if !pattern.weekdays.is_empty() => {
+                Some(pattern.weekdays.iter().map(|d| *d as u8).collect())
+            }
+            (RepeatFreq::Monthly, Some(_)) => {
+                Some(pattern.weekdays.iter().map(|d| *d as u8).collect())
+            }
+            _ => None,
+        },
+        byweekday_ordinals: match (pattern.freq, pattern.month_week) {
+            (RepeatFreq::Monthly, Some(week)) => Some(vec![Some(week)]),
+            _ => None,
+        },
+        count,
+        until,
+        ..Default::default()
+    };
+
+    if let Some(replaced) = replacing {
+        // The read's test, so a stale row can't edit what the sheet showed as locked.
+        let stored =
+            editable_options(&replaced).filter(|stored| repeat_from(stored.clone()).is_some());
+        let Some(stored) = stored else {
+            return Err(WorkspaceError::Refused {
+                message:
+                    "This repeat is more detailed than Pikos can edit here. Change it on the desktop."
+                        .to_string(),
+            });
+        };
+        if pattern.keeps_pattern && stored.freq == options.freq {
+            options.byweekday = stored.byweekday;
+            options.byweekday_ordinals = stored.byweekday_ordinals;
+            options.bysetpos = stored.bysetpos;
+            options.bymonthday = stored.bymonthday;
+            options.bymonth = stored.bymonth;
+            options.wkst = stored.wkst;
+        }
+    }
+
+    Ok(pikos_recurrence::build_rrule(&options))
+}
+
+/// A repeat and the first date it falls on, before any page has it.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct PlacedRepeat {
+    pub rrule: String,
+    pub scheduled_start: String,
+    pub scheduled_end: Option<String>,
+}
+
+/// Where a schedule lands once it repeats by `rrule`: its own day, or the first one after it the
+/// rule allows.
+#[uniffi::export]
+pub fn place_on_repeat(
+    rrule: String,
+    scheduled_start: String,
+    scheduled_end: Option<String>,
+) -> PlacedRepeat {
+    let (scheduled_start, scheduled_end) =
+        pikos_recurrence::snap_schedule_to_rule(&rrule, &scheduled_start, scheduled_end.as_deref());
+    PlacedRepeat {
+        rrule,
+        scheduled_start,
+        scheduled_end,
+    }
+}
+
+/// A repeat moved to start on another day, by the rule a stored series moves by
+/// ([`Workspace::set_page_schedule`]): a weekly repeat on one day follows to the new one.
+#[uniffi::export]
+pub fn move_repeat(
+    rrule: String,
+    scheduled_start: String,
+    scheduled_end: Option<String>,
+) -> PlacedRepeat {
+    let moved =
+        pikos_recurrence::resolve_anchor_move(&rrule, &scheduled_start, scheduled_end.as_deref());
+    PlacedRepeat {
+        rrule: moved.rrule.unwrap_or(rrule),
+        scheduled_start: moved.start,
+        scheduled_end: moved.end,
+    }
+}
+
+/// A rule's terms, or `None` when rewriting it through them would lose one.
+fn editable_options(rrule: &str) -> Option<pikos_recurrence::RecurrenceOptions> {
+    let would_degrade = pikos_recurrence::rrule_edit_would_degrade(rrule);
+    if would_degrade {
+        return None;
+    }
+
+    pikos_recurrence::parse_rrule(rrule)
 }
 
 /// Labels any rule, including ones the picker can't hold, so a reader who can't change a repeat is

@@ -934,6 +934,26 @@ RustBuffer uniffi_pikos_ffi_fn_func_resize_schedule(RustBuffer start, RustBuffer
 RustBuffer uniffi_pikos_ffi_fn_func_stretch_new_block(int32_t pressed, double reached, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_MOVE_REPEAT
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_MOVE_REPEAT
+RustBuffer uniffi_pikos_ffi_fn_func_move_repeat(RustBuffer rrule, RustBuffer scheduled_start, RustBuffer scheduled_end, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_PLACE_ON_REPEAT
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_PLACE_ON_REPEAT
+RustBuffer uniffi_pikos_ffi_fn_func_place_on_repeat(RustBuffer rrule, RustBuffer scheduled_start, RustBuffer scheduled_end, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_READ_REPEAT
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_READ_REPEAT
+RustBuffer uniffi_pikos_ffi_fn_func_read_repeat(RustBuffer rrule, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_WRITE_REPEAT
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_FUNC_WRITE_REPEAT
+RustBuffer uniffi_pikos_ffi_fn_func_write_repeat(RustBuffer pattern, RustBuffer replacing, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_FFI_PIKOS_FFI_RUSTBUFFER_ALLOC
 #define UNIFFI_FFIDEF_FFI_PIKOS_FFI_RUSTBUFFER_ALLOC
 RustBuffer ffi_pikos_ffi_rustbuffer_alloc(uint64_t size, RustCallStatus *_Nonnull out_status
@@ -1305,6 +1325,30 @@ uint16_t uniffi_pikos_ffi_checksum_func_resize_schedule(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_STRETCH_NEW_BLOCK
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_STRETCH_NEW_BLOCK
 uint16_t uniffi_pikos_ffi_checksum_func_stretch_new_block(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_MOVE_REPEAT
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_MOVE_REPEAT
+uint16_t uniffi_pikos_ffi_checksum_func_move_repeat(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_PLACE_ON_REPEAT
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_PLACE_ON_REPEAT
+uint16_t uniffi_pikos_ffi_checksum_func_place_on_repeat(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_READ_REPEAT
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_READ_REPEAT
+uint16_t uniffi_pikos_ffi_checksum_func_read_repeat(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_WRITE_REPEAT
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_FUNC_WRITE_REPEAT
+uint16_t uniffi_pikos_ffi_checksum_func_write_repeat(void
     
 );
 #endif

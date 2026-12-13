@@ -16,14 +16,18 @@ final class QuickAddTests: PikosUITestCase {
         for chip in chips {
             XCTAssertTrue(chip.exists(within: 5), "\(chip.label) shows")
         }
-        let lefts = chips.map(\.frame.minX)
-        XCTAssertEqual(lefts, lefts.sorted(), "in the Mac's order")
+        for (chip, next) in zip(chips, chips.dropFirst()) {
+            let isOnALaterLine = next.frame.minY >= chip.frame.maxY
+            XCTAssertTrue(isOnALaterLine || next.frame.minX >= chip.frame.maxX, "in the Mac's order")
+        }
+        XCTAssertFalse(app.buttons["Add time"].exists, "a page with no date has no time to set")
 
         input.tap()
         input.typeText("Water the plants")
         chips[1].tap()
         app.buttons["Every day"].firstMatch.tap()
         XCTAssertTrue(app.buttons["When: Today"].exists(within: 5), "a repeat starts today")
+        XCTAssertTrue(app.buttons["Repeat: Every day"].exists)
         app.buttons["Tags: No tags"].firstMatch.tap()
         app.buttons["#home"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Tags: #home"].exists(within: 5))
@@ -56,6 +60,94 @@ final class QuickAddTests: PikosUITestCase {
         app.buttons["Add"].firstMatch.tap()
 
         assertRowExists("Fix the sink", "and the page is on the day picked")
+    }
+
+    // qa: IOS-187
+    func testAPageIsAddedWithATimeFromTheDrawerAndACustomRepeatThatEnds() {
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.exists(within: Self.timeout))
+        input.tap()
+        input.typeText("Water")
+
+        app.buttons["When: Today"].firstMatch.tap()
+        app.buttons["Pick a date…"].firstMatch.tap()
+        XCTAssertTrue(textInput("Type a date").exists(within: 5), "the When sheet opens")
+        app.buttons["Tomorrow"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["When: Tomorrow"].exists(within: 5))
+
+        app.buttons["Add time"].firstMatch.tap()
+        let typedTime = textInput("Type a time")
+        XCTAssertTrue(typedTime.exists(within: 5), "the day drawer opens")
+        typedTime.tap()
+        typedTime.typeText("3pm for 45m")
+        let onItsDay = app.descendants(matching: .any)["Page on its day"].firstMatch
+        XCTAssertEqual(onItsDay.label, "Water", "with the page being written on it")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Time: 3:00pm – 3:45pm"].exists(within: 5))
+
+        XCTAssertTrue(app.keyboards.firstMatch.exists(within: 5), "the keyboard comes back")
+        app.typeText(" plants")
+        XCTAssertEqual(input.value as? String, "Water plants", "to the end of the line")
+
+        app.buttons["Repeat: Does not repeat"].firstMatch.tap()
+        let form = app.collectionViews.containing(.button, identifier: "Every day").firstMatch
+        XCTAssertTrue(form.exists(within: 5), "the Repeat sheet opens")
+        func scroll(to element: XCUIElement) {
+            for _ in 0..<6 where !element.isHittable { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeUp() }
+        }
+        let custom = app.buttons["Custom…"].firstMatch
+        scroll(to: custom)
+        custom.tap()
+        let interval = app.steppers["Every week"].firstMatch
+        scroll(to: interval)
+        interval.buttons["Increment"].firstMatch.tap()
+        let ends = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ends'")).firstMatch
+        scroll(to: ends)
+        ends.tap()
+        app.buttons["After"].firstMatch.tap()
+        let count = app.staticTexts["10 times"].firstMatch
+        XCTAssertTrue(count.exists(within: 5))
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "the line's keyboard stays down under the sheet")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Repeat: Every 2 weeks for 10 times"].exists(within: 5))
+
+        app.buttons["Add"].firstMatch.tap()
+        allowNotificationsIfAsked()
+        wait { self.storedRule(titled: "Water plants") == "FREQ=WEEKLY;INTERVAL=2;COUNT=10" }
+        XCTAssertEqual(scheduledStart(titled: "Water plants"), "\(tomorrow)T15:00:00")
+        XCTAssertEqual(pageColumn("scheduled_end", titled: "Water plants"), "\(tomorrow)T15:45:00")
+    }
+
+    // qa: IOS-188
+    func testATypedTimeAndRepeatFillTheChipsAndOneChangedByHandWins() {
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.exists(within: Self.timeout))
+        input.tap()
+        input.typeText("Stretch every day at 9am")
+        let time = app.buttons["Time: 9:00am"].firstMatch
+        XCTAssertTrue(time.exists(within: 5))
+        XCTAssertTrue(app.buttons["Repeat: Every day"].exists)
+
+        time.tap()
+        let typedTime = textInput("Type a time")
+        XCTAssertTrue(typedTime.exists(within: 5))
+        typedTime.tap()
+        typedTime.typeText("7am\n")
+        XCTAssertTrue(app.buttons["Time: 7:00am"].exists(within: 5))
+        XCTAssertTrue(app.buttons["Repeat: Every day"].exists, "the typed repeat stays")
+        app.buttons["Add"].firstMatch.tap()
+        allowNotificationsIfAsked()
+
+        wait { self.storedRule(titled: "Stretch") == "FREQ=DAILY" }
+        XCTAssertEqual(scheduledStart(titled: "Stretch")?.suffix(9), "T07:00:00", "the hand's time, on the line's repeat")
+    }
+
+    private var tomorrow: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return Calendar.current.date(byAdding: .day, value: 1, to: Date()).map(formatter.string(from:)) ?? ""
     }
 
     // qa: IOS-75

@@ -6614,6 +6614,67 @@ public func FfiConverterTypePaletteColor_lower(_ value: PaletteColor) -> RustBuf
 
 
 /**
+ * A repeat and the first date it falls on, before any page has it.
+ */
+public struct PlacedRepeat: Equatable, Hashable {
+    public var rrule: String
+    public var scheduledStart: String
+    public var scheduledEnd: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(rrule: String, scheduledStart: String, scheduledEnd: String?) {
+        self.rrule = rrule
+        self.scheduledStart = scheduledStart
+        self.scheduledEnd = scheduledEnd
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PlacedRepeat: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlacedRepeat: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlacedRepeat {
+        return
+            try PlacedRepeat(
+                rrule: FfiConverterString.read(from: &buf), 
+                scheduledStart: FfiConverterString.read(from: &buf), 
+                scheduledEnd: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PlacedRepeat, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.rrule, into: &buf)
+        FfiConverterString.write(value.scheduledStart, into: &buf)
+        FfiConverterOptionString.write(value.scheduledEnd, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlacedRepeat_lift(_ buf: RustBuffer) throws -> PlacedRepeat {
+    return try FfiConverterTypePlacedRepeat.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlacedRepeat_lower(_ value: PlacedRepeat) -> RustBuffer {
+    return FfiConverterTypePlacedRepeat.lower(value)
+}
+
+
+/**
  * One page's worth of quick-add input.
  */
 public struct QuickAddInput: Equatable, Hashable {
@@ -11902,6 +11963,58 @@ public func stretchNewBlock(pressed: Int32, reached: Double) -> MinuteRange  {
     )
 })
 }
+/**
+ * A repeat moved to start on another day, by the rule a stored series moves by
+ * ([`Workspace::set_page_schedule`]): a weekly repeat on one day follows to the new one.
+ */
+public func moveRepeat(rrule: String, scheduledStart: String, scheduledEnd: String?) -> PlacedRepeat  {
+    return try!  FfiConverterTypePlacedRepeat_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_pikos_ffi_fn_func_move_repeat(
+        FfiConverterString.lower(rrule),
+        FfiConverterString.lower(scheduledStart),
+        FfiConverterOptionString.lower(scheduledEnd),uniffiCallStatus
+    )
+})
+}
+/**
+ * Where a schedule lands once it repeats by `rrule`: its own day, or the first one after it the
+ * rule allows.
+ */
+public func placeOnRepeat(rrule: String, scheduledStart: String, scheduledEnd: String?) -> PlacedRepeat  {
+    return try!  FfiConverterTypePlacedRepeat_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_pikos_ffi_fn_func_place_on_repeat(
+        FfiConverterString.lower(rrule),
+        FfiConverterString.lower(scheduledStart),
+        FfiConverterOptionString.lower(scheduledEnd),uniffiCallStatus
+    )
+})
+}
+/**
+ * What a rule repeats as, and whether the editor may change it.
+ */
+public func readRepeat(rrule: String) -> PageRepeat  {
+    return try!  FfiConverterTypePageRepeat_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_pikos_ffi_fn_func_read_repeat(
+        FfiConverterString.lower(rrule),uniffiCallStatus
+    )
+})
+}
+/**
+ * The rule an editor's choice makes. `replacing` is the rule it was made from, whose own pattern
+ * [`Repeat::keeps_pattern`] carries over, and which is refused when it's one the editor can't hold.
+ */
+public func writeRepeat(pattern: Repeat, replacing: String?)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWorkspaceError_lift) {
+        uniffiCallStatus in
+    uniffi_pikos_ffi_fn_func_write_repeat(
+        FfiConverterTypeRepeat_lower(pattern),
+        FfiConverterOptionString.lower(replacing),uniffiCallStatus
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -11973,6 +12086,18 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_func_stretch_new_block() != 10031) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_func_move_repeat() != 24556) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_func_place_on_repeat() != 36717) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_func_read_repeat() != 5104) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_func_write_repeat() != 53085) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_readonlyworkspace_calendar_range() != 3295) {

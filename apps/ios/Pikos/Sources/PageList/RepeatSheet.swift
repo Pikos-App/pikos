@@ -7,7 +7,14 @@ import SwiftUI
 /// part while its interval or end changes, and a new frequency replaces it, as on the desktop.
 /// The workspace decides what is editable through `PageRepeat`; this screen only draws the answer.
 struct RepeatSheet: View {
-    let page: PageFacts
+    private enum Target {
+        case page(PageFacts)
+        /// A page not stored yet: the rule it has so far, and where a change to it is handed back,
+        /// nil for one that stops repeating.
+        case unsaved(rrule: String?, onChange: (Repeat?) -> Void)
+    }
+
+    private let target: Target
 
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -31,8 +38,13 @@ struct RepeatSheet: View {
     @State private var pendingEndsSave: Task<Void, Never>?
 
     init(page: PageFacts) {
-        self.page = page
+        target = .page(page)
         _start = State(initialValue: page.scheduledStart)
+    }
+
+    init(unsaved rrule: String?, start: String, onChange: @escaping (Repeat?) -> Void) {
+        target = .unsaved(rrule: rrule, onChange: onChange)
+        _start = State(initialValue: start)
     }
 
     var body: some View {
@@ -262,8 +274,7 @@ struct RepeatSheet: View {
         rule.ends = ends
         guard rule != value else { return }
         current = .editable(repeat: rule, label: label)
-        let pageId = page.id
-        Task { await store.setRepeat(pageId: pageId, to: rule) }
+        Task { await write(rule) }
     }
 
     private var isEditable: Bool {
@@ -312,8 +323,7 @@ struct RepeatSheet: View {
     }
 
     private func load() async {
-        if let head = await store.page(id: page.id) { start = head.scheduledStart }
-        let answer = await store.pageRepeat(for: page.id) ?? .never
+        let answer = await read()
         current = answer
         if case .editable(let value, let label) = answer {
             repeats = true
@@ -324,6 +334,28 @@ struct RepeatSheet: View {
             ends = value.ends
             kept = value.keepsPattern ? (value.freq, label) : nil
             isCustom = !presets.contains { $0.matches(answer) }
+        }
+    }
+
+    private func read() async -> PageRepeat {
+        switch target {
+        case .page(let page):
+            if let head = await store.page(id: page.id) { start = head.scheduledStart }
+            return await store.pageRepeat(for: page.id) ?? .never
+        case .unsaved(let rrule, _):
+            return rrule.map { readRepeat(rrule: $0) } ?? .never
+        }
+    }
+
+    @discardableResult
+    private func write(_ rule: Repeat?) async -> Bool {
+        switch target {
+        case .page(let page):
+            guard let rule else { return await store.removeRepeat(pageId: page.id) }
+            return await store.setRepeat(pageId: page.id, to: rule)
+        case .unsaved(_, let onChange):
+            onChange(rule)
+            return true
         }
     }
 
@@ -341,14 +373,9 @@ struct RepeatSheet: View {
         }
         isSaving = true
         defer { isSaving = false }
-        let ok: Bool
-        if var rule = preset.rule {
-            rule.ends = ends
-            ok = await store.setRepeat(pageId: page.id, to: rule)
-        } else {
-            ok = await store.removeRepeat(pageId: page.id)
-        }
-        if ok { dismiss() }
+        var rule = preset.rule
+        rule?.ends = ends
+        if await write(rule) { dismiss() }
     }
 
     /// A custom rule is kept when the sheet closes, however it closes.
@@ -365,7 +392,6 @@ struct RepeatSheet: View {
             ends: ends,
             keepsPattern: keepsPattern)
         if case .editable(let value, _) = current, value == rule { return }
-        let pageId = page.id
-        Task { await store.setRepeat(pageId: pageId, to: rule) }
+        Task { await write(rule) }
     }
 }

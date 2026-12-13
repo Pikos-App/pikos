@@ -10,8 +10,9 @@
 
 use pikos_ffi::workspace::FocusOutcome;
 use pikos_ffi::workspace::{
-    CompletedScope, FolderAssignment, FolderScope, NewPage, PageEdit, PageQuery, PageRepeat,
-    ReadOnlyWorkspace, Repeat, RepeatEnds, RepeatFreq, Workspace, WorkspaceError,
+    move_repeat, place_on_repeat, read_repeat, write_repeat, CompletedScope, FolderAssignment,
+    FolderScope, NewPage, PageEdit, PageQuery, PageRepeat, ReadOnlyWorkspace, Repeat, RepeatEnds,
+    RepeatFreq, Workspace, WorkspaceError,
 };
 use pikos_ffi::{CalendarEntry, Occurrence};
 
@@ -2794,6 +2795,69 @@ async fn a_repeat_survives_being_read_back_and_changed() {
     let rules = pikos_db::list_recurrence_rules_impl(&pool).await.unwrap();
     assert_eq!(rules.len(), 1, "one rule, rewritten: {rules:?}");
     assert!(rules[0].rrule.contains("FREQ=DAILY"), "{}", rules[0].rrule);
+}
+
+#[tokio::test]
+async fn a_new_repeat_that_starts_later_than_the_page_carries_its_end_along() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let sunday = ws
+        .create_page(NewPage {
+            scheduled_start: Some("2026-06-07T15:00:00".to_string()),
+            scheduled_end: Some("2026-06-07T16:00:00".to_string()),
+            ..new_page("Standup")
+        })
+        .await
+        .unwrap();
+
+    ws.set_recurrence(
+        sunday.id.clone(),
+        "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR".to_string(),
+        "2026-06-07T15:00:00".to_string(),
+        Some("2026-06-07T16:00:00".to_string()),
+        "Europe/London".to_string(),
+    )
+    .await
+    .unwrap();
+
+    let page = ws.get_page(sunday.id).await.unwrap();
+    assert_eq!(page.scheduled_start.as_deref(), Some("2026-06-08T15:00:00"));
+    assert_eq!(page.scheduled_end.as_deref(), Some("2026-06-08T16:00:00"));
+}
+
+#[test]
+fn a_repeat_no_page_has_yet_is_edited_as_a_stored_one_is() {
+    let ides = "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=15".to_string();
+    let PageRepeat::Editable { repeat, .. } = read_repeat(ides.clone()) else {
+        panic!("a yearly date is editable");
+    };
+    assert!(repeat.keeps_pattern);
+    let ending = Repeat {
+        ends: RepeatEnds::AfterCount { count: 3 },
+        ..repeat
+    };
+    let written = write_repeat(ending, Some(ides)).unwrap();
+    assert!(written.contains("BYMONTHDAY=15"), "{written}");
+    assert!(written.contains("COUNT=3"), "{written}");
+
+    assert!(matches!(
+        read_repeat("FREQ=YEARLY;BYWEEKNO=20".to_string()),
+        PageRepeat::Fixed { .. }
+    ));
+}
+
+#[test]
+fn a_repeat_no_page_has_yet_moves_its_day_to_the_rule_or_its_rule_to_the_day() {
+    let mondays = "FREQ=WEEKLY;BYDAY=MO".to_string();
+    let sunday = "2026-06-07".to_string();
+
+    let placed = place_on_repeat(mondays.clone(), sunday.clone(), None);
+    assert_eq!(placed.scheduled_start, "2026-06-08");
+    assert_eq!(placed.rrule, mondays);
+
+    let moved = move_repeat(mondays, sunday.clone(), None);
+    assert_eq!(moved.scheduled_start, sunday);
+    assert!(moved.rrule.contains("BYDAY=SU"), "{}", moved.rrule);
 }
 
 #[tokio::test]

@@ -144,6 +144,30 @@ final class LargeTextTests: PikosUITestCase {
         XCTAssertTrue(tags.isHittable, "the last chip scrolls clear of the keyboard")
     }
 
+    // qa: IOS-189
+    func testAtTheLargestTextQuickAddsDateTimeAndRepeatStayInsideTheScreen() {
+        relaunchAtTheLargestText()
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.exists(within: Self.timeout))
+        input.tap()
+        input.typeText("Gym today 3pm for 45m every 2 weeks")
+
+        let screen = app.windows.firstMatch.frame
+        let chips = ["When: Today", "Time: 3:00pm – 3:45pm", "Repeat: Every 2 weeks"].map { app.buttons[$0].firstMatch }
+        for chip in chips {
+            XCTAssertTrue(chip.exists(within: 5), chip.label)
+            XCTAssertGreaterThanOrEqual(chip.frame.minX, screen.minX, chip.label)
+            XCTAssertLessThanOrEqual(chip.frame.maxX, screen.maxX, chip.label)
+        }
+
+        app.buttons["When: Today"].firstMatch.swipeUp()
+        let repeats = chips[2]
+        wait(until: { repeats.isHittable })
+        repeats.tap()
+        XCTAssertTrue(app.buttons["Every day"].exists(within: 5), "and the repeat can be reached and opened")
+    }
+
     // qa: IOS-126
     func testAtTheLargestTextUndoSitsUnderTheWholeNotice() {
         let title = "Return the library book and the two films"

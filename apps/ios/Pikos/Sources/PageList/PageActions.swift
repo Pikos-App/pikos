@@ -586,7 +586,14 @@ private struct PageActionSheets: ViewModifier {
             .sheet(item: $state.sheet) { sheet in
                 switch sheet {
                 case .schedule(let page): SchedulePageSheet(page: page)
-                case .time(let page): PageTimeSheet(page: page)
+                case .time(let page):
+                    PageTimeSheet(page: page) { chosen in
+                        Task {
+                            await store.move(
+                                page, to: chosen.start, end: chosen.end,
+                                saying: SchedulePageSheet.spoken(chosen.start))
+                        }
+                    }
                 case .tags(let page): TagsSheet(page: page)
                 case .repeatRule(let page): RepeatSheet(page: page)
                 case .folder(let page): FolderPickerSheet(page: page)

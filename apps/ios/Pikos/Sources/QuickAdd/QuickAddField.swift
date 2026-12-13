@@ -14,8 +14,29 @@ struct QuickAddField: UIViewRepresentable {
     let parsedTitle: String?
     let priority: Priority?
     let focusOnAppear: Bool
+    let keyboard: Keyboard
     let onSubmit: () -> Void
     var onFocusChange: (Bool) -> Void = { _ in }
+
+    /// Gives up the keyboard while a sheet is over the line, and takes it back after. Left to itself,
+    /// the line takes it back when a menu on that sheet closes, and it comes up over the sheet.
+    ///
+    /// Called from a tap, never from `updateUIView`: resigning during a SwiftUI update makes UIKit ask
+    /// SwiftUI who is next, which waits on that same update forever.
+    @MainActor
+    final class Keyboard {
+        fileprivate weak var view: UITextView?
+        private var wasHere = false
+
+        func giveUp() {
+            wasHere = view?.isFirstResponder ?? false
+            view?.resignFirstResponder()
+        }
+
+        func takeBack() {
+            if wasHere { view?.becomeFirstResponder() }
+        }
+    }
 
     static let placeholder = String(localized: "What needs doing?")
 
@@ -52,6 +73,7 @@ struct QuickAddField: UIViewRepresentable {
             placeholder.topAnchor.constraint(equalTo: view.topAnchor),
         ])
         context.coordinator.placeholder = placeholder
+        keyboard.view = view
         return view
     }
 

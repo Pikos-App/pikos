@@ -584,7 +584,7 @@ public final class WorkspaceStore {
             await countCompleted()
         }
         repeatLabels = try await workspace.repeatLabels()
-            .mapValues { $0.prefix(1).uppercased() + $0.dropFirst() }
+            .mapValues(Self.asLabel)
         isLoading = false
         dataVersion += 1
     }
@@ -1512,6 +1512,11 @@ public final class WorkspaceStore {
         }
     }
 
+    /// A rule's words as a control shows them.
+    nonisolated static func asLabel(_ rule: String) -> String {
+        rule.prefix(1).uppercased() + rule.dropFirst()
+    }
+
     /// How a page repeats, in words. Nil for one that doesn't.
     func repeatLabel(of page: PageFacts) -> String? {
         page.isRecurring ? repeatLabels[page.id] ?? String(localized: "Repeats") : nil
@@ -1530,6 +1535,19 @@ public final class WorkspaceStore {
         } catch {
             fail("make the page repeat", error, id: pageId)
             return false
+        }
+    }
+
+    /// Make a page Quick Add just created repeat by the rule its chips showed.
+    func startRepeating(pageId: String, rrule: String, schedule: PageSchedule) async {
+        guard let workspace else { return }
+        do {
+            try await workspace.setRecurrence(
+                pageId: pageId, rrule: rrule, scheduledStart: schedule.start, scheduledEnd: schedule.end,
+                timezone: TimeZone.current.identifier)
+            await refresh()
+        } catch {
+            fail("make the page repeat", error, id: pageId)
         }
     }
 

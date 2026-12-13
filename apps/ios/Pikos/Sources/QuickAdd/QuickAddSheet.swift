@@ -9,9 +9,9 @@ import os
 /// Create a page without leaving the list.
 ///
 /// The line is parsed as it is typed, by the same Rust parser the desktop's is graded against, so
-/// a line means the same thing on both. The parse fills in the native controls rather than
-/// replacing them, and touching a control wins: once a date is picked by hand, a later keystroke
-/// will not move it.
+/// a line means the same thing on both. The parse fills in the chips, and touching a chip wins:
+/// once a date is picked by hand, a later keystroke will not move it. The date, the time and the
+/// repeat are the open page's three controls, and open the same sheets (`PKOS-0256`).
 ///
 /// The words the parser read are coloured where they were typed, so whatever stays in the ordinary
 /// colour is the title that will be saved. A parser that quietly takes half a sentence for a date
@@ -53,28 +53,29 @@ struct QuickAddSheet: View {
     @State private var isEditingLink = false
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var folderId: String?
-    @State private var schedule: Schedule = .none
-    @State private var date = Date()
-    /// How long a timed page runs, when a calendar slot was dragged out to a length.
-    @State private var minutes: Int?
+    /// The date and time chips' pick, nil for No date. Read only once `scheduleIsManual`.
+    @State private var pickedSchedule: PageSchedule?
+    @State private var scheduleIsManual = false
     @State private var isSaving = false
     /// Set once the user touches a control, after which the parse stops steering it.
-    @State private var scheduleIsManual = false
     @State private var folderIsManual = false
-    /// What the parse last wrote into each control. The parse writes to the same controls the user
+    /// What the parse last wrote into the folder picker. It writes to the same control the user
     /// does and `onChange` cannot tell the two apart: it fires on the next update pass, so a flag
     /// raised around the write is already lowered. Comparing the new value against what the parse
     /// put there does not depend on when the handler runs.
-    @State private var appliedSchedule: Schedule = .none
-    @State private var appliedDate: Date?
     @State private var appliedFolderId: String?
     @State private var parsed: ParsedLine?
     /// The priority, from the line or from the chip. Manual once the chip has been used.
     @State private var priority: Priority?
     @State private var priorityIsManual = false
-    /// A repeat picked from the chip, which overrules one the line asked for, as on the desktop.
-    @State private var repeatRule: Repeat?
+    /// The repeat chip's pick, which overrules one the line asked for, as on the desktop.
+    @State private var pickedRrule: String?
     @State private var repeatIsManual = false
+    @State private var sheet: ChipSheet?
+    /// True until a chip's sheet has fully gone, when the field that had the keyboard gets it back.
+    @State private var isUnderASheet = false
+    @State private var lineKeyboard = QuickAddField.Keyboard()
+    @State private var subtitleHadFocus = false
     /// Tags from the chip, on top of the line's, and the line's tags the chip took off.
     @State private var manualTags: [String] = []
     @State private var droppedTags: Set<String> = []
@@ -93,15 +94,11 @@ struct QuickAddSheet: View {
         self.initialDocument = draft.document ?? plainTextToDocument(text: "")
         self.context = context
         if let prefillDate {
-            _date = State(initialValue: prefillDate)
-            _minutes = State(initialValue: prefillMinutes)
-            _schedule = State(initialValue: .timed)
+            let end = prefillMinutes.map { prefillDate.addingTimeInterval(TimeInterval($0 * 60)) }
+            _pickedSchedule = State(
+                initialValue: PageSchedule(
+                    start: WallClockDay.instant(from: prefillDate), end: end.map(WallClockDay.instant(from:))))
             _scheduleIsManual = State(initialValue: true)
-        } else if let day = context.day.flatMap({ DayLabel.date(from: $0) }) {
-            _date = State(initialValue: day)
-            _schedule = State(initialValue: .allDay)
-            _appliedSchedule = State(initialValue: .allDay)
-            _appliedDate = State(initialValue: day)
         }
     }
 
@@ -122,15 +119,10 @@ struct QuickAddSheet: View {
         }
     }
 
-    /// The view's own day, which a line with no date of its own keeps.
-    private var contextDay: Date? {
-        context.day.flatMap { DayLabel.date(from: $0) }
-    }
-
-    private enum Schedule: String, CaseIterable, Identifiable {
-        case none = "No date"
-        case allDay = "All day"
-        case timed = "At a time"
+    private enum ChipSheet: String, Identifiable {
+        case date
+        case time
+        case repeats
 
         var id: String { rawValue }
     }
@@ -168,6 +160,7 @@ struct QuickAddSheet: View {
                 parsedTitle: parsed?.hasAnything == true ? parsed?.title : nil,
                 priority: parsed?.priority,
                 focusOnAppear: true,
+                keyboard: lineKeyboard,
                 onSubmit: { Task { await save() } },
                 onFocusChange: { isLineFocused = $0 }
             )
@@ -204,9 +197,9 @@ struct QuickAddSheet: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         .background(.surfaceElevated)
         .animation(reduceMotion ? nil : .pkQuick, value: parsed?.hasAnything)
-        .animation(reduceMotion ? nil : .pkQuick, value: isPickingDate)
         .animation(reduceMotion ? nil : .snappy, value: isDocumentFocused)
         .linkPrompt(isPresented: $isEditingLink, selection: selection, controller: controller)
+        .sheet(item: $sheet, onDismiss: uncover) { chipSheet($0) }
         .photosPicker(isPresented: $isPickingPhoto, selection: $pickedPhoto, matching: .images)
         .onChange(of: pickedPhoto) { _, item in
             guard let item, let assetsURL else { return }
@@ -223,12 +216,6 @@ struct QuickAddSheet: View {
         .onReceive(
             NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)
         ) { _ in isKeyboardVisible = false }
-        .onChange(of: schedule) { _, new in
-            if new != appliedSchedule { takeScheduleByHand() }
-        }
-        .onChange(of: date) { _, new in
-            if new != appliedDate { takeScheduleByHand() }
-        }
         .onChange(of: folderId) { _, new in
             if new != appliedFolderId { folderIsManual = true }
         }
@@ -343,38 +330,111 @@ struct QuickAddSheet: View {
 
             chipRow
                 .padding(.vertical, 12)
-
-            if isPickingDate && schedule != .none {
-                VStack(spacing: 10) {
-                    Picker("Schedule", selection: $schedule) {
-                        ForEach(Schedule.allCases) { option in
-                            Text(option.rawValue).tag(option)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    DatePicker(
-                        "Date",
-                        selection: $date,
-                        displayedComponents: schedule == .timed ? [.date, .hourAndMinute] : [.date]
-                    )
-                    .font(.pkBodySm)
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 12)
-            }
         }
         .background(.surfaceElevated)
     }
 
     private var isDocumentFocused: Bool {
-        isKeyboardVisible && !isLineFocused && !isSubtitleFocused
+        isKeyboardVisible && !isLineFocused && !isSubtitleFocused && !isUnderASheet
     }
 
-    /// A date picked by hand takes the typed one out of the line, so the line never names a day
-    /// the page won't be on.
-    private func takeScheduleByHand() {
+    // MARK: - When the page is, and how it repeats
+
+    /// What the chips show and Add saves: the hand's pick, else the line's, else the view's own day,
+    /// and on a page that repeats the first date its rule allows.
+    private var schedule: PageSchedule? {
+        let chosen = scheduleIsManual ? pickedSchedule : parsed?.schedule ?? viewsDay
+        guard let rrule else { return chosen }
+
+        let from = chosen ?? PageSchedule(start: DayLabel.today())
+        let placed = placeOnRepeat(rrule: rrule, scheduledStart: from.start, scheduledEnd: from.end)
+        return PageSchedule(start: placed.scheduledStart, end: placed.scheduledEnd)
+    }
+
+    /// The view's own day, which a line with no date of its own keeps.
+    private var viewsDay: PageSchedule? {
+        context.day.map { PageSchedule(start: $0) }
+    }
+
+    private var rrule: String? {
+        // No date ends the repeat, as it does on an open page.
+        let isUndated = scheduleIsManual && pickedSchedule == nil
+        guard !isUndated else { return nil }
+
+        return repeatIsManual ? pickedRrule : parsed?.rrule
+    }
+
+    /// A date or time picked by hand takes the typed one out of the line, so the line never names a
+    /// day the page won't be on. A repeat moved to another day follows it, as a stored one does.
+    private func pick(_ new: PageSchedule?) {
+        let changesDay = new?.day != schedule?.day
+        if let new, let rrule, changesDay {
+            let moved = moveRepeat(rrule: rrule, scheduledStart: new.start, scheduledEnd: new.end)
+            pickedSchedule = PageSchedule(start: moved.scheduledStart, end: moved.scheduledEnd)
+            if moved.rrule != rrule {
+                pickedRrule = moved.rrule
+                repeatIsManual = true
+            }
+        } else {
+            pickedSchedule = new
+        }
+        if new == nil { pickedRrule = nil }
         scheduleIsManual = true
         if let rest = parsed?.removingWhen(from: line) { line = rest }
+    }
+
+    private func pick(repeat pattern: Repeat?) {
+        do {
+            pickedRrule = try pattern.map {
+                try writeRepeat(pattern: $0, replacing: $0.keepsPattern ? rrule : nil)
+            }
+            repeatIsManual = true
+            // A repeat starts from a day, so No date gives way to the line's, the view's or today.
+            if pattern != nil && pickedSchedule == nil { scheduleIsManual = false }
+        } catch {
+            Self.log.error("couldn't set the new page's repeat: \(FailureText.kind(error), privacy: .public)")
+            store.failure = FailureNotice(doing: "make the page repeat", error: error)
+        }
+    }
+
+    /// The line's days when it named several ("mon/wed/fri"), each at the time the chips show. Empty
+    /// once another day or a repeat is picked, which is one page's answer.
+    private var series: [PageSchedule] {
+        guard let days = parsed?.seriesDays, let schedule, !repeatIsManual, schedule.day == days.first else {
+            return []
+        }
+
+        return days.map { schedule.moved(toDay: $0) }
+    }
+
+    private func open(_ sheet: ChipSheet) {
+        subtitleHadFocus = isSubtitleFocused
+        isSubtitleFocused = false
+        lineKeyboard.giveUp()
+        isUnderASheet = true
+        self.sheet = sheet
+    }
+
+    private func uncover() {
+        isUnderASheet = false
+        lineKeyboard.takeBack()
+        if subtitleHadFocus { isSubtitleFocused = true }
+    }
+
+    @ViewBuilder
+    private func chipSheet(_ sheet: ChipSheet) -> some View {
+        let today = PageSchedule(start: DayLabel.today())
+        switch sheet {
+        case .date:
+            SchedulePageSheet(unsaved: schedule) { pick($0) }
+        case .time:
+            PageTimeSheet(
+                page: .init(id: nil, title: savedTitle, folderId: folderId, isDone: false, isRecurring: rrule != nil),
+                schedule: schedule ?? today
+            ) { pick($0) }
+        case .repeats:
+            RepeatSheet(unsaved: rrule, start: (schedule ?? today).start) { pick(repeat: $0) }
+        }
     }
 
     private var typedSubtitle: String? {
@@ -404,13 +464,11 @@ struct QuickAddSheet: View {
         return matched ? nil : query
     }
 
-    @State private var isPickingDate = false
-
-    /// Past this the chips scroll: five of them at the largest text would push the title under the
+    /// Past this the chips scroll: all of them at the largest text would push the title under the
     /// sheet's buttons and the last chip under the keyboard.
     private static let chipsShareAtLargeText = 0.45
 
-    /// A sideways scroll nobody can see the end of hides the folder chip, so large text wraps.
+    /// Wrapped, since a sideways scroll nobody can see the end of hides the last chips.
     private var wrappedChips: some View {
         FlowLayout(spacing: 8, lineSpacing: 8) { chips }
             .padding(.horizontal, 20)
@@ -427,10 +485,7 @@ struct QuickAddSheet: View {
             .frame(maxHeight: contentHeight * Self.chipsShareAtLargeText)
             .fixedSize(horizontal: false, vertical: true)
         } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) { chips }
-                    .padding(.horizontal, 20)
-            }
+            wrappedChips
         }
     }
 
@@ -441,7 +496,8 @@ struct QuickAddSheet: View {
             folderMenu
         }
         whenMenu
-        repeatMenu
+        if let schedule { timeChip(schedule) }
+        repeatChip
         priorityMenu
         tagsMenu
     }
@@ -482,104 +538,59 @@ struct QuickAddSheet: View {
         Menu {
             WhenMenuItems(
                 onChoose: { choice in
-                    if let day = DayLabel.date(from: choice.day()) { choose(day: day) }
+                    let day = choice.day()
+                    pick(schedule?.moved(toDay: day) ?? PageSchedule(start: day))
                 },
-                onPickDate: {
-                    if schedule == .none { schedule = .allDay }
-                    isPickingDate = true
-                },
-                onClear: schedule == .none
-                    ? nil
-                    : {
-                        schedule = .none
-                        isPickingDate = false
-                        // A repeat needs a day to start from.
-                        repeatRule = nil
-                    })
+                onPickDate: { open(.date) },
+                onClear: schedule == nil ? nil : { pick(nil) },
+                clearNote: rrule == nil ? nil : String(localized: "Also stops the repeat"))
         } label: {
             ControlChip(
                 title: whenLabel, systemImage: "calendar",
-                tint: schedule == .none ? nil : .textAction)
+                tint: schedule == nil ? nil : .textAction)
         }
         .accessibilityLabel("When: \(whenLabel)")
     }
 
-    /// Move the date to a day, keeping the time of day the page already has.
-    private func choose(day: Date) {
-        let calendar = Calendar.current
-        let time = calendar.dateComponents([.hour, .minute], from: date)
-        date =
-            calendar.date(
-                bySettingHour: time.hour ?? 9, minute: time.minute ?? 0, second: 0, of: day)
-            ?? day
-        if schedule == .none { schedule = .allDay }
-    }
-
     private var whenLabel: String {
-        guard schedule != .none else { return String(localized: "No date") }
-        let calendar = Calendar.current
-        let day: String
-        if calendar.isDateInToday(date) {
-            day = String(localized: "Today")
-        } else if calendar.isDateInTomorrow(date) {
-            day = String(localized: "Tomorrow")
-        } else {
-            day = date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
-        }
-        guard schedule == .timed else { return day }
-        guard let end = manualEnd else { return "\(day), \(ClockTime.string(date))" }
-        return "\(day), \(ClockTime.string(date)) – \(ClockTime.string(end))"
+        guard let schedule else { return String(localized: "No date") }
+
+        return ScheduleLabel(
+            iso: schedule.day, end: schedule.end.map { String($0.prefix(10)) }, tone: .quiet, today: Date()
+        ).spokenLabel
     }
 
-    private var manualEnd: Date? {
-        guard schedule == .timed, let minutes else { return nil }
-        return date.addingTimeInterval(TimeInterval(minutes * 60))
+    private func timeChip(_ schedule: PageSchedule) -> some View {
+        let time = CalendarPalette.timeLabel(start: schedule.start, end: schedule.end)
+
+        return Button {
+            open(.time)
+        } label: {
+            ControlChip(
+                title: time ?? String(localized: "Add time"), systemImage: "clock",
+                tint: time == nil ? nil : .textAction)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(time.map { String(localized: "Time: \($0)") } ?? String(localized: "Add time"))
     }
 
     /// Icon alone until it repeats, as the desktop's chip.
-    private var repeatMenu: some View {
-        Menu {
-            ForEach(repeatPresets, id: \.title) { preset in
-                Button {
-                    choose(repeat: preset)
-                } label: {
-                    if isChosen(preset) {
-                        Label(preset.title, systemImage: "checkmark")
-                    } else {
-                        Text(preset.title)
-                    }
-                }
-            }
+    private var repeatChip: some View {
+        Button {
+            open(.repeats)
         } label: {
             ControlChip(
                 title: repeatTitle, systemImage: "repeat",
                 tint: repeatTitle == nil ? nil : .textAction)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Repeat: \(repeatTitle ?? String(localized: "Does not repeat"))")
     }
 
-    private var repeatPresets: [RepeatPreset] {
-        RepeatPreset.all(from: RepeatAnchor(schedule == .none ? Date() : date))
-    }
-
-    /// What the page will repeat as, nil when it won't: the chip's pick, else the line's.
+    /// What the page will repeat as, nil when it won't.
     private var repeatTitle: String? {
-        guard repeatIsManual else { return parsed?.repeats }
-        guard let repeatRule else { return nil }
-        // A weekly pick is named from the day it was picked on, which a later date can move off.
-        return repeatPresets.first { $0.rule == repeatRule }?.title ?? String(localized: "Repeats")
-    }
-
-    private func isChosen(_ preset: RepeatPreset) -> Bool {
-        repeatIsManual ? preset.rule == repeatRule : preset.rule == nil && parsed?.repeats == nil
-    }
-
-    /// A repeat starts from the page's day, so an undated page takes today, as on the desktop.
-    private func choose(repeat preset: RepeatPreset) {
-        repeatRule = preset.rule
-        repeatIsManual = true
-        let needsADay = preset.rule != nil && schedule == .none
-        if needsADay { choose(day: Date()) }
+        if let rrule { return ParsedLine.label(of: rrule) }
+        return series.isEmpty ? nil : String(localized: "\(series.count) pages")
     }
 
     /// A tag can't be typed in a menu, so a new one is typed in the line, which the hint says.
@@ -660,17 +671,13 @@ struct QuickAddSheet: View {
         return line.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Whether saving goes through the quick-add path, the only one that can produce a recurrence
-    /// from the line or a series. A repeat picked from the chip is set after the page is built
-    /// instead. A hand-picked date overrules a parsed one, except on a line that also asked for
-    /// a recurrence: there is no way to express "this rule but that start", and dropping the rule
-    /// is the larger loss. A line naming no date in a view that has one is saved from the picker,
-    /// or its silence would undate a page the view had dated.
+    /// Whether the line alone says when the page is and how it repeats, so the workspace can make it
+    /// from the line in one write. Once a chip was touched, or the view gave the day, the page is
+    /// built from what the chips show instead.
     private var usesParse: Bool {
-        guard let parsed, !repeatIsManual else { return false }
-        if parsed.repeats != nil { return true }
-        let takesTheViewsDay = contextDay != nil && parsed.scheduledStart == nil && schedule != .none
-        return !scheduleIsManual && !takesTheViewsDay
+        guard let parsed, !repeatIsManual, !scheduleIsManual else { return false }
+        let takesTheViewsDay = viewsDay != nil && parsed.schedule == nil
+        return !takesTheViewsDay
     }
 
     private func reparse() {
@@ -686,21 +693,6 @@ struct QuickAddSheet: View {
 
     private func applyToControls() {
         guard let parsed else { return }
-
-        if !scheduleIsManual {
-            if let start = parsed.scheduledStart, let at = Self.wallClock(start) {
-                date = at
-                appliedDate = at
-                schedule = start.contains("T") ? .timed : .allDay
-            } else if let contextDay {
-                date = contextDay
-                appliedDate = contextDay
-                schedule = .allDay
-            } else {
-                schedule = .none
-            }
-            appliedSchedule = schedule
-        }
 
         if !priorityIsManual {
             priority = parsed.priority
@@ -765,8 +757,19 @@ struct QuickAddSheet: View {
             return
         }
 
-        // The date came from the picker, so the page is built here; the body after "//" becomes the
-        // document through the builder the workspace uses.
+        let schedules: [PageSchedule?] = series.isEmpty ? [schedule] : series
+        for schedule in schedules {
+            guard await build(on: schedule) else {
+                sayNothingWasSaved()
+                break
+            }
+        }
+        dismiss()
+    }
+
+    /// Make the page from what the chips show. The body after "//" becomes the document through the
+    /// builder the workspace uses.
+    private func build(on schedule: PageSchedule?) async -> Bool {
         let created = await store.createPage(
             NewPage(
                 title: savedTitle,
@@ -774,63 +777,32 @@ struct QuickAddSheet: View {
                 folderId: folderId,
                 content: body(after: parsed?.content.map { plainTextToDocument(text: $0) }),
                 tags: tags,
-                scheduledStart: manualScheduledStart,
-                scheduledEnd: manualEnd.map(Self.storedWallClock)
+                scheduledStart: schedule?.start,
+                scheduledEnd: schedule?.end
             ))
-        guard let created else {
-            sayNothingWasSaved()
-            dismiss()
-            return
-        }
+        guard let created else { return false }
+
         // Priority is not a field on a new page, so it takes a second write, or "!urgent" is
         // dropped on any line whose date was picked by hand.
         if let priority {
             await store.setPriority(pageId: created.id, priority: priority)
         }
-        if let repeatRule {
-            await store.setRepeat(pageId: created.id, to: repeatRule)
+        if let rrule, let schedule {
+            await store.startRepeating(pageId: created.id, rrule: rrule, schedule: schedule)
         }
-        // Reminders were resolved against the shape the line had, and the picker may have chosen
-        // the other: an all-day page carries the day-before anchor alone, a timed one carries minutes.
         for minutes in manualReminders {
             await store.addReminder(pageId: created.id, minutesBefore: minutes)
         }
-        dismiss()
+        return true
     }
 
+    /// Reminders were resolved against the shape the line had, and the chips may have chosen the
+    /// other: an all-day page carries the day-before anchor alone, a timed one carries minutes.
     private var manualReminders: [Int64] {
-        guard let leads = parsed?.reminders, !leads.isEmpty, schedule != .none else { return [] }
-        if schedule == .allDay { return [ParsedLine.dayBeforeMinutes] }
+        guard let leads = parsed?.reminders, !leads.isEmpty, let schedule else { return [] }
+        if schedule.isAllDay { return [ParsedLine.dayBeforeMinutes] }
         let minutes = leads.map { $0 == ParsedLine.dayBeforeMinutes ? 1440 : $0 }
         return Array(Set(minutes)).sorted()
-    }
-
-    private var manualScheduledStart: String? {
-        guard schedule != .none else { return nil }
-        guard schedule == .timed else {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = "yyyy-MM-dd"
-            return formatter.string(from: date)
-        }
-        return Self.storedWallClock(date)
-    }
-
-    private static func storedWallClock(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-        return formatter.string(from: date)
-    }
-
-    /// Read a stored wall-clock string back into a `Date` for the picker, with no timezone
-    /// conversion either way. `nonisolated` so the parse helper, which is not main-actor bound,
-    /// can use it.
-    nonisolated static func wallClock(_ iso: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = iso.contains("T") ? "yyyy-MM-dd'T'HH:mm:ss" : "yyyy-MM-dd"
-        return formatter.date(from: iso)
     }
 }
 
@@ -839,11 +811,14 @@ struct QuickAddSheet: View {
 struct ParsedLine {
     var title: String = ""
     var scheduledStart: String?
+    var scheduledEnd: String?
     var tags: [String] = []
     var folderQuery: String?
     var priority: Priority?
-    /// Set when the line produced a rule or a series, with a phrase for it ("every weekday").
-    var repeats: String?
+    /// The rule the line asked for ("every weekday").
+    var rrule: String?
+    /// The days a line that named several ("mon/wed/fri") asked for, one page each.
+    var seriesDays: [String] = []
     /// Reminder leads in minutes before the start, or the day-before anchor. Empty when none were
     /// asked for or there was no date to anchor them to; the words stay in the title then.
     var reminders: [Int64] = []
@@ -869,17 +844,18 @@ struct ParsedLine {
             apply(input)
         case .recurring(let input, let rrule):
             apply(input)
-            repeats = Self.describe(rrule: rrule)
+            self.rrule = rrule
         case .finite(let inputs):
             guard let first = inputs.first else { return }
             apply(first)
-            repeats = "\(inputs.count) pages"
+            seriesDays = inputs.compactMap { $0.scheduledStart.map { String($0.prefix(10)) } }
         }
     }
 
     private mutating func apply(_ input: QuickAddInput) {
         title = input.title
         scheduledStart = input.scheduledStart
+        scheduledEnd = input.scheduledEnd
         tags = input.tags
         folderQuery = input.folderQuery
         if case .set(let value) = input.priority { priority = value }
@@ -887,16 +863,35 @@ struct ParsedLine {
         content = input.content
     }
 
+    var schedule: PageSchedule? {
+        scheduledStart.map { PageSchedule(start: $0, end: scheduledEnd) }
+    }
+
+    private var repeats: Bool { rrule != nil || !seriesDays.isEmpty }
+
+    /// What the line asked to repeat as, in words.
+    var repeatLabel: String? {
+        if let rrule { return Self.label(of: rrule) }
+        return seriesDays.isEmpty ? nil : String(localized: "\(seriesDays.count) pages")
+    }
+
+    static func label(of rrule: String) -> String? {
+        switch readRepeat(rrule: rrule) {
+        case .editable(_, let label), .fixed(let label): return WorkspaceStore.asLabel(label)
+        case .never: return nil
+        }
+    }
+
     /// `line` with its date and time taken out, for a date the controls hold instead. Nil with no
     /// date, or with a repeat or a reminder, whose words would go with it.
     func removingWhen(from line: String) -> String? {
-        guard scheduledStart != nil, repeats == nil, reminders.isEmpty else { return nil }
+        guard scheduledStart != nil, !repeats, reminders.isEmpty else { return nil }
         return QuickAddHighlight.removingWhen(from: line, title: title)
     }
 
     var hasAnything: Bool {
         scheduledStart != nil || !tags.isEmpty || folderQuery != nil || priority != nil
-            || repeats != nil || !reminders.isEmpty || content != nil
+            || repeats || !reminders.isEmpty || content != nil
     }
 
     /// What the line said that neither the colouring nor a chip below shows.
@@ -920,34 +915,6 @@ struct ParsedLine {
             return "\(minutes) min before"
         }
         return "Remind " + parts.joined(separator: ", ")
-    }
-
-    /// A rule in words. Deliberately shallow — the point is to confirm that
-    /// *something* recurring was understood, not to render RFC 5545.
-    private static func describe(rrule: String) -> String {
-        let fields = rrule.split(separator: ";").reduce(into: [String: String]()) { map, field in
-            let parts = field.split(separator: "=", maxSplits: 1)
-            if parts.count == 2 { map[String(parts[0])] = String(parts[1]) }
-        }
-        let every = fields["INTERVAL"].flatMap(Int.init).map { $0 > 1 ? "every \($0) " : "" } ?? ""
-        let unit: String
-        switch fields["FREQ"] {
-        case "DAILY": unit = "day"
-        case "WEEKLY": unit = "week"
-        case "MONTHLY": unit = "month"
-        case "YEARLY": unit = "year"
-        default: unit = "repeat"
-        }
-        var phrase = every.isEmpty ? "every \(unit)" : "\(every)\(unit)s"
-        if let days = fields["BYDAY"] {
-            phrase += " on \(days.replacingOccurrences(of: ",", with: ", "))"
-        }
-        if let count = fields["COUNT"] {
-            phrase += ", \(count) times"
-        } else if fields["UNTIL"] != nil {
-            phrase += ", until a date"
-        }
-        return phrase
     }
 }
 
@@ -977,27 +944,14 @@ private struct ExtrasRow: View {
 
     private var accessibilityDescription: String {
         var parts = ["Understood as \(parsed.title.isEmpty ? "no title" : parsed.title)"]
-        if let repeats = parsed.repeats { parts.append(repeats) }
-        if let start = parsed.scheduledStart { parts.append(friendly(start)) }
+        if let repeats = parsed.repeatLabel { parts.append(repeats) }
+        if let start = parsed.scheduledStart { parts.append(SchedulePageSheet.spoken(start)) }
         if let priority = parsed.priority { parts.append("\(name(priority)) priority") }
         parts.append(contentsOf: parsed.tags.map { "tagged \($0)" })
         if let folder = parsed.folderQuery { parts.append("in \(folder)") }
         if let reminder = parsed.reminderLabel { parts.append(reminder) }
         if parsed.content != nil { parts.append("with a note") }
         return parts.joined(separator: ", ")
-    }
-
-    private func friendly(_ iso: String) -> String {
-        guard let date = QuickAddSheet.wallClock(iso) else { return iso }
-        let calendar = Calendar.current
-        let day =
-            calendar.isDateInToday(date)
-            ? String(localized: "Today")
-            : calendar.isDateInTomorrow(date)
-                ? String(localized: "Tomorrow")
-                : date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
-        guard iso.contains("T") else { return day }
-        return "\(day), \(ClockTime.string(date))"
     }
 
     private func name(_ priority: Priority) -> String {

@@ -18,6 +18,8 @@ struct SchedulePageSheet: View {
         case page(PageFacts)
         /// Select mode's pages: one day for all of them, each keeping its own time.
         case pages([PageSummary])
+        /// A page not stored yet, whose new schedule is handed back as the sheet closes.
+        case unsaved(PageSchedule?, onChange: (PageSchedule?) -> Void)
     }
 
     let target: Target
@@ -44,6 +46,12 @@ struct SchedulePageSheet: View {
         target = .pages(pages)
         self.onDone = onDone
         _start = State(initialValue: DayLabel.today())
+    }
+
+    init(unsaved schedule: PageSchedule?, onChange: @escaping (PageSchedule?) -> Void) {
+        target = .unsaved(schedule, onChange: onChange)
+        _start = State(initialValue: schedule?.start)
+        _end = State(initialValue: schedule?.end)
     }
 
     private var isBatch: Bool {
@@ -253,7 +261,7 @@ struct SchedulePageSheet: View {
     /// is saved as the sheet disappears instead, since a repeating page's move asks This Date or
     /// All Dates from the root, which can't present while this sheet is still up.
     private func saveAndClose() {
-        if case .page = target {
+        if !isBatch {
             dismiss()
             return
         }
@@ -265,8 +273,11 @@ struct SchedulePageSheet: View {
     }
 
     private var hasChanged: Bool {
-        guard case .page(let page) = target else { return false }
-        return start != page.scheduledStart || end != page.scheduledEnd
+        switch target {
+        case .page(let page): return start != page.scheduledStart || end != page.scheduledEnd
+        case .unsaved(let schedule, _): return start != schedule?.start || end != schedule?.end
+        case .pages: return false
+        }
     }
 
     private func save(start: String?, end: String?) async {
@@ -279,6 +290,8 @@ struct SchedulePageSheet: View {
             } else if page.scheduledStart != nil {
                 await store.clearDate(page)
             }
+        case .unsaved(_, let onChange):
+            onChange(start.map { PageSchedule(start: $0, end: end) })
         }
         onDone()
     }

@@ -67,8 +67,8 @@ final class CalendarTests: PikosUITestCase {
             forDuration: 1.0, thenDragTo: press.withOffset(CGVector(dx: 0, dy: grid.frame.height * 0.3)),
             withVelocity: .slow, thenHoldForDuration: 0.3)
 
-        let when = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'When:' AND label CONTAINS '–'")).firstMatch
-        XCTAssertTrue(when.exists(within: 5), "quick add opens on the drawn start and end")
+        let time = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Time:' AND label CONTAINS '–'")).firstMatch
+        XCTAssertTrue(time.exists(within: 5), "quick add opens on the drawn start and end")
     }
 
     // qa: IOS-55

@@ -228,7 +228,7 @@ final class Route {
         if let start = parsed.scheduledStart, let rest = parsed.removingWhen(from: words) {
             quickAddPrefill = rest
             if start.contains("T") {
-                quickAddPrefillDate = QuickAddSheet.wallClock(start)
+                quickAddPrefillDate = StorageTimestamp.wallClock(start)
             } else {
                 quickAddContext = QuickAddContext(day: start)
             }

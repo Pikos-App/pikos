@@ -6,10 +6,21 @@ import SwiftUI
 ///
 /// Tap an hour to put the page there, hold the page to carry it, or hold empty grid and draw out a
 /// length. The typed line takes what a finger can't land on, like 9:05, and is how VoiceOver sets
-/// a time. Like the When sheet, nothing asks to be confirmed: what is shown saves as the drawer
-/// closes, and a repeating page is asked This Date or All Dates then.
+/// a time. Like the When sheet, nothing asks to be confirmed: what is shown is handed back as the
+/// drawer closes, and a stored page that repeats is asked This Date or All Dates then.
 struct PageTimeSheet: View {
-    let page: PageFacts
+    /// The page as its block is drawn. One still being written in Quick Add has no id.
+    struct Subject {
+        let id: String?
+        let title: String
+        let folderId: String?
+        let isDone: Bool
+        let isRecurring: Bool
+    }
+
+    let page: Subject
+    let opened: PageSchedule
+    let onChange: (PageSchedule) -> Void
 
     @Environment(WorkspaceStore.self) private var store
     @Environment(SettingsStore.self) private var settings
@@ -23,18 +34,13 @@ struct PageTimeSheet: View {
     @State private var typed = ""
     @State private var isUnderstood = false
     /// Nil once a touch has set the time, which typing must not then undo.
-    @State private var beforeTyping: Schedule?
+    @State private var beforeTyping: PageSchedule?
     @State private var hold: Hold?
-
-    private struct Schedule {
-        let start: String
-        let end: String?
-    }
 
     /// What a held finger is doing, and the schedule to put back if the hold is cancelled.
     private struct Hold {
         let carriesPage: Bool
-        let before: Schedule
+        let before: PageSchedule
     }
 
     /// A block on this day, the page's own among them.
@@ -55,16 +61,27 @@ struct PageTimeSheet: View {
     private static let emptyDayOpeningHour = 8
     private static let ownBlock = "page"
 
-    init(page: PageFacts) {
+    init(page: Subject, schedule: PageSchedule, onChange: @escaping (PageSchedule) -> Void) {
         self.page = page
-        _start = State(initialValue: page.scheduledStart ?? DayLabel.today())
-        _end = State(initialValue: page.scheduledEnd)
+        self.opened = schedule
+        self.onChange = onChange
+        _start = State(initialValue: schedule.start)
+        _end = State(initialValue: schedule.end)
     }
 
-    private var day: String { String(start.prefix(10)) }
+    init(page: PageFacts, onChange: @escaping (PageSchedule) -> Void) {
+        self.init(
+            page: Subject(
+                id: page.id, title: page.title, folderId: page.folderId, isDone: page.isDone,
+                isRecurring: page.isRecurring),
+            schedule: PageSchedule(start: page.scheduledStart ?? DayLabel.today(), end: page.scheduledEnd),
+            onChange: onChange)
+    }
+
+    private var schedule: PageSchedule { PageSchedule(start: start, end: end) }
+    private var day: String { schedule.day }
     private var isTimed: Bool { !CalendarGeometry.isAllDay(start) }
     private var startMinute: Int? { CalendarGeometry.minutesIntoDay(start) }
-    private var hasChanged: Bool { start != page.scheduledStart || end != page.scheduledEnd }
     private var metrics: CalendarGeometry.Metrics {
         CalendarGeometry.Metrics(hourHeight: settings.calendarDensity.hourHeight)
     }
@@ -95,13 +112,8 @@ struct PageTimeSheet: View {
             entries = await store.calendarRange(from: day, to: day)
         }
         .onDisappear {
-            guard hasChanged else { return }
-
-            let chosen = (start: start, end: end)
-            Task {
-                await store.move(
-                    page, to: chosen.start, end: chosen.end, saying: SchedulePageSheet.spoken(chosen.start))
-            }
+            let hasChanged = schedule != opened
+            if hasChanged { onChange(schedule) }
         }
         .sensoryFeedback(.selection, trigger: start) { _, _ in hold != nil }
         .sensoryFeedback(.selection, trigger: end) { _, _ in hold != nil }
@@ -149,7 +161,7 @@ struct PageTimeSheet: View {
     /// Each keystroke is read against the schedule from before the typing, so half-typed text leaves
     /// nothing behind.
     private func readTyped(_ text: String, after previous: String) {
-        if previous.isEmpty { beforeTyping = Schedule(start: start, end: end) }
+        if previous.isEmpty { beforeTyping = schedule }
         guard let before = beforeTyping else {
             isUnderstood = false
             return
@@ -387,10 +399,10 @@ struct PageTimeSheet: View {
 
     private func place(at minute: Int) {
         stopTyping()
-        setPlaced(at: minute, from: Schedule(start: start, end: end))
+        setPlaced(at: minute, from: schedule)
     }
 
-    private func setPlaced(at minute: Int, from before: Schedule) {
+    private func setPlaced(at minute: Int, from before: PageSchedule) {
         let placed = TimeOfDayEdit.placed(at: minute, start: before.start, end: before.end)
         start = placed.start
         end = placed.end
@@ -405,7 +417,7 @@ struct PageTimeSheet: View {
     private func follow(from: CGPoint, to now: CGPoint, ownFrame: CGRect?) {
         let hold =
             hold
-            ?? Hold(carriesPage: ownFrame?.contains(from) ?? false, before: Schedule(start: start, end: end))
+            ?? Hold(carriesPage: ownFrame?.contains(from) ?? false, before: schedule)
         self.hold = hold
         stopTyping()
 
@@ -416,7 +428,7 @@ struct PageTimeSheet: View {
         }
     }
 
-    private func carry(_ before: Schedule, by distance: CGFloat) {
+    private func carry(_ before: PageSchedule, by distance: CGFloat) {
         guard let held = CalendarGeometry.minutesIntoDay(before.start) else { return }
 
         let minute = TimeOfDayEdit.carried(from: held, by: distance, hourHeight: metrics.hourHeight)
@@ -424,7 +436,7 @@ struct PageTimeSheet: View {
     }
 
     /// Let go inside the quarter hour that was pressed, a hold is a tap and the page keeps its length.
-    private func draw(_ before: Schedule, from: CGPoint, to now: CGPoint) {
+    private func draw(_ before: PageSchedule, from: CGPoint, to now: CGPoint) {
         let pressed = CalendarGeometry.slotMinute(atY: from.y, metrics: metrics, slotMinutes: 15)
         let drawn = CalendarGeometry.stretched(from: pressed, toY: now.y, metrics: metrics)
         let isPlainPress = drawn.start == pressed && drawn.end == pressed + 15
