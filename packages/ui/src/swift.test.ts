@@ -67,7 +67,7 @@ describe("asset catalog colours", () => {
 describe("editor stylesheet block", () => {
   it("declares both schemes and renders alpha tokens as rgba", () => {
     const css = renderEditorCssBlock();
-    expect(css).toContain("  --pikos-bg: #161613;");
+    expect(css).toContain("  --pikos-fg: #f0efed;");
     expect(css).toContain("  --pikos-accent: #117a60;");
     expect(css).toContain("  --pikos-selection: rgba(45, 212, 168, 0.12);");
   });

@@ -161,6 +161,9 @@ final class QuickAddTests: PikosUITestCase {
         subtitle.tap()
         subtitle.typeText("For the weekend")
         tapIntoBody()
+        XCTAssertFalse(
+            app.webViews.firstMatch.staticTexts["Start writing"].exists,
+            "VoiceOver doesn't read the empty body's placeholder as its text")
         app.typeText("Pack the charger")
         app.buttons["Add"].firstMatch.tap()
 

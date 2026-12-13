@@ -216,9 +216,9 @@ export const EDITOR_CSS_END = "/* GENERATED: end colors */";
 
 const EDITOR_VARIABLES = [
   ["--pikos-accent", "text-action"],
-  ["--pikos-bg", "surface-primary"],
   ["--pikos-fg", "text-primary"],
   ["--pikos-muted", "text-tertiary"],
+  ["--pikos-placeholder", "text-disabled"],
   ["--pikos-rule", "border-secondary"],
   ["--pikos-inset", "surface-inset"],
   ["--pikos-check", "border-primary"],
@@ -241,7 +241,7 @@ export function renderEditorCssBlock(): string {
     "}",
   ];
   // The page draws before the host sends its scheme, so it follows the system's until then;
-  // a fixed light background flashes white in dark mode.
+  // fixed light colours would draw dark text on a dark screen.
   const followingSystem = [
     "@media (prefers-color-scheme: dark) {",
     ...block(':root:not([data-scheme="light"])', "dark").map((line) => `  ${line}`),

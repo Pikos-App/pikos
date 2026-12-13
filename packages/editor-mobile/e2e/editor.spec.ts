@@ -36,8 +36,57 @@ test.describe("startup in dark mode", () => {
   test.use({ colorScheme: "dark" });
 
   test("draws dark before the host sends its theme", async ({ page }) => {
-    const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(background).toBe("rgb(22, 22, 19)");
+    const text = await page.evaluate(() => getComputedStyle(document.body).color);
+    expect(text).toBe("rgb(240, 239, 237)");
+  });
+
+  test("paints no background, so the screen behind it shows", async ({ page }) => {
+    const backgrounds = await page.evaluate(() =>
+      [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor)
+    );
+    expect(backgrounds).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"]);
+  });
+});
+
+test.describe("an empty page", () => {
+  const EMPTY_PAGE = JSON.stringify({ content: [{ type: "paragraph" }], type: "doc" });
+
+  const placeholder = (page: Page) =>
+    page.locator(".ProseMirror").evaluate((el) => getComputedStyle(el, "::before").content);
+
+  test("says Start writing until the first character, and again once cleared", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: EMPTY_PAGE, pageId: "p1" });
+    expect(await placeholder(page)).toContain("Start writing");
+
+    await page.locator(".ProseMirror").click();
+    await page.keyboard.type("P");
+    expect(await placeholder(page)).toBe("none");
+
+    await page.keyboard.press("Backspace");
+    expect(await placeholder(page)).toContain("Start writing");
+  });
+
+  test("keeps the placeholder out of what a screen reader reads as content", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: EMPTY_PAGE, pageId: "p1" });
+
+    expect(await placeholder(page)).toBe('"Start writing" / ""');
+    await expect(page.locator(".ProseMirror")).toHaveAttribute("aria-placeholder", "Start writing");
+  });
+
+  test("shows no placeholder before the page has loaded", async ({ page }) => {
+    expect(await placeholder(page)).toBe("none");
+  });
+
+  test("shows no placeholder on a page that can't be written", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: EMPTY_PAGE, pageId: "p1" });
+    await sendToEditor(page, "setEditable", { editable: false });
+    expect(await placeholder(page)).toBe("none");
+  });
+
+  test("shows no placeholder once the first line is a list", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: EMPTY_PAGE, pageId: "p1" });
+    await sendToEditor(page, "toggleBlock", { headingLevel: 0, nodeType: "bulletList" });
+    await expect(page.locator(".ProseMirror")).not.toHaveAttribute("aria-placeholder");
   });
 });
 

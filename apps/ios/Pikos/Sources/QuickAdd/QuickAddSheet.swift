@@ -290,7 +290,6 @@ struct QuickAddSheet: View {
             onLinkTapped: { url in Task { @MainActor in openURL(url) } },
             onImageRequested: { Task { @MainActor in isPickingPhoto = true } }
         )
-        .padding(.horizontal, 4)
     }
 
     /// The formatting bar while the body has the keyboard, as on an open page; the chips otherwise.

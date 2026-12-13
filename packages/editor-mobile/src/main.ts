@@ -6,7 +6,7 @@
 
 import { extractText, withLinkScheme } from "@pikos/core";
 import { createDocumentExtensions, createPikosImageNode } from "@pikos/editor-schema";
-import { createDocument, Editor } from "@tiptap/core";
+import { createDocument, Editor, type EditorOptions } from "@tiptap/core";
 
 import { resolveAssetUrl } from "./assetUrl";
 import { debounce, hasHost, send } from "./bridge";
@@ -30,6 +30,9 @@ let applyingHostDocument = false;
 let changesSent = 0;
 
 const inputTimings = createInputTimings();
+
+/** Shown by the stylesheet, from the attribute. The Mac's goes on to name "/", which a phone lacks. */
+const PLACEHOLDER = "Start writing";
 
 interface Mounted {
   editor: Editor;
@@ -61,6 +64,7 @@ function mount(): Mounted {
   element.addEventListener("beforeinput", () => inputTimings.start());
 
   const editor = new Editor({
+    editorProps: { attributes: placeholderAttributes },
     element,
     extensions: [
       ...createDocumentExtensions({
@@ -106,6 +110,18 @@ function mount(): Mounted {
 
   return { editor, flushChange: sendDocChanged.flush, hasUnsentChange: sendDocChanged.isPending };
 }
+
+const placeholderAttributes: NonNullable<EditorOptions["editorProps"]["attributes"]> = ({
+  doc,
+}) => {
+  const isPageLoaded = currentPageId !== null;
+  const isBlank =
+    doc.childCount === 1 &&
+    doc.firstChild?.type.name === "paragraph" &&
+    doc.firstChild.childCount === 0;
+
+  return isPageLoaded && isBlank ? { "aria-placeholder": PLACEHOLDER } : {};
+};
 
 function reportSelection(editor: Editor): void {
   const { $from, empty } = editor.state.selection;
