@@ -1165,8 +1165,31 @@ export class MockStorageAdapter implements StorageAdapter {
     const locked = this.lockedMirrorError(pageId);
     if (locked) return Promise.reject(locked);
     this.rules.delete(id);
-    if (pageId != null) this.setRecurringFlag(pageId, false);
+    if (pageId != null) {
+      this.setRecurringFlag(pageId, false);
+      this.carryHeadOntoOneOffs(pageId);
+      this._refreshDenorm(pageId);
+    }
     return Promise.resolve();
+  }
+
+  /** As `delete_recurrence_rule_impl` (schedules.rs): a page with a schedule of its own keeps the
+   *  date its repeat had reached, and one without loses its date with the rule. */
+  private carryHeadOntoOneOffs(pageId: string): void {
+    const head = this.pages.get(pageId);
+    if (!head?.scheduledStart) return;
+
+    for (const schedule of this.schedules.values()) {
+      const isOneOff = schedule.pageId === pageId && !schedule.ruleId;
+      if (!isOneOff) continue;
+
+      const { scheduledEnd: _replaced, ...kept } = schedule;
+      this.schedules.set(schedule.id, {
+        ...kept,
+        scheduledStart: head.scheduledStart,
+        ...(head.scheduledEnd && { scheduledEnd: head.scheduledEnd }),
+      });
+    }
   }
 
   /** Mirrors the Rust `is_recurring` projection, stored as a flag here rather than derived per read. */
