@@ -472,10 +472,7 @@ enum PagePriority: Int64, CaseIterable, Identifiable {
         }
     }
 
-    /// For the level read as words: High's bright amber is a mark's colour, not a label's.
-    var textColor: Color {
-        self == .high ? .textDueSoon : color
-    }
+    var textColor: Color { Color(PikosToken.priorityText(value)) }
 
     /// The priority a stored number names, or nil for none and anything out of range, which is
     /// shown as nothing rather than as the nearest colour.

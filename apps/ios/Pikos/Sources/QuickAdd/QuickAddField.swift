@@ -165,11 +165,7 @@ struct QuickAddField: UIViewRepresentable {
             switch kind {
             case .when: return .textAction
             case .priority:
-                switch parent.priority {
-                case .urgent: return .priorityUrgent
-                case .high: return .textDueSoon
-                default: return .textSecondary
-                }
+                return parent.priority.map { Color(PikosToken.priorityText($0)) } ?? .textSecondary
             case .tag, .folder, .note: return .textTertiary
             }
         }
