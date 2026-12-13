@@ -20,6 +20,7 @@ afterEach(() => {
   cleanup();
   exportWorkspace.mockClear();
   setPlatform(null);
+  vi.unstubAllGlobals();
 });
 
 function renderDataSettings(withSyncPanel = false) {
@@ -53,6 +54,18 @@ async function connectAndEnableCalendar() {
   fireEvent.click(screen.getByRole("button", { name: "Connect" }));
   fireEvent.click(await screen.findByRole("switch", { name: "Sync Personal" }));
 }
+
+describe("DataSettings workspace", () => {
+  it.each([
+    [true, "Your pages stay on this device unless you turn on iCloud sync."],
+    [false, "Your pages stay on this device."],
+  ])("says where pages are kept when the build's iCloud sync is %s", async (hasSync, line) => {
+    vi.stubGlobal("__PIKOS_ICLOUD_SYNC__", hasSync);
+    renderDataSettings();
+
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
+});
 
 describe("DataSettings export", () => {
   // qa: EXP-08:5

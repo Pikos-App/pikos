@@ -174,7 +174,11 @@ export function DataSettings({
   return (
     <div className="max-w-settings">
       <SettingsSection
-        description="Your data is stored locally and never leaves your device."
+        description={
+          __PIKOS_ICLOUD_SYNC__
+            ? "Your pages stay on this device unless you turn on iCloud sync."
+            : "Your pages stay on this device."
+        }
         title="Your workspace"
       >
         <UsageStats notificationsEnabled={notificationsEnabled} stats={usageStats} />
