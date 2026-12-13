@@ -861,6 +861,74 @@ async fn delete_recurrence_rule_cascades_to_generated_schedules() {
 }
 
 #[tokio::test]
+async fn delete_recurrence_rule_keeps_the_date_of_a_page_created_repeating() {
+    let pool = test_pool().await;
+    insert_test_page(&pool, TestPage::new("p1", "Yoga"))
+        .await
+        .unwrap();
+    let rule = create_recurrence_rule_impl(
+        &pool,
+        NewRecurrenceRule {
+            scheduled_end: Some("2099-03-16T08:00:00".into()),
+            ..new_rule("p1", "2099-03-16T07:00:00")
+        },
+    )
+    .await
+    .unwrap();
+
+    delete_recurrence_rule_impl(&pool, &rule.id).await.unwrap();
+
+    assert_eq!(
+        page_denorm(&pool, "p1").await,
+        (
+            Some("2099-03-16T07:00:00".into()),
+            Some("2099-03-16T08:00:00".into())
+        )
+    );
+    let schedules = list_page_schedules_impl(&pool, "p1").await.unwrap();
+    assert_eq!(schedules.len(), 1);
+    assert_eq!(schedules[0].scheduled_start, "2099-03-16T07:00:00");
+    assert_eq!(schedules[0].rule_id, None);
+}
+
+#[tokio::test]
+async fn stopping_a_repeat_again_re_arms_a_reminder_fired_for_the_date_it_left_before() {
+    let pool = test_pool().await;
+    insert_test_page(&pool, TestPage::new("p1", "Yoga"))
+        .await
+        .unwrap();
+    let first = create_recurrence_rule_impl(&pool, new_rule("p1", "2099-03-16T07:00:00"))
+        .await
+        .unwrap();
+    delete_recurrence_rule_impl(&pool, &first.id).await.unwrap();
+    let left = list_page_schedules_impl(&pool, "p1").await.unwrap();
+    sqlx::query(
+        "INSERT INTO notification_log (id, page_id, schedule_id, type, fired_at)
+         VALUES ('n1', 'p1', ?, 'reminder', '2099-03-16T06:45:00Z')",
+    )
+    .bind(&left[0].id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    delete_page_schedule_impl(&pool, left[0].id.clone())
+        .await
+        .unwrap();
+
+    let second = create_recurrence_rule_impl(&pool, new_rule("p1", "2099-03-23T07:00:00"))
+        .await
+        .unwrap();
+    delete_recurrence_rule_impl(&pool, &second.id)
+        .await
+        .unwrap();
+
+    let fired: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notification_log")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(fired, 0);
+}
+
+#[tokio::test]
 async fn list_recurrence_rules_skips_soft_deleted_pages() {
     let pool = test_pool().await;
     insert_test_page(&pool, TestPage::new("alive", "Alive"))

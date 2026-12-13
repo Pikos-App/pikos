@@ -1161,33 +1161,42 @@ export class MockStorageAdapter implements StorageAdapter {
   }
 
   deleteRecurrenceRule(id: string): Promise<void> {
-    const pageId = this.rules.get(id)?.pageId;
-    const locked = this.lockedMirrorError(pageId);
+    const rule = this.rules.get(id);
+    const locked = this.lockedMirrorError(rule?.pageId);
     if (locked) return Promise.reject(locked);
     this.rules.delete(id);
-    if (pageId != null) {
-      this.setRecurringFlag(pageId, false);
-      this.carryHeadOntoOneOffs(pageId);
-      this._refreshDenorm(pageId);
+    if (rule) {
+      this.setRecurringFlag(rule.pageId, false);
+      this.carryHeadOntoOneOffs(rule);
+      this._refreshDenorm(rule.pageId);
     }
     return Promise.resolve();
   }
 
-  /** As `delete_recurrence_rule_impl` (schedules.rs): a page with a schedule of its own keeps the
-   *  date its repeat had reached, and one without loses its date with the rule. */
-  private carryHeadOntoOneOffs(pageId: string): void {
-    const head = this.pages.get(pageId);
+  /** As `delete_recurrence_rule_impl` (schedules.rs). */
+  private carryHeadOntoOneOffs(rule: PageRecurrenceRule): void {
+    const head = this.pages.get(rule.pageId);
     if (!head?.scheduledStart) return;
 
-    for (const schedule of this.schedules.values()) {
-      const isOneOff = schedule.pageId === pageId && !schedule.ruleId;
-      if (!isOneOff) continue;
+    const reached = {
+      scheduledStart: head.scheduledStart,
+      ...(head.scheduledEnd && { scheduledEnd: head.scheduledEnd }),
+    };
+    const oneOffs = [...this.schedules.values()].filter(
+      (s) => s.pageId === rule.pageId && !s.ruleId
+    );
+    for (const { scheduledEnd: _replaced, ...kept } of oneOffs) {
+      this.schedules.set(kept.id, { ...kept, ...reached });
+    }
 
-      const { scheduledEnd: _replaced, ...kept } = schedule;
-      this.schedules.set(schedule.id, {
-        ...kept,
-        scheduledStart: head.scheduledStart,
-        ...(head.scheduledEnd && { scheduledEnd: head.scheduledEnd }),
+    if (oneOffs.length === 0) {
+      this.schedules.set(rule.pageId, {
+        createdAt: now(),
+        id: rule.pageId,
+        pageId: rule.pageId,
+        status: "not_started",
+        timezone: rule.timezone,
+        ...reached,
       });
     }
   }

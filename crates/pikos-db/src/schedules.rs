@@ -676,26 +676,33 @@ pub async fn remove_rule_exdate_impl(
     fetch_rule(pool, &id).await
 }
 
-/// Deletes a recurrence rule and hands `pages.scheduled_start` back to the one-off denorm in
-/// one transaction. Split in two, a concurrent denorm refresh could read the lingering rule
-/// row (`has_rule` still true) and skip, leaving the head pinned at the orphaned rule anchor.
+/// Deletes a recurrence rule, leaving the page scheduled once on the date its repeat had reached,
+/// and hands `pages.scheduled_start` back to the one-off denorm in one transaction. A page created
+/// already repeating has no schedule of its own, so one is made here. Split in two, a concurrent
+/// denorm refresh could read the lingering rule row (`has_rule` still true) and skip, leaving the
+/// head pinned at the orphaned rule anchor.
 pub async fn delete_recurrence_rule_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResult<()> {
     ensure_rule_row_unlocked(pool, id).await?;
     let page_id = rule_page_id(pool, id).await?;
     crate::tx::retry_on_busy(|| async {
         let mut tx = pool.begin().await?;
-        // The head is snapshotted before the rule goes, to carry onto the surviving anchor.
-        let head: Option<(Option<String>, Option<String>)> =
-            sqlx::query_as("SELECT scheduled_start, scheduled_end FROM pages WHERE id = ?")
-                .bind(&page_id)
-                .fetch_optional(&mut *tx)
-                .await?;
+        // The head is snapshotted before the rule goes, to carry onto the page's own schedule.
+        let head: Option<(Option<String>, Option<String>, String)> = sqlx::query_as(
+            "SELECT p.scheduled_start, p.scheduled_end, r.timezone
+             FROM page_recurrence_rules r JOIN pages p ON p.id = r.page_id
+             WHERE r.id = ?",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+
         sqlx::query("DELETE FROM page_recurrence_rules WHERE id = ?")
             .bind(id)
             .execute(&mut *tx)
             .await?;
-        if let Some((Some(start), end)) = head {
-            sqlx::query(
+
+        if let Some((Some(start), end, timezone)) = head {
+            let carried = sqlx::query(
                 "UPDATE page_schedules SET scheduled_start = ?, scheduled_end = ?
                  WHERE page_id = ? AND rule_id IS NULL",
             )
@@ -704,7 +711,29 @@ pub async fn delete_recurrence_rule_impl(pool: &sqlx::SqlitePool, id: &str) -> A
             .bind(&page_id)
             .execute(&mut *tx)
             .await?;
+
+            let has_own_schedule = carried.rows_affected() > 0;
+            if !has_own_schedule {
+                // Takes the page's id, so two devices that each stop the repeat make one row, not
+                // two. The rule's id differs between devices.
+                sqlx::query(
+                    "INSERT INTO page_schedules
+                     (id, page_id, scheduled_start, scheduled_end, timezone, status, created_at)
+                     VALUES (?, ?, ?, ?, ?, 'not_started', ?)",
+                )
+                .bind(&page_id)
+                .bind(&page_id)
+                .bind(&start)
+                .bind(&end)
+                .bind(&timezone)
+                .bind(now_iso())
+                .execute(&mut *tx)
+                .await?;
+                // The same id may have fired before, on a date since cleared.
+                crate::notification_log::clear_reminder_log_tx(&mut tx, &page_id).await?;
+            }
         }
+
         refresh_schedule_denorm_conn(&mut tx, &page_id).await?;
         tx.commit().await?;
         Ok(())
