@@ -306,6 +306,17 @@ class PikosUITestCase: XCTestCase {
         return true
     }
 
+    /// The calendar's menu hangs from a bar near the top, so its last items start out of sight.
+    func scrollTheMenuToItsEnd() {
+        let tags = app.buttons["Tags…"].firstMatch
+        XCTAssertTrue(tags.exists(within: 5))
+        let from = tags.settledFrame()
+        TouchPath(stops: [
+            .init(point: CGPoint(x: from.midX, y: from.midY), hold: 0),
+            .init(point: CGPoint(x: from.midX, y: from.midY - 250), hold: 0.1),
+        ]).perform()
+    }
+
     /// Tap into the page's body to write there. The web view is on screen before its document has
     /// loaded, and a tap that lands before then starts no editing.
     func tapIntoBody(file: StaticString = #filePath, line: UInt = #line) {

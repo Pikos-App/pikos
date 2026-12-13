@@ -7,7 +7,7 @@
 # screenshots out with scripts/screen-tour-pdf.py. Output defaults to build/ios-screen-tour.
 #
 # PIKOS_TOUR_APPEARANCE is light or dark. PIKOS_TOUR_TEXT_SIZE takes a simctl content size, such as
-# accessibility-extra-large, and PIKOS_TOUR_CONTRAST=enabled turns on Increase Contrast; both are put
+# accessibility-extra-large, and PIKOS_TOUR_CONTRAST=enabled turns on Increase Contrast; all three are put
 # back when the run ends. Reduce Transparency has no simctl switch, so it is not covered.
 set -euo pipefail
 
@@ -32,6 +32,7 @@ xcrun simctl status_bar "$DEVICE" override --time 9:41 --dataNetwork wifi --wifi
   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 restore() {
   xcrun simctl status_bar "$DEVICE" clear || true
+  xcrun simctl ui "$DEVICE" appearance light || true
   xcrun simctl ui "$DEVICE" content_size large || true
   xcrun simctl ui "$DEVICE" increase_contrast disabled || true
 }

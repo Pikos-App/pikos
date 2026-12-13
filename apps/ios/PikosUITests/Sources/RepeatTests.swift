@@ -410,17 +410,6 @@ final class RepeatTests: PikosUITestCase {
         holdForMenu(bar)
     }
 
-    /// The calendar's menu hangs from a bar near the top, so its last items start out of sight.
-    private func scrollTheMenuToItsEnd() {
-        let tags = app.buttons["Tags…"].firstMatch
-        XCTAssertTrue(tags.exists(within: 5))
-        let from = tags.settledFrame()
-        TouchPath(stops: [
-            .init(point: CGPoint(x: from.midX, y: from.midY), hold: 0),
-            .init(point: CGPoint(x: from.midX, y: from.midY - 250), hold: 0.1),
-        ]).perform()
-    }
-
     /// XCTest also finds the checkboxes of the screens behind this one.
     private func tapTheCheckboxOnScreen() {
         let checkboxes = app.buttons.matching(identifier: "Mark as done").allElementsBoundByIndex
