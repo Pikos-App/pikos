@@ -586,6 +586,7 @@ appTest("Does not repeat removes the recurrence rule", { tag: ["@RECUR-11"] }, a
   await app.getByRole("button", { name: "Does not repeat" }).click();
 
   await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
+  await expect(app.getByRole("button", { name: /^Scheduled: / })).toBeVisible();
 });
 
 appTest(

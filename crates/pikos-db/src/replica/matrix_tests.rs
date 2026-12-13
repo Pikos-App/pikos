@@ -751,6 +751,37 @@ async fn a_page_that_stops_repeating_is_a_one_off_on_the_other_device() {
     assert_converged(&mac, &phone).await;
 }
 
+#[tokio::test]
+async fn a_repeat_stopped_on_both_devices_leaves_one_date() {
+    let (mac, phone) = (device().await, device().await);
+    let (id, rule) = repeating(&mac, "Water plants", "2030-01-07", "FREQ=DAILY").await;
+    converge(&mac, &phone).await;
+
+    delete_recurrence_rule_impl(&mac, &rule).await.unwrap();
+    let phones_rule = text(
+        &phone,
+        &format!("SELECT id FROM page_recurrence_rules WHERE page_id = '{id}'"),
+    )
+    .await
+    .unwrap();
+    delete_recurrence_rule_impl(&phone, &phones_rule)
+        .await
+        .unwrap();
+    converge(&mac, &phone).await;
+
+    assert_converged(&mac, &phone).await;
+    let dates = count(
+        &phone,
+        &format!("SELECT COUNT(*) FROM page_schedules WHERE page_id = '{id}'"),
+    )
+    .await;
+    assert_eq!(dates, 1);
+    assert_eq!(
+        page(&phone, &id).await.scheduled_start.as_deref(),
+        Some("2030-01-07T09:00:00")
+    );
+}
+
 // qa: CLOUD-41, CLOUD-44
 #[tokio::test]
 async fn completing_an_overdue_head_moves_it_to_the_same_occurrence_on_both() {
