@@ -17,6 +17,7 @@ import { useStillGoing } from "@/shared/hooks/useStillGoing";
 import { createLogger } from "@/shared/logger";
 import { getPlatform } from "@/shared/platform";
 
+import { useICloudSync } from "../hooks/useICloudSync";
 import { RestoreSection } from "./RestoreSection";
 import { SettingsSection } from "./SettingsSection";
 import { UsageStats } from "./UsageStats";
@@ -27,6 +28,14 @@ const log = createLogger("DataSettings");
 /** Worded as the phone's, so the two apps warn the same way. */
 const DELETE_ALL_WARNING =
   "Deletes every page, folder, tag, setting and calendar connection on this device for good, so back up first if you want a copy.";
+
+/** Mounted only in a build with iCloud sync, since reading the state fails in one without it. */
+function ICloudCopyStays() {
+  const { state } = useICloudSync();
+  if (!state?.on) return null;
+
+  return " The copy in iCloud stays, and iCloud sync turns off on this device until you turn it on again.";
+}
 
 type ExportState =
   | { status: "idle" }
@@ -289,7 +298,12 @@ export function DataSettings({
         cancelLabel="Cancel"
         confirmLabel="Delete all data"
         confirmPhrase="delete"
-        description={DELETE_ALL_WARNING}
+        description={
+          <>
+            {DELETE_ALL_WARNING}
+            {__PIKOS_ICLOUD_SYNC__ && <ICloudCopyStays />}
+          </>
+        }
         onConfirm={() => void handleDeleteAll()}
         onOpenChange={setDeleteOpen}
         open={deleteOpen}

@@ -14,11 +14,16 @@ import { renderWithProviders } from "@/test/renderWithProviders";
 import { CalendarSyncSettings } from "./CalendarSyncSettings";
 import { DataSettings } from "./DataSettings";
 
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}) }));
+
 const exportWorkspace = vi.spyOn(MockStorageAdapter.prototype, "exportWorkspace");
 
 afterEach(() => {
   cleanup();
   exportWorkspace.mockClear();
+  invoke.mockReset();
   setPlatform(null);
   vi.unstubAllGlobals();
 });
@@ -64,6 +69,48 @@ describe("DataSettings workspace", () => {
     renderDataSettings();
 
     expect(await screen.findByText(line)).toBeInTheDocument();
+  });
+});
+
+describe("DataSettings delete all data", () => {
+  async function askToDelete() {
+    renderDataSettings();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+
+    return screen.findByRole("alertdialog", { name: "Delete everything on this device?" });
+  }
+
+  // qa: TRASH-08:4
+  it("says the iCloud copy stays and sync turns off while sync is on", async () => {
+    vi.stubGlobal("__PIKOS_ICLOUD_SYNC__", true);
+    invoke.mockResolvedValue({ action: "none", on: true, text: "Up to date" });
+
+    const dialog = await askToDelete();
+
+    await waitFor(() =>
+      expect(dialog).toHaveTextContent(
+        "if you want a copy. The copy in iCloud stays, and iCloud sync turns off on this device until you turn it on again."
+      )
+    );
+  });
+
+  it("leaves iCloud out while sync is off", async () => {
+    vi.stubGlobal("__PIKOS_ICLOUD_SYNC__", true);
+    invoke.mockResolvedValue({ action: "none", on: false, text: "Off" });
+
+    const dialog = await askToDelete();
+
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("icloud_sync_state", undefined));
+    expect(dialog).not.toHaveTextContent("iCloud");
+  });
+
+  it("never asks about sync in a build without it", async () => {
+    vi.stubGlobal("__PIKOS_ICLOUD_SYNC__", false);
+
+    const dialog = await askToDelete();
+
+    expect(dialog).not.toHaveTextContent("iCloud");
+    expect(invoke).not.toHaveBeenCalled();
   });
 });
 
