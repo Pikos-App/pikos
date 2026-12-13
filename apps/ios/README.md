@@ -71,7 +71,8 @@ Three layers, and the cheapest carries the most:
 swift test --package-path apps/ios/PikosCore
 swift test --package-path apps/ios/PikosEditorBridge
 pnpm --filter @pikos/editor-mobile test:e2e   # the editor, in a real browser
-scripts/ios-ui-test.sh SettingsTests SpokenRowTests/testX   # UI tests, any mix of classes and tests
+scripts/ios-ui-test.sh SettingsTests SpokenRowTests/testX   # UI tests: one class, and single tests from others
+scripts/ios-ui-test.sh --failed   # only what failed or never ran last time
 ```
 
 `scripts/ios-ui-test.sh` is the way to run UI tests. It rebuilds only what changed, the framework

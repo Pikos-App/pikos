@@ -6,16 +6,23 @@ set -euo pipefail
 # and how long it took.
 #
 #   scripts/ios-ui-test.sh SettingsTests                       one class
-#   scripts/ios-ui-test.sh SettingsTests SpokenRowTests/testX  any mix of classes and tests
+#   scripts/ios-ui-test.sh SettingsTests SpokenRowTests/testX  a class, and single tests from others
+#   scripts/ios-ui-test.sh --failed                            what failed or never ran in the last run
 #   scripts/ios-ui-test.sh --all                               every class but ScreenTour and SpeedTests,
 #                                                              which check nothing a change breaks
+#   scripts/ios-ui-test.sh --wide "<why>" ATests BTests        more than one whole class, which is
+#                                                              refused without a reason
 #   scripts/ios-ui-test.sh --retry …                           a failed test runs once more, and one
 #                                                              that then passes is listed as flaky
 #
 # A run takes about 35 seconds to start before its first test, so name everything in one go: all of a
-# task's new tests once on the old code to see them fail, then once to see them pass. After that,
-# rerun only a test that failed or whose code changed. --all is for scripts/full-gate.sh, before a
-# release, never for the end of a task.
+# task's new tests once on the old code to see them fail, then once to see them pass. A change
+# to several screens names one test on each, not their classes. After a run that failed, fix it and
+# use --failed; beyond that, rerun only a test whose code changed. --all is for scripts/full-gate.sh,
+# before a release, never for the end of a task.
+#
+# A failure that an open backlog item's title already reports is marked "already filed", and --failed
+# leaves it out. It still fails the run, and a change to what it covers still runs it by name.
 #
 # One class runs on one simulator, left open for the next run. More run on two copies of it that
 # Xcode starts and closes, since it shares work out by class. A simulator left open for days can stop
@@ -33,6 +40,7 @@ TESTS="$ROOT/apps/ios/PikosUITests/Sources"
 OUT="$ROOT/target/ios-ui-test"
 LOG="$OUT/run.log"
 BUNDLE="$OUT/run.xcresult"
+LAST_RUN=("$OUT/results.json" --asked "$OUT/asked.txt" --backlog "$ROOT/.agent/backlog")
 OWN_DEVICE="Pikos UI Tests"
 DEVICE="${PIKOS_UI_TEST_DEVICE:-$OWN_DEVICE}"
 # The slowest single test takes about a minute, and a cold simulator about two to start.
@@ -54,31 +62,63 @@ tests_in() {  # <class file>
 }
 
 all=0
-selection=()
-asked=()
+failed=0
+wide=""
+names=()
 options=()
-for arg in "$@"; do
-  case "$arg" in
+while [ $# -gt 0 ]; do
+  case "$1" in
     --all) all=1 ;;
+    --failed) failed=1 ;;
+    --wide)
+      wide="${2:-}"
+      case "$wide" in
+        *" "*) shift ;;
+        *) fail "--wide takes the reason in quotes, like --wide \"the shared row changed\"" ;;
+      esac
+      ;;
     # A failed assertion ends the test process here, and a retry in the same process is lost with it.
     --retry) options+=(-retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES) ;;
-    -*) fail "no option $arg; see the top of scripts/ios-ui-test.sh" ;;
-    *)
-      class="${arg%%/*}"
-      file="$(class_file "$class")"
-      [ -n "$file" ] || fail "no UI test class $class in apps/ios/PikosUITests/Sources"
-      if [ "$arg" != "$class" ]; then
-        test="${arg#*/}"
-        # xcodebuild runs nothing for a test it can't find, and says nothing about it.
-        grep -qE "func $test\(" "$file" || fail "$class has no test $test"
-        asked+=("$arg")
-      else
-        asked+=($(tests_in "$file"))
-      fi
-      selection+=("-only-testing:PikosUITests/$arg")
-      ;;
+    -*) fail "no option $1; see the top of scripts/ios-ui-test.sh" ;;
+    *) names+=("$1") ;;
   esac
+  shift
 done
+
+if [ "$failed" = 1 ]; then
+  [ "$all" = 0 ] && [ ${#names[@]} -eq 0 ] || fail "--failed picks the tests itself, so pass it without --all or names"
+  again="$(python3 "$ROOT/scripts/lib/ios_ui_results.py" rerun "${LAST_RUN[@]}")" || exit 1
+  if [ -z "$again" ]; then
+    echo "Nothing to rerun from the last run."
+    exit 0
+  fi
+  names=($again)
+fi
+
+selection=()
+asked=()
+whole=()
+for arg in ${names[@]+"${names[@]}"}; do
+  class="${arg%%/*}"
+  file="$(class_file "$class")"
+  [ -n "$file" ] || fail "no UI test class $class in apps/ios/PikosUITests/Sources"
+  if [ "$arg" != "$class" ]; then
+    test="${arg#*/}"
+    # xcodebuild runs nothing for a test it can't find, and says nothing about it.
+    grep -qE "func $test\(" "$file" || fail "$class has no test $test"
+    asked+=("$arg")
+  else
+    whole+=("$class")
+    asked+=($(tests_in "$file"))
+  fi
+  selection+=("-only-testing:PikosUITests/$arg")
+done
+
+whole_classes=$(printf '%s\n' ${whole[@]+"${whole[@]}"} | sort -u | grep -c . || true)
+if [ "$whole_classes" -gt 1 ] && [ -z "$wide" ]; then
+  fail "that's $whole_classes whole classes, and a run takes one. Keep the class you changed and name one test on each other screen, like SettingsTests ListTests/testX. If it really needs them all, say why: --wide \"<why>\""
+fi
+
 if [ "$all" = 1 ]; then
   [ ${#selection[@]} -eq 0 ] || fail "--all runs every class, so pass it or names, not both"
   selection=(-only-testing:PikosUITests -skip-testing:PikosUITests/ScreenTour -skip-testing:PikosUITests/SpeedTests)
@@ -148,7 +188,6 @@ watch_run() {  # <pid>
 started=$SECONDS
 mkdir -p "$OUT"
 : >"$OUT/flaky.txt"
-printf '%s\n' "${asked[@]}" | sort -u >"$OUT/asked.txt"
 
 python3 "$ROOT/scripts/lib/close_idle_simulators.py" --keep "$DEVICE"
 
@@ -178,7 +217,10 @@ fi
 built=$SECONDS
 
 step "running on $DEVICE"
-rm -rf "$BUNDLE"
+# After the build, so a build that fails leaves --failed the run before it, and before the tests, so a
+# stopped run leaves none.
+rm -rf "$BUNDLE" "$OUT/results.json"
+printf '%s\n' "${asked[@]}" | sort -u >"$OUT/asked.txt"
 : >"$LOG"
 run_tests >"$LOG" 2>&1 &
 rc=0
@@ -189,9 +231,17 @@ if [ "$rc" = 124 ]; then
 fi
 
 xcrun xcresulttool get test-results tests --path "$BUNDLE" >"$OUT/results.json" 2>/dev/null || {
+  rm -f "$OUT/results.json"
   tail -n 20 "$LOG"
   fail "the run left no results; its log is $LOG"
 }
-python3 "$ROOT/scripts/lib/ios_ui_results.py" "$OUT/results.json" --root "$ROOT" --simulators "$SIMULATORS" \
-  --seconds $((SECONDS - built)) --total $((SECONDS - started)) --asked "$OUT/asked.txt" --flaky "$OUT/flaky.txt" || rc=1
-[ "$rc" = 0 ] || fail "the run failed; its log is $LOG and its screenshots are in $BUNDLE"
+python3 "$ROOT/scripts/lib/ios_ui_results.py" report "${LAST_RUN[@]}" --root "$ROOT" --simulators "$SIMULATORS" \
+  --seconds $((SECONDS - built)) --total $((SECONDS - started)) --flaky "$OUT/flaky.txt" || rc=1
+[ -z "$wide" ] || echo "Run wide: $wide"
+if [ "$rc" != 0 ]; then
+  next=""
+  again="$(python3 "$ROOT/scripts/lib/ios_ui_results.py" rerun "${LAST_RUN[@]}" 2>/dev/null)"
+  [ -z "$again" ] || next="
+Once it's fixed, rerun only what failed: scripts/ios-ui-test.sh --failed"
+  fail "the run failed; its log is $LOG and its screenshots are in $BUNDLE$next"
+fi

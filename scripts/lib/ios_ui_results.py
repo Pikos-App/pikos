@@ -1,16 +1,21 @@
 """What a run of the iPhone's UI tests came to, from `xcresulttool get test-results tests`.
 
-    python3 scripts/lib/ios_ui_results.py results.json --root <repo> --simulators 1 \
-        --seconds 358 --total 381 --asked asked.txt --flaky flaky.txt
+    python3 scripts/lib/ios_ui_results.py report results.json --asked asked.txt --backlog <dir> \
+        --root <repo> --simulators 1 --seconds 358 --total 381 --flaky flaky.txt
+    python3 scripts/lib/ios_ui_results.py rerun results.json --asked asked.txt --backlog <dir>
 
-Prints each failure with its file and line, each test that passed only on a retry, each test asked
-for that the results don't have, and one line with the result. Exits 1 when a test failed or is
-missing: xcodebuild can end with success having run nothing.
+`report` prints each failure with its file and line, each test that passed only on a retry, each
+test asked for that the results don't have, and one line with the result. Exits 1 when a test failed
+or is missing: xcodebuild can end with success having run nothing.
+
+`rerun` prints the tests that failed or never ran, one a line, and says on stderr which failures it
+left out because they're already filed. Exits 1 when the run left no results.
 """
 
 import argparse
 import json
 import pathlib
+import re
 import sys
 
 
@@ -52,7 +57,35 @@ def never_ran(results, asked):
     return [test for test in asked if test not in ran]
 
 
-def report(results, root, simulators, seconds, total, missing=()):
+def filed_failures(backlog):
+    """The item each failing test is filed under, from the titles of the open backlog items.
+
+    Only a title that says "fail" counts. Items also name tests that pass, like a slow one, and
+    taking one of those for a filed failure would hide a new one. A checkout without the backlog has
+    nothing filed.
+    """
+    filed = {}
+    for item in sorted(backlog.glob("*.md")):
+        title = item.read_text().partition("\n")[0]
+        if re.search(r"\bfail", title):
+            for test in re.findall(r"\btest[A-Z]\w*", title):
+                filed.setdefault(test, item.stem)
+    return filed
+
+
+def filed_under(test, filed):
+    return filed.get(test.rpartition("/")[2])
+
+
+def to_rerun(results, asked, filed):
+    """The tests to run again, and the failures left out because an item has them."""
+    failed = [name(case) for case in cases(results) if case["result"] == "Failed"]
+    left_out = [test for test in failed if filed_under(test, filed)]
+    again = [test for test in failed if test not in left_out]
+    return again + never_ran(results, asked), left_out
+
+
+def report(results, root, simulators, seconds, total, missing=(), filed={}):
     ran = cases(results)
     if not ran:
         return "No test ran."
@@ -60,7 +93,8 @@ def report(results, root, simulators, seconds, total, missing=()):
     lines = []
     for case in ran:
         if case["result"] == "Failed":
-            lines.append(f"✗ {name(case)}")
+            item = filed_under(name(case), filed)
+            lines.append(f"✗ {name(case)}" + (f" (already filed, {item})" if item else ""))
             lines += [f"    {line}" for line in failure_lines(case, root)]
         elif is_flaky(case):
             lines.append(f"~ {name(case)} passed only on a retry")
@@ -85,22 +119,49 @@ def succeeded(results, missing=()):
     return bool(ran) and not missing and all(case["result"] != "Failed" for case in ran)
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("results", type=pathlib.Path)
-    parser.add_argument("--root", required=True)
-    parser.add_argument("--simulators", type=int, required=True)
-    parser.add_argument("--seconds", type=int, required=True)
-    parser.add_argument("--total", type=int, required=True)
-    parser.add_argument("--asked", type=pathlib.Path, required=True)
-    parser.add_argument("--flaky", type=pathlib.Path, required=True)
-    args = parser.parse_args()
-
+def print_report(args):
     results = json.loads(args.results.read_text())
     args.flaky.write_text("".join(f"{name(case)}\n" for case in cases(results) if is_flaky(case)))
     missing = never_ran(results, args.asked.read_text().split())
-    print(report(results, args.root, args.simulators, args.seconds, args.total, missing))
+    filed = filed_failures(args.backlog)
+    print(report(results, args.root, args.simulators, args.seconds, args.total, missing, filed))
     sys.exit(0 if succeeded(results, missing) else 1)
+
+
+def print_rerun(args):
+    if not args.results.exists():
+        sys.exit("The last run was stopped or left no results, so name the tests to run.")
+
+    results = json.loads(args.results.read_text())
+    filed = filed_failures(args.backlog)
+    again, left_out = to_rerun(results, args.asked.read_text().split(), filed)
+    for test in left_out:
+        print(f"left out {test}: already filed, {filed_under(test, filed)}", file=sys.stderr)
+    for test in again:
+        print(test)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(required=True)
+
+    of_run = argparse.ArgumentParser(add_help=False)
+    of_run.add_argument("results", type=pathlib.Path)
+    of_run.add_argument("--asked", type=pathlib.Path, required=True)
+    of_run.add_argument("--backlog", type=pathlib.Path, required=True)
+
+    reporting = commands.add_parser("report", parents=[of_run])
+    reporting.add_argument("--root", required=True)
+    reporting.add_argument("--simulators", type=int, required=True)
+    reporting.add_argument("--seconds", type=int, required=True)
+    reporting.add_argument("--total", type=int, required=True)
+    reporting.add_argument("--flaky", type=pathlib.Path, required=True)
+    reporting.set_defaults(run=print_report)
+
+    commands.add_parser("rerun", parents=[of_run]).set_defaults(run=print_rerun)
+
+    args = parser.parse_args()
+    args.run(args)
 
 
 if __name__ == "__main__":

@@ -3,9 +3,16 @@
     python3 -m unittest discover -s scripts/lib -p 'test_*.py'
 """
 
+import json
+import pathlib
+import subprocess
+import sys
+import tempfile
 import unittest
 
-from ios_ui_results import cases, is_flaky, never_ran, report, succeeded
+from ios_ui_results import cases, filed_failures, is_flaky, never_ran, report, succeeded, to_rerun
+
+SCRIPT = pathlib.Path(__file__).with_name("ios_ui_results.py")
 
 
 def message(text, line):
@@ -84,6 +91,70 @@ class Report(unittest.TestCase):
         results = run(case("testA", "Passed"))
 
         self.assertTrue(succeeded(results, never_ran(results, ["SettingsTests/testA"])))
+
+    def test_a_filed_failure_names_its_item_and_still_fails_the_run(self):
+        results = run(case("testA", "Failed"), case("testB", "Failed"))
+
+        lines = report(results, "/repo", 1, 30, 35, filed={"testA": "C1"})
+
+        self.assertIn("✗ SettingsTests/testA (already filed, C1)\n", lines)
+        self.assertIn("✗ SettingsTests/testB\n", lines)
+        self.assertIn("2 failed on", lines)
+        self.assertFalse(succeeded(results))
+
+
+class Rerun(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = pathlib.Path(folder.name)
+
+    def rerun(self):
+        (self.folder / "asked.txt").write_text("SettingsTests/testA\nSettingsTests/testB\n")
+        paths = ["results.json", "--asked", "asked.txt", "--backlog", "backlog"]
+        return subprocess.run(
+            [sys.executable, SCRIPT, "rerun", *paths], cwd=self.folder, capture_output=True, text=True
+        )
+
+    def test_only_what_failed_or_never_ran_runs_again(self):
+        results = run(case("testA", "Passed"), case("testB", "Failed"), case("testC", "Skipped"))
+        asked = ["SettingsTests/testA", "SettingsTests/testB", "SettingsTests/testC", "FolderTests/testD"]
+
+        self.assertEqual(to_rerun(results, asked, {}), (["SettingsTests/testB", "FolderTests/testD"], []))
+
+    def test_a_filed_failure_is_left_out_but_a_filed_test_that_never_ran_is_not(self):
+        results = run(case("testA", "Failed"), case("testB", "Failed"))
+        asked = ["SettingsTests/testA", "SettingsTests/testB", "SettingsTests/testC"]
+
+        again, left_out = to_rerun(results, asked, {"testA": "C1", "testC": "C2"})
+
+        self.assertEqual(again, ["SettingsTests/testB", "SettingsTests/testC"])
+        self.assertEqual(left_out, ["SettingsTests/testA"])
+
+    def test_a_failure_is_filed_only_by_a_title_that_says_it_fails(self):
+        (self.folder / "C1.md").write_text("# C1 · Two tests fail: testOne (A.swift) and testTwo\n\ntestThree fails\n")
+        (self.folder / "C2.md").write_text("# C2 · The slowest test is testFour\n")
+
+        self.assertEqual(filed_failures(self.folder), {"testOne": "C1", "testTwo": "C1"})
+
+    def test_a_checkout_without_the_backlog_has_nothing_filed(self):
+        self.assertEqual(filed_failures(self.folder / "missing"), {})
+
+    def test_the_command_prints_the_tests_alone_and_says_what_it_left_out(self):
+        (self.folder / "results.json").write_text(json.dumps(run(case("testA", "Failed"), case("testB", "Failed"))))
+        (self.folder / "backlog").mkdir()
+        (self.folder / "backlog" / "C1.md").write_text("# C1 · testA fails\n")
+
+        result = self.rerun()
+
+        self.assertEqual(result.stdout, "SettingsTests/testB\n")
+        self.assertEqual(result.stderr, "left out SettingsTests/testA: already filed, C1\n")
+
+    def test_a_stopped_run_has_nothing_to_go_by(self):
+        result = self.rerun()
+
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertIn("name the tests to run", result.stderr)
 
 
 if __name__ == "__main__":
