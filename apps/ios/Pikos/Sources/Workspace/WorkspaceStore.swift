@@ -214,7 +214,7 @@ public final class WorkspaceStore {
         )
     }
 
-    /// For the failures deliberately kept off screen, so they still leave a trace.
+    /// For the failures that deliberately raise no alert, so they still leave a trace.
     private func logQuietly(_ doing: String, _ error: Error, id: String? = nil) {
         Self.log.notice(
             "couldn't \(doing, privacy: .public)\(id.map { " \($0)" } ?? "", privacy: .public): \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
@@ -1233,14 +1233,13 @@ public final class WorkspaceStore {
 
     // MARK: - Focus timer
 
-    /// Record a finished focus session, and return the sentence to show. `nil` only when the write
-    /// failed, which is not worth interrupting somebody mid-page for. Both real outcomes carry the
-    /// workspace's wording, so phone and desktop say the same thing.
-    @discardableResult
-    public func recordFocusSession(pageId: String, from began: Date, to ended: Date) async
-        -> String?
-    {
-        guard let workspace else { return nil }
+    /// Record a finished focus session, and return the sentence to show, in the desktop's words. A
+    /// failed write is a sentence too, not `fail`'s alert: a lost session isn't worth stopping
+    /// somebody mid-page.
+    public func recordFocusSession(pageId: String, from began: Date, to ended: Date) async -> String {
+        let notRecorded = String(localized: "Focus session finished, but it wasn't recorded.")
+        guard let workspace else { return notRecorded }
+
         do {
             let outcome = try await workspace.recordFocusSession(
                 pageId: pageId,
@@ -1251,10 +1250,8 @@ public final class WorkspaceStore {
             case .tooShort(let label): return label
             }
         } catch {
-            // Deliberately not `fail`: that surfaces as an alert over the page list, and an
-            // unsaved focus session is not worth one.
             logQuietly("record the focus session", error, id: pageId)
-            return nil
+            return notRecorded
         }
     }
 

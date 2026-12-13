@@ -15,8 +15,7 @@ import SwiftUI
 /// A running session is also a Live Activity, counted by the system from the same start instant
 /// and ended with the session by whichever route.
 ///
-/// A modifier on the page rather than a toolbar view: a toolbar item's `onAppear` never fires and
-/// an alert attached there never shows.
+/// A modifier on the page rather than a toolbar view: a toolbar item's `onAppear` never fires.
 struct FocusTimer: ViewModifier {
     let pageId: String
     /// The page's title, for the island. Read once at the start of a session.
@@ -29,7 +28,6 @@ struct FocusTimer: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var elapsed = 0
-    @State private var notice: String?
     /// The running session's Live Activity, held by id: `Activity` is not `Sendable` and ending
     /// one leaves the main actor, so a string crosses cleanly and the object is found again there.
     @State private var activityID: String?
@@ -69,12 +67,13 @@ struct FocusTimer: ViewModifier {
                 startedAt = nil
                 endActivity()
                 let id = pageId
-                Task { await store.recordFocusSession(pageId: id, from: began, to: Date()) }
+                Task {
+                    let message = await store.recordFocusSession(pageId: id, from: began, to: Date())
+                    // Deleting the page leaves it too, and that notice holds the only Undo.
+                    let offersAnAction = store.notice?.action != nil
+                    if !offersAnAction { store.notice = WorkspaceStore.Notice(message) }
+                }
             }
-            .alert(
-                "Focus", isPresented: hasNotice,
-                actions: { Button("OK", role: .cancel) { notice = nil } },
-                message: { Text(notice ?? "") })
     }
 
     @ViewBuilder
@@ -104,10 +103,6 @@ struct FocusTimer: ViewModifier {
         }
     }
 
-    private var hasNotice: Binding<Bool> {
-        Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })
-    }
-
     private func start() {
         let now = Date()
         startedAt = now
@@ -121,7 +116,8 @@ struct FocusTimer: ViewModifier {
         endActivity()
         // Stopping is otherwise invisible, and a silent discard below the floor reads like a
         // silent success.
-        notice = await store.recordFocusSession(pageId: pageId, from: began, to: Date())
+        let message = await store.recordFocusSession(pageId: pageId, from: began, to: Date())
+        store.notice = WorkspaceStore.Notice(message)
     }
 
     /// Put the session in the Dynamic Island. Best-effort: Live Activities can be switched off or

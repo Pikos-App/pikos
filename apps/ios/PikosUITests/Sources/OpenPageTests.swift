@@ -213,9 +213,7 @@ final class OpenPageTests: PikosUITestCase {
 
         // A running session outlives the app and would reopen this page on the next test's launch.
         stop.tap()
-        let notice = app.alerts["Focus"]
-        XCTAssertTrue(notice.exists(within: 5))
-        notice.buttons["OK"].tap()
+        XCTAssertTrue(timer.exists(within: 5))
     }
 
     // qa: IOS-69
@@ -230,15 +228,40 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(title.isGone(within: Self.timeout), "starting focus gives the header's height back")
 
         app.buttons["Stop timing"].tap()
-        let notice = app.alerts["Focus"]
+        let notice = app.staticTexts["Under 30 seconds, not recorded"]
         XCTAssertTrue(notice.exists(within: 5), "stopping says what was kept")
-        notice.buttons["OK"].tap()
+        XCTAssertFalse(app.alerts.firstMatch.exists, "with nothing to dismiss")
         XCTAssertTrue(title.exists(within: 5), "stopping brings it back")
 
         app.buttons["Start timing this page"].tap()
         XCTAssertTrue(title.isGone(within: Self.timeout))
         app.navigationBars.buttons["Essay draft"].tap()
         XCTAssertTrue(title.exists(within: 5), "tapping the bar's title brings it back mid-session")
+
+        XCTAssertTrue(notice.isGone(within: 10), "the first session's notice clears itself")
+        app.navigationBars.buttons["Back"].tap()
+        XCTAssertTrue(notice.exists(within: 5), "leaving the page ends the session and says so on the list")
+    }
+
+    // qa: IOS-206
+    func testAFocusSessionThatCouldNotBeRecordedSaysSo() {
+        launch(with: ["Essay draft today"])
+        assertRowExists("Essay draft")
+        alterWorkspace(
+            "CREATE TRIGGER refuse BEFORE INSERT ON focus_sessions BEGIN SELECT RAISE(ABORT, 'refused'); END")
+        app.staticTexts["Essay draft"].firstMatch.tap()
+
+        app.buttons["Start timing this page"].tap()
+        let stop = app.buttons["Stop timing"]
+        XCTAssertTrue(stop.exists(within: 5))
+        let shortestRecorded: TimeInterval = 30
+        Thread.sleep(forTimeInterval: shortestRecorded + 1)
+        stop.tap()
+
+        XCTAssertTrue(
+            app.staticTexts["Focus session finished, but it wasn't recorded."].exists(within: 5),
+            "a session that couldn't be saved is never passed over in silence")
+        XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
     // qa: IOS-26
