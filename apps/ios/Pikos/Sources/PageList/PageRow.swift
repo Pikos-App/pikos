@@ -46,7 +46,7 @@ struct CompletionToggle: View {
         switch priority {
         case .urgent: return .priorityUrgent
         case .high: return .statusDueSoon
-        default: return .borderPrimary
+        default: return .borderControl
         }
     }
 }
@@ -89,7 +89,7 @@ struct SelectionMark: View {
     var body: some View {
         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
             .symbolSize(21, beside: .callout)
-            .foregroundStyle(isSelected ? Color.interactiveFill : Color.borderPrimary)
+            .foregroundStyle(isSelected ? Color.interactiveFill : Color.borderControl)
             .modifier(CheckboxSlot())
             .accessibilityHidden(true)
     }

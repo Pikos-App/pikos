@@ -25,6 +25,7 @@ extension ShapeStyle where Self == Color {
     static var borderPrimary: Color { Color(PikosToken.borderPrimary) }
     static var borderSecondary: Color { Color(PikosToken.borderSecondary) }
     static var borderSubtle: Color { Color(PikosToken.borderSubtle) }
+    static var borderControl: Color { Color(PikosToken.borderControl) }
 
     static var interactivePrimary: Color { Color(PikosToken.interactivePrimary) }
     static var interactiveSecondary: Color { Color(PikosToken.interactiveSecondary) }
@@ -144,7 +145,7 @@ struct TaskCheckboxMark: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(isDone: Bool, stroke: Color = .borderPrimary, size: CGFloat, beside textStyle: Font.TextStyle) {
+    init(isDone: Bool, stroke: Color = .borderControl, size: CGFloat, beside textStyle: Font.TextStyle) {
         self.isDone = isDone
         self.stroke = stroke
         _size = ScaledMetric(wrappedValue: size, relativeTo: textStyle)

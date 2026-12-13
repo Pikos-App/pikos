@@ -48,6 +48,36 @@ test.describe("startup in dark mode", () => {
   });
 });
 
+test.describe("Increase Contrast", () => {
+  const CHECKBOX = {
+    dark: { more: "#a3a29d", standard: "#7a7975" },
+    light: { more: "#7a7975", standard: "#d5d4d0" },
+  } as const;
+
+  for (const system of ["light", "dark"] as const) {
+    for (const host of [null, "light", "dark"] as const) {
+      test(`darkens checkboxes with the system ${system} and the app ${host ?? "not heard from"}`, async ({
+        page,
+      }) => {
+        await page.evaluate((scheme) => {
+          if (scheme) document.documentElement.dataset["scheme"] = scheme;
+        }, host);
+        const checkbox = () =>
+          page.evaluate(() =>
+            getComputedStyle(document.documentElement).getPropertyValue("--pikos-check").trim()
+          );
+        const expected = CHECKBOX[host ?? system];
+
+        await page.emulateMedia({ colorScheme: system, contrast: "no-preference" });
+        expect(await checkbox()).toBe(expected.standard);
+
+        await page.emulateMedia({ colorScheme: system, contrast: "more" });
+        expect(await checkbox()).toBe(expected.more);
+      });
+    }
+  }
+});
+
 test.describe("an empty page", () => {
   const EMPTY_PAGE = JSON.stringify({ content: [{ type: "paragraph" }], type: "doc" });
 

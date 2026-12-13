@@ -6,15 +6,26 @@ import SwiftUI
     import AppKit
 #endif
 
-/// One design token in both schemes, as `0xRRGGBBAA`. Values live in the generated
-/// `DesignTokens.swift`, so the phone draws with the numbers the desktop does.
+/// One design token in both schemes, as `0xRRGGBBAA`, with a second pair when Increase Contrast
+/// changes it. Values live in the generated `DesignTokens.swift`, so the phone draws with the numbers
+/// the desktop does.
 public struct TokenColor: Sendable, Hashable {
     public let light: UInt32
     public let dark: UInt32
+    public let contrastLight: UInt32
+    public let contrastDark: UInt32
 
-    public init(light: UInt32, dark: UInt32) {
+    public init(light: UInt32, dark: UInt32, contrastLight: UInt32? = nil, contrastDark: UInt32? = nil) {
         self.light = light
         self.dark = dark
+        self.contrastLight = contrastLight ?? light
+        self.contrastDark = contrastDark ?? dark
+    }
+
+    func rgba(dark isDark: Bool, increasedContrast: Bool) -> UInt32 {
+        if increasedContrast { return isDark ? contrastDark : contrastLight }
+
+        return isDark ? dark : light
     }
 
     public func hex(dark isDark: Bool) -> String {
@@ -43,7 +54,9 @@ extension Color {
             self.init(
                 uiColor: UIColor { traits in
                     let (r, g, b, a) = TokenColor.components(
-                        traits.userInterfaceStyle == .dark ? token.dark : token.light)
+                        token.rgba(
+                            dark: traits.userInterfaceStyle == .dark,
+                            increasedContrast: traits.accessibilityContrast == .high))
                     return UIColor(red: r, green: g, blue: b, alpha: a)
                 })
         #elseif canImport(AppKit)

@@ -313,6 +313,7 @@ describe("Increase Contrast", () => {
       "text-disabled",
       "border-primary",
       "border-secondary",
+      "border-subtle",
       "border-control",
       "border-hairline",
       "border-hairline-strong",

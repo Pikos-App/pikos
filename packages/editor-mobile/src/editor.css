@@ -20,7 +20,7 @@
     --pikos-placeholder: #8e8d88;
     --pikos-rule: #272724;
     --pikos-inset: #0f0f0d;
-    --pikos-check: #3a3a37;
+    --pikos-check: #7a7975;
     --pikos-selection: rgba(45, 212, 168, 0.12);
   }
 }
@@ -32,8 +32,33 @@
   --pikos-placeholder: #8e8d88;
   --pikos-rule: #272724;
   --pikos-inset: #0f0f0d;
-  --pikos-check: #3a3a37;
+  --pikos-check: #7a7975;
   --pikos-selection: rgba(45, 212, 168, 0.12);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --pikos-muted: #53524f;
+    --pikos-placeholder: #62615d;
+    --pikos-rule: #b5b4af;
+    --pikos-check: #7a7975;
+  }
+
+  :root[data-scheme="dark"] {
+    --pikos-muted: #bcbbb6;
+    --pikos-placeholder: #a3a29d;
+    --pikos-rule: #53524f;
+    --pikos-check: #a3a29d;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-scheme="light"]) {
+    --pikos-muted: #bcbbb6;
+    --pikos-placeholder: #a3a29d;
+    --pikos-rule: #53524f;
+    --pikos-check: #a3a29d;
+  }
 }
 /* GENERATED: end colors */
 

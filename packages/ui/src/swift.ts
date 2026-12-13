@@ -123,11 +123,22 @@ function lengthPx(name: string): number {
   return value.value;
 }
 
-function colorPair(token: TokenDefinition): { light: Rgba; dark: Rgba } {
+interface ColorPair {
+  readonly light: Rgba;
+  readonly dark: Rgba;
+}
+
+function colorPair(token: TokenDefinition): ColorPair {
   if (!isColor(token.value)) throw new Error(`${token.name} is not a color`);
   const dark = token.dark ?? token.value;
   if (!isColor(dark)) throw new Error(`${token.name} has a non-color dark value`);
   return { dark: resolveColor(dark, "dark"), light: resolveColor(token.value, "light") };
+}
+
+function contrastPair(token: TokenDefinition): ColorPair | undefined {
+  if (!token.contrast) return undefined;
+
+  return colorPair({ dark: token.contrast.dark, name: token.name, value: token.contrast.light });
 }
 
 export const SWIFT_TOKENS_PATH = "apps/ios/PikosCore/Sources/PikosSupport/DesignTokens.swift";
@@ -135,7 +146,11 @@ export const SWIFT_TOKENS_PATH = "apps/ios/PikosCore/Sources/PikosSupport/Design
 export function renderSwiftTokens(): string {
   const color = (token: TokenDefinition) => {
     const { dark, light } = colorPair(token);
-    return `    public static let ${swiftName(token.name)} = TokenColor(light: ${rgbaLiteral(light)}, dark: ${rgbaLiteral(dark)})`;
+    const more = contrastPair(token);
+    const contrast = more
+      ? `, contrastLight: ${rgbaLiteral(more.light)}, contrastDark: ${rgbaLiteral(more.dark)}`
+      : "";
+    return `    public static let ${swiftName(token.name)} = TokenColor(light: ${rgbaLiteral(light)}, dark: ${rgbaLiteral(dark)}${contrast})`;
   };
   const type = typeTokens().map(
     ({ name, style }) =>
@@ -221,30 +236,50 @@ const EDITOR_VARIABLES = [
   ["--pikos-placeholder", "text-disabled"],
   ["--pikos-rule", "border-secondary"],
   ["--pikos-inset", "surface-inset"],
-  ["--pikos-check", "border-primary"],
+  ["--pikos-check", "border-control"],
   ["--pikos-selection", "surface-selected"],
 ] as const;
 
 export function renderEditorCssBlock(): string {
-  const value = (token: string, scheme: ColorScheme) => {
+  const variables = EDITOR_VARIABLES.map(([name, token]) => {
     const definition = nativeSemanticTokens().find((t) => t.name === token);
     if (!definition) throw new Error(`No native token ${token}`);
-    const { dark, light } = colorPair(definition);
-    const c = scheme === "dark" ? dark : light;
+    return { contrast: contrastPair(definition), name, standard: colorPair(definition) };
+  });
+  const contrasted = variables.flatMap((v) =>
+    v.contrast ? [{ name: v.name, pair: v.contrast }] : []
+  );
+  const standard = variables.map((v) => ({ name: v.name, pair: v.standard }));
+  const css = (c: Rgba) => {
     if (c.a === 1) return hexLiteral(c);
     const byte = (x: number) => Math.round(x * 255);
     return `rgba(${byte(c.r)}, ${byte(c.g)}, ${byte(c.b)}, ${Number(c.a.toFixed(3))})`;
   };
-  const block = (selector: string, scheme: ColorScheme) => [
+  const block = (selector: string, scheme: ColorScheme, values = standard) => [
     `${selector} {`,
-    ...EDITOR_VARIABLES.map(([name, token]) => `  ${name}: ${value(token, scheme)};`),
+    ...values.map(({ name, pair }) => `  ${name}: ${css(pair[scheme])};`),
     "}",
   ];
+  const indented = (lines: readonly string[]) => lines.map((line) => (line ? `  ${line}` : line));
   // The page draws before the host sends its scheme, so it follows the system's until then;
   // fixed light colours would draw dark text on a dark screen.
   const followingSystem = [
     "@media (prefers-color-scheme: dark) {",
-    ...block(':root:not([data-scheme="light"])', "dark").map((line) => `  ${line}`),
+    ...indented(block(':root:not([data-scheme="light"])', "dark")),
+    "}",
+  ];
+  // Each selector matches the one it overrides above, so only the order decides between them.
+  const increasedContrast = [
+    "@media (prefers-contrast: more) {",
+    ...indented([
+      ...block(":root", "light", contrasted),
+      "",
+      ...block(':root[data-scheme="dark"]', "dark", contrasted),
+    ]),
+    "}",
+    "",
+    "@media (prefers-contrast: more) and (prefers-color-scheme: dark) {",
+    ...indented(block(':root:not([data-scheme="light"])', "dark", contrasted)),
     "}",
   ];
   return [
@@ -254,6 +289,8 @@ export function renderEditorCssBlock(): string {
     ...followingSystem,
     "",
     ...block(':root[data-scheme="dark"]', "dark"),
+    "",
+    ...increasedContrast,
     EDITOR_CSS_END,
   ].join("\n");
 }

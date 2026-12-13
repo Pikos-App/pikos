@@ -40,6 +40,12 @@ describe("Swift palette", () => {
     expect(swift).toContain("public static let folderBlue = TokenColor(light: 0x539BF5FF");
   });
 
+  it("carries the Increase Contrast values of a token that has them", () => {
+    expect(swift).toContain(
+      "public static let borderControl = TokenColor(light: 0xD5D4D0FF, dark: 0x7A7975FF, contrastLight: 0x7A7975FF, contrastDark: 0xA3A29DFF)"
+    );
+  });
+
   it("carries the type scale and radii", () => {
     expect(swift).toContain("public static let typeUiSm = TokenType(size: 11, weight: 500");
     expect(swift).toContain("public static let radiusMd: Double = 6");
@@ -70,5 +76,18 @@ describe("editor stylesheet block", () => {
     expect(css).toContain("  --pikos-fg: #f0efed;");
     expect(css).toContain("  --pikos-accent: #117a60;");
     expect(css).toContain("  --pikos-selection: rgba(45, 212, 168, 0.12);");
+  });
+
+  it("darkens the faint text, rules and checkboxes under Increase Contrast, and nothing else", () => {
+    const css = renderEditorCssBlock();
+    const contrast = css.slice(css.indexOf("@media (prefers-contrast: more) {"));
+    const light = contrast.slice(contrast.indexOf(":root {"), contrast.indexOf("}"));
+
+    expect(light.match(/--pikos-[a-z]+: #[0-9a-f]{6}/g)).toEqual([
+      "--pikos-muted: #53524f",
+      "--pikos-placeholder: #62615d",
+      "--pikos-rule: #b5b4af",
+      "--pikos-check: #7a7975",
+    ]);
   });
 });
