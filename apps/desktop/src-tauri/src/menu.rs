@@ -216,6 +216,9 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let help_docs = MenuItemBuilder::new("Pikos FAQ")
         .id(HELP_DOCS)
         .build(handle)?;
+    let help_guides = MenuItemBuilder::new("Guides")
+        .id(HELP_GUIDES)
+        .build(handle)?;
     let help_release_notes = MenuItemBuilder::new("Release Notes")
         .id(HELP_RELEASE_NOTES)
         .build(handle)?;
@@ -228,6 +231,7 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .build(handle)?;
     let help_menu = SubmenuBuilder::new(handle, "Help")
         .item(&help_docs)
+        .item(&help_guides)
         .item(&help_release_notes)
         .item(&help_shortcuts)
         .separator()
@@ -503,12 +507,14 @@ pub(crate) fn quit<R: Runtime>(app: &AppHandle<R>) {
 }
 
 const HELP_DOCS: &str = "help_docs";
+const HELP_GUIDES: &str = "help_guides";
 const HELP_RELEASE_NOTES: &str = "help_release_notes";
 const HELP_BUG: &str = "help_bug";
 
 fn help_url(id: &str) -> Option<String> {
     match id {
         HELP_DOCS => Some("https://pikos.app/faq".into()),
+        HELP_GUIDES => Some("https://pikos.app/guides".into()),
         HELP_RELEASE_NOTES => Some("https://pikos.app/release-notes".into()),
         HELP_BUG => {
             let os = if cfg!(target_os = "macos") {

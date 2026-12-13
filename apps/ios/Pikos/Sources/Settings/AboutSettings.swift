@@ -12,6 +12,9 @@ struct AboutSettings: View {
                 Link(destination: URL(string: "https://pikos.app")!) {
                     Label("Website", systemImage: "globe")
                 }
+                Link(destination: URL(string: "https://pikos.app/guides")!) {
+                    Label("Guides", systemImage: "book")
+                }
                 Link(destination: URL(string: "https://pikos.app/release-notes")!) {
                     Label("Release notes", systemImage: "doc.text")
                 }
