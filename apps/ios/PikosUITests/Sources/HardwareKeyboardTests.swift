@@ -92,6 +92,60 @@ final class HardwareKeyboardTests: PikosUITestCase {
         XCTAssertFalse(app.searchFields.firstMatch.exists, "with no search opened under it")
     }
 
+    // qa: IOS-197
+    func testUndoTakesBackTypingInTheLineAndRedoBringsItBackColouredAndRead() throws {
+        attachKeyboard()
+        app.typeKey("n", modifierFlags: .command)
+        let line = textInput("What needs doing?")
+        XCTAssertTrue(line.exists(within: Self.timeout))
+        let typed = "Fix the sink tomorrow"
+        line.typeText(typed)
+        let readDay = app.buttons["When: Tomorrow"].firstMatch
+        XCTAssertTrue(readDay.exists(within: 5), "the typed day is read")
+        let typedWidth = try coloredWidth(of: line)
+        XCTAssertGreaterThan(typedWidth, 40, "and coloured")
+
+        // iOS sometimes undoes two quick key presses as one, so the number of undos varies.
+        var undos = 0
+        var left = typed
+        while left.count > "Fix the sink".count, undos < typed.count {
+            app.typeKey("z", modifierFlags: .command)
+            undos += 1
+            left = line.value as? String ?? ""
+        }
+        XCTAssertTrue(!left.isEmpty && "Fix the sink".hasPrefix(left), "undo takes the letters back, leaving “\(left)”")
+        XCTAssertTrue(readDay.isGone(within: 5), "the day goes with them")
+        XCTAssertLessThan(try coloredWidth(of: line), 10, "and leaves no colour behind")
+
+        for _ in 0..<undos { app.typeKey("z", modifierFlags: [.command, .shift]) }
+        XCTAssertEqual(line.value as? String, typed, "redo brings the letters back")
+        XCTAssertTrue(readDay.exists(within: 5), "and the day with them")
+        XCTAssertEqual(Double(try coloredWidth(of: line)), Double(typedWidth), accuracy: 5, "in its colour")
+    }
+
+    /// How many points across an element have the colour a read day is written in. The caret is that
+    /// colour too, and is only a couple of points wide.
+    private func coloredWidth(of element: XCUIElement) throws -> Int {
+        let image = element.screenshot().image
+        let pixels = try XCTUnwrap(image.cgImage)
+        let (width, height) = (pixels.width, pixels.height)
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let context = try XCTUnwrap(
+            CGContext(
+                data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(pixels, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        let columns = (0..<width).filter { x in
+            (0..<height).contains { y in
+                let pixel = (y * width + x) * 4
+                return Int(bytes[pixel + 1]) > Int(bytes[pixel]) + 40
+            }
+        }
+
+        return columns.count / Int(image.scale)
+    }
+
     /// The simulator attaches its keyboard on the first keys a test presses in a launch, and those
     /// reach the app without their modifiers, so press one until it's answered.
     private func attachKeyboard() {
