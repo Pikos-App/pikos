@@ -29,6 +29,25 @@ public final class CalendarSyncStore {
     /// Which account is mid-operation, so only its row shows a spinner.
     public private(set) var busyAccountID: String?
 
+    /// What a long operation is waiting on, so the screen can say it.
+    public enum Work {
+        case connecting
+        case readingEvents
+        case removingEvents
+    }
+
+    public private(set) var work: Work?
+
+    private func begin(_ work: Work, account: String) {
+        busyAccountID = account
+        self.work = work
+    }
+
+    private func finish() {
+        busyAccountID = nil
+        work = nil
+    }
+
     private let workspace: @MainActor () -> Workspace?
     private static let log = Logger(subsystem: "app.pikos", category: "calendar")
 
@@ -54,8 +73,8 @@ public final class CalendarSyncStore {
     /// half-connected account.
     public func connect(baseURL: String, username: String, password: String) async -> Bool {
         guard let workspace = workspace() else { return false }
-        busyAccountID = Self.connecting
-        defer { busyAccountID = nil }
+        begin(.connecting, account: Self.connecting)
+        defer { finish() }
         do {
             _ = try await workspace.connectCaldav(
                 baseUrl: baseURL.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -73,8 +92,8 @@ public final class CalendarSyncStore {
     /// second account instead of repairing this one.
     public func reconnect(accountID: String, password: String) async -> Bool {
         guard let workspace = workspace() else { return false }
-        busyAccountID = accountID
-        defer { busyAccountID = nil }
+        begin(.connecting, account: accountID)
+        defer { finish() }
         do {
             _ = try await workspace.reconnectCaldav(accountId: accountID, password: password)
         } catch {
@@ -88,8 +107,8 @@ public final class CalendarSyncStore {
 
     public func disconnect(accountID: String) async {
         guard let workspace = workspace() else { return }
-        busyAccountID = accountID
-        defer { busyAccountID = nil }
+        begin(.removingEvents, account: accountID)
+        defer { finish() }
         do {
             try await workspace.disconnectSyncAccount(accountId: accountID)
             await load()
@@ -102,8 +121,8 @@ public final class CalendarSyncStore {
     /// otherwise its events wait for the next return to the foreground.
     public func setEnabled(calendarID: String, accountID: String, enabled: Bool) async {
         guard let workspace = workspace() else { return }
-        busyAccountID = accountID
-        defer { busyAccountID = nil }
+        begin(enabled ? .readingEvents : .removingEvents, account: accountID)
+        defer { finish() }
         do {
             _ = try await workspace.setCalendarEnabled(
                 syncCalendarId: calendarID, enabled: enabled)
@@ -123,8 +142,8 @@ public final class CalendarSyncStore {
     /// everything, which is the repair path rather than the everyday one.
     public func sync(accountID: String, full: Bool = false) async {
         guard let workspace = workspace() else { return }
-        busyAccountID = accountID
-        defer { busyAccountID = nil }
+        begin(.readingEvents, account: accountID)
+        defer { finish() }
         do {
             let results =
                 full
@@ -151,14 +170,14 @@ public final class CalendarSyncStore {
             return
         }
         for entry in accounts where !entry.account.reconnectNeeded {
-            busyAccountID = entry.account.id
+            begin(.readingEvents, account: entry.account.id)
             do {
                 let results = try await workspace.syncAccountNow(accountId: entry.account.id)
                 reportIfAnythingWentWrong(results, shown: !quiet)
             } catch {
                 record(error, doing: "sync", account: entry.account.id, shown: !quiet)
             }
-            busyAccountID = nil
+            finish()
         }
         lastAutomaticSyncAt = Date()
         await load()

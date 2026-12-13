@@ -184,7 +184,7 @@ public final class ExportStore {
             let folder = file.deletingLastPathComponent()
             let hasImages = folder.path != root.path
 
-            return hasImages ? try Self.zip(folder) : file
+            return hasImages ? try await Self.zip(folder) : file
         } catch {
             Self.log.error(
                 "sharing page \(id, privacy: .public) failed: \(FailureText.kind(error), privacy: .public): \(FailureText.detail(error), privacy: .private)"
@@ -246,14 +246,15 @@ public final class ExportStore {
                 destination: directory.path,
                 assetsDir: WorkspaceLocation.assetsURL().path,
                 includeSynced: includeSynced)
-            return try Self.zip(directory)
+            return try await Self.zip(directory)
         }
     }
 
     /// A directory as a single `.zip`, which a share sheet can send anywhere. `.forUploading` is
     /// the only zip needing no third-party code, and its archive is a temporary file the
-    /// coordinator owns, so it is moved before the block returns.
-    private static func zip(_ directory: URL) throws -> URL {
+    /// coordinator owns, so it is moved before the block returns. Off the main actor, since a
+    /// workspace full of images takes long enough to freeze the screen.
+    private nonisolated static func zip(_ directory: URL) async throws -> URL {
         var coordinatorError: NSError?
         var copyError: Error?
         var result: URL?

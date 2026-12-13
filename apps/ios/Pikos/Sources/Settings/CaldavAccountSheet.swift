@@ -75,6 +75,8 @@ struct CaldavAccountSheet: View {
                             .focused($focus, equals: .password)
                             .submitLabel(.done)
                             .onSubmit { Task { await submit() } }
+                    } footer: {
+                        SlowWorkText(usual: "", work: workLine)
                     }
                 }
                 .pikosFormRows()
@@ -102,6 +104,15 @@ struct CaldavAccountSheet: View {
             .onAppear { focus = mode.isReconnect ? .password : .url }
         }
         .interactiveDismissDisabled(isWorking)
+    }
+
+    /// Reconnecting goes on to read the calendars once the password is accepted.
+    private var workLine: String? {
+        guard isWorking else { return nil }
+
+        return sync.work == .readingEvents
+            ? String(localized: "Connected. Still reading events…")
+            : String(localized: "Still connecting to the server…")
     }
 
     private var isComplete: Bool {

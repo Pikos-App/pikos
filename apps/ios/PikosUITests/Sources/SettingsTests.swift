@@ -1,3 +1,4 @@
+import Network
 import XCTest
 
 final class SettingsTests: PikosUITestCase {
@@ -61,6 +62,34 @@ final class SettingsTests: PikosUITestCase {
         let removed = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in !FileManager.default.fileExists(atPath: exports.path) }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [removed], timeout: 10), .completed, "nothing of the export stays behind")
+    }
+
+    // qa: IOS-194
+    func testConnectingToACalendarServerThatIsSlowToAnswerSaysItIsStillGoing() throws {
+        let server = try silentServer()
+        defer { server.cancel() }
+        let port = try XCTUnwrap(server.port)
+        openSettings()
+        let calendars = app.collectionViews.buttons
+            .matching(NSPredicate(format: "label BEGINSWITH 'Calendar accounts'")).firstMatch
+        XCTAssertTrue(app.collectionViews.firstMatch.exists(within: Self.timeout), "Settings is open")
+        for _ in 0..<6 where !calendars.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        calendars.tap()
+        app.buttons["Add CalDAV account"].firstMatch.tap()
+        let address = app.textFields.firstMatch
+        XCTAssertTrue(address.exists(within: Self.timeout), "the account sheet is open")
+        address.tap()
+        address.typeText("http://127.0.0.1:\(port)")
+        app.textFields["Username"].firstMatch.tap()
+        app.textFields["Username"].firstMatch.typeText("ada")
+        app.secureTextFields["App password"].firstMatch.tap()
+        app.secureTextFields["App password"].firstMatch.typeText("secret")
+
+        app.buttons["Connect"].firstMatch.tap()
+
+        let stillGoing = app.staticTexts["Still connecting to the server…"].firstMatch
+        XCTAssertFalse(stillGoing.exists, "a quick answer needs no line")
+        XCTAssertTrue(stillGoing.exists(within: 20), "a slow one says what is happening")
     }
 
     // qa: IOS-104:2
@@ -139,6 +168,17 @@ final class SettingsTests: PikosUITestCase {
         let yourData = app.collectionViews.buttons["Your data"].firstMatch
         XCTAssertTrue(yourData.exists(within: Self.timeout), "Settings lists Your data")
         yourData.tap()
+    }
+
+    /// Takes a connection and never answers it.
+    private func silentServer() throws -> NWListener {
+        let listener = try NWListener(using: .tcp, on: .any)
+        let isReady = expectation(description: "the server is listening")
+        listener.stateUpdateHandler = { if case .ready = $0 { isReady.fulfill() } }
+        listener.newConnectionHandler = { $0.start(queue: .global()) }
+        listener.start(queue: .global())
+        wait(for: [isReady], timeout: 10)
+        return listener
     }
 
     /// The app's own Documents, where backups go rather than the workspace directory a test hands

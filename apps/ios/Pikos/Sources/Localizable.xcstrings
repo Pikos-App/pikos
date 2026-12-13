@@ -200,6 +200,9 @@
     "Connect a CalDAV server — Fastmail, iCloud, Nextcloud — and its events appear in Pikos as pages you can see but not edit." : {
 
     },
+    "Connected. Still reading events…" : {
+
+    },
     "Could not reach the server" : {
 
     },
@@ -794,6 +797,21 @@
 
     },
     "Starts" : {
+
+    },
+    "Still connecting to %@…" : {
+
+    },
+    "Still connecting to the server…" : {
+
+    },
+    "Still reading events from %@…" : {
+
+    },
+    "Still removing events from %@…" : {
+
+    },
+    "Still writing your pages to a file…" : {
 
     },
     "Stop Repeating" : {

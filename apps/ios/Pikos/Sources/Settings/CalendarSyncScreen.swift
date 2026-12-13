@@ -140,7 +140,7 @@ struct CalendarSyncScreen: View {
                 }
             }
         } footer: {
-            Text(footer(for: entry))
+            SlowWorkText(usual: footer(for: entry), work: workLine(for: entry.account))
         }
     }
 
@@ -171,6 +171,16 @@ struct CalendarSyncScreen: View {
                 .font(.caption)
                 .foregroundStyle(.textSecondary)
             }
+        }
+    }
+
+    private func workLine(for account: SyncAccount) -> String? {
+        guard sync.busyAccountID == account.id, let work = sync.work else { return nil }
+
+        switch work {
+        case .connecting: return String(localized: "Still connecting to \(account.displayName)…")
+        case .readingEvents: return String(localized: "Still reading events from \(account.displayName)…")
+        case .removingEvents: return String(localized: "Still removing events from \(account.displayName)…")
         }
     }
 

@@ -183,7 +183,10 @@ struct YourDataSettings: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(format.title).foregroundStyle(.textPrimary)
-                            Text(format.detail)
+                            SlowWorkText(
+                                usual: format.detail,
+                                work: exports.isExporting == format
+                                    ? String(localized: "Still writing your pages to a file…") : nil)
                                 .font(.caption)
                                 .foregroundStyle(.textSecondary)
                         }
