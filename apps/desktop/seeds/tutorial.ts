@@ -19,6 +19,13 @@ async function alreadySeeded(adapter: StorageAdapter): Promise<boolean> {
   return results.some((r) => r.title.startsWith(MARKER));
 }
 
+/** Names iCloud sync only in a build whose Settings offers it. */
+function privacyLine(): string {
+  const exception = __PIKOS_ICLOUD_SYNC__ ? " unless you turn on iCloud sync" : "";
+
+  return `Your pages stay on this device${exception}. There is no account, and nothing is tracked.`;
+}
+
 /** A combo as running text, written the way the app's own shortcut hints write it: "⌘N" on Mac, "Ctrl+N" elsewhere. */
 function shortcut(combo: string): string {
   return formatCombo(combo).join(IS_MACOS ? "" : "+");
@@ -66,7 +73,7 @@ export async function seedTutorial(
     content: doc(
       p(
         "Every page is something you can write in, schedule, and check off when it’s done. " +
-          "Everything stays on your device. No account, no cloud, nothing tracked."
+          privacyLine()
       ),
       h3("A few things to try"),
       bullets(

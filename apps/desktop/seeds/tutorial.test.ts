@@ -26,6 +26,18 @@ describe("seedTutorial", () => {
     expect(welcomePage!.title).toMatch(/Welcome to Pikos/);
   });
 
+  it.each([
+    [true, "Your pages stay on this device unless you turn on iCloud sync."],
+    [false, "Your pages stay on this device."],
+  ])("says where pages are kept when the build's iCloud sync is %s", async (hasSync, line) => {
+    vi.stubGlobal("__PIKOS_ICLOUD_SYNC__", hasSync);
+    const adapter = new MockStorageAdapter();
+    const result = await seedTutorial(adapter);
+    vi.unstubAllGlobals();
+
+    expect((await adapter.getPage(result!.welcomePageId))!.content).toContain(line);
+  });
+
   it("creates page schedules for the welcome and how-it-works pages", async () => {
     const adapter = new MockStorageAdapter();
     await seedTutorial(adapter);

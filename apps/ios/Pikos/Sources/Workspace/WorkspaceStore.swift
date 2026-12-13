@@ -490,7 +490,7 @@ public final class WorkspaceStore {
                 String(localized: "Notes, tasks and a calendar in one app, stored on your device."),
                 String(
                     localized: """
-                        Every page is something you can write in, schedule, and tick off when it's done. Everything stays on this device. There is no account, and nothing is sent anywhere.
+                        Every page is something you can write in, schedule, and tick off when it's done. Your pages stay on this device unless you turn on iCloud sync. There is no account, and nothing is tracked.
 
                         A few things to try:
 
