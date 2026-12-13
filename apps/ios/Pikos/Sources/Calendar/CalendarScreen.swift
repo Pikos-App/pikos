@@ -15,7 +15,6 @@ struct CalendarScreen: View {
     /// keep the grid up while the next range loads, so paging does not flash blank.
     @State private var hasLoaded = false
     @State private var now = WallClockDay.instant(from: Date())
-    @State private var occurrences = OccurrenceActions()
     @State private var actions = PageActionState()
     @State private var isJumping = false
     @State private var steppedForward = true
@@ -103,7 +102,6 @@ struct CalendarScreen: View {
                 }
         )
         .background(.surfacePrimary)
-        .occurrenceActionSheets(occurrences)
         .pageActionSheets($actions)
         .animation(reduceMotion ? nil : .pkQuick, value: isJumping)
         .onChange(of: route.weekFocus) { _, focus in
@@ -218,11 +216,7 @@ struct CalendarScreen: View {
                     hourHeightBase: settings.calendarDensity.hourHeight,
                     folderColors: folderColors,
                     actions: $actions,
-                    occurrences: occurrences,
                     onOpen: { pageId in openPage(pageId) },
-                    onToggleDone: { entry in
-                        Task { await store.setStatus(pageId: entry.pageId, done: entry.status != "done") }
-                    },
                     onCreate: { day, minute, minutes in create(on: day, at: minute, minutes: minutes) },
                     onDrop: { page, day, minute in drop(page, on: day, at: minute) },
                     onDropAllDay: { page, day in dropAllDay(page, on: day) }

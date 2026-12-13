@@ -12,6 +12,9 @@ struct RepeatSheet: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
+    /// The day the series starts on, which the rule is written from and the presets are named from.
+    /// A later date on the calendar carries its own day instead, so it's read again on opening.
+    @State private var start: String?
     @State private var current: PageRepeat?
     @State private var freq: RepeatFreq = .weekly
     @State private var interval = 1
@@ -26,6 +29,11 @@ struct RepeatSheet: View {
     @State private var kept: (freq: RepeatFreq, label: String)?
     /// An end being nudged, saved once the stepper or picker has been still for a moment.
     @State private var pendingEndsSave: Task<Void, Never>?
+
+    init(page: PageFacts) {
+        self.page = page
+        _start = State(initialValue: page.scheduledStart)
+    }
 
     var body: some View {
         NavigationStack {
@@ -67,7 +75,7 @@ struct RepeatSheet: View {
             .task { await load() }
         }
         .onDisappear {
-            guard isEditable, repeats, page.scheduledStart != nil else { return }
+            guard isEditable, repeats, start != nil else { return }
             if isCustom {
                 saveCustom()
             } else if let pending = pendingEndsSave {
@@ -94,7 +102,7 @@ struct RepeatSheet: View {
                         }
                     }
                 }
-                .disabled(preset.rule != nil && page.scheduledStart == nil)
+                .disabled(preset.rule != nil && start == nil)
             }
             Button {
                 isCustom = true
@@ -108,9 +116,9 @@ struct RepeatSheet: View {
                     }
                 }
             }
-            .disabled(page.scheduledStart == nil)
+            .disabled(start == nil)
         } footer: {
-            if page.scheduledStart == nil {
+            if start == nil {
                 // Every occurrence is derived from the page's date, so there is nothing to repeat
                 // from until it has one.
                 Text("Give the page a date first. A repeat needs somewhere to start.")
@@ -304,6 +312,7 @@ struct RepeatSheet: View {
     }
 
     private func load() async {
+        if let head = await store.page(id: page.id) { start = head.scheduledStart }
         let answer = await store.pageRepeat(for: page.id) ?? .never
         current = answer
         if case .editable(let value, let label) = answer {
@@ -319,7 +328,7 @@ struct RepeatSheet: View {
     }
 
     private var anchor: RepeatAnchor {
-        RepeatAnchor(page.scheduledStart.flatMap { StorageTimestamp.wallClock($0) } ?? Date())
+        RepeatAnchor(start.flatMap { StorageTimestamp.wallClock($0) } ?? Date())
     }
 
     private var presets: [RepeatPreset] { RepeatPreset.all(from: anchor) }

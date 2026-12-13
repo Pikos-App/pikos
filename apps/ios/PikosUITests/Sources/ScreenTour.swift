@@ -210,14 +210,16 @@ final class ScreenTour: PikosUITestCase {
         relaunch(["PIKOS_DEMO_PANE": "week"])
         if longPressBlock("Water the plants") {
             shot(section, 8, "Repeating block menu")
-            if tapMenuItem(app.buttons["Delete this date"].firstMatch, "delete date") {
+            if tapMenuItem(app.buttons["Delete"].firstMatch, "delete") {
                 settle(1)
-                shot(section, 9, "Delete a date, with days behind it")
+                shot(section, 9, "Delete a repeating page, asked which dates")
             }
         }
         relaunch(["PIKOS_DEMO_PANE": "week"])
-        if longPressBlock("Water the plants"), tapMenuItem(app.buttons["Move…"].firstMatch, "move one") {
-            shot(section, 10, "Move one occurrence")
+        if longPressBlock("Water the plants"), tapMenuItem(app.buttons["When"].firstMatch, "when"),
+            tapMenuItem(app.buttons["Pick a time…"].firstMatch, "pick a time")
+        {
+            shot(section, 10, "Time, on one date of a series")
         }
     }
 

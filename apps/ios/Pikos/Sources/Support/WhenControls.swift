@@ -32,6 +32,8 @@ struct WhenMenuItems: View {
     var onPickDate: (() -> Void)?
     var onPickTime: (() -> Void)?
     var onClear: (() -> Void)?
+    /// What else clearing the date does, said under it.
+    var clearNote: String?
 
     var body: some View {
         ForEach(choices) { choice in
@@ -57,6 +59,7 @@ struct WhenMenuItems: View {
         if let onClear {
             Button(action: onClear) {
                 Label("No date", systemImage: "calendar.badge.minus")
+                if let clearNote { Text(clearNote) }
             }
         }
     }

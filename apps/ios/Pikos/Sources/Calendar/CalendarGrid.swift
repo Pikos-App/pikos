@@ -12,10 +12,7 @@ struct CalendarGrid: View {
     let hourHeightBase: CGFloat
     let folderColors: [String: Color]
     @Binding var actions: PageActionState
-    let occurrences: OccurrenceActions
     let onOpen: (String) -> Void
-    /// Tick or untick a one-off block, which *is* its page.
-    let onToggleDone: (CalendarEntry) -> Void
     /// A press on empty grid, let go: the day, the minute it starts, and how long it was dragged
     /// out to, or nil when the finger never left the quarter hour it pressed.
     let onCreate: (String, Int, Int?) -> Void
@@ -236,9 +233,9 @@ struct CalendarGrid: View {
             y: CGFloat(bar.row) * metrics.allDayRowHeight)
         .contentShape(.accessibility, Rectangle())
         .onTapGesture { if let entry { onOpen(entry.pageId) } }
-        .contextMenu { if let entry { OccurrenceMenu(entry: entry, pageActions: $actions, occurrences: occurrences) } }
+        .contextMenu { if let entry { PageActionsMenu(page: PageFacts(entry), state: $actions) } }
         .modifier(LiftableBlock(page: entry.flatMap { canLift($0) ? PageFacts($0) : nil }))
-        .modifier(SpokenAllDayBar(entry: entry, day: spokenDays(covered), actions: $actions, occurrences: occurrences))
+        .modifier(SpokenAllDayBar(entry: entry, day: spokenDays(covered), actions: $actions))
     }
 
     /// The occurrence a bar stands for. A Mon/Wed/Fri series is three bars sharing one page id, each
@@ -519,25 +516,23 @@ struct CalendarGrid: View {
                         isDone: entry.status == "done",
                         height: placed.height,
                         showsText: slot.width >= Self.minimumTextWidth,
-                        showsCheckbox: !entry.isRecurring || entry.canCompleteOccurrence,
+                        showsCheckbox: !PageFacts(entry).waitsForEarlierDay,
                         isRecurring: entry.isRecurring,
                         squaredTop: block.isContinuationBefore,
                         squaredBottom: block.isContinuationAfter,
-                        onToggle: {
-                            if entry.isRecurring { complete(entry) } else { onToggleDone(entry) }
-                        }
+                        onToggle: { toggleDone(entry) }
                     )
                     .frame(width: max(slot.width - 3, 1), height: placed.height)
                     // Without it VoiceOver and the UI tests see the block as the column under it.
                     .contentShape(.accessibility, Rectangle())
                     .onTapGesture { onOpen(entry.pageId) }
-                    .contextMenu { OccurrenceMenu(entry: entry, pageActions: $actions, occurrences: occurrences) }
+                    .contextMenu { PageActionsMenu(page: PageFacts(entry), state: $actions) }
                     .modifier(LiftableBlock(page: canLift(entry) ? PageFacts(entry) : nil))
                     .modifier(
                         SpokenCalendarBlock(
                             entry: entry, day: spokenDays([day]),
                             continuesBefore: block.isContinuationBefore, continuesAfter: block.isContinuationAfter,
-                            actions: $actions, occurrences: occurrences))
+                            actions: $actions))
                     .offset(x: slot.x + 1.5, y: placed.top)
                 }
             }
@@ -656,9 +651,8 @@ struct CalendarGrid: View {
 
     // MARK: - What can be done to one block
 
-    /// Finish the occurrence this block is, rather than the one the series owes next.
-    private func complete(_ entry: CalendarEntry) {
-        Task { await occurrences.act(.complete, on: entry, in: store) }
+    private func toggleDone(_ entry: CalendarEntry) {
+        Task { await OccurrenceActions.toggleDone(PageFacts(entry), asking: $actions, in: store) }
     }
 
     private func color(for entry: CalendarEntry) -> Color {
@@ -761,11 +755,10 @@ private struct SpokenAllDayBar: ViewModifier {
     let entry: CalendarEntry?
     let day: String?
     @Binding var actions: PageActionState
-    let occurrences: OccurrenceActions
 
     func body(content: Content) -> some View {
         if let entry {
-            content.modifier(SpokenCalendarBlock(entry: entry, day: day, actions: $actions, occurrences: occurrences))
+            content.modifier(SpokenCalendarBlock(entry: entry, day: day, actions: $actions))
         } else {
             content.accessibilityHidden(true)
         }

@@ -19,7 +19,6 @@ struct DayPeek: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var entries: [CalendarEntry] = []
-    @State private var occurrences = OccurrenceActions()
     @State private var headerHeight: CGFloat = 32
     @State private var isOverAllDay = false
 
@@ -40,7 +39,6 @@ struct DayPeek: View {
         // Fixed hour rows, as on the calendar's grid: past this size the hour labels broke a digit
         // to a line.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .occurrenceActionSheets(occurrences)
         // On the outermost view: a target inside the timeline, or one that only exists once a page
         // is lifted, is never found by the drag session.
         .onDrop(
@@ -261,8 +259,8 @@ struct DayPeek: View {
                 )
                 .frame(width: max(slot.width, 1), height: placed.height)
                 .onTapGesture { route.open(page: entry.pageId) }
-                .contextMenu { OccurrenceMenu(entry: entry, pageActions: $actions, occurrences: occurrences) }
-                .modifier(SpokenCalendarBlock(entry: entry, actions: $actions, occurrences: occurrences))
+                .contextMenu { PageActionsMenu(page: PageFacts(entry), state: $actions) }
+                .modifier(SpokenCalendarBlock(entry: entry, actions: $actions))
                 .position(
                     x: Self.gutter + slot.x + max(slot.width, 1) / 2,
                     y: placed.top - origin + placed.height / 2)

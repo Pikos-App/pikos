@@ -70,7 +70,7 @@ final class UpNextTests: PikosUITestCase {
     }
 
     // qa: IOS-141:2
-    func testHoldingARepeatingBlockInUpNextOffersThisDatesOwnVerbs() {
+    func testARepeatingBlockInUpNextHasThePagesMenu() {
         launch(with: ["Standup every day at \(soon)"])
         showView("Inbox")
         allowNotificationsIfAsked()
@@ -78,10 +78,17 @@ final class UpNextTests: PikosUITestCase {
         let firstDay = scheduledStart(titled: "Standup")
 
         holdForMenu(block)
-        XCTAssertTrue(app.buttons["Move…"].firstMatch.exists(within: 5))
-        XCTAssertTrue(app.buttons["Delete this date"].firstMatch.exists)
-        XCTAssertTrue(tapInMenu(app.buttons["Complete this one"].firstMatch))
-        wait(until: { self.scheduledStart(titled: "Standup") != firstDay })
+        XCTAssertTrue(app.buttons["Priority"].firstMatch.exists(within: 5), "the page's own menu")
+        XCTAssertTrue(app.buttons["When"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Move…"].exists)
+        tapInMenu(app.buttons["Complete"].firstMatch)
+        wait(until: { self.finished("Standup", on: firstDay) == "1" })
+    }
+
+    private func finished(_ title: String, on start: String?) -> String? {
+        pageColumn(
+            "(SELECT COUNT(*) FROM pages p WHERE p.title = pages.title AND p.status = 'done' AND p.scheduled_start = '\(start ?? "")')",
+            titled: title)
     }
 
     func testTheDaySitsUnderEveryListButTheTwoThatAreTheSchedule() {

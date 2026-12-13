@@ -96,7 +96,7 @@ final class RepeatTests: PikosUITestCase {
         XCTAssertTrue(blocks.firstMatch.exists(within: Self.timeout), "yesterday's date of the series")
         let block = blocks.allElementsBoundByIndex.first(where: \.isHittable) ?? blocks.firstMatch
         holdForMenu(block)
-        let complete = app.buttons["Complete this one"].firstMatch
+        let complete = app.buttons["Complete"].firstMatch
         XCTAssertTrue(complete.exists(within: Self.timeout))
         XCTAssertTrue(complete.isEnabled, "a later date before today can be ticked")
         tapInMenu(complete)
@@ -109,6 +109,102 @@ final class RepeatTests: PikosUITestCase {
         justThisOne.tap()
 
         XCTAssertTrue(justThisOne.isGone(within: Self.timeout))
+    }
+
+    // qa: IOS-182
+    func testALaterDateOnTheCalendarHasTheListsMenuAndMovesTakesATimeAndDeletesAlone() {
+        launch(with: ["Water the plants today every day"])
+        let title = app.collectionViews.staticTexts["Water the plants"].firstMatch
+        XCTAssertTrue(title.exists(within: Self.timeout))
+        holdForMenu(title)
+        assertMenu(names: shortDay(0))
+        XCTAssertTrue(app.buttons["Complete"].firstMatch.isEnabled)
+        tapInMenu(app.buttons["Complete"].firstMatch)
+        wait(until: { self.scheduledStart(titled: "Water the plants") == self.day(1) })
+
+        openCalendar(daysAhead: 2)
+        holdTheBar()
+        assertMenu(names: shortDay(2))
+        XCTAssertTrue(menuText("Complete waits for its earlier open day.").exists)
+        XCTAssertTrue(app.buttons["Open"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Complete"].firstMatch.isEnabled, "a date after today waits for the one before it")
+
+        tapInMenu(whenItem)
+        tapInMenu(app.buttons["Pick a time…"].firstMatch)
+        let typedTime = textInput("Type a time")
+        XCTAssertTrue(typedTime.exists(within: Self.timeout), "the day drawer opens")
+        typedTime.tap()
+        typedTime.typeText("3pm")
+        app.buttons["Done"].firstMatch.tap()
+        choose("This Date")
+        wait(until: { self.pagesStarting(self.day(2) + "T15:00:00") == "1" })
+
+        app.buttons["Next"].firstMatch.tap()
+        holdTheBar()
+        tapInMenu(app.buttons["Today"].firstMatch)
+        choose("This Date")
+        wait(until: { self.pagesStarting(self.day(0), status: "not_started") == "1" })
+
+        app.buttons["Next"].firstMatch.tap()
+        holdTheBar()
+        scrollTheMenuToItsEnd()
+        tapInMenu(app.buttons["Delete"].firstMatch)
+        choose("Delete This Date")
+        wait(until: { self.deletedDates == self.day(4) })
+        XCTAssertEqual(storedRule(titled: "Water the plants"), "FREQ=DAILY", "and the series goes on")
+    }
+
+    // qa: IOS-185
+    func testAConnectedCalendarsDateCanBeRemovedFromPikosAndNotMoved() {
+        launch(with: ["Water the plants today every day"])
+        XCTAssertTrue(app.staticTexts["Water the plants"].firstMatch.exists(within: Self.timeout))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout))
+        alterWorkspace(
+            """
+            INSERT INTO sync_account (id, provider, display_name, auth_kind, created_at, updated_at)
+            VALUES ('account', 'caldav', 'Work', 'basic', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+            INSERT INTO page_sync (id, page_id, account_id, provider, calendar_id, external_id, ical_uid, created_at)
+            SELECT 'link', id, 'account', 'caldav', 'work', 'plants', 'plants', created_at
+            FROM pages WHERE title = 'Water the plants'
+            """)
+        app.activate()
+
+        openCalendar(daysAhead: 1)
+        holdTheBar()
+        let remove = app.buttons["Remove this date from Pikos"].firstMatch
+        XCTAssertTrue(remove.exists(within: 5))
+        XCTAssertTrue(app.buttons["Complete"].firstMatch.isEnabled, "a calendar's date is finished on its own day")
+        XCTAssertFalse(app.buttons["Tomorrow"].exists)
+        XCTAssertFalse(whenItem.exists)
+        XCTAssertFalse(repeatItem.exists)
+        XCTAssertFalse(app.buttons["Delete"].exists)
+        tapInMenu(remove)
+        wait(until: { self.deletedDates == self.day(1) })
+    }
+
+    // qa: IOS-183
+    func testALaterDatesRepeatAndNoDateActOnTheWholeSeriesFromItsFirstDate() {
+        launch(with: ["Water the plants today every day"])
+        openCalendar(daysAhead: 1)
+
+        holdTheBar()
+        tapInMenu(repeatItem)
+        let weekday = Date().formatted(.dateTime.weekday(.wide))
+        XCTAssertTrue(
+            app.buttons["Every week on \(weekday)"].exists(within: 5), "the presets are named from the series' first day")
+        app.buttons["Done"].firstMatch.tap()
+
+        holdTheBar()
+        tapInMenu(whenItem)
+        let noDate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'No date'")).firstMatch
+        XCTAssertTrue(noDate.exists(within: 5))
+        tapInMenu(noDate)
+        wait(until: { self.scheduledStart(titled: "Water the plants") == nil })
+
+        app.buttons["Undo"].firstMatch.tap()
+        wait(until: { self.scheduledStart(titled: "Water the plants") == self.day(0) })
+        XCTAssertEqual(storedRule(titled: "Water the plants"), "FREQ=DAILY;INTERVAL=1")
     }
 
     // qa: IOS-105
@@ -182,7 +278,7 @@ final class RepeatTests: PikosUITestCase {
 
     // qa: IOS-103
     func testALaterDateSentBackToTomorrowWithThisAndFollowingSplitsTheSeries() {
-        launch(with: ["Standup every day at 9am"])
+        launch(with: ["Standup today every day at 9am"])
         showView("Upcoming")
         allowNotificationsIfAsked()
         let title = app.collectionViews.staticTexts["Standup"].firstMatch
@@ -267,9 +363,77 @@ final class RepeatTests: PikosUITestCase {
         XCTAssertTrue(moved.exists(within: 5), "and the one date moves")
     }
 
+    private var whenItem: XCUIElement { app.buttons["When"].firstMatch }
+
+    private var repeatItem: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeat…'")).firstMatch
+    }
+
+    private func menuText(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    private func assertMenu(names header: String, line: UInt = #line) {
+        XCTAssertTrue(repeatItem.exists(within: 5), line: line)
+        XCTAssertTrue(menuText(header).exists, "the menu names the date it acts on", line: line)
+        XCTAssertFalse(app.buttons["Stop repeating"].exists, line: line)
+        XCTAssertFalse(app.buttons["Delete this date"].exists, line: line)
+    }
+
+    private func openCalendar(daysAhead: Int) {
+        app.buttons["Calendar"].firstMatch.tap()
+        XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout))
+        for _ in 0..<daysAhead { app.buttons["Next"].firstMatch.tap() }
+    }
+
+    private func holdTheBar() {
+        let bar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Water the plants, all day'")).firstMatch
+        XCTAssertTrue(bar.exists(within: Self.timeout))
+        holdForMenu(bar)
+    }
+
+    /// The calendar's menu hangs from a bar near the top, so its last items start out of sight.
+    private func scrollTheMenuToItsEnd() {
+        let tags = app.buttons["Tags…"].firstMatch
+        XCTAssertTrue(tags.exists(within: 5))
+        let from = tags.settledFrame()
+        TouchPath(stops: [
+            .init(point: CGPoint(x: from.midX, y: from.midY), hold: 0),
+            .init(point: CGPoint(x: from.midX, y: from.midY - 250), hold: 0.1),
+        ]).perform()
+    }
+
+    private func choose(_ answer: String) {
+        let button = app.buttons[answer].firstMatch
+        XCTAssertTrue(button.exists(within: 5), "a series asks which dates")
+        button.tap()
+    }
+
+    private func shortDay(_ offset: Int) -> String {
+        let date = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
+        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+
+    private func day(_ offset: Int) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return Calendar.current.date(byAdding: .day, value: offset, to: Date()).map(formatter.string(from:)) ?? ""
+    }
+
+    private func pagesStarting(_ start: String, status: String = "not_started") -> String? {
+        pageColumn(
+            "(SELECT COUNT(*) FROM pages p WHERE p.title = pages.title AND p.status = '\(status)' AND p.scheduled_start = '\(start)')",
+            titled: "Water the plants")
+    }
+
+    private var deletedDates: String? {
+        pageColumn(
+            "(SELECT group_concat(s.occurrence_date) FROM skip_set s JOIN pages p ON p.id = s.page_id WHERE p.title = pages.title)",
+            titled: "Water the plants")
+    }
+
     private func openRepeat(_ title: String) {
         holdForMenu(app.collectionViews.staticTexts[title].firstMatch)
-        let repeatItem = app.buttons["Repeat…"].firstMatch
         XCTAssertTrue(repeatItem.exists(within: Self.timeout))
         tapInMenu(repeatItem)
     }

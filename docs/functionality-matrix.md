@@ -519,9 +519,10 @@ completion until the head reaches today — one done page per missed day, nothin
 the same as here. Bounded twice: by today, and by the count the sheet offered. A step that fails
 to advance the head stops it too, so a rule the engine cannot move on cannot spin.
 iOS applies the identical rule from `CalendarEntry.is_synced_origin`, which carries sync
-_origin_ and not the lock: "Complete this one" appears on any occurrence of a synced-origin
-series and on a native series' own head block — a real block, drawn from the row — and never on
-a native virtual. The occurrence it names travels as one `Occurrence` record, because
+_origin_ and not the lock: Complete is on for any occurrence of a synced-origin series, for a
+native series' own head block — a real block, drawn from the row — and for a native virtual up to
+today, which asks about the open days before it. On a later native virtual it is off, and the
+menu's header says why. The occurrence it names travels as one `Occurrence` record, because
 `complete_recurring_page_impl` needs the date and the start together.
 ⁴⁴ Override rows exist only on synced series, whichever side authored them. A native move
 produces a clone + EXDATE instead. Why, and what a re-link does to them: ⁴² above. A provider's

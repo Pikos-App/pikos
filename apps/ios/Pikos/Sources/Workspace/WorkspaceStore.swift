@@ -245,6 +245,10 @@ public final class WorkspaceStore {
     /// which would read as data loss.
     public private(set) var isLoading = true
 
+    /// Every repeating page's rule in words, by page id, as a control shows it. Read with the list,
+    /// since a hold menu on a list row can't change once it's open.
+    private(set) var repeatLabels: [String: String] = [:]
+
     /// Bumped whenever the workspace has been written to and re-read. The list observes `pages`,
     /// but the calendar's occurrences are not in it, so it observes this to avoid showing a stale
     /// range.
@@ -488,7 +492,7 @@ public final class WorkspaceStore {
 
                         Complete. Tick its box in the list, on the page, or on the calendar.
 
-                        Repeats. Type something like "team meeting every monday at 9am", or hold a page and choose Repeat. To drop one date, hold it on the calendar and choose Delete this date.
+                        Repeats. Type something like "team meeting every monday at 9am", or hold a page and choose Repeat. To drop one date, hold it on the calendar, choose Delete, then Delete This Date.
 
                         Reminders. Pikos reminds you 10 minutes before a scheduled page starts. Change it for one page from the bell at the top of the page, or for every page in Settings › Reminders.
                         """)
@@ -504,7 +508,7 @@ public final class WorkspaceStore {
 
                         Several at once. Tap Select at the top, and act on everything you tick.
 
-                        On the calendar. Tap the title to jump to another date or show more days. Hold a block to move it, complete it or skip it, or hold the bar at its top or bottom edge and drag to change how long it runs.
+                        On the calendar. Tap the title to jump to another date or show more days. Hold a block to move it, complete it or delete it, or hold the bar at its top or bottom edge and drag to change how long it runs.
 
                         Search. Tap a chip under Narrow to, or type a folder or tag name, to search inside it.
 
@@ -579,6 +583,8 @@ public final class WorkspaceStore {
         } else {
             await countCompleted()
         }
+        repeatLabels = try await workspace.repeatLabels()
+            .mapValues { $0.prefix(1).uppercased() + $0.dropFirst() }
         isLoading = false
         dataVersion += 1
     }
@@ -1506,6 +1512,11 @@ public final class WorkspaceStore {
         }
     }
 
+    /// How a page repeats, in words. Nil for one that doesn't.
+    func repeatLabel(of page: PageFacts) -> String? {
+        page.isRecurring ? repeatLabels[page.id] ?? String(localized: "Repeats") : nil
+    }
+
     /// Make a page repeat, or change how it does. Returns whether it took, so a sheet knows whether
     /// to close. The workspace refuses a page with no date, a rule it cannot represent, and one a
     /// calendar owns, each with a sentence worth showing.
@@ -1548,11 +1559,19 @@ public final class WorkspaceStore {
     }
 
     /// No date: take a page's date away, and stop a repeating page repeating first.
-    /// The notice offers the date and any repeat back.
+    /// The notice offers the date and any repeat back. The date is read fresh, since a calendar block
+    /// carries its own rather than the series' first, and Undo starts the series from what it's given.
     func clearDate(_ page: PageFacts) async {
         guard let workspace else { return }
-        let previous = await previousDate(
-            pageId: page.id, start: page.scheduledStart, end: page.scheduledEnd, isRecurring: page.isRecurring)
+        let previous: PreviousDate
+        do {
+            let head = try await workspace.getPage(id: page.id)
+            previous = await previousDate(
+                pageId: page.id, start: head.scheduledStart, end: head.scheduledEnd, isRecurring: page.isRecurring)
+        } catch {
+            fail("clear the date", error, id: page.id)
+            return
+        }
 
         do {
             if page.isRecurring {
@@ -2050,45 +2069,17 @@ public final class WorkspaceStore {
 
     // MARK: - One occurrence at a time
 
-    /// The earlier occurrences of this block's series that are still open, oldest first, with
+    /// The earlier dates of this page's series that are still open, oldest first, with
     /// anything already resolved taken out. Empty means acting on this one needs no question.
-    public func backlog(behind entry: CalendarEntry) async -> [String] {
-        guard let workspace, entry.isRecurring else { return [] }
+    func backlog(behind page: PageFacts) async -> [String] {
+        guard let workspace, let date = page.occurrenceDate else { return [] }
         do {
             return try await workspace.occurrenceBacklog(
-                pageId: entry.pageId, occurrenceDate: occurrence(of: entry).originalDate)
+                pageId: page.id, occurrenceDate: date)
         } catch {
             // A question that cannot be asked is not worth an alert: the caller acts on the one
             // occurrence.
-            logQuietly("read the earlier occurrences", error, id: entry.pageId)
-            return []
-        }
-    }
-
-    /// Skip this occurrence and every open day behind it. Nothing is destroyed, so no confirmation:
-    /// one before every skip would make the common case two taps. The undo is offered afterwards
-    /// through `notice`. The gestured date goes first so the notice's count matches what the sheet
-    /// offered.
-    public func skipOccurrences(
-        _ entry: CalendarEntry, andBacklog backlog: [String], title: String
-    ) async -> [String] {
-        guard let workspace else { return [] }
-        let dates = [occurrence(of: entry).originalDate] + backlog
-        let pageId = entry.pageId
-        do {
-            let skipped = try await workspace.skipOccurrences(pageId: pageId, dates: dates)
-            await refresh()
-            guard !skipped.isEmpty else { return skipped }
-            notice = Notice(
-                skipped.count == 1
-                    ? String(localized: "Deleted one day of “\(title)”")
-                    : String(localized: "Deleted \(skipped.count) days of “\(title)”"),
-                action: Notice.Action(title: String(localized: "Undo")) { [weak self] in
-                    await self?.unskipOccurrences(pageId: pageId, dates: skipped)
-                })
-            return skipped
-        } catch {
-            fail("skip the occurrence", error, id: pageId)
+            logQuietly("read the earlier occurrences", error, id: page.id)
             return []
         }
     }
@@ -2123,25 +2114,21 @@ public final class WorkspaceStore {
         }
     }
 
-    /// Complete this occurrence and every open day behind it, each as its own finished page.
-    /// Returns how many were completed, counting the gestured one.
-    public func completeOccurrences(_ entry: CalendarEntry, andBacklog backlog: [String]) async
-        -> Int
-    {
-        guard let workspace else { return 0 }
+    /// Complete this date of a series and every open day behind it, each as its own finished page.
+    func completeOccurrences(_ page: PageFacts, andBacklog backlog: [String]) async {
+        guard let workspace, let date = page.occurrenceDate, let start = page.scheduledStart else { return }
         do {
             _ = try await workspace.completeRecurringOccurrence(
-                pageId: entry.pageId, occurrence: occurrence(of: entry))
-            let more = try await workspace.completeOccurrencesToToday(
-                pageId: entry.pageId, maxSteps: UInt32(backlog.count))
+                pageId: page.id,
+                occurrence: Occurrence(originalDate: date, scheduledStart: start, scheduledEnd: page.scheduledEnd))
+            _ = try await workspace.completeOccurrencesToToday(
+                pageId: page.id, maxSteps: UInt32(backlog.count))
             landings += 1
             await refresh()
-            await sayWhenItComesBack(pageId: entry.pageId)
-            return Int(more) + 1
+            await sayWhenItComesBack(pageId: page.id)
         } catch {
-            fail("complete the occurrence", error, id: entry.pageId)
+            fail("complete the occurrence", error, id: page.id)
             await refresh()
-            return 0
         }
     }
 
@@ -2210,16 +2197,6 @@ public final class WorkspaceStore {
         var errorDescription: String? { String(localized: "The series has no first date to move from.") }
     }
 
-    /// Which occurrence a drawn block is, in the terms the sets are keyed by. A projected block
-    /// carries the rule's date; a real one (the series head) does not, so its date is the first ten
-    /// characters of its start, the same slice `pikos-db` takes, so the two cannot disagree.
-    private func occurrence(of entry: CalendarEntry) -> Occurrence {
-        Occurrence(
-            originalDate: entry.originalDate ?? String(entry.scheduledStart.prefix(10)),
-            scheduledStart: entry.scheduledStart,
-            scheduledEnd: entry.scheduledEnd)
-    }
-
     /// What is in the trash, newest first. Fetched on demand: the trash is opened rarely, so
     /// keeping it live would be paid for on every refresh.
     public func trashedPages() async -> [TrashedPage] {
@@ -2254,35 +2231,6 @@ public final class WorkspaceStore {
                 })
         } catch {
             fail("delete the page", error, id: pageId)
-        }
-    }
-
-    /// Stop a page repeating from the list, in one tap. The page stays on the date it was last on;
-    /// what goes is the rule. Undo re-applies a rule the picker can hold; a richer one ("the last
-    /// Friday of the month") cannot be rebuilt here, so the notice offers nothing that would half
-    /// work.
-    public func stopRepeating(pageId: String, title: String) async {
-        guard let workspace else { return }
-        // Read only to offer the way back, so a failure costs the Undo and nothing else.
-        var previous: PageRepeat?
-        do {
-            previous = try await workspace.pageRepeat(pageId: pageId)
-        } catch {
-            logQuietly("read the rule to offer an undo", error, id: pageId)
-        }
-        do {
-            try await workspace.removePageRepeat(pageId: pageId)
-            await refresh()
-            let name = title.isEmpty ? String(localized: "Page") : "“\(title)”"
-            var undo: Notice.Action?
-            if case .editable(let rule, _) = previous {
-                undo = Notice.Action(title: "Undo") { [weak self] in
-                    await self?.setRepeat(pageId: pageId, to: rule)
-                }
-            }
-            notice = Notice(String(localized: "\(name) no longer repeats"), action: undo)
-        } catch {
-            fail("stop the page repeating", error, id: pageId)
         }
     }
 

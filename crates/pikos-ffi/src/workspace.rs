@@ -12,6 +12,7 @@
 //! One writer in the app process, extensions read-only, WAL mode: [`ReadOnlyWorkspace`]
 //! enforces that by type, and WAL comes from `pikos_db::open_pool`.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -2133,15 +2134,24 @@ impl Workspace {
             }
         }
     }
+
+    /// Every repeating page's rule in words, by page id. One read for all of them, so a menu can
+    /// say how its page repeats the moment it opens.
+    pub async fn repeat_labels(&self) -> Result<HashMap<String, String>, WorkspaceError> {
+        let rules = pikos_db::list_recurrence_rules_impl(&self.pool).await?;
+
+        Ok(rules
+            .into_iter()
+            .map(|rule| (rule.page_id, repeat_label(&rule.rrule)))
+            .collect())
+    }
+
     /// What a page repeats as, and whether this editor may change it.
     pub async fn page_repeat(&self, page_id: String) -> Result<PageRepeat, WorkspaceError> {
         let Some(rule) = pikos_db::get_recurrence_rule_impl(&self.pool, &page_id).await? else {
             return Ok(PageRepeat::Never);
         };
-        // Labels any rule, including ones the picker can't hold, so a reader who can't change a
-        // repeat is still told what it is.
-        let label =
-            pikos_recurrence::rrule_to_label(&rule.rrule).unwrap_or_else(|| "Repeats".to_string());
+        let label = repeat_label(&rule.rrule);
 
         // Two reasons to lock, both checked: the guard covers what the picker can't express,
         // the sync lock what isn't ours to express. `schedule_locked` comes with the summary.
@@ -3256,6 +3266,12 @@ impl Workspace {
             pool: self.pool.clone(),
         })
     }
+}
+
+/// Labels any rule, including ones the picker can't hold, so a reader who can't change a repeat is
+/// still told what it is.
+fn repeat_label(rrule: &str) -> String {
+    pikos_recurrence::rrule_to_label(rrule).unwrap_or_else(|| "Repeats".to_string())
 }
 
 /// The empty Tiptap document, matching what the editor produces for a new page.

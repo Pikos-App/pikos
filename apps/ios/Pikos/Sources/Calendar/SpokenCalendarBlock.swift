@@ -11,9 +11,9 @@ struct SpokenCalendarBlock: ViewModifier {
     var continuesBefore = false
     var continuesAfter = false
     @Binding var actions: PageActionState
-    let occurrences: OccurrenceActions
 
     @Environment(WorkspaceStore.self) private var store
+    @Environment(ExportStore.self) private var exports
     @Environment(Route.self) private var route
 
     func body(content: Content) -> some View {
@@ -37,49 +37,9 @@ struct SpokenCalendarBlock: ViewModifier {
             continuesBefore: continuesBefore, continuesAfter: continuesAfter)
     }
 
-    // MARK: - Verbs
+    private var verbs: [PageVerbs.Verb] {
+        let open = PageVerbs.Verb(name: String(localized: "Open")) { route.open(page: entry.pageId) }
 
-    private struct Verb: Identifiable {
-        let name: LocalizedStringKey
-        let run: () -> Void
-        let id: Int
-    }
-
-    private var verbs: [Verb] {
-        let open = (LocalizedStringKey("Open"), { route.open(page: entry.pageId) })
-        let all = [open] + (entry.isRecurring ? occurrenceVerbs : [toggle])
-
-        return all.enumerated().map { index, verb in Verb(name: verb.0, run: verb.1, id: index) }
-    }
-
-    private var toggle: (LocalizedStringKey, () -> Void) {
-        let isDone = entry.status == "done"
-
-        return (
-            isDone ? "Reopen" : "Complete",
-            { Task { await store.setStatus(pageId: entry.pageId, done: !isDone) } }
-        )
-    }
-
-    private var occurrenceVerbs: [(LocalizedStringKey, () -> Void)] {
-        var verbs: [(LocalizedStringKey, () -> Void)] = []
-
-        if entry.status != "done" {
-            if entry.canCompleteOccurrence {
-                verbs.append(("Complete this one", { Task { await occurrences.act(.complete, on: entry, in: store) } }))
-            }
-
-            if entry.canMoveOccurrence {
-                verbs.append(("Move", { occurrences.moving = OccurrenceActions.Moving(entry: entry) }))
-            }
-
-            verbs.append((entry.deleteDateLabel, { Task { await occurrences.act(.skip, on: entry, in: store) } }))
-        }
-
-        if !entry.scheduleLocked {
-            verbs.append(("Delete", { actions.delete(PageFacts(entry), in: store) }))
-        }
-
-        return verbs
+        return [open] + PageVerbs(page: PageFacts(entry), state: $actions, store: store, exports: exports).all
     }
 }

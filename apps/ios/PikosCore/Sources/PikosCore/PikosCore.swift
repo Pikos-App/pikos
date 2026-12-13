@@ -1581,6 +1581,12 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
     func reorderPages(folderId: String?, orderedIds: [String]) async throws 
     
     /**
+     * Every repeating page's rule in words, by page id. One read for all of them, so a menu can
+     * say how its page repeats the moment it opens.
+     */
+    func repeatLabels() async throws  -> [String: String]
+    
+    /**
      * Put the database at `backup` back as this workspace, through the Mac's restore: what is
      * there is snapshotted first, and with device sync started every restored row goes out as a
      * new write and what the backup lacks is deleted on every device.
@@ -3663,6 +3669,26 @@ open func reorderPages(folderId: String?, orderedIds: [String])async throws   {
             completeFunc: ffi_pikos_ffi_rust_future_complete_void,
             freeFunc: ffi_pikos_ffi_rust_future_free_void,
             liftFunc: { $0 },
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
+    /**
+     * Every repeating page's rule in words, by page id. One read for all of them, so a menu can
+     * say how its page repeats the moment it opens.
+     */
+open func repeatLabels()async throws  -> [String: String]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_method_workspace_repeat_labels(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_pikos_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterDictionaryStringString.lift,
             errorHandler: FfiConverterTypeWorkspaceError_lift
         )
 }
@@ -11508,6 +11534,32 @@ fileprivate struct FfiConverterDictionaryStringInt64: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterDictionaryStringString: FfiConverterRustBuffer {
+    public static func write(_ value: [String: String], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for (key, value) in value {
+            FfiConverterString.write(key, into: &buf)
+            FfiConverterString.write(value, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [String: String] {
+        let len: Int32 = try readInt(&buf)
+        var dict = [String: String]()
+        dict.reserveCapacity(Int(len))
+        for _ in 0..<len {
+            let key = try FfiConverterString.read(from: &buf)
+            let value = try FfiConverterString.read(from: &buf)
+            dict[key] = value
+        }
+        return dict
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterDictionaryStringTypeSyncValue: FfiConverterRustBuffer {
     public static func write(_ value: [String: SyncValue], into buf: inout [UInt8]) {
         let len = Int32(value.count)
@@ -12173,6 +12225,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_reorder_pages() != 54361) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_method_workspace_repeat_labels() != 19053) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_restore_backup() != 41114) {

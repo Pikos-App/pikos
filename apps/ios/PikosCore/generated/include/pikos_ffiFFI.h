@@ -693,6 +693,11 @@ uint64_t uniffi_pikos_ffi_fn_method_workspace_reorder_folders(uint64_t ptr, Rust
 uint64_t uniffi_pikos_ffi_fn_method_workspace_reorder_pages(uint64_t ptr, RustBuffer folder_id, RustBuffer ordered_ids
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_REPEAT_LABELS
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_REPEAT_LABELS
+uint64_t uniffi_pikos_ffi_fn_method_workspace_repeat_labels(uint64_t ptr
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_RESTORE_BACKUP
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_RESTORE_BACKUP
 uint64_t uniffi_pikos_ffi_fn_method_workspace_restore_backup(uint64_t ptr, RustBuffer backup
@@ -1804,6 +1809,12 @@ uint16_t uniffi_pikos_ffi_checksum_method_workspace_reorder_folders(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_REORDER_PAGES
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_REORDER_PAGES
 uint16_t uniffi_pikos_ffi_checksum_method_workspace_reorder_pages(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_REPEAT_LABELS
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_METHOD_WORKSPACE_REPEAT_LABELS
+uint16_t uniffi_pikos_ffi_checksum_method_workspace_repeat_labels(void
     
 );
 #endif

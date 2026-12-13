@@ -2796,6 +2796,42 @@ async fn a_repeat_survives_being_read_back_and_changed() {
     assert!(rules[0].rrule.contains("FREQ=DAILY"), "{}", rules[0].rrule);
 }
 
+#[tokio::test]
+async fn every_repeating_page_is_labelled_with_its_rule_and_no_other_page_is() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    ws.create_page(new_page("Once")).await.unwrap();
+    let standup = ws
+        .create_page(NewPage {
+            scheduled_start: Some("2099-03-16T09:00:00".to_string()),
+            ..new_page("Standup")
+        })
+        .await
+        .unwrap();
+    ws.set_page_repeat(
+        standup.id.clone(),
+        Repeat {
+            freq: RepeatFreq::Daily,
+            interval: 1,
+            weekdays: vec![],
+            month_week: None,
+            ends: RepeatEnds::Never,
+            keeps_pattern: false,
+        },
+    )
+    .await
+    .unwrap();
+
+    let PageRepeat::Editable { label, .. } = ws.page_repeat(standup.id.clone()).await.unwrap()
+    else {
+        panic!("a daily repeat is editable");
+    };
+    assert_eq!(
+        ws.repeat_labels().await.unwrap(),
+        std::collections::HashMap::from([(standup.id, label)])
+    );
+}
+
 /// The anchor moves with the rule.
 #[tokio::test]
 async fn changing_the_weekday_moves_the_head_onto_it() {

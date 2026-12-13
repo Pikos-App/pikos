@@ -21,6 +21,10 @@ struct PageFacts: Identifiable, Hashable {
     /// The rule's date this page stands for, which a repeating page's move or delete of one
     /// date is keyed by: the head's own day, or a projected block's original date.
     let occurrenceDate: String?
+    /// Made from a block on a calendar, so its dates are the block's.
+    let isCalendarBlock: Bool
+    /// A date of a series that can't be finished until the open day before it is.
+    let waitsForEarlierDay: Bool
 
     init(_ page: PageSummary) {
         id = page.id
@@ -34,6 +38,8 @@ struct PageFacts: Identifiable, Hashable {
         isRecurring = page.isRecurring
         scheduleLocked = page.scheduleLocked
         occurrenceDate = page.scheduledStart.map { String($0.prefix(10)) }
+        isCalendarBlock = false
+        waitsForEarlierDay = false
     }
 
     init(_ page: Page) {
@@ -48,10 +54,13 @@ struct PageFacts: Identifiable, Hashable {
         isRecurring = page.isRecurring
         scheduleLocked = page.scheduleLocked
         occurrenceDate = page.scheduledStart.map { String($0.prefix(10)) }
+        isCalendarBlock = false
+        waitsForEarlierDay = false
     }
 
     /// From a calendar block. The dates are the block's own, so a projected occurrence's rather
     /// than the head's: a move or delete from the block is of that one date.
+    @MainActor
     init(_ entry: CalendarEntry) {
         id = entry.pageId
         title = entry.title
@@ -64,6 +73,8 @@ struct PageFacts: Identifiable, Hashable {
         isRecurring = entry.isRecurring
         scheduleLocked = entry.scheduleLocked
         occurrenceDate = entry.originalDate ?? String(entry.scheduledStart.prefix(10))
+        isCalendarBlock = true
+        waitsForEarlierDay = entry.isRecurring && entry.status != "done" && !entry.canCompleteOccurrence
     }
 
     init(_ hit: SearchHit) {
@@ -78,6 +89,8 @@ struct PageFacts: Identifiable, Hashable {
         isRecurring = hit.isRecurring
         scheduleLocked = hit.scheduleLocked
         occurrenceDate = hit.scheduledStart.map { String($0.prefix(10)) }
+        isCalendarBlock = false
+        waitsForEarlierDay = false
     }
 
     var isDone: Bool { status == "done" }
@@ -85,6 +98,14 @@ struct PageFacts: Identifiable, Hashable {
     /// A repeating page is sent to a day one date at a time; a calendar's page belongs to the
     /// calendar.
     var canSendToDay: Bool { !scheduleLocked }
+
+    /// Whether its verbs are about the one date it names. A connected calendar's series has that only
+    /// as a block: anywhere else it carries the day the series began.
+    var actsOnOneDate: Bool { isRecurring && (!scheduleLocked || isCalendarBlock) }
+
+    /// One date of a connected calendar's series. The calendar keeps the date, so only Pikos drops
+    /// it, and Delete, which would take every date without asking, isn't offered beside that.
+    var isCalendarsDate: Bool { isRecurring && scheduleLocked && isCalendarBlock }
 
     func offers(_ action: PageActionRules.Action) -> Bool {
         PageActionRules.offers(
@@ -128,6 +149,14 @@ struct PageActionState {
         let afterDelete: () -> Void
     }
 
+    /// A date whose Complete was chosen with earlier days still open.
+    var completing: OccurrenceActions.ScopeQuestion?
+
+    var isAskingWhatToComplete: Bool {
+        get { completing != nil }
+        set { if !newValue { completing = nil } }
+    }
+
     /// A page written out and waiting for the share sheet.
     var sharing: SharedPage?
 
@@ -169,8 +198,10 @@ struct PageActionState {
 
 /// The long press menu: the desktop's right-click menu, with the likeliest changes first.
 ///
-/// Also the editor's page menu and a calendar block's, so a page offers the same verbs wherever
-/// it is held. The top row finishes the page or sends it to today or tomorrow.
+/// The same menu in the list, search, the calendar, Up next and the editor, so a page offers the
+/// same verbs wherever it is held. The top row finishes the page or sends it to today or tomorrow.
+/// On a repeating page a header names the date they act on. `PageVerbs` is the same list for
+/// VoiceOver.
 ///
 /// What a calendar owns is withheld from its pages: a mirror's title, dates and placement
 /// belong upstream and the workspace refuses all three. Tags, priority and Delete stay; a
@@ -187,14 +218,52 @@ struct PageActionsMenu: View {
 
     @Environment(WorkspaceStore.self) private var store
     @Environment(ExportStore.self) private var exports
+    @Environment(Route.self) private var route
 
     var body: some View {
-        ControlGroup {
+        // Not a `Section`'s title, which a menu drops when a `ControlGroup` is all the section has.
+        if let dateHeader { Text(dateHeader) }
+
+        topItems
+
+        dateItems
+        priorityPicker
+        filingItems
+        reminderMenu
+
+        Divider()
+
+        pageItems
+    }
+
+    /// The day itself, never Today or Tomorrow, which are the names of two buttons under it.
+    private var dateHeader: String? {
+        guard page.actsOnOneDate, !page.isDone, let start = page.scheduledStart else { return nil }
+
+        let day = DayLabel.short(String(start.prefix(10)))
+
+        return page.waitsForEarlierDay
+            ? String(localized: "\(day)\nComplete waits for its earlier open day.") : day
+    }
+
+    @ViewBuilder
+    private var topItems: some View {
+        if page.isCalendarBlock {
             Button {
-                Task { await store.setStatus(pageId: page.id, done: !page.isDone) }
+                route.open(page: page.id)
+            } label: {
+                Label("Open", systemImage: "doc.text")
+            }
+        }
+
+        ControlGroup {
+            // Shown and disabled rather than missing: a verb that silently vanishes reads as a bug.
+            Button {
+                Task { await OccurrenceActions.toggleDone(page, asking: $state, in: store) }
             } label: {
                 Label(page.isDone ? "Reopen" : "Complete", systemImage: page.isDone ? TaskSymbol.open : TaskSymbol.done)
             }
+            .disabled(page.waitsForEarlierDay)
             if page.canSendToDay {
                 ForEach([WhenChoice.today, .tomorrow]) { choice in
                     Button {
@@ -205,8 +274,28 @@ struct PageActionsMenu: View {
                 }
             }
         }
+    }
 
-        // A submenu rather than a palette, which stops a draggable row lifting.
+    @ViewBuilder
+    private var dateItems: some View {
+        if !page.scheduleLocked {
+            Menu {
+                PageWhenItems(page: page, choices: [.thisWeekend, .nextWeek], state: $state)
+            } label: {
+                Label("When", systemImage: "calendar")
+            }
+
+            Button {
+                state.sheet = .repeatRule(page)
+            } label: {
+                Label("Repeat…", systemImage: "repeat")
+                Text(store.repeatLabel(of: page) ?? String(localized: "Never"))
+            }
+        }
+    }
+
+    // A submenu rather than a palette, which stops a draggable row lifting.
+    private var priorityPicker: some View {
         Picker(
             selection: Binding(
                 get: { PagePriority(stored: page.priority)?.stored ?? 0 },
@@ -219,15 +308,10 @@ struct PageActionsMenu: View {
             Label("Priority", systemImage: "flag")
         }
         .pickerStyle(.menu)
+    }
 
-        if !page.scheduleLocked {
-            Menu {
-                PageWhenItems(page: page, choices: [.thisWeekend, .nextWeek], state: $state)
-            } label: {
-                Label("When", systemImage: "calendar")
-            }
-        }
-
+    @ViewBuilder
+    private var filingItems: some View {
         if page.offers(.moveToFolder) {
             Picker(
                 selection: Binding(get: { page.folderId }, set: { move(to: $0) })
@@ -244,26 +328,10 @@ struct PageActionsMenu: View {
         } label: {
             Label("Tags…", systemImage: "tag")
         }
+    }
 
-        if !page.scheduleLocked {
-            // Offered on a repeating page too: it is the way to change one. What the user may
-            // change is the workspace's answer, and the sheet shows a rule it cannot edit read-only.
-            Button {
-                state.sheet = .repeatRule(page)
-            } label: {
-                Label("Repeat…", systemImage: "repeat")
-            }
-
-            // Ending a series is one tap: the notice afterwards carries the way back.
-            if page.isRecurring {
-                Button {
-                    Task { await store.stopRepeating(pageId: page.id, title: page.title) }
-                } label: {
-                    Label("Stop repeating", systemImage: "repeat.circle")
-                }
-            }
-        }
-
+    @ViewBuilder
+    private var reminderMenu: some View {
         if let reminders, let start = page.scheduledStart {
             Menu {
                 ReminderMenuItems(
@@ -272,9 +340,10 @@ struct PageActionsMenu: View {
                 Label("Reminder", systemImage: "bell")
             }
         }
+    }
 
-        Divider()
-
+    @ViewBuilder
+    private var pageItems: some View {
         if showsRename && page.offers(.rename) {
             Button {
                 state.renameText = page.title
@@ -290,10 +359,18 @@ struct PageActionsMenu: View {
             Label("Share…", systemImage: "square.and.arrow.up")
         }
 
-        Button(role: .destructive) {
-            state.delete(page, in: store, afterDelete: afterDelete)
-        } label: {
-            Label("Delete", systemImage: "trash")
+        if page.isCalendarsDate {
+            Button {
+                Task { await store.deleteDate(of: page) }
+            } label: {
+                Label("Remove this date from Pikos", systemImage: "calendar.badge.minus")
+            }
+        } else {
+            Button(role: .destructive) {
+                state.delete(page, in: store, afterDelete: afterDelete)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
         }
     }
 
@@ -325,6 +402,7 @@ struct PageWhenItems: View {
 
     var body: some View {
         let clear: (() -> Void)? = page.offers(.clearDate) ? { Task { await store.clearDate(page) } } : nil
+        let clearNote = page.isRecurring ? String(localized: "Also stops the repeat") : nil
         let pickTime: (() -> Void)? = page.scheduledStart != nil ? { state.sheet = .time(page) } : nil
 
         if page.canSendToDay {
@@ -333,11 +411,11 @@ struct PageWhenItems: View {
                 onChoose: { choice in Task { await store.send(page, to: choice) } },
                 onPickDate: { state.sheet = .schedule(page) },
                 onPickTime: pickTime,
-                onClear: clear)
+                onClear: clear, clearNote: clearNote)
         } else {
             WhenMenuItems(
                 choices: [], onChoose: { _ in }, onPickDate: { state.sheet = .schedule(page) },
-                onClear: clear)
+                onClear: clear, clearNote: clearNote)
         }
     }
 }
@@ -533,6 +611,20 @@ private struct PageActionSheets: ViewModifier {
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
                 Text("It repeats. Delete just this date, or every date it has left.")
+            }
+            .confirmationDialog(
+                state.completing?.title ?? "", isPresented: $state.isAskingWhatToComplete,
+                titleVisibility: .visible, presenting: state.completing
+            ) { question in
+                Button("Just this one") {
+                    Task { await OccurrenceActions.resolve(question, scope: .one, in: store) }
+                }
+                Button("This and everything before today") {
+                    Task { await OccurrenceActions.resolve(question, scope: .all, in: store) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { question in
+                Text(question.message)
             }
             // An alert rather than an inline edit: an editable row competes with the tap that
             // opens the page, and a phone has no hover to disambiguate.
