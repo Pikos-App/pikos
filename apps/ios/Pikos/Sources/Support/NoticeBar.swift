@@ -10,6 +10,7 @@ struct NoticeBar: View {
     @Environment(\.noticeWaits) private var waits
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         let stacksUndo = typeSize.isAccessibilitySize
         let layout =
             stacksUndo
@@ -44,7 +45,9 @@ struct NoticeBar: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 13)
-        .floatingSurface(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        // Glass alone leaves the row underneath readable behind the notice's own words.
+        .background(.surfaceElevated.opacity(0.9), in: shape)
+        .floatingSurface(in: shape)
         .transition(.opacity)
         .accessibilityElement(children: .contain)
     }

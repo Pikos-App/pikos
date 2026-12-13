@@ -59,6 +59,27 @@ final class DarkContrastTests: PikosUITestCase {
         try assertWarm(list, "the list behind the rows")
     }
 
+    // qa: IOS-211
+    func testARowsTitleIsNotReadThroughANotice() throws {
+        let others = (10...30).map { "Page \($0) has a title long enough to run across the screen" }
+        launch(with: ["Page"] + others, arguments: Self.dark)
+        app.buttons["Search"].firstMatch.tap()
+        XCTAssertTrue(app.searchFields.firstMatch.exists(within: Self.timeout))
+        app.searchFields.firstMatch.typeText("page")
+        let result = app.buttons["Page"].firstMatch
+        XCTAssertTrue(result.exists(within: Self.timeout))
+        result.press(forDuration: 1.0)
+        let today = app.buttons["Today"].firstMatch
+        XCTAssertTrue(today.exists(within: Self.timeout))
+        today.tap()
+
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.exists(within: 5))
+        let button = undo.settledFrame()
+        let wordless = CGRect(x: button.minX - 108, y: button.midY - 20, width: 100, height: 40)
+        XCTAssertLessThan(try textContrast(in: screen(croppedTo: wordless)), 1.1)
+    }
+
     private func openTheWhenSheet() {
         app.buttons["When: Today"].firstMatch.tap()
         let pickADate = app.buttons["Pick a date…"].firstMatch
@@ -89,6 +110,13 @@ final class DarkContrastTests: PikosUITestCase {
         let ground = try ground(of: colorCounts(in: XCTUnwrap(element.screenshot().image.cgImage)))
 
         XCTAssertGreaterThan(ground[0], ground[2], "\(name) is \(ground)", file: file, line: line)
+    }
+
+    private func screen(croppedTo frame: CGRect) throws -> CGImage {
+        let image = try XCTUnwrap(app.screenshot().image.cgImage)
+        let scale = CGFloat(image.width) / app.frame.width
+
+        return try XCTUnwrap(image.cropping(to: frame.applying(CGAffineTransform(scaleX: scale, y: scale))))
     }
 
     /// Cropping keeps what is around a filled shape from counting as its text.
