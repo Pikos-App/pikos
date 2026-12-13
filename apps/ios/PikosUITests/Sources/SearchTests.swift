@@ -35,7 +35,7 @@ final class SearchTests: PikosUITestCase {
         launch(with: ["Quarterly review today", "Quarterly budget today"])
         assertRowExists("Quarterly review")
         row(titled: "Quarterly review").buttons["Mark as done"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Quarterly review"].isGone(within: Self.timeout))
+        XCTAssertTrue(row(titled: "Quarterly review").isGone(within: Self.timeout))
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch

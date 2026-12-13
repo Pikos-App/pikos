@@ -115,7 +115,7 @@ final class ListTests: PikosUITestCase {
         row(titled: "Buy milk").buttons["Mark as done"].firstMatch.tap()
 
         XCTAssertTrue(
-            app.staticTexts["Buy milk"].isGone(within: Self.timeout),
+            row(titled: "Buy milk").isGone(within: Self.timeout),
             "a ticked page leaves the open list")
         XCTAssertTrue(
             app.buttons["Completed (1)"].exists(within: Self.timeout),

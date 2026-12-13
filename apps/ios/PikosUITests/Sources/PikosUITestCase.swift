@@ -143,6 +143,9 @@ class PikosUITestCase: XCTestCase {
     /// The row for a page, by its title.
     ///
     /// `containing` rather than an exact label: the row is one accessibility element combining title, date and tags.
+    ///
+    /// Check that a page left the list with this, not with its title's text: XCTest also finds the
+    /// calendar hidden behind the list, where a finished page keeps its block.
     func row(titled title: String) -> XCUIElement {
         app.cells.containing(.staticText, identifier: title).firstMatch
     }
