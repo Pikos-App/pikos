@@ -209,8 +209,9 @@ fi
 [ -n "$SIM" ] || fail "no simulator named $DEVICE; xcrun simctl list devices lists them"
 
 step "building"
+# Signed ad hoc, since an unsigned build has no App Group, where the widgets read the workspace.
 if ! xcodebuild build-for-testing -project "$PROJECT" -scheme Pikos -derivedDataPath "$OUT/build" \
-  -destination "platform=iOS Simulator,id=$SIM" CODE_SIGNING_ALLOWED=NO >"$OUT/build.log" 2>&1; then
+  -destination "platform=iOS Simulator,id=$SIM" CODE_SIGN_IDENTITY=- >"$OUT/build.log" 2>&1; then
   grep -E "error:" "$OUT/build.log" | sort -u || tail -n 20 "$OUT/build.log"
   fail "the build failed; its log is $OUT/build.log"
 fi

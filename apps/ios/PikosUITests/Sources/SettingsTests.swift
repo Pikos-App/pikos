@@ -35,13 +35,40 @@ final class SettingsTests: PikosUITestCase {
         let saysWhen = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label CONTAINS 'Last backup Today at'"), object: backUp)
         XCTAssertEqual(XCTWaiter().wait(for: [saysWhen], timeout: Self.timeout), .completed, "the row says when")
-        let day = DateFormatter()
-        day.locale = Locale(identifier: "en_US_POSIX")
-        day.dateFormat = "'Pikos 'yyyy-MM-dd"
         let folders = try FileManager.default.contentsOfDirectory(atPath: backups.path)
-        let today = try XCTUnwrap(folders.first { $0.hasPrefix(day.string(from: Date())) }, "a folder named for today")
+        let today = try XCTUnwrap(folders.first { $0.hasPrefix(todaysBackupName()) }, "a folder named for today")
         let database = backups.appendingPathComponent(today).appendingPathComponent("pikos.sqlite")
         XCTAssertTrue(FileManager.default.fileExists(atPath: database.path), "holding the workspace")
+    }
+
+    // qa: IOS-59
+    func testABackupIsInTheFilesAppUnderPikosAndBackups() throws {
+        try? FileManager.default.removeItem(at: try appDocuments().appendingPathComponent("Backups"))
+        openYourData()
+        let backUp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back up to Files'")).firstMatch
+        XCTAssertTrue(backUp.exists(within: Self.timeout), "Your data is open")
+        backUp.tap()
+        wait(until: { backUp.label.contains("Last backup Today at") })
+
+        let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
+        files.launch()
+        defer { files.terminate() }
+        let browse = files.tabBars.buttons["Browse"].firstMatch
+        XCTAssertTrue(browse.exists(within: Self.timeout), "Files is open")
+        browse.tap()
+        // Files opens at the folder it last showed, and a second tap on its tab goes back to the top.
+        let onThisPhone = files.cells["DOC.sidebar.item.On My iPhone"].firstMatch
+        if !onThisPhone.exists(within: 2) { browse.tap() }
+        XCTAssertTrue(onThisPhone.exists(within: Self.timeout), "Files lists its locations")
+        onThisPhone.tap()
+
+        for folder in ["Pikos Dev", "Backups"] {
+            let cell = files.cells.matching(NSPredicate(format: "label BEGINSWITH %@", folder)).firstMatch
+            XCTAssertTrue(cell.exists(within: Self.timeout), "Files shows \(folder)")
+            cell.tap()
+        }
+        let backup = files.cells.matching(NSPredicate(format: "label BEGINSWITH %@", todaysBackupName())).firstMatch
+        XCTAssertTrue(backup.exists(within: Self.timeout), "the folder is named for today")
     }
 
     // qa: IOS-193
@@ -226,21 +253,22 @@ final class SettingsTests: PikosUITestCase {
         return listener
     }
 
+    private func todaysBackupName() -> String {
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "'Pikos 'yyyy-MM-dd"
+
+        return day.string(from: Date())
+    }
+
     /// The app's own Documents, where backups go rather than the workspace directory a test hands
     /// the app.
     private func appDocuments() throws -> URL {
         try appContainer().appendingPathComponent("Documents", isDirectory: true)
     }
 
-    /// The simulator's container for the app's bundle id, a sibling of the runner's own.
     private func appContainer() throws -> URL {
         let bundleId = try XCTUnwrap(app.value(forKey: "bundleID") as? String, "XCTest no longer names the app")
-        let containers = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
-        let container = try FileManager.default.contentsOfDirectory(at: containers, includingPropertiesForKeys: nil)
-            .first {
-                let metadata = $0.appendingPathComponent(".com.apple.mobile_container_manager.metadata.plist")
-                return NSDictionary(contentsOf: metadata)?["MCMMetadataIdentifier"] as? String == bundleId
-            }
-        return try XCTUnwrap(container, "the app's container")
+        return try container("Data/Application", identifier: bundleId)
     }
 }

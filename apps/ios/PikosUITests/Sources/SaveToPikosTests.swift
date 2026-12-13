@@ -1,7 +1,7 @@
 import XCTest
 
 /// Something saved from another app's share sheet, from the file the sheet leaves to the Inbox. The
-/// sheet itself isn't driven: an unsigned build has no App Group for it to leave the file in.
+/// sheet itself isn't driven: it leaves the file in the App Group, not the test's own workspace.
 final class SaveToPikosTests: PikosUITestCase {
     // qa: IOS-112
     func testSharedItemsWaitForTheNextOpenAndAreFiledOnce() throws {

@@ -6,8 +6,7 @@ import XCTest
 ///
 /// Each test gets its own directory, handed to the app through `WorkspaceLocation.workspaceOverrideKey`,
 /// the one seam `XCUIApplication` has. A test that inherits the last one's state fails in an
-/// order-dependent way, and without the override the app would open the App Group container, whose
-/// entitlement an unsigned simulator build may not honour.
+/// order-dependent way, and without the override every test would open the one App Group container.
 ///
 /// `@MainActor` because every `XCUIApplication` member is; subclasses inherit it.
 @MainActor
@@ -35,6 +34,10 @@ class PikosUITestCase: XCTestCase {
     /// A workspace file to start from instead of an empty one, copied in before the first launch.
     class var startingWorkspace: URL? { nil }
 
+    /// Whether the workspace is the App Group's own, emptied first, for a class about the widgets: they
+    /// are another process, which no override reaches.
+    class var usesAppGroup: Bool { false }
+
     // The async pair rather than `setUpWithError`/`tearDownWithError`: an
     // override may add main-actor isolation only to an `async` method, and
     // everything below — the app handle included — is main-actor bound.
@@ -43,11 +46,7 @@ class PikosUITestCase: XCTestCase {
         // A failed assertion stops the test where it failed, rather than reporting later symptoms.
         continueAfterFailure = false
 
-        workspaceDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pikos-uitests", isDirectory: true)
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(
-            at: workspaceDirectory, withIntermediateDirectories: true)
+        workspaceDirectory = Self.usesAppGroup ? try emptiedAppGroup() : try temporaryWorkspace()
         if let template = Self.startingWorkspace {
             try FileManager.default.copyItem(
                 at: template, to: workspaceDirectory.appendingPathComponent("pikos.sqlite"))
@@ -99,13 +98,55 @@ class PikosUITestCase: XCTestCase {
     override func tearDown() async throws {
         preparedApp = nil
         hasLaunched = false
-        if let workspaceDirectory {
+        if let workspaceDirectory, !Self.usesAppGroup {
             // Best-effort: a simulator that will not give the directory up must
             // not fail a test that already passed.
             try? FileManager.default.removeItem(at: workspaceDirectory)
         }
         workspaceDirectory = nil
         try await super.tearDown()
+    }
+
+    private func temporaryWorkspace() throws -> URL {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pikos-uitests", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        return directory
+    }
+
+    private func emptiedAppGroup() throws -> URL {
+        XCUIApplication().terminate()
+        let group = try container("Shared/AppGroup", identifier: "group.app.pikos.dev")
+        for name in try FileManager.default.contentsOfDirectory(atPath: group.path)
+        where name.hasPrefix("pikos.sqlite") {
+            try FileManager.default.removeItem(at: group.appendingPathComponent(name))
+        }
+
+        return group
+    }
+
+    /// The simulator's container for an app or an App Group. An App Group has one only once a build
+    /// signed with its entitlement is installed, which `scripts/ios-ui-test.sh` makes.
+    func container(_ kind: String, identifier: String) throws -> URL {
+        let runner = URL(fileURLWithPath: NSHomeDirectory())
+        let containers = runner.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let container = try FileManager.default
+            .contentsOfDirectory(at: containers.appendingPathComponent(kind), includingPropertiesForKeys: nil)
+            .first {
+                let metadata = $0.appendingPathComponent(".com.apple.mobile_container_manager.metadata.plist")
+                return NSDictionary(contentsOf: metadata)?["MCMMetadataIdentifier"] as? String == identifier
+            }
+
+        guard let container else { throw NoContainer(identifier: identifier) }
+
+        return container
+    }
+
+    /// Thrown rather than asserted: an assertion that fails inside the async `setUp` hangs the run.
+    private struct NoContainer: Error {
+        let identifier: String
     }
 
     /// Go to the home screen, end the app as iOS ends a suspended one, and open it again.
