@@ -33,7 +33,11 @@ export function CalendarSyncSettings() {
   return (
     <div className="max-w-settings">
       <SettingsSection
-        description="See your real calendar inside Pikos. Pikos only reads your events in. Your notes and pages never leave your device."
+        description={
+          __PIKOS_ICLOUD_SYNC__
+            ? "See your real calendar inside Pikos. Pikos only reads your events in. Your pages stay on this device unless you turn on iCloud sync."
+            : "See your real calendar inside Pikos. Pikos only reads your events in. Your pages stay on this device."
+        }
         title="Calendar accounts"
       >
         <div className="flex flex-col gap-3">

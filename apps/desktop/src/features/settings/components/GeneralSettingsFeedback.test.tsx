@@ -13,6 +13,16 @@ afterEach(() => {
 });
 
 describe("GeneralSettingsFeedback", () => {
+  it.each([
+    [true, "What Pikos stores, and that it stays on this device unless you turn on iCloud sync."],
+    [false, "What Pikos stores, and that it stays on this device."],
+  ])("says where data is kept when the build's iCloud sync is %s", (hasSync, line) => {
+    vi.stubGlobal("__PIKOS_ICLOUD_SYNC__", hasSync);
+    render(<GeneralSettingsFeedback />);
+
+    expect(screen.getByText(line)).toBeInTheDocument();
+  });
+
   // qa: SET-10:4
   it("copies the feedback address and says so", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
