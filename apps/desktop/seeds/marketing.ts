@@ -34,30 +34,22 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
   // ═══════════════════════════════════════════════════════════════════════════
   // SCHEDULE MAP — knowledge-worker week, no overlaps.
   //
-  // The hero recording (e2e/record-hero.spec.ts) interacts with three pages:
-  //   • "Roadmap planning" Mon 9–11am — prepopulated 2-hour block with rich
-  //     content (the just-ended planning meeting). The demo opens its popover
-  //     and marks it done.
-  //   • "Send recap" — created live during the recording by clicking the Tue
-  //     10am calendar slot. The natural follow-up to the planning meeting.
-  //   • "Write proposal" — dragged from the inbox list onto Thu 9am,
-  //     resized to a 1-hour block, then double-clicked open and edited inline.
-  // Tue 10am and Thu 9am are intentionally empty so the recorded interactions
-  // read cleanly.
+  // The hero recording (e2e/record-hero.spec.ts) types "Call the dentist thursday 3pm",
+  // so Thu 3pm stays empty and nothing else here mentions a dentist.
   //
   // Blocks marked ° come from the connected calendar, and are read-only in the app.
   //
   //         MON            TUE            WED            THU            FRI
   //         ─────────────  ─────────────  ─────────────  ─────────────  ─────────────
-  //  [all-day Thu: Dentist]
+  //  [all-day Fri: Pay rent]
   //
-  //   9:00  Roadmap        Standup                       (Write         Deep work
-  //  10:00  planning       (Send recap    Partner call°   dragged)
-  //  11:00                  recorded)                    Sam 1:1        Coffee°
+  //   9:00  Roadmap        Standup                                      Deep work
+  //  10:00  planning                      Partner call°
+  //  11:00                                               Sam 1:1        Coffee°
   //  12:00
-  //   1:00  Email
+  //   1:00  Email                                        Hiring panel°
   //   2:00                 Design         Focus                         Budget
-  //   3:00  Vendor demo°   review         time           Hiring panel°
+  //   3:00  Vendor demo°   review         time           (recorded)
   //   4:00                                Demo
   //   5:00                                Walk
   // ═══════════════════════════════════════════════════════════════════════════
@@ -329,18 +321,18 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
 
   // ── All-day events ───────────────────────────────────────────────────────
 
-  const dentist = await adapter.createPage({
-    content: doc(p("Address is in the calendar invite. Arrive 10 minutes early.")),
+  const rent = await adapter.createPage({
+    content: doc(p("Due on the 20th. Goes out from the joint account.")),
     folderId: personal.id,
     priority: 2,
     status: "not_started",
-    subtitle: "10:30am — confirmed",
-    tags: ["health"],
-    title: "Dentist",
+    subtitle: "Due on the 20th",
+    tags: ["bills"],
+    title: "Pay rent",
   });
   await adapter.createPageSchedule({
-    pageId: dentist.id,
-    scheduledStart: thu,
+    pageId: rent.id,
+    scheduledStart: fri,
   });
 
   // ── Notes — unscheduled reference pages ─────────────────────────────────
@@ -454,8 +446,8 @@ async function connectTeamCalendar(adapter: StorageAdapter): Promise<void> {
   await syncedEvent(
     "Hiring panel",
     "Final round for the platform role. Focus on the systems design round.",
-    `${thu}T15:00:00`,
-    `${thu}T16:00:00`,
+    `${thu}T13:00:00`,
+    `${thu}T14:00:00`,
     "Room 2A"
   );
   await syncedEvent(

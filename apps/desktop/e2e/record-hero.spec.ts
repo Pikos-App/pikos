@@ -1,20 +1,20 @@
 /**
- * Records the marketing hero videos (dark + light). Data is seeded via VITE_SEED=marketing, and the browser
- * clock is mocked to Monday 11am so the calendar's "now" line sits at the end of the Roadmap planning block.
+ * Records the home page's video: one sentence typed, landing on the calendar, opened and written in,
+ * then ticked. Seeded by `marketing`. Each theme is taken at a small window, so its words can be read
+ * at the size the page shows it, and again at the narrowest window for phones.
  *
- * Looping: the first and last frames are the calendar view with the cursor parked off-screen. The seed data
- * resets at the seam, and the long final hold absorbs the state snap so the loop reads as a clean restart.
+ * Every take ends on the calendar it opened on, and scripts/record.sh fades the last frame into the first.
  *
  * Usage: pnpm record:hero
  */
 
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { mod } from "./fixtures";
 import {
   clickLocator,
-  dragLocatorTo,
+  frameFromHour,
   moveTo,
   moveToLocator,
   openFramedWeek,
@@ -23,141 +23,140 @@ import {
   typeSlowly,
   weekRegion,
 } from "./recording";
+import type { TakeCuts } from "./recording";
 
-/** Returns the wall-clock moment the finished video should start from. */
-async function recordHero(page: Page): Promise<number> {
-  // The loop-anchor frame: the recording returns here at the end.
-  const calRegion = weekRegion(page);
-  const cutAt = await openFramedWeek(page);
+const SENTENCE = "Call the dentist thursday 3pm !high";
+const NOTE = "Ask about the night guard";
+
+const TOP_HOUR = 9;
+
+/** Wall-clock moments of the story, in ms. */
+interface StoryBeats {
+  backOnCalendarAt: number;
+  landedAt: number;
+  pageOpenedAt: number;
+  /** The whole sentence is typed and lit: the one still that explains Pikos alone. */
+  sentenceLitAt: number;
+}
+
+async function recordWide(page: Page): Promise<TakeCuts> {
+  await openFramedWeek(page, { topHour: TOP_HOUR });
+  await narrowPageList(page);
+
+  const opensAt = Date.now();
+  const { sentenceLitAt } = await playStory(page);
+
+  return { opensAt, posterAt: sentenceLitAt };
+}
+
+/** Drags the list to its narrowest, so a weekday's column fits the whole title. */
+async function narrowPageList(page: Page) {
+  const divider = await page.getByRole("separator", { name: "Resize page list" }).boundingBox();
+  if (!divider) throw new Error("the page list has no divider to drag");
+
+  const x = divider.x + divider.width / 2;
+  await page.mouse.move(x, 300);
+  await page.mouse.down();
+  await page.mouse.move(x - 100, 300, { steps: 5 });
+  await page.mouse.up();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(600);
+}
+
+/** The narrowest window shows three days at a time, so this one opens on the days that hold Thursday. */
+async function recordNarrow(page: Page): Promise<TakeCuts> {
+  await openFramedWeek(page, { topHour: TOP_HOUR });
+  await page.getByRole("button", { name: /^Next / }).click();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(600);
+  await frameFromHour(page, TOP_HOUR);
+  await page.waitForTimeout(400);
+
+  const opensAt = Date.now();
+  const beats = await playStory(page);
+
+  return { camera: closeUp(opensAt, beats), opensAt, posterAt: beats.sentenceLitAt };
+}
+
+/**
+ * An ffmpeg filter that moves in on Thursday once the page lands, since a phone shows the whole
+ * window too small to read a block. The block sits bottom left and the page's text top left.
+ */
+function closeUp(opensAt: number, beats: StoryBeats): string {
+  const seconds = (at: number) => ((at - opensAt) / 1000).toFixed(2);
+  const progress = `clip((it-${seconds(beats.landedAt)})/0.6,0,1)`;
+  const zoom = `1+0.4*pow(${progress},2)*(3-2*${progress})`;
+  const onPage = `between(it,${seconds(beats.pageOpenedAt)},${seconds(beats.backOnCalendarAt)})`;
+
+  return `zoompan=d=1:fps=30:s=800x1000:z='${zoom}':x=0:y='if(${onPage},0,ih-ih/zoom)'`;
+}
+
+async function playStory(page: Page): Promise<StoryBeats> {
+  await page.waitForTimeout(800);
+
+  await page.keyboard.press(mod("Mod+n"));
+  await page.waitForTimeout(400);
+  await typeSlowly(page, SENTENCE);
+  await page.waitForTimeout(600);
+  const sentenceLitAt = Date.now();
+  await page.waitForTimeout(700);
+  await page.keyboard.press("Enter");
+
+  const block = weekRegion(page).getByRole("button", { name: /^Call the dentist, 3/ });
+  await expect(block).toBeInViewport();
+  const landedAt = Date.now();
+  await page.waitForTimeout(1800);
+
+  await moveToLocator(page, block);
+  await page.evaluate(() => window.__clickCursor());
+  await block.dblclick();
+  const editor = page.getByRole("textbox", { name: "Page content" });
+  await editor.waitFor();
+  const pageOpenedAt = Date.now();
+  await page.waitForTimeout(700);
+
+  await clickLocator(page, editor);
+  await typeSlowly(page, NOTE);
   await page.waitForTimeout(900);
-
-  // The hover-revealed `.task-checkbox` flips status directly, with no popover needed.
-
-  const roadmapBlock = calRegion.getByRole("button", { name: /Roadmap planning/ }).first();
-  // Hover first so the revealed checkbox has a real bounding box to click.
-  await moveToLocator(page, roadmapBlock);
-  await page.waitForTimeout(300);
-
-  const roadmapCheckbox = roadmapBlock.locator(".task-checkbox").first();
-  await clickLocator(page, roadmapCheckbox);
-  await page.waitForTimeout(900);
-
-  // X from Tuesday's all-day column (aligned with timed columns); Y from the "10 AM" hour label, bypassing
-  // TimeGutter and scroll math.
-
-  const tueAllDay = calRegion.locator('[aria-label^="All-day events, Tue"]').first();
-  const tueBox = await tueAllDay.boundingBox();
-  const tenAmLabel = calRegion.getByText("10 AM", { exact: true }).first();
-  const tenAmBox = await tenAmLabel.boundingBox();
-
-  if (tueBox && tenAmBox) {
-    const clickX = tueBox.x + tueBox.width / 2;
-    const clickY = tenAmBox.y + tenAmBox.height / 2 + 16;
-
-    await moveTo(page, clickX, clickY);
-    await page.evaluate(() => window.__clickCursor());
-    await page.mouse.click(clickX, clickY);
-    await page.waitForTimeout(500);
-
-    await typeSlowly(page, "Send recap");
-    await page.waitForTimeout(400);
-    await page.keyboard.press("Enter");
-    await page.waitForTimeout(1000);
-  }
-
-  // dnd-kit's PointerSensor activates at 8px; dragLocatorTo's step interpolation crosses that on the first move.
-
-  const thuAllDay = calRegion.locator('[aria-label^="All-day events, Thu"]').first();
-  const thuBox = await thuAllDay.boundingBox();
-  const nineAmLabel = calRegion.getByText("9 AM", { exact: true }).first();
-  const nineAmBox = await nineAmLabel.boundingBox();
-
-  if (thuBox && nineAmBox) {
-    const dropX = thuBox.x + thuBox.width / 2;
-    const dropY = nineAmBox.y + nineAmBox.height / 2 + 4;
-
-    const draftRfc = page
-      .locator("[data-page-list-item]")
-      .filter({ hasText: "Write proposal" })
-      .first();
-    await dragLocatorTo(page, draftRfc, dropX, dropY);
-    await page.waitForTimeout(700);
-
-    // The drop creates a chip with no end (compact height). Pull the bottom-edge handle down 48px so the block
-    // is 64px = HOUR_HEIGHT, snapping to the 10am grid line.
-
-    const rfcBlock = calRegion.getByRole("button", { name: /Write proposal/ }).first();
-    const rfcBox = await rfcBlock.boundingBox();
-    if (rfcBox) {
-      const handleX = rfcBox.x + rfcBox.width / 2;
-      const handleY = rfcBox.y + rfcBox.height - 1;
-      const targetY = rfcBox.y + 64; // 1 hour from block top
-
-      await moveTo(page, handleX, handleY);
-      await page.waitForTimeout(150);
-      await page.mouse.move(handleX, handleY);
-      await page.mouse.down();
-      const steps = 10;
-      for (let i = 1; i <= steps; i++) {
-        const progress = i / steps;
-        const cy = handleY + (targetY - handleY) * progress;
-        await page.evaluate(([tx, ty]) => window.__moveCursor(tx, ty), [handleX, cy] as const);
-        await page.mouse.move(handleX, cy);
-        await page.waitForTimeout(25);
-      }
-      await page.waitForTimeout(150);
-      await page.mouse.up();
-      await page.waitForTimeout(700);
-    }
-
-    // The resize-handle mousedown sets draggingRef=true to swallow the browser's residual post-drag click, which
-    // Playwright's mouse down/up doesn't generate, so the first click after resize is swallowed instead. A paired
-    // click works: the first drains draggingRef, the second triggers handleClick's CLICK_DELAY timer and opens the popover.
-
-    const freshRfcBox = await rfcBlock.boundingBox();
-    if (freshRfcBox) {
-      const cx = freshRfcBox.x + freshRfcBox.width / 2;
-      const cy = freshRfcBox.y + freshRfcBox.height / 2;
-      await moveTo(page, cx, cy);
-      await page.evaluate(() => window.__clickCursor());
-      await page.mouse.click(cx, cy); // drain post-drag flag
-      await page.waitForTimeout(120);
-      await page.mouse.click(cx, cy); // real click → starts popover timer
-      await page.waitForTimeout(400); // CLICK_DELAY (150) + render margin
-    }
-
-    const openPageBtn = page.getByRole("button", { name: "Open page" });
-    await clickLocator(page, openPageBtn);
-    await page.waitForTimeout(1000);
-
-    // Cmd+A then ArrowRight collapses to the end of the document; `End` alone reaches only end-of-visual-line and
-    // splits the paragraph mid-sentence. The first "- " triggers Tiptap's bullet-list rule; later Enters add bullets.
-    const editor = page.getByRole("textbox", { name: "Page content" });
-    await clickLocator(page, editor);
-    await page.keyboard.press(mod("Mod+a"));
-    await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(200);
-    await page.keyboard.press("Enter");
-    await typeSlowly(page, "- Problem statement", 40);
-    await page.keyboard.press("Enter");
-    await typeSlowly(page, "Options considered", 40);
-    await page.keyboard.press("Enter");
-    await typeSlowly(page, "Migration risk", 40);
-    await page.waitForTimeout(900);
-  }
-
-  // Park the cursor off-screen so the loop seam matches the opening frame.
 
   await page.keyboard.press(mod("Mod+Shift+c"));
+  await expect(block).toBeInViewport();
+  const backOnCalendarAt = Date.now();
+  await page.waitForTimeout(500);
+
+  await tickBlock(page, "Call the dentist");
+  await page.waitForTimeout(700);
+
   await parkCursor(page);
+  await page.waitForTimeout(1500);
 
-  await page.waitForTimeout(3500);
+  return { backOnCalendarAt, landedAt, pageOpenedAt, sentenceLitAt };
+}
 
-  return cutAt;
+async function tickBlock(page: Page, title: string) {
+  const titleBox = await weekRegion(page).getByText(title).boundingBox();
+  if (!titleBox) throw new Error(`no calendar block titled ${title}`);
+
+  const checkbox = { x: titleBox.x - 10, y: titleBox.y + titleBox.height / 2 };
+  await moveTo(page, checkbox.x, checkbox.y);
+  await page.evaluate(() => window.__clickCursor());
+  await page.mouse.click(checkbox.x, checkbox.y);
 }
 
 for (const theme of ["dark", "light"] as const) {
-  test(`record hero — ${theme} mode @recording`, async ({ browser }) => {
-    await recordTake(browser, "hero", theme, recordHero);
+  test(`record hero, ${theme} mode @recording`, async ({ browser }) => {
+    await recordTake(
+      browser,
+      { name: `hero-${theme}`, theme, viewport: { height: 625, width: 1000 } },
+      recordWide
+    );
+  });
+
+  test(`record hero, ${theme} mode, narrow @recording`, async ({ browser }) => {
+    await recordTake(
+      browser,
+      { name: `hero-narrow-${theme}`, theme, viewport: { height: 700, width: 560 } },
+      recordNarrow
+    );
   });
 }
