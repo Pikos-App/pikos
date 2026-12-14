@@ -15,6 +15,7 @@ import { useCalendarDate } from "@/shared/context/CalendarDateContext";
 import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
+import { useKeyboardListener } from "@/shared/keyboard/useKeyboard";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 import { QuickAddDialog } from "./QuickAddDialog";
@@ -27,6 +28,7 @@ afterEach(() => {
 });
 
 function Harness() {
+  useKeyboardListener();
   const { activePageId, highlightedPageId, lastEditorPageId, openPage, rightPanel, setOpenDialog } =
     useUI();
   const { referenceDate } = useCalendarDate();
@@ -185,6 +187,88 @@ describe("QuickAddDialog — the day a dateless line lands on", () => {
 
     await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(2));
     expect(createSchedule.mock.calls[1]![0].scheduledStart).toBe(localToday());
+  });
+});
+
+describe("QuickAddDialog — a day picked by hand", () => {
+  const today = localToday();
+  const tomorrow = formatDateOnly(addDays(new Date(), 1));
+
+  async function saved(input: HTMLElement) {
+    const createSchedule = vi.spyOn(MockStorageAdapter.prototype, "createPageSchedule");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(createSchedule).toHaveBeenCalledOnce());
+    return createSchedule.mock.calls[0]![0];
+  }
+
+  function pickToday() {
+    fireEvent.click(screen.getByRole("button", { name: /^Scheduled:/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+  }
+
+  it("replaces the one typed, on the chip and in what's saved", async () => {
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist tomorrow" } });
+    await screen.findByRole("button", { name: "Scheduled: Tomorrow" });
+
+    pickToday();
+
+    expect(screen.getByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+    expect((await saved(input)).scheduledStart).toBe(today);
+  });
+
+  it("replaces the one typed when it's picked with Cmd+T", async () => {
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist tomorrow" } });
+    await screen.findByRole("button", { name: "Scheduled: Tomorrow" });
+
+    fireEvent.keyDown(input, { ctrlKey: true, key: "t" });
+
+    expect(await screen.findByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+    expect((await saved(input)).scheduledStart).toBe(today);
+  });
+
+  it("carries the typed time and length to the picked day", async () => {
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Lunch tomorrow 1pm to 3pm" } });
+    await screen.findByRole("button", { name: /^Scheduled: Tomorrow/ });
+
+    pickToday();
+
+    const { scheduledEnd, scheduledStart } = await saved(input);
+    expect(scheduledStart).toBe(`${today}T13:00:00`);
+    expect(scheduledEnd).toBe(`${today}T15:00:00`);
+  });
+
+  it("survives more words, and gives way to a day typed after it", async () => {
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist tomorrow" } });
+    await screen.findByRole("button", { name: "Scheduled: Tomorrow" });
+    pickToday();
+
+    fireEvent.change(input, { target: { value: "Dentist tomorrow with Sam" } });
+    expect(screen.getByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: "Dentist with Sam" } });
+    fireEvent.change(input, { target: { value: "Dentist with Sam tomorrow" } });
+    expect(await screen.findByRole("button", { name: "Scheduled: Tomorrow" })).toBeTruthy();
+    expect((await saved(input)).scheduledStart).toBe(tomorrow);
+  });
+
+  it("saves no date when No date is picked over a typed one", async () => {
+    const createPage = vi.spyOn(MockStorageAdapter.prototype, "createPage");
+    const createSchedule = vi.spyOn(MockStorageAdapter.prototype, "createPageSchedule");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist tomorrow" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Scheduled: Tomorrow" }));
+    fireEvent.click(screen.getByRole("button", { name: "No date" }));
+
+    expect(screen.getByRole("button", { name: "Set schedule" })).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(screen.queryByLabelText("Quick add input")).toBeNull());
+    expect(createPage).toHaveBeenCalledOnce();
+    expect(createSchedule).not.toHaveBeenCalled();
   });
 });
 
