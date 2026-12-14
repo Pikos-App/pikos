@@ -27,6 +27,25 @@ final class QuickAddHighlightTests: XCTestCase {
         XCTAssertEqual(read("call Mom today", title: "Call mom").map(\.0), ["today"])
     }
 
+    func testATitleWordTheParserMovedAnEndMarkOntoIsNotMarked() {
+        let line = "Call the dentist thursday 3pm !"
+        XCTAssertEqual(read(line, title: "Call the dentist!").map(\.0), ["thursday", "3pm"])
+        XCTAssertEqual(read("Lunch tomorrow? with Sam", title: "Lunch? with Sam").map(\.0), ["tomorrow"])
+        XCTAssertEqual(read("Party tomorrow ! !", title: "Party!!").map(\.0), ["tomorrow"])
+    }
+
+    func testAnEndMarkTheParserDroppedStaysWithTheWordItEnds() {
+        let tokens = read("Call mum at 3 p.m. #family.", title: "Call mum")
+        XCTAssertEqual(tokens.map(\.0), ["at", "3", "p.m.", "#family."])
+        XCTAssertEqual(tokens.map(\.1), [.when, .when, .when, .tag])
+    }
+
+    func testRemovingTheDateKeepsATitleWordBeforeABareMark() {
+        XCTAssertEqual(
+            QuickAddHighlight.removingWhen(from: "Call the dentist thursday 3pm !", title: "Call the dentist!"),
+            "Call the dentist !")
+    }
+
     func testEverythingAfterTheNoteMarkerIsTheNote() {
         let tokens = read("Groceries today // eggs, milk", title: "Groceries")
         XCTAssertEqual(tokens.map(\.0), ["today", "// eggs, milk"])

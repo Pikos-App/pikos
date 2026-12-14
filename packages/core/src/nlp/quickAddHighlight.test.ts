@@ -46,6 +46,21 @@ describe("quickAddHighlightTokens", () => {
     expect(read("Café today", "cafe")).toEqual([["today", "when"]]);
   });
 
+  it("keeps a title word the parser moved an end mark onto", () => {
+    expect(read("Call the dentist thursday 3pm !", "Call the dentist!")).toEqual([
+      ["thursday 3pm", "when"],
+    ]);
+    expect(read("Lunch tomorrow? with Sam", "Lunch? with Sam")).toEqual([["tomorrow", "when"]]);
+    expect(read("Party tomorrow ! !", "Party!!")).toEqual([["tomorrow", "when"]]);
+  });
+
+  it("keeps an end mark the parser dropped with the word it ends", () => {
+    expect(read("Call mum at 3 p.m. #family.", "Call mum")).toEqual([
+      ["at 3 p.m.", "when"],
+      ["#family.", "tag"],
+    ]);
+  });
+
   it("reads everything after the note marker as the note", () => {
     expect(read("Groceries today // eggs, milk", "Groceries")).toEqual([
       ["today", "when"],
@@ -56,6 +71,14 @@ describe("quickAddHighlightTokens", () => {
   it("marks nothing on a line the parser left alone", () => {
     expect(read("Water the plants", "Water the plants")).toEqual([]);
     expect(read("", "")).toEqual([]);
+  });
+
+  it("agrees with the parser while a priority is being typed", () => {
+    const line = "Call the dentist thursday 3pm !";
+    const result = parseInput(line, new Date(2026, 2, 16));
+    const title = result.type === "finite" ? (result.inputs[0]?.title ?? "") : result.input.title;
+
+    expect(read(line, title)).toEqual([["thursday 3pm", "when"]]);
   });
 
   it("agrees with the parser on the line the phone is tested with", () => {
