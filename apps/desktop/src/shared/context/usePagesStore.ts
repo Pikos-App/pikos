@@ -61,7 +61,10 @@ export function usePagesStore({
   viewCache: ViewCacheController;
 }): PagesStore {
   const [tagList, setTagList] = useState<TagCount[]>([]);
-  useEffect(() => viewCache.onTags(setTagList), [viewCache]);
+  useEffect(
+    () => viewCache.onTags((tags) => setTagList((prev) => keepUnchanged(prev, tags))),
+    [viewCache]
+  );
   const [folders, setFolders] = useState<Folder[]>([]);
   const [recurrenceRules, setRecurrenceRules] = useState<PageRecurrenceRule[]>([]);
 
