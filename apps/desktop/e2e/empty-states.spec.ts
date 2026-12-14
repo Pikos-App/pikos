@@ -17,6 +17,24 @@ appTest(
   }
 );
 
+appTest("Today says the day is done once its last page is ticked", async ({ app }) => {
+  await quickAdd(app, "call the dentist today");
+  await app.getByRole("button", { name: /^Today/ }).click();
+  await app.getByRole("checkbox", { name: /^Complete call the dentist/ }).click();
+
+  await expect(app.getByText("All done for today")).toBeVisible();
+  await expect(app.getByText("Nothing scheduled for today")).not.toBeVisible();
+});
+
+appTest("Today isn't done when only an earlier day's page is ticked", async ({ app }) => {
+  await quickAdd(app, "water the plants yesterday");
+  await app.getByRole("button", { name: /^Today/ }).click();
+  await app.getByRole("button", { name: /^Overdue/ }).click();
+  await app.getByRole("checkbox", { name: /^Complete water the plants/ }).click();
+
+  await expect(app.getByText("Nothing scheduled for today")).toBeVisible();
+});
+
 appTest(
   "search palette: 'No pages found' empty + 'Show completed' toggles in completed matches",
   async ({ app }) => {

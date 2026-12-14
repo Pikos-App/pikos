@@ -8,6 +8,8 @@ import { FirstPageInvitation } from "./FirstPageInvitation";
 interface PageListEmptyStateProps {
   activeViewId: string;
   invitesFirstPage: boolean;
+  /** A page dated today has been finished, so an empty Today is a day that's done. */
+  isDayDone: boolean;
   isExternalCalendar?: boolean;
 }
 
@@ -24,6 +26,7 @@ function CmdNHint() {
 export function PageListEmptyState({
   activeViewId,
   invitesFirstPage,
+  isDayDone,
   isExternalCalendar,
 }: PageListEmptyStateProps) {
   // Synced folders are read-only mirrors — no new-page affordance, and "empty"
@@ -41,7 +44,10 @@ export function PageListEmptyState({
     if (invitesFirstPage) return <FirstPageInvitation />;
 
     return (
-      <EmptyState icon={Sun} message="Nothing scheduled for today">
+      <EmptyState
+        icon={Sun}
+        message={isDayDone ? "All done for today" : "Nothing scheduled for today"}
+      >
         <CmdNHint />
       </EmptyState>
     );

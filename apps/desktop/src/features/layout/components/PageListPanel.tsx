@@ -2,6 +2,7 @@ import { SortableContext } from "@dnd-kit/sortable";
 import type { PageSummary, VirtualRow } from "@pikos/core";
 import {
   buildPageListRows,
+  formatDateOnly,
   groupTodayPages,
   groupUpcomingPages,
   isDone,
@@ -208,6 +209,9 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         }
       : {}),
   });
+
+  const todayStr = formatDateOnly(now);
+  const isDayDone = completedPages.some((p) => viewerStart(p)?.slice(0, 10) === todayStr);
 
   const isEmptyView = rows[0]?.type === "empty-state";
   useEffect(() => {
@@ -726,6 +730,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
           <PageListEmptyState
             activeViewId={activeViewId}
             invitesFirstPage={invitesFirstPage}
+            isDayDone={isDayDone}
             isExternalCalendar={
               folders.find((f) => f.id === activeViewId)?.isExternalCalendar ?? false
             }
