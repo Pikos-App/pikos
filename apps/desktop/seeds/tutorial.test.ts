@@ -1,47 +1,64 @@
-import { NLP_PRIORITY_MAP, parseInput } from "@pikos/core";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { linkTargets, parseInput } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { describe, expect, it } from "vitest";
 
-import { HOW_IT_WORKS_QUICK_ADD, seedTutorial } from "./tutorial";
+import { REPEATING_EXAMPLE, seedTutorial, TIMED_EXAMPLES } from "./tutorial";
+
+interface StarterPages {
+  folder: { color: string; name: string };
+  pages: { date: string | null; lesson: string; tags: string[]; title: string }[];
+}
+
+const SHARED_PAGES = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../packages/core/src/pages/starterPages.json"
+);
+const shared = JSON.parse(readFileSync(SHARED_PAGES, "utf8")) as StarterPages;
 
 describe("seedTutorial", () => {
-  it("creates the Start here folder with 3 pages", async () => {
+  it("plants the pages both apps share, in their order", async () => {
     const adapter = new MockStorageAdapter();
     expect(await seedTutorial(adapter)).toBe(true);
 
     const folders = await adapter.listFolders();
-    expect(folders.map((f) => f.name)).toEqual(["Start here"]);
-
     const pages = await adapter.listPages();
-    expect(pages).toHaveLength(3);
-    expect(pages.every((p) => p.folderId === folders[0]!.id)).toBe(true);
+
+    expect(folders.map(({ color, name }) => ({ color, name }))).toEqual([shared.folder]);
+    expect(pages.every((page) => page.folderId === folders[0]!.id)).toBe(true);
+    const inListOrder = [...pages].sort((a, b) => a.sortOrder - b.sortOrder);
+    expect(
+      inListOrder.map((page) => ({
+        date: page.scheduledStart ?? null,
+        lesson: page.subtitle,
+        tags: page.tags,
+        title: page.title,
+      }))
+    ).toEqual(shared.pages);
   });
 
-  it("dates none of its pages, so none can turn overdue or remind", async () => {
+  it("links one page to the welcome page", async () => {
     const adapter = new MockStorageAdapter();
     await seedTutorial(adapter);
 
     const pages = await adapter.listPages();
+    const idOf = (title: string) => pages.find((page) => page.title === title)!.id;
+    const linking = await adapter.getPage(idOf("Link this page to another"));
 
-    expect(pages.filter((p) => p.scheduledStart)).toEqual([]);
+    expect(linkTargets(JSON.parse(linking!.content))).toEqual([idOf("Welcome to Pikos")]);
   });
 
-  it("makes How it works the page its own Quick Add line creates", async () => {
-    const adapter = new MockStorageAdapter();
-    await seedTutorial(adapter);
+  it.each(TIMED_EXAMPLES)("gives “%s” a time when it's typed in", (line) => {
+    const withTime = { scheduledStart: expect.stringMatching(/T\d\d:\d\d/) as string };
 
-    const parsed = parseInput(HOW_IT_WORKS_QUICK_ADD);
-    const pages = await adapter.listPages();
-    const howPage = pages.find((p) => p.title === "How it works")!;
+    expect(parseInput(line)).toMatchObject({ input: withTime, type: "single" });
+  });
 
-    expect(parsed.type).toBe("single");
-    const { input } = parsed as Extract<typeof parsed, { type: "single" }>;
-    expect(input.title).toBe(howPage.title);
-    expect(input.tags).toEqual(howPage.tags);
-    expect(NLP_PRIORITY_MAP[input.priority!]).toBe(howPage.priority);
-    expect(howPage.priority).not.toBe(0);
-    expect(input.scheduledStart).toBe(howPage.scheduledStart);
-    expect((await adapter.getPage(howPage.id))!.content).toContain(HOW_IT_WORKS_QUICK_ADD);
+  it("makes the repeating example repeat when it's typed in", () => {
+    expect(parseInput(REPEATING_EXAMPLE).type).toBe("recurring");
   });
 
   it("plants nothing in a workspace that already has pages", async () => {

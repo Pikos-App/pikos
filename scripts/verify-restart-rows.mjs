@@ -21,7 +21,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { check, DATA, DB, drive, eventually, pidOf, runRows } from "./lib/verify-rows.mjs";
 
-const TUTORIAL_TITLE = "Welcome to Pikos 👋";
+const TUTORIAL_TITLE = "Welcome to Pikos";
 
 /** How many pages carry this exact title, read from Pikos Verify's own workspace and nothing else. */
 function pagesTitled(title) {
