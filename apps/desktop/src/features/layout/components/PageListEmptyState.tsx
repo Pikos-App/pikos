@@ -3,8 +3,11 @@ import { CalendarRange, CalendarSync, FilePlus, Inbox, Sun } from "lucide-react"
 import { EmptyState } from "@/shared/components/EmptyState";
 import { MOD_KEY_LABEL } from "@/shared/constants/platform";
 
+import { FirstPageInvitation } from "./FirstPageInvitation";
+
 interface PageListEmptyStateProps {
   activeViewId: string;
+  invitesFirstPage: boolean;
   isExternalCalendar?: boolean;
 }
 
@@ -18,7 +21,11 @@ function CmdNHint() {
   );
 }
 
-export function PageListEmptyState({ activeViewId, isExternalCalendar }: PageListEmptyStateProps) {
+export function PageListEmptyState({
+  activeViewId,
+  invitesFirstPage,
+  isExternalCalendar,
+}: PageListEmptyStateProps) {
   // Synced folders are read-only mirrors — no new-page affordance, and "empty"
   // means nothing has synced into the visible range yet, not "go create one".
   if (isExternalCalendar) {
@@ -31,6 +38,8 @@ export function PageListEmptyState({ activeViewId, isExternalCalendar }: PageLis
     );
   }
   if (activeViewId === "today") {
+    if (invitesFirstPage) return <FirstPageInvitation />;
+
     return (
       <EmptyState icon={Sun} message="Nothing scheduled for today">
         <CmdNHint />

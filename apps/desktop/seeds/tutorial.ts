@@ -11,25 +11,18 @@ import type { StorageAdapter } from "@pikos/core";
 import { IS_MACOS } from "@/shared/constants/platform";
 import { formatCombo } from "@/shared/keyboard/formatCombo";
 
-const MARKER = "Welcome to Pikos";
-
 /** Shown in the "How it works" page's body, so the page's own fields must be what this line parses to. */
 export const HOW_IT_WORKS_QUICK_ADD = "How it works #tutorial !high";
-
-async function alreadySeeded(adapter: StorageAdapter): Promise<boolean> {
-  const { results } = await adapter.searchPages(MARKER);
-  return results.some((r) => r.title.startsWith(MARKER));
-}
 
 /** A combo as running text, written the way the app's own shortcut hints write it: "⌘N" on Mac, "Ctrl+N" elsewhere. */
 function shortcut(combo: string): string {
   return formatCombo(combo).join(IS_MACOS ? "" : "+");
 }
 
-export async function seedTutorial(
-  adapter: StorageAdapter
-): Promise<{ welcomePageId: string; folderId: string } | null> {
-  if (await alreadySeeded(adapter)) return null;
+/** Plants nothing, and returns false, in a workspace that already has pages. */
+export async function seedTutorial(adapter: StorageAdapter): Promise<boolean> {
+  const hasPages = (await adapter.listPages()).length > 0;
+  if (hasPages) return false;
 
   // ── Single tutorial folder ──────────────────────────────────────────────
   // Named "Start here" (not "Tutorial") so it reads as something to work
@@ -41,7 +34,7 @@ export async function seedTutorial(
     parentId: null,
   });
 
-  const welcome = await adapter.createPage({
+  await adapter.createPage({
     content: doc(
       p(
         "Every page is something you can write in, schedule, and check off when it’s done. " +
@@ -157,7 +150,7 @@ export async function seedTutorial(
   });
 
   await adapter.recordFirstRunSeed();
-  return { folderId: tutorial.id, welcomePageId: welcome.id };
+  return true;
 }
 
 // ── Tiptap JSON helpers (browser-safe, no Node deps) ───────────────────────

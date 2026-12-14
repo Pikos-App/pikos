@@ -26,6 +26,7 @@ const CARGO_TOML = new URL("../apps/desktop/src-tauri/Cargo.toml", import.meta.u
 const NO_PAGE_OPEN = "Select a page to start editing";
 const EDITOR = '[aria-label="Page content"]';
 const MARKER = " SET-08 marker";
+const WELCOME_PAGE = "Welcome to Pikos";
 
 /** Each item the row names, by menu, title and key as AppKit lists them. */
 const ROW_ITEMS = [
@@ -147,11 +148,18 @@ function aboutLine() {
 runRows(() => {
   console.log(drive("launch"));
   const pid = pidOf(drive("wait"));
-  // A first launch opens its tutorial page a moment after the workspace, which would undo a
-  // choice made in that moment.
+  // A first launch opens on Today a moment after the workspace, which would undo a choice made in
+  // that moment.
   check(
     "SET-08",
-    "the first launch opens its tutorial page",
+    "the first launch opens on its invitation",
+    eventually(() => drive("read").includes("Try it"))
+  );
+  drive("click", "Start here", "button");
+  drive("click", WELCOME_PAGE, "link");
+  check(
+    "SET-08",
+    "the welcome page opens",
     eventually(() => editorText().includes("Everything stays on your device"))
   );
 
@@ -216,7 +224,7 @@ runRows(() => {
   drive("key", "Escape");
 
   // Edit acts on the page through the responder chain, as a click on it does.
-  drive("click", "Welcome to Pikos 👋, 7:00pm", "link");
+  drive("click", WELCOME_PAGE, "link");
   evaluate(
     `const editor = document.querySelector('${EDITOR}');
      editor.focus();

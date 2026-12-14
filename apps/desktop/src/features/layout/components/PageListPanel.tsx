@@ -109,6 +109,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   } = usePages();
   const {
     activeViewId,
+    invitesFirstPage,
     openSortMenu,
     setOpenDialog,
     setOpenSortMenu,
@@ -721,6 +722,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         return (
           <PageListEmptyState
             activeViewId={activeViewId}
+            invitesFirstPage={invitesFirstPage}
             isExternalCalendar={
               folders.find((f) => f.id === activeViewId)?.isExternalCalendar ?? false
             }

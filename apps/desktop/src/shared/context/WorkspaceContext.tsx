@@ -41,7 +41,8 @@ export interface WorkspaceContextValue {
   loadError: unknown;
   reload: () => Promise<void>;
   selectWorkspace: () => Promise<void>;
-  consumePendingNavigation: () => { pageId: string; folderId: string } | null;
+  /** True once, on the launch that set up an empty workspace. */
+  consumeFirstLaunch: () => boolean;
   resetAndSeed: (scenario: SeedScenario) => Promise<void>;
   on: <E extends WorkspaceEvent>(
     event: E,
@@ -86,16 +87,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
 
-  const pendingNavigationRef = useRef<{ pageId: string; folderId: string } | null>(null);
+  const isFirstLaunchRef = useRef(false);
 
-  function consumePendingNavigation(): { pageId: string; folderId: string } | null {
-    const nav = pendingNavigationRef.current;
-    pendingNavigationRef.current = null;
-    return nav;
+  function consumeFirstLaunch(): boolean {
+    const isFirstLaunch = isFirstLaunchRef.current;
+    isFirstLaunchRef.current = false;
+    return isFirstLaunch;
   }
 
-  function setPendingNavigation(nav: { pageId: string; folderId: string }) {
-    pendingNavigationRef.current = nav;
+  function markFirstLaunch() {
+    isFirstLaunchRef.current = true;
   }
 
   const eventBusRef = useRef(createWorkspaceEventBus());
@@ -132,7 +133,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         // The workspace identity below keys off the backend, not off whether a seed ran: an
         // unrecognised VITE_SEED still names a seed workspace.
         const seedScenario = import.meta.env["VITE_SEED"] as string | undefined;
-        await launchSeedLoader(seedScenario)?.({ adapter, phase: "launch", setPendingNavigation });
+        await launchSeedLoader(seedScenario)?.({ adapter, markFirstLaunch, phase: "launch" });
         await dataLoaderRef.current();
         setWorkspace({
           createdAt: new Date().toISOString(),
@@ -219,7 +220,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     await connectDb(token);
     if (transport.bridgeFirstRun()) await prepareFirstWorkspace();
     const seedScenario = import.meta.env["VITE_SEED"] as string | undefined;
-    await launchSeedLoader(seedScenario)?.({ adapter, phase: "launch", setPendingNavigation });
+    await launchSeedLoader(seedScenario)?.({ adapter, markFirstLaunch, phase: "launch" });
     await dataLoaderRef.current();
     setWorkspace({
       createdAt: new Date().toISOString(),
@@ -251,12 +252,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }
   // Stryker restore all
 
-  /** What a first launch adds to a freshly connected database: the assets directory beside it, and the tutorial, opened on its welcome page. */
+  /** What a first launch adds to a freshly connected database: the assets directory beside it, and the tutorial. */
   async function prepareFirstWorkspace(): Promise<void> {
     await getPlatform().ensureAssetsDir();
-    const welcome = await plantTutorial(adapter);
-    // Stryker disable next-line ConditionalExpression: the seed returns nothing only for a seeded workspace, never on a first launch
-    if (welcome) pendingNavigationRef.current = welcome;
+    const wasEmpty = await plantTutorial(adapter);
+    if (wasEmpty) markFirstLaunch();
   }
 
   function selectWorkspace(): Promise<void> {
@@ -320,14 +320,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   async function resetAndSeed(scenario: SeedScenario): Promise<void> {
     if (!import.meta.env.DEV) return;
     await adapter.resetWorkspaceData();
-    await SEED_LOADERS[scenario]({ adapter, phase: "reset", setPendingNavigation });
+    await SEED_LOADERS[scenario]({ adapter, markFirstLaunch, phase: "reset" });
     await dataLoaderRef.current();
   }
 
   const value: WorkspaceInternalValue = {
     adapter,
     calendarExpansion,
-    consumePendingNavigation,
+    consumeFirstLaunch,
     eventBus,
     isLoading,
     loadError,

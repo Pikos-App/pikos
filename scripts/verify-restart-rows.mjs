@@ -104,10 +104,10 @@ runRows(() => {
   );
   check(
     "TRASH-09",
-    "the screen shows the tutorial and not the marker",
+    "the screen shows the first launch and not the marker",
     eventually(() => {
       const screen = drive("read");
-      return screen.includes(TUTORIAL_TITLE) && !screen.includes("TRASH-09 marker");
+      return screen.includes("Try it") && !screen.includes("TRASH-09 marker");
     })
   );
   pid = afterDelete;

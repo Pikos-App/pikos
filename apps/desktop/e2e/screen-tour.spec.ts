@@ -749,11 +749,15 @@ test("8 First run @tour", async ({ page }) => {
   await tour(page, "8 First run", async (t) => {
     const origin = String(test.info().config.metadata["firstRunURL"]);
 
-    await t.capture(1, "Welcome page", async () => {
+    await t.capture(1, "First launch", async () => {
       await t.launch({}, origin);
+      await expect(page.getByRole("button", { name: "Try it" })).toBeVisible();
+    });
+    await t.capture(2, "Welcome page", async () => {
+      await openView(page, "Start here");
+      await page.getByRole("link", { name: /^Welcome to Pikos/ }).click();
       await expect(page.getByRole("textbox", { name: "Page content" })).toBeVisible();
     });
-    await t.capture(2, "Today in a new workspace", () => openView(page, /^Today/));
     await t.capture(3, "Inbox in a new workspace", () => openView(page, /^Inbox/));
     await t.capture(4, "Calendar in a new workspace", () =>
       page.getByRole("button", { name: "Calendar view" }).click()

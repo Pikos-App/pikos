@@ -7,23 +7,14 @@ import { HOW_IT_WORKS_QUICK_ADD, seedTutorial } from "./tutorial";
 describe("seedTutorial", () => {
   it("creates the Start here folder with 3 pages", async () => {
     const adapter = new MockStorageAdapter();
-    const result = await seedTutorial(adapter);
-
-    expect(result).not.toBeNull();
-    const { folderId, welcomePageId } = result!;
+    expect(await seedTutorial(adapter)).toBe(true);
 
     const folders = await adapter.listFolders();
-    expect(folders).toHaveLength(1);
-    expect(folders[0]!.name).toBe("Start here");
-    expect(folders[0]!.id).toBe(folderId);
+    expect(folders.map((f) => f.name)).toEqual(["Start here"]);
 
     const pages = await adapter.listPages();
     expect(pages).toHaveLength(3);
-    expect(pages.every((p) => p.folderId === folderId)).toBe(true);
-
-    const welcomePage = pages.find((p) => p.id === welcomePageId);
-    expect(welcomePage).toBeDefined();
-    expect(welcomePage!.title).toMatch(/Welcome to Pikos/);
+    expect(pages.every((p) => p.folderId === folders[0]!.id)).toBe(true);
   });
 
   it("dates none of its pages, so none can turn overdue or remind", async () => {
@@ -53,15 +44,21 @@ describe("seedTutorial", () => {
     expect((await adapter.getPage(howPage.id))!.content).toContain(HOW_IT_WORKS_QUICK_ADD);
   });
 
-  it("is idempotent — returns null on second call", async () => {
+  it("plants nothing in a workspace that already has pages", async () => {
     const adapter = new MockStorageAdapter();
-    const first = await seedTutorial(adapter);
-    expect(first).not.toBeNull();
+    await adapter.createPage({
+      content: "",
+      folderId: null,
+      priority: 0,
+      status: "not_started",
+      tags: [],
+      title: "My own page",
+    });
 
-    const second = await seedTutorial(adapter);
-    expect(second).toBeNull();
+    expect(await seedTutorial(adapter)).toBe(false);
 
     const pages = await adapter.listPages();
-    expect(pages).toHaveLength(3);
+    expect(pages.map((p) => p.title)).toEqual(["My own page"]);
+    expect(await adapter.listFolders()).toEqual([]);
   });
 });
