@@ -32,9 +32,10 @@ function fillForm() {
 }
 
 describe("AddAccountDialog", () => {
-  it("offers both providers", () => {
+  it("offers iCloud, Google and any other calendar", () => {
     render();
-    expect(screen.getByText("CalDAV")).toBeInTheDocument();
+    expect(screen.getByText("iCloud")).toBeInTheDocument();
+    expect(screen.getByText("Other calendar")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Google Calendar/ })).toBeEnabled();
   });
 
@@ -113,7 +114,7 @@ describe("AddAccountDialog", () => {
 
   it("keeps Connect disabled until every field is filled", () => {
     render();
-    fireEvent.click(screen.getByText("CalDAV"));
+    fireEvent.click(screen.getByText("Other calendar"));
     expect(screen.getByRole("button", { name: "Connect" })).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText("Server URL"), {
@@ -129,7 +130,7 @@ describe("AddAccountDialog", () => {
   // read the field as answered and met a Connect button that stayed grey and said nothing.
   it("offers a server URL you cannot mistake for a value", () => {
     render();
-    fireEvent.click(screen.getByText("CalDAV"));
+    fireEvent.click(screen.getByText("Other calendar"));
 
     const url = screen.getByLabelText("Server URL");
     expect(url).toHaveValue("");
@@ -139,7 +140,7 @@ describe("AddAccountDialog", () => {
 
   it("names the field a disabled Connect is waiting on", () => {
     render();
-    fireEvent.click(screen.getByText("CalDAV"));
+    fireEvent.click(screen.getByText("Other calendar"));
 
     expect(screen.queryByText(/^Needs /)).not.toBeInTheDocument();
 
@@ -157,7 +158,7 @@ describe("AddAccountDialog", () => {
   // qa: SYNC-33
   it("warns that plain http to another machine sends the password unencrypted", () => {
     render();
-    fireEvent.click(screen.getByText("CalDAV"));
+    fireEvent.click(screen.getByText("Other calendar"));
     const url = screen.getByLabelText("Server URL");
     const warning = /password crosses the network unencrypted/;
 
@@ -174,7 +175,7 @@ describe("AddAccountDialog", () => {
   it("sends the server and username as typed", async () => {
     const onConnect = vi.fn().mockResolvedValue(undefined);
     render({ onConnect });
-    fireEvent.click(screen.getByText("CalDAV"));
+    fireEvent.click(screen.getByText("Other calendar"));
     fillForm();
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
 
@@ -187,13 +188,49 @@ describe("AddAccountDialog", () => {
     );
   });
 
+  it("connects iCloud from an email and an app password, and fills in the server", async () => {
+    const onConnect = vi.fn().mockResolvedValue(undefined);
+    render({ onConnect });
+    fireEvent.click(screen.getByText("iCloud"));
+    expect(screen.queryByLabelText("Server URL")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "account.apple.com" })).toHaveAttribute(
+      "href",
+      "https://account.apple.com"
+    );
+
+    fireEvent.change(screen.getByLabelText("App password"), { target: { value: "app-pw" } });
+    expect(screen.getByText("Needs your Apple Account email.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Apple Account email"), {
+      target: { value: "me@icloud.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+    await waitFor(() =>
+      expect(onConnect).toHaveBeenCalledWith({
+        baseUrl: "https://caldav.icloud.com",
+        password: "app-pw",
+        username: "me@icloud.com",
+      })
+    );
+  });
+
+  it("forgets the password typed for iCloud when another calendar is picked", () => {
+    render();
+    fireEvent.click(screen.getByText("iCloud"));
+    fireEvent.change(screen.getByLabelText("App password"), { target: { value: "app-pw" } });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(screen.getByText("Other calendar"));
+
+    expect(screen.getByLabelText("App password")).toHaveValue("");
+  });
+
   it("shows the error and stays open when the connection fails", async () => {
     const onConnect = vi
       .fn()
       .mockRejectedValue(new StorageError("Invalid", "The server refused the sign-in."));
     const onOpenChange = vi.fn();
     render({ onConnect, onOpenChange });
-    fireEvent.click(screen.getByText("CalDAV"));
+    fireEvent.click(screen.getByText("Other calendar"));
     fillForm();
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
 
@@ -206,7 +243,7 @@ describe("AddAccountDialog", () => {
       .fn()
       .mockRejectedValue(new StorageError("Network", "network: CalDAV network error: dns error"));
     render({ onConnect, onOpenChange: vi.fn() });
-    fireEvent.click(screen.getByText("CalDAV"));
+    fireEvent.click(screen.getByText("Other calendar"));
     fillForm();
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
 
@@ -218,18 +255,18 @@ describe("AddAccountDialog", () => {
 
   it("Back returns to the provider picker", () => {
     render();
-    fireEvent.click(screen.getByText("CalDAV"));
+    fireEvent.click(screen.getByText("Other calendar"));
     expect(screen.getByLabelText("Server URL")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.queryByLabelText("Server URL")).not.toBeInTheDocument();
-    expect(screen.getByText("CalDAV")).toBeInTheDocument();
+    expect(screen.getByText("Other calendar")).toBeInTheDocument();
   });
 
-  it("Cancel closes the dialog from the CalDAV form", () => {
+  it("Cancel closes the dialog from the form", () => {
     const onOpenChange = vi.fn();
     render({ onOpenChange });
-    fireEvent.click(screen.getByText("CalDAV"));
+    fireEvent.click(screen.getByText("Other calendar"));
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 

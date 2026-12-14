@@ -44,7 +44,7 @@ function renderDataSettings(withSyncPanel = false) {
 /** Enabling a calendar is the only path that creates an external-calendar folder. */
 async function connectAndEnableCalendar() {
   fireEvent.click(await screen.findByRole("button", { name: "Add account" }));
-  fireEvent.click(await screen.findByText("CalDAV"));
+  fireEvent.click(await screen.findByText("Other calendar"));
   fireEvent.change(screen.getByLabelText("Server URL"), {
     target: { value: "https://caldav.example.com" },
   });

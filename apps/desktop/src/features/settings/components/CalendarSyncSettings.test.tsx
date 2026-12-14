@@ -11,7 +11,7 @@ afterEach(cleanup);
 
 async function connectAccount() {
   fireEvent.click(await screen.findByRole("button", { name: "Add account" }));
-  fireEvent.click(await screen.findByText("CalDAV"));
+  fireEvent.click(await screen.findByText("Other calendar"));
   fireEvent.change(screen.getByLabelText("Server URL"), {
     target: { value: "https://caldav.example.com" },
   });

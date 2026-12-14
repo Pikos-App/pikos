@@ -4,19 +4,17 @@ import { caldavSendsPasswordInClear } from "@pikos/core";
 
 import { Button } from "@/components/ui/button";
 
-import { APP_PASSWORD_HELP, FORM_INPUT } from "./accountForm";
+import { APP_PASSWORD_HELP, APPLE_ACCOUNT_URL, FORM_INPUT } from "./accountForm";
 
 interface CaldavCredentialFormProps {
   password: string;
   onPasswordChange: (value: string) => void;
-  /** Present when the server still has to be named (adding an account); absent
-   *  when reconnecting one whose URL and username are already known. */
-  server?: {
-    url: string;
-    onUrlChange: (value: string) => void;
-    username: string;
-    onUsernameChange: (value: string) => void;
-  };
+  /** Absent when the server is already known: an iCloud account, or one being reconnected. */
+  server?: { url: string; onUrlChange: (value: string) => void };
+  /** Absent when reconnecting, as the account already has its username. */
+  user?: { name: string; onNameChange: (value: string) => void };
+  /** Asks in Apple's words and links to where an app-specific password is made. */
+  isICloud?: boolean;
   error: string | null;
   busy: boolean;
   submitLabel: string;
@@ -38,6 +36,7 @@ export function CaldavCredentialForm({
   busy,
   busyLabel,
   error,
+  isICloud = false,
   onCancel,
   onPasswordChange,
   onSecondary,
@@ -46,17 +45,18 @@ export function CaldavCredentialForm({
   secondaryLabel,
   server,
   submitLabel,
+  user,
 }: CaldavCredentialFormProps) {
   const missing = [
     server && !server.url.trim() && "a server URL",
-    server && !server.username.trim() && "a username",
+    user && !user.name.trim() && (isICloud ? "your Apple Account email" : "a username"),
     !password && "an app password",
   ].filter((m): m is string => typeof m === "string");
   const canSubmit = missing.length === 0 && !busy;
 
   // Only once something is typed: an untouched form would list every field. The half-filled
   // form is the case worth naming, where Connect is grey and the reason isn't on screen.
-  const started = !!(password || server?.url.trim() || server?.username.trim());
+  const started = !!(password || server?.url.trim() || user?.name.trim());
 
   return (
     <div className="flex flex-col gap-3">
@@ -82,26 +82,31 @@ export function CaldavCredentialForm({
               Without https://, your password crosses the network unencrypted.
             </p>
           )}
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium">Username</span>
-            <input
-              autoCapitalize="off"
-              autoComplete="username"
-              autoCorrect="off"
-              className={FORM_INPUT}
-              onChange={(e) => server.onUsernameChange(e.target.value)}
-              placeholder="you@example.com"
-              spellCheck={false}
-              value={server.username}
-            />
-          </label>
         </>
+      )}
+      {user && (
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-medium">
+            {isICloud ? "Apple Account email" : "Username"}
+          </span>
+          <input
+            autoCapitalize="off"
+            autoComplete="username"
+            autoCorrect="off"
+            autoFocus={!server}
+            className={FORM_INPUT}
+            onChange={(e) => user.onNameChange(e.target.value)}
+            placeholder="you@example.com"
+            spellCheck={false}
+            value={user.name}
+          />
+        </label>
       )}
       <label className="flex flex-col gap-1">
         <span className="text-xs font-medium">App password</span>
         <input
           autoComplete="current-password"
-          autoFocus={!server}
+          autoFocus={!user}
           className={FORM_INPUT}
           onChange={(e) => onPasswordChange(e.target.value)}
           placeholder="app-specific password"
@@ -109,14 +114,29 @@ export function CaldavCredentialForm({
           value={password}
         />
       </label>
-      <a
-        className="-mt-1.5 text-xs text-action hover:underline"
-        href={APP_PASSWORD_HELP}
-        rel="noreferrer"
-        target="_blank"
-      >
-        How to generate an app password
-      </a>
+      {isICloud ? (
+        <p className="-mt-1.5 text-xs text-subtle">
+          Not your usual password. Make one at{" "}
+          <a
+            className="text-action hover:underline"
+            href={APPLE_ACCOUNT_URL}
+            rel="noreferrer"
+            target="_blank"
+          >
+            account.apple.com
+          </a>
+          , under Sign-In and Security, then App-Specific Passwords.
+        </p>
+      ) : (
+        <a
+          className="-mt-1.5 text-xs text-action hover:underline"
+          href={APP_PASSWORD_HELP}
+          rel="noreferrer"
+          target="_blank"
+        >
+          How to generate an app password
+        </a>
+      )}
 
       {error && <p className="text-xs text-destructive">{error}</p>}
       {!error && !busy && started && missing.length > 0 && (
