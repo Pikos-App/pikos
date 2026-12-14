@@ -144,6 +144,48 @@ describe("QuickAddDialog — the day a dateless line lands on", () => {
     await waitFor(() => expect(createSchedule).toHaveBeenCalledOnce());
     expect(createSchedule.mock.calls[0]![0].scheduledStart).toBe(localToday());
   });
+
+  it("gives way on the date chip to a day that's typed, and comes back without it", async () => {
+    showToday("editor");
+    const input = await quickAdd("");
+    expect(screen.getByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: "Dentist tomorrow at 3pm" } });
+    expect(await screen.findByRole("button", { name: /^Scheduled: Tomorrow/ })).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: "Dentist" } });
+    expect(await screen.findByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+  });
+
+  it("is today when a typed day is deleted and Enter follows at once", async () => {
+    showToday("editor");
+    const createSchedule = vi.spyOn(MockStorageAdapter.prototype, "createPageSchedule");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist tomorrow" } });
+    await screen.findByRole("button", { name: /^Scheduled: Tomorrow/ });
+
+    fireEvent.change(input, { target: { value: "Dentist" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(createSchedule).toHaveBeenCalledOnce());
+    expect(createSchedule.mock.calls[0]![0].scheduledStart).toBe(localToday());
+  });
+
+  it("is the same day for the next page after Cmd+Enter", async () => {
+    showToday("editor");
+    const createSchedule = vi.spyOn(MockStorageAdapter.prototype, "createPageSchedule");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Water the plants" } });
+    fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+    await waitFor(() => expect(createSchedule).toHaveBeenCalledOnce());
+
+    const next = await screen.findByLabelText("Quick add input", {}, { timeout: 2000 });
+    fireEvent.change(next, { target: { value: "Feed the cat" } });
+    fireEvent.keyDown(next, { key: "Enter" });
+
+    await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(2));
+    expect(createSchedule.mock.calls[1]![0].scheduledStart).toBe(localToday());
+  });
 });
 
 describe("QuickAddDialog — where a dated page landed", () => {

@@ -64,7 +64,7 @@ export function ImportSection({
           <div className="min-w-0">
             <p className="text-sm font-medium">Markdown</p>
             <p className="text-xs text-muted-foreground">
-              Import .md files with YAML frontmatter. Folder structure is preserved.
+              An Obsidian vault, or any folder of .md files. Its folders come with it.
             </p>
           </div>
           <button
@@ -84,7 +84,7 @@ export function ImportSection({
           <div className="min-w-0">
             <p className="text-sm font-medium">CSV</p>
             <p className="text-xs text-muted-foreground">
-              Import tasks from a CSV export. Format is auto-detected from headers.
+              A TickTick or Todoist export, or any CSV with one task per row.
             </p>
           </div>
           <button

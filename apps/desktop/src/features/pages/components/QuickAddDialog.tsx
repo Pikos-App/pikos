@@ -169,9 +169,8 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
   // Each field has an NLP-set value and a "manually set" flag; runPreview updates only fields the user
   // hasn't touched. Tags split into nlpTags and manualTags (union displayed).
 
-  const [dateValue, setDateValue] = useState<string | null>(() =>
-    dateActiveToday ? viewDay : null
-  );
+  const [defaultDate] = useState<string | null>(() => (dateActiveToday ? viewDay : null));
+  const [dateValue, setDateValue] = useState(defaultDate);
   const [endDateValue, setEndDateValue] = useState<string | null>(null);
   const [priorityValue, setPriorityValue] = useState<PagePriority>(0);
   const [folderValue, setFolderValue] = useState<string | null>(initialFolderId);
@@ -179,7 +178,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
   const [manualTags, setManualTags] = useState<string[]>([]);
   const tagsValue = [...new Set([...nlpTags, ...manualTags])];
 
-  const [dateManual, setDateManual] = useState(dateActiveToday);
+  const [dateManual, setDateManual] = useState(false);
   const [priorityManual, setPriorityManual] = useState(false);
   const [folderManual, setFolderManual] = useState(false);
   const [rruleValue, setRruleValue] = useState<string | null>(null);
@@ -225,7 +224,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
     const timer = setTimeout(() => {
       if (!inputValue.trim()) {
         if (!dateManual) {
-          setDateValue(null);
+          setDateValue(defaultDate);
           setEndDateValue(null);
         }
         if (!priorityManual) setPriorityValue(0);
@@ -254,10 +253,12 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
       }
 
       if (!dateManual) {
-        // Recurring results without an explicit date anchor to today so the
+        // Recurring results with no date at all anchor to today so the
         // chip matches what submit will do (resolvedDate ?? localToday()).
         const effectiveStart =
-          parsed.scheduledStart ?? (result.type === "recurring" ? localToday() : null);
+          parsed.scheduledStart ??
+          defaultDate ??
+          (result.type === "recurring" ? localToday() : null);
         setDateValue(effectiveStart);
         setEndDateValue(parsed.scheduledEnd ?? null);
       }
@@ -291,6 +292,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
     folders,
     initialFolderId,
     folderValue,
+    defaultDate,
     dateManual,
     priorityManual,
     folderManual,
@@ -346,7 +348,10 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
       }
     }
 
-    const resolvedDate = parsed?.scheduledStart ?? dateValue;
+    // An untouched chip can still show a day since deleted from the line, as its preview is debounced.
+    const chipDate = dateManual ? dateValue : defaultDate;
+    const chipEnd = dateManual ? endDateValue : null;
+    const resolvedDate = parsed?.scheduledStart ?? chipDate;
     const resolvedPriority =
       parsed?.priority !== undefined
         ? parsed.priority === null
@@ -437,7 +442,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
     const page = await createPage({ folderId: resolvedFolderId, title, ...patch });
 
     if (resolvedDate) {
-      const resolvedEnd = parsed?.scheduledEnd ?? endDateValue ?? undefined;
+      const resolvedEnd = parsed?.scheduledEnd ?? chipEnd ?? undefined;
       await scheduleOnce(page.id, resolvedDate, resolvedEnd);
     }
     await writeReminders(page.id, parsed);
@@ -468,7 +473,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
     onBatchAdded(result);
     setAddedFeedback(result.page.title);
     setInputValue("");
-    setDateValue(null);
+    setDateValue(defaultDate);
     setEndDateValue(null);
     setPriorityValue(0);
     setNlpTags([]);
