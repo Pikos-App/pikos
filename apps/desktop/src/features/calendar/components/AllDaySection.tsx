@@ -20,6 +20,10 @@ import { AllDayBar } from "./AllDayBar";
  *  a strip a few rows tall, and drawing them all was most of the cost of showing the week. */
 const OVERSCAN_ROWS = 4;
 
+/** Share of a row the last bars fade over when more are below. The scrollbar is hidden, so without
+ *  the fade a bar cut by the strip's edge reads as broken rather than scrollable. */
+const FADE_ROWS = 0.75;
+
 interface AllDaySectionProps {
   allDayDragHoverIndex: number | null;
   autoOpenPageId: string | null;
@@ -102,6 +106,16 @@ export function AllDaySection({
       bar.page.id === draggingPageId
   );
 
+  const viewBottom = scrollTop + height;
+  const lastBarBottom =
+    metrics.allDayTopPadding + (rowCount - 1) * metrics.allDayRowHeight + metrics.allDayBarHeight;
+  const hasMoreBelow = lastBarBottom > viewBottom;
+  const fadeStart = viewBottom - FADE_ROWS * metrics.allDayRowHeight;
+  // On the bars alone, so the column dividers still reach the grid below.
+  const moreBelowMask = hasMoreBelow
+    ? `linear-gradient(to bottom, black ${fadeStart}px, transparent ${viewBottom}px)`
+    : undefined;
+
   const previewBounds = createPreview
     ? {
         hi: Math.max(createPreview.startDayIndex, createPreview.endDayIndex),
@@ -159,7 +173,11 @@ export function AllDaySection({
 
             {/* pointer-events-none routes clicks on empty space to the columns beneath; each bar re-enables
                 it. No aria-hidden: that would take every bar out of the accessibility tree. */}
-            <div className="pointer-events-none absolute inset-0">
+            <div
+              className="pointer-events-none absolute inset-0"
+              data-testid="all-day-bars"
+              style={{ maskImage: moreBelowMask }}
+            >
               {drawnBars.map((bar) => {
                 const folderColor = bar.page.folderId
                   ? folderColorMap.get(bar.page.folderId)
