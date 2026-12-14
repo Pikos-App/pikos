@@ -1,10 +1,12 @@
 // Tutorial seed — onboarding data seeded on first workspace creation.
 // Teaches Pikos concepts through real pages that showcase key features.
 // Called automatically in selectWorkspace() for new workspaces.
+//
+// No page here has a date. A dated one turns overdue the next day, rings a reminder, and counts in
+// the daily summary, whose first notification asks for permission before the person has planned
+// anything of their own.
 
-import { getLocalTimezone } from "@pikos/core";
 import type { StorageAdapter } from "@pikos/core";
-import { addDays, addHours, format, getHours, isSameDay, set, startOfHour } from "date-fns";
 
 import { IS_MACOS } from "@/shared/constants/platform";
 import { formatCombo } from "@/shared/keyboard/formatCombo";
@@ -12,7 +14,7 @@ import { formatCombo } from "@/shared/keyboard/formatCombo";
 const MARKER = "Welcome to Pikos";
 
 /** Shown in the "How it works" page's body, so the page's own fields must be what this line parses to. */
-export const HOW_IT_WORKS_QUICK_ADD = "How it works tomorrow 9am for 1h #tutorial !high";
+export const HOW_IT_WORKS_QUICK_ADD = "How it works #tutorial !high";
 
 async function alreadySeeded(adapter: StorageAdapter): Promise<boolean> {
   const { results } = await adapter.searchPages(MARKER);
@@ -24,26 +26,10 @@ function shortcut(combo: string): string {
   return formatCombo(combo).join(IS_MACOS ? "" : "+");
 }
 
-/**
- * Pick the next hour boundary at least ~1h from now. If that lands after 21:00,
- * fall back to 09:00 the next day so the demo block is never crammed into the
- * late evening.
- */
-function pickFutureSlot(now: Date): Date {
-  const buffered = addHours(startOfHour(now), 2);
-  if (!isSameDay(buffered, now) || getHours(buffered) > 21) {
-    return set(addDays(now, 1), { hours: 9, milliseconds: 0, minutes: 0, seconds: 0 });
-  }
-  return buffered;
-}
-
 export async function seedTutorial(
   adapter: StorageAdapter
 ): Promise<{ welcomePageId: string; folderId: string } | null> {
   if (await alreadySeeded(adapter)) return null;
-
-  const now = new Date();
-  const tz = getLocalTimezone();
 
   // ── Single tutorial folder ──────────────────────────────────────────────
   // Named "Start here" (not "Tutorial") so it reads as something to work
@@ -54,13 +40,6 @@ export async function seedTutorial(
     name: "Start here",
     parentId: null,
   });
-
-  // ── Welcome page (marker + landing) ─────────────────────────────────────
-  // Scheduled today so the user sees it on the calendar — a small live demo
-  // of the "every page is also a calendar event" idea.
-
-  const welcomeStart = pickFutureSlot(now);
-  const welcomeEnd = addHours(welcomeStart, 1);
 
   const welcome = await adapter.createPage({
     content: doc(
@@ -89,17 +68,8 @@ export async function seedTutorial(
     tags: ["tutorial"],
     title: "Welcome to Pikos 👋",
   });
-  await adapter.createPageSchedule({
-    pageId: welcome.id,
-    scheduledEnd: format(welcomeEnd, "yyyy-MM-dd'T'HH:mm:ss"),
-    scheduledStart: format(welcomeStart, "yyyy-MM-dd'T'HH:mm:ss"),
-    timezone: tz,
-  });
 
-  const howStart = set(addDays(now, 1), { hours: 9, milliseconds: 0, minutes: 0, seconds: 0 });
-  const howEnd = addHours(howStart, 1);
-
-  const howItWorks = await adapter.createPage({
+  await adapter.createPage({
     content: doc(
       p("Most of Pikos is three steps: add, schedule, complete."),
       h3("1. Add"),
@@ -140,12 +110,6 @@ export async function seedTutorial(
     subtitle: "Type what you want, drop it on the calendar, tick it off.",
     tags: ["tutorial"],
     title: "How it works",
-  });
-  await adapter.createPageSchedule({
-    pageId: howItWorks.id,
-    scheduledEnd: format(howEnd, "yyyy-MM-dd'T'HH:mm:ss"),
-    scheduledStart: format(howStart, "yyyy-MM-dd'T'HH:mm:ss"),
-    timezone: tz,
   });
 
   await adapter.createPage({

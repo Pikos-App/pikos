@@ -348,9 +348,9 @@ public final class WorkspaceStore {
     /// voice (where the data lives, how capture works, what to swipe). A folder rather than one
     /// Inbox page, as the desktop has it, so the whole lesson goes in one delete.
     ///
-    /// Dated as the desktop dates its pages, so a new phone's Today shows the welcome page and the
+    /// Dated, where the desktop's are not, so a new phone's Today shows the welcome page and the
     /// calendar shows it as a block: the welcome page an hour or two from now, How it works at 9am
-    /// tomorrow, the tips undated. Unlike the desktop's, the dated pages never remind: a reminder
+    /// tomorrow, the tips undated. The dated pages never remind: a reminder
     /// due would ask for notification permission at first launch, before the person has made a
     /// page, and a refusal there keeps reminders off until they find Settings.
     ///
@@ -401,7 +401,7 @@ public final class WorkspaceStore {
     }
 
     /// The top of the hour two hours on, or 9am tomorrow when that would run past 9pm, so the
-    /// welcome block is never crammed into the late evening. The desktop's `pickFutureSlot`.
+    /// welcome block is never crammed into the late evening.
     private static func welcomeSlot(after now: Date) -> Date {
         let calendar = Calendar.current
         let hour = calendar.dateInterval(of: .hour, for: now)?.start ?? now

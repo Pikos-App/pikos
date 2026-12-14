@@ -1,6 +1,6 @@
-import { getLocalTimezone, NLP_PRIORITY_MAP, parseInput } from "@pikos/core";
+import { NLP_PRIORITY_MAP, parseInput } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { HOW_IT_WORKS_QUICK_ADD, seedTutorial } from "./tutorial";
 
@@ -26,43 +26,22 @@ describe("seedTutorial", () => {
     expect(welcomePage!.title).toMatch(/Welcome to Pikos/);
   });
 
-  it("creates page schedules for the welcome and how-it-works pages", async () => {
+  it("dates none of its pages, so none can turn overdue or remind", async () => {
     const adapter = new MockStorageAdapter();
     await seedTutorial(adapter);
 
     const pages = await adapter.listPages();
-    const welcomePage = pages.find((p) => p.title.startsWith("Welcome to Pikos"))!;
-    const howPage = pages.find((p) => p.title === "How it works")!;
 
-    const welcomeSchedules = await adapter.listPageSchedules(welcomePage.id);
-    expect(welcomeSchedules).toHaveLength(1);
-
-    const howSchedules = await adapter.listPageSchedules(howPage.id);
-    expect(howSchedules).toHaveLength(1);
-  });
-
-  it("uses the local timezone for schedules", async () => {
-    const adapter = new MockStorageAdapter();
-    await seedTutorial(adapter);
-
-    const localTz = getLocalTimezone();
-    const pages = await adapter.listPages();
-    const welcomePage = pages.find((p) => p.title.startsWith("Welcome to Pikos"))!;
-    const [schedule] = await adapter.listPageSchedules(welcomePage.id);
-
-    expect(schedule!.timezone).toBe(localTz);
+    expect(pages.filter((p) => p.scheduledStart)).toEqual([]);
   });
 
   it("makes How it works the page its own Quick Add line creates", async () => {
-    vi.useFakeTimers({ now: new Date(2026, 9, 24, 14, 0), toFake: ["Date"] });
     const adapter = new MockStorageAdapter();
     await seedTutorial(adapter);
 
     const parsed = parseInput(HOW_IT_WORKS_QUICK_ADD);
-    vi.useRealTimers();
     const pages = await adapter.listPages();
     const howPage = pages.find((p) => p.title === "How it works")!;
-    const [schedule] = await adapter.listPageSchedules(howPage.id);
 
     expect(parsed.type).toBe("single");
     const { input } = parsed as Extract<typeof parsed, { type: "single" }>;
@@ -70,8 +49,7 @@ describe("seedTutorial", () => {
     expect(input.tags).toEqual(howPage.tags);
     expect(NLP_PRIORITY_MAP[input.priority!]).toBe(howPage.priority);
     expect(howPage.priority).not.toBe(0);
-    expect(input.scheduledStart).toBe(schedule!.scheduledStart);
-    expect(input.scheduledEnd).toBe(schedule!.scheduledEnd);
+    expect(input.scheduledStart).toBe(howPage.scheduledStart);
     expect((await adapter.getPage(howPage.id))!.content).toContain(HOW_IT_WORKS_QUICK_ADD);
   });
 

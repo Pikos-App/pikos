@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { loadMockStorage } from "./shared/adapters/mockStorageChunk";
 import { STORAGE_BACKEND } from "./shared/constants/testMode";
+import { followLastUse, openOnTodayAfterAWhile } from "./shared/lastUse";
 import { createLogger, installGlobalErrorHandlers } from "./shared/logger";
 import { keepNativeContextMenuToText } from "./shared/nativeContextMenu";
 import { followReducedMotion } from "./shared/reducedMotion";
@@ -19,6 +20,8 @@ setUnplaceablePageReporter((pageId, zone, cause) =>
 );
 followReducedMotion();
 followWindowFocus();
+openOnTodayAfterAWhile();
+followLastUse();
 
 keepNativeContextMenuToText();
 
