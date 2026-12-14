@@ -1,5 +1,7 @@
 import type { PageSummary } from "@pikos/core";
+import { formatDateOnly } from "@pikos/core";
 import { act, waitFor } from "@testing-library/react";
+import { addDays, startOfDay } from "date-fns";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
@@ -108,6 +110,27 @@ describe("usePageRowActions", () => {
         "Moved 3 pages to tomorrow"
       )
     );
+  });
+
+  it.each([
+    ["earlier", 10],
+    ["later", -1],
+  ])("keeps how many days an all-day page spans when it's sent %s", async (_, startsIn) => {
+    const hook = await setup();
+    const today = startOfDay(new Date());
+    const dayIn = (days: number) => formatDateOnly(addDays(today, days));
+    let id!: string;
+    await act(async () => {
+      const { pages } = hook.result.current;
+      const page = await pages.createPage({ title: "Trip" });
+      await pages.scheduleOnce(page.id, dayIn(startsIn), dayIn(startsIn + 2));
+      id = page.id;
+    });
+
+    act(() => hook.result.current.actions.sendToDay([pageNow(hook, id)], "send-tomorrow"));
+
+    await waitFor(() => expect(pageNow(hook, id).scheduledStart).toBe(dayIn(1)));
+    expect(pageNow(hook, id).scheduledEnd).toBe(dayIn(3));
   });
 
   it("clears a date, and Undo gives it back with its time and length", async () => {

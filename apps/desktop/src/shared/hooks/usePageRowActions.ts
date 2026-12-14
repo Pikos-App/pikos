@@ -1,8 +1,9 @@
 import type { PagePriority, PageRecurrenceRule, PageSummary } from "@pikos/core";
 import {
+  formatDateOnly,
+  moveScheduleToDay,
   pageActions,
   PRIORITY_LABELS,
-  scheduleOnDay,
   storageErrorUserMessage,
   toStorageError,
 } from "@pikos/core";
@@ -66,12 +67,12 @@ export function usePageRowActions() {
 
   /** Moves each page that may be sent to a day onto it, keeping its time and length. */
   function sendToDay(pages: PageSummary[], day: SendDay): void {
-    const target = resolveDay(day, startOfDay(new Date()));
+    const target = formatDateOnly(resolveDay(day, startOfDay(new Date())));
     const movable = pages.filter((p) => pageActions(p).some((a) => a.id === day && a.offered));
     if (movable.length === 0) return;
 
     const moves = movable.map((p) => ({
-      ...scheduleOnDay({ end: p.scheduledEnd, start: p.scheduledStart }, target),
+      ...moveScheduleToDay({ end: p.scheduledEnd, start: p.scheduledStart }, target),
       pageId: p.id,
     }));
     const previous = movable.map((p) => ({
