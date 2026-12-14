@@ -100,6 +100,7 @@ interface DayColumnProps {
   onBlockResizeStart: (info: BlockResizeStartInfo) => void;
   onBlockSettled: () => void;
   onAutoOpenConsumed: () => void;
+  onAutoOpenDismissed: () => void;
   onCreatePage: (day: Date, start: Date, end?: Date) => Promise<void> | void;
   onPageDoubleClick: (pageId: string) => void;
   pages: PageSummary[];
@@ -118,6 +119,7 @@ export function DayColumn({
   now,
   occurrences,
   onAutoOpenConsumed,
+  onAutoOpenDismissed,
   onBlockDragStart,
   onBlockResizeStart,
   onBlockSettled,
@@ -456,6 +458,7 @@ export function DayColumn({
               isSettling={settlingPageId === block.page.id}
               key={blockKeyList[i]}
               onAutoOpenConsumed={onAutoOpenConsumed}
+              onAutoOpenDismissed={onAutoOpenDismissed}
               onDoubleClick={onPageDoubleClick}
               onDragStart={(_clientX, clientY) => {
                 const virtual = block.page as { originalDate?: string };

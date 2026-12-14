@@ -49,8 +49,7 @@ export function CalendarView() {
   const [autoOpenPageId, setAutoOpenPageId] = useState<string | null>(null);
   const { createAllDayPage, createTimedPage } = useCalendarPageCreate(setAutoOpenPageId);
 
-  // A deleted page gives up its claim on the auto-open. The block clears it by reporting its
-  // popover closed, but deleting from that popover unmounts the block first, and restoring the
+  // A page deleted from outside its popover unmounts the block without a close, and restoring the
   // page would then match again and reopen the naming popover.
   useEffect(() => {
     return on("page:deleted", (id) => {
@@ -107,14 +106,12 @@ export function CalendarView() {
   }
 
   /**
-   * Called after the auto-opened popover closes by any path. A page never given a title is
-   * deleted so blank pages don't pile up; an explicit title, or Enter (which commits "Untitled"),
-   * keeps it. Flushes the pending title write, then reads the persisted page from the adapter to
+   * A page dismissed before it's given a title is deleted, so blank pages don't pile up. Only a
+   * dismissal asks: a blank block that was dragged, opened or right-clicked is in use. Flushes the pending title write, then reads the persisted page from the adapter to
    * avoid racing React's effect scheduler.
    */
-  function handleAutoOpenConsumed() {
+  function handleAutoOpenDismissed() {
     const id = autoOpenPageId;
-    setAutoOpenPageId(null);
     if (!id) return;
     void (async () => {
       await flushPage(id);
@@ -154,7 +151,8 @@ export function CalendarView() {
           days={days}
           isCurrentWeek={isCurrentWeek}
           loading={cachedRange?.loading ?? false}
-          onAutoOpenConsumed={handleAutoOpenConsumed}
+          onAutoOpenConsumed={() => setAutoOpenPageId(null)}
+          onAutoOpenDismissed={handleAutoOpenDismissed}
           onCreateAllDay={createAllDayPage}
           onCreatePage={(_day, start, end) => createTimedPage(start, end)}
           onPageDoubleClick={handlePageDoubleClick}

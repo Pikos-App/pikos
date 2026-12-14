@@ -56,18 +56,38 @@ describe("useCalendarBlockPopover — auto-open", () => {
     expect(result.current.popoverOpen).toBe(true);
   });
 
-  it("invokes onAutoOpenConsumed when auto-opened popover closes", () => {
+  it("a dismissed auto-open is consumed and dismissed", () => {
     const onAutoOpenConsumed = vi.fn();
+    const onAutoOpenDismissed = vi.fn();
     const { result } = renderHookWithProviders(() =>
       useCalendarBlockPopover({
         autoOpenPopover: true,
         onAutoOpenConsumed,
+        onAutoOpenDismissed,
         onDoubleClick: vi.fn(),
       })
     );
 
     act(() => result.current.handlePopoverOpenChange(false));
     expect(onAutoOpenConsumed).toHaveBeenCalledTimes(1);
+    expect(onAutoOpenDismissed).toHaveBeenCalledTimes(1);
+  });
+
+  it("an auto-open closed by an action on the block is consumed, not dismissed", () => {
+    const onAutoOpenConsumed = vi.fn();
+    const onAutoOpenDismissed = vi.fn();
+    const { result } = renderHookWithProviders(() =>
+      useCalendarBlockPopover({
+        autoOpenPopover: true,
+        onAutoOpenConsumed,
+        onAutoOpenDismissed,
+        onDoubleClick: vi.fn(),
+      })
+    );
+
+    act(() => result.current.setPopoverOpen(false));
+    expect(onAutoOpenConsumed).toHaveBeenCalledTimes(1);
+    expect(onAutoOpenDismissed).not.toHaveBeenCalled();
   });
 
   it("does NOT invoke onAutoOpenConsumed when manually opened popover closes", () => {

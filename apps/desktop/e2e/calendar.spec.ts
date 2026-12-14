@@ -42,6 +42,40 @@ appTest("Enter commits typed title and closes popover", { tag: ["@CAL-04:4"] }, 
   await expect(calendarRegion(app).getByText("Release planning")).toBeVisible();
 });
 
+appTest(
+  "a page named with Enter doesn't reopen its popover when its week is drawn again",
+  async ({ app }) => {
+    await openCalendarMode(app);
+    await lastAllDayColumn(app).click();
+
+    const titleInput = app.getByPlaceholder("Untitled");
+    await titleInput.fill("Release planning");
+    await app.keyboard.press("Enter");
+    await expect(titleInput).not.toBeVisible();
+
+    await app.getByRole("button", { exact: true, name: "Next week" }).click();
+    await app.getByRole("button", { exact: true, name: "Previous week" }).click();
+
+    await expect(calendarRegion(app).getByText("Release planning")).toBeVisible();
+    await expect(app.getByRole("dialog")).toHaveCount(0);
+  }
+);
+
+appTest("right-clicking a new block before naming it keeps the page", async ({ app }) => {
+  await openCalendarMode(app);
+  await lastAllDayColumn(app).click();
+  await expect(app.getByPlaceholder("Untitled")).toBeFocused();
+
+  const chip = calendarRegion(app).getByRole("button", { name: "Untitled" });
+  await chip.click({ button: "right" });
+  await expect(app.getByRole("menu")).toBeVisible();
+  await app.keyboard.press("Escape");
+
+  await expect(app.getByRole("menu")).toHaveCount(0);
+  await app.waitForTimeout(100);
+  await expect(chip).toBeVisible();
+});
+
 appTest("Enter on empty title saves page as Untitled", async ({ app }) => {
   await openCalendarMode(app);
   await lastAllDayColumn(app).click();

@@ -42,6 +42,7 @@ function renderStrip(pages: PageSummary[], height: number) {
         draggingPageId={null}
         height={height}
         onAutoOpenConsumed={vi.fn()}
+        onAutoOpenDismissed={vi.fn()}
         onChipDragStart={vi.fn()}
         onCreateDragStart={vi.fn()}
         onEdgeResizeStart={vi.fn()}

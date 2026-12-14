@@ -30,6 +30,7 @@ interface AllDaySectionProps {
   draggingPageId: string | null;
   height: number;
   onAutoOpenConsumed: () => void;
+  onAutoOpenDismissed: () => void;
   onChipDragStart: (info: {
     folderColor: string | undefined;
     pageId: string;
@@ -62,6 +63,7 @@ export function AllDaySection({
   draggingPageId,
   height,
   onAutoOpenConsumed,
+  onAutoOpenDismissed,
   onChipDragStart,
   onCreateDragStart,
   onEdgeResizeStart,
@@ -170,6 +172,7 @@ export function AllDaySection({
                     folderColor={folderColor}
                     key={bar.key}
                     onAutoOpenConsumed={onAutoOpenConsumed}
+                    onAutoOpenDismissed={onAutoOpenDismissed}
                     onDoubleClick={onPageDoubleClick}
                     onDragStart={onChipDragStart}
                     onEdgeResizeStart={onEdgeResizeStart}

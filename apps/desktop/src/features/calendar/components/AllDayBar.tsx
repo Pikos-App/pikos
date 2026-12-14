@@ -32,6 +32,7 @@ export interface AllDayBarProps {
   draggingPageId: string | null;
   folderColor: string | undefined;
   onAutoOpenConsumed?: () => void;
+  onAutoOpenDismissed?: () => void;
   onDoubleClick: (pageId: string) => void;
   onDragStart: (info: {
     folderColor: string | undefined;
@@ -59,6 +60,7 @@ export function AllDayBar({
   draggingPageId,
   folderColor,
   onAutoOpenConsumed,
+  onAutoOpenDismissed,
   onDoubleClick,
   onDragStart,
   onEdgeResizeStart,
@@ -81,6 +83,7 @@ export function AllDayBar({
   } = useCalendarBlockPopover({
     autoOpenPopover: autoOpenPopover ?? false,
     onAutoOpenConsumed,
+    onAutoOpenDismissed,
     onDoubleClick: () => onDoubleClick(page.id),
   });
 

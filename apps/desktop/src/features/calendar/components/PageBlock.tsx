@@ -53,8 +53,8 @@ interface PageBlockProps {
   folderColor: string | undefined;
   /** When true, the block mounts with its metadata popover open (e.g. just created via calendar click/drag). */
   autoOpenPopover?: boolean;
-  /** Called once after the auto-opened popover is closed by the user. */
   onAutoOpenConsumed?: () => void;
+  onAutoOpenDismissed?: () => void;
   onDoubleClick: (pageId: string) => void;
   isDragging?: boolean;
   isSettling?: boolean;
@@ -82,6 +82,7 @@ export function PageBlock({
   isDragging,
   isSettling,
   onAutoOpenConsumed,
+  onAutoOpenDismissed,
   onDoubleClick,
   onDragStart,
   onResizeStart,
@@ -159,6 +160,7 @@ export function PageBlock({
   } = useCalendarBlockPopover({
     autoOpenPopover: autoOpenPopover ?? false,
     onAutoOpenConsumed,
+    onAutoOpenDismissed,
     onDoubleClick: () => onDoubleClick(page.id),
   });
 

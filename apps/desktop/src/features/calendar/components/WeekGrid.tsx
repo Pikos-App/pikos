@@ -34,6 +34,7 @@ interface WeekGridProps {
   autoOpenPageId: string | null;
   isCurrentWeek: boolean;
   onAutoOpenConsumed: () => void;
+  onAutoOpenDismissed: () => void;
   onCreateAllDay: (start: Date, end?: Date) => Promise<void> | void;
   onCreatePage: (day: Date, start: Date, end?: Date) => Promise<void> | void;
   onPageDoubleClick: (pageId: string) => void;
@@ -49,6 +50,7 @@ export function WeekGrid({
   isCurrentWeek,
   loading,
   onAutoOpenConsumed,
+  onAutoOpenDismissed,
   onCreateAllDay,
   onCreatePage,
   onPageDoubleClick,
@@ -229,6 +231,7 @@ export function WeekGrid({
           draggingPageId={allDayDraggingPageId}
           height={allDay.height}
           onAutoOpenConsumed={onAutoOpenConsumed}
+          onAutoOpenDismissed={onAutoOpenDismissed}
           onChipDragStart={handleAllDayChipDragStart}
           onCreateDragStart={handleAllDayCreateDragStart}
           onEdgeResizeStart={handleAllDayEdgeResizeStart}
@@ -283,6 +286,7 @@ export function WeekGrid({
                     now={today}
                     occurrences={occurrences}
                     onAutoOpenConsumed={onAutoOpenConsumed}
+                    onAutoOpenDismissed={onAutoOpenDismissed}
                     onBlockDragStart={handleBlockDragStart}
                     onBlockResizeStart={handleBlockResizeStart}
                     onBlockSettled={clearSettling}
