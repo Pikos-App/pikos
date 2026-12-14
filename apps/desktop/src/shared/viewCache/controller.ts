@@ -547,15 +547,10 @@ export class ViewCacheController {
     return this.store.ids().flatMap((id) => this.store.get(id) ?? []);
   }
 
-  tags(): TagCount[] {
-    if (this.tagList === null) {
-      this.tagList = [];
-      void this.loadTags();
-    }
-    return this.tagList;
-  }
+  /** Read once the workspace is open, then again by every refresh, even if this first read fails. */
+  async loadTags(): Promise<void> {
+    this.tagList ??= [];
 
-  private async loadTags(): Promise<void> {
     try {
       this.tagList = await this.adapter.listTags();
       for (const listener of this.tagListeners) listener(this.tagList);
@@ -568,7 +563,7 @@ export class ViewCacheController {
   /** Called with the tags when they load or change, apart from the store's other changes. */
   onTags(listener: (tags: TagCount[]) => void): () => void {
     this.tagListeners.add(listener);
-    listener(this.tags());
+    listener(this.tagList ?? []);
     return () => this.tagListeners.delete(listener);
   }
 

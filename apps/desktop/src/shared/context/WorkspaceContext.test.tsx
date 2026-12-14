@@ -1447,6 +1447,17 @@ describe("skipOccurrences", () => {
 });
 
 describe("initial load", () => {
+  it("asks for the tags only once the workspace is open", async () => {
+    const listTags = vi.spyOn(MockStorageAdapter.prototype, "listTags");
+    const firstOpenCall = vi.spyOn(MockStorageAdapter.prototype, "recomputeRecurringSchedules");
+
+    await setup();
+
+    expect(listTags.mock.invocationCallOrder[0]).toBeGreaterThan(
+      firstOpenCall.mock.invocationCallOrder[0]!
+    );
+  });
+
   it("does not pull completed pages into the pages array on reload", async () => {
     // Completed sections lazy-paginate and the calendar loads its own range, so init must not
     // bulk-load completed pages.

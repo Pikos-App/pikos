@@ -523,3 +523,20 @@ describe("ViewCacheController bodies", () => {
     expect(reads).toEqual({ full: 1, newer: 0 });
   });
 });
+
+describe("ViewCacheController tags", () => {
+  it("brings the tags on the next refresh after their first load failed", async () => {
+    const { adapter, controller, raw } = await setup(0);
+    const listTags = raw.listTags.bind(raw);
+    raw.listTags = () => Promise.reject(new Error("database is locked"));
+    let names: string[] = [];
+    controller.onTags((tags) => (names = tags.map((t) => t.name)));
+    await controller.loadTags();
+    raw.listTags = listTags;
+
+    await adapter.createPage({ ...newPage("Tagged"), tags: ["work"] });
+    await settle();
+
+    expect(names).toEqual(["work"]);
+  });
+});
