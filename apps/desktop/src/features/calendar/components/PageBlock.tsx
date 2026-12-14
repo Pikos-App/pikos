@@ -16,8 +16,8 @@ import { cn } from "@/lib/utils";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
-import { useUI } from "@/shared/context/UIContext";
 
+import { useBlockHighlight } from "../hooks/useBlockHighlight";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
@@ -103,10 +103,12 @@ export function PageBlock({
     top,
     widthPct,
   } = block;
-  const { highlightedPageId } = useUI();
   const { metrics } = useCalendarSettings();
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
-  const isHighlighted = highlightedPageId === page.id;
+  // The second half of an event past midnight starts at the top of its day, away from the title.
+  const { highlightRef, isHighlighted } = useBlockHighlight([page], {
+    reveals: !isContinuationBefore,
+  });
 
   const isResizing = resizeHeight !== undefined;
   const displayHeight = isResizing ? Math.max(resizeHeight, 0) : height;
@@ -338,6 +340,7 @@ export function PageBlock({
               onMouseEnter={() => applyHoverLink(true)}
               onMouseLeave={() => applyHoverLink(false)}
               onPointerDown={handleBlockPointerDown}
+              ref={highlightRef}
               style={sharedStyle}
             >
               {showLabel && checkbox}
@@ -397,6 +400,7 @@ export function PageBlock({
               onMouseEnter={() => applyHoverLink(true)}
               onMouseLeave={() => applyHoverLink(false)}
               onPointerDown={handleBlockPointerDown}
+              ref={highlightRef}
               style={sharedStyle}
             >
               {showLabel ? (

@@ -5,14 +5,16 @@
 import { formatDateOnly, localToday } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { addDays } from "date-fns";
+import { addDays, format } from "date-fns";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { AppSettingsProvider } from "@/shared/context/AppSettingsContext";
+import { useCalendarDate } from "@/shared/context/CalendarDateContext";
 import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
+import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 import { QuickAddDialog } from "./QuickAddDialog";
@@ -25,11 +27,25 @@ afterEach(() => {
 });
 
 function Harness() {
-  const { activePageId, setOpenDialog } = useUI();
+  const { activePageId, highlightedPageId, lastEditorPageId, openPage, rightPanel, setOpenDialog } =
+    useUI();
+  const { referenceDate } = useCalendarDate();
+  const { toastItems } = useUndoDelete();
   return (
     <>
       <button onClick={() => setOpenDialog("quick-add")}>open quick add</button>
       <output data-testid="open-page">{activePageId}</output>
+      <output data-testid="marked">{highlightedPageId ? "marked" : "none"}</output>
+      <output data-testid="panel">{rightPanel}</output>
+      <output data-testid="calendar-day">{formatDateOnly(referenceDate)}</output>
+      <output data-testid="last-page">{lastEditorPageId}</output>
+      <button onClick={() => openPage("another page")}>open another page</button>
+      {toastItems.map((item) => (
+        <div key={item.id} role="alert">
+          <p>{item.label}</p>
+          <button onClick={item.action?.onClick}>{item.action?.label}</button>
+        </div>
+      ))}
       <QuickAddDialog />
     </>
   );
@@ -127,6 +143,111 @@ describe("QuickAddDialog — the day a dateless line lands on", () => {
 
     await waitFor(() => expect(createSchedule).toHaveBeenCalledOnce());
     expect(createSchedule.mock.calls[0]![0].scheduledStart).toBe(localToday());
+  });
+});
+
+describe("QuickAddDialog — where a dated page landed", () => {
+  const inTwoWeeks = addDays(new Date(), 14);
+
+  function show(viewId: string, rightPanel: "calendar" | "editor", calendarDay = new Date()) {
+    localStorage.setItem(STORAGE_KEYS.lastActiveViewId, JSON.stringify(viewId));
+    localStorage.setItem(STORAGE_KEYS.rightPanel, JSON.stringify(rightPanel));
+    localStorage.setItem(
+      STORAGE_KEYS.calendarReferenceDate,
+      JSON.stringify(calendarDay.toISOString())
+    );
+  }
+
+  async function expectClosedWithNoNotice() {
+    await waitFor(() => expect(screen.queryByLabelText("Quick add input")).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+  }
+
+  const marked = () => screen.getByTestId("marked").textContent;
+
+  it("is marked when the calendar is on that day, with no notice", async () => {
+    show("inbox", "calendar", inTwoWeeks);
+    await quickAdd("Dentist in 14 days at 3pm");
+
+    await expectClosedWithNoNotice();
+    expect(marked()).toBe("marked");
+  });
+
+  it("is named with its time when the calendar is out of sight, and View goes there", async () => {
+    show("inbox", "editor", inTwoWeeks);
+    await quickAdd("Dentist tomorrow at 3pm");
+
+    expect(await screen.findByText("Added for tomorrow, 3:00pm")).toBeTruthy();
+    expect(marked()).toBe("none");
+    fireEvent.click(screen.getByRole("button", { name: "open another page" }));
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+
+    expect(screen.getByTestId("panel").textContent).toBe("calendar");
+    expect(screen.getByTestId("calendar-day").textContent).toBe(
+      formatDateOnly(addDays(new Date(), 1))
+    );
+    expect(marked()).toBe("marked");
+    expect(screen.getByTestId("last-page").textContent).toBe("another page");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("is named when the calendar is on another week", async () => {
+    show("inbox", "calendar", inTwoWeeks);
+    await quickAdd("Holiday today");
+
+    expect(await screen.findByText("Added for today")).toBeTruthy();
+    expect(marked()).toBe("none");
+  });
+
+  it("counts the pages when the line made several", async () => {
+    show("inbox", "editor");
+    const [first, second] = [2, 3].map((days) => format(addDays(new Date(), days), "EEE"));
+    await quickAdd(`Swim ${first}/${second}`);
+
+    expect(
+      await screen.findByText(new RegExp(`^Added 2 pages, the first for ${first}`))
+    ).toBeTruthy();
+  });
+
+  it("is marked by its first date when it repeats", async () => {
+    show("inbox", "calendar");
+    await quickAdd("Standup every day 9am");
+
+    await expectClosedWithNoNotice();
+    expect(marked()).toBe("marked");
+  });
+
+  it("goes unsaid for a page with no date", async () => {
+    show("inbox", "editor");
+    await quickAdd("Water the plants");
+
+    await expectClosedWithNoNotice();
+  });
+
+  it("goes unsaid from Today for a page that only takes Today's day", async () => {
+    show("today", "editor");
+    await quickAdd("Water the plants");
+
+    await expectClosedWithNoNotice();
+  });
+
+  it("goes unsaid when Shift+Enter opens the page", async () => {
+    show("inbox", "editor");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist tomorrow at 3pm" } });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+
+    await expectClosedWithNoNotice();
+  });
+
+  it("is marked behind the dialog when Cmd+Enter keeps it open", async () => {
+    show("inbox", "calendar");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist today at 3pm" } });
+    fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+
+    await waitFor(() => expect(marked()).toBe("marked"));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

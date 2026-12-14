@@ -4,7 +4,7 @@
 // A thin shell plus a body that unmounts on close, so reopening resets all state via useState
 // initializers with no reset effect.
 
-import type { PagePriority, ParsedInput, ParseResult } from "@pikos/core";
+import type { Page, PagePriority, ParsedInput, ParseResult } from "@pikos/core";
 import {
   datesNewPageToday,
   DAY_BEFORE_MINUTES,
@@ -43,6 +43,7 @@ import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { createLogger } from "@/shared/logger";
 
 import { useQuickAddPlaceholder } from "../hooks/useQuickAddPlaceholder";
+import { type Added, useShowWhereAdded } from "../hooks/useShowWhereAdded";
 import { QuickAddInput } from "./QuickAddInput";
 
 const log = createLogger("QuickAddDialog");
@@ -90,6 +91,7 @@ function reminderChipLabel(minutes: number): string {
 export function QuickAddDialog() {
   const { openDialog, setOpenDialog } = useUI();
   const isOpen = openDialog === "quick-add";
+  const { markInCalendar, showWhereAdded } = useShowWhereAdded();
 
   // Mod+N opens the dialog from anywhere; idempotent when already open.
   useKeyboardShortcut("Mod+N", () => setOpenDialog("quick-add"), {
@@ -118,17 +120,27 @@ export function QuickAddDialog() {
           commits, {MOD_KEY_SPOKEN}+Enter commits and stays open for the next page, Shift+Enter
           commits and opens the new page.
         </DialogDescription>
-        {isOpen && <QuickAddDialogBody onClose={() => setOpenDialog(null)} />}
+        {isOpen && (
+          <QuickAddDialogBody
+            onAdded={showWhereAdded}
+            onBatchAdded={markInCalendar}
+            onClose={() => setOpenDialog(null)}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
 interface QuickAddDialogBodyProps {
+  /** Enter added a page and the dialog has closed. */
+  onAdded: (added: Added) => void;
+  /** Cmd+Enter added a page and the dialog stays open. */
+  onBatchAdded: (added: Added) => void;
   onClose: () => void;
 }
 
-function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
+function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBodyProps) {
   const { createPage, createRecurrence, folders, scheduleOnce, tags, updatePage } = usePages();
   const allTagNames = tags.map((t) => t.name);
   const { activeViewId, dialogPrefill, openPage, rightPanel } = useUI();
@@ -298,9 +310,8 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     }
   }
 
-  /** Shared submission logic. Returns the created page's id + title, or null on validation fail.
-   *  For finite-recurrence input, `id` is the first created page. */
-  async function submitPage(): Promise<{ id: string; title: string } | null> {
+  /** Shared submission logic. Null when the line was empty or the write was refused. */
+  async function submitPage(): Promise<Added | null> {
     const trimmed = inputValue.trim();
     if (!trimmed) {
       setShake(true);
@@ -322,7 +333,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     }
   }
 
-  async function executeCreate(result: ParseResult): Promise<{ id: string; title: string } | null> {
+  async function executeCreate(result: ParseResult): Promise<Added | null> {
     const parsed = firstParsed(result);
 
     let resolvedFolderId = folderValue;
@@ -396,11 +407,11 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
         ...(ruleEnd ? { scheduledEnd: ruleEnd } : {}),
       });
       await writeReminders(page.id, parsed);
-      return { id: page.id, title };
+      return { count: 1, page: { ...page, scheduledStart: ruleStart } };
     }
 
     if (result.type === "finite") {
-      let firstId: string | null = null;
+      let first: Page | null = null;
       for (const inp of result.inputs) {
         const finPatch: NewPageFields = {};
         if (resolvedPriority !== 0) finPatch.priority = resolvedPriority;
@@ -414,13 +425,13 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
           title: inp.title || title,
           ...finPatch,
         });
-        if (firstId === null) firstId = pg.id;
+        first ??= { ...pg, scheduledStart: inp.scheduledStart ?? null };
         if (inp.scheduledStart) {
           await scheduleOnce(pg.id, inp.scheduledStart, inp.scheduledEnd);
         }
         await writeReminders(pg.id, inp);
       }
-      return firstId ? { id: firstId, title } : null;
+      return first ? { count: result.inputs.length, page: first } : null;
     }
 
     const page = await createPage({ folderId: resolvedFolderId, title, ...patch });
@@ -431,18 +442,21 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     }
     await writeReminders(page.id, parsed);
 
-    return { id: page.id, title };
+    return { count: 1, page: { ...page, scheduledStart: resolvedDate } };
   }
 
   async function handleSubmit() {
-    const result = await submitPage();
-    if (result !== null) onClose();
+    const added = await submitPage();
+    if (added === null) return;
+
+    onClose();
+    onAdded(added);
   }
 
   async function handleSubmitAndOpen() {
     const result = await submitPage();
     if (result === null) return;
-    openPage(result.id, { focusBody: true });
+    openPage(result.page.id, { focusBody: true });
     onClose();
   }
 
@@ -451,7 +465,8 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     const result = await submitPage();
     if (result === null) return;
 
-    setAddedFeedback(result.title);
+    onBatchAdded(result);
+    setAddedFeedback(result.page.title);
     setInputValue("");
     setDateValue(null);
     setEndDateValue(null);

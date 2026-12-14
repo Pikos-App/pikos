@@ -11,6 +11,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
+import { useUI } from "@/shared/context/UIContext";
 
 import { BAR_EDGE_CLASSES, chipFolderStyle, WEEKEND_TINT_CLASS } from "../utils/calendarColors";
 import { CALENDAR_GUTTER_WIDTH } from "../utils/gutterWidth";
@@ -77,6 +78,7 @@ export function AllDaySection({
   timedDragTarget,
 }: AllDaySectionProps) {
   const { folders } = usePages();
+  const { highlightedPageId } = useUI();
   const { metrics } = useCalendarSettings();
   const folderColorMap = new Map(
     folders.flatMap((f) => (f.color ? [[f.id, f.color] as [string, string]] : []))
@@ -103,6 +105,7 @@ export function AllDaySection({
     (bar) =>
       (bar.row >= firstRow && bar.row <= lastRow) ||
       bar.key === autoOpenBarKey ||
+      bar.page.id === highlightedPageId ||
       bar.page.id === draggingPageId
   );
 

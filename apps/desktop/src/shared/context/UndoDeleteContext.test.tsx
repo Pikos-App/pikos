@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { Keyboard } from "@/shared/keyboard/registry";
 import { renderHookWithProviders } from "@/test/renderWithProviders";
 
 import { useUndoDelete } from "./UndoDeleteContext";
@@ -318,6 +319,40 @@ describe("undo action", () => {
     expect(hook.result.current.undo.hiddenFolderIds.size).toBe(0);
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
     expect(restoreSpy).toHaveBeenCalledWith(folderId);
+  });
+});
+
+describe("showNoticeWithAction", () => {
+  it("runs its action and goes", async () => {
+    const { hook } = await setup();
+    const onClick = vi.fn();
+    act(() => {
+      hook.result.current.undo.showNoticeWithAction("Added to Work", { label: "View", onClick });
+    });
+
+    act(() => hook.result.current.undo.toastItems[0]!.action!.onClick());
+
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(hook.result.current.undo.toastItems).toHaveLength(0);
+  });
+
+  it("is passed over by Cmd+Z for the delete under it", async () => {
+    const { hook, pageId } = await setup();
+    const onClick = vi.fn();
+    act(() => {
+      hook.result.current.undo.requestDeletePage({ id: pageId, title: "Test Page" });
+      hook.result.current.undo.showNoticeWithAction("Added to Work", { label: "View", onClick });
+    });
+
+    const isUndoOffered = () => Keyboard.listCommands().some((c) => c.label === "Undo delete");
+    expect(isUndoOffered()).toBe(true);
+    act(() => Keyboard.runCommand("Undo delete"));
+
+    expect(onClick).not.toHaveBeenCalled();
+    expect(hook.result.current.undo.toastItems.map((item) => item.label)).toEqual([
+      "Added to Work",
+    ]);
+    expect(isUndoOffered()).toBe(false);
   });
 });
 

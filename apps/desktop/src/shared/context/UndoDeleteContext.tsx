@@ -5,7 +5,7 @@
 import type { Folder, PageSummary } from "@pikos/core";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
-import type { ToastItem } from "@/shared/components/Toast";
+import type { ToastAction, ToastItem } from "@/shared/components/Toast";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 import { subscribeNotices } from "@/shared/events/noticeBus";
@@ -27,6 +27,9 @@ export interface UndoDeleteContextValue {
 
   showNotice: (label: string, durationMs?: number) => void;
 
+  /** A notice with a button that isn't an undo, so Cmd+Z leaves it alone. */
+  showNoticeWithAction: (label: string, action: ToastAction) => void;
+
   /** @deprecated Use hiddenPageIds instead. */
   hiddenIds: Set<string>;
 }
@@ -34,6 +37,10 @@ export interface UndoDeleteContextValue {
 const NOTICE_PREFIX = "notice:";
 const FOLDER_UNDO_PREFIX = "folder:";
 const PAGES_UNDO_PREFIX = "pages:";
+
+function isUndoable(toast: ToastItem): boolean {
+  return toast.action !== undefined && !toast.id.startsWith(NOTICE_PREFIX);
+}
 
 const UndoDeleteContext = createContext<UndoDeleteContextValue | null>(null);
 
@@ -186,6 +193,16 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     ]);
   }
 
+  function showNoticeWithAction(label: string, action: ToastAction) {
+    const id = `${NOTICE_PREFIX}${crypto.randomUUID()}`;
+    function onClick() {
+      action.onClick();
+      removeToast(id);
+    }
+
+    setToastItems((prev) => [...prev, { action: { label: action.label, onClick }, id, label }]);
+  }
+
   // Bridge module-level postNotice() calls (Tiptap extensions, Tauri drop handlers) into the toast
   // surface.
   useEffect(() => subscribeNotices(showNotice), []);
@@ -196,18 +213,13 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
   useKeyboardShortcut(
     "Mod+z",
     () => {
-      for (let i = toastItems.length - 1; i >= 0; i--) {
-        const toast = toastItems[i];
-        if (toast?.action) {
-          toast.action.onClick();
-          return;
-        }
-      }
+      const undoable = toastItems.filter(isUndoable);
+      undoable[undoable.length - 1]?.action?.onClick();
     },
     {
       group: "Navigation",
       label: "Undo delete",
-      when: () => toastItems.some((toast) => toast.action),
+      when: () => toastItems.some(isUndoable),
     }
   );
 
@@ -221,6 +233,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     requestDeletePages,
     requestUndoableAction,
     showNotice,
+    showNoticeWithAction,
     toastItems,
   };
 

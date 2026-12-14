@@ -1,7 +1,7 @@
 // key={page.id} in parent resets all state on page switch.
 
 import type { Page, PagePriority, PageStatus } from "@pikos/core";
-import { isTimedIso, parseLocalISO, viewerStart } from "@pikos/core";
+import { viewerStart } from "@pikos/core";
 import type { JSONContent } from "@tiptap/core";
 import { CalendarOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -9,13 +9,12 @@ import { useEffect, useRef, useState } from "react";
 import { SyncedEventDetails } from "@/shared/components/SyncedEventDetails";
 import { SyncedLockHint } from "@/shared/components/SyncedLockHint";
 import { LINE_WIDTH_CLASS } from "@/shared/constants/editor";
-import { useCalendarDate } from "@/shared/context/CalendarDateContext";
 import { useEditorSettings } from "@/shared/context/EditorSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
-import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { usePageMetadataWrites } from "@/shared/hooks/usePageMetadataWrites";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
+import { useShowInCalendar } from "@/shared/hooks/useShowInCalendar";
 import { tryParseTiptapJson } from "@/shared/utils/jsonContent";
 
 import { useCaretAtEndOnFocus } from "../hooks/useCaretAtEndOnFocus";
@@ -35,8 +34,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
   const { changeRecurrence, toggleTag } = usePageMetadataWrites();
   const togglePageStatus = useRecurringStatusToggle();
   const { lineWidth } = useEditorSettings();
-  const { flashPageBlock, requestCalendarScroll, setRightPanel } = useUI();
-  const { setReferenceDate } = useCalendarDate();
+  const showInCalendar = useShowInCalendar();
   const { storage } = useWorkspace();
   const allTagNames = tags.map((t) => t.name);
 
@@ -64,18 +62,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
   }
 
   function handleOpenInCalendar() {
-    // The grid draws a synced event in the viewer's zone, so the day to jump to
-    // and the hour to scroll are read the same way or the jump misses the block.
-    const start = viewerStart(page)!;
-    setReferenceDate(parseLocalISO(start));
-    // Date-only (all-day) strings have no time: the chip sits in the all-day strip, so no timed-grid scroll.
-    if (isTimedIso(start)) {
-      const startDate = parseLocalISO(start);
-      const pageHour = startDate.getHours() + startDate.getMinutes() / 60;
-      requestCalendarScroll(Math.max(0, pageHour - 1));
-    }
-    setRightPanel("calendar");
-    flashPageBlock(page.id);
+    showInCalendar(page.id, viewerStart(page)!);
   }
 
   const [titleValue, setTitleValue] = useState(page.title ?? "");

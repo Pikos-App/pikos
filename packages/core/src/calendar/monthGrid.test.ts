@@ -401,7 +401,11 @@ describe("placeMonthWeek — one bar per event per week row", () => {
     const cells = placeMonthWeek(stack, week, 2);
 
     expect(cells[0]?.lanes).toHaveLength(2);
-    expect(cells.slice(0, 3).map((c) => c.overflowCount)).toEqual([1, 1, 1]);
-    expect(cells[3]?.overflowCount).toBe(0);
+    expect(cells.slice(0, 3).map((c) => c.overflowPages.map((p) => p.id))).toEqual([
+      ["stack 2"],
+      ["stack 2"],
+      ["stack 2"],
+    ]);
+    expect(cells[3]?.overflowPages).toEqual([]);
   });
 });

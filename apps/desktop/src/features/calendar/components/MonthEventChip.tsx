@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
 
+import { useBlockHighlight } from "../hooks/useBlockHighlight";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
@@ -56,6 +57,7 @@ export function MonthEventChip({
 }: MonthEventChipProps) {
   const { continuesAfter, continuesBefore, isAllDay, page, startDate } = event;
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
+  const { highlightRef, isHighlighted } = useBlockHighlight([page]);
 
   const {
     handleClick,
@@ -113,6 +115,7 @@ export function MonthEventChip({
             "relative flex w-full cursor-default! items-center gap-1",
             CHIP_BASE_CLASSES,
             done && DONE_BLOCK_CLASS,
+            isHighlighted && "animate-highlight-flash",
             isBeingDragged && "opacity-40",
             // Square ends say the event carries on into the previous or next week row.
             continuesBefore && CONTINUES_BEFORE_CLASS,
@@ -121,6 +124,7 @@ export function MonthEventChip({
           onClick={handleClick}
           onMouseDown={(e) => e.stopPropagation()}
           onPointerDown={handlePointerDown}
+          ref={highlightRef}
           style={{ ...chipFolderStyle(folderColor), width }}
         >
           {showsCheckbox && !startShownAbove && (

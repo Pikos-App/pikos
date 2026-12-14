@@ -9,6 +9,7 @@ import { usePages } from "@/shared/context/PagesContext";
 import { useMonthDrag } from "../hooks/useMonthDrag";
 import { CHIP_HEIGHT_CLASS, WEEKEND_TINT_CLASS } from "../utils/calendarColors";
 import { MonthEventChip } from "./MonthEventChip";
+import { MonthOverflowButton } from "./MonthOverflowButton";
 
 interface MonthGridProps {
   weeks: MonthCell[][];
@@ -74,7 +75,7 @@ export function MonthGrid({
             {placeMonthWeek(
               pages,
               week.map((cell) => cell.date)
-            ).map(({ lanes, overflowCount }, col) => {
+            ).map(({ lanes, overflowPages }, col) => {
               const cell = week[col]!;
               const weekend = cell.date.getDay() === 0 || cell.date.getDay() === 6;
               const day = format(cell.date, "yyyy-MM-dd");
@@ -136,16 +137,11 @@ export function MonthGrid({
                     )
                   )}
 
-                  {overflowCount > 0 && (
-                    <button
-                      className="type-ui-sm shrink-0 truncate rounded-sm px-1 text-left text-subtle transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenDay(cell.date);
-                      }}
-                    >
-                      +{overflowCount} more
-                    </button>
+                  {overflowPages.length > 0 && (
+                    <MonthOverflowButton
+                      onOpen={() => onOpenDay(cell.date)}
+                      pages={overflowPages}
+                    />
                   )}
                 </div>
               );
