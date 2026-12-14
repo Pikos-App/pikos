@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 
 import { useCalendarSync } from "../hooks/useCalendarSync";
 import { AddAccountDialog } from "./AddAccountDialog";
+import { CalendarArrivalNote } from "./CalendarArrivalNote";
 import { SettingsSection } from "./SettingsSection";
 import { SyncAccountCard } from "./SyncAccountCard";
 
 export function CalendarSyncSettings() {
   const {
     accounts,
+    arrivals,
     busyAccountId,
     connect,
     connectGoogle,
@@ -56,6 +58,8 @@ export function CalendarSyncSettings() {
               results={results}
             />
           ))}
+
+          <CalendarArrivalNote accounts={accounts} arrivals={arrivals} />
 
           {error && <p className="text-sm text-destructive">{error}</p>}
 

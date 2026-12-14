@@ -13,6 +13,7 @@ import type { ReactElement, ReactNode } from "react";
 import { setMockStorageFactory } from "@/shared/adapters/mockStorageChunk";
 import { AppSettingsProvider } from "@/shared/context/AppSettingsContext";
 import { CalendarDnDProvider } from "@/shared/context/CalendarDnDContext";
+import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { ImportProvider } from "@/shared/context/ImportContext";
 import { InterfaceSettingsProvider } from "@/shared/context/InterfaceSettingsContext";
 import { PagesProvider } from "@/shared/context/PagesContext";
@@ -43,7 +44,9 @@ function TestProviders({ children }: { children: ReactNode }) {
                   <UndoDeleteProvider>
                     <RecurringGapDialogProvider>
                       <SeriesMoveProvider>
-                        <InterfaceSettingsProvider>{children}</InterfaceSettingsProvider>
+                        <CalendarSettingsProvider>
+                          <InterfaceSettingsProvider>{children}</InterfaceSettingsProvider>
+                        </CalendarSettingsProvider>
                       </SeriesMoveProvider>
                     </RecurringGapDialogProvider>
                   </UndoDeleteProvider>

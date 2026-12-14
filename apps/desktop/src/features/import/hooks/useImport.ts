@@ -341,7 +341,7 @@ export interface MissingImage {
 
 /** What an import couldn't carry over: images it didn't find, and `[[links]]` left as text
  *  because no page, or more than one, has that title. */
-export interface ImportShortfall {
+interface ImportShortfall {
   missingImages: MissingImage[];
   unlinkedLinks: number;
 }
@@ -455,8 +455,7 @@ export function useImport() {
     }
   }
 
-  /** Resolves to what the import couldn't carry over, or null when it failed. */
-  async function executeImport(plan: ImportPlan): Promise<ImportShortfall | null> {
+  async function executeImport(plan: ImportPlan): Promise<void> {
     setState({ step: "importing" });
 
     try {
@@ -549,7 +548,6 @@ export function useImport() {
         step: "done",
         unlinkedLinks,
       });
-      return { missingImages, unlinkedLinks };
     } catch (e) {
       // Surface the raw cause: only a generic message reaches the UI, so the logs are where a failure is diagnosed.
       log.error("import failed", e);
@@ -557,7 +555,6 @@ export function useImport() {
         message: storageErrorUserMessage(toStorageError(e), "running the import"),
         step: "error",
       });
-      return null;
     }
   }
 

@@ -34,6 +34,32 @@ function asInstant(value: string): string {
   return isAllDayIso(value) ? parseLocalISO(value).toISOString() : value;
 }
 
+/** Where the pages went, and where to see them: this week when any has a date, otherwise the
+ *  folder most of them went into. */
+function importLanding(
+  { folders, pages }: ImportBatchInput,
+  folderKeyToId: Map<string, string>
+): Pick<LastImportResult, "destination" | "folderCount" | "hasInboxPages"> {
+  const filledFolders = folders
+    .map(({ key, name }) => ({
+      name,
+      pageCount: pages.filter((p) => p.folderKey === key).length,
+      viewId: folderKeyToId.get(key)!,
+    }))
+    .filter(({ pageCount }) => pageCount > 0)
+    .sort((a, b) => b.pageCount - a.pageCount);
+
+  const inFolders = filledFolders.reduce((sum, { pageCount }) => sum + pageCount, 0);
+  const hasDatedPage = pages.some((p) => p.scheduledStart !== null);
+  const { name, viewId } = filledFolders[0] ?? { name: "Inbox", viewId: "inbox" };
+
+  return {
+    destination: hasDatedPage ? { kind: "week" } : { kind: "view", name, viewId },
+    folderCount: filledFolders.length,
+    hasInboxPages: inFolders < pages.length,
+  };
+}
+
 export function ImportProvider({ children }: { children: ReactNode }) {
   const { reload, storage } = useWorkspace();
   const { folders, softDeleteFolder, softDeletePage } = usePages();
@@ -121,7 +147,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
     }
 
     const result: LastImportResult = {
-      folderCount: folderIds.length,
+      ...importLanding(data, folderKeyToId),
       folderIds,
       importedAt: new Date().toISOString(),
       pageCount: data.pages.length,

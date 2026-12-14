@@ -129,6 +129,8 @@ appTest(
       await importOffer.click();
       await settings.getByRole("button", { name: "Select folder" }).click();
       await settings.getByRole("button", { name: /^Import 1 page/ }).click();
+      await expect(settings.getByText("Imported 1 page into 1 folder")).toBeVisible();
+      await app.keyboard.press("Escape");
       await expect(settings).toBeHidden();
     });
 

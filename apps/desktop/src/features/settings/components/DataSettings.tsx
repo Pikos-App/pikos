@@ -1,12 +1,12 @@
 import type { WorkspaceExportFormat } from "@pikos/core";
-import { formatTimeAgo, storageErrorUserMessage, toStorageError } from "@pikos/core";
+import { storageErrorUserMessage, toStorageError } from "@pikos/core";
 import { Download, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { TypedConfirmDialog } from "@/components/ui/typed-confirm-dialog";
-import { ImportSection } from "@/features/import";
+import { ImportSection, ImportShortfallNote, LastImportNote } from "@/features/import";
 import type { ImportButton, ImportState, LastImportResult } from "@/features/import";
 import { deleteAllData } from "@/lib/data/deleteAllData";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
@@ -181,35 +181,13 @@ export function DataSettings({
       </SettingsSection>
 
       <SettingsSection description="Bring your data from other apps into Pikos." title="Import">
+        <ImportShortfallNote onDismiss={resetImport} state={importState} />
         {lastImportResult && (
-          <div className="mb-4 flex items-center justify-between rounded-lg border border-green-500/20 bg-green-500/5 px-4 py-3">
-            <div>
-              <p className="text-sm text-green-700 dark:text-green-400">
-                Imported {lastImportResult.pageCount} page
-                {lastImportResult.pageCount !== 1 ? "s" : ""}
-                {lastImportResult.folderCount > 0 &&
-                  ` into ${lastImportResult.folderCount} folder${lastImportResult.folderCount !== 1 ? "s" : ""}`}
-              </p>
-              <p className="mt-0.5 text-2xs text-muted-foreground">
-                via {lastImportResult.source === "markdown" ? "Markdown" : "CSV"} ·{" "}
-                {formatTimeAgo(lastImportResult.importedAt)}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                className="rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                onClick={() => void onUndoImport()}
-              >
-                Undo import
-              </button>
-              <button
-                className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                onClick={onClearImport}
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
+          <LastImportNote
+            onDismiss={onClearImport}
+            onUndo={onUndoImport}
+            result={lastImportResult}
+          />
         )}
         <ImportSection
           claimReturnFocus={claimImportReturnFocus}

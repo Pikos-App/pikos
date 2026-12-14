@@ -9,7 +9,7 @@ import type { ImportState } from "../hooks/useImport";
 export type ImportButton = "markdown" | "csv";
 
 interface ImportSectionProps {
-  /** True once for the button whose import was just backed out of, which then takes focus. */
+  /** True once for the button whose import just ended or was backed out of, which then takes focus. */
   claimReturnFocus: (button: ImportButton) => boolean;
   state: ImportState;
   parseMarkdownDir: (dirPath: string) => Promise<void>;
@@ -153,6 +153,17 @@ function ImportStatusBar({ onReset, state }: { state: ImportState; onReset: () =
     );
   }
 
+  return null;
+}
+
+/** What an import couldn't bring in. Nothing when it brought everything. */
+export function ImportShortfallNote({
+  onDismiss,
+  state,
+}: {
+  onDismiss: () => void;
+  state: ImportState;
+}) {
   if (state.step !== "done") return null;
 
   const count = state.missingImages.length;
@@ -163,7 +174,7 @@ function ImportStatusBar({ onReset, state }: { state: ImportState; onReset: () =
   return (
     <div
       aria-live="polite"
-      className="mt-2 rounded-md border border-yellow-500/20 bg-yellow-500/5 px-3 py-2"
+      className="mb-3 rounded-md border border-yellow-500/20 bg-yellow-500/5 px-3 py-2"
       role="status"
     >
       <div className="flex items-start justify-between gap-2">
@@ -187,7 +198,7 @@ function ImportStatusBar({ onReset, state }: { state: ImportState; onReset: () =
         </div>
         <button
           className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          onClick={onReset}
+          onClick={onDismiss}
         >
           Dismiss
         </button>

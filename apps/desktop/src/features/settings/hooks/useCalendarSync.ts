@@ -4,6 +4,7 @@ import type {
   NewCaldavConnection,
   StorageAdapter,
 } from "@pikos/core";
+import { getLocalTimezone, localToday } from "@pikos/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 
@@ -20,9 +21,9 @@ const log = createLogger("useCalendarSync");
 // beyond what the persisted read model (enabled + lastSyncedAt) can show.
 type ResultMap = Record<string, CalendarSyncResult["status"]>;
 
-function prune(results: ResultMap, rowIds: string[]): ResultMap {
-  if (!rowIds.some((id) => id in results)) return results;
-  const next = { ...results };
+function prune<T>(byRowId: Record<string, T>, rowIds: string[]): Record<string, T> {
+  if (!rowIds.some((id) => id in byRowId)) return byRowId;
+  const next = { ...byRowId };
   for (const id of rowIds) delete next[id];
   return next;
 }
@@ -40,8 +41,19 @@ interface PassSummary {
   failedAccountIds: string[];
 }
 
+/** The first sync of a calendar switched on while the panel is open: waiting for it, a pass done
+ *  without it, or how many events it brought. */
+export type CalendarArrival =
+  | { state: "coming" }
+  | { state: "notYet" }
+  | { eventCount: number; state: "arrived" };
+
+/** Keyed by `sync_calendar` row id. */
+export type ArrivalMap = Record<string, CalendarArrival>;
+
 export interface CalendarSyncState {
   accounts: AccountWithCalendars[];
+  arrivals: ArrivalMap;
   lastPassAt: Date | null;
   /** The accounts the latest background pass reported a failure for. */
   failedAccountIds: ReadonlySet<string>;
@@ -68,6 +80,7 @@ export function useCalendarSync(): CalendarSyncState {
   const [lastPassAt, setLastPassAt] = useState<Date | null>(null);
   const [failedAccountIds, setFailedAccountIds] = useState<ReadonlySet<string>>(new Set());
   const [results, setResults] = useState<ResultMap>({});
+  const [arrivals, setArrivals] = useState<ArrivalMap>({});
   const [loading, setLoading] = useState(true);
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +120,27 @@ export function useCalendarSync(): CalendarSyncState {
     setAccounts(await storage.getSyncStatus());
   }
 
+  async function settleArrivals(current: AccountWithCalendars[]) {
+    const isWaiting = Object.values(arrivals).some((a) => a.state !== "arrived");
+    if (!storage || !isWaiting) return;
+
+    const { folders } = await storage.countViews(getLocalTimezone(), localToday());
+    const calendars = new Map(current.flatMap((a) => a.calendars).map((c) => [c.id, c]));
+    setArrivals((prev) =>
+      Object.fromEntries(
+        Object.entries(prev).map(([rowId, arrival]): [string, CalendarArrival] => {
+          if (arrival.state === "arrived") return [rowId, arrival];
+
+          const calendar = calendars.get(rowId);
+          if (!calendar?.lastSyncedAt) return [rowId, { state: "notYet" }];
+
+          const eventCount = folders[calendar.folderId ?? ""] ?? 0;
+          return [rowId, { eventCount, state: "arrived" }];
+        })
+      )
+    );
+  }
+
   // Set together, so nothing reads a new pass time against the accounts from before
   // it: after a sleep that would make every calendar look missed until the read lands.
   async function refreshAfterPass(pass: PassSummary) {
@@ -116,6 +150,7 @@ export function useCalendarSync(): CalendarSyncState {
     setAccounts(next);
     setLastPassAt(at);
     setFailedAccountIds(new Set(pass.failedAccountIds));
+    await settleArrivals(next);
   }
 
   // The dot and "synced N ago" read `lastSyncedAt`, which the backfill stamps after this hook's own
@@ -191,6 +226,7 @@ export function useCalendarSync(): CalendarSyncState {
       return;
     }
     setResults((prev) => prune(prev, rowIds));
+    setArrivals((prev) => prune(prev, rowIds));
     await refresh();
     // Sidebar folders/pages live in PagesContext, not this hook — reload so the
     // removed external folders disappear without a manual refresh.
@@ -209,6 +245,9 @@ export function useCalendarSync(): CalendarSyncState {
       return;
     }
     setResults((prev) => prune(prev, [calendarRowId]));
+    setArrivals((prev) =>
+      enabled ? { ...prev, [calendarRowId]: { state: "coming" } } : prune(prev, [calendarRowId])
+    );
     await refresh();
     await reload();
   }
@@ -264,7 +303,9 @@ export function useCalendarSync(): CalendarSyncState {
 
     // A resync that fails on one calendar has still written the calendars that synced.
     try {
-      await refresh();
+      const next = await storage.getSyncStatus();
+      setAccounts(next);
+      await settleArrivals(next);
       await reload();
     } catch (e) {
       setError(
@@ -281,6 +322,7 @@ export function useCalendarSync(): CalendarSyncState {
 
   return {
     accounts,
+    arrivals,
     busyAccountId,
     connect,
     connectGoogle,
