@@ -26,7 +26,7 @@ function coloured(scope: Locator) {
 
 appTest(
   "a first launch opens on today beside the calendar, with one sentence to type",
-  { tag: ["@INST-05:3"] },
+  { tag: ["@INST-05:4"] },
   async ({ app, storage }) => {
     appTest.skip(storage !== "bridge", "the first-launch path runs against the real writer");
     const { calendar, invitation, startHere, today, tryIt } = firstScreen(app);
@@ -83,7 +83,7 @@ appTest(
 
 appTest(
   "a first launch in the smallest window shows the invitation, then the calendar once a page is added",
-  { tag: ["@INST-05:3"] },
+  { tag: ["@INST-05:4"] },
   async ({ page, storage }) => {
     appTest.skip(storage !== "bridge", "the first-launch path runs against the real writer");
     const { calendar, invitation, tryIt } = firstScreen(page);
@@ -101,8 +101,72 @@ appTest(
 );
 
 appTest(
+  "a calendar and an import are each two clicks from a first launch, and the import offer ends with one",
+  { tag: ["@INST-05:4"] },
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "the first-launch path runs against the real writer");
+    const { invitation, startHere, today } = firstScreen(app);
+    const connectOffer = app.getByRole("button", { name: "Connect your calendar" });
+    const importOffer = app.getByRole("button", { name: "Import your notes and tasks" });
+    const settings = app.getByRole("region", { name: "Settings" });
+
+    await appTest.step("INST-05 the first screen leads to connecting a calendar", async () => {
+      await expect(invitation).toBeVisible();
+      await connectOffer.click();
+      await expect(settings.getByRole("button", { name: "Add account" })).toBeVisible();
+      await app.keyboard.press("Escape");
+    });
+
+    await appTest.step("INST-05 Start here leads to an import", async () => {
+      await startHere.click();
+      await expect(connectOffer).toBeVisible();
+      await app.evaluate(() => {
+        (window as unknown as Record<string, unknown>)["__PIKOS_TEST_VAULT__"] = {
+          files: [{ content: "Ring the supplier.", path: "Work/Followups.md" }],
+          path: "/tmp/pikos-e2e-vault",
+        };
+      });
+      await importOffer.click();
+      await settings.getByRole("button", { name: "Select folder" }).click();
+      await settings.getByRole("button", { name: /^Import 1 page/ }).click();
+      await expect(settings).toBeHidden();
+    });
+
+    await appTest.step("INST-05 a list taller than the window pushes the offers down", async () => {
+      await startHere.click();
+      const completed = app.getByRole("button", { exact: true, name: "Completed" });
+      const gap = async () => {
+        const above = (await completed.boundingBox())!;
+        const below = (await connectOffer.boundingBox())!;
+
+        return below.y - (above.y + above.height);
+      };
+      const roomyGap = await gap();
+      const wide = app.viewportSize()!;
+      await app.setViewportSize({ height: SMALLEST_WINDOW.height, width: wide.width });
+      await expect.poll(gap).toBeCloseTo(roomyGap, 0);
+      await app.setViewportSize(wide);
+    });
+
+    await appTest.step("INST-05 the import offer is gone, and stays gone", async () => {
+      await startHere.click();
+      await expect(connectOffer).toBeVisible();
+      await expect(importOffer).toBeHidden();
+
+      await app.reload();
+      await expect(connectOffer).toBeVisible();
+      await expect(importOffer).toBeHidden();
+
+      await today.click();
+      await expect(app.getByText("Nothing scheduled for today")).toBeVisible();
+      await expect(connectOffer).toBeHidden();
+    });
+  }
+);
+
+appTest(
   "a launch that finds pages gets no invitation",
-  { tag: ["@INST-05:3"] },
+  { tag: ["@INST-05:4"] },
   async ({ app, storage }) => {
     appTest.skip(storage !== "bridge", "the first-launch path runs against the real writer");
     const { calendar, invitation, today } = firstScreen(app);

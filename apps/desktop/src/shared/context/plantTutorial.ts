@@ -1,6 +1,8 @@
 import type { StorageAdapter } from "@pikos/core";
 
+import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { postNotice } from "@/shared/events/noticeBus";
+import { getKeyValueStore } from "@/shared/kv";
 import { createLogger } from "@/shared/logger";
 
 const log = createLogger("plantTutorial");
@@ -16,8 +18,10 @@ export const TUTORIAL_FAILED_NOTICE =
 export async function plantTutorial(adapter: StorageAdapter): Promise<boolean> {
   try {
     const { seedTutorial } = await import("@seeds/tutorial");
-    const isPlanted = await seedTutorial(adapter);
-    if (!isPlanted) return false;
+    const folderId = await seedTutorial(adapter);
+    if (folderId === null) return false;
+
+    getKeyValueStore().setItem(STORAGE_KEYS.starterFolderId, JSON.stringify(folderId));
 
     // Stryker disable next-line StringLiteral: log text
     log.info("Tutorial seed planted");

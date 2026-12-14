@@ -26,10 +26,10 @@ function shortcut(combo: string): string {
   return formatCombo(combo).join(IS_MACOS ? "" : "+");
 }
 
-/** Plants nothing, and returns false, in a workspace that already has pages. */
-export async function seedTutorial(adapter: StorageAdapter): Promise<boolean> {
+/** Returns the folder it planted, or null in a workspace that already has pages, where it plants nothing. */
+export async function seedTutorial(adapter: StorageAdapter): Promise<string | null> {
   const hasPages = (await adapter.listPages()).length > 0;
-  if (hasPages) return false;
+  if (hasPages) return null;
 
   const folder = await adapter.createFolder({
     color: "#6366f1",
@@ -136,7 +136,7 @@ export async function seedTutorial(adapter: StorageAdapter): Promise<boolean> {
   );
 
   await adapter.recordFirstRunSeed();
-  return true;
+  return folder.id;
 }
 
 // ── Tiptap JSON helpers (browser-safe, no Node deps) ───────────────────────

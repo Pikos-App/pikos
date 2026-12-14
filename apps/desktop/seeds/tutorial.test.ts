@@ -22,9 +22,10 @@ const shared = JSON.parse(readFileSync(SHARED_PAGES, "utf8")) as StarterPages;
 describe("seedTutorial", () => {
   it("plants the pages both apps share, in their order", async () => {
     const adapter = new MockStorageAdapter();
-    expect(await seedTutorial(adapter)).toBe(true);
+    const plantedFolderId = await seedTutorial(adapter);
 
     const folders = await adapter.listFolders();
+    expect(plantedFolderId).toBe(folders[0]!.id);
     const pages = await adapter.listPages();
 
     expect(folders.map(({ color, name }) => ({ color, name }))).toEqual([shared.folder]);
@@ -72,7 +73,7 @@ describe("seedTutorial", () => {
       title: "My own page",
     });
 
-    expect(await seedTutorial(adapter)).toBe(false);
+    expect(await seedTutorial(adapter)).toBeNull();
 
     const pages = await adapter.listPages();
     expect(pages.map((p) => p.title)).toEqual(["My own page"]);

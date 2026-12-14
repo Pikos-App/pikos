@@ -90,8 +90,8 @@ export const SEED_LOADERS: Record<SeedName, SeedLoader> = {
   },
   tutorial: async ({ adapter, markFirstLaunch }) => {
     const { seedTutorial } = await import("./tutorial");
-    const isPlanted = await seedTutorial(adapter);
-    if (isPlanted) markFirstLaunch();
+    const folderId = await seedTutorial(adapter);
+    if (folderId !== null) markFirstLaunch();
   },
   wide: DEV_LOADERS?.wide ?? unavailable,
 };

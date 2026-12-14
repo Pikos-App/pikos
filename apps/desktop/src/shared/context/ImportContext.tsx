@@ -10,12 +10,16 @@ import type {
   ImportBatchResult,
   LastImportResult,
 } from "@/features/import/types";
+import { STORAGE_KEYS } from "@/shared/constants/storage";
+import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
 
 import { usePages } from "./PagesContext";
 import { useWorkspace } from "./WorkspaceContext";
 
 export interface ImportContextValue {
   importBatch: (data: ImportBatchInput) => Promise<ImportBatchResult>;
+  /** An import has finished in this workspace, in this session or an earlier one. */
+  hasImported: boolean;
   lastImportResult: LastImportResult | null;
   clearLastImport: () => void;
   undoLastImport: () => Promise<void>;
@@ -34,6 +38,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
   const { reload, storage } = useWorkspace();
   const { folders, softDeleteFolder, softDeletePage } = usePages();
   const [lastImportResult, setLastImportResult] = useState<LastImportResult | null>(null);
+  const [hasImported, setHasImported] = useLocalStorage(STORAGE_KEYS.hasImported, false);
 
   async function importBatch(data: ImportBatchInput): Promise<ImportBatchResult> {
     if (!storage) throw new Error("Cannot import before workspace is ready");
@@ -124,6 +129,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
       source: data.source,
     };
     setLastImportResult(result);
+    setHasImported(true);
 
     await reload();
 
@@ -145,6 +151,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
 
   const value: ImportContextValue = {
     clearLastImport,
+    hasImported,
     importBatch,
     lastImportResult,
     undoLastImport,

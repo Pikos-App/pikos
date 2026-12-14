@@ -42,6 +42,7 @@ import { isArrowKeyConsumer, isInteractiveTarget } from "@/shared/keyboard/isInt
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { registerScreenMenu, setPageListMenuEnabled } from "@/shared/menu/screenMenu";
 
+import { ConnectCalendarOffer, ImportOffer } from "./BringInOffers";
 import { PageListEmptyState } from "./PageListEmptyState";
 import { PageListHeader, viewName } from "./PageListHeader";
 
@@ -137,6 +138,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     STORAGE_KEYS.overdueCollapsed,
     true
   );
+  const [starterFolderId] = useLocalStorage<string | null>(STORAGE_KEYS.starterFolderId, null);
   // Resets to collapsed on every view navigation, on the change itself: remembering the view it was
   // opened on reopened it on a return.
   const [completedCollapsed, setCompletedCollapsed] = useState(true);
@@ -171,6 +173,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
 
   const isTodayView = activeViewId === "today";
   const isUpcomingView = activeViewId === "upcoming";
+  const isStarterFolder = activeViewId === starterFolderId;
   const now = useNow();
   const { overdue, today } = isTodayView
     ? groupTodayPages(visiblePages, now)
@@ -887,6 +890,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         </div>
         <SortableContext items={pageIds} strategy={() => null}>
           <div
+            className="shrink-0"
             style={{
               height: virtualizer.getTotalSize(),
               position: "relative",
@@ -915,6 +919,12 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
             })}
           </div>
         </SortableContext>
+        {isStarterFolder && (
+          <div className="flex shrink-0 flex-col gap-2 px-[calc(18px*var(--ui-text-scale,1))] py-6">
+            <ConnectCalendarOffer />
+            <ImportOffer />
+          </div>
+        )}
       </div>
 
       {hasMultiSelection && (

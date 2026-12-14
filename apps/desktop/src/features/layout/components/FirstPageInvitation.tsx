@@ -5,6 +5,8 @@ import { QuickAddSentence } from "@/shared/components/QuickAddSentence";
 import { MOD_KEY_LABEL } from "@/shared/constants/platform";
 import { useUI } from "@/shared/context/UIContext";
 
+import { ConnectCalendarOffer } from "./BringInOffers";
+
 const FIRST_PAGE_EXAMPLE = {
   line: "Call the dentist today 3pm !high",
   title: "Call the dentist",
@@ -25,6 +27,7 @@ export function FirstPageInvitation() {
         Try it
         <span aria-hidden="true">{MOD_KEY_LABEL}N</span>
       </Button>
+      <ConnectCalendarOffer />
     </div>
   );
 }
