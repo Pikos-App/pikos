@@ -18,7 +18,7 @@ const DOT_LABEL: Record<SyncDotState, string> = {
   active: "Synced",
   error: "Reconnect needed",
   off: "Off",
-  stale: "Stale",
+  stale: "Out of date",
 };
 
 export function calendarSyncDot(
@@ -27,7 +27,8 @@ export function calendarSyncDot(
   now: Date = new Date()
 ): SyncDotMeta {
   const state = calendarSyncState(cal, lastResult, now);
-  return { label: DOT_LABEL[state], state };
+  const neverSynced = state === "stale" && !cal.lastSyncedAt;
+  return { label: neverSynced ? "Not synced yet" : DOT_LABEL[state], state };
 }
 
 function calendarSyncState(

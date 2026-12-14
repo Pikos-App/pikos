@@ -62,7 +62,7 @@ describe("CalendarSyncSettings", () => {
 
     fireEvent.click(screen.getByRole("switch", { name: "Sync Team" }));
 
-    await waitFor(() => expect(screen.getByLabelText("Team: Stale")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText("Team: Not synced yet")).toBeInTheDocument());
     expect(screen.getByRole("switch", { name: "Sync Personal" })).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "Sync Work" })).not.toBeChecked();
   });
@@ -82,8 +82,8 @@ describe("CalendarSyncSettings", () => {
         "true"
       )
     );
-    // Enabled but never polled in the mock, so "Stale".
-    expect(screen.getByLabelText("Personal: Stale")).toBeInTheDocument();
+    // Enabled but never polled in the mock, so "Not synced yet".
+    expect(screen.getByLabelText("Personal: Not synced yet")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Sync Work" })).not.toBeChecked();
   });
 
