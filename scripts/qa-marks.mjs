@@ -23,7 +23,8 @@
 //
 // With `--owed`, it also fails on a row that is neither claimed nor manual for good, unless
 // `qa-owed-tests.json` lists it, and on a listed row that is claimed now or gone, so the list
-// only shrinks. `pnpm verify` runs it that way.
+// only shrinks. `pnpm verify` runs it that way. The master is shared by every branch, so a row whose
+// test waits on an unmerged local branch is named in the output and isn't this branch's failure.
 //
 // Reads the master from the working tree, so it runs where the release is cut,
 // not in CI.
@@ -242,6 +243,46 @@ function publishClaims() {
   return claims;
 }
 
+function git(...gitArgs) {
+  return execFileSync("git", ["-C", ROOT, ...gitArgs], {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  }).trim();
+}
+
+/** Every row a claim line or a spec's tag names at `rev`, whether or not the claim would hold. */
+function rowsClaimedAt(rev) {
+  const matching = (pattern, ...paths) => {
+    try {
+      return git("grep", "-hIE", pattern, rev, "--", ...paths);
+    } catch (error) {
+      const isNoMatch = error.status === 1;
+      if (isNoMatch) return "";
+      throw error;
+    }
+  };
+  const text = [
+    matching("^[[:space:]]*(//|#) qa: ", "apps", "crates", "packages", "scripts"),
+    matching("[\"']@[A-Z][A-Z0-9]*-[0-9]+", "apps/desktop/e2e"),
+  ].join("\n");
+  return new Set(text.match(/\b[A-Z][A-Z0-9]*-\d+\b/g) ?? []);
+}
+
+/** Row → the unmerged local branch whose commits added its claim. A claim already there where the
+ *  branch split off doesn't count, so deleting a test here still fails. */
+function rowsWaitingOnBranches() {
+  const waiting = new Map();
+  const branches = git("for-each-ref", "--no-merged=HEAD", "--format=%(refname)", "refs/heads");
+  for (const branch of branches.split("\n").filter(Boolean)) {
+    const before = rowsClaimedAt(git("merge-base", "HEAD", branch));
+    for (const row of rowsClaimedAt(branch)) {
+      const isAddedThere = !before.has(row);
+      if (isAddedThere && !waiting.has(row)) waiting.set(row, branch.replace("refs/heads/", ""));
+    }
+  }
+  return waiting;
+}
+
 const rows = readMaster(MASTER);
 const realWriterTests = listTests("playwright.bridge.config.ts");
 const onRealWriter = new Set(realWriterTests.map((t) => t.id));
@@ -315,12 +356,19 @@ for (const [row, counts] of declared) {
 
 if (checkOwed) {
   const owed = new Set(JSON.parse(readFileSync(OWED, "utf8")).rows);
-  for (const [row, { manualForGood }] of rows) {
-    const isUnproven = !manualForGood && !automated[row];
-    if (isUnproven && !owed.has(row))
-      failures.push(
-        `${row} has no test claiming it and isn't marked 🧑 with a reason; a behaviour lands with its test (PKOS-0193)`
-      );
+  const unproven = [...rows.keys()].filter(
+    (row) => !rows.get(row).manualForGood && !automated[row] && !owed.has(row)
+  );
+  const waiting = unproven.length > 0 ? rowsWaitingOnBranches() : new Map();
+  for (const row of unproven.filter((r) => !waiting.has(r))) {
+    failures.push(
+      `${row} has no test claiming it and isn't marked 🧑 with a reason; a behaviour lands with its test (PKOS-0193)`
+    );
+  }
+  const elsewhere = unproven.filter((r) => waiting.has(r));
+  for (const branch of new Set(elsewhere.map((r) => waiting.get(r)))) {
+    const theirs = elsewhere.filter((r) => waiting.get(r) === branch);
+    console.error(`${theirs.length} row(s) have their test on ${branch}: ${theirs.join(", ")}`);
   }
   for (const row of owed) {
     if (!rows.has(row))
