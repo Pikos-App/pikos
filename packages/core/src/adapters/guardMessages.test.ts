@@ -53,7 +53,10 @@ function rustGuardMessages(): Map<string, string> {
 
 /** A refusal the mock can't meaningfully reach, with the reason. Empty is healthy: an entry is a
  *  hole in mock fidelity that was looked at and accepted, not a place to silence a failure. */
-const OUT_OF_MOCK_REACH: Record<string, string> = {};
+const OUT_OF_MOCK_REACH: Record<string, string> = {
+  "Pikos has updated. Open it once to finish, then try again.":
+    "Raised only by the iPhone widget's tick, which opens the file without migrating it; the desktop app always migrates on open, so no desktop write can meet it.",
+};
 
 describe("mirrored guard messages", () => {
   const rustMessages = rustGuardMessages();
