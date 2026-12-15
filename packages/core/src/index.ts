@@ -236,6 +236,8 @@ export {
 } from "./pages/pageFilters";
 export type { SmartViewId, SortMode } from "./pages/pageFilters";
 export { computeScheduleTransition, moveScheduleToDay, normalizeEndInput } from "./pages/schedule";
+export { STARTER_FOLDER, STARTER_PAGES } from "./pages/starterPages";
+export type { StarterPage, StarterPageDate } from "./pages/starterPages";
 export { withTodayOccurrences } from "./pages/todayOccurrences";
 export { partitionToggleSelection } from "./pages/toggleSelection";
 export type { ToggleSelectionGroups } from "./pages/toggleSelection";

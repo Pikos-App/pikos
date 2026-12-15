@@ -1,23 +1,21 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
-import { linkTargets, parseInput } from "@pikos/core";
+import {
+  formatDateOnly,
+  linkTargets,
+  parseInput,
+  STARTER_FOLDER,
+  STARTER_PAGES,
+  type StarterPage,
+} from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
+import { addDays } from "date-fns";
 import { describe, expect, it } from "vitest";
 
 import { REPEATING_EXAMPLE, seedTutorial, TIMED_EXAMPLES } from "./tutorial";
 
-interface StarterPages {
-  folder: { color: string; name: string };
-  pages: { date: string | null; lesson: string; tags: string[]; title: string }[];
+function startOf({ date }: StarterPage): string | null {
+  if (!date) return null;
+  return `${formatDateOnly(addDays(new Date(), date.day))}T${date.start}:00`;
 }
-
-const SHARED_PAGES = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../packages/core/src/pages/starterPages.json"
-);
-const shared = JSON.parse(readFileSync(SHARED_PAGES, "utf8")) as StarterPages;
 
 describe("seedTutorial", () => {
   it("plants the pages both apps share, in their order", async () => {
@@ -28,7 +26,7 @@ describe("seedTutorial", () => {
     expect(plantedFolderId).toBe(folders[0]!.id);
     const pages = await adapter.listPages();
 
-    expect(folders.map(({ color, name }) => ({ color, name }))).toEqual([shared.folder]);
+    expect(folders.map(({ color, name }) => ({ color, name }))).toEqual([STARTER_FOLDER]);
     expect(pages.every((page) => page.folderId === folders[0]!.id)).toBe(true);
     const inListOrder = [...pages].sort((a, b) => a.sortOrder - b.sortOrder);
     expect(
@@ -38,7 +36,28 @@ describe("seedTutorial", () => {
         tags: page.tags,
         title: page.title,
       }))
-    ).toEqual(shared.pages);
+    ).toEqual(
+      STARTER_PAGES.map((page) => ({
+        date: startOf(page),
+        lesson: page.lesson,
+        tags: page.tags,
+        title: page.title,
+      }))
+    );
+  });
+
+  it("puts some pages on tomorrow's calendar, none today, and none of them reminds", async () => {
+    const adapter = new MockStorageAdapter();
+    await seedTutorial(adapter);
+
+    const dated = (await adapter.listPages()).filter((page) => page.scheduledStart);
+    const tomorrow = formatDateOnly(addDays(new Date(), 1));
+    expect(dated.length).toBeGreaterThan(0);
+    for (const page of dated) {
+      expect(page.scheduledStart!.slice(0, 10)).toBe(tomorrow);
+      const reminders = await adapter.listPageReminders(page.id);
+      expect(reminders.map((r) => r.minutesBefore)).toEqual([-1]);
+    }
   });
 
   it("links one page to the welcome page", async () => {

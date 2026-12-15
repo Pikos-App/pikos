@@ -1,15 +1,23 @@
 // The pages a new workspace starts with. Each one teaches a single thing by being it.
 //
-// Titles, order, folder, tags and lessons are shared with the iPhone through
-// packages/core/src/pages/starterPages.json, and the test beside this file fails when they differ.
+// Titles, order, folder, tags, lessons and dates are shared with the iPhone through
+// packages/core/src/pages/starterPages.json.
 // A page's lesson is its subtitle. The bodies are each app's own, since one says click and the
 // other says tap.
 //
-// No page here has a date. A dated one turns overdue the next day, rings a reminder, and counts in
-// the daily summary, whose first notification asks for permission before the person has planned
-// anything of their own.
+// Two pages sit on tomorrow morning's calendar, so the week a new person opens on isn't empty.
+// They're set to never remind: a reminder due, or the daily summary counting them, would ask for
+// notification permission before the person has planned anything of their own. None is dated
+// today, which would take the place of Today's first-page invitation.
 
-import type { StorageAdapter } from "@pikos/core";
+import {
+  formatDateOnly,
+  getLocalTimezone,
+  STARTER_FOLDER,
+  STARTER_PAGES,
+  type StorageAdapter,
+} from "@pikos/core";
+import { addDays } from "date-fns";
 
 import { IS_MACOS } from "@/shared/constants/platform";
 import { formatCombo } from "@/shared/keyboard/formatCombo";
@@ -20,6 +28,9 @@ export const TIMED_EXAMPLES = [
   "go for a run tomorrow 7am for 30m #health",
 ];
 export const REPEATING_EXAMPLE = "water the plants every sunday 10am";
+
+/** A page reminder of this many minutes means it never reminds. */
+const NEVER_REMIND = -1;
 
 /** A combo as running text, written the way the app's own shortcut hints write it: "⌘N" on Mac, "Ctrl+N" elsewhere. */
 function shortcut(combo: string): string {
@@ -32,13 +43,13 @@ export async function seedTutorial(adapter: StorageAdapter): Promise<string | nu
   if (hasPages) return null;
 
   const folder = await adapter.createFolder({
-    color: "#6366f1",
-    name: "Start here",
+    color: STARTER_FOLDER.color,
+    name: STARTER_FOLDER.name,
     parentId: null,
   });
 
-  const plant = (title: string, lesson: string, content: string) =>
-    adapter.createPage({
+  const plant = async (title: string, lesson: string, content: string) => {
+    const page = await adapter.createPage({
       content,
       folderId: folder.id,
       priority: 0,
@@ -47,6 +58,19 @@ export async function seedTutorial(adapter: StorageAdapter): Promise<string | nu
       tags: ["tutorial"],
       title,
     });
+    const when = STARTER_PAGES.find((shared) => shared.title === title)?.date;
+    if (when) {
+      const day = formatDateOnly(addDays(new Date(), when.day));
+      await adapter.createPageSchedule({
+        pageId: page.id,
+        scheduledEnd: `${day}T${when.end}:00`,
+        scheduledStart: `${day}T${when.start}:00`,
+        timezone: getLocalTimezone(),
+      });
+      await adapter.createPageReminder({ minutesBefore: NEVER_REMIND, pageId: page.id });
+    }
+    return page;
+  };
 
   const welcome = await plant(
     "Welcome to Pikos",
