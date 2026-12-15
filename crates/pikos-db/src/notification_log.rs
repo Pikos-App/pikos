@@ -566,7 +566,8 @@ pub async fn daily_summary_fired_on(pool: &SqlitePool, date: &str) -> Result<boo
     Ok(count.0 > 0)
 }
 
-/// Count of distinct pages scheduled on `date` (timed or all-day), not done.
+/// Count of distinct pages scheduled on `date` (timed or all-day), not done, and not set to never
+/// remind.
 ///
 /// A recurring page counts when its rule yields an occurrence on `date`
 /// ([`crate::recurrence_derive::recurring_pages_in_window`]) or a materialised override
@@ -604,6 +605,21 @@ pub async fn today_scheduled_count(pool: &SqlitePool, date: &str) -> Result<i64,
         .await
         .map_err(derivation_error)?,
     );
+    Ok(count_ringable(pool, pages).await?)
+}
+
+/// How many of `pages` may be named in a notification: a page set to never remind is left out
+/// of the daily summary too, so a page that asks for quiet never brings the summary, or the
+/// system's permission prompt, on its own.
+async fn count_ringable(pool: &SqlitePool, mut pages: HashSet<String>) -> Result<i64, sqlx::Error> {
+    let quiet: Vec<String> =
+        sqlx::query_scalar("SELECT page_id FROM page_reminders WHERE minutes_before = ?")
+            .bind(crate::NO_REMINDERS)
+            .fetch_all(pool)
+            .await?;
+    for page_id in quiet {
+        pages.remove(&page_id);
+    }
     Ok(pages.len() as i64)
 }
 
@@ -622,7 +638,8 @@ fn to_the_second(wall: &str) -> String {
 /// connect lands dozens of past-dated events at once, overdue to no one.
 const IMPORT_SKIP_MINUTES: i64 = 5;
 
-/// Count of distinct timed, not-done pages overdue in `[stale_cutoff, now_ts)`,
+/// Count of distinct timed, not-done pages overdue in `[stale_cutoff, now_ts)`, not set to never
+/// remind,
 /// excluding pages created within [`IMPORT_SKIP_MINUTES`] of `now_utc`.
 ///
 /// The window bounds are local wall-clock, matching `scheduled_start`; `now_utc` is the
@@ -685,7 +702,7 @@ pub async fn overdue_count(
         .await
         .map_err(derivation_error)?,
     );
-    Ok(pages.len() as i64)
+    Ok(count_ringable(pool, pages).await?)
 }
 
 /// How long a calendar can go without syncing before its events may have moved or gone.

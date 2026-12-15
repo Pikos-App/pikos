@@ -5,7 +5,7 @@
       "title": "Welcome to Pikos",
       "lesson": "Every page is a note you can tick off.",
       "tags": ["tutorial"],
-      "date": null
+      "date": { "day": 1, "start": "09:00", "end": "09:30" }
     },
     {
       "title": "Put this page on your calendar",
@@ -17,7 +17,7 @@
       "title": "Link this page to another",
       "lesson": "Keep a plan one step from its notes.",
       "tags": ["tutorial"],
-      "date": null
+      "date": { "day": 1, "start": "09:30", "end": "10:00" }
     },
     {
       "title": "Make this page repeat",
