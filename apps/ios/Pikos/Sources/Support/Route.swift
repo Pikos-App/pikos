@@ -162,8 +162,8 @@ final class Route {
 
     var isSwitcherPresented = false
     var isSettingsPresented = false
-    /// Settings opens on its Reminders page rather than its list. Cleared when the sheet closes.
-    var settingsOpensReminders = false
+    /// The page Settings opens on rather than its list. Cleared when the sheet closes.
+    var settingsOpensOn: SettingsDestination?
     var isTrashPresented = false
     var isFolderManagerPresented = false
 
@@ -260,7 +260,12 @@ final class Route {
     }
 
     func openReminderSettings() {
-        settingsOpensReminders = true
+        settingsOpensOn = .reminders
+        isSettingsPresented = true
+    }
+
+    func openCalendarAccountSettings() {
+        settingsOpensOn = .calendarAccounts
         isSettingsPresented = true
     }
 

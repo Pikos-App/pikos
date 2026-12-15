@@ -166,6 +166,22 @@ final class ListTests: PikosUITestCase {
         XCTAssertFalse(app.staticTexts["Loading…"].exists)
     }
 
+    func testStartHereOffersToConnectACalendarAndOpensCalendarAccounts() {
+        launch(with: ["Buy milk"])
+        showView("Inbox")
+        assertRowExists("Buy milk")
+        let connect = app.buttons["Connect your calendar"]
+        XCTAssertFalse(connect.exists, "only the Start here list offers it")
+
+        showView("Start here")
+        XCTAssertTrue(connect.exists(within: Self.timeout), "Start here offers to connect a calendar")
+        connect.tap()
+
+        XCTAssertTrue(
+            app.navigationBars["Calendar accounts"].exists(within: Self.timeout),
+            "the offer opens Settings on Calendar accounts")
+    }
+
     // qa: IOS-121
     func testPullingTheListDownShowsWhatChangedElsewhere() {
         launch(with: ["Trip notes today"], animated: true)

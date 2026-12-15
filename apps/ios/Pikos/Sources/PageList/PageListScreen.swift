@@ -250,6 +250,10 @@ struct PageListScreen: View {
             }
 
             completedSection
+
+            if isStarterFolder && !hasConnectedCalendar {
+                connectCalendarOffer
+            }
         }
         .listStyle(.plain)
         .minimizesShellBar()
@@ -460,6 +464,33 @@ struct PageListScreen: View {
                 }
             }
         }
+    }
+
+    private var isStarterFolder: Bool {
+        guard case .folder(let id, _) = store.scope else { return false }
+        return id == settings.starterFolderID
+    }
+
+    private var hasConnectedCalendar: Bool {
+        store.folders.contains(where: \.isExternalCalendar)
+    }
+
+    /// The desktop's offer under its Start here list, in the same words, on two lines once large
+    /// text no longer fits it on one.
+    private var connectCalendarOffer: some View {
+        let question = Text("Keep your events in another app?").foregroundStyle(.textTertiary)
+        let action = Button("Connect your calendar") { route.openCalendarAccountSettings() }
+            .foregroundStyle(.textAction)
+            .buttonStyle(.plain)
+
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) { question; action }
+            VStack(alignment: .leading, spacing: 4) { question; action }
+        }
+        .font(.pkBodySm)
+        .padding(.top, 24)
+        .listRowBackground(Color.surfacePrimary)
+        .listRowSeparator(.hidden)
     }
 
     private var completedTitle: String {

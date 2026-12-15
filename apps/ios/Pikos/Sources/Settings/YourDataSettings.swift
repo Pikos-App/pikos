@@ -35,6 +35,9 @@ struct YourDataSettings: View {
             backupSection
             restoreSection
             exportSection
+            if DeviceSync.isAvailable {
+                importSection
+            }
             deleteSection
         }
         .task { exports.refreshDataFacts() }
@@ -213,6 +216,20 @@ struct YourDataSettings: View {
                     "Off by default: events mirrored from a calendar are that calendar's copy, and your calendar app already has them."
                 )
             }
+        }
+    }
+
+    /// There's no import on the phone (PKOS-0172), so someone leaving another app is told where it
+    /// is. Only in a build with iCloud sync, the one way imported pages reach the phone.
+    private var importSection: some View {
+        Section {
+            Text("Coming from Obsidian, TickTick or Todoist? Import your notes and tasks with Pikos for Mac, which is free. With iCloud sync on, they arrive here.")
+                .foregroundStyle(.textSecondary)
+            Link(destination: URL(string: "https://pikos.app")!) {
+                Text(verbatim: "pikos.app").foregroundStyle(.textAction)
+            }
+        } header: {
+            Text("Import").sectionLabelStyle()
         }
     }
 

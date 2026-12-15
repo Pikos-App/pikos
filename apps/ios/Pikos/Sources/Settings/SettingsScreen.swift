@@ -11,10 +11,10 @@ struct SettingsScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var isResetConfirmed = false
-    @State private var showsReminders: Bool
+    @State private var opensOn: SettingsDestination?
 
-    init(showsReminders: Bool) {
-        _showsReminders = State(initialValue: showsReminders)
+    init(opensOn: SettingsDestination?) {
+        _opensOn = State(initialValue: opensOn)
     }
 
     var body: some View {
@@ -99,7 +99,12 @@ struct SettingsScreen: View {
             }
             .task { await sync.load() }
             .navigationTitle("Settings")
-            .navigationDestination(isPresented: $showsReminders) { RemindersSettings() }
+            .navigationDestination(item: $opensOn) { destination in
+                switch destination {
+                case .reminders: RemindersSettings()
+                case .calendarAccounts: CalendarSyncScreen()
+                }
+            }
             .pikosFormStyle()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -119,4 +124,10 @@ struct SettingsScreen: View {
         if sync.accounts.isEmpty { return String(localized: "None") }
         return String(localized: "\(enabled) syncing")
     }
+}
+
+/// A page of Settings that something outside it can open directly.
+enum SettingsDestination: Hashable {
+    case reminders
+    case calendarAccounts
 }

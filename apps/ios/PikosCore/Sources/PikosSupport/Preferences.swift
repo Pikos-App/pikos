@@ -98,6 +98,7 @@ public struct Preferences: @unchecked Sendable {
         static let calendarLateHoursFolded = "pikos.calendarLateHoursFolded"
         static let weekStart = "pikos.weekStart"
         static let defaultFolderID = "pikos.defaultFolderId"
+        static let starterFolderID = "pikos.starterFolderId"
         static let remindersEnabled = "pikos.remindersEnabled"
         static let defaultReminderMinutes = "pikos.defaultReminderMinutes"
         /// Followed by the view's id: one order per folder, as the desktop
@@ -189,6 +190,13 @@ public struct Preferences: @unchecked Sendable {
                 store.removeObject(forKey: Key.defaultFolderID)
             }
         }
+    }
+
+    /// The Start here folder this phone made on its first launch, whose list offers to connect a
+    /// calendar as the desktop's does. Not a preference, so Reset preferences leaves it.
+    public var starterFolderID: String? {
+        get { store.string(forKey: Key.starterFolderID) }
+        set { store.set(newValue, forKey: Key.starterFolderID) }
     }
 
     /// Whether the phone plans local notifications for reminders at all. On by default: a reminder

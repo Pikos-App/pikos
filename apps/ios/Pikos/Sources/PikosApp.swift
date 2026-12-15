@@ -259,8 +259,8 @@ struct RootView: View {
         .reminderOffer()
         .writeFeedback()
         // Above the shell rather than in it, so a sheet stays up when the window changes shape.
-        .sheet(isPresented: $route.isSettingsPresented, onDismiss: { route.settingsOpensReminders = false }) {
-            SettingsScreen(showsReminders: route.settingsOpensReminders)
+        .sheet(isPresented: $route.isSettingsPresented, onDismiss: { route.settingsOpensOn = nil }) {
+            SettingsScreen(opensOn: route.settingsOpensOn)
         }
         .sheet(isPresented: $route.isTrashPresented) { TrashSheet() }
         .sheet(isPresented: $route.isFolderManagerPresented) { FolderManagerSheet() }

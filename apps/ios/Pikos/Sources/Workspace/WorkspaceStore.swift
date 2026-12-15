@@ -428,6 +428,9 @@ public final class WorkspaceStore {
             logQuietly("create the Start here folder", error)
             return
         }
+        var preferences = Preferences.shared
+        preferences.starterFolderID = folder.id
+
         let halfHour: TimeInterval = 30 * 60
         let nineTomorrow = Self.nineTomorrow(after: Date())
         let starts = [nineTomorrow, nineTomorrow.addingTimeInterval(halfHour), nil]
@@ -529,6 +532,8 @@ public final class WorkspaceStore {
                         On the calendar. Tap the title to jump to another date or show more days. Hold a block to move it, complete it or delete it, or hold the bar at its top or bottom edge and drag to change how long it runs.
 
                         Search. Tap a chip under Narrow to, or type a folder or tag name, to search inside it.
+
+                        Without opening Pikos. Add a Pikos widget to your Home Screen and tap its + to start a page. In another app, tap Share and choose Pikos to keep a link or some text as a page. Say "Hey Siri, add a page to Pikos". On iOS 18 and later, New Page can go in Control Center or on the Action button.
 
                         Settings › Your data shows how big your workspace is and puts a copy of it in the Files app whenever you like.
                         """)

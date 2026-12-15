@@ -46,6 +46,8 @@ public final class SettingsStore {
         set { preferences.defaultFolderID = newValue }
     }
 
+    public var starterFolderID: String? { preferences.starterFolderID }
+
     public var remindersEnabled: Bool {
         get { preferences.remindersEnabled }
         set { preferences.remindersEnabled = newValue }
