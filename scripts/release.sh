@@ -6,6 +6,12 @@ set -euo pipefail
 #
 # Every bypass a release takes is written into its release record after the tag, beside
 # the QA counts, so skipping a gate is possible and never invisible.
+#
+# The heavy checks a release owes, which no CI run or commit hook does for it, each refused below
+# until it is recorded:
+#   - scripts/full-gate.sh --release green at this commit, perf and scale benchmarks included
+#   - the desktop and iPhone screen reviews, from each screen tour, covering this commit
+#   - Alex's QA pass signed in the release's QA copy, with a complete mutation run for a minor or major
 
 BUMP="${1:-}"
 HOTFIX="${2:-}"
@@ -91,9 +97,27 @@ fi
 if [ -n "${SKIP_SCREEN_REVIEW:-}" ]; then
   RECORD+=("Bypass: SKIP_SCREEN_REVIEW, the screens weren't reviewed: ${SKIP_SCREEN_REVIEW}")
 else
-  SCREEN_LINE=$(node "$ROOT/scripts/check-screen-review.mjs" --platform desktop) || exit 1
-  [ -n "$SCREEN_LINE" ] || { echo "The screen review check printed nothing, so it didn't run." >&2; exit 1; }
-  RECORD+=("$SCREEN_LINE")
+  for PLATFORM in desktop ios; do
+    SCREEN_LINE=$(node "$ROOT/scripts/check-screen-review.mjs" --platform "$PLATFORM") || exit 1
+    [ -n "$SCREEN_LINE" ] || { echo "The $PLATFORM screen review check printed nothing, so it didn't run." >&2; exit 1; }
+    RECORD+=("$SCREEN_LINE")
+  done
+fi
+
+# Every suite, and the perf and scale benchmarks, passed at this very commit: the bump commit after
+# it changes only versions and notes. SKIP_FULL_GATE="<why>" lets a release through and records why.
+if [ -n "${SKIP_FULL_GATE:-}" ]; then
+  RECORD+=("Bypass: SKIP_FULL_GATE, the full gate didn't pass at this commit: ${SKIP_FULL_GATE}")
+else
+  FULL_GATE_RECORD="$ROOT/.agent/qa/full-gate-passed"
+  read -r GATE_COMMIT GATE_DATE 2>/dev/null <"$FULL_GATE_RECORD" || GATE_COMMIT=""
+  HEAD_COMMIT=$(git -C "$ROOT" rev-parse HEAD)
+  if [ "$GATE_COMMIT" != "$HEAD_COMMIT" ]; then
+    echo "✗ Full gate: it last passed for release at ${GATE_COMMIT:-no commit}, not this one ($HEAD_COMMIT)." >&2
+    echo "  Run scripts/full-gate.sh --release on a clean tree. SKIP_FULL_GATE=\"<why>\" releases anyway and records why." >&2
+    exit 1
+  fi
+  RECORD+=("Full gate, with the perf and scale benchmarks, passed at ${HEAD_COMMIT:0:9} on $GATE_DATE.")
 fi
 
 # The app's own log, from the day the QA pass ran: a warning the app emits about itself

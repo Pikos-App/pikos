@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 # Every suite, the slow ones too: the unit suite, the whole Rust workspace, both e2e lanes, and
 # the iPhone's package tests and UI flows (not its screen tour, ios-screen-tour.sh, or its speed
-# tests, ios-speed.sh). Run it by hand before a release, or whenever you want
-# the whole picture of work held on a branch, which reaches no CI until it is pushed. kit's runner
-# no longer runs it before a run's first task: a start waited most of an hour on it.
+# tests, ios-speed.sh). Run it by hand whenever you want the whole picture of work held on a
+# branch, which reaches no CI until it is pushed. kit's runner no longer runs it before a run's
+# first task: a start waited most of an hour on it.
 #
 #   scripts/full-gate.sh
+#   scripts/full-gate.sh --release
+#
+# A release runs it with --release, which adds the desktop's perf and scale benchmarks against a
+# production build, held to their thresholds rather than CI's warn-only perf run. A --release run
+# that passes on a clean tree writes the commit to .agent/qa/full-gate-passed, and release.sh
+# refuses a tag from any other commit.
 #
 # A test that fails and then passes on a retry doesn't fail the run. Each is written to
 # $KIT_FLAKY_OUT, one per line, where kit files it as a backlog item; without kit, the names are
@@ -13,8 +19,20 @@
 
 set -uo pipefail
 
+RELEASE=""
+case "${1:-}" in
+  "") ;;
+  --release) RELEASE=1 ;;
+  *) echo "Usage: scripts/full-gate.sh [--release]" >&2; exit 2 ;;
+esac
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+
+FULL_GATE_RECORD="$ROOT/.agent/qa/full-gate-passed"
+START_COMMIT=$(git rev-parse HEAD)
+START_CLEAN=""
+[ -z "$(git status --porcelain --untracked-files=no)" ] && START_CLEAN=1
 
 OUT="$ROOT/build/full-gate"
 mkdir -p "$OUT"
@@ -80,6 +98,11 @@ step "Rust workspace" bash scripts/rust-gate.sh
 step "e2e, mock lane" e2e_lane e2e-mock pnpm --filter @pikos/desktop exec playwright test --project=e2e --grep @mock-only
 step "e2e, real writer" e2e_lane e2e-bridge pnpm --filter @pikos/desktop exec playwright test --config playwright.bridge.config.ts
 step "iPhone" iphone
+if [ -n "$RELEASE" ]; then
+  step "desktop production build" env VITE_TEST_MODE=true pnpm --filter @pikos/desktop build
+  step "perf benchmarks" pnpm --filter @pikos/desktop exec playwright test --config playwright.perf.config.ts
+  step "scale benchmarks" pnpm --filter @pikos/desktop exec playwright test --config playwright.scale.config.ts
+fi
 
 printf '\n'
 if [ -s "$FLAKY" ]; then
@@ -93,3 +116,14 @@ if [ ${#failed[@]} -gt 0 ]; then
 fi
 gate_end 0
 echo "Every suite passed."
+
+if [ -n "$RELEASE" ]; then
+  if [ -z "$START_CLEAN" ] || [ "$(git rev-parse HEAD)" != "$START_COMMIT" ]; then
+    echo "Not recorded for release: the tree had uncommitted changes or HEAD moved during the run,"
+    echo "so the result isn't this commit's. Commit, then run scripts/full-gate.sh --release again."
+    exit 1
+  fi
+  mkdir -p "$(dirname "$FULL_GATE_RECORD")"
+  echo "$START_COMMIT $(date +%Y-%m-%d)" >"$FULL_GATE_RECORD"
+  echo "Recorded for release: $START_COMMIT."
+fi
