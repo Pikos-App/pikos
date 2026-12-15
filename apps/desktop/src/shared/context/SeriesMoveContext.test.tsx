@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { useHeldPages } from "@/shared/viewCache/useHeldPages";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { usePagesNow } from "@/test/usePagesNow";
 
@@ -20,6 +21,7 @@ interface Seeded {
 function Harness() {
   const { selectWorkspace } = useWorkspace();
   const pages = usePagesNow();
+  const held = useHeldPages();
   const { dropDates, moveDates, moveOccurrence } = useSeriesMove();
   const { toastItems } = useUndoDelete();
   const [ids, setIds] = useState<Seeded | null>(null);
@@ -44,7 +46,7 @@ function Harness() {
     setIds({ plain: plain.id, ruleId: series.ruleId, series: series.id, walk: walk.id });
   }
 
-  const startOf = (id: string) => pages.pages.find((p) => p.id === id)?.scheduledStart ?? "none";
+  const startOf = (id: string) => held?.find((p) => p.id === id)?.scheduledStart ?? "none";
 
   return (
     <>
