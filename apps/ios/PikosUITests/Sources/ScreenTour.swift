@@ -359,8 +359,8 @@ final class ScreenTour: PikosUITestCase {
         if tap(scrolledTo(buttonStarting("Calendar accounts")), "calendars") {
             settle(1)
             shot(section, 13, "Calendar accounts")
-            if tap(scrolledTo(button("Add CalDAV account")), "add account") {
-                shot(section, 14, "Add a CalDAV account")
+            if tap(scrolledTo(button("Add calendar account")), "add account") {
+                shot(section, 14, "Add a calendar account")
             }
         }
 

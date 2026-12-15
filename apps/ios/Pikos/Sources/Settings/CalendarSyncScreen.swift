@@ -44,7 +44,7 @@ struct CalendarSyncScreen: View {
                             .foregroundStyle(.textSecondary)
                     } footer: {
                         Text(
-                            "Connect a CalDAV server, such as Fastmail, iCloud or Nextcloud, and its events appear in Pikos as pages you can see but not edit."
+                            "Connect iCloud or a CalDAV server, such as Fastmail or Nextcloud, and its events appear in Pikos as pages you can see but not edit."
                         )
                     }
                 }
@@ -57,7 +57,7 @@ struct CalendarSyncScreen: View {
                     Button {
                         isAddPresented = true
                     } label: {
-                        Label("Add CalDAV account", systemImage: "plus")
+                        Label("Add calendar account", systemImage: "plus")
                     }
                     .disabled(sync.isBusy)
                 } footer: {

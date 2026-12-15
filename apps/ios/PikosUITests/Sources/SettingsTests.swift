@@ -97,7 +97,8 @@ final class SettingsTests: PikosUITestCase {
         defer { server.cancel() }
         let port = try XCTUnwrap(server.port)
         openCalendarAccounts()
-        app.buttons["Add CalDAV account"].firstMatch.tap()
+        app.buttons["Add calendar account"].firstMatch.tap()
+        app.staticTexts["Other calendar"].firstMatch.tap()
         let address = app.textFields.firstMatch
         XCTAssertTrue(address.exists(within: Self.timeout), "the account sheet is open")
         address.tap()
@@ -112,6 +113,24 @@ final class SettingsTests: PikosUITestCase {
         let stillGoing = app.staticTexts["Still connecting to the server…"].firstMatch
         XCTAssertFalse(stillGoing.exists, "a quick answer needs no line")
         XCTAssertTrue(stillGoing.exists(within: 20), "a slow one says what is happening")
+    }
+
+    // qa: IOS-226
+    func testAddingAnICloudAccountAsksOnlyForTheAppleAccountEmailAndAnAppPassword() {
+        openCalendarAccounts()
+        app.buttons["Add calendar account"].firstMatch.tap()
+        app.staticTexts["iCloud"].firstMatch.tap()
+
+        let email = app.textFields["Apple Account email"].firstMatch
+        XCTAssertTrue(email.exists(within: Self.timeout), "the iCloud form is open")
+        XCTAssertFalse(app.textFields["https://caldav.example.com"].exists, "iCloud's server is already known")
+        XCTAssertTrue(app.links["account.apple.com"].exists, "it links to where an app password is made")
+        XCTAssertFalse(app.buttons["Connect"].isEnabled, "nothing typed yet")
+
+        email.typeText("ada@icloud.com")
+        app.secureTextFields["App password"].firstMatch.tap()
+        app.secureTextFields["App password"].firstMatch.typeText("secret")
+        XCTAssertTrue(app.buttons["Connect"].isEnabled, "the email and an app password are enough")
     }
 
     // qa: IOS-202
