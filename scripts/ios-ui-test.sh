@@ -43,8 +43,11 @@ BUNDLE="$OUT/run.xcresult"
 LAST_RUN=("$OUT/results.json" --asked "$OUT/asked.txt" --backlog "$ROOT/.agent/backlog")
 OWN_DEVICE="Pikos UI Tests"
 DEVICE="${PIKOS_UI_TEST_DEVICE:-$OWN_DEVICE}"
-# The slowest single test takes about a minute, and a cold simulator about two to start.
-STALL_SECONDS=480
+# A run stops when no test has finished for this long. Outside the screen tour the slowest test takes a
+# minute or two and a cold simulator about two to start; each tour section is one test that can take
+# nearly seven minutes at the largest text size.
+STALL_SECONDS=240
+TOUR_STALL_SECONDS=480
 
 . "$ROOT/scripts/lib/ios-build-inputs.sh"
 
@@ -130,6 +133,12 @@ if [ "$all" = 1 ]; then
   done
 fi
 [ ${#selection[@]} -gt 0 ] || fail "name the test classes or tests to run, like SettingsTests or SettingsTests/testX, or pass --all"
+
+for arg in ${names[@]+"${names[@]}"}; do
+  if [ "${arg%%/*}" = ScreenTour ]; then
+    STALL_SECONDS=$TOUR_STALL_SECONDS
+  fi
+done
 
 # Timed over 24 tests in six classes on an M2 with 16 GB: one simulator took 381s, two 294s, and three
 # 358s with two tests failing.
