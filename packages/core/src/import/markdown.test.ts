@@ -86,13 +86,15 @@ Body`;
     );
   });
 
-  it("parses scheduled_start field (Pikos export format)", () => {
+  it("keeps a Pikos export's start and end times", () => {
     const raw = `---
 scheduled_start: "2025-03-15T09:00:00"
+scheduled_end: "2025-03-15T10:30:00"
 ---
 Body`;
     const { frontmatter } = parseFrontmatter(raw);
-    expect(frontmatter.scheduled).toBe("2025-03-15");
+    expect(frontmatter.scheduled).toBe("2025-03-15T09:00:00");
+    expect(frontmatter.scheduledEnd).toBe("2025-03-15T10:30:00");
   });
 
   it("parses scheduled field as date-only", () => {
@@ -268,6 +270,17 @@ describe("parseMarkdownVault", () => {
       "Projects / Personal",
       "Projects / Work / ClientA",
     ]);
+  });
+
+  it("titles a page from its file name when the title property is missing or blank", () => {
+    const files: VaultFile[] = [
+      { content: "---\ntags: [a]\n---\nBody", path: "No title.md" },
+      { content: "---\ntitle:\n---\nBody", path: "Blank title.md" },
+      { content: '---\ntitle: ""\n---\nBody', path: "Untitled.md" },
+    ];
+
+    const plan = parseMarkdownVault(files);
+    expect(plan.pages.map((p) => p.title)).toEqual(["No title", "Blank title", ""]);
   });
 
   it("puts root-level files in inbox (null folder)", () => {
