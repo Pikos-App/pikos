@@ -5162,7 +5162,25 @@ async fn deleting_all_data_takes_the_images_the_snapshots_and_the_deleted_text_o
     let path = dir.join("pikos.sqlite").to_string_lossy().into_owned();
     let ws = Workspace::open(path.clone()).await.unwrap();
     let title = "Zanzibar passport renewal";
-    ws.create_page(new_page(title)).await.unwrap();
+    let tag = "kilimanjaro-visa";
+    let held = "Okavango permit held for its parent";
+    ws.create_page(NewPage {
+        tags: Some(vec![tag.to_string()]),
+        ..new_page(title)
+    })
+    .await
+    .unwrap();
+    {
+        let pool = pikos_db::open_pool(&path).await.unwrap();
+        sqlx::query(
+            "INSERT INTO replica_pen (name, record, since, reason) VALUES ('page:held', ?, '0', 'unknown_parent')",
+        )
+        .bind(format!(r#"{{"title":"{held}"}}"#))
+        .execute(&pool)
+        .await
+        .unwrap();
+        pikos_db::close_pool(&pool).await;
+    }
     std::fs::write(dir.join("assets").join("photo.png"), b"image bytes").unwrap();
     let snapshot = dir
         .join("backups")
@@ -5177,10 +5195,14 @@ async fn deleting_all_data_takes_the_images_the_snapshots_and_the_deleted_text_o
     assert!(!dir.join("backups").exists());
     for suffix in ["", "-wal"] {
         let bytes = std::fs::read(format!("{path}{suffix}")).unwrap_or_default();
-        assert!(
-            !bytes.windows(title.len()).any(|w| w == title.as_bytes()),
-            "the deleted title is still in pikos.sqlite{suffix}"
-        );
+        for deleted in [title, tag, held] {
+            assert!(
+                !bytes
+                    .windows(deleted.len())
+                    .any(|w| w == deleted.as_bytes()),
+                "{deleted:?} is still in pikos.sqlite{suffix}"
+            );
+        }
     }
     let fresh = ws.create_page(new_page("Starting over")).await.unwrap();
     assert_eq!(ws.get_page(fresh.id).await.unwrap().title, "Starting over");

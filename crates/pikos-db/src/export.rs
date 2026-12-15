@@ -654,14 +654,17 @@ pub async fn backup_to(pool: &sqlx::SqlitePool, destination: &str) -> AppResult<
     Ok(())
 }
 
-/// Empty the workspace: every page, folder, schedule, rule, focus session and
-/// calendar link.
+/// Empty the workspace: every page, folder, schedule, rule, focus session, tag, held
+/// sync record and calendar link.
 ///
 /// Ordered rather than relying on cascades, so a caller's logged counts are each table's own
 /// and a later foreign key can't change what a reset means.
 ///
 /// `sync_account` goes last and takes `sync_calendar` and `page_sync` with it: a disconnect
 /// keeps those dormant to re-link pages, but a reset has deleted the pages.
+///
+/// `tags` and `replica_pen` are listed because no cascade reaches them: a tag outlives its
+/// pages, and a held record is a whole incoming page, text and all.
 ///
 /// The keychain is untouched. A caller that wants credentials gone disconnects the accounts
 /// first; the two stay separate so one that can't reach the server can still wipe local data.
@@ -674,6 +677,10 @@ pub async fn reset_workspace(pool: &sqlx::SqlitePool) -> AppResult<()> {
         "page_recurrence_rules",
         "pages",
         "folders",
+        "tag_counts",
+        "tags",
+        "replica_pen",
+        "replica_detached",
         "sync_account",
     ] {
         sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}"))) // sql-ok: table is a literal from the list above
