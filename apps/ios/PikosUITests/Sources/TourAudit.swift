@@ -68,12 +68,6 @@ struct KnownAuditIssue: Sendable {
         KnownAuditIssue(why: "Gone before it could be read, like a notice that timed out") {
             $0.type == .hitRegion && $0.element == nil
         },
-        KnownAuditIssue(why: "Too small: a finger has to land on the words, and touchTarget in a control's label doesn't widen it") {
-            let names = ["Edit", "Add", "Undo", "Close", "Move to today"]
-            let chips = ["When: ", "Time: ", "Folder: ", "Priority: ", "Tags: ", "Reminders: "]
-            let name = $0.name
-            return isSmallControl($0) && (names.contains(name) || chips.contains { name.hasPrefix($0) })
-        },
         KnownAuditIssue(why: "A formatting button is 44 points square, and the audit measures its icon") {
             let names = [
                 "Bold", "Italic", "Bullet list", "Task list", "Link", "Insert photo", "More formatting", "Hide keyboard",

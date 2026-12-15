@@ -298,6 +298,34 @@ final class ListTests: PikosUITestCase {
         XCTAssertTrue(row(titled: "Return the library book").isGone(within: Self.timeout), "and it leaves the Inbox")
     }
 
+    func testARowsDateAndUndoAnswerAFingerJustOutsideTheirWords() {
+        launch(with: ["Water the plants today", "Return the library book"])
+        showView("Inbox")
+        assertRowExists("Water the plants")
+
+        let date = app.buttons["When: Today"].firstMatch
+        XCTAssertTrue(date.exists(within: Self.timeout))
+        above(date, by: 12).tap()
+        XCTAssertTrue(app.buttons["Next week"].exists(within: 5), "a tap above the date's words opens its menu")
+        app.buttons["Tomorrow"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["When: Tomorrow"].exists(within: 5))
+
+        openPage("Water the plants")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        deleteFromTheInbox("Return the library book")
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.exists(within: 5))
+        above(undo, by: 16).tap()
+        assertRowExists("Return the library book", "a tap above Undo's word takes the delete back")
+    }
+
+    /// A point straight above the middle of an element: its words are centred, so `points` past half
+    /// their height lands outside them.
+    private func above(_ element: XCUIElement, by points: CGFloat) -> XCUICoordinate {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: -points))
+    }
+
     private func pullDown(on element: XCUIElement) {
         let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 400)))

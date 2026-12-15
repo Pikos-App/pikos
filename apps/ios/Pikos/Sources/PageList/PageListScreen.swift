@@ -380,8 +380,9 @@ struct PageListScreen: View {
                             await store.moveOverdueToToday()
                         }
                     } label: {
-                        Text("Move to today").touchTarget()
+                        Text("Move to today").touchTargetLabel()
                     }
+                    .touchTargetControl()
                     .font(.pkUISm)
                     .foregroundStyle(.textAction)
                 }

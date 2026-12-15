@@ -58,8 +58,9 @@ struct ScopeSwitcher: View {
                         route.isSwitcherPresented = false
                         route.isFolderManagerPresented = true
                     } label: {
-                        Text("Edit").touchTarget(horizontal: 12)
+                        Text("Edit").touchTargetLabel(horizontal: 12)
                     }
+                    .touchTargetControl(horizontal: 12)
                     .font(.pkUISm)
                     .foregroundStyle(.textAction)
                 }
@@ -75,10 +76,13 @@ struct ScopeSwitcher: View {
                             .submitLabel(.done)
                             .onSubmit(createFolder)
                     } trailing: {
-                        Button("Add", action: createFolder)
-                            .font(.pkUI)
-                            .foregroundStyle(.textAction)
-                            .disabled(newFolderName.trimmingCharacters(in: .whitespaces).isEmpty)
+                        Button(action: createFolder) {
+                            Text("Add").touchTargetLabel()
+                        }
+                        .touchTargetControl()
+                        .font(.pkUI)
+                        .foregroundStyle(.textAction)
+                        .disabled(newFolderName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
                 ForEach(ownFolders, id: \.id) { folder in

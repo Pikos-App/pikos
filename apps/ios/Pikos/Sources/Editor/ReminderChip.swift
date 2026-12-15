@@ -25,8 +25,9 @@ struct ReminderChip: View {
                 Text(summary).lineLimit(silence == nil ? 1 : nil)
             }
             .foregroundStyle(.textTertiary)
-            .touchTarget()
+            .touchTargetLabel()
         }
+        .touchTargetControl()
         .accessibilityLabel("Reminders: \(summary)")
     }
 

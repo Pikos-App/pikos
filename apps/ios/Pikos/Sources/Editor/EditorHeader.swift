@@ -167,9 +167,13 @@ struct EditorHeader: View {
         FlowLayout(spacing: 12, lineSpacing: 6) {
             folderChip
             if folds {
-                Button("More") { isBylineOpen = true }
-                    .foregroundStyle(.textAction)
-                    .touchTarget()
+                Button {
+                    isBylineOpen = true
+                } label: {
+                    Text("More").touchTargetLabel()
+                }
+                .touchTargetControl()
+                .foregroundStyle(.textAction)
             } else {
                 if let start = page.scheduledStart {
                     dateChip(start)
@@ -204,15 +208,16 @@ struct EditorHeader: View {
             }
             Text(folder?.name ?? String(localized: "Inbox")).lineLimit(1)
         }
-        .touchTarget()
+        .touchTargetLabel()
         if page.scheduleLocked {
-            label
+            label.touchTargetControl()
         } else {
             Button {
                 actions.sheet = .folder(facts)
             } label: {
                 label
             }
+            .touchTargetControl()
             .buttonStyle(.plain)
             .accessibilityLabel("Folder: \(folder?.name ?? String(localized: "Inbox"))")
         }
@@ -233,8 +238,9 @@ struct EditorHeader: View {
                 Image(systemName: "calendar")
                 date
             }
-            .touchTarget()
+            .touchTargetLabel()
         }
+        .touchTargetControl()
         .buttonStyle(.plain)
         .accessibilityLabel("When: \(date.spokenLabel)")
     }
@@ -246,7 +252,7 @@ struct EditorHeader: View {
             Image(systemName: "clock")
             Text(time ?? String(localized: "Add time")).lineLimit(1)
         }
-        .touchTarget()
+        .touchTargetLabel()
 
         if !page.scheduleLocked {
             Button {
@@ -254,10 +260,11 @@ struct EditorHeader: View {
             } label: {
                 label
             }
+            .touchTargetControl()
             .buttonStyle(.plain)
             .accessibilityLabel(time.map { String(localized: "Time: \($0)") } ?? String(localized: "Add time"))
         } else if time != nil {
-            label
+            label.touchTargetControl()
         }
     }
 
@@ -269,7 +276,7 @@ struct EditorHeader: View {
                 Text(repeatLabel).lineLimit(2)
             }
         }
-        .touchTarget()
+        .touchTargetLabel()
         let spokenLabel = String(localized: "Repeat: \(repeatLabel ?? String(localized: "Does not repeat"))")
 
         if !page.scheduleLocked {
@@ -278,10 +285,12 @@ struct EditorHeader: View {
             } label: {
                 label
             }
+            .touchTargetControl()
             .buttonStyle(.plain)
             .accessibilityLabel(spokenLabel)
         } else if repeatLabel != nil {
             label
+                .touchTargetControl()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(spokenLabel)
         }
@@ -295,8 +304,9 @@ struct EditorHeader: View {
                 Image(systemName: "calendar")
                 Text("Schedule")
             }
-            .touchTarget()
+            .touchTargetLabel()
         }
+        .touchTargetControl()
         .buttonStyle(.plain)
         .accessibilityLabel("Set schedule")
     }
@@ -318,8 +328,9 @@ struct EditorHeader: View {
                 Text(priority.name)
             }
             .foregroundStyle(priority.textColor)
-            .touchTarget()
+            .touchTargetLabel()
         }
+        .touchTargetControl()
         .accessibilityLabel("Priority: \(priority.name)")
     }
 
@@ -335,8 +346,9 @@ struct EditorHeader: View {
                         .foregroundStyle(.textTertiary)
                 }
             }
-            .touchTarget()
+            .touchTargetLabel()
         }
+        .touchTargetControl()
         .buttonStyle(.plain)
         .accessibilityLabel(page.tags.isEmpty ? String(localized: "Add tags") : String(localized: "Tags: \(page.tags.joined(separator: ", "))"))
     }

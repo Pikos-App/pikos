@@ -90,13 +90,20 @@ extension View {
         self.tint(Calendar.current.isDateInToday(day) ? .interactiveFill : .textAction)
     }
 
-    /// A 44pt touch target around a control drawn smaller, laid out at its drawn size: the extra area
-    /// is added for hit testing and then taken back, so a compact byline or header keeps its spacing.
-    func touchTarget(vertical: CGFloat = 14, horizontal: CGFloat = 6) -> some View {
+    /// The inner half of a 44pt touch target for a control drawn smaller: pads the control's label
+    /// out to the target and makes all of it hittable. The control itself then takes the room back
+    /// with `touchTargetControl`, given the same insets, so a compact byline or header keeps its
+    /// spacing. Taking it back inside the label instead shrinks the control to its words, and only
+    /// the words answer a finger, since a control is hit only within its own frame.
+    func touchTargetLabel(vertical: CGFloat = 14, horizontal: CGFloat = 6) -> some View {
         self.padding(.vertical, vertical)
             .padding(.horizontal, horizontal)
             .contentShape(Rectangle())
-            .padding(.vertical, -vertical)
+    }
+
+    /// The outer half of `touchTargetLabel`, on the `Button` or `Menu` around that label.
+    func touchTargetControl(vertical: CGFloat = 14, horizontal: CGFloat = 6) -> some View {
+        self.padding(.vertical, -vertical)
             .padding(.horizontal, -horizontal)
     }
 

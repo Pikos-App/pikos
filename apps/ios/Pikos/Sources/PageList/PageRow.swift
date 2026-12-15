@@ -146,8 +146,9 @@ struct PageRow: View {
                         Menu {
                             PageWhenItems(page: PageFacts(page), choices: WhenChoice.allCases, state: dateActions)
                         } label: {
-                            label.touchTarget()
+                            label.touchTargetLabel()
                         }
+                        .touchTargetControl()
                         .menuStyle(.button)
                         .buttonStyle(.plain)
                         .accessibilityLabel(String(localized: "When: \(label.spokenLabel)"))

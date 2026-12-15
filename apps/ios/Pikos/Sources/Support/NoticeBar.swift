@@ -23,24 +23,30 @@ struct NoticeBar: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let action = notice.action {
-                Button(action.title) {
+                Button {
                     Task {
                         await action.perform()
                         onDismiss()
                     }
+                } label: {
+                    Text(action.title).touchTargetLabel()
                 }
+                .touchTargetControl()
                 .font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(.textAction)
                 .buttonStyle(.borderless)
             }
             if waits || notice.onClose != nil {
-                Button("Close") {
+                Button {
                     notice.onClose?()
                     onDismiss()
+                } label: {
+                    Text("Close").touchTargetLabel()
                 }
-                    .font(.system(.subheadline, weight: .semibold))
-                    .foregroundStyle(.textSecondary)
-                    .buttonStyle(.borderless)
+                .touchTargetControl()
+                .font(.system(.subheadline, weight: .semibold))
+                .foregroundStyle(.textSecondary)
+                .buttonStyle(.borderless)
             }
         }
         .padding(.horizontal, 18)
