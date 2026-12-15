@@ -1093,6 +1093,25 @@ impl Workspace {
         Self::open_with(&path, pikos_calendar_sync::Keychain::system()).await
     }
 
+    /// Open the existing workspace at `path` for a widget's tick, through
+    /// [`pikos_db::open_pool_current`]: a missing file, or one this build would migrate, is
+    /// refused rather than changed.
+    #[uniffi::constructor]
+    pub async fn open_current(path: String) -> Result<Arc<Self>, WorkspaceError> {
+        let pool = pikos_db::open_pool_current(&path)
+            .await
+            .map_err(|error| match error {
+                AppError::Conflict(_) => WorkspaceError::from(error),
+                other => WorkspaceError::opening(other),
+            })?;
+
+        Ok(Arc::new(Workspace {
+            pool,
+            reads: Default::default(),
+            keychain: pikos_calendar_sync::Keychain::system(),
+        }))
+    }
+
     /// The editor schema this build writes. A page whose
     /// `content_schema_version` exceeds this must not be saved over.
     pub fn content_schema_version(&self) -> i64 {

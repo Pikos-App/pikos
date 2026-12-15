@@ -55,6 +55,22 @@ final class WidgetListTests: XCTestCase {
         XCTAssertEqual(titles, ["Call mom"])
     }
 
+    func testTickingARepeatingPagesRingMovesItToItsNextDay() async throws {
+        let workspace = try await Workspace.open(path: path)
+        let today = DayLabel.today()
+        let stretch = try await workspace.createPage(page: NewPage(title: "Stretch", scheduledStart: today))
+        try await workspace.setRecurrence(
+            pageId: stretch.id, rrule: "FREQ=DAILY", scheduledStart: today, scheduledEnd: nil,
+            timezone: TimeZone.current.identifier)
+
+        try await WidgetList.setDone(true, pageId: stretch.id, workspaceAt: path)
+
+        let page = try await workspace.getPage(id: stretch.id)
+        let tomorrow = DayLabel.today(now: Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
+        XCTAssertEqual(page.status, "not_started")
+        XCTAssertEqual(page.scheduledStart, tomorrow)
+    }
+
     // qa: LIST-21:4
     func testTodayIsInTimeOrderWithTheAllDayPageAfterTheTimedOnes() async throws {
         let workspace = try await Workspace.open(path: path)

@@ -41,7 +41,7 @@ public enum WidgetList: Equatable, Sendable {
 
     /// A ring's tick, written from the widget's own process; `CompletePageIntent` says why that is safe.
     public static func setDone(_ done: Bool, pageId: String, workspaceAt path: String) async throws {
-        let workspace = try await Workspace.open(path: path)
+        let workspace = try await Workspace.openCurrent(path: path)
         try await workspace.setPageStatus(pageId: pageId, done: done)
     }
 

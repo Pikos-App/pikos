@@ -248,6 +248,61 @@ pub async fn open_pool(path: &str) -> AppResult<SqlitePool> {
     open_pool_checkpointing(path, Checkpoints::Inline).await
 }
 
+/// Opens the workspace at `path` for one short write from outside the app, a home-screen
+/// widget's tick, with none of [`open_pool`]'s work: it never creates the file, snapshots it,
+/// migrates it or rebuilds its search index.
+///
+/// An extension has little memory and a few seconds to run, so on a large workspace iOS can kill
+/// it part way through any of that work. A file whose migrations are behind this build's is
+/// refused with [`AppError::Conflict`], and the app migrates it at its next launch; one ahead is
+/// [`AppError::TooNew`].
+pub async fn open_pool_current(path: &str) -> AppResult<SqlitePool> {
+    let pool = with_functions(sqlx::sqlite::SqlitePoolOptions::new())
+        .max_connections(1)
+        .connect_with(
+            sqlx::sqlite::SqliteConnectOptions::new()
+                .filename(path)
+                .create_if_missing(false)
+                .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+                .synchronous(sqlx::sqlite::SqliteSynchronous::Normal)
+                .busy_timeout(Duration::from_secs(5))
+                .foreign_keys(true),
+        )
+        .await
+        .at_step("opening the workspace file")?;
+
+    let has_migrations: bool = sqlx::query_scalar::<_, i64>(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations')",
+    )
+    .fetch_one(&pool)
+    .await
+    .at_step("reading the workspace's migrations")?
+        != 0;
+    let applied: Option<i64> = if has_migrations {
+        sqlx::query_scalar("SELECT MAX(version) FROM _sqlx_migrations")
+            .fetch_one(&pool)
+            .await
+            .at_step("reading the workspace's migrations")?
+    } else {
+        None
+    };
+    let supported = embedded_migration_max();
+
+    match applied {
+        Some(applied) if applied == supported => Ok(pool),
+        Some(applied) if applied > supported => {
+            pool.close().await;
+            Err(AppError::TooNew { applied, supported })
+        }
+        _ => {
+            pool.close().await;
+            Err(AppError::Conflict(
+                "Pikos has updated. Open it once to finish, then try again.".to_string(),
+            ))
+        }
+    }
+}
+
 /// How long after opening a workspace its table statistics are brought up to date.
 const STATISTICS_AFTER: Duration = Duration::from_secs(10);
 

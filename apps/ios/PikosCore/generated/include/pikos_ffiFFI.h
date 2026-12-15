@@ -303,6 +303,11 @@ void uniffi_pikos_ffi_fn_free_workspace(uint64_t handle, RustCallStatus *_Nonnul
 uint64_t uniffi_pikos_ffi_fn_constructor_workspace_open(RustBuffer path
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_CONSTRUCTOR_WORKSPACE_OPEN_CURRENT
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_CONSTRUCTOR_WORKSPACE_OPEN_CURRENT
+uint64_t uniffi_pikos_ffi_fn_constructor_workspace_open_current(RustBuffer path
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_ADOPT_WORKSPACE_ID
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_FN_METHOD_WORKSPACE_ADOPT_WORKSPACE_ID
 uint64_t uniffi_pikos_ffi_fn_method_workspace_adopt_workspace_id(uint64_t ptr, RustBuffer workspace_id
@@ -2039,6 +2044,12 @@ uint16_t uniffi_pikos_ffi_checksum_constructor_readonlyworkspace_open_existing(v
 #ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_CONSTRUCTOR_WORKSPACE_OPEN
 #define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_CONSTRUCTOR_WORKSPACE_OPEN
 uint16_t uniffi_pikos_ffi_checksum_constructor_workspace_open(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_CONSTRUCTOR_WORKSPACE_OPEN_CURRENT
+#define UNIFFI_FFIDEF_UNIFFI_PIKOS_FFI_CHECKSUM_CONSTRUCTOR_WORKSPACE_OPEN_CURRENT
+uint16_t uniffi_pikos_ffi_checksum_constructor_workspace_open_current(void
     
 );
 #endif

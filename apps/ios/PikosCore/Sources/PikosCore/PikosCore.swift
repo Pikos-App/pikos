@@ -1969,6 +1969,26 @@ public static func `open`(path: String)async throws  -> Workspace  {
         )
 }
     
+    /**
+     * Open the existing workspace at `path` for a widget's tick, through
+     * [`pikos_db::open_pool_current`]: a missing file, or one this build would migrate, is
+     * refused rather than changed.
+     */
+public static func openCurrent(path: String)async throws  -> Workspace  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_pikos_ffi_fn_constructor_workspace_open_current(FfiConverterString.lower(path)
+                )
+            },
+            pollFunc: ffi_pikos_ffi_rust_future_poll_u64,
+            completeFunc: ffi_pikos_ffi_rust_future_complete_u64,
+            freeFunc: ffi_pikos_ffi_rust_future_free_u64,
+            liftFunc: FfiConverterTypeWorkspace_lift,
+            errorHandler: FfiConverterTypeWorkspaceError_lift
+        )
+}
+    
 
     
 open func adoptWorkspaceId(workspaceId: String)async throws   {
@@ -12453,6 +12473,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_constructor_workspace_open() != 47348) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pikos_ffi_checksum_constructor_workspace_open_current() != 12846) {
         return InitializationResult.apiChecksumMismatch
     }
 

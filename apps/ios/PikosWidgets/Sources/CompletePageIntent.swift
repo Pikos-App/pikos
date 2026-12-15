@@ -14,8 +14,9 @@ import WidgetKit
 /// guards against a long-lived second writer, and this holds nothing past its own `perform`.
 ///
 /// It does not remove the page's pending reminder: the app re-plans from the database on its next
-/// wake, and that plan omits finished pages. It runs no migrations: the widget only draws rows the
-/// app wrote with the same build's schema.
+/// wake, and that plan omits finished pages. It opens through `Workspace.openCurrent`, which
+/// refuses a workspace this build would migrate, so after an update the tap fails until the app
+/// has opened once.
 struct CompletePageIntent: AppIntent {
     static let title: LocalizedStringResource = "Complete page"
     static let description = IntentDescription(

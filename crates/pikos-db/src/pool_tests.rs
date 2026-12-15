@@ -1078,6 +1078,40 @@ async fn a_workspace_a_newer_build_migrated_names_both_versions() {
 }
 
 #[tokio::test]
+async fn a_widget_open_refuses_a_workspace_one_migration_behind_and_leaves_the_file_unchanged() {
+    let dir = unique_tmp_dir();
+    let path_str = dir.join("workspace.sqlite").to_str().unwrap().to_string();
+    let pool = open_pool(&path_str).await.unwrap();
+    insert_test_page(&pool, TestPage::new("p1", "Keep me"))
+        .await
+        .unwrap();
+    simulate_pending_migration(&pool).await;
+    close_pool(&pool).await;
+    let before = std::fs::read(&path_str).unwrap();
+
+    let opened = open_pool_current(&path_str).await;
+
+    assert!(matches!(opened, Err(AppError::Conflict(_))), "{opened:?}");
+    assert_eq!(std::fs::read(&path_str).unwrap(), before);
+    assert!(!dir.join("backups").exists());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_widget_open_never_creates_a_missing_workspace() {
+    let dir = unique_tmp_dir();
+    let path = dir.join("workspace.sqlite");
+
+    let opened = open_pool_current(path.to_str().unwrap()).await;
+
+    assert!(opened.is_err());
+    assert!(!path.exists());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
 async fn a_pool_open_before_a_newer_build_migrates_refuses_to_write_naming_both_versions() {
     let dir = unique_tmp_dir();
     let path_str = dir.join("workspace.sqlite").to_str().unwrap().to_string();
