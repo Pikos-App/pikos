@@ -1218,6 +1218,11 @@ public protocol WorkspaceProtocol: AnyObject, Sendable {
      * purpose: a server that will not answer must not be able to stop somebody
      * wiping their own device, so a failure there is logged past rather than
      * returned. The local rows go either way.
+     *
+     * Deleting the rows is not enough for a phone being handed on, so this also
+     * empties `assets/` and removes `backups/` beside the database, and rebuilds
+     * the file so the deleted text is not left in its free pages or its log. The
+     * handle stays open, so the app and the widget carry on without a relaunch.
      */
     func deleteAllData() async throws 
     
@@ -2778,6 +2783,11 @@ open func createPage(page: NewPage)async throws  -> Page  {
      * purpose: a server that will not answer must not be able to stop somebody
      * wiping their own device, so a failure there is logged past rather than
      * returned. The local rows go either way.
+     *
+     * Deleting the rows is not enough for a phone being handed on, so this also
+     * empties `assets/` and removes `backups/` beside the database, and rebuilds
+     * the file so the deleted text is not left in its free pages or its log. The
+     * handle stays open, so the app and the widget carry on without a relaunch.
      */
 open func deleteAllData()async throws   {
     return
@@ -12232,7 +12242,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pikos_ffi_checksum_method_workspace_create_page() != 13844) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pikos_ffi_checksum_method_workspace_delete_all_data() != 15051) {
+    if (uniffi_pikos_ffi_checksum_method_workspace_delete_all_data() != 8094) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pikos_ffi_checksum_method_workspace_delete_page_reminder() != 46272) {

@@ -249,7 +249,7 @@ struct YourDataSettings: View {
             }
         } footer: {
             Text(
-                "Deletes every page, folder, tag, setting and calendar connection on this device for good, so back up first if you want a copy."
+                "Deletes every page, image, folder, tag, setting and calendar connection on this device for good. Backups you saved to Files stay, so back up first if you want a copy."
             )
         }
     }
@@ -276,9 +276,13 @@ struct YourDataSettings: View {
     private func deleteEverything() async {
         isDeleting = true
         defer { isDeleting = false }
+        let wasSyncOn = deviceSync.isOn
         // First, so a fetch can't pour the other devices' pages back into the emptied workspace.
         await deviceSync.turnOff()
-        await store.deleteAllData()
+        guard await store.deleteAllData() else {
+            if wasSyncOn { await deviceSync.turnOn() }
+            return
+        }
         settings.resetAll()
         // The home screen's search must forget the titles too: a phone wiped
         // of its notes that keeps offering them from Spotlight has not been

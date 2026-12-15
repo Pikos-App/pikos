@@ -5113,8 +5113,10 @@ async fn restoring_a_backup_puts_its_pages_back_and_leaves_the_handle_to_be_reop
 
 #[tokio::test]
 async fn deleting_all_data_leaves_nothing_behind_and_the_workspace_usable() {
-    let tmp = TempWorkspace::new();
-    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let dir = std::env::temp_dir().join(format!("pikos-ffi-delete-{}", unique_suffix()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("pikos.sqlite").to_string_lossy().into_owned();
+    let ws = Workspace::open(path).await.unwrap();
     let folder = ws.create_folder("Work".to_string(), None).await.unwrap();
     let page = tagged_page(&ws, "Standup", Some(folder.id), &[], 0, None).await;
     ws.set_page_repeat(
@@ -5149,6 +5151,40 @@ async fn deleting_all_data_leaves_nothing_behind_and_the_workspace_usable() {
     // And the workspace still works afterwards, rather than needing a restart.
     let fresh = ws.create_page(new_page("Starting over")).await.unwrap();
     assert_eq!(ws.get_page(fresh.id).await.unwrap().title, "Starting over");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn deleting_all_data_takes_the_images_the_snapshots_and_the_deleted_text_off_the_device() {
+    let dir = std::env::temp_dir().join(format!("pikos-ffi-wipe-{}", unique_suffix()));
+    std::fs::create_dir_all(dir.join("assets")).unwrap();
+    std::fs::create_dir_all(dir.join("backups")).unwrap();
+    let path = dir.join("pikos.sqlite").to_string_lossy().into_owned();
+    let ws = Workspace::open(path.clone()).await.unwrap();
+    let title = "Zanzibar passport renewal";
+    ws.create_page(new_page(title)).await.unwrap();
+    std::fs::write(dir.join("assets").join("photo.png"), b"image bytes").unwrap();
+    let snapshot = dir
+        .join("backups")
+        .join("pre-migration-20260101T000000000Z-v1-to-v2.sqlite");
+    ws.backup_database(snapshot.to_string_lossy().into_owned())
+        .await
+        .unwrap();
+
+    ws.delete_all_data().await.unwrap();
+
+    assert_eq!(std::fs::read_dir(dir.join("assets")).unwrap().count(), 0);
+    assert!(!dir.join("backups").exists());
+    for suffix in ["", "-wal"] {
+        let bytes = std::fs::read(format!("{path}{suffix}")).unwrap_or_default();
+        assert!(
+            !bytes.windows(title.len()).any(|w| w == title.as_bytes()),
+            "the deleted title is still in pikos.sqlite{suffix}"
+        );
+    }
+    let fresh = ws.create_page(new_page("Starting over")).await.unwrap();
+    assert_eq!(ws.get_page(fresh.id).await.unwrap().title, "Starting over");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]

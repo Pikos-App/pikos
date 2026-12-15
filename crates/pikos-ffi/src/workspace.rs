@@ -1035,6 +1035,41 @@ impl Workspace {
         }))
     }
 
+    /// The folder holding the database, where the phone keeps its images and snapshots beside it.
+    fn folder(&self) -> std::path::PathBuf {
+        self.pool
+            .connect_options()
+            .get_filename()
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default()
+    }
+
+    /// Rewrite the database without its free pages, then empty the log. A reader
+    /// holding the log open, like the widget mid-refresh, stops the log emptying,
+    /// and that is returned rather than passed over: the deleted text would still
+    /// be on the device.
+    async fn rebuild_file(&self) -> Result<(), WorkspaceError> {
+        sqlx::query("VACUUM")
+            .execute(&self.pool)
+            .await
+            .map_err(AppError::from)?;
+
+        let (busy,): (i64,) = sqlx::query_as("PRAGMA wal_checkpoint(TRUNCATE)")
+            .fetch_one(&self.pool)
+            .await
+            .map_err(AppError::from)?;
+        let is_log_held = busy != 0;
+        if is_log_held {
+            return Err(AppError::Io(std::io::Error::other(
+                "emptying the database log after deleting everything: another reader holds it open",
+            ))
+            .into());
+        }
+
+        Ok(())
+    }
+
     /// The app's own open, with a keychain a test can read back and hand to the next launch.
     #[cfg(test)]
     pub(crate) async fn open_with_keychain(
@@ -3050,6 +3085,11 @@ impl Workspace {
     /// purpose: a server that will not answer must not be able to stop somebody
     /// wiping their own device, so a failure there is logged past rather than
     /// returned. The local rows go either way.
+    ///
+    /// Deleting the rows is not enough for a phone being handed on, so this also
+    /// empties `assets/` and removes `backups/` beside the database, and rebuilds
+    /// the file so the deleted text is not left in its free pages or its log. The
+    /// handle stays open, so the app and the widget carry on without a relaunch.
     pub async fn delete_all_data(&self) -> Result<(), WorkspaceError> {
         if let Err(error) =
             pikos_calendar_sync::disconnect_all_accounts(&self.pool, self.keychain.clone()).await
@@ -3057,7 +3097,11 @@ impl Workspace {
             log::warn!("delete_all_data: could not disconnect the sync accounts: {error}");
         }
         pikos_db::export::reset_workspace(&self.pool).await?;
-        Ok(())
+
+        let folder = self.folder();
+        empty_folder(&folder.join("assets"))?;
+        remove_folder(&folder.join("backups"))?;
+        self.rebuild_file().await
     }
 
     /// The colours a folder can be.
@@ -3329,6 +3373,39 @@ pub fn move_repeat(
         rrule: moved.rrule.unwrap_or(rrule),
         scheduled_start: moved.start,
         scheduled_end: moved.end,
+    }
+}
+
+/// Remove everything inside `folder` and keep the folder, since the phone's image handler
+/// refuses to serve from one that is missing. A folder that was never made is already empty.
+fn empty_folder(folder: &Path) -> Result<(), AppError> {
+    let entries = match std::fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(AppError::io_at("reading", folder, error)),
+    };
+
+    for entry in entries {
+        let path = entry
+            .map_err(|error| AppError::io_at("reading", folder, error))?
+            .path();
+        let removed = if path.is_dir() {
+            std::fs::remove_dir_all(&path)
+        } else {
+            std::fs::remove_file(&path)
+        };
+        removed.map_err(|error| AppError::io_at("deleting", &path, error))?;
+    }
+
+    Ok(())
+}
+
+fn remove_folder(folder: &Path) -> Result<(), AppError> {
+    match std::fs::remove_dir_all(folder) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            Err(AppError::io_at("deleting", folder, error))
+        }
+        _ => Ok(()),
     }
 }
 

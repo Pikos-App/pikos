@@ -1186,9 +1186,10 @@ public final class WorkspaceStore {
 
     /// Delete everything on this device. No trash, no undo, and nothing here asks: the screen
     /// offering this has asked twice. The workspace stays open afterwards, so this refreshes
-    /// instead of tearing anything down.
-    public func deleteAllData() async {
-        guard let workspace else { return }
+    /// instead of tearing anything down. Returns whether it finished; a failure has been shown.
+    @discardableResult
+    public func deleteAllData() async -> Bool {
+        guard let workspace else { return false }
         do {
             try await workspace.deleteAllData()
             try SharedInbox.clear()
@@ -1198,8 +1199,10 @@ public final class WorkspaceStore {
             // that was open may have been a folder that no longer exists.
             scope = .today
             await refresh()
+            return true
         } catch {
             fail("delete all data", error)
+            return false
         }
     }
 
