@@ -476,6 +476,28 @@ async fn today_count_dedups_pages_and_includes_all_day() {
 }
 
 #[tokio::test]
+async fn neither_count_names_a_page_set_to_never_remind() {
+    let pool = test_pool().await;
+    insert_page(&pool, "quiet", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "q1", "quiet", "2026-05-25T10:00:00", "not_started").await;
+    insert_page(&pool, "late", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "l1", "late", "2026-05-25T08:00:00", "not_started").await;
+    insert_page(&pool, "series", "not_started", "2026-05-01T00:00:00").await;
+    insert_rule(&pool, "series", "2026-05-01T07:00:00").await;
+    for page in ["quiet", "late", "series"] {
+        crate::create_page_reminder(&pool, page, crate::NO_REMINDERS)
+            .await
+            .unwrap();
+    }
+    insert_page(&pool, "loud", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "o1", "loud", "2026-05-25T08:30:00", "not_started").await;
+
+    assert_eq!(today_scheduled_count(&pool, "2026-05-25").await.unwrap(), 1);
+    let overdue = overdue_count(&pool, NOW_TS, STALE_CUTOFF, now_utc());
+    assert_eq!(overdue.await.unwrap(), 1);
+}
+
+#[tokio::test]
 async fn today_count_enumerates_the_rule_not_the_head() {
     let pool = test_pool().await;
     // Nothing advances the head but completion, so a series left running for days
