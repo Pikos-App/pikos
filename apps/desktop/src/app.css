@@ -53,8 +53,7 @@ html.dragging-resize * {
   animation: shake 0.3s ease;
 }
 
-/* One-shot ring flash — used to locate a page block after jumping from
-   elsewhere in the app ("View in calendar"). */
+/* One-shot ring that points at a page's block: just added, or jumped to from elsewhere. */
 @keyframes highlight-flash {
   0%,
   100% {
@@ -67,6 +66,13 @@ html.dragging-resize * {
 }
 .animate-highlight-flash {
   animation: highlight-flash 1.6s ease-out;
+  scroll-margin-block: 2rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-highlight-flash {
+    animation: none;
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 65%, transparent);
+  }
 }
 
 /* Starts from the drag ghost's opacity; no `to`, so it ends on the block's own. */

@@ -4,6 +4,8 @@ import { formatTimeRange, parseLocalISO, viewerEnd, viewerStart } from "@pikos/c
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
+import { useBlockHighlight } from "../hooks/useBlockHighlight";
+
 interface OverflowPillProps {
   pill: OverflowPillData;
   pagesById: Map<string, PageSummary>;
@@ -14,6 +16,7 @@ export function OverflowPill({ onOpen, pagesById, pill }: OverflowPillProps) {
   const items = pill.pageIds
     .map((id) => pagesById.get(id))
     .filter((p): p is PageSummary => p != null);
+  const { highlightRef, isHighlighted } = useBlockHighlight(items);
 
   return (
     <Popover>
@@ -24,11 +27,13 @@ export function OverflowPill({ onOpen, pagesById, pill }: OverflowPillProps) {
             "absolute z-30 flex items-center justify-center overflow-hidden select-none",
             "type-ui-sm border border-dashed border-border/60 bg-background px-1.5 pb-px leading-none whitespace-nowrap text-subtle",
             "transition-colors hover:border-border/80 hover:bg-accent hover:text-foreground",
-            "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            isHighlighted && "animate-highlight-flash"
           )}
           data-cal-no-create
           onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
+          ref={highlightRef}
           style={{
             height: pill.height,
             left: `${pill.leftPct}%`,

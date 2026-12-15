@@ -42,6 +42,7 @@ function renderStrip(pages: PageSummary[], height: number) {
         draggingPageId={null}
         height={height}
         onAutoOpenConsumed={vi.fn()}
+        onAutoOpenDismissed={vi.fn()}
         onChipDragStart={vi.fn()}
         onCreateDragStart={vi.fn()}
         onEdgeResizeStart={vi.fn()}
@@ -68,5 +69,24 @@ describe("AllDaySection", () => {
 
     expect(screen.getByRole("button", { name: /^Event 59, all day/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Event 0, all day/ })).toBeNull();
+  });
+
+  it("fades the last bars only while more are below", () => {
+    renderStrip(
+      Array.from({ length: 4 }, (_, i) => allDayPage(i)),
+      60
+    );
+    const bars = screen.getByTestId("all-day-bars");
+    expect(bars.style.maskImage).toContain("transparent 60px");
+
+    const strip = screen.getByRole("group", { name: "All-day events" });
+    fireEvent.scroll(strip, { target: { scrollTop: 32 } });
+
+    expect(bars.style.maskImage).toBe("");
+  });
+
+  it("draws every bar at full strength when they all fit", () => {
+    renderStrip([allDayPage(0), allDayPage(1)], 60);
+    expect(screen.getByTestId("all-day-bars").style.maskImage).toBe("");
   });
 });

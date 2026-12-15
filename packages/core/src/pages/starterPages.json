@@ -1,0 +1,35 @@
+{
+  "folder": { "name": "Start here", "color": "#6366f1" },
+  "pages": [
+    {
+      "title": "Welcome to Pikos",
+      "lesson": "Every page is a note you can tick off.",
+      "tags": ["tutorial"],
+      "date": null
+    },
+    {
+      "title": "Put this page on your calendar",
+      "lesson": "With a time, it’s an event too.",
+      "tags": ["tutorial"],
+      "date": null
+    },
+    {
+      "title": "Link this page to another",
+      "lesson": "Keep a plan one step from its notes.",
+      "tags": ["tutorial"],
+      "date": null
+    },
+    {
+      "title": "Make this page repeat",
+      "lesson": "Every day, week, or month.",
+      "tags": ["tutorial"],
+      "date": null
+    },
+    {
+      "title": "Shortcuts and tips",
+      "lesson": "Here when you want them.",
+      "tags": ["tutorial"],
+      "date": null
+    }
+  ]
+}

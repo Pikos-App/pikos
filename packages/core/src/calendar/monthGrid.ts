@@ -185,8 +185,8 @@ export interface MonthWeekCell {
   /** Lane by lane, down to the lowest visible lane anything covers in this cell: the bar
    * that starts here, or null for a lane left empty or crossed by an earlier cell's bar. */
   lanes: (MonthWeekBar | null)[];
-  /** Events covering this cell on a lane past the cap. */
-  overflowCount: number;
+  /** Pages covering this cell on a lane past the cap. */
+  overflowPages: PageSummary[];
 }
 
 /**
@@ -235,7 +235,9 @@ export function placeMonthWeek(
       if (startsHere) lanes[run.bar.lane] = run.bar;
     }
 
-    const overflowCount = taken[col]!.slice(cap).filter(Boolean).length;
-    return { lanes, overflowCount };
+    const overflowPages = ordered
+      .filter((run) => run.bar.lane >= cap && run.firstCol <= col && run.lastCol >= col)
+      .map((run) => run.bar.event.page);
+    return { lanes, overflowPages };
   });
 }

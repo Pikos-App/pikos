@@ -38,13 +38,13 @@ beforeEach(() => {
 async function runImport(files: VaultFile[]) {
   const plan: ImportPlan = parseMarkdownVault(files);
   const { result } = renderHook(() => useImport());
-  const shortfall = await act(() => result.current.executeImport(plan));
+  await act(() => result.current.executeImport(plan));
 
   const pages = importBatch.mock.calls[0]![0].pages;
   const byTitle = (title: string) => pages.find((p) => p.title === title)!;
   const linksIn = (title: string) => inlineNodes(JSON.parse(byTitle(title).content) as JSONContent);
 
-  return { byTitle, linksIn, shortfall };
+  return { byTitle, linksIn, state: result.current.state };
 }
 
 function inlineNodes(doc: JSONContent): JSONContent[] {
@@ -99,14 +99,14 @@ describe("a Markdown import's [[links]]", () => {
   });
 
   it("leave a title no page has, or two pages share, as text and count it", async () => {
-    const { linksIn, shortfall } = await runImport([
+    const { linksIn, state } = await runImport([
       { content: "[[Nobody]] then [[Notes]]", path: "Inbox.md" },
       { content: "", path: "Work/Notes.md" },
       { content: "", path: "Home/Notes.md" },
     ]);
 
     expect(linksIn("Inbox")).toEqual([{ text: "[[Nobody]] then [[Notes]]", type: "text" }]);
-    expect(shortfall?.unlinkedLinks).toBe(2);
+    expect(state).toMatchObject({ unlinkedLinks: 2 });
   });
 });
 

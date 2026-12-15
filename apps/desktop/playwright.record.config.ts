@@ -34,7 +34,12 @@ export default defineConfig({
     {
       grep: take.grep,
       name: "recording",
-      use: { ...devices["Desktop Safari"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: "chrome",
+        // The screencast follows the screen's own scale, not the page's `deviceScaleFactor`.
+        launchOptions: { args: ["--force-device-scale-factor=2"] },
+      },
     },
   ],
   reporter: [["list"]],

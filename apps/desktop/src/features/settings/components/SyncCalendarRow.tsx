@@ -27,6 +27,12 @@ export function SyncCalendarRow({
   const [confirmOffOpen, setConfirmOffOpen] = useState(false);
   const now = useNow();
   const dot = calendarSyncDot(calendar, lastResult, now);
+  const lastSynced =
+    calendar.lastSyncedAt &&
+    `synced ${formatDistanceToNow(new Date(calendar.lastSyncedAt), { addSuffix: true })}`;
+  const isHealthy = dot.state === "active";
+  const statusText =
+    isHealthy && lastSynced ? lastSynced : [dot.label, lastSynced].filter(Boolean).join(" · ");
   const swatch = currentPaletteColor(calendar.color) ?? "var(--text-tertiary)";
   const kept = calendar.detachedPages;
 
@@ -90,10 +96,8 @@ export function SyncCalendarRow({
 
       <span className="min-w-0 flex-1 truncate text-sm">{calendar.displayName}</span>
 
-      {calendar.enabled && calendar.lastSyncedAt && (
-        <span className="shrink-0 text-xs text-muted-foreground">
-          synced {formatDistanceToNow(new Date(calendar.lastSyncedAt), { addSuffix: true })}
-        </span>
+      {calendar.enabled && (
+        <span className="shrink-0 text-xs text-muted-foreground">{statusText}</span>
       )}
 
       {calendar.enabled && (

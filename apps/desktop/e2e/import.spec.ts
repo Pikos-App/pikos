@@ -57,12 +57,10 @@ appTest("markdown import: folder pick → preview → commit", async ({ app }) =
 
   await app.getByRole("button", { name: /Import 4 pages/ }).click();
 
-  // executeImport should close the overlay and route to inbox, but the auto-close doesn't reliably land before
-  // the next click, and Playwright's toBeVisible doesn't check z-stacking, so the lingering overlay intercepts
-  // sidebar clicks. Escape dismisses it explicitly.
   await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible({
     timeout: 5_000,
   });
+  await expect(app.getByText(/^Imported \d+ pages? into/)).toBeVisible();
   await app.keyboard.press("Escape");
   await expect(app.getByRole("button", { exact: true, name: "Your data" })).not.toBeVisible({
     timeout: 5_000,
@@ -166,6 +164,7 @@ appTest(
     await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible({
       timeout: 5_000,
     });
+    await expect(app.getByText(/^Imported \d+ pages? into/)).toBeVisible();
     await app.keyboard.press("Escape");
 
     const sidebar = app.getByRole("group", { name: "Views and folders" });
@@ -241,6 +240,7 @@ appTest(
     await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible({
       timeout: 5_000,
     });
+    await expect(app.getByText(/^Imported \d+ pages? into/)).toBeVisible();
     await app.keyboard.press("Escape");
 
     await app.locator("[data-page-list-item]").filter({ hasText: "Followup" }).click();
@@ -285,7 +285,7 @@ appTest("CSV import: TickTick autodetect → mapping → preview → commit", as
   await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible({
     timeout: 5_000,
   });
-  // The overlay sometimes lingers in this harness after the import auto-closes it; Escape makes the sidebar clickable.
+  await expect(app.getByText(/^Imported \d+ pages? into/)).toBeVisible();
   await app.keyboard.press("Escape");
 
   const sidebar = app.getByRole("group", { name: "Views and folders" });

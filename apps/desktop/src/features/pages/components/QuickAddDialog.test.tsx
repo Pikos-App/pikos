@@ -11,9 +11,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { AppSettingsProvider } from "@/shared/context/AppSettingsContext";
+import { useCalendarDate } from "@/shared/context/CalendarDateContext";
 import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
+import { useKeyboardListener } from "@/shared/keyboard/useKeyboard";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 import { QuickAddDialog } from "./QuickAddDialog";
@@ -26,7 +28,18 @@ afterEach(() => {
 });
 
 function Harness() {
-  const { activePageId, activeViewId, setOpenDialog, sidebarCollapsed } = useUI();
+  useKeyboardListener();
+  const {
+    activePageId,
+    activeViewId,
+    highlightedPageId,
+    lastEditorPageId,
+    openPage,
+    rightPanel,
+    setOpenDialog,
+    sidebarCollapsed,
+  } = useUI();
+  const { referenceDate } = useCalendarDate();
   const { toastItems } = useUndoDelete();
   return (
     <>
@@ -34,6 +47,11 @@ function Harness() {
       <output data-testid="open-page">{activePageId}</output>
       <output data-testid="view">{activeViewId}</output>
       <output data-testid="list">{sidebarCollapsed ? "hidden" : "shown"}</output>
+      <output data-testid="marked">{highlightedPageId ? "marked" : "none"}</output>
+      <output data-testid="panel">{rightPanel}</output>
+      <output data-testid="calendar-day">{formatDateOnly(referenceDate)}</output>
+      <output data-testid="last-page">{lastEditorPageId}</output>
+      <button onClick={() => openPage("another page")}>open another page</button>
       {toastItems.map((item) => (
         <div key={item.id} role="alert">
           <p>{item.label}</p>
@@ -138,6 +156,235 @@ describe("QuickAddDialog — the day a dateless line lands on", () => {
     await waitFor(() => expect(createSchedule).toHaveBeenCalledOnce());
     expect(createSchedule.mock.calls[0]![0].scheduledStart).toBe(localToday());
   });
+
+  it("gives way on the date chip to a day that's typed, and comes back without it", async () => {
+    showToday("editor");
+    const input = await quickAdd("");
+    expect(screen.getByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: "Dentist tomorrow at 3pm" } });
+    expect(await screen.findByRole("button", { name: /^Scheduled: Tomorrow/ })).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: "Dentist" } });
+    expect(await screen.findByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+  });
+
+  it("is today when a typed day is deleted and Enter follows at once", async () => {
+    showToday("editor");
+    const createSchedule = vi.spyOn(MockStorageAdapter.prototype, "createPageSchedule");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist tomorrow" } });
+    await screen.findByRole("button", { name: /^Scheduled: Tomorrow/ });
+
+    fireEvent.change(input, { target: { value: "Dentist" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(createSchedule).toHaveBeenCalledOnce());
+    expect(createSchedule.mock.calls[0]![0].scheduledStart).toBe(localToday());
+  });
+
+  it("is the same day for the next page after Cmd+Enter", async () => {
+    showToday("editor");
+    const createSchedule = vi.spyOn(MockStorageAdapter.prototype, "createPageSchedule");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Water the plants" } });
+    fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+    await waitFor(() => expect(createSchedule).toHaveBeenCalledOnce());
+
+    const next = await screen.findByLabelText("Quick add input", {}, { timeout: 2000 });
+    fireEvent.change(next, { target: { value: "Feed the cat" } });
+    fireEvent.keyDown(next, { key: "Enter" });
+
+    await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(2));
+    expect(createSchedule.mock.calls[1]![0].scheduledStart).toBe(localToday());
+  });
+});
+
+describe("QuickAddDialog — a day picked by hand", () => {
+  const today = localToday();
+  const tomorrow = formatDateOnly(addDays(new Date(), 1));
+
+  async function saved(input: HTMLElement) {
+    const createSchedule = vi.spyOn(MockStorageAdapter.prototype, "createPageSchedule");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(createSchedule).toHaveBeenCalledOnce());
+    return createSchedule.mock.calls[0]![0];
+  }
+
+  function pickToday() {
+    fireEvent.click(screen.getByRole("button", { name: /^Scheduled:/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+  }
+
+  it("replaces the one typed, on the chip and in what's saved", async () => {
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist tomorrow" } });
+    await screen.findByRole("button", { name: "Scheduled: Tomorrow" });
+
+    pickToday();
+
+    expect(screen.getByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+    expect((await saved(input)).scheduledStart).toBe(today);
+  });
+
+  it("replaces the one typed when it's picked with Cmd+T", async () => {
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist tomorrow" } });
+    await screen.findByRole("button", { name: "Scheduled: Tomorrow" });
+
+    fireEvent.keyDown(input, { ctrlKey: true, key: "t" });
+
+    expect(await screen.findByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+    expect((await saved(input)).scheduledStart).toBe(today);
+  });
+
+  it("carries the typed time and length to the picked day", async () => {
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Lunch tomorrow 1pm to 3pm" } });
+    await screen.findByRole("button", { name: /^Scheduled: Tomorrow/ });
+
+    pickToday();
+
+    const { scheduledEnd, scheduledStart } = await saved(input);
+    expect(scheduledStart).toBe(`${today}T13:00:00`);
+    expect(scheduledEnd).toBe(`${today}T15:00:00`);
+  });
+
+  it("survives more words, and gives way to a day typed after it", async () => {
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist tomorrow" } });
+    await screen.findByRole("button", { name: "Scheduled: Tomorrow" });
+    pickToday();
+
+    fireEvent.change(input, { target: { value: "Dentist tomorrow with Sam" } });
+    expect(screen.getByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: "Dentist with Sam" } });
+    fireEvent.change(input, { target: { value: "Dentist with Sam tomorrow" } });
+    expect(await screen.findByRole("button", { name: "Scheduled: Tomorrow" })).toBeTruthy();
+    expect((await saved(input)).scheduledStart).toBe(tomorrow);
+  });
+
+  it("saves no date when No date is picked over a typed one", async () => {
+    const createPage = vi.spyOn(MockStorageAdapter.prototype, "createPage");
+    const createSchedule = vi.spyOn(MockStorageAdapter.prototype, "createPageSchedule");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist tomorrow" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Scheduled: Tomorrow" }));
+    fireEvent.click(screen.getByRole("button", { name: "No date" }));
+
+    expect(screen.getByRole("button", { name: "Set schedule" })).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(screen.queryByLabelText("Quick add input")).toBeNull());
+    expect(createPage).toHaveBeenCalledOnce();
+    expect(createSchedule).not.toHaveBeenCalled();
+  });
+});
+
+describe("QuickAddDialog — where a dated page landed", () => {
+  const inTwoWeeks = addDays(new Date(), 14);
+
+  function show(viewId: string, rightPanel: "calendar" | "editor", calendarDay = new Date()) {
+    localStorage.setItem(STORAGE_KEYS.lastActiveViewId, JSON.stringify(viewId));
+    localStorage.setItem(STORAGE_KEYS.rightPanel, JSON.stringify(rightPanel));
+    localStorage.setItem(
+      STORAGE_KEYS.calendarReferenceDate,
+      JSON.stringify(calendarDay.toISOString())
+    );
+  }
+
+  async function expectClosedWithNoNotice() {
+    await waitFor(() => expect(screen.queryByLabelText("Quick add input")).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+  }
+
+  const marked = () => screen.getByTestId("marked").textContent;
+
+  it("is marked when the calendar is on that day, with no notice", async () => {
+    show("inbox", "calendar", inTwoWeeks);
+    await quickAdd("Dentist in 14 days at 3pm");
+
+    await expectClosedWithNoNotice();
+    expect(marked()).toBe("marked");
+  });
+
+  it("is named with its time when the calendar is out of sight, and View goes there", async () => {
+    show("inbox", "editor", inTwoWeeks);
+    await quickAdd("Dentist tomorrow at 3pm");
+
+    expect(await screen.findByText("Added for tomorrow, 3:00pm")).toBeTruthy();
+    expect(marked()).toBe("none");
+    fireEvent.click(screen.getByRole("button", { name: "open another page" }));
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+
+    expect(screen.getByTestId("panel").textContent).toBe("calendar");
+    expect(screen.getByTestId("calendar-day").textContent).toBe(
+      formatDateOnly(addDays(new Date(), 1))
+    );
+    expect(marked()).toBe("marked");
+    expect(screen.getByTestId("last-page").textContent).toBe("another page");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("is named when the calendar is on another week", async () => {
+    show("inbox", "calendar", inTwoWeeks);
+    await quickAdd("Holiday today");
+
+    expect(await screen.findByText("Added for today")).toBeTruthy();
+    expect(marked()).toBe("none");
+  });
+
+  it("counts the pages when the line made several", async () => {
+    show("inbox", "editor");
+    const [first, second] = [2, 3].map((days) => format(addDays(new Date(), days), "EEE"));
+    await quickAdd(`Swim ${first}/${second}`);
+
+    expect(
+      await screen.findByText(new RegExp(`^Added 2 pages, the first for ${first}`))
+    ).toBeTruthy();
+  });
+
+  it("is marked by its first date when it repeats", async () => {
+    show("inbox", "calendar");
+    await quickAdd("Standup every day 9am");
+
+    await expectClosedWithNoNotice();
+    expect(marked()).toBe("marked");
+  });
+
+  it("goes unsaid for a page with no date", async () => {
+    show("inbox", "editor");
+    await quickAdd("Water the plants");
+
+    await expectClosedWithNoNotice();
+  });
+
+  it("goes unsaid from Today for a page that only takes Today's day", async () => {
+    show("today", "editor");
+    await quickAdd("Water the plants");
+
+    await expectClosedWithNoNotice();
+  });
+
+  it("goes unsaid when Shift+Enter opens the page", async () => {
+    show("inbox", "editor");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist tomorrow at 3pm" } });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+
+    await expectClosedWithNoNotice();
+  });
+
+  it("is marked behind the dialog when Cmd+Enter keeps it open", async () => {
+    show("inbox", "calendar");
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "Dentist today at 3pm" } });
+    fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+
+    await waitFor(() => expect(marked()).toBe("marked"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });
 
 describe("QuickAddDialog — where the page went", () => {
@@ -151,10 +398,10 @@ describe("QuickAddDialog — where the page went", () => {
   }
 
   // qa: QADD-15
-  it("says the Inbox took a page dated past the view, and View shows the list it's in", async () => {
-    showView("today");
+  it("says the Inbox took a page the view doesn't show, and View shows the list it's in", async () => {
+    showView("trash");
     localStorage.setItem(STORAGE_KEYS.sidebarCollapsed, "true");
-    await quickAdd("Renew the lease in 30 days");
+    await quickAdd("Renew the lease");
 
     expect(await screen.findByText("Added to Inbox")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "View" }));
@@ -164,25 +411,25 @@ describe("QuickAddDialog — where the page went", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("counts the pages when the line made several", async () => {
-    showView("today");
-    const [first, second] = [2, 3].map((days) => format(addDays(new Date(), days), "EEE"));
-    await quickAdd(`Swim ${first}/${second}`);
+  it("names the day, not the list, when the page has a date", async () => {
+    showView("trash");
+    await quickAdd("Renew the lease tomorrow");
 
-    expect(await screen.findByText("Added 2 pages to Inbox")).toBeTruthy();
+    expect(await screen.findByText("Added for tomorrow")).toBeTruthy();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
   it("says nothing when the page is in the view on screen", async () => {
     showView("inbox");
-    await quickAdd("Renew the lease in 30 days");
+    await quickAdd("Renew the lease");
 
     await expectClosedWithNoNotice();
   });
 
   it("says nothing when Shift+Enter opens the page", async () => {
-    showView("today");
+    showView("trash");
     const input = await quickAdd("");
-    fireEvent.change(input, { target: { value: "Renew the lease in 30 days" } });
+    fireEvent.change(input, { target: { value: "Renew the lease" } });
     fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
 
     await expectClosedWithNoNotice();

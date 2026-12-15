@@ -35,7 +35,6 @@ export function SettingsPage() {
   const {
     activePageId,
     setActivePage,
-    setActiveViewId,
     setSettingsOpen,
     setSettingsSection,
     settingsOpen,
@@ -63,26 +62,31 @@ export function SettingsPage() {
     reset,
     state: importState,
   } = useImport();
-  /** The Data panel unmounts while an import is on screen, so backing out of one hands focus to
-   *  the button that started it as the panel comes back, rather than dropping it on the page. */
-  const cancelledImportFrom = useRef<ImportButton | null>(null);
+  /** The Data panel unmounts while an import is on screen, so leaving one hands focus to the
+   *  button that started it as the panel comes back, rather than dropping it on the page. */
+  const returnFocusTo = useRef<ImportButton | null>(null);
+
+  function returnFocusToStart() {
+    const isMarkdown = importState.step === "preview" && importState.plan.source === "markdown";
+    returnFocusTo.current = isMarkdown ? "markdown" : "csv";
+  }
 
   function cancelImport() {
-    const isMarkdown = importState.step === "preview" && importState.plan.source === "markdown";
-    cancelledImportFrom.current = isMarkdown ? "markdown" : "csv";
+    returnFocusToStart();
     reset();
   }
 
   function claimImportReturnFocus(button: ImportButton) {
-    const isClaimed = cancelledImportFrom.current === button;
-    if (isClaimed) cancelledImportFrom.current = null;
+    const isClaimed = returnFocusTo.current === button;
+    if (isClaimed) returnFocusTo.current = null;
 
     return isClaimed;
   }
 
   // Refetch on every open, not once per session: this panel stays mounted while
   // closed, so keying on `storage` alone pinned every figure to app launch.
-  // Fetching on open still lands before the Data tab can be clicked.
+  // Fetching on open still lands before the Data tab can be clicked. An import, or undoing one,
+  // changes the figures while the panel is open.
   useEffect(() => {
     if (!storage || !settingsOpen) return;
     storage
@@ -92,7 +96,7 @@ export function SettingsPage() {
         // The figures are left out; nothing else on the Data tab depends on them.
         log.warn("reading usage stats failed", e);
       });
-  }, [storage, settingsOpen, weekStart]);
+  }, [storage, settingsOpen, weekStart, lastImportResult]);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -161,17 +165,8 @@ export function SettingsPage() {
                     pages: importState.plan.pages.filter(isOpen),
                   }
                 : importState.plan;
-              void executeImport(plan).then((shortfall) => {
-                const staysToListShortfall =
-                  shortfall === null ||
-                  shortfall.missingImages.length > 0 ||
-                  shortfall.unlinkedLinks > 0;
-                if (staysToListShortfall) return;
-
-                reset();
-                setActiveViewId("inbox");
-                setSettingsOpen(false);
-              });
+              returnFocusToStart();
+              void executeImport(plan);
             }}
             plan={importState.plan}
           />

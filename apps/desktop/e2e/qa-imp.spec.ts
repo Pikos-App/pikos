@@ -70,16 +70,12 @@ async function importCsv(app: Page, csv: string) {
   await expect(app.getByRole("heading", { name: "Map CSV columns" })).toBeVisible();
 }
 
-/** Settings closes itself once an import lands, sometimes a beat after the preview
- *  goes, so wait for it to be shut before a test opens it again. */
 async function commitImport(app: Page, pages: number) {
   await app.getByRole("button", { name: new RegExp(`^Import ${pages} pages?`) }).click();
   await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible();
-  const settings = app.getByRole("region", { name: "Settings" });
-  await expect(async () => {
-    if (await settings.isVisible()) await app.keyboard.press("Escape");
-    await expect(settings).not.toBeVisible({ timeout: 500 });
-  }).toPass();
+  await expect(app.getByText(new RegExp(`^Imported ${pages} pages? into`))).toBeVisible();
+  await app.keyboard.press("Escape");
+  await expect(app.getByRole("region", { name: "Settings" })).not.toBeVisible();
 }
 
 function folderRow(app: Page, name: string) {
@@ -364,6 +360,53 @@ appTest(
       await app.getByRole("button", { name: /^Inbox/ }).click();
       await expect(app.getByLabel("Page title").filter({ hasText: "First" })).toHaveCount(0);
       await expect(rowOf(app, "kept page")).toBeVisible();
+    });
+  }
+);
+
+appTest(
+  "an import says what came in and leads to it, and Settings stays open until then",
+  { tag: ["@IMP-12"] },
+  async ({ app }) => {
+    const settings = app.getByRole("region", { name: "Settings" });
+
+    await appTest.step("IMP-12 undated pages lead to the folder most went into", async () => {
+      await importVault(app, [
+        { content: "One.", path: "Recipes/Soup.md" },
+        { content: "Two.", path: "Recipes/Bread.md" },
+        { content: "Three.", path: "Books/Stoner.md" },
+        { content: "Four.", path: "Loose.md" },
+      ]);
+      await app.getByRole("button", { name: /^Import 4 pages/ }).click();
+      await expect(settings.getByText("Imported 4 pages into 2 folders and Inbox")).toBeVisible();
+      await expect(settings.getByRole("button", { name: "Select folder" })).toBeFocused();
+
+      await expect(settings.getByLabel("Folders", { exact: true })).toContainText("2");
+
+      await settings.getByRole("button", { name: "Open Recipes" }).click();
+      await expect(settings).not.toBeVisible();
+      await expect(folderRow(app, "Recipes")).toHaveAttribute("aria-current", "true");
+      await expect(rowOf(app, "Soup")).toBeVisible();
+    });
+
+    await appTest.step("IMP-12 dated pages lead to this week, what's missing first", async () => {
+      const today = await app.evaluate(() => new Date().toLocaleDateString("en-CA"));
+      await importVault(app, [
+        {
+          content: `---\nscheduled: ${today}\n---\nRing [[Nobody]].`,
+          path: "Work/Ring the plumber.md",
+        },
+      ]);
+      await app.getByRole("button", { name: /^Import 1 page/ }).click();
+      const missing = settings.getByText(/1 \[\[link\]\] matched no page/);
+      const imported = settings.getByText("Imported 1 page into 1 folder");
+      await expect(missing).toBeVisible();
+      await expect(imported).toBeVisible();
+      expect((await missing.boundingBox())!.y).toBeLessThan((await imported.boundingBox())!.y);
+
+      await settings.getByRole("button", { name: "See your week" }).click();
+      await expect(settings).not.toBeVisible();
+      await expect(app.getByRole("button", { name: /^Ring the plumber,/ })).toBeVisible();
     });
   }
 );

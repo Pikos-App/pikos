@@ -53,6 +53,12 @@ describe("calendarSyncDot", () => {
   it("carries a human label for the dot", () => {
     expect(calendarSyncDot(cal(true, null), "reconnectNeeded", NOW).label).toBe("Reconnect needed");
   });
+
+  it("says a stale calendar is out of date, or that it has never synced", () => {
+    const old = new Date(NOW.getTime() - STALE_AFTER_MS - 1).toISOString();
+    expect(calendarSyncDot(cal(true, old), undefined, NOW).label).toBe("Out of date");
+    expect(calendarSyncDot(cal(true, null), undefined, NOW).label).toBe("Not synced yet");
+  });
 });
 
 describe("accountConnectionState", () => {

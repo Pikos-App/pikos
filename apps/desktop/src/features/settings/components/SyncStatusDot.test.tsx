@@ -9,7 +9,7 @@ describe("SyncStatusDot", () => {
   it.each([
     ["active", "Synced"],
     ["off", "Off"],
-    ["stale", "Stale"],
+    ["stale", "Out of date"],
     ["error", "Reconnect needed"],
   ] as const)("renders the %s dot with its label", (state, label) => {
     render(<SyncStatusDot label={label} state={state} />);

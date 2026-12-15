@@ -70,6 +70,7 @@ where
         .expect(sql)
 }
 
+// qa: SYNC-43:4
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_recorded_radicale_calendar_syncs_to_its_three_shapes() {
     let replay = Replay::start(&fixture(&recording("radicale"))).await;
@@ -84,6 +85,18 @@ async fn a_recorded_radicale_calendar_syncs_to_its_three_shapes() {
             .await
             .unwrap();
     assert_eq!(titles, ["Company offsite", "Design review", "Team standup"]);
+
+    let (folder_id, last_synced_at): (String, Option<String>) =
+        sqlx::query_as("SELECT folder_id, last_synced_at FROM sync_calendar WHERE enabled = 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let today = NaiveDate::from_ymd_opt(2026, 10, 7).unwrap();
+    let counts = pikos_db::reads::count_views(&pool, "America/Los_Angeles", today)
+        .await
+        .unwrap();
+    assert!(last_synced_at.is_some());
+    assert_eq!(counts.folders.get(&folder_id), Some(&3));
 
     let review: (String, String) = sqlx::query_as(
         "SELECT s.scheduled_start, s.timezone FROM page_schedules s

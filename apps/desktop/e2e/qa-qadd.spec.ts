@@ -457,3 +457,62 @@ appTest(
     });
   }
 );
+
+appTest(
+  "a dated page is marked on the calendar, or named with its day when the calendar is elsewhere",
+  { tag: ["@QADD-16"] },
+  async ({ app }) => {
+    const calendar = app.getByRole("region", { name: "Week calendar" });
+    const notice = app.getByRole("alert", { name: /^Added for / });
+    const add = async (text: string) => {
+      await typeQuickAdd(app, text);
+      await app.keyboard.press("Enter");
+      await expect(quickAddParts(app).dialog).not.toBeVisible();
+    };
+
+    await appTest.step("QADD-16 with the calendar closed, View opens it on the block", async () => {
+      await add("dentist in 14 days at 8pm");
+      await expect(notice).toHaveAccessibleName(/^Added for .+, 8:00pm$/);
+      await expect(calendar).not.toBeVisible();
+      await notice.getByRole("button", { name: "View" }).click();
+
+      const block = calendar.getByRole("button", { name: /^dentist, 8/ });
+      await expect(block).toBeInViewport();
+      await expect(block).toHaveClass(/animate-highlight-flash/);
+      await expect(notice).toHaveCount(0);
+    });
+
+    await appTest.step("QADD-16 on another week, View moves the calendar to it", async () => {
+      await add("holiday today");
+      await expect(notice).toHaveAccessibleName("Added for today");
+      await notice.getByRole("button", { name: "View" }).click();
+
+      const bar = calendar.getByRole("button", { name: /^holiday, all day/ });
+      await expect(bar).toHaveClass(/animate-highlight-flash/);
+    });
+
+    await appTest.step("QADD-16 on that week, the block is marked with no notice", async () => {
+      await add("stretch today 7am");
+      const block = calendar.getByRole("button", { name: /^stretch, 7/ });
+      await expect(block).toHaveClass(/animate-highlight-flash/);
+      await expect(block).toBeInViewport();
+      await expect(notice).toHaveCount(0);
+      await expect(block).not.toHaveClass(/animate-highlight-flash/);
+    });
+
+    await appTest.step("QADD-16 in the folded early hours, the pill holding it is", async () => {
+      await add("red eye today 1am");
+      await expect(calendar.getByRole("button", { name: "1 more events" })).toHaveClass(
+        /animate-highlight-flash/
+      );
+    });
+
+    await appTest.step("QADD-16 a repeating page is marked on its first date only", async () => {
+      await add("water plants every day");
+      const marked = calendar.locator(".animate-highlight-flash");
+      await expect(marked).toHaveCount(1);
+      await expect(marked).toHaveAccessibleName(/^water plants, all day/);
+      await expect(notice).toHaveCount(0);
+    });
+  }
+);

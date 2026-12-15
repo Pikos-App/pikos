@@ -9,6 +9,7 @@ import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 
+import { useBlockHighlight } from "../hooks/useBlockHighlight";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
@@ -32,6 +33,7 @@ export interface AllDayBarProps {
   draggingPageId: string | null;
   folderColor: string | undefined;
   onAutoOpenConsumed?: () => void;
+  onAutoOpenDismissed?: () => void;
   onDoubleClick: (pageId: string) => void;
   onDragStart: (info: {
     folderColor: string | undefined;
@@ -59,6 +61,7 @@ export function AllDayBar({
   draggingPageId,
   folderColor,
   onAutoOpenConsumed,
+  onAutoOpenDismissed,
   onDoubleClick,
   onDragStart,
   onEdgeResizeStart,
@@ -67,6 +70,7 @@ export function AllDayBar({
   const { continuesLeft, continuesRight, page } = bar;
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
   const { metrics } = useCalendarSettings();
+  const { highlightRef, isHighlighted } = useBlockHighlight([page]);
   // The bar's height is the strip's row geometry, so its contents cannot exceed it
   // — the same ceiling a timed block puts on its own checkbox.
   const barContentMaxPx = Math.max(metrics.allDayBarHeight - 2, 1);
@@ -81,6 +85,7 @@ export function AllDayBar({
   } = useCalendarBlockPopover({
     autoOpenPopover: autoOpenPopover ?? false,
     onAutoOpenConsumed,
+    onAutoOpenDismissed,
     onDoubleClick: () => onDoubleClick(page.id),
   });
 
@@ -165,12 +170,14 @@ export function AllDayBar({
               "pointer-events-auto absolute flex cursor-default! items-center gap-1",
               CHIP_BASE_CLASSES,
               done && DONE_BLOCK_CLASS,
+              isHighlighted && "animate-highlight-flash",
               isBeingDragged && "opacity-40",
               continuesLeft && CONTINUES_BEFORE_CLASS,
               continuesRight && "rounded-tr-none rounded-br-none"
             )}
             onClick={handleClick}
             onPointerDown={handlePointerDown}
+            ref={highlightRef}
             style={{ ...chipStyle, ...position }}
           >
             {showsCheckbox && (

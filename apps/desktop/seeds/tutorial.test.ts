@@ -1,29 +1,44 @@
-import { getLocalTimezone, NLP_PRIORITY_MAP, parseInput } from "@pikos/core";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { linkTargets, parseInput } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { describe, expect, it, vi } from "vitest";
 
-import { HOW_IT_WORKS_QUICK_ADD, seedTutorial } from "./tutorial";
+import { REPEATING_EXAMPLE, seedTutorial, TIMED_EXAMPLES } from "./tutorial";
+
+interface StarterPages {
+  folder: { color: string; name: string };
+  pages: { date: string | null; lesson: string; tags: string[]; title: string }[];
+}
+
+const SHARED_PAGES = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../packages/core/src/pages/starterPages.json"
+);
+const shared = JSON.parse(readFileSync(SHARED_PAGES, "utf8")) as StarterPages;
 
 describe("seedTutorial", () => {
-  it("creates the Start here folder with 3 pages", async () => {
+  it("plants the pages both apps share, in their order", async () => {
     const adapter = new MockStorageAdapter();
-    const result = await seedTutorial(adapter);
-
-    expect(result).not.toBeNull();
-    const { folderId, welcomePageId } = result!;
+    const plantedFolderId = await seedTutorial(adapter);
 
     const folders = await adapter.listFolders();
-    expect(folders).toHaveLength(1);
-    expect(folders[0]!.name).toBe("Start here");
-    expect(folders[0]!.id).toBe(folderId);
-
+    expect(plantedFolderId).toBe(folders[0]!.id);
     const pages = await adapter.listPages();
-    expect(pages).toHaveLength(3);
-    expect(pages.every((p) => p.folderId === folderId)).toBe(true);
 
-    const welcomePage = pages.find((p) => p.id === welcomePageId);
-    expect(welcomePage).toBeDefined();
-    expect(welcomePage!.title).toMatch(/Welcome to Pikos/);
+    expect(folders.map(({ color, name }) => ({ color, name }))).toEqual([shared.folder]);
+    expect(pages.every((page) => page.folderId === folders[0]!.id)).toBe(true);
+    const inListOrder = [...pages].sort((a, b) => a.sortOrder - b.sortOrder);
+    expect(
+      inListOrder.map((page) => ({
+        date: page.scheduledStart ?? null,
+        lesson: page.subtitle,
+        tags: page.tags,
+        title: page.title,
+      }))
+    ).toEqual(shared.pages);
   });
 
   it.each([
@@ -32,70 +47,49 @@ describe("seedTutorial", () => {
   ])("says where pages are kept when the build's iCloud sync is %s", async (hasSync, line) => {
     vi.stubGlobal("__PIKOS_ICLOUD_SYNC__", hasSync);
     const adapter = new MockStorageAdapter();
-    const result = await seedTutorial(adapter);
+    await seedTutorial(adapter);
     vi.unstubAllGlobals();
 
-    expect((await adapter.getPage(result!.welcomePageId))!.content).toContain(line);
+    const welcome = (await adapter.listPages()).find((page) => page.title === "Welcome to Pikos");
+    expect((await adapter.getPage(welcome!.id))!.content).toContain(line);
   });
 
-  it("creates page schedules for the welcome and how-it-works pages", async () => {
+  it("links one page to the welcome page", async () => {
     const adapter = new MockStorageAdapter();
     await seedTutorial(adapter);
 
     const pages = await adapter.listPages();
-    const welcomePage = pages.find((p) => p.title.startsWith("Welcome to Pikos"))!;
-    const howPage = pages.find((p) => p.title === "How it works")!;
+    const idOf = (title: string) => pages.find((page) => page.title === title)!.id;
+    const linking = await adapter.getPage(idOf("Link this page to another"));
 
-    const welcomeSchedules = await adapter.listPageSchedules(welcomePage.id);
-    expect(welcomeSchedules).toHaveLength(1);
-
-    const howSchedules = await adapter.listPageSchedules(howPage.id);
-    expect(howSchedules).toHaveLength(1);
+    expect(linkTargets(JSON.parse(linking!.content))).toEqual([idOf("Welcome to Pikos")]);
   });
 
-  it("uses the local timezone for schedules", async () => {
-    const adapter = new MockStorageAdapter();
-    await seedTutorial(adapter);
+  it.each(TIMED_EXAMPLES)("gives “%s” a time when it's typed in", (line) => {
+    const withTime = { scheduledStart: expect.stringMatching(/T\d\d:\d\d/) as string };
 
-    const localTz = getLocalTimezone();
-    const pages = await adapter.listPages();
-    const welcomePage = pages.find((p) => p.title.startsWith("Welcome to Pikos"))!;
-    const [schedule] = await adapter.listPageSchedules(welcomePage.id);
-
-    expect(schedule!.timezone).toBe(localTz);
+    expect(parseInput(line)).toMatchObject({ input: withTime, type: "single" });
   });
 
-  it("makes How it works the page its own Quick Add line creates", async () => {
-    vi.useFakeTimers({ now: new Date(2026, 9, 24, 14, 0), toFake: ["Date"] });
-    const adapter = new MockStorageAdapter();
-    await seedTutorial(adapter);
-
-    const parsed = parseInput(HOW_IT_WORKS_QUICK_ADD);
-    vi.useRealTimers();
-    const pages = await adapter.listPages();
-    const howPage = pages.find((p) => p.title === "How it works")!;
-    const [schedule] = await adapter.listPageSchedules(howPage.id);
-
-    expect(parsed.type).toBe("single");
-    const { input } = parsed as Extract<typeof parsed, { type: "single" }>;
-    expect(input.title).toBe(howPage.title);
-    expect(input.tags).toEqual(howPage.tags);
-    expect(NLP_PRIORITY_MAP[input.priority!]).toBe(howPage.priority);
-    expect(howPage.priority).not.toBe(0);
-    expect(input.scheduledStart).toBe(schedule!.scheduledStart);
-    expect(input.scheduledEnd).toBe(schedule!.scheduledEnd);
-    expect((await adapter.getPage(howPage.id))!.content).toContain(HOW_IT_WORKS_QUICK_ADD);
+  it("makes the repeating example repeat when it's typed in", () => {
+    expect(parseInput(REPEATING_EXAMPLE).type).toBe("recurring");
   });
 
-  it("is idempotent — returns null on second call", async () => {
+  it("plants nothing in a workspace that already has pages", async () => {
     const adapter = new MockStorageAdapter();
-    const first = await seedTutorial(adapter);
-    expect(first).not.toBeNull();
+    await adapter.createPage({
+      content: "",
+      folderId: null,
+      priority: 0,
+      status: "not_started",
+      tags: [],
+      title: "My own page",
+    });
 
-    const second = await seedTutorial(adapter);
-    expect(second).toBeNull();
+    expect(await seedTutorial(adapter)).toBeNull();
 
     const pages = await adapter.listPages();
-    expect(pages).toHaveLength(3);
+    expect(pages.map((p) => p.title)).toEqual(["My own page"]);
+    expect(await adapter.listFolders()).toEqual([]);
   });
 });

@@ -67,7 +67,7 @@ describe("SyncAccountCard", () => {
 
   it("shows Reconnect needed when a calendar's last resync failed auth", () => {
     render_({ results: { c1: "reconnectNeeded" } });
-    expect(screen.getByText(/Reconnect needed/)).toBeInTheDocument();
+    expect(screen.getByText(/CalDAV · Reconnect needed/)).toBeInTheDocument();
     expect(screen.queryByText("CalDAV · Connected")).not.toBeInTheDocument();
   });
 
@@ -160,6 +160,6 @@ describe("SyncAccountCard", () => {
   it("drops the off hint once a calendar is on, and names the on calendar's dot", () => {
     render_({ account: account([cal(), cal({ displayName: "Work", enabled: false, id: "c2" })]) });
     expect(screen.queryByText(/Every calendar here is off/)).not.toBeInTheDocument();
-    expect(screen.getByTitle("Personal: Stale")).toBeInTheDocument();
+    expect(screen.getByTitle("Personal: Not synced yet")).toBeInTheDocument();
   });
 });

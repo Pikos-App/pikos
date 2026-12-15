@@ -39,7 +39,7 @@ startRunner(runnerBinary, dbPath);
 const adapter = new TauriSQLiteAdapter();
 try {
   for (const name of names.filter(isScenario)) {
-    await SEED_LOADERS[name]({ adapter, phase: "reset", setPendingNavigation: () => {} });
+    await SEED_LOADERS[name]({ adapter, markFirstLaunch: () => {}, phase: "reset" });
     process.stdout.write(`seeded ${name}\n`);
   }
 } finally {

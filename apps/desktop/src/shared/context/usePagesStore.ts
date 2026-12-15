@@ -61,7 +61,10 @@ export function usePagesStore({
   viewCache: ViewCacheController;
 }): PagesStore {
   const [tagList, setTagList] = useState<TagCount[]>([]);
-  useEffect(() => viewCache.onTags(setTagList), [viewCache]);
+  useEffect(
+    () => viewCache.onTags((tags) => setTagList((prev) => keepUnchanged(prev, tags))),
+    [viewCache]
+  );
   const [folders, setFolders] = useState<Folder[]>([]);
   const [recurrenceRules, setRecurrenceRules] = useState<PageRecurrenceRule[]>([]);
 
@@ -97,6 +100,7 @@ export function usePagesStore({
     // workspace's thousands of them held up a launch whose first list doesn't need them. Today
     // and the calendar wait for them themselves.
     void viewCache.loadSeriesHeads();
+    void viewCache.loadTags();
     const [loadedFolders, loadedRules] = await Promise.all([
       adapter.listFolders(),
       adapter.listRecurrenceRules(),

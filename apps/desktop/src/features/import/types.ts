@@ -3,6 +3,8 @@
 
 import type { PagePriority, PageStatus } from "@pikos/core";
 
+import type { ActiveViewId } from "@/shared/context/UIContext";
+
 export interface ImportBatchItem {
   /** Chosen before any page is written, so a body can link to a page written after it. */
   id: string;
@@ -40,11 +42,20 @@ export interface ImportBatchResult {
   folderIds: string[];
 }
 
+/** Where what came in can be seen. */
+export type ImportDestination =
+  | { kind: "week" }
+  | { kind: "view"; name: string; viewId: ActiveViewId };
+
 export interface LastImportResult {
+  destination: ImportDestination;
   pageIds: string[];
+  /** Only the folders the import made, which undo takes away again. */
   folderIds: string[];
   pageCount: number;
+  /** Every folder a page went into, made by the import or already there. */
   folderCount: number;
+  hasInboxPages: boolean;
   source: string;
   importedAt: string;
 }

@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  computeScheduleTransition,
-  moveScheduleToDay,
-  normalizeEndInput,
-  scheduleOnDay,
-} from "./schedule";
+import { computeScheduleTransition, moveScheduleToDay, normalizeEndInput } from "./schedule";
 
 const ALL_DAY = "2026-05-23";
 const TIMED = "2026-05-23T10:00:00";
@@ -193,31 +188,6 @@ describe("normalizeEndInput", () => {
   });
 });
 
-describe("scheduleOnDay", () => {
-  const day = new Date(2026, 9, 24);
-
-  it("keeps a timed page's time and length", () => {
-    expect(scheduleOnDay({ end: "2026-05-23T11:30:00", start: TIMED }, day)).toEqual({
-      end: "2026-10-24T11:30:00",
-      start: "2026-10-24T10:00:00",
-    });
-  });
-
-  it("keeps an all-day page all-day", () => {
-    expect(scheduleOnDay({ end: undefined, start: ALL_DAY }, day)).toEqual({
-      end: undefined,
-      start: "2026-10-24",
-    });
-  });
-
-  it("an undated page lands all-day on the day", () => {
-    expect(scheduleOnDay({ end: undefined, start: null }, day)).toEqual({
-      end: undefined,
-      start: "2026-10-24",
-    });
-  });
-});
-
 describe("moveScheduleToDay", () => {
   it("a timed page keeps its time and length", () => {
     expect(moveScheduleToDay({ end: "2026-05-23T11:30:00", start: TIMED }, "2026-05-27")).toEqual({
@@ -247,6 +217,13 @@ describe("moveScheduleToDay", () => {
     expect(moveScheduleToDay({ end: "2026-05-25", start: ALL_DAY }, "2026-05-21")).toEqual({
       end: "2026-05-23",
       start: "2026-05-21",
+    });
+  });
+
+  it("a one-day all-day page stays one day", () => {
+    expect(moveScheduleToDay({ end: null, start: ALL_DAY }, "2026-10-24")).toEqual({
+      end: undefined,
+      start: "2026-10-24",
     });
   });
 
