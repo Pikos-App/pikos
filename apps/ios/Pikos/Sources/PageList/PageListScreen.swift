@@ -226,7 +226,7 @@ struct PageListScreen: View {
             }
 
             if visibleSections.isEmpty {
-                Text("Nothing open here.")
+                Text(nothingOpenMessage)
                     .font(.pkBodySm)
                     .foregroundStyle(.textTertiary)
                     .listRowBackground(Color.surfacePrimary)
@@ -491,6 +491,13 @@ struct PageListScreen: View {
         .padding(.top, 24)
         .listRowBackground(Color.surfacePrimary)
         .listRowSeparator(.hidden)
+    }
+
+    /// Shown once every open page is gone but some were finished. On Today those were finished
+    /// today, so the day is done, in the desktop's words.
+    private var nothingOpenMessage: String {
+        let isDayDone = store.scope == .today
+        return isDayDone ? String(localized: "All done for today") : String(localized: "Nothing open here.")
     }
 
     private var completedTitle: String {

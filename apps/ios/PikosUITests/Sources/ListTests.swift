@@ -143,6 +143,8 @@ final class ListTests: PikosUITestCase {
         XCTAssertTrue(
             app.buttons["Completed (1)"].exists(within: Self.timeout),
             "and is counted as finished")
+        XCTAssertTrue(
+            app.staticTexts["All done for today"].exists, "the last of today's pages ends the day")
     }
 
     // qa: IOS-04:2
