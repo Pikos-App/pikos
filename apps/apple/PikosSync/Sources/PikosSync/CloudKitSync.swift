@@ -63,6 +63,7 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
     private var engine: CKSyncEngine?
     /// Changes the fetch under way has written, reported after each batch so a long one shows progress.
     private var received = 0
+    private var fetchRetryAfter = RetryAfter()
     private static let log = Logger(subsystem: "app.pikos", category: "sync")
 
     public init(
@@ -212,10 +213,17 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
 
     /// Fetches now rather than waiting for a push: on launch, on foreground and focus, and every few
     /// minutes while focused, since push to an app outside the App Store is unproven. Runs the
-    /// daily upkeep first when it's due, and tries a full iCloud again.
+    /// daily upkeep first when it's due, and tries a full iCloud again. Skipped while a busy
+    /// iCloud's retry-after runs.
     public func fetchNow() async {
         let asked = ContinuousClock.now
         guard await coordinator.paused == nil else { return }
+
+        let isICloudBusy = fetchRetryAfter.isWaiting(at: asked)
+        if isICloudBusy {
+            Self.log.info("fetch skipped: iCloud asked to wait")
+            return
+        }
 
         await upkeep()
         let upkeepTook = Self.elapsed(since: asked)
@@ -228,7 +236,9 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
             )
         } catch {
             Self.log.error("\(SyncFailure.logLine("fetch", error), privacy: .public)")
-            onStatus(SyncFailure.status(for: error))
+            let status = SyncFailure.status(for: error)
+            fetchRetryAfter.failed(with: status, at: .now)
+            onStatus(status)
         }
     }
 
