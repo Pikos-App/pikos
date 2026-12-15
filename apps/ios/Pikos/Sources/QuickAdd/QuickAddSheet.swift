@@ -33,6 +33,7 @@ struct QuickAddSheet: View {
     @ScaledMetric(relativeTo: .callout) private var bodyTextSize: CGFloat = 16
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.shellLayout) private var layout
 
     /// Added or cancelled. A sheet swiped away without either keeps what was written as a draft for
     /// the next open, so a sentence is never lost to a stray swipe.
@@ -759,23 +760,58 @@ struct QuickAddSheet: View {
                 }
             }
             if created.isEmpty { sayNothingWasSaved() }
+            showWhereAdded(created)
             dismiss()
             return
         }
 
         let schedules: [PageSchedule?] = series.isEmpty ? [schedule] : series
+        var created: [Page] = []
         for schedule in schedules {
-            guard await build(on: schedule) else {
+            guard let page = await build(on: schedule) else {
                 sayNothingWasSaved()
                 break
             }
+
+            created.append(page)
         }
+        showWhereAdded(created)
         dismiss()
+    }
+
+    /// Show where a dated page landed: marked in place when the calendar is showing its day, and
+    /// otherwise named in a notice whose View opens the calendar there. An all-day page for today
+    /// added from Today or Upcoming says nothing, since every line typed there lands on today.
+    private func showWhereAdded(_ created: [Page]) {
+        guard let first = created.first, let start = first.scheduledStart else { return }
+
+        let calendar = settings.calendar
+        let isOnCalendar = route.showsCalendar(on: String(start.prefix(10)), in: layout, calendar: calendar)
+        if isOnCalendar {
+            route.markedBlock = Route.MarkedBlock(first)
+            return
+        }
+
+        let today = DayLabel.today(calendar)
+        let isListOfToday = store.scope == .today || store.scope == .upcoming
+        let isListsOwnDay = isListOfToday && start == today
+        if isListsOwnDay { return }
+
+        let when = DayLabel.dayAndTime(start, today: today, calendar: calendar)
+        let message =
+            created.count == 1
+            ? String(localized: "Added for \(when)")
+            : String(localized: "Added \(created.count) pages, the first for \(when)")
+        store.notice = WorkspaceStore.Notice(
+            message,
+            action: WorkspaceStore.Notice.Action(title: String(localized: "View")) { [route, layout] in
+                route.showOnCalendar(first, in: layout)
+            })
     }
 
     /// Make the page from what the chips show. The body after "//" becomes the document through the
     /// builder the workspace uses.
-    private func build(on schedule: PageSchedule?) async -> Bool {
+    private func build(on schedule: PageSchedule?) async -> Page? {
         let created = await store.createPage(
             NewPage(
                 title: savedTitle,
@@ -786,7 +822,7 @@ struct QuickAddSheet: View {
                 scheduledStart: schedule?.start,
                 scheduledEnd: schedule?.end
             ))
-        guard let created else { return false }
+        guard let created else { return nil }
 
         // Priority is not a field on a new page, so it takes a second write, or "!urgent" is
         // dropped on any line whose date was picked by hand.
@@ -799,7 +835,7 @@ struct QuickAddSheet: View {
         for minutes in manualReminders {
             await store.addReminder(pageId: created.id, minutesBefore: minutes)
         }
-        return true
+        return created
     }
 
     /// Reminders were resolved against the shape the line had, and the chips may have chosen the

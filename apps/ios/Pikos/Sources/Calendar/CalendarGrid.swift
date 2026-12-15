@@ -68,7 +68,8 @@ struct CalendarGrid: View {
                 .modifier(RemembersTopHour(metrics: metrics, topInset: Self.timedTopInset))
                 .modifier(
                     OpensAtHour(
-                        remembered: route.calendarTopHour, opening: openingHour, proxy: proxy,
+                        marked: route.markedBlock?.hour, remembered: route.calendarTopHour, opening: openingHour,
+                        proxy: proxy,
                         offset: { hour in
                             max(0, metrics.y(atMinute: Double(hour * 60)) - Self.hourLabelClearance)
                                 + Self.timedTopInset
@@ -235,6 +236,7 @@ struct CalendarGrid: View {
         .onTapGesture { if let entry { onOpen(entry.pageId) } }
         .contextMenu { if let entry { PageActionsMenu(page: PageFacts(entry), state: $actions) } }
         .modifier(LiftableBlock(page: entry.flatMap { canLift($0) ? PageFacts($0) : nil }))
+        .modifier(MarkRing(isMarked: entry.map(isMarked) ?? false))
         .modifier(SpokenAllDayBar(entry: entry, day: spokenDays(covered), actions: $actions))
     }
 
@@ -528,6 +530,7 @@ struct CalendarGrid: View {
                     .onTapGesture { onOpen(entry.pageId) }
                     .contextMenu { PageActionsMenu(page: PageFacts(entry), state: $actions) }
                     .modifier(LiftableBlock(page: canLift(entry) ? PageFacts(entry) : nil))
+                    .modifier(MarkRing(isMarked: isMarked(entry)))
                     .modifier(
                         SpokenCalendarBlock(
                             entry: entry, day: spokenDays([day]),
@@ -650,6 +653,10 @@ struct CalendarGrid: View {
     }
 
     // MARK: - What can be done to one block
+
+    private func isMarked(_ entry: CalendarEntry) -> Bool {
+        route.markedBlock?.pageId == entry.key
+    }
 
     private func toggleDone(_ entry: CalendarEntry) {
         Task { await OccurrenceActions.toggleDone(PageFacts(entry), asking: $actions, in: store) }
@@ -800,24 +807,34 @@ private struct RemembersTopHour: ViewModifier {
     }
 }
 
-/// Puts the grid at the hour remembered, or at the opening hour when nothing is, as it appears
-/// and again whenever the remembered hour is cleared.
+/// Puts the grid at the hour before a block just marked, else at the hour remembered, else at the
+/// opening hour, as it appears and again whenever a block is marked or the remembered hour is
+/// cleared.
 ///
 /// iOS 18 sets the scroll position itself. A scroll to an hour's anchor, asked for as the grid
 /// appeared, went nowhere there, so every grid opened at its first hour: paging to another day
 /// lost the hours being read, and the hour before now was never what showed.
 struct OpensAtHour: ViewModifier {
+    var marked: Int? = nil
     let remembered: Int?
     let opening: Int
     let proxy: ScrollViewProxy
     let offset: (Int) -> CGFloat
 
+    private var beforeMarked: Int? { marked.map { max(0, $0 - 1) } }
+
     func body(content: Content) -> some View {
         if #available(iOS 18, *) {
-            content.modifier(PositionsAtHour(remembered: remembered, opening: opening, offset: offset))
+            content.modifier(
+                PositionsAtHour(beforeMarked: beforeMarked, remembered: remembered, opening: opening, offset: offset))
         } else {
             content
-                .onAppear { proxy.scrollTo(CalendarGrid.hourAnchor(remembered ?? opening), anchor: .top) }
+                .onAppear {
+                    proxy.scrollTo(CalendarGrid.hourAnchor(beforeMarked ?? remembered ?? opening), anchor: .top)
+                }
+                .onChange(of: beforeMarked) { _, hour in
+                    if let hour { proxy.scrollTo(CalendarGrid.hourAnchor(hour), anchor: .top) }
+                }
                 .onChange(of: remembered == nil) { _, cleared in
                     if cleared { proxy.scrollTo(CalendarGrid.hourAnchor(opening), anchor: .top) }
                 }
@@ -827,6 +844,7 @@ struct OpensAtHour: ViewModifier {
 
 @available(iOS 18, *)
 private struct PositionsAtHour: ViewModifier {
+    let beforeMarked: Int?
     let remembered: Int?
     let opening: Int
     let offset: (Int) -> CGFloat
@@ -835,10 +853,33 @@ private struct PositionsAtHour: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollPosition($position)
-            .onAppear { position.scrollTo(y: offset(remembered ?? opening)) }
+            .onAppear { position.scrollTo(y: offset(beforeMarked ?? remembered ?? opening)) }
+            .onChange(of: beforeMarked) { _, hour in
+                if let hour { position.scrollTo(y: offset(hour)) }
+            }
             .onChange(of: remembered == nil) { _, cleared in
                 if cleared { position.scrollTo(y: offset(opening)) }
             }
+    }
+}
+
+/// The desktop's ring around a block just added: the interactive teal, outside the block's edge,
+/// for as long as the block is marked. Under Reduce Motion it comes and goes without fading.
+private struct MarkRing: ViewModifier {
+    let isMarked: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .stroke(.interactivePrimary.opacity(0.65), lineWidth: 3)
+                    .padding(-2.5)
+                    .opacity(isMarked ? 1 : 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: isMarked)
     }
 }
 

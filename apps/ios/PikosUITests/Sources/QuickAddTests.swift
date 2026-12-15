@@ -244,6 +244,17 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertFalse(app.buttons["View"].exists, "and no notice points somewhere else")
     }
 
+    /// A dated page added from a list says when it landed, and View opens the calendar on that day.
+    func testAPageAddedForTomorrowSaysSoAndViewShowsItOnTheCalendar() {
+        quickAdd("Dentist tomorrow at 3pm")
+        XCTAssertTrue(app.staticTexts["Added for tomorrow, 3:00pm"].exists(within: Self.timeout))
+
+        app.buttons["View"].firstMatch.tap()
+        XCTAssertTrue(app.otherElements["Week"].exists(within: Self.timeout), "the calendar is on screen")
+        let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dentist'")).firstMatch
+        XCTAssertTrue(block.exists(within: Self.timeout), "on the day the page landed")
+    }
+
     // qa: IOS-54
     /// A line with no date added in Upcoming is dated today, Upcoming's first day, so it stays in view.
     func testAPageAddedInUpcomingStaysInUpcoming() {

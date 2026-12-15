@@ -122,4 +122,18 @@ extension DayLabelTests {
         XCTAssertEqual(DayLabel.short("not-a-date"), "not-a-date")
         XCTAssertEqual(DayLabel.short(""), "")
     }
+
+    func testDayAndTimeNamesTheDayInWordsWhenItCan() {
+        let us = Locale(identifier: "en_US")
+        XCTAssertEqual(
+            DayLabel.dayAndTime("2026-12-15T15:00:00", today: "2026-12-14", calendar: gregorian, locale: us),
+            "tomorrow, 3:00pm")
+        XCTAssertEqual(DayLabel.dayAndTime("2026-12-14", today: "2026-12-14", calendar: gregorian), "today")
+    }
+
+    func testDayAndTimeGivesALaterDayAsADateWithoutATimeItWasNotGiven() {
+        let later = DayLabel.dayAndTime("2026-12-17", today: "2026-12-14", calendar: gregorian)
+        XCTAssertTrue(later.contains("17"), "should name the day of the month, got \(later)")
+        XCTAssertFalse(later.contains(":"), "a day with no time names no time, got \(later)")
+    }
 }

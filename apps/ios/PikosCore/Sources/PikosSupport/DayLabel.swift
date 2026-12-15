@@ -36,6 +36,21 @@ public enum DayLabel {
         return day.formatted(.gregorianDay(in: calendar).weekday(.abbreviated).day().month(.abbreviated))
     }
 
+    /// When a page is, as a sentence's ending: "tomorrow, 3:00pm", "Thu, Dec 17". A day with no
+    /// time names only the day.
+    public static func dayAndTime(
+        _ start: String, today: String, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        let day = relative(String(start.prefix(10)), today: today, calendar: calendar)
+        let isWord = day == "Today" || day == "Tomorrow"
+        let spokenDay = isWord ? day.lowercased() : day
+
+        let isTimed = start.contains("T")
+        guard isTimed, let instant = StorageTimestamp.wallClock(start, in: calendar) else { return spokenDay }
+
+        return "\(spokenDay), \(ClockTime.string(instant, calendar: calendar, locale: locale))"
+    }
+
     /// A bare day for listing several at once, in the reader's locale order.
     ///
     /// Never relative: in a list of missed days "Today" would read as a mistake.

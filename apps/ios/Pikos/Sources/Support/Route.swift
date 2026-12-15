@@ -285,6 +285,47 @@ final class Route {
         pane = .week
     }
 
+    /// A page just added, ringed on the calendar for a moment so the eye finds where it landed.
+    struct MarkedBlock: Equatable {
+        let id = UUID()
+        /// Matched against a block's key, which is the page id only for the page's own block, so a
+        /// repeating page is marked on its first date and not on the dates projected from it.
+        let pageId: String
+        /// The hour the block starts, which the grid scrolls to. Nil for an all-day page.
+        let hour: Int?
+
+        init(_ page: Page) {
+            pageId = page.id
+            hour = page.scheduledStart.flatMap(CalendarGeometry.minutesIntoDay).map { $0 / 60 }
+        }
+    }
+
+    var markedBlock: MarkedBlock?
+
+    /// Whether the calendar is on screen with `day`'s blocks in it. Month shows no blocks to mark.
+    func showsCalendar(on day: String, in layout: ShellLayout, calendar: Calendar) -> Bool {
+        let isOnScreen =
+            switch layout {
+            case .single: pane == .week && path.isEmpty
+            case .sideBySide: true
+            case .split: path.isEmpty
+            }
+        let span = CalendarSpan.shown(calendarSpan, in: layout)
+        guard isOnScreen, span != .month else { return false }
+
+        return span.days(anchoredOn: calendarAnchor, calendar: calendar).map(WallClockDay.string(from:)).contains(day)
+    }
+
+    /// Open the calendar on the day `page` landed on, with its block marked.
+    func showOnCalendar(_ page: Page, in layout: ShellLayout) {
+        guard let start = page.scheduledStart, let day = DayLabel.date(from: String(start.prefix(10))) else { return }
+
+        if CalendarSpan.shown(calendarSpan, in: layout) == .month { calendarSpan = .day }
+        path = []
+        showWeek(on: day)
+        markedBlock = MarkedBlock(page)
+    }
+
     /// Show today's pages. Also the landing point for the "Open today" intent,
     /// which has no view to route through and moves this state directly.
     func showToday(store: WorkspaceStore? = nil) {

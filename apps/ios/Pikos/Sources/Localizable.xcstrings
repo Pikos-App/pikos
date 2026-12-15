@@ -122,6 +122,19 @@
         }
       }
     },
+    "Added %lld pages, the first for %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Added %1$lld pages, the first for %2$@"
+          }
+        }
+      }
+    },
+    "Added for %@" : {
+
+    },
     "Added to %@" : {
 
     },

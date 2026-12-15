@@ -110,6 +110,15 @@ struct CalendarScreen: View {
             anchor = focus
             route.weekFocus = nil
         }
+        // The desktop's 1.6 seconds.
+        .task(id: route.markedBlock) {
+            guard let marked = route.markedBlock else { return }
+
+            try? await Task.sleep(for: .seconds(1.6))
+            guard !Task.isCancelled, route.markedBlock == marked else { return }
+
+            route.markedBlock = nil
+        }
         // Keyed on the range and the workspace version: the range cancels the query for the week
         // being left rather than racing it, and the version refreshes a page completed in the
         // editor, since the calendar's data is not `store.pages`.

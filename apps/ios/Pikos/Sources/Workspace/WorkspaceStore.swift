@@ -1771,22 +1771,19 @@ public final class WorkspaceStore {
         }
     }
 
-    /// Say where a new page went when it did not land in front of the user: adding "buy milk" on
-    /// Today files it in the Inbox and nothing on screen changes, which reads as failure. Silent
-    /// when the page landed in the current view.
+    /// Say where a new undated page went when it did not land in front of the user: adding "buy
+    /// milk" on Today files it in the Inbox and nothing on screen changes, which reads as failure.
+    /// Silent when the page landed in the current view. Quick add says where a dated one landed.
     private func noticeIfOutOfView(_ created: [Page]) {
-        guard let first = created.first, !pages.contains(where: { $0.id == first.id }) else {
-            return
-        }
+        guard let first = created.first, first.scheduledStart == nil,
+            !pages.contains(where: { $0.id == first.id })
+        else { return }
+
         let destination: Scope
         if let folderId = first.folderId, let folder = folders.first(where: { $0.id == folderId }) {
             destination = .folder(id: folder.id, name: folder.name)
-        } else if first.scheduledStart == nil {
-            destination = .inbox
         } else {
-            // Dated but not in view: it is somewhere on the calendar. Upcoming
-            // is the nearest view that lists by date.
-            destination = .upcoming
+            destination = .inbox
         }
         let count = created.count
         notice = Notice(
