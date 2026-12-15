@@ -1,4 +1,5 @@
-# What pre-push gates: the range a push sends, and whether it holds only docs and CI files.
+# What pre-push gates: the range a push sends, whether it holds only docs and CI files, and whether
+# a pull request's CI stands behind it.
 # Sourced by .husky/pre-push; scripts/push-range.test.mjs runs both against throwaway repos.
 
 # Prints the range of commits a push sends, or nothing when there's no way to tell.
@@ -27,4 +28,15 @@ push_range() {
 only_docs_and_ci() {
   paths=$(cat)
   [ -n "$paths" ] && ! printf '%s\n' "$paths" | grep -qvE '(\.md|\.txt|LICENSE)$|^\.github/'
+}
+
+# True when every ref on stdin, in the lines git hands pre-push, is a branch that reaches main
+# through a pull request, whose CI runs the unit suite, Rust tests and @smoke e2e. Main, a release
+# branch like feat/1.0.0-beta.2 that the runner holds work on, a tag, or no ref at all keeps the
+# full gate, since no pull request's CI stands behind those.
+pr_branches_only() {
+  refs=$(awk '{ print $3 }')
+  [ -n "$refs" ] \
+    && ! printf '%s\n' "$refs" | grep -qv '^refs/heads/' \
+    && ! printf '%s\n' "$refs" | grep -qE '^refs/heads/(main|feat/[0-9][^/]*)$'
 }

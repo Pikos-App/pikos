@@ -1,12 +1,14 @@
 # The same turbo cache miss pre-commit documents.
 unset GIT_DIR
 . scripts/lib/turbo-cache.sh
+. scripts/lib/gate-timer.sh
 
 # A push of only docs and CI files has nothing here that can fail, so it runs verify.sh alone.
 # Without this, fixing a typo in a doc or a step in a workflow costs the full Rust workspace and a
 # tier-1 e2e run. With no range to read, everything runs rather than guessing.
 . scripts/lib/push-range.sh
 push_range=$(push_range)
+pushed_refs=$(cat)
 
 if [ -n "$push_range" ]; then
   pushing=$(git diff --name-only "$push_range")
@@ -15,6 +17,20 @@ if [ -n "$push_range" ]; then
     printf '\033[0;32m✓\033[0m Docs and CI only — unit, Rust and e2e gates skipped\n'
     exit 0
   fi
+fi
+
+# A branch whose pull request's CI runs the unit suite, Rust tests and e2e gets the quick checks and
+# formatting here, and a red CI result costs a fix commit (PKOS-0259). Anything else falls through.
+if printf '%s\n' "$pushed_refs" | pr_branches_only; then
+  gate_begin pre-push-light
+  gate_step "verify" env SKIP_UNIT_TESTS=1 DIFF_BASE="$push_range" ./scripts/verify.sh || { gate_end 1; exit 1; }
+  if command -v cargo >/dev/null 2>&1; then
+    gate_step "rust formatting" sh -c 'cargo fmt --all --check && cd apps/desktop/src-tauri && cargo fmt --check' \
+      || { echo "Rust isn't formatted. Run cargo fmt --all, and in apps/desktop/src-tauri, then commit."; gate_end 1; exit 1; }
+  fi
+  gate_end 0
+  printf '\033[0;32m✓\033[0m Pull request branch — unit, Rust test and e2e gates left to its CI\n'
+  exit 0
 fi
 
 # The same reasoning, one level finer: a gate runs only when the push touches something it reads.
@@ -52,7 +68,6 @@ EOF_SLICE
   printf '%s\n' "$pushing" | grep -vE '(\.md|\.txt|LICENSE)$' | grep -qvE "$rust_only" || smoke_needed=0
 fi
 
-. scripts/lib/gate-timer.sh
 gate_begin pre-push
 
 # Full unit suite. Pre-commit leaves it out, so this is the first place a commit's tests all run.

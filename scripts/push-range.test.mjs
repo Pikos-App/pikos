@@ -121,3 +121,23 @@ test("only docs and CI files skip; anything else, or nothing, runs the gates", (
   assert.equal(onlyDocsAndCi(["docs/.github/x.yml"]), false);
   assert.equal(onlyDocsAndCi([]), false);
 });
+
+const prBranchesOnly = (...remoteRefs) => {
+  const lines = remoteRefs.map((ref) => `refs/heads/x ${"a".repeat(40)} ${ref} ${"0".repeat(40)}`);
+  try {
+    execFileSync("sh", ["-c", `. "${LIB}"; pr_branches_only`], { input: lines.join("\n") });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+test("a pull request's branch pushes light; main, a release branch, a tag or nothing keep the full gate", () => {
+  assert.equal(prBranchesOnly("refs/heads/fix/sync-retry"), true);
+  assert.equal(prBranchesOnly("refs/heads/feat/ios-search", "refs/heads/ci/cache"), true);
+  assert.equal(prBranchesOnly("refs/heads/main"), false);
+  assert.equal(prBranchesOnly("refs/heads/feat/1.0.0-beta.2"), false);
+  assert.equal(prBranchesOnly("refs/heads/fix/x", "refs/heads/feat/1.0.0"), false);
+  assert.equal(prBranchesOnly("refs/tags/v1.0.0"), false);
+  assert.equal(prBranchesOnly(), false);
+});
