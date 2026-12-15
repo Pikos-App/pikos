@@ -467,7 +467,7 @@ pub fn build_frontmatter(
     updated_at: &str,
 ) -> String {
     let mut frontmatter = String::from("---\n");
-    frontmatter.push_str(&format!("title: \"{}\"\n", title.replace('"', "\\\"")));
+    frontmatter.push_str(&format!("title: {}\n", yaml_quoted(title)));
     if status != "not_started" {
         frontmatter.push_str(&format!("status: {}\n", status));
     }
@@ -478,7 +478,7 @@ pub fn build_frontmatter(
         if !tag_list.is_empty() {
             frontmatter.push_str("tags:\n");
             for tag in &tag_list {
-                frontmatter.push_str(&format!("  - \"{}\"\n", tag.replace('"', "\\\"")));
+                frontmatter.push_str(&format!("  - {}\n", yaml_quoted(tag)));
             }
         }
     }
@@ -492,6 +492,12 @@ pub fn build_frontmatter(
     frontmatter.push_str(&format!("updated: \"{}\"\n", updated_at));
     frontmatter.push_str("---\n\n");
     frontmatter
+}
+
+/// `s` as a double-quoted YAML scalar, where a backslash starts an escape and so has to be
+/// escaped itself, before the quotes are.
+fn yaml_quoted(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
 /// Convert a page's stored ProseMirror JSON `content` to a Markdown body, naming each linked

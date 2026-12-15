@@ -862,6 +862,66 @@ async fn a_markdown_export_writes_the_tree_and_carries_every_image_from_a_moved_
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// The export this test writes, committed; `roundtrip.dom.test.ts` imports it back.
+const MARKDOWN_TITLES_VAULT: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../crates/pikos-db/tests/fixtures/markdown-vault-titles"
+);
+
+#[tokio::test]
+async fn a_markdown_export_writes_titles_file_names_cant_hold_and_a_timed_block_with_its_end() {
+    let pool = test_pool().await;
+    let root = std::env::temp_dir().join(format!("pkos_md_titles_{}", uuid::Uuid::new_v4()));
+    let assets_dir = root.join("assets");
+    let doc = serde_json::json!({
+        "type": "doc",
+        "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Notes" }] }]
+    })
+    .to_string();
+    insert_rich_page(&pool, "p1", "Budget: Q3?", &doc, "Notes", 0, "[]").await;
+    insert_rich_page(&pool, "p2", "Budget: Q3?", &doc, "Notes", 0, "[]").await;
+    insert_rich_page(
+        &pool,
+        "p3",
+        r#"C:\Users\"notes""#,
+        &doc,
+        "Notes",
+        0,
+        r#"["back\\slash"]"#,
+    )
+    .await;
+    sqlx::query(
+        "UPDATE pages SET created_at = '2026-05-20T08:00:00', updated_at = '2026-05-21T08:00:00', \
+         sort_order = CAST(substr(id, 2) AS INTEGER)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE pages SET scheduled_start = '2026-06-02T15:00:00', \
+         scheduled_end = '2026-06-02T16:30:00' WHERE id = 'p1'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let out = root.join("export");
+
+    let (pages, _) = write_markdown_export(&pool, &out, &assets_dir, false)
+        .await
+        .unwrap();
+
+    assert_eq!(pages, 3);
+    let vault = std::path::Path::new(MARKDOWN_TITLES_VAULT);
+    for name in ["Budget_ Q3_.md", "Budget_ Q3_ 2.md", "C__Users__notes_.md"] {
+        assert_eq!(
+            std::fs::read_to_string(out.join(name)).unwrap(),
+            std::fs::read_to_string(vault.join(name)).unwrap(),
+            "{name}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[tokio::test]
 async fn a_page_without_images_exports_as_one_md_file_that_never_replaces_an_earlier_one() {
     let pool = test_pool().await;

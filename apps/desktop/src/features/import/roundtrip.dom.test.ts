@@ -153,6 +153,24 @@ describe("Markdown export re-import", () => {
       }
     }
   });
+
+  it("brings back titles a file name can't hold, and a timed block's start and end", () => {
+    const files = readVault(join(FIXTURES, "markdown-vault-titles"));
+
+    const plan = parseMarkdownVault(files);
+
+    const byFile = (path: string) => plan.pages[files.findIndex((f) => f.path === path)]!;
+    const timed = byFile("Budget_ Q3_.md");
+    const second = byFile("Budget_ Q3_ 2.md");
+    const slashed = byFile("C__Users__notes_.md");
+    expect(timed.title).toBe("Budget: Q3?");
+    expect(timed.scheduledStart).toBe("2026-06-02T15:00:00");
+    expect(timed.scheduledEnd).toBe("2026-06-02T16:30:00");
+    expect(second.title).toBe("Budget: Q3?");
+    expect(second.scheduledStart).toBeNull();
+    expect(slashed.title).toBe('C:\\Users\\"notes"');
+    expect(slashed.tags).toEqual(["back\\slash"]);
+  });
 });
 
 describe("Markdown round-trip", () => {
@@ -162,7 +180,7 @@ describe("Markdown round-trip", () => {
     expect(plan1.pages).toHaveLength(1);
     const page1 = plan1.pages[0]!;
 
-    expect(page1.title).toBe("test-note");
+    expect(page1.title).toBe("Round Trip Test");
     expect(page1.status).toBe("done");
     expect(page1.priority).toBe(3);
     expect(page1.tags).toEqual(["testing", "integration"]);
@@ -176,7 +194,7 @@ describe("Markdown round-trip", () => {
 
     const frontmatter = [
       "---",
-      `title: "test-note"`,
+      `title: "Round Trip Test"`,
       "status: done",
       "priority: 3",
       "tags:",
@@ -195,6 +213,7 @@ describe("Markdown round-trip", () => {
     expect(plan2.pages).toHaveLength(1);
     const page2 = plan2.pages[0]!;
 
+    expect(page2.title).toBe(page1.title);
     expect(page2.status).toBe(page1.status);
     expect(page2.priority).toBe(page1.priority);
     expect(page2.tags).toEqual(page1.tags);
