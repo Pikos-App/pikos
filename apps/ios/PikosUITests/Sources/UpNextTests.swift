@@ -5,7 +5,6 @@ final class UpNextTests: PikosUITestCase {
     // qa: IOS-12:2
     func testDraggingAPageOntoTheDayGivesItATime() {
         launch(with: ["Plan the offsite today"], animated: true)
-        tickTheWelcomePageOffToday()
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
 
@@ -112,7 +111,6 @@ final class UpNextTests: PikosUITestCase {
     /// A drag that ends anywhere but the day must not leave the day waiting for a drop.
     func testALiftedPageLetGoOverTheListLeavesTheDayAsItWas() {
         launch(with: ["Plan the offsite today"], animated: true)
-        tickTheWelcomePageOffToday()
         let title = app.staticTexts["Plan the offsite"].firstMatch
         XCTAssertTrue(title.exists(within: Self.timeout))
 

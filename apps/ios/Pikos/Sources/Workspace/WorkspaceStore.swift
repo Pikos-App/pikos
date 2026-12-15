@@ -409,10 +409,10 @@ public final class WorkspaceStore {
     /// voice (where the data lives, how capture works, what to swipe). A folder rather than one
     /// Inbox page, as the desktop has it, so the whole lesson goes in one delete.
     ///
-    /// Dated, where the desktop's are not, so a new phone's Today shows the welcome page and the
-    /// calendar shows it as a block: the welcome page an hour or two from now, How it works at 9am
-    /// tomorrow, the tips undated. The dated pages never remind: a reminder
-    /// due would ask for notification permission at first launch, before the person has made a
+    /// The welcome page and How it works are dated 9:00 and 9:30 tomorrow (PKOS-0258), so the week
+    /// isn't empty while Today is left for the person's own first page, and the second morning
+    /// finds them due that day rather than overdue. The tips stay undated. The dated pages never
+    /// remind: a reminder due would ask for notification permission before the person has made a
     /// page, and a refusal there keeps reminders off until they find Settings.
     ///
     /// Seeded only when the database did not exist before this open, so a restored or synced
@@ -428,17 +428,16 @@ public final class WorkspaceStore {
             logQuietly("create the Start here folder", error)
             return
         }
-        let now = Date()
-        let welcomeStart = Self.welcomeSlot(after: now)
-        let howItWorksStart = Self.nineTomorrow(after: now)
-        let starts = [welcomeStart, howItWorksStart, nil]
+        let halfHour: TimeInterval = 30 * 60
+        let nineTomorrow = Self.nineTomorrow(after: Date())
+        let starts = [nineTomorrow, nineTomorrow.addingTimeInterval(halfHour), nil]
 
         for (page, start) in zip(Self.startHerePages, starts) {
             let new = NewPage(
                 title: page.title, subtitle: page.subtitle, folderId: folder.id,
                 content: plainTextToDocument(text: page.text), tags: ["tutorial"],
                 scheduledStart: start.map(Self.wallClock),
-                scheduledEnd: start.map { Self.wallClock($0.addingTimeInterval(60 * 60)) })
+                scheduledEnd: start.map { Self.wallClock($0.addingTimeInterval(halfHour)) })
             let created: Page
             do {
                 created = try await workspace.createPage(page: new)
@@ -459,17 +458,6 @@ public final class WorkspaceStore {
         } catch {
             logQuietly("record the first-run seed", error)
         }
-    }
-
-    /// The top of the hour two hours on, or 9am tomorrow when that would run past 9pm, so the
-    /// welcome block is never crammed into the late evening.
-    private static func welcomeSlot(after now: Date) -> Date {
-        let calendar = Calendar.current
-        let hour = calendar.dateInterval(of: .hour, for: now)?.start ?? now
-        let slot = hour.addingTimeInterval(2 * 60 * 60)
-        let isLateOrTomorrow = !calendar.isDate(slot, inSameDayAs: now) || calendar.component(.hour, from: slot) > 21
-
-        return isLateOrTomorrow ? nineTomorrow(after: now) : slot
     }
 
     private static func nineTomorrow(after now: Date) -> Date {

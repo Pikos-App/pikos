@@ -299,16 +299,6 @@ class PikosUITestCase: XCTestCase {
         }
     }
 
-    /// Take the first-run welcome page off Today, for a test whose drag is aimed at the first row.
-    /// Late in the evening it is already on tomorrow.
-    func tickTheWelcomePageOffToday() {
-        let welcome = app.staticTexts["Welcome to Pikos"].firstMatch
-        guard welcome.exists(within: Self.timeout) else { return }
-
-        row(titled: "Welcome to Pikos").buttons["Mark as done"].firstMatch.tap()
-        XCTAssertTrue(welcome.isGone(within: Self.timeout), "the welcome page leaves Today")
-    }
-
     /// Hold an element until its menu opens, as `press(forDuration:)` does, but without XCTest's wait
     /// for the app to go idle.
     ///

@@ -25,25 +25,16 @@ final class ListTests: PikosUITestCase {
     }
 
     // qa: IOS-100
-    func testANewWorkspacesWelcomePageIsDatedAsTheMacsIs() {
+    func testANewWorkspacesLessonsWaitForTomorrowMorningAndNeverRemind() {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        let today = formatter.string(from: Date())
         let tomorrow = formatter.string(from: Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
 
-        XCTAssertTrue(app.buttons["Switch view"].firstMatch.exists(within: Self.timeout))
-        let welcome = scheduledStart(titled: "Welcome to Pikos")
-        XCTAssertNotNil(welcome, "the welcome page has a time")
-        XCTAssertEqual(scheduledStart(titled: "How it works"), "\(tomorrow)T09:00:00", "How it works is at 9am tomorrow")
+        XCTAssertTrue(app.staticTexts["Nothing here yet"].exists(within: Self.timeout), "Today is left for your own first page")
+        XCTAssertEqual(scheduledStart(titled: "Welcome to Pikos"), "\(tomorrow)T09:00:00")
+        XCTAssertEqual(scheduledStart(titled: "How it works"), "\(tomorrow)T09:30:00")
         XCTAssertNil(scheduledStart(titled: "Gestures & tips"), "and the tips stay undated")
-
-        let isWelcomeToday = welcome?.hasPrefix(today) == true
-        if isWelcomeToday {
-            assertRowExists("Welcome to Pikos", "Today shows the welcome page")
-        } else {
-            XCTAssertEqual(welcome, "\(tomorrow)T09:00:00", "late in the evening it waits for 9am tomorrow")
-        }
 
         let neverReminds = "(SELECT group_concat(minutes_before) FROM page_reminders r WHERE r.page_id = pages.id)"
         XCTAssertEqual(pageColumn(neverReminds, titled: "Welcome to Pikos"), "-1", "the dated pages never remind")
