@@ -65,7 +65,7 @@ struct CalendarSyncScreen: View {
                     // know what iOS allows.
                     VStack(alignment: .leading, spacing: 6) {
                         Text(
-                            "Google accounts are added on the desktop, because signing in to Google needs a browser that can hand back to Pikos."
+                            "Google accounts can only be added in Pikos for Mac, because signing in to Google needs a browser that can hand back to Pikos."
                         )
                         Text(
                             "Calendars sync when you open Pikos, when you ask, and in the background when iPhone allows it, which is on its own schedule rather than every few minutes."

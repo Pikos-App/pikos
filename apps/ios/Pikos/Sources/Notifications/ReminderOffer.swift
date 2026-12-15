@@ -39,7 +39,7 @@ private struct ReminderOffer: ViewModifier {
 
         let message =
             deviceSync.isOn
-            ? String(localized: "Reminders from your Mac can ring here")
+            ? String(localized: "Reminders from your other devices can ring here")
             : String(localized: "Reminders can ring here")
         let notice = WorkspaceStore.Notice(
             message,

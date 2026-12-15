@@ -64,7 +64,7 @@ struct RepeatSheet: View {
                             Text("Repeats").sectionLabelStyle()
                         } footer: {
                             Text(
-                                "This repeat is more detailed than Pikos can edit on iPhone. It still works, and you can change it on the desktop."
+                                "This repeat is more detailed than Pikos can edit on iPhone. It still works, and Pikos for Mac can change it."
                             )
                         }
 

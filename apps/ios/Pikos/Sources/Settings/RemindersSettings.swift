@@ -76,7 +76,7 @@ struct RemindersSettings: View {
 
     private var remindersFooter: String {
         guard settings.remindersEnabled else {
-            return String(localized: "Nothing rings on this phone. Reminders still fire on the desktop.")
+            return String(localized: "Nothing rings on this phone. The setting is this phone's alone.")
         }
         return String(
             localized: "Pages without a reminder of their own use the default. Use a Focus to silence them at night."
