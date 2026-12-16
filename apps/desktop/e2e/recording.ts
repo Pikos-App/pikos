@@ -14,9 +14,8 @@ import { mod } from "./fixtures";
 const RECORDINGS_DIR = join(import.meta.dirname, "..", "recordings");
 
 /**
- * Monday 11 am. The marketing seeds lay the week out from day 0, and at 11 the "now"
- * line sits at the bottom edge of Monday's 9–11 Roadmap planning block, the meeting
- * that just wrapped. The seeds read only the date part, so the hour moves no event.
+ * Monday 11 am. The marketing seeds lay the week out from day 0 and read only the date
+ * part, so the hour moves no event.
  */
 export const RECORDING_DATE = new Date("2026-03-16T11:00:00");
 
@@ -25,9 +24,12 @@ export type Theme = "dark" | "light";
 const PIXELS_PER_POINT = 2;
 const PNG_WIDTH_OFFSET = 16;
 const DEFAULT_CURSOR_TRAVEL_MS = 350;
+const DEFAULT_HOUR_HEIGHT = 64;
 const cursorTravel = new WeakMap<Page, number>();
 
 export interface Take {
+  /** The calendar's hour height in px, one of the app's density steps; the app's default if unset. */
+  hourHeight?: number;
   /** The recordings/ folder its frames go in, and the name scripts/record.sh encodes them under. */
   name: string;
   theme: Theme;
@@ -58,7 +60,7 @@ interface Frame {
  */
 export async function recordTake(
   browser: Browser,
-  { name, theme, viewport }: Take,
+  { hourHeight, name, theme, viewport }: Take,
   flow: (page: Page) => Promise<TakeCuts>
 ): Promise<void> {
   const takeDir = join(RECORDINGS_DIR, name);
@@ -69,6 +71,9 @@ export async function recordTake(
   const cdp = await ctx.newCDPSession(page);
   await fitWindowAround(cdp, viewport);
   await page.addInitScript(`localStorage.setItem('pikos-theme', '${theme}')`);
+  if (hourHeight) {
+    await page.addInitScript(`localStorage.setItem('pikos:calendarDensity', '${hourHeight}')`);
+  }
 
   await page.clock.install({ time: RECORDING_DATE });
   await page.clock.resume();
@@ -160,8 +165,9 @@ export async function openFramedWeek(
   page: Page,
   {
     cursorTravelMs = DEFAULT_CURSOR_TRAVEL_MS,
+    hourHeight = DEFAULT_HOUR_HEIGHT,
     topHour,
-  }: { cursorTravelMs?: number; topHour: number }
+  }: { cursorTravelMs?: number; hourHeight?: number; topHour: number }
 ): Promise<number> {
   cursorTravel.set(page, cursorTravelMs);
   await page.evaluate(injectCursor(cursorTravelMs));
@@ -169,7 +175,7 @@ export async function openFramedWeek(
 
   await page.keyboard.press(mod("Mod+Shift+c"));
   await page.waitForTimeout(900);
-  await frameFromHour(page, topHour);
+  await frameFromHour(page, topHour, hourHeight);
 
   await page.waitForTimeout(400);
   return Date.now();
@@ -177,17 +183,17 @@ export async function openFramedWeek(
 
 /**
  * Put `hour` at the top of the time grid. The 11 am clock auto-scrolls "now" near the
- * top, which pushes the morning above the fold. 40px is the collapsed 0–6am band, 64px
- * an hour after it, and 12px keeps the hour's own label whole.
+ * top, which pushes the morning above the fold. 40px is the collapsed 0–6am band,
+ * `hourHeight` an hour after it, and 12px keeps the hour's own label whole.
  */
-export async function frameFromHour(page: Page, hour: number) {
+export async function frameFromHour(page: Page, hour: number, hourHeight = DEFAULT_HOUR_HEIGHT) {
   await weekRegion(page)
     .locator('[aria-label="Time grid"]')
     .evaluate(
       (el, scrollTop) => {
         el.scrollTop = scrollTop;
       },
-      40 + (hour - 6) * 64 - 12
+      40 + (hour - 6) * hourHeight - 12
     );
 }
 

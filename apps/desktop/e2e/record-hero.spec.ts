@@ -1,7 +1,10 @@
 /**
- * Records the home page's video: one sentence typed, landing on the calendar, opened and written in,
- * then ticked. Seeded by `marketing`. Each theme is taken at a small window, so its words can be read
- * at the size the page shows it, and again at the narrowest window for phones.
+ * Records the home page's video: one sentence typed, landing on the calendar, opened and given a
+ * checklist, then ticked. Seeded by `marketing`. Each theme is taken at a small window, so its words
+ * can be read at the size the page shows it, and again at the narrowest window for phones.
+ *
+ * The landing is the moment a viewer has to catch, muted and within a few seconds, so it comes by
+ * about three seconds and holds with nothing else moving.
  *
  * Every take ends on the calendar it opened on, and scripts/record.sh fades the last frame into the first.
  *
@@ -25,10 +28,12 @@ import {
 } from "./recording";
 import type { TakeCuts } from "./recording";
 
-const SENTENCE = "Call the dentist thursday 3pm !high";
-const NOTE = "Ask about the night guard";
+const SENTENCE = "Call the dentist thursday 3pm";
+const CHECKLIST = ["Bring the insurance card", "Ask about whitening"];
 
-const TOP_HOUR = 9;
+/** With hours this tall, opening at 11 puts Thursday 3 pm below the middle and clear of the edge. */
+const TOP_HOUR = 11;
+const HOUR_HEIGHT = 76;
 
 /** Wall-clock moments of the story, in ms. */
 interface StoryBeats {
@@ -40,8 +45,9 @@ interface StoryBeats {
 }
 
 async function recordWide(page: Page): Promise<TakeCuts> {
-  await openFramedWeek(page, { topHour: TOP_HOUR });
+  await openFramedWeek(page, { hourHeight: HOUR_HEIGHT, topHour: TOP_HOUR });
   await narrowPageList(page);
+  await openCompleted(page);
 
   const opensAt = Date.now();
   const { sentenceLitAt } = await playStory(page);
@@ -63,13 +69,20 @@ async function narrowPageList(page: Page) {
   await page.waitForTimeout(600);
 }
 
+/** Ticking the page then moves its row under a done one, so it reads as done in the list as well. */
+async function openCompleted(page: Page) {
+  await page.getByRole("button", { name: /^Completed/ }).click();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(400);
+}
+
 /** The narrowest window shows three days at a time, so this one opens on the days that hold Thursday. */
 async function recordNarrow(page: Page): Promise<TakeCuts> {
-  await openFramedWeek(page, { topHour: TOP_HOUR });
+  await openFramedWeek(page, { hourHeight: HOUR_HEIGHT, topHour: TOP_HOUR });
   await page.getByRole("button", { name: /^Next / }).click();
   await page.mouse.move(0, 0);
   await page.waitForTimeout(600);
-  await frameFromHour(page, TOP_HOUR);
+  await frameFromHour(page, TOP_HOUR, HOUR_HEIGHT);
   await page.waitForTimeout(400);
 
   const opensAt = Date.now();
@@ -92,20 +105,20 @@ function closeUp(opensAt: number, beats: StoryBeats): string {
 }
 
 async function playStory(page: Page): Promise<StoryBeats> {
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(200);
 
   await page.keyboard.press(mod("Mod+n"));
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(250);
   await typeSlowly(page, SENTENCE);
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(400);
   const sentenceLitAt = Date.now();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(400);
   await page.keyboard.press("Enter");
 
   const block = weekRegion(page).getByRole("button", { name: /^Call the dentist, 3/ });
   await expect(block).toBeInViewport();
   const landedAt = Date.now();
-  await page.waitForTimeout(1800);
+  await page.waitForTimeout(2000);
 
   await moveToLocator(page, block);
   await page.evaluate(() => window.__clickCursor());
@@ -113,11 +126,11 @@ async function playStory(page: Page): Promise<StoryBeats> {
   const editor = page.getByRole("textbox", { name: "Page content" });
   await editor.waitFor();
   const pageOpenedAt = Date.now();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(300);
 
   await clickLocator(page, editor);
-  await typeSlowly(page, NOTE);
-  await page.waitForTimeout(900);
+  await typeChecklist(page);
+  await page.waitForTimeout(800);
 
   await page.keyboard.press(mod("Mod+Shift+c"));
   await expect(block).toBeInViewport();
@@ -128,9 +141,22 @@ async function playStory(page: Page): Promise<StoryBeats> {
   await page.waitForTimeout(700);
 
   await parkCursor(page);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(1600);
 
   return { backOnCalendarAt, landedAt, pageOpenedAt, sentenceLitAt };
+}
+
+/** Typed the way a person makes one, so each box appears as its line starts. */
+async function typeChecklist(page: Page) {
+  const editor = page.getByRole("textbox", { name: "Page content" });
+
+  await typeSlowly(page, "[ ] ");
+  for (const [i, item] of CHECKLIST.entries()) {
+    if (i > 0) await page.keyboard.press("Enter");
+    await typeSlowly(page, item, 45);
+  }
+
+  await expect(editor.getByRole("checkbox")).toHaveCount(CHECKLIST.length);
 }
 
 async function tickBlock(page: Page, title: string) {
@@ -147,7 +173,12 @@ for (const theme of ["dark", "light"] as const) {
   test(`record hero, ${theme} mode @recording`, async ({ browser }) => {
     await recordTake(
       browser,
-      { name: `hero-${theme}`, theme, viewport: { height: 625, width: 1000 } },
+      {
+        hourHeight: HOUR_HEIGHT,
+        name: `hero-${theme}`,
+        theme,
+        viewport: { height: 625, width: 1000 },
+      },
       recordWide
     );
   });
@@ -155,7 +186,12 @@ for (const theme of ["dark", "light"] as const) {
   test(`record hero, ${theme} mode, narrow @recording`, async ({ browser }) => {
     await recordTake(
       browser,
-      { name: `hero-narrow-${theme}`, theme, viewport: { height: 700, width: 560 } },
+      {
+        hourHeight: HOUR_HEIGHT,
+        name: `hero-narrow-${theme}`,
+        theme,
+        viewport: { height: 700, width: 560 },
+      },
       recordNarrow
     );
   });
