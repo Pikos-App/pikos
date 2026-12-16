@@ -38,8 +38,9 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
   // only thing that moves. Titles stay short enough to read whole in a narrow
   // weekday column.
   //
-  // The hero recording (e2e/record-hero.spec.ts) types "Call the dentist thursday 3pm",
-  // so Thursday afternoon stays empty and nothing else here mentions a dentist.
+  // The hero recording (e2e/record-hero.spec.ts) types "Call the dentist tomorrow 3pm" on
+  // Monday, so Tuesday at 3 stays empty and nothing else here mentions a dentist. It ticks
+  // Monday's swim, which has just finished.
   //
   // Blocks marked ° come from the connected calendar, and are read-only in the app.
   //
@@ -51,8 +52,8 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
   //  12:00  report                        Lunch with Jo
   //   1:00  Swim
   //   2:00                                                              Haircut
-  //   3:00                 School pickup                 (recorded)
-  //   4:00                                Piano lesson                  Call home
+  //   3:00                 (recorded)
+  //   4:00                 School pickup  Piano lesson                  Call home
   // ═══════════════════════════════════════════════════════════════════════════
 
   await scheduledPage(adapter, {
@@ -87,10 +88,10 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
 
   await scheduledPage(adapter, {
     content: doc(p("Gate 3. Remember the spare jumper, it's football after.")),
-    end: `${tue}T15:30:00`,
+    end: `${tue}T16:30:00`,
     folderId: personal.id,
     priority: 0,
-    start: `${tue}T15:00:00`,
+    start: `${tue}T16:00:00`,
     subtitle: "Gate 3",
     tags: ["family"],
     title: "School pickup",

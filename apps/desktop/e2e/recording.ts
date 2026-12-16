@@ -30,6 +30,8 @@ const cursorTravel = new WeakMap<Page, number>();
 export interface Take {
   /** The calendar's hour height in px, one of the app's density steps; the app's default if unset. */
   hourHeight?: number;
+  /** The mocked clock, on the recording week's Monday; `RECORDING_DATE` if unset. */
+  now?: Date;
   /** The recordings/ folder its frames go in, and the name scripts/record.sh encodes them under. */
   name: string;
   theme: Theme;
@@ -60,7 +62,7 @@ interface Frame {
  */
 export async function recordTake(
   browser: Browser,
-  { hourHeight, name, theme, viewport }: Take,
+  { hourHeight, name, now = RECORDING_DATE, theme, viewport }: Take,
   flow: (page: Page) => Promise<TakeCuts>
 ): Promise<void> {
   const takeDir = join(RECORDINGS_DIR, name);
@@ -75,7 +77,7 @@ export async function recordTake(
     await page.addInitScript(`localStorage.setItem('pikos:calendarDensity', '${hourHeight}')`);
   }
 
-  await page.clock.install({ time: RECORDING_DATE });
+  await page.clock.install({ time: now });
   await page.clock.resume();
 
   await page.goto("/");

@@ -1,6 +1,6 @@
 /**
- * Records the home page's video: one sentence typed, landing on the calendar, opened and given a
- * checklist, then ticked. Seeded by `marketing`. Each theme is taken at a small window, so its words
+ * Records the home page's video: one sentence typed, landing on the calendar, then opened and written
+ * in, and a page that's already happened ticked off. Seeded by `marketing`. Each theme is taken at a small window, so its words
  * can be read at the size the page shows it, and again at the narrowest window for phones.
  *
  * The landing is the moment a viewer has to catch, muted and within a few seconds, so it comes by
@@ -17,7 +17,6 @@ import type { Page } from "@playwright/test";
 import { mod } from "./fixtures";
 import {
   clickLocator,
-  frameFromHour,
   moveTo,
   moveToLocator,
   openFramedWeek,
@@ -28,8 +27,15 @@ import {
 } from "./recording";
 import type { TakeCuts } from "./recording";
 
-const SENTENCE = "Call the dentist thursday 3pm";
-const CHECKLIST = ["Bring the insurance card", "Ask about whitening"];
+const SENTENCE = "Call the dentist tomorrow 3pm";
+const NOTES = ["Bring the insurance card", "Ask about whitening"];
+
+/**
+ * Just after Monday's swim, so the tick lands on something that's over, and today and tomorrow both
+ * fit the narrowest window's three days.
+ */
+const NOW = new Date("2026-03-16T13:45:00");
+const DONE_TITLE = "Swim";
 
 /** With hours this tall, opening at 11 puts Thursday 3 pm below the middle and clear of the edge. */
 const TOP_HOUR = 11;
@@ -47,7 +53,6 @@ interface StoryBeats {
 async function recordWide(page: Page): Promise<TakeCuts> {
   await openFramedWeek(page, { hourHeight: HOUR_HEIGHT, topHour: TOP_HOUR });
   await narrowPageList(page);
-  await openCompleted(page);
 
   const opensAt = Date.now();
   const { sentenceLitAt } = await playStory(page);
@@ -69,21 +74,8 @@ async function narrowPageList(page: Page) {
   await page.waitForTimeout(600);
 }
 
-/** Ticking the page then moves its row under a done one, so it reads as done in the list as well. */
-async function openCompleted(page: Page) {
-  await page.getByRole("button", { name: /^Completed/ }).click();
-  await page.mouse.move(0, 0);
-  await page.waitForTimeout(400);
-}
-
-/** The narrowest window shows three days at a time, so this one opens on the days that hold Thursday. */
 async function recordNarrow(page: Page): Promise<TakeCuts> {
   await openFramedWeek(page, { hourHeight: HOUR_HEIGHT, topHour: TOP_HOUR });
-  await page.getByRole("button", { name: /^Next / }).click();
-  await page.mouse.move(0, 0);
-  await page.waitForTimeout(600);
-  await frameFromHour(page, TOP_HOUR, HOUR_HEIGHT);
-  await page.waitForTimeout(400);
 
   const opensAt = Date.now();
   const beats = await playStory(page);
@@ -92,8 +84,9 @@ async function recordNarrow(page: Page): Promise<TakeCuts> {
 }
 
 /**
- * An ffmpeg filter that moves in on Thursday once the page lands, since a phone shows the whole
- * window too small to read a block. The block sits bottom left and the page's text top left.
+ * An ffmpeg filter that moves in on today and tomorrow once the page lands, since a phone shows the
+ * whole window too small to read a block. Both days sit on the left of the lower half, and the
+ * page's text top left.
  */
 function closeUp(opensAt: number, beats: StoryBeats): string {
   const seconds = (at: number) => ((at - opensAt) / 1000).toFixed(2);
@@ -129,7 +122,7 @@ async function playStory(page: Page): Promise<StoryBeats> {
   await page.waitForTimeout(300);
 
   await clickLocator(page, editor);
-  await typeChecklist(page);
+  await typeNotes(page);
   await page.waitForTimeout(800);
 
   await page.keyboard.press(mod("Mod+Shift+c"));
@@ -137,7 +130,7 @@ async function playStory(page: Page): Promise<StoryBeats> {
   const backOnCalendarAt = Date.now();
   await page.waitForTimeout(500);
 
-  await tickBlock(page, "Call the dentist");
+  await tickBlock(page, DONE_TITLE);
   await page.waitForTimeout(700);
 
   await parkCursor(page);
@@ -146,17 +139,17 @@ async function playStory(page: Page): Promise<StoryBeats> {
   return { backOnCalendarAt, landedAt, pageOpenedAt, sentenceLitAt };
 }
 
-/** Typed the way a person makes one, so each box appears as its line starts. */
-async function typeChecklist(page: Page) {
+/** Bullets, not a checklist: the page is already the task, and a second tier of boxes reads as noise. */
+async function typeNotes(page: Page) {
   const editor = page.getByRole("textbox", { name: "Page content" });
 
-  await typeSlowly(page, "[ ] ");
-  for (const [i, item] of CHECKLIST.entries()) {
+  await typeSlowly(page, "- ");
+  for (const [i, line] of NOTES.entries()) {
     if (i > 0) await page.keyboard.press("Enter");
-    await typeSlowly(page, item, 45);
+    await typeSlowly(page, line, 45);
   }
 
-  await expect(editor.getByRole("checkbox")).toHaveCount(CHECKLIST.length);
+  await expect(editor.getByRole("listitem")).toHaveCount(NOTES.length);
 }
 
 async function tickBlock(page: Page, title: string) {
@@ -176,6 +169,7 @@ for (const theme of ["dark", "light"] as const) {
       {
         hourHeight: HOUR_HEIGHT,
         name: `hero-${theme}`,
+        now: NOW,
         theme,
         viewport: { height: 625, width: 1000 },
       },
@@ -189,6 +183,7 @@ for (const theme of ["dark", "light"] as const) {
       {
         hourHeight: HOUR_HEIGHT,
         name: `hero-narrow-${theme}`,
+        now: NOW,
         theme,
         viewport: { height: 700, width: 560 },
       },
