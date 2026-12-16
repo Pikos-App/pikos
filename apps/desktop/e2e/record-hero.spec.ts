@@ -28,7 +28,7 @@ import {
 import type { TakeCuts } from "./recording";
 
 const SENTENCE = "Call the dentist tomorrow 3pm";
-const NOTES = ["Bring the insurance card", "Ask about whitening"];
+const NOTES = ["Book a cleaning before the trip", "Ask about Saturday hours"];
 
 /**
  * Just after Monday's swim, so the tick lands on something that's over, and today and tomorrow both
