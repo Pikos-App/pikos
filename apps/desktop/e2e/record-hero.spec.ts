@@ -1,6 +1,6 @@
 /**
  * Records the home page's video: one sentence typed, landing on the calendar, then opened and written
- * in, and a page that's already happened ticked off. Seeded by `marketing`. Each theme is taken at a small window, so its words
+ * in, a page from the list dragged onto a day, and a page that's already happened ticked off. Seeded by `marketing`. Each theme is taken at a small window, so its words
  * can be read at the size the page shows it, and again at the narrowest window for phones.
  *
  * The landing is the moment a viewer has to catch, muted and within a few seconds, so it comes by
@@ -17,6 +17,7 @@ import type { Page } from "@playwright/test";
 import { mod } from "./fixtures";
 import {
   clickLocator,
+  dragLocatorTo,
   moveTo,
   moveToLocator,
   openFramedWeek,
@@ -37,7 +38,10 @@ const NOTES = ["Book a cleaning before the trip", "Ask about Saturday hours"];
 const NOW = new Date("2026-03-16T13:45:00");
 const DONE_TITLE = "Swim";
 
-/** With hours this tall, opening at 11 puts Thursday 3 pm below the middle and clear of the edge. */
+/** Dragged from the list onto Thursday at 2, an hour nothing else is in. */
+const DRAGGED_TITLE = "Book flights for May";
+
+/** With hours this tall, opening at 11 puts tomorrow at 3 pm below the middle and clear of the edge. */
 const TOP_HOUR = 11;
 const HOUR_HEIGHT = 76;
 
@@ -52,23 +56,27 @@ interface StoryBeats {
 
 async function recordWide(page: Page): Promise<TakeCuts> {
   await openFramedWeek(page, { hourHeight: HOUR_HEIGHT, topHour: TOP_HOUR });
-  await narrowPageList(page);
+  await narrowPanel(page, "Resize sidebar", 30);
+  await narrowPanel(page, "Resize page list", 100);
 
   const opensAt = Date.now();
-  const { sentenceLitAt } = await playStory(page);
+  const { sentenceLitAt } = await playStory(page, { dragFromList: true });
 
   return { opensAt, posterAt: sentenceLitAt };
 }
 
-/** Drags the list to its narrowest, so a weekday's column fits the whole title. */
-async function narrowPageList(page: Page) {
-  const divider = await page.getByRole("separator", { name: "Resize page list" }).boundingBox();
-  if (!divider) throw new Error("the page list has no divider to drag");
+/**
+ * Narrows the folder sidebar and the page list before the take opens, so all three panels show and
+ * a weekday's column still fits a whole title.
+ */
+async function narrowPanel(page: Page, divider: string, by: number) {
+  const box = await page.getByRole("separator", { name: divider }).boundingBox();
+  if (!box) throw new Error(`no divider labelled ${divider} to drag`);
 
-  const x = divider.x + divider.width / 2;
+  const x = box.x + box.width / 2;
   await page.mouse.move(x, 300);
   await page.mouse.down();
-  await page.mouse.move(x - 100, 300, { steps: 5 });
+  await page.mouse.move(x - by, 300, { steps: 5 });
   await page.mouse.up();
   await page.mouse.move(0, 0);
   await page.waitForTimeout(600);
@@ -97,7 +105,8 @@ function closeUp(opensAt: number, beats: StoryBeats): string {
   return `zoompan=d=1:fps=30:s=800x1000:z='${zoom}':x=0:y='if(${onPage},0,ih-ih/zoom)'`;
 }
 
-async function playStory(page: Page): Promise<StoryBeats> {
+/** The phone cut has no page list on screen, so only the wide one drags from it. */
+async function playStory(page: Page, { dragFromList = false } = {}): Promise<StoryBeats> {
   await page.waitForTimeout(200);
 
   await page.keyboard.press(mod("Mod+n"));
@@ -130,6 +139,11 @@ async function playStory(page: Page): Promise<StoryBeats> {
   const backOnCalendarAt = Date.now();
   await page.waitForTimeout(500);
 
+  if (dragFromList) {
+    await dragOntoThursday(page, DRAGGED_TITLE);
+    await page.waitForTimeout(900);
+  }
+
   await tickBlock(page, DONE_TITLE);
   await page.waitForTimeout(700);
 
@@ -152,6 +166,26 @@ async function typeNotes(page: Page) {
   await expect(editor.getByRole("listitem")).toHaveCount(NOTES.length);
 }
 
+async function dragOntoThursday(page: Page, title: string) {
+  const week = weekRegion(page);
+  const thursday = await week
+    .getByRole("button", { name: /^Team meeting/ })
+    .nth(1)
+    .boundingBox();
+  const twoPm = await week.getByText("2 PM", { exact: true }).boundingBox();
+  if (!thursday || !twoPm) throw new Error("Thursday's meeting or the 2 PM label isn't on screen");
+
+  const source = page.getByRole("group", { name: "Inbox" }).getByText(title, { exact: true });
+  await dragLocatorTo(
+    page,
+    source,
+    thursday.x + thursday.width / 2,
+    twoPm.y + twoPm.height / 2 + 2
+  );
+
+  await expect(week.getByRole("button", { name: new RegExp(`^${title}, 2`) })).toBeInViewport();
+}
+
 async function tickBlock(page: Page, title: string) {
   const titleBox = await weekRegion(page).getByText(title).boundingBox();
   if (!titleBox) throw new Error(`no calendar block titled ${title}`);
@@ -171,7 +205,7 @@ for (const theme of ["dark", "light"] as const) {
         name: `hero-${theme}`,
         now: NOW,
         theme,
-        viewport: { height: 625, width: 1000 },
+        viewport: { height: 750, width: 1200 },
       },
       recordWide
     );
