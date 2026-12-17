@@ -144,7 +144,7 @@ export function TableToolbar({ editor }: TableToolbarProps) {
             <TooltipTrigger asChild>
               <button
                 aria-label={btn.title}
-                className={`bubble-toolbar-btn${btn.destructive ? "text-destructive" : ""}`}
+                className={cn("bubble-toolbar-btn", btn.destructive && "text-destructive")}
                 disabled={btn.disabled}
                 onMouseDown={(e) => {
                   e.preventDefault();
