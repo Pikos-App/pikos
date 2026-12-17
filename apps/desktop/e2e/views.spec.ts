@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { test as appTest, mod, quickAdd } from "./fixtures";
+import { test as appTest, mod, openEditorForPage, quickAdd } from "./fixtures";
 
 appTest("today view shows scheduled pages @smoke", { tag: ["@LIST-02:3"] }, async ({ app }) => {
   await quickAdd(app, "my scheduled task @today");
@@ -30,6 +30,30 @@ appTest("toggle editor and calendar view @smoke", { tag: ["@LIST-14:2"] }, async
   await expect(app.getByRole("region", { name: "Week calendar" })).not.toBeVisible();
   await expect(editorBtn).toHaveAttribute("aria-pressed", "true");
 });
+
+appTest(
+  "the page and calendar switcher sits in one place with a page open, none open, and the calendar",
+  async ({ app }) => {
+    const switcher = app.getByRole("group", { name: "Show" });
+    const place = async () => {
+      const box = await switcher.boundingBox();
+      if (!box) throw new Error("the page and calendar switcher has no box");
+      return { x: Math.round(box.x), y: Math.round(box.y) };
+    };
+
+    const noPage = await place();
+
+    await quickAdd(app, "pack the bags");
+    await openEditorForPage(app, "pack the bags");
+    await expect(app.getByRole("button", { name: "More" })).toBeVisible();
+    expect(await place()).toEqual(noPage);
+
+    await app.keyboard.press(mod("Mod+Shift+c"));
+    await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "More" })).toHaveCount(0);
+    expect(await place()).toEqual(noPage);
+  }
+);
 
 appTest("sidebar collapse and expand @smoke", async ({ app }) => {
   await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();

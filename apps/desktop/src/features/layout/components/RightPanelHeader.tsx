@@ -18,7 +18,7 @@ interface RightPanelHeaderProps {
   children?: ReactNode;
   /** Sits just before the Page/Calendar control, the toolbar's primary group. */
   actions?: ReactNode;
-  /** Sits after the control, at the trailing end. */
+  /** Sits after the control, at the trailing end, in a slot held open when there is none. */
   more?: ReactNode;
 }
 
@@ -88,7 +88,8 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
         </Tooltip>
       </div>
 
-      {more}
+      {/* Keeps its width when a view has no More, so the switcher sits still between views. */}
+      <div className="ui-control flex shrink-0 items-center justify-center">{more}</div>
     </div>
   );
 }
