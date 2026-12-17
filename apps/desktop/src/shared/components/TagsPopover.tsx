@@ -143,7 +143,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
           the only way to add or create a tag. Once the menu is up it lists the tags
           anyway, so the tooltip has nothing left to say. */}
       {hasSelected && !open && (
-        <TooltipContent className="max-w-[260px]" side="bottom">
+        <TooltipContent className="max-w-[calc(260px*var(--ui-text-scale,1))]" side="bottom">
           {selected.map((t) => `#${t}`).join("  ")}
         </TooltipContent>
       )}

@@ -75,7 +75,10 @@ export function RecurringGapDialog() {
       }}
       open={open}
     >
-      <DialogContent className="sm:max-w-[420px]" showCloseButton={false}>
+      <DialogContent
+        className="sm:max-w-[calc(420px*var(--ui-text-scale,1))]"
+        showCloseButton={false}
+      >
         <DialogTitle>{title}</DialogTitle>
         {pending ? (
           <DialogDescription className="type-ui-sm text-muted-foreground">

@@ -93,7 +93,7 @@ export function RecurrenceEndsEditor({
               <span>{formatEndDateLabel(options.until)}</span>
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-[240px] p-3">
+          <PopoverContent align="start" className="w-[calc(240px*var(--ui-text-scale,1))] p-3">
             <MiniCalendar
               month={untilViewMonth}
               onNext={() => {

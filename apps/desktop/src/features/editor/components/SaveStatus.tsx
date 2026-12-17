@@ -57,7 +57,7 @@ export function SaveStatus({
               <span>Not saved</span>
             </button>
           </TooltipTrigger>
-          <TooltipContent className="max-w-[260px]" side="top">
+          <TooltipContent className="max-w-[calc(260px*var(--ui-text-scale,1))]" side="top">
             {errorMessage}
           </TooltipContent>
         </Tooltip>
