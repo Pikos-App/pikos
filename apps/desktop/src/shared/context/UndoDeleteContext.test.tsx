@@ -395,3 +395,36 @@ describe("showNotice", () => {
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
   });
 });
+
+describe("requestMoveUndo", () => {
+  it("replaces its notice under the same id, keeping the first Undo for the same page", async () => {
+    const { hook, pageId } = await setup();
+    const firstUndo = vi.fn();
+    const laterUndo = vi.fn();
+
+    act(() => hook.result.current.undo.requestMoveUndo([pageId], "moved to Feb 1", firstUndo));
+    const [first] = hook.result.current.undo.toastItems;
+    act(() => hook.result.current.undo.requestMoveUndo([pageId], "moved to Feb 2", laterUndo));
+
+    const items = hook.result.current.undo.toastItems;
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: first?.id, label: "moved to Feb 2" });
+    act(() => items[0]?.action?.onClick());
+    expect(firstUndo).toHaveBeenCalledTimes(1);
+    expect(laterUndo).not.toHaveBeenCalled();
+  });
+
+  it("keeps the id for another page's move, whose Undo is its own", async () => {
+    const { hook, pageId } = await setup();
+    const otherUndo = vi.fn();
+
+    act(() => hook.result.current.undo.requestMoveUndo([pageId], "moved", vi.fn()));
+    const [first] = hook.result.current.undo.toastItems;
+    act(() => hook.result.current.undo.requestMoveUndo(["other"], "other moved", otherUndo));
+
+    const [item] = hook.result.current.undo.toastItems;
+    expect(item?.id).toBe(first?.id);
+    act(() => item?.action?.onClick());
+    expect(otherUndo).toHaveBeenCalledTimes(1);
+  });
+});

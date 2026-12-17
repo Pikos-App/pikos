@@ -55,6 +55,14 @@ function SingleToast({
     return () => countdown.stop();
   }, []);
 
+  // A toast replaced under its id keeps its place and counts down again from full for what it now says.
+  const shownItemRef = useRef(item);
+  useEffect(() => {
+    const isReplaced = shownItemRef.current !== item;
+    shownItemRef.current = item;
+    if (isReplaced) countdownRef.current?.restart();
+  }, [item]);
+
   function hold(reason: keyof typeof heldRef.current) {
     heldRef.current[reason] = true;
     countdownRef.current?.hold();

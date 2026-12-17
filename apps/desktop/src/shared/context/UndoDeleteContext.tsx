@@ -218,8 +218,9 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
       undoCallbacks.current.delete(shown.id);
     }
 
-    // A fresh id mounts a fresh toast, which is what starts its countdown again from full.
-    const id = `${MOVE_UNDO_PREFIX}${crypto.randomUUID()}`;
+    // The same id keeps the toast where it is: its words change in place and its countdown starts
+    // again from full.
+    const id = shown?.id ?? `${MOVE_UNDO_PREFIX}${crypto.randomUUID()}`;
     moveUndo.current = { id, pageIds: pages, undo };
     const toast = undoableToast(id, label, undo);
     setToastItems((prev) => {

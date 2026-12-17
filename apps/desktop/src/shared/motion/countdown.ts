@@ -9,6 +9,8 @@
 export interface Countdown {
   hold: () => void;
   release: () => void;
+  /** Back to full, still held if it was: the toast now says something new. */
+  restart: () => void;
   /** Ends it without finishing: the toast was acted on or went away. */
   stop: () => void;
 }
@@ -31,6 +33,9 @@ export function startCountdown(bar: HTMLElement, duration: number, onEnd: () => 
     },
     release() {
       if (!isStopped) drain.play();
+    },
+    restart() {
+      drain.currentTime = 0;
     },
     stop() {
       isStopped = true;

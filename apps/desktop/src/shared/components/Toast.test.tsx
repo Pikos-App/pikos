@@ -12,6 +12,8 @@ interface FakeDrain {
   play: () => void;
   cancel: () => void;
   finish: () => void;
+  /** Moves the clock on, finishing the drain when a running one reaches its duration. */
+  advance: (ms: number) => void;
 }
 
 const elementProto = Element.prototype as unknown as Record<string, unknown>;
@@ -24,6 +26,11 @@ beforeEach(() => {
     const listeners = new Map<string, () => void>();
     const drain: FakeDrain & { addEventListener: (type: string, fn: () => void) => void } = {
       addEventListener: (type, fn) => listeners.set(type, fn),
+      advance: (ms) => {
+        if (drain.playState !== "running") return;
+        drain.currentTime = (drain.currentTime ?? 0) + ms;
+        if (drain.currentTime >= Number(options.duration)) drain.finish();
+      },
       cancel: () => {
         drain.playState = "idle";
       },
@@ -123,5 +130,46 @@ describe("Toast's countdown", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
 
     expect(onUndo).not.toHaveBeenCalled();
+  });
+
+  it("counts down again from full when its item is replaced under the same id", () => {
+    const onDismiss = vi.fn();
+    const firstUndo = vi.fn();
+    const moved = (label: string) => ({
+      action: { label: "Undo", onClick: firstUndo },
+      id: "move:1",
+      label,
+    });
+    const { rerender } = render(
+      <Toast duration={5000} items={[moved("“Swim” moved to Feb 1")]} onDismiss={onDismiss} />
+    );
+    const toast = screen.getByRole("alert");
+    const [drain] = drains;
+    drain!.advance(3000);
+
+    rerender(
+      <Toast duration={5000} items={[moved("“Swim” moved to Feb 2")]} onDismiss={onDismiss} />
+    );
+
+    expect(screen.getByRole("alert")).toBe(toast);
+    expect(toast).toHaveAccessibleName("“Swim” moved to Feb 2");
+    expect(drains).toHaveLength(1);
+    expect(drain).toMatchObject({ currentTime: 0, playState: "running" });
+    drain!.advance(3000);
+    expect(onDismiss).not.toHaveBeenCalled();
+    drain!.advance(2000);
+    expect(onDismiss).toHaveBeenCalledWith("move:1");
+  });
+
+  it("stays held at full when replaced while the pointer is over it", () => {
+    const item = (label: string) => ({ id: "move:1", label });
+    const { rerender } = render(
+      <Toast duration={5000} items={[item("first")]} onDismiss={vi.fn()} />
+    );
+    fireEvent.mouseEnter(screen.getByRole("status"));
+
+    rerender(<Toast duration={5000} items={[item("second")]} onDismiss={vi.fn()} />);
+
+    expect(drains[0]).toMatchObject({ currentTime: 0, playState: "paused" });
   });
 });
