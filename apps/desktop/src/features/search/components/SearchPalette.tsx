@@ -20,7 +20,7 @@ import {
   PRIORITY_LABELS,
   viewerStart,
 } from "@pikos/core";
-import { Command, FileText, Search } from "lucide-react";
+import { FileText, Search } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -504,7 +504,6 @@ export function SearchPalette() {
           else itemRefs.current.delete(idx);
         }}
       >
-        <Command className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
         <span className="min-w-0 flex-1 truncate">
           {markMatched(binding.label ?? "", match.indices)}
         </span>
