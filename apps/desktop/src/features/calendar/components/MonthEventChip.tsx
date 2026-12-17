@@ -1,16 +1,17 @@
 import type { MonthCellEvent, PageSummary, VirtualOccurrence } from "@pikos/core";
 import { DEFAULT_EVENT_COLOR, formatClockTime, isDone } from "@pikos/core";
-import { Repeat2 } from "lucide-react";
 
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
-import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
+import { RepeatMark, TaskCheckbox } from "@/shared/components/TaskCheckbox";
+import { usePages } from "@/shared/context/PagesContext";
 
 import { useBlockHighlight } from "../hooks/useBlockHighlight";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
+import { repeatsPhrase } from "../utils/blockLabel";
 import {
   BLOCK_TIME_TEXT_CLASS,
   CHIP_BASE_CLASSES,
@@ -57,6 +58,7 @@ export function MonthEventChip({
 }: MonthEventChipProps) {
   const { continuesAfter, continuesBefore, isAllDay, page, startDate } = event;
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
+  const { recurrenceRules } = usePages();
   const { highlightRef, isHighlighted } = useBlockHighlight([page]);
 
   const {
@@ -104,7 +106,10 @@ export function MonthEventChip({
     !isAllDay && !continuesBefore
       ? formatClockTime(startDate.getHours(), startDate.getMinutes())
       : null;
-  const label = timeLabel ? `${page.title || "Untitled"} ${timeLabel}` : page.title || "Untitled";
+  const title = page.title || "Untitled";
+  const repeats = repeatsPhrase(page, recurrenceRules);
+  const spokenTitle = timeLabel ? `${title} ${timeLabel}` : title;
+  const label = repeats ? `${spokenTitle}, ${repeats}` : spokenTitle;
 
   return (
     <Popover onOpenChange={handlePopoverOpenChange} open={popoverOpen}>
@@ -127,22 +132,19 @@ export function MonthEventChip({
           ref={highlightRef}
           style={{ ...chipFolderStyle(folderColor), width }}
         >
-          {showsCheckbox && !startShownAbove && (
-            <TaskCheckbox
-              as="span"
-              borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
-              checked={done}
-              onChange={handleCheckboxClick}
-              size="xs"
-            />
-          )}
+          {!startShownAbove &&
+            (showsCheckbox ? (
+              <TaskCheckbox
+                as="span"
+                borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
+                checked={done}
+                onChange={handleCheckboxClick}
+                size="xs"
+              />
+            ) : (
+              <RepeatMark className={BLOCK_TIME_TEXT_CLASS} size="xs" />
+            ))}
           <span className="min-w-0 truncate text-left">{page.title || "Untitled"}</span>
-          {!showsCheckbox && (
-            <Repeat2
-              aria-label="Recurring"
-              className={cn("h-3 w-3 shrink-0", BLOCK_TIME_TEXT_CLASS)}
-            />
-          )}
           <SyncSourceIcon className="ml-auto h-3 w-3 shrink-0" syncState={page.syncState} />
         </button>
       </PopoverTrigger>

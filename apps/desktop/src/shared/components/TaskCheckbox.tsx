@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, Repeat2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -84,5 +84,26 @@ export function TaskCheckbox({
         strokeWidth={2}
       />
     </Tag>
+  );
+}
+
+interface RepeatMarkProps {
+  size?: keyof typeof SIZE_CLASS;
+  maxPx?: number | undefined;
+  className?: string | undefined;
+}
+
+/**
+ * A repeating occurrence's mark, drawn in the checkbox's place and at its size where the occurrence
+ * can't be ticked, so its title starts where a tickable block's does.
+ */
+export function RepeatMark({ className, maxPx, size = "md" }: RepeatMarkProps) {
+  return (
+    <span
+      className={cn("flex shrink-0 items-center justify-center", SIZE_CLASS[size], className)}
+      style={maxPx === undefined ? undefined : { maxHeight: maxPx, maxWidth: maxPx }}
+    >
+      <Repeat2 aria-label="Recurring" className="size-full" strokeWidth={2} />
+    </span>
   );
 }

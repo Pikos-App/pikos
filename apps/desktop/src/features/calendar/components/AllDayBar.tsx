@@ -1,19 +1,19 @@
 import type { AllDayBar as AllDayBarData, VirtualOccurrence } from "@pikos/core";
 import { DEFAULT_EVENT_COLOR, isDone } from "@pikos/core";
-import { Repeat2 } from "lucide-react";
 import type { CSSProperties } from "react";
 
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
-import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
+import { RepeatMark, TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
+import { usePages } from "@/shared/context/PagesContext";
 
 import { useBlockHighlight } from "../hooks/useBlockHighlight";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
-import { allDayBarLabel } from "../utils/blockLabel";
+import { allDayBarLabel, repeatsPhrase } from "../utils/blockLabel";
 import {
   BLOCK_TIME_TEXT_CLASS,
   CHIP_BASE_CLASSES,
@@ -69,6 +69,7 @@ export function AllDayBar({
 }: AllDayBarProps) {
   const { continuesLeft, continuesRight, page } = bar;
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
+  const { recurrenceRules } = usePages();
   const { metrics } = useCalendarSettings();
   const { highlightRef, isHighlighted } = useBlockHighlight([page]);
   // The bar's height is the strip's row geometry, so its contents cannot exceed it
@@ -165,7 +166,7 @@ export function AllDayBar({
       <CalendarBlockMenu onOpen={handleMenuOpen} onRename={() => setPopoverOpen(true)} page={page}>
         <PopoverTrigger asChild>
           <button
-            aria-label={allDayBarLabel(page)}
+            aria-label={allDayBarLabel(page, repeatsPhrase(page, recurrenceRules))}
             className={cn(
               "pointer-events-auto absolute flex cursor-default! items-center gap-1",
               CHIP_BASE_CLASSES,
@@ -180,7 +181,7 @@ export function AllDayBar({
             ref={highlightRef}
             style={{ ...chipStyle, ...position }}
           >
-            {showsCheckbox && (
+            {showsCheckbox ? (
               <TaskCheckbox
                 as="span"
                 borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
@@ -189,14 +190,10 @@ export function AllDayBar({
                 onChange={handleCheckboxClick}
                 size="sm"
               />
+            ) : (
+              <RepeatMark className={BLOCK_TIME_TEXT_CLASS} maxPx={barContentMaxPx} size="sm" />
             )}
             <span className="min-w-0 truncate text-left">{page.title || "Untitled"}</span>
-            {!showsCheckbox && (
-              <Repeat2
-                aria-label="Recurring"
-                className={cn("h-3 w-3 shrink-0", BLOCK_TIME_TEXT_CLASS)}
-              />
-            )}
             <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />
             {showLeftEdgeHandle && (
               <span

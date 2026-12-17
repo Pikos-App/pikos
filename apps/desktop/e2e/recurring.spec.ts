@@ -1,12 +1,14 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
   answerMove,
   test as appTest,
   centreInView,
+  dayFrom,
   expect,
   mod,
   openCalendarMode,
+  quickAdd,
 } from "./fixtures";
 
 /** The last visible all-day column, within the current week so denorms hold. */
@@ -252,6 +254,38 @@ appTest(
     const count = await chips.count();
     // A full week of daily virtuals = 7 chips; ≥2 leaves slack for a changed expansion window or week start day.
     expect(count).toBeGreaterThanOrEqual(2);
+  }
+);
+
+appTest(
+  "a repeating page's later dates draw the repeat icon where a checkbox would be, so titles start at one place, and each says it repeats",
+  async ({ app }) => {
+    await quickAdd(app, "standup every day at 9am");
+    await quickAdd(app, `dentist ${(await dayFrom(app, 14)).monthDay} at 2pm`);
+    await openCalendarMode(app);
+    await advanceCalendarOneWeek(app);
+    await advanceCalendarOneWeek(app);
+    const calendar = calendarRegion(app);
+    const titleInset = async (block: Locator, title: string) => {
+      const [blockBox, titleBox] = await Promise.all([
+        block.boundingBox(),
+        block.getByText(title, { exact: true }).boundingBox(),
+      ]);
+      if (!blockBox || !titleBox) throw new Error(`the ${title} block or its title has no box`);
+      return Math.round(titleBox.x - blockBox.x);
+    };
+
+    const dentist = calendar.getByRole("button", { name: /^dentist, / });
+    const standup = calendar
+      .getByRole("button", { name: /^standup, 9am, .+, repeats daily$/ })
+      .first();
+    await centreInView(standup);
+    const iconBox = await standup.getByLabel("Recurring").boundingBox();
+    const titleBox = await standup.getByText("standup", { exact: true }).boundingBox();
+
+    expect(iconBox!.x).toBeLessThan(titleBox!.x);
+    await centreInView(dentist);
+    expect(await titleInset(standup, "standup")).toBe(await titleInset(dentist, "dentist"));
   }
 );
 

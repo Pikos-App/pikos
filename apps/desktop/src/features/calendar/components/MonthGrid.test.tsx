@@ -163,7 +163,7 @@ describe("MonthGrid — event chips", () => {
     expect(bar.querySelector(".task-checkbox")).not.toBeNull();
   });
 
-  it("draws a future occurrence's repeat icon after its title", () => {
+  it("draws a future occurrence's repeat icon in the checkbox's place, before its title", () => {
     renderGrid([
       {
         ...makePage({ id: "Review", scheduledStart: "2026-03-10T09:00:00" }),
@@ -174,7 +174,7 @@ describe("MonthGrid — event chips", () => {
     const title = within(cell("Tuesday March 10, 2026")).getByText("Review");
     const icon = within(cell("Tuesday March 10, 2026")).getByLabelText("Recurring");
 
-    expect(title.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it("shows events on padding cells too — they are real days of the grid", () => {

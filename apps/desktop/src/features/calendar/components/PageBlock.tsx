@@ -9,19 +9,19 @@ import {
   isDone,
   snapY,
 } from "@pikos/core";
-import { Repeat2 } from "lucide-react";
 
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
-import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
+import { RepeatMark, TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
+import { usePages } from "@/shared/context/PagesContext";
 
 import { useBlockHighlight } from "../hooks/useBlockHighlight";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
-import { timedBlockLabel } from "../utils/blockLabel";
+import { repeatsPhrase, timedBlockLabel } from "../utils/blockLabel";
 import {
   BAR_EDGE_CLASSES,
   BLOCK_INK_CLASS,
@@ -105,6 +105,7 @@ export function PageBlock({
   } = block;
   const { metrics } = useCalendarSettings();
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
+  const { recurrenceRules } = usePages();
   // The second half of an event past midnight starts at the top of its day, away from the title.
   const { highlightRef, isHighlighted } = useBlockHighlight([page], {
     reveals: !isContinuationBefore,
@@ -146,7 +147,7 @@ export function PageBlock({
   // vertical edges of its square, which reads as a rendering fault.
   const checkboxMaxPx = Math.max(displayHeight - BLOCK_PADDING_PX * metrics.zoom, 1);
   const done = isDone(page);
-  const label = timedBlockLabel(page, startDate, timeLabel);
+  const label = timedBlockLabel(page, startDate, timeLabel, repeatsPhrase(page, recurrenceRules));
   // Multi-day events read as one bar: only the first day shows the title and checkbox.
   const showLabel = !isContinuationBefore;
   const showTitle = showLabel && hasRoomForTitle;
@@ -262,7 +263,8 @@ export function PageBlock({
   // the checkbox above the title once the text grew.
   const iconOffset = isCenteredLine ? undefined : "mt-[calc(3px*var(--calendar-zoom,1))]";
   // Always drawn: shown only on hover, it pushed the title aside as the pointer arrived, and
-  // nothing said a block could be completed from the calendar (Alex, 2026-12-01).
+  // nothing said a block could be completed from the calendar (Alex, 2026-12-01). An occurrence
+  // that can't be ticked draws the repeat mark in its place, so every title starts at one x.
   const checkbox = showsCheckbox ? (
     <TaskCheckbox
       as="span"
@@ -273,12 +275,8 @@ export function PageBlock({
       onChange={handleCheckboxClick}
       size="sm"
     />
-  ) : null;
-  const repeatGlyph = showsCheckbox ? null : (
-    <Repeat2
-      aria-label="Recurring"
-      className={cn("h-3 w-3 shrink-0", isTopAlignedLine && "mt-1", BLOCK_TIME_TEXT_CLASS)}
-    />
+  ) : (
+    <RepeatMark className={cn(iconOffset, BLOCK_TIME_TEXT_CLASS)} maxPx={checkboxMaxPx} size="sm" />
   );
   const timeRow = (
     <div className="mt-[calc(0.125rem*var(--calendar-zoom,1))] flex w-full min-w-0 items-center gap-1">
@@ -288,7 +286,6 @@ export function PageBlock({
       >
         {timeLabel}
       </p>
-      {repeatGlyph}
     </div>
   );
   const oneLineTime = formatTimeRange(startDate, startDate);
@@ -359,7 +356,6 @@ export function PageBlock({
                   )}
                 </span>
               )}
-              {showTitle && repeatGlyph}
               {showTitle && (
                 <SyncSourceIcon
                   className={cn("ml-auto h-3 w-3", isTopAlignedLine && "mt-1")}
@@ -415,7 +411,6 @@ export function PageBlock({
                           {page.title || "Untitled"}
                         </p>
                       )}
-                      {hasRoomForTitle && !showTimeLabel && repeatGlyph}
                       {/* Stays in flow so a long title reserves space and never runs under it. mt-1 plus the
                         row's py-0.5 is 6px, matching the px-1.5 right inset. */}
                       {hasRoomForTitle && (

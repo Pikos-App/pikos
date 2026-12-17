@@ -1410,15 +1410,20 @@ appTest(
       "CAL-34 a later date of a repeating page asks which dates move",
       async () => {
         await quickAdd(app, "Standup every day 8am");
-        await expect(chipIn(22, "Standup 8:00am")).toBeVisible();
-        await drag(app, await centre(chipIn(22, "Standup 8:00am")), await centre(cells.nth(23)));
+        await expect(chipIn(22, "Standup 8:00am, repeats daily")).toBeVisible();
+        await drag(
+          app,
+          await centre(chipIn(22, "Standup 8:00am, repeats daily")),
+          await centre(cells.nth(23))
+        );
         const ask = app.getByRole("alertdialog", { name: "Move “Standup”?" });
         await expect(ask).toBeVisible();
         await expect(ask.getByRole("button", { name: "All dates" })).toBeVisible();
         await expect(ask.getByRole("button", { name: "This and following" })).toBeVisible();
         await ask.getByRole("button", { name: "This date" }).click();
-        await expect(chipIn(22, "Standup 8:00am")).toHaveCount(0);
-        await expect(chipIn(23, "Standup 8:00am")).toHaveCount(2);
+        await expect(chipIn(22, "Standup 8:00am, repeats daily")).toHaveCount(0);
+        await expect(chipIn(23, "Standup 8:00am, repeats daily")).toHaveCount(1);
+        await expect(chipIn(23, "Standup 8:00am")).toHaveCount(1);
       }
     );
   }

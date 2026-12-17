@@ -197,6 +197,36 @@ describe("PageBlock — its checkbox", () => {
   });
 });
 
+describe("PageBlock — a repeating page", () => {
+  it("draws a future occurrence's repeat icon in the checkbox's place, before its title", () => {
+    renderBlock({
+      ...makePage({ isRecurring: true, syncState: null }),
+      isVirtual: true,
+    } as PageSummary);
+
+    const title = screen.getByText("Standup");
+    const icon = screen.getByLabelText("Recurring");
+
+    expect(document.querySelector(".task-checkbox")).toBeNull();
+    expect(title.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  it("keeps the checkbox and draws no repeat icon where the occurrence can be ticked", () => {
+    renderBlock(makePage({ isRecurring: true, syncState: null }));
+
+    expect(document.querySelector(".task-checkbox")).not.toBeNull();
+    expect(screen.queryByLabelText("Recurring")).toBeNull();
+  });
+
+  it("says it repeats in its accessible name", () => {
+    renderBlock(makePage({ isRecurring: true, syncState: null }));
+
+    expect(
+      screen.getByRole("button", { name: "Standup, 9–10am, Monday January 5, repeats" })
+    ).toBeInTheDocument();
+  });
+});
+
 describe("PageBlock — too narrow for its title", () => {
   it("shows its checkbox alone and still names the page", () => {
     renderBlock(makePage({ syncState: null }), false);
