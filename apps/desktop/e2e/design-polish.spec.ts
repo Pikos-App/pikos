@@ -241,3 +241,71 @@ appTest("the find field is the chip fill with no border", async ({ app }) => {
   expect(await computed(field, "border-top-left-radius")).toBe("4px");
   expect(await computed(field, "background-color")).toBe("rgb(243, 242, 239)");
 });
+
+function settingsOf(app: Page) {
+  return app.getByRole("region", { name: "Settings" });
+}
+
+async function openSettings(app: Page, section: string) {
+  await app.keyboard.press(mod("Mod+,"));
+  await settingsOf(app).getByRole("button", { exact: true, name: section }).click();
+  return settingsOf(app);
+}
+
+appTest("a button on a settings card is raised white on the card's chip fill", async ({ app }) => {
+  const settings = await openSettings(app, "General");
+  const checkNow = settings.getByRole("button", { name: "Check now" });
+  await expect(checkNow).toBeVisible();
+  const card = checkNow.locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]");
+
+  expect(await computed(card, "background-color")).toBe("rgb(243, 242, 239)");
+  expect(await computed(card, "border-top-width")).toBe("0px");
+  expect(await computed(checkNow, "background-color")).toBe("rgb(255, 255, 255)");
+  expect(await computed(checkNow, "box-shadow")).toContain("0px 0px 0px 0.5px");
+  expect(Math.round((await checkNow.boundingBox())!.height)).toBe(24);
+});
+
+appTest("settings reads as a 600 column centred in its pane", async ({ app }) => {
+  await app.setViewportSize({ height: 900, width: 1440 });
+  const settings = await openSettings(app, "Calendar");
+  const title = settings.getByRole("heading", { level: 1, name: "Calendar" });
+  await expect(title).toBeVisible();
+  const column = title.locator("xpath=../..");
+  const pane = column.locator("xpath=..");
+
+  const columnBox = (await column.boundingBox())!;
+  const paneBox = (await pane.boundingBox())!;
+  expect(Math.round(columnBox.width)).toBe(600);
+  const offCentre = columnBox.x + columnBox.width / 2 - (paneBox.x + paneBox.width / 2);
+  expect(Math.abs(offCentre)).toBeLessThan(1);
+});
+
+appTest(
+  "the danger zone is a plain group with one red word, and only the typed delete fills red",
+  async ({ app }) => {
+    const settings = await openSettings(app, "Your data");
+    const danger = settings.getByRole("heading", { name: "Danger zone" });
+    await centreInView(danger);
+    expect(await computed(danger, "color")).toBe(
+      await computed(settings.getByRole("heading", { name: "Export" }), "color")
+    );
+
+    const del = settings.getByRole("button", { exact: true, name: "Delete" });
+    expect(await computed(del, "background-color")).toBe("rgb(255, 255, 255)");
+    expect(await computed(del, "color")).toBe("rgb(185, 28, 28)");
+
+    await del.click();
+    const confirm = app.getByRole("alertdialog").getByRole("button", { name: "Delete all data" });
+    await app.getByRole("alertdialog").getByRole("textbox").fill("delete");
+    expect(await computed(confirm, "background-color")).toBe("rgb(220, 38, 38)");
+    await app.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+
+    await settings.getByRole("button", { exact: true, name: "General" }).click();
+    const reset = settings.getByRole("button", { exact: true, name: "Reset" });
+    await centreInView(reset);
+    await reset.click();
+    const confirmReset = app.getByRole("alertdialog").getByRole("button", { name: "Reset" });
+    expect(await computed(confirmReset, "background-color")).toBe("rgb(17, 122, 96)");
+    await app.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  }
+);
