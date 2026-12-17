@@ -1,7 +1,9 @@
 import { writableFolders } from "@pikos/core";
+import { Inbox } from "lucide-react";
 
 import { FolderMenuItem } from "@/shared/components/FolderChip";
 import { SearchablePopover } from "@/shared/components/SearchablePopover";
+import { SettingsCard, SettingsGroup, SettingsRow } from "@/shared/components/SettingsGroup";
 import { IS_LINUX } from "@/shared/constants/platform";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { EDITOR_FONT_SIZES, useEditorSettings } from "@/shared/context/EditorSettingsContext";
@@ -19,7 +21,6 @@ import { useTheme } from "@/shared/context/ThemeContext";
 import { SettingChoice } from "./SettingChoice";
 import { PickerTrigger } from "./SettingPicker";
 import { SettingSelect } from "./SettingSelect";
-import { SettingsSection } from "./SettingsSection";
 
 const THEME_OPTIONS: readonly { id: ThemeMode; label: string }[] = [
   { id: "dark", label: "Dark" },
@@ -60,12 +61,13 @@ export function GeneralSettingsPreferences() {
     textScale: interfaceTextScale,
   } = useInterfaceSettings();
   const defaultFolderChoices = writableFolders(folders);
-  const defaultFolderName =
-    defaultFolderChoices.find((f) => f.id === defaultFolderId)?.name ?? "Inbox";
+
+  const defaultFolder = defaultFolderChoices.find((f) => f.id === defaultFolderId) ?? null;
+  const defaultFolderName = defaultFolder?.name ?? "Inbox";
 
   return (
-    <SettingsSection title="Preferences">
-      <div className="mb-3 rounded-lg border border-border bg-card px-ui-xl">
+    <SettingsGroup title="Preferences">
+      <SettingsCard>
         <SettingChoice
           description="Choose how Pikos looks."
           label="Theme"
@@ -73,8 +75,8 @@ export function GeneralSettingsPreferences() {
           options={THEME_OPTIONS}
           value={mode}
         />
-      </div>
-      <div className="mb-3 rounded-lg border border-border bg-card px-ui-xl">
+      </SettingsCard>
+      <SettingsCard>
         <SettingSelect
           description="Text size in the sidebar, lists, dialogs and menus."
           label="Interface text size"
@@ -89,8 +91,8 @@ export function GeneralSettingsPreferences() {
           options={LIST_DENSITY_OPTIONS}
           value={listDensity}
         />
-      </div>
-      <div className="mb-3 rounded-lg border border-border bg-card px-ui-xl">
+      </SettingsCard>
+      <SettingsCard>
         <SettingSelect
           description="Body text size in the editor."
           label="Editor text size"
@@ -105,23 +107,27 @@ export function GeneralSettingsPreferences() {
           options={LINE_WIDTH_OPTIONS}
           value={lineWidth}
         />
-      </div>
-      <div className="rounded-lg border border-border bg-card px-ui-xl">
-        <div className="flex items-center justify-between py-3">
-          <div>
-            <p className="text-sm font-medium">Default folder for new pages</p>
-            <p className="text-xs text-muted-foreground">
-              Where a new page goes when you make it outside a folder or the Inbox, such as from
-              Today.
-            </p>
-          </div>
+      </SettingsCard>
+      <SettingsCard>
+        <SettingsRow
+          description="Where a new page goes when you make it outside a folder or the Inbox, such as from Today."
+          label="Default folder for new pages"
+        >
           <SearchablePopover
             align="end"
             label="Default folder for new pages"
             placeholder="Search folders…"
             trigger={
               <PickerTrigger ariaLabel={`Default folder for new pages: ${defaultFolderName}`}>
-                {defaultFolderName}
+                {defaultFolder ? (
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: defaultFolder.color ?? "var(--text-tertiary)" }}
+                  />
+                ) : (
+                  <Inbox aria-hidden className="size-3.5 text-icon-inbox" />
+                )}
+                <span className="label-lift">{defaultFolderName}</span>
               </PickerTrigger>
             }
           >
@@ -149,8 +155,8 @@ export function GeneralSettingsPreferences() {
               </>
             )}
           </SearchablePopover>
-        </div>
-      </div>
-    </SettingsSection>
+        </SettingsRow>
+      </SettingsCard>
+    </SettingsGroup>
   );
 }

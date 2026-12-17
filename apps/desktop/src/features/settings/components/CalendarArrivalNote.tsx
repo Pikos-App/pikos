@@ -1,6 +1,8 @@
 import type { AccountWithCalendars } from "@pikos/core";
+import { CalendarSync } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/shared/components/Notice";
 import { useLeaveSettings } from "@/shared/hooks/useLeaveSettings";
 
 import type { ArrivalMap, CalendarArrival } from "../hooks/useCalendarSync";
@@ -39,29 +41,32 @@ export function CalendarArrivalNote({
     return arrival?.state === "arrived" ? sum + arrival.eventCount : sum;
   }, 0);
 
-  if (!coming && !notYet && !arrived) return null;
+  const arrivedLine =
+    arrived &&
+    (eventCount === 0
+      ? `${arrived} synced, with no events to bring in`
+      : `${eventCount} ${eventCount === 1 ? "event" : "events"} came in from ${arrived}`);
+  const notYetLine = notYet && `Nothing from ${notYet} yet. Pikos keeps trying.`;
+  const comingLine = coming && `Events from ${coming} are on their way…`;
+  const [title, ...rest] = [arrivedLine, notYetLine, comingLine].filter(
+    (line): line is string => !!line
+  );
+  if (!title) return null;
 
   return (
-    <div
-      className="flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/30 px-4 py-3"
-      role="status"
+    <Notice
+      actions={
+        eventCount > 0 && (
+          <Button onClick={toThisWeek} variant="primary">
+            See your week
+          </Button>
+        )
+      }
+      icon={CalendarSync}
+      title={title}
+      tone="info"
     >
-      <div className="min-w-0 space-y-0.5 text-sm">
-        {notYet && <p>Nothing from {notYet} yet. Pikos keeps trying.</p>}
-        {arrived && (
-          <p>
-            {eventCount === 0
-              ? `${arrived} synced, with no events to bring in`
-              : `${eventCount} ${eventCount === 1 ? "event" : "events"} came in from ${arrived}`}
-          </p>
-        )}
-        {coming && <p className="text-muted-foreground">Events from {coming} are on their way…</p>}
-      </div>
-      {eventCount > 0 && (
-        <Button className="shrink-0" onClick={toThisWeek} variant="primary">
-          See your week
-        </Button>
-      )}
-    </div>
+      {rest.length > 0 && rest.map((line) => <p key={line}>{line}</p>)}
+    </Notice>
   );
 }

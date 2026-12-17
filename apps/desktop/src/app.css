@@ -811,8 +811,9 @@ html.dragging-resize * {
 
   /* Settings is a reading column beside a nav, and both are measured in text.
      Fixed rem widths here are what make a doubled label wrap every row into a
-     ragged two-line stack, so both widths ride the scale like the type does. */
-  --container-settings: calc(32rem * var(--ui-text-scale, 1));
+     ragged two-line stack, so both widths ride the scale like the type does.
+     The column is centred in its pane, as the editor's is. */
+  --container-settings: calc(600px * var(--ui-text-scale, 1));
   --container-settings-nav: calc(14rem * var(--ui-text-scale, 1));
 
   /* How wide a chip's label may run before it truncates. Same reason as the two

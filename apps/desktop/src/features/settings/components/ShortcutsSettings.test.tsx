@@ -13,8 +13,7 @@ afterEach(() => {
 });
 
 function group(label: string): HTMLElement {
-  const heading = screen.getByText(label);
-  const section = heading.parentElement;
+  const section = screen.getByRole("heading", { name: label }).closest("section");
   if (!section) throw new Error(`group ${label} has no section`);
   return section;
 }

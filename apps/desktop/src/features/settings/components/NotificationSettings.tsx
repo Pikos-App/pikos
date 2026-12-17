@@ -1,10 +1,18 @@
 import { formatClockTime, type NotificationHistoryEntry } from "@pikos/core";
-import { AlertTriangle, RefreshCw, X } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/shared/components/Notice";
 import { LEAD_TIME_OPTIONS } from "@/shared/components/ReminderDropdown";
+import {
+  SettingsCard,
+  SettingsGroup,
+  SettingsRow,
+  SettingsView,
+} from "@/shared/components/SettingsGroup";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
@@ -136,200 +144,161 @@ export function NotificationSettings() {
   const disabled = !notificationsEnabled;
 
   return (
-    <div className="max-w-settings">
-      <section className="mb-8">
-        <h2 className="mb-1 text-base font-semibold">Reminders</h2>
-        <p className="mb-4 text-sm text-muted-foreground">
-          Desktop reminders for scheduled pages. Notifications are fully local. Nothing leaves your
-          device.
-        </p>
+    <SettingsView
+      intro="Desktop reminders for scheduled pages. Notifications are fully local. Nothing leaves your device."
+      title="Reminders"
+    >
+      {permissionError && (
+        <Notice
+          actions={
+            <Button onClick={() => void handleRequestPermission()} variant="raised">
+              Try again
+            </Button>
+          }
+          onDismiss={() => setPermissionError(false)}
+          title="Couldn't request notification permission"
+          tone="error"
+        >
+          Pikos asked your system for permission and the request failed. Try again, or grant
+          permission manually in System Settings → Notifications → Pikos.
+        </Notice>
+      )}
 
-        {permissionError && (
-          <div className="mb-4 flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-foreground">
-                Couldn't request notification permission
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Pikos asked your system for permission and the request failed. Try again, or grant
-                permission manually in System Settings → Notifications → Pikos.
-              </p>
-              <button
-                className="mt-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium transition-colors hover:bg-accent"
-                onClick={() => void handleRequestPermission()}
-              >
-                Try again
-              </button>
-            </div>
-            <button
-              aria-label="Dismiss"
-              className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              onClick={() => setPermissionError(false)}
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
+      {permissionGranted === false && (
+        <Notice
+          actions={
+            <Button onClick={() => void handleRequestPermission()} variant="raised">
+              Open System Settings
+            </Button>
+          }
+          title="Notifications blocked by your system"
+          tone="warning"
+        >
+          Pikos can't send desktop notifications until you allow them in your system settings.
+        </Notice>
+      )}
 
-        {permissionGranted === false && (
-          <div className="mb-4 flex items-start gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                Notifications blocked by your system
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Pikos can't send desktop notifications until you allow them in your system settings.
-              </p>
-              <button
-                className="mt-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium transition-colors hover:bg-accent"
-                onClick={() => void handleRequestPermission()}
-              >
-                Open System Settings
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="rounded-lg border border-border bg-card px-4">
-          <div className="flex items-center justify-between border-b border-border py-3">
-            <div>
-              <label className="text-sm font-medium" htmlFor="notifications-enabled">
-                Enable notifications
-              </label>
-              <p className="text-xs text-muted-foreground">
-                Send desktop reminders for upcoming scheduled pages.
-              </p>
-            </div>
+      <SettingsGroup>
+        <SettingsCard>
+          <SettingsRow
+            description="Send desktop reminders for upcoming scheduled pages."
+            htmlFor="notifications-enabled"
+            label="Enable notifications"
+          >
             <Switch
               checked={notificationsEnabled}
               id="notifications-enabled"
               onCheckedChange={(v) => void handleToggleEnabled(v)}
             />
-          </div>
+          </SettingsRow>
+        </SettingsCard>
 
-          <div
-            className={cn(
-              "border-b border-border py-3 transition-opacity",
-              disabled && "pointer-events-none opacity-40"
-            )}
+        <SettingsCard
+          className={cn(
+            "transition-opacity duration-[var(--transition-fast)]",
+            disabled && "pointer-events-none opacity-40"
+          )}
+        >
+          <SettingsRow
+            description="Applied to all scheduled pages unless overridden per-page."
+            label="Default reminder"
           >
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-medium">Default reminder</p>
-                <p className="text-xs text-muted-foreground">
-                  Applied to all scheduled pages unless overridden per-page.
-                </p>
-              </div>
+            <SettingPicker
+              label="Default reminder"
+              listClassName="min-w-40"
+              onChange={setDefaultReminderMinutes}
+              options={LEAD_TIME_OPTIONS}
+              value={defaultReminderMinutes}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            className={cn(overdueAlerts && "pb-[4px]")}
+            description="One notification per day with today's schedule and overdue items. Deferred if inside quiet hours."
+            htmlFor="notifications-daily-summary"
+            label="Daily summary"
+          >
+            <Switch
+              checked={overdueAlerts}
+              id="notifications-daily-summary"
+              onCheckedChange={(v) => void handleToggleDailySummary(v)}
+            />
+          </SettingsRow>
+          {overdueAlerts && (
+            <SubRow>
+              <span className="text-sm text-text-secondary">Fire at</span>
               <SettingPicker
-                label="Default reminder"
-                listClassName="min-w-40"
-                onChange={setDefaultReminderMinutes}
-                options={LEAD_TIME_OPTIONS}
-                value={defaultReminderMinutes}
+                label="Daily summary time"
+                onChange={setSummaryTime}
+                options={HOUR_PICKER_OPTIONS}
+                value={summaryTime}
               />
-            </div>
-          </div>
+            </SubRow>
+          )}
 
-          <div
-            className={cn(
-              "border-b border-border py-3 transition-opacity",
-              disabled && "pointer-events-none opacity-40"
-            )}
+          <SettingsRow
+            className={cn(quietHoursEnabled && "pb-[4px]")}
+            description="Suppress notifications during a time window."
+            htmlFor="notifications-quiet-hours"
+            label="Quiet hours"
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <label className="text-sm font-medium" htmlFor="notifications-daily-summary">
-                  Daily summary
-                </label>
-                <p className="text-xs text-muted-foreground">
-                  One notification per day with today's schedule and overdue items. Deferred if
-                  inside quiet hours.
-                </p>
-              </div>
-              <Switch
-                checked={overdueAlerts}
-                id="notifications-daily-summary"
-                onCheckedChange={(v) => void handleToggleDailySummary(v)}
+            <Switch
+              checked={quietHoursEnabled}
+              id="notifications-quiet-hours"
+              onCheckedChange={setQuietHoursEnabled}
+            />
+          </SettingsRow>
+          {quietHoursEnabled && (
+            <SubRow>
+              <SettingPicker
+                label="Quiet hours start"
+                onChange={setQuietHoursStart}
+                options={HOUR_PICKER_OPTIONS}
+                value={quietHoursStart}
               />
-            </div>
-
-            {overdueAlerts && (
-              <div className="mt-3 flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">Fire at</span>
-                <SettingPicker
-                  label="Daily summary time"
-                  onChange={setSummaryTime}
-                  options={HOUR_PICKER_OPTIONS}
-                  value={summaryTime}
-                />
-              </div>
-            )}
-          </div>
-
-          <div
-            className={cn("py-3 transition-opacity", disabled && "pointer-events-none opacity-40")}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <label className="text-sm font-medium" htmlFor="notifications-quiet-hours">
-                  Quiet hours
-                </label>
-                <p className="text-xs text-muted-foreground">
-                  Suppress notifications during a time window.
-                </p>
-              </div>
-              <Switch
-                checked={quietHoursEnabled}
-                id="notifications-quiet-hours"
-                onCheckedChange={setQuietHoursEnabled}
+              <span className="text-sm text-text-secondary">to</span>
+              <SettingPicker
+                label="Quiet hours end"
+                onChange={setQuietHoursEnd}
+                options={HOUR_PICKER_OPTIONS}
+                value={quietHoursEnd}
               />
-            </div>
+            </SubRow>
+          )}
+        </SettingsCard>
+      </SettingsGroup>
 
-            {quietHoursEnabled && (
-              <div className="mt-3 flex items-center gap-2">
-                <SettingPicker
-                  label="Quiet hours start"
-                  onChange={setQuietHoursStart}
-                  options={HOUR_PICKER_OPTIONS}
-                  value={quietHoursStart}
-                />
-                <span className="text-xs text-muted-foreground">to</span>
-                <SettingPicker
-                  label="Quiet hours end"
-                  onChange={setQuietHoursEnd}
-                  options={HOUR_PICKER_OPTIONS}
-                  value={quietHoursEnd}
-                />
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section className="mb-8">
-        <div className="mb-1 flex items-center justify-between">
-          <h2 className="text-base font-semibold">Recent notifications</h2>
-          <button
+      <SettingsGroup
+        action={
+          <Button
             aria-label="Refresh notification history"
-            className="rounded-md border border-border bg-background p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             onClick={() => void loadHistory()}
+            size="icon"
+            variant="ghost"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-          </button>
-        </div>
-        <p className="mb-4 text-sm text-muted-foreground">
-          What Pikos sent you over the last 30 days, including anything that wasn't shown.
-        </p>
-        <div className="rounded-lg border border-border bg-card px-4">
+            <RefreshCw className="size-3.5" />
+          </Button>
+        }
+        description="What Pikos sent you over the last 30 days, including anything that wasn't shown."
+        title="Recent notifications"
+      >
+        <SettingsCard>
           <NotificationHistory
             entries={history}
             onOpenNotificationSettings={handleOpenNotificationSettings}
             onOpenPage={handleOpenPage}
           />
-        </div>
-      </section>
+        </SettingsCard>
+      </SettingsGroup>
+    </SettingsView>
+  );
+}
+
+/** A setting's second line, under the row it belongs to: Daily summary's time, quiet hours' window. */
+function SubRow({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-[8px] px-[calc(14px*var(--ui-text-scale,1))] pt-[2px] pb-[10px]">
+      {children}
     </div>
   );
 }

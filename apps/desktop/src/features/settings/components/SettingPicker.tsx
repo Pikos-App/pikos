@@ -1,18 +1,19 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
+import { buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import { SearchablePopoverItem } from "@/shared/components/SearchablePopover";
 
 /**
- * The quiet trigger every settings dropdown uses: current value, chevron, border.
- * The chevron is the only thing marking the control as openable — the button is
- * otherwise indistinguishable from a label at this weight.
+ * The trigger every settings dropdown uses: the raised button with the current value and a
+ * chevron. The chevron is what marks it as a picker rather than an action.
  */
 export function PickerTrigger({
   ariaLabel,
   children,
-  className = "",
+  className,
   ...rest
 }: React.ComponentProps<"button"> & {
   /** Must contain the visible value: the row's label is a <p>, not a <label>,
@@ -25,10 +26,14 @@ export function PickerTrigger({
     <button
       {...rest}
       {...(ariaLabel !== undefined && { "aria-label": ariaLabel })}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent ${className}`}
+      className={cn(
+        buttonVariants({ variant: "raised" }),
+        "gap-[calc(5px*var(--ui-text-scale,1))] pr-[calc(6px*var(--ui-text-scale,1))] pl-[calc(8px*var(--ui-text-scale,1))] font-normal",
+        className
+      )}
     >
-      <span className="label-lift">{children}</span>
-      <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" />
+      {children}
+      <ChevronDown className="size-3 text-text-tertiary" />
     </button>
   );
 }
@@ -66,7 +71,9 @@ export function SettingPicker<T extends string | number>({
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger asChild>
-        <PickerTrigger ariaLabel={`${label}: ${shown}`}>{shown}</PickerTrigger>
+        <PickerTrigger ariaLabel={`${label}: ${shown}`}>
+          <span className="label-lift">{shown}</span>
+        </PickerTrigger>
       </PopoverTrigger>
       <PopoverContent align="end" className={`w-max ${listClassName} p-[4px]`}>
         <div className="max-h-48 overflow-y-auto" ref={centreSelected}>

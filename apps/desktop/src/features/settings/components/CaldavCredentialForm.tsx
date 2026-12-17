@@ -3,8 +3,12 @@
 import { caldavSendsPasswordInClear } from "@pikos/core";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { FIELD_CLASS } from "@/shared/components/field";
 
-import { APP_PASSWORD_HELP, APPLE_ACCOUNT_URL, FORM_INPUT } from "./accountForm";
+import { APP_PASSWORD_HELP, APPLE_ACCOUNT_URL } from "./accountForm";
+
+const FORM_INPUT_CLASS = cn(FIELD_CLASS, "w-full");
 
 interface CaldavCredentialFormProps {
   password: string;
@@ -69,7 +73,7 @@ export function CaldavCredentialForm({
               autoComplete="url"
               autoCorrect="off"
               autoFocus
-              className={FORM_INPUT}
+              className={FORM_INPUT_CLASS}
               onChange={(e) => server.onUrlChange(e.target.value)}
               placeholder="https://caldav.example.com"
               spellCheck={false}
@@ -94,7 +98,7 @@ export function CaldavCredentialForm({
             autoComplete="username"
             autoCorrect="off"
             autoFocus={!server}
-            className={FORM_INPUT}
+            className={FORM_INPUT_CLASS}
             onChange={(e) => user.onNameChange(e.target.value)}
             placeholder="you@example.com"
             spellCheck={false}
@@ -107,7 +111,7 @@ export function CaldavCredentialForm({
         <input
           autoComplete="current-password"
           autoFocus={!user}
-          className={FORM_INPUT}
+          className={FORM_INPUT_CLASS}
           onChange={(e) => onPasswordChange(e.target.value)}
           placeholder="app-specific password"
           type="password"

@@ -1,14 +1,25 @@
 import type { WorkspaceExportFormat } from "@pikos/core";
 import { storageErrorUserMessage, toStorageError } from "@pikos/core";
-import { Download, Trash2 } from "lucide-react";
+import { Download, Loader2, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { TypedConfirmDialog } from "@/components/ui/typed-confirm-dialog";
-import { ImportSection, ImportShortfallNote, LastImportNote } from "@/features/import";
+import {
+  ImportSection,
+  ImportShortfallNote,
+  ImportSupportLink,
+  LastImportNote,
+} from "@/features/import";
 import type { ImportButton, ImportState, LastImportResult } from "@/features/import";
 import { deleteAllData } from "@/lib/data/deleteAllData";
+import {
+  SettingsCard,
+  SettingsGroup,
+  SettingsRow,
+  SettingsView,
+} from "@/shared/components/SettingsGroup";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
@@ -19,7 +30,6 @@ import { getPlatform } from "@/shared/platform";
 
 import { useICloudSync } from "../hooks/useICloudSync";
 import { RestoreSection } from "./RestoreSection";
-import { SettingsSection } from "./SettingsSection";
 import { UsageStats } from "./UsageStats";
 import type { UsageStatsData } from "./UsageStats";
 
@@ -61,43 +71,35 @@ function ExportRow({
   const stillSaving = useStillGoing(saving);
 
   return (
-    <div className="flex items-center justify-between gap-6 border-b border-border py-3 last:border-0">
-      <div className="min-w-0">
-        <p className="text-sm font-medium">{label}</p>
-        {saving ? (
-          <p className="mt-0.5 text-xs text-muted-foreground" role="status">
+    <SettingsRow
+      description={
+        saving ? (
+          <span className="flex items-center gap-[5px]" role="status">
+            <Loader2 className="size-3 shrink-0 animate-spin" />
             {stillSaving
               ? "Still saving to Downloads. A large workspace takes a while."
               : "Saving to Downloads…"}
-          </p>
+          </span>
         ) : done ? (
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">Saved to Downloads</p>
+          <span className="block truncate">Saved to Downloads</span>
         ) : state.status === "error" ? (
-          <p className="mt-0.5 text-xs text-destructive">{state.message}</p>
+          <span className="text-overdue">{state.message}</span>
         ) : (
-          <p className="text-xs text-muted-foreground">{description}</p>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        {done && (
-          <button
-            className="rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            onClick={() => void getPlatform().revealInDir(state.path)}
-          >
-            Show in Finder
-          </button>
-        )}
-        <button
-          aria-label={label}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
-          disabled={disabled || saving}
-          onClick={onExport}
-        >
-          <Download className="h-3.5 w-3.5" />
-          Export
-        </button>
-      </div>
-    </div>
+          description
+        )
+      }
+      label={label}
+    >
+      {done && (
+        <Button onClick={() => void getPlatform().revealInDir(state.path)} variant="ghost">
+          Show in Finder
+        </Button>
+      )}
+      <Button aria-label={label} disabled={disabled || saving} onClick={onExport} variant="raised">
+        <Download className="size-3.5 text-text-secondary" />
+        Export
+      </Button>
+    </SettingsRow>
   );
 }
 
@@ -181,8 +183,8 @@ export function DataSettings({
   }
 
   return (
-    <div className="max-w-settings">
-      <SettingsSection
+    <SettingsView title="Your data">
+      <SettingsGroup
         description={
           __PIKOS_ICLOUD_SYNC__
             ? "Your pages stay on this device unless you turn on iCloud sync."
@@ -191,9 +193,16 @@ export function DataSettings({
         title="Your workspace"
       >
         <UsageStats notificationsEnabled={notificationsEnabled} stats={usageStats} />
-      </SettingsSection>
+      </SettingsGroup>
 
-      <SettingsSection description="Bring your data from other apps into Pikos." title="Import">
+      <SettingsGroup
+        description={
+          <>
+            Bring your data from other apps into Pikos. <ImportSupportLink />
+          </>
+        }
+        title="Import"
+      >
         <ImportShortfallNote onDismiss={resetImport} state={importState} />
         {lastImportResult && (
           <LastImportNote
@@ -209,13 +218,13 @@ export function DataSettings({
           reset={resetImport}
           state={importState}
         />
-      </SettingsSection>
+      </SettingsGroup>
 
       {/* Renders nothing until there is a backup to put back. */}
       <RestoreSection storage={storage} />
 
-      <SettingsSection description="Download your data in different formats." title="Export">
-        <div className="rounded-lg border border-border bg-card px-4">
+      <SettingsGroup description="Download your data in different formats." title="Export">
+        <SettingsCard>
           <ExportRow
             description="Your whole workspace as one SQLite file. Best for restoring data."
             disabled={!workspace}
@@ -249,44 +258,41 @@ export function DataSettings({
             onExport={() => exportAs("ics", setIcsExport, "exporting your calendar")}
             state={icsExport}
           />
-          {hasSyncedCalendar && (
-            <div className="flex items-center justify-between gap-6 py-3">
-              <div className="min-w-0">
-                <label className="text-sm font-medium" htmlFor="export-include-synced">
-                  Include synced calendar events
-                </label>
-                <p className="text-xs text-muted-foreground">
-                  Adds events Pikos reads in from your connected calendars to the Markdown, CSV and
-                  Calendar exports. Ones you've completed or edited are always included.
-                </p>
-              </div>
+        </SettingsCard>
+        {hasSyncedCalendar && (
+          <SettingsCard>
+            <SettingsRow
+              description="Adds events Pikos reads in from your connected calendars to the Markdown, CSV and Calendar exports. Ones you've completed or edited are always included."
+              htmlFor="export-include-synced"
+              label="Include synced calendar events"
+            >
               <Switch
                 checked={includeSynced}
                 id="export-include-synced"
                 onCheckedChange={setIncludeSynced}
               />
-            </div>
-          )}
-        </div>
-      </SettingsSection>
+            </SettingsRow>
+          </SettingsCard>
+        )}
+      </SettingsGroup>
 
-      {/* Lives here, not General: it sits next to Export (back up before you wipe). Inline because it owns local
-          dialog and in-flight state. */}
-      <section className="mt-12 border-t border-destructive/30 pt-6">
-        <h2 className="mb-4 text-base font-semibold text-destructive">Danger zone</h2>
-        <div className="rounded-lg border border-destructive/30 bg-card p-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">Delete all data</p>
-              <p className="mt-1 text-xs text-muted-foreground">{DELETE_ALL_WARNING}</p>
-            </div>
-            <Button disabled={deleting} onClick={() => setDeleteOpen(true)} variant="destructive">
-              <Trash2 className="h-3.5 w-3.5" />
+      {/* Lives here, not General: it sits next to Export (back up before you wipe). Quiet, as one red
+          word, since the typed confirmation is what guards it. */}
+      <SettingsGroup title="Danger zone">
+        <SettingsCard>
+          <SettingsRow description={DELETE_ALL_WARNING} label="Delete all data">
+            <Button
+              className="text-overdue"
+              disabled={deleting}
+              onClick={() => setDeleteOpen(true)}
+              variant="raised"
+            >
+              <Trash2 className="size-3.5" />
               Delete
             </Button>
-          </div>
-        </div>
-      </section>
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsGroup>
 
       <TypedConfirmDialog
         busy={deleting}
@@ -305,6 +311,6 @@ export function DataSettings({
         title="Delete everything on this device?"
         variant="destructive"
       />
-    </div>
+    </SettingsView>
   );
 }

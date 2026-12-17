@@ -1,5 +1,8 @@
-import { AlertTriangle, ExternalLink, FileSpreadsheet, FolderOpen, Loader2 } from "lucide-react";
+import { CircleAlert, ExternalLink, FileSpreadsheet, FolderOpen, Loader2 } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
+import { Notice } from "@/shared/components/Notice";
+import { SettingsCard, SettingsRow, SettingsRowStatus } from "@/shared/components/SettingsGroup";
 import { useStillGoing } from "@/shared/hooks/useStillGoing";
 import { getPlatform } from "@/shared/platform";
 
@@ -56,64 +59,58 @@ export function ImportSection({
     parseCSVFile(content);
   }
 
+  const isBusy = state.step !== "idle" && state.step !== "done" && state.step !== "error";
+
   return (
     <>
-      <ImportSupportNote />
-      <div className="rounded-lg border border-border bg-card px-4">
-        <div className="flex items-center justify-between gap-6 border-b border-border py-3">
-          <div className="min-w-0">
-            <p className="text-sm font-medium">Markdown</p>
-            <p className="text-xs text-muted-foreground">
-              An Obsidian vault, or any folder of .md files. Its folders come with it.
-            </p>
-          </div>
-          <button
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
-            disabled={state.step !== "idle" && state.step !== "done" && state.step !== "error"}
+      <SettingsCard>
+        <SettingsRow
+          description="An Obsidian vault, or any folder of .md files. Its folders come with it."
+          label="Markdown"
+        >
+          <Button
+            disabled={isBusy}
             onClick={() => void handleMarkdownImport()}
             ref={(el) => {
               if (el && claimReturnFocus("markdown")) el.focus();
             }}
+            variant="raised"
           >
-            <FolderOpen className="h-3.5 w-3.5" />
+            <FolderOpen className="size-3.5 text-text-secondary" />
             Select folder
-          </button>
-        </div>
-
-        <div className="flex items-center justify-between gap-6 py-3">
-          <div className="min-w-0">
-            <p className="text-sm font-medium">CSV</p>
-            <p className="text-xs text-muted-foreground">
-              A TickTick or Todoist export, or any CSV with one task per row.
-            </p>
-          </div>
-          <button
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
-            disabled={state.step !== "idle" && state.step !== "done" && state.step !== "error"}
+          </Button>
+        </SettingsRow>
+        <SettingsRow
+          description="A TickTick or Todoist export, or any CSV with one task per row."
+          label="CSV"
+        >
+          <Button
+            disabled={isBusy}
             onClick={() => void handleCSVImport()}
             ref={(el) => {
               if (el && claimReturnFocus("csv")) el.focus();
             }}
+            variant="raised"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <FileSpreadsheet className="size-3.5 text-text-secondary" />
             Select file
-          </button>
-        </div>
-      </div>
-
-      <ImportStatusBar onReset={reset} state={state} />
+          </Button>
+        </SettingsRow>
+        <ImportStatusBar onReset={reset} state={state} />
+      </SettingsCard>
     </>
   );
 }
 
-function ImportSupportNote() {
+/** The import group's link out to what each source brings in, set in its description. */
+export function ImportSupportLink() {
   return (
     <button
-      className="mb-3 flex w-full items-center justify-between gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted/50"
+      className="inline-flex items-center gap-[3px] rounded-sm font-medium whitespace-nowrap text-action focus-ring hover:underline"
       onClick={() => void getPlatform().openExternal("https://pikos.app/import")}
     >
-      <span>Supported tools and how each import works</span>
-      <ExternalLink className="h-3 w-3 shrink-0" />
+      Supported tools and how each import works
+      <ExternalLink className="size-3" />
     </button>
   );
 }
@@ -124,31 +121,30 @@ function ImportStatusBar({ onReset, state }: { state: ImportState; onReset: () =
 
   if (parsing) {
     return (
-      <div
-        aria-live="polite"
-        className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"
-        role="status"
-      >
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        {stillParsing ? "Still reading files. A large folder takes a while." : "Reading files…"}
+      <div aria-live="polite">
+        <SettingsRowStatus
+          icon={<Loader2 className="size-3.5 animate-spin" />}
+          role="status"
+          tone="quiet"
+        >
+          {stillParsing ? "Still reading files. A large folder takes a while." : "Reading files…"}
+        </SettingsRowStatus>
       </div>
     );
   }
 
   if (state.step === "error") {
     return (
-      <div
-        aria-live="assertive"
-        className="mt-2 flex items-center justify-between rounded-md border border-red-500/20 bg-red-500/5 px-3 py-2"
-        role="alert"
-      >
-        <p className="text-sm text-red-700 dark:text-red-400">{state.message}</p>
-        <button
-          className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          onClick={onReset}
-        >
-          Dismiss
-        </button>
+      <div aria-live="assertive">
+        <SettingsRowStatus icon={<CircleAlert className="size-3.5" />} role="alert">
+          <p>{state.message}</p>
+          <button
+            className="mt-[4px] rounded-sm font-medium text-text-secondary focus-ring hover:text-foreground"
+            onClick={onReset}
+          >
+            Dismiss
+          </button>
+        </SettingsRowStatus>
       </div>
     );
   }
@@ -172,46 +168,43 @@ export function ImportShortfallNote({
   if (!hasShortfall) return null;
 
   return (
-    <div
-      aria-live="polite"
-      className="mb-3 rounded-md border border-yellow-500/20 bg-yellow-500/5 px-3 py-2"
-      role="status"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="space-y-0.5 text-sm text-yellow-700 dark:text-yellow-400">
-          {links > 0 && (
-            <p className="flex items-center gap-1.5">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              {links === 1
-                ? "1 [[link]] matched no page, or more than one, so it stayed as text"
-                : `${links} [[links]] matched no page, or more than one, so they stayed as text`}
-            </p>
-          )}
-          {count > 0 && (
-            <p className="flex items-center gap-1.5">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              {count === 1
-                ? "1 image wasn't in the folder, so it was left out"
-                : `${count} images weren't in the folder, so they were left out`}
-            </p>
-          )}
-        </div>
-        <button
-          className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          onClick={onDismiss}
-        >
-          Dismiss
-        </button>
-      </div>
-      {count > 0 && (
-        <ul className="mt-1 max-h-40 space-y-0.5 overflow-y-auto">
-          {state.missingImages.map((m, i) => (
-            <li className="text-xs text-muted-foreground" key={i}>
-              {m.page}: <span className="font-mono text-3xs">{m.image}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+    <div aria-live="polite">
+      <Notice
+        actions={
+          <Button onClick={onDismiss} variant="ghost">
+            Dismiss
+          </Button>
+        }
+        title={
+          <>
+            {links > 0 && (
+              <p>
+                {links === 1
+                  ? "1 [[link]] matched no page, or more than one, so it stayed as text"
+                  : `${links} [[links]] matched no page, or more than one, so they stayed as text`}
+              </p>
+            )}
+            {count > 0 && (
+              <p>
+                {count === 1
+                  ? "1 image wasn't in the folder, so it was left out"
+                  : `${count} images weren't in the folder, so they were left out`}
+              </p>
+            )}
+          </>
+        }
+        tone="warning"
+      >
+        {count > 0 && (
+          <ul className="mt-[2px] max-h-40 space-y-[2px] overflow-y-auto">
+            {state.missingImages.map((m, i) => (
+              <li key={i}>
+                {m.page}: <code className="font-mono text-sm">{m.image}</code>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Notice>
     </div>
   );
 }

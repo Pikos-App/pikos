@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
@@ -24,6 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SettingsCard, SettingsRow } from "@/shared/components/SettingsGroup";
 import { useStillGoing } from "@/shared/hooks/useStillGoing";
 
 import { ReconnectAccountDialog } from "./ReconnectAccountDialog";
@@ -66,38 +68,45 @@ export function SyncAccountCard({
   const ProviderIcon = account.provider === "google" ? CalendarDays : Server;
 
   return (
-    <div className="rounded-lg border border-border bg-card">
-      <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-        <ProviderIcon className="size-4 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{accountAddress(account)}</p>
-          {busy ? (
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+    <SettingsCard>
+      <SettingsRow
+        className="gap-[12px] pt-[10px] pb-[8px]"
+        description={
+          busy ? (
+            <span className="flex items-center gap-[6px]">
               <RefreshCw className="size-3 animate-spin" />
               {accountProviderLabel(account)} · {stillSyncing ? "Still syncing…" : "Syncing…"}
-            </p>
+            </span>
           ) : connection === "reconnectNeeded" ? (
-            <p className="text-xs text-destructive">
+            <span className="text-overdue">
               {accountProviderLabel(account)} · Reconnect needed ·{" "}
               <button
-                className="underline underline-offset-2 focus-ring hover:no-underline"
+                className="rounded-sm underline underline-offset-2 focus-ring hover:no-underline"
                 onClick={() => setReconnectOpen(true)}
               >
                 Reconnect
               </button>
-            </p>
+            </span>
           ) : (
-            <p className="text-xs text-muted-foreground">
-              {accountProviderLabel(account)} · Connected
-            </p>
-          )}
-        </div>
+            `${accountProviderLabel(account)} · Connected`
+          )
+        }
+        label={<span className="block truncate">{accountAddress(account)}</span>}
+        leading={
+          <span className="grid w-[16px] shrink-0 place-items-center text-text-secondary">
+            <ProviderIcon className="size-4" />
+          </span>
+        }
+      >
         <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={`Account actions for ${accountAddress(account)}`}
-            className="rounded p-1 text-muted-foreground focus-ring hover:bg-accent hover:text-foreground"
-          >
-            <MoreHorizontal className="size-4" />
+          <DropdownMenuTrigger asChild>
+            <Button
+              aria-label={`Account actions for ${accountAddress(account)}`}
+              size="icon"
+              variant="ghost"
+            >
+              <MoreHorizontal />
+            </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem disabled={busy} onSelect={onResync}>
@@ -108,7 +117,7 @@ export function SyncAccountCard({
               <CalendarSync className="size-3.5" />
               <span className="flex flex-col items-start">
                 Refresh from calendar
-                <span className="text-xs text-muted-foreground">
+                <span className="text-sm text-muted-foreground">
                   Re-reads every event. Use if something looks out of date.
                 </span>
               </span>
@@ -127,34 +136,34 @@ export function SyncAccountCard({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
+      </SettingsRow>
 
-      <div className="px-4 py-1">
-        {everyCalendarOff && (
-          <p className="pt-2 text-xs text-muted-foreground">
-            Every calendar here is off. Turn one on to bring its events into Pikos.
-          </p>
-        )}
-        {account.calendars.length === 0 ? (
-          <p className="py-3 text-sm text-muted-foreground">No calendars discovered.</p>
-        ) : (
-          account.calendars.map((cal) => (
-            <SyncCalendarRow
-              calendar={cal}
-              key={cal.id}
-              lastResult={results[cal.id]}
-              onRecolor={(color) => onRecolorCalendar(cal.id, color)}
-              onToggle={(enabled) =>
-                onToggleCalendar(
-                  cal.id,
-                  enabled,
-                  enabled ? (cal.color ?? defaultColorForProvider(account.provider)) : cal.color
-                )
-              }
-            />
-          ))
-        )}
-      </div>
+      {everyCalendarOff && (
+        <p className="px-[calc(16px*var(--ui-text-scale,1))] pb-[6px] text-sm text-text-tertiary">
+          Every calendar here is off. Turn one on to bring its events into Pikos.
+        </p>
+      )}
+      {account.calendars.length === 0 ? (
+        <p className="px-[calc(16px*var(--ui-text-scale,1))] pt-[4px] pb-[10px] text-base text-text-tertiary">
+          No calendars discovered.
+        </p>
+      ) : (
+        account.calendars.map((cal) => (
+          <SyncCalendarRow
+            calendar={cal}
+            key={cal.id}
+            lastResult={results[cal.id]}
+            onRecolor={(color) => onRecolorCalendar(cal.id, color)}
+            onToggle={(enabled) =>
+              onToggleCalendar(
+                cal.id,
+                enabled,
+                enabled ? (cal.color ?? defaultColorForProvider(account.provider)) : cal.color
+              )
+            }
+          />
+        ))
+      )}
 
       <ReconnectAccountDialog
         account={account}
@@ -179,6 +188,6 @@ export function SyncAccountCard({
         title={`Disconnect ${account.displayName}?`}
         variant="destructive"
       />
-    </div>
+    </SettingsCard>
   );
 }

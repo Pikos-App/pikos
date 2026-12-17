@@ -176,7 +176,7 @@ export function SettingsPage() {
             <p className="text-sm text-muted-foreground">Importing…</p>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto px-8 pt-3 pb-8">
+          <div className="flex-1 overflow-y-auto px-[32px]">
             {section === "general" && <GeneralSettings />}
             {section === "calendar" && <CalendarViewSettings />}
             {section === "notifications" && <NotificationSettings />}

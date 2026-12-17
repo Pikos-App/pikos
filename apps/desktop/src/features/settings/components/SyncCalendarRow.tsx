@@ -55,17 +55,11 @@ export function SyncCalendarRow({
   }
 
   return (
-    <div className="flex items-center gap-2.5 py-2">
-      <Switch
-        aria-label={`Sync ${calendar.displayName}`}
-        checked={calendar.enabled}
-        onCheckedChange={toggle}
-      />
-
-      <div className="relative">
+    <div className="flex min-h-[calc(34px*var(--ui-text-scale,1))] items-center gap-[16px] py-[6px] pr-[calc(14px*var(--ui-text-scale,1))] pl-[calc(16px*var(--ui-text-scale,1))]">
+      <div className="relative flex shrink-0">
         <button
           aria-label={`Colour for ${calendar.displayName}`}
-          className="size-3 shrink-0 rounded-full focus-ring"
+          className="mx-[3px] size-[10px] shrink-0 rounded-[3px] focus-ring"
           onClick={() => setPickerOpen((o) => !o)}
           style={{ backgroundColor: swatch }}
         />
@@ -100,15 +94,26 @@ export function SyncCalendarRow({
         )}
       </div>
 
-      <span className="min-w-0 flex-1 truncate text-sm">{calendar.displayName}</span>
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate text-base",
+          calendar.enabled ? "text-foreground" : "text-text-secondary"
+        )}
+      >
+        {calendar.displayName}
+      </span>
 
-      {calendar.enabled && (
-        <span className="shrink-0 text-xs text-muted-foreground">{statusText}</span>
-      )}
-
-      {calendar.enabled && (
-        <SyncStatusDot label={`${calendar.displayName}: ${dot.label}`} state={dot.state} />
-      )}
+      <div className="flex shrink-0 items-center gap-[10px]">
+        {calendar.enabled && <span className="text-sm text-text-tertiary">{statusText}</span>}
+        {calendar.enabled && (
+          <SyncStatusDot label={`${calendar.displayName}: ${dot.label}`} state={dot.state} />
+        )}
+        <Switch
+          aria-label={`Sync ${calendar.displayName}`}
+          checked={calendar.enabled}
+          onCheckedChange={toggle}
+        />
+      </div>
 
       <ConfirmDialog
         confirmLabel="Turn on"

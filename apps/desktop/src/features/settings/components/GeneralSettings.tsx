@@ -3,7 +3,14 @@
 
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  SettingsCard,
+  SettingsGroup,
+  SettingsRow,
+  SettingsView,
+} from "@/shared/components/SettingsGroup";
 
 import { resetPreferences } from "../utils/resetPreferences";
 import { GeneralSettingsAbout } from "./GeneralSettingsAbout";
@@ -12,34 +19,30 @@ import { GeneralSettingsPreferences } from "./GeneralSettingsPreferences";
 
 export function GeneralSettings() {
   return (
-    <div className="max-w-settings">
+    <SettingsView title="General">
       <GeneralSettingsAbout />
       <GeneralSettingsPreferences />
       <GeneralSettingsFeedback />
-      <ResetPreferencesRow />
-    </div>
+      <ResetPreferencesGroup />
+    </SettingsView>
   );
 }
 
-function ResetPreferencesRow() {
+function ResetPreferencesGroup() {
   const [confirming, setConfirming] = useState(false);
 
   return (
-    <section className="mb-8">
-      <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-card px-4 py-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium">Reset preferences</p>
-          <p className="text-xs text-muted-foreground">
-            Returns every setting to its default. Your pages are not touched.
-          </p>
-        </div>
-        <button
-          className="shrink-0 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-destructive transition-colors hover:bg-accent"
-          onClick={() => setConfirming(true)}
+    <SettingsGroup>
+      <SettingsCard>
+        <SettingsRow
+          description="Returns every setting to its default. Your pages are not touched."
+          label="Reset preferences"
         >
-          Reset
-        </button>
-      </div>
+          <Button className="text-overdue" onClick={() => setConfirming(true)} variant="raised">
+            Reset
+          </Button>
+        </SettingsRow>
+      </SettingsCard>
       <ConfirmDialog
         confirmLabel="Reset"
         description="Theme, text sizes, density, the calendar, week start, default folder and reminders go back to their defaults."
@@ -49,6 +52,6 @@ function ResetPreferencesRow() {
         title="Reset preferences?"
         variant="destructive"
       />
-    </section>
+    </SettingsGroup>
   );
 }

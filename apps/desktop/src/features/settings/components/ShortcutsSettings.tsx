@@ -4,6 +4,12 @@
 // and the Quick Add form own, handled inside those components' own keymaps.
 
 import { Keycap } from "@/shared/components/Keycap";
+import {
+  SettingsCard,
+  SettingsGroup,
+  SettingsRow,
+  SettingsView,
+} from "@/shared/components/SettingsGroup";
 import { IS_MACOS } from "@/shared/constants/platform";
 import type { ShortcutDoc } from "@/shared/keyboard/registry";
 import { Keyboard } from "@/shared/keyboard/registry";
@@ -65,33 +71,34 @@ export function ShortcutsSettings() {
   ]);
 
   return (
-    <div className="max-w-settings">
-      <h2 className="mb-1 text-base font-semibold">Keyboard shortcuts</h2>
-      <p className="mb-6 text-sm text-muted-foreground">
-        {IS_MACOS ? "⌘ is Cmd, ⇧ is Shift, ⌥ is Option." : "Ctrl replaces Cmd on this platform."}
-      </p>
-
-      <div className="space-y-6">
-        {groups.map((group) => (
-          <div key={group.label}>
-            <h3 className="mb-2 text-sm font-semibold">{group.label}</h3>
-            <ul
-              aria-label={group.label}
-              className="divide-y divide-border rounded-lg border border-border bg-card"
-            >
+    <SettingsView
+      intro={
+        IS_MACOS ? "⌘ is Cmd, ⇧ is Shift, ⌥ is Option." : "Ctrl replaces Cmd on this platform."
+      }
+      title="Keyboard shortcuts"
+    >
+      {groups.map((group) => (
+        <SettingsGroup key={group.label} title={group.label}>
+          <SettingsCard>
+            <ul aria-label={group.label}>
               {group.items.map((item) => (
-                <li
-                  className="flex items-center justify-between gap-4 px-4 py-2.5"
-                  key={`${item.group}-${item.label}`}
-                >
-                  <span className="text-sm">{item.label}</span>
-                  <Keycap combo={item.combo} />
+                <li key={`${item.group}-${item.label}`}>
+                  <SettingsRow
+                    className="min-h-[calc(32px*var(--ui-text-scale,1))] py-[5px]"
+                    label={item.label}
+                    labelClassName="font-normal"
+                  >
+                    <Keycap
+                      className="h-[calc(20px*var(--ui-text-scale,1))] px-[6px] text-sm"
+                      combo={item.combo}
+                    />
+                  </SettingsRow>
                 </li>
               ))}
             </ul>
-          </div>
-        ))}
-      </div>
-    </div>
+          </SettingsCard>
+        </SettingsGroup>
+      ))}
+    </SettingsView>
   );
 }
