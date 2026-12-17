@@ -13,6 +13,7 @@ export type { WriteOutcome } from "./cache/pageStore";
 export { ViewCache, viewName } from "./cache/viewCache";
 export type { FetchToken, ViewEntry } from "./cache/viewCache";
 export {
+  allDayExtraDays,
   assignAllDayRows,
   assignStableAllDayRows,
   barPositionStyle,

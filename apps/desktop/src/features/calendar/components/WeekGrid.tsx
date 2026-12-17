@@ -22,6 +22,7 @@ import { useTimedResize } from "../hooks/useTimedResize";
 import { occurrenceKeys } from "../utils/blockKeys";
 import { disableSelect, enableSelect } from "../utils/dragSelect";
 import { eatNextClick } from "../utils/eatNextClick";
+import type { AllDayDropTarget } from "./AllDaySection";
 import { AllDaySection } from "./AllDaySection";
 import type { DragGhost } from "./DayColumn";
 import { DayColumn } from "./DayColumn";
@@ -205,6 +206,14 @@ export function WeekGrid({
       )
     : pages;
 
+  const allDayDropTarget: AllDayDropTarget | null = externalPreview?.isAllDay
+    ? { dayIndex: externalPreview.dayIndex, folderColor: externalPreview.folderColor, pageId: null }
+    : timedDragAllDayTarget
+      ? { ...timedDragAllDayTarget, pageId: timedDraggingPageId }
+      : allDayDragHoverIndex !== null
+        ? { dayIndex: allDayDragHoverIndex, folderColor: undefined, pageId: allDayDraggingPageId }
+        : null;
+
   return (
     <CalendarSettingsContext.Provider value={settingsValue}>
       <div
@@ -217,7 +226,6 @@ export function WeekGrid({
         <DayHeaderRow days={days} onCreateDragStart={handleAllDayCreateDragStart} today={today} />
 
         <AllDaySection
-          allDayDragHoverIndex={allDayDragHoverIndex}
           autoOpenPageId={autoOpenPageId}
           createPreview={
             allDayCreatePreview
@@ -229,6 +237,7 @@ export function WeekGrid({
           }
           days={days}
           draggingPageId={allDayDraggingPageId}
+          dropTarget={allDayDropTarget}
           height={allDay.height}
           onAutoOpenConsumed={onAutoOpenConsumed}
           onAutoOpenDismissed={onAutoOpenDismissed}
@@ -238,11 +247,6 @@ export function WeekGrid({
           onPageDoubleClick={onPageDoubleClick}
           onResizeStart={allDay.onResizeStart}
           pages={displayedAllDayPages}
-          timedDragTarget={
-            externalPreview?.isAllDay
-              ? { dayIndex: externalPreview.dayIndex, folderColor: externalPreview.folderColor }
-              : timedDragAllDayTarget
-          }
         />
 
         <div aria-label="Time grid" className="min-h-0 flex-1 overflow-y-auto" ref={scrollRef}>

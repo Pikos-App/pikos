@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
+import type { AllDayDropTarget } from "./AllDaySection";
 import { AllDaySection } from "./AllDaySection";
 
 afterEach(cleanup);
@@ -30,16 +31,20 @@ function allDayPage(i: number): PageSummary {
   };
 }
 
-function renderStrip(pages: PageSummary[], height: number) {
+function renderStrip(
+  pages: PageSummary[],
+  height: number,
+  drag: { draggingPageId: string; dropTarget: AllDayDropTarget } | null = null
+) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(new Date(2099, 0, 5), i));
   renderWithProviders(
     <CalendarSettingsProvider>
       <AllDaySection
-        allDayDragHoverIndex={null}
         autoOpenPageId={null}
         createPreview={null}
         days={days}
-        draggingPageId={null}
+        draggingPageId={drag?.draggingPageId ?? null}
+        dropTarget={drag?.dropTarget ?? null}
         height={height}
         onAutoOpenConsumed={vi.fn()}
         onAutoOpenDismissed={vi.fn()}
@@ -49,7 +54,6 @@ function renderStrip(pages: PageSummary[], height: number) {
         onPageDoubleClick={vi.fn()}
         onResizeStart={vi.fn()}
         pages={pages}
-        timedDragTarget={null}
       />
     </CalendarSettingsProvider>
   );
@@ -83,6 +87,20 @@ describe("AllDaySection", () => {
     fireEvent.scroll(strip, { target: { scrollTop: 32 } });
 
     expect(bars.style.maskImage).toBe("");
+  });
+
+  it("draws the dragged page's chip, at its full length, on the day it would drop on", () => {
+    const trip = { ...allDayPage(0), scheduledEnd: "2099-01-07", title: "Trip" };
+    renderStrip([trip], 60, {
+      draggingPageId: trip.id,
+      dropTarget: { dayIndex: 3, folderColor: undefined, pageId: trip.id },
+    });
+
+    const preview = screen.getByTestId("all-day-drop-preview");
+    expect(preview).toHaveTextContent("Trip");
+    expect(preview.style.left).toMatch(/^42\.857\d*%$/);
+    expect(preview.style.width).toMatch(/^calc\(42\.857\d*% - 2px\)$/);
+    expect(preview.style.top).toBe(`${DEFAULT_METRICS.allDayTopPadding}px`);
   });
 
   it("draws every bar at full strength when they all fit", () => {

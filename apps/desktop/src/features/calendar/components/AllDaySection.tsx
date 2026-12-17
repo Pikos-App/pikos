@@ -1,9 +1,11 @@
 import type { PageSummary } from "@pikos/core";
 import {
+  allDayExtraDays,
   assignStableAllDayRows,
   barPositionStyle,
   buildAllDayBars,
   firstFreeRowInSpan,
+  isDone,
 } from "@pikos/core";
 import { format } from "date-fns";
 import { useState } from "react";
@@ -13,7 +15,13 @@ import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 
-import { BAR_EDGE_CLASSES, chipFolderStyle, WEEKEND_TINT_CLASS } from "../utils/calendarColors";
+import {
+  BAR_EDGE_CLASSES,
+  CHIP_BASE_CLASSES,
+  chipFolderStyle,
+  DONE_BLOCK_CLASS,
+  WEEKEND_TINT_CLASS,
+} from "../utils/calendarColors";
 import { CALENDAR_GUTTER_WIDTH } from "../utils/gutterWidth";
 import { AllDayBar } from "./AllDayBar";
 
@@ -25,14 +33,22 @@ const OVERSCAN_ROWS = 4;
  *  the fade a bar cut by the strip's edge reads as broken rather than scrollable. */
 const FADE_ROWS = 0.75;
 
+/** Where a drag would drop a page into the strip. A page dragged within the calendar names itself,
+ *  so its chip can be drawn there; a page dragged in from a list has no chip to draw yet. */
+export interface AllDayDropTarget {
+  dayIndex: number;
+  folderColor: string | undefined;
+  pageId: string | null;
+}
+
 interface AllDaySectionProps {
-  allDayDragHoverIndex: number | null;
   autoOpenPageId: string | null;
   /** Ghost overlay spanning [startDayIndex..endDayIndex] at the first-free row during drag-to-create;
    *  absolute, so it stays outside bar layout. */
   createPreview: { startDayIndex: number; endDayIndex: number } | null;
   days: Date[];
   draggingPageId: string | null;
+  dropTarget: AllDayDropTarget | null;
   height: number;
   onAutoOpenConsumed: () => void;
   onAutoOpenDismissed: () => void;
@@ -52,7 +68,6 @@ interface AllDaySectionProps {
   onPageDoubleClick: (pageId: string) => void;
   onResizeStart: (e: React.PointerEvent<HTMLElement>) => void;
   pages: PageSummary[];
-  timedDragTarget: { dayIndex: number; folderColor: string | undefined } | null;
 }
 
 /**
@@ -61,11 +76,11 @@ interface AllDaySectionProps {
  * handle striping, dividers, drag-target highlight and click-to-create.
  */
 export function AllDaySection({
-  allDayDragHoverIndex,
   autoOpenPageId,
   createPreview,
   days,
   draggingPageId,
+  dropTarget,
   height,
   onAutoOpenConsumed,
   onAutoOpenDismissed,
@@ -75,7 +90,6 @@ export function AllDaySection({
   onPageDoubleClick,
   onResizeStart,
   pages,
-  timedDragTarget,
 }: AllDaySectionProps) {
   const { folders } = usePages();
   const { highlightedPageId } = useUI();
@@ -131,6 +145,30 @@ export function AllDaySection({
       firstFreeRowInSpan(slotsByDay, previewBounds.lo, previewBounds.hi) * metrics.allDayRowHeight
     : 0;
 
+  const dropPage = dropTarget?.pageId ? pages.find((p) => p.id === dropTarget.pageId) : undefined;
+  const dropBounds = dropTarget
+    ? {
+        hi: Math.min(
+          columnCount - 1,
+          dropTarget.dayIndex + allDayExtraDays(dropPage?.scheduledStart, dropPage?.scheduledEnd)
+        ),
+        lo: dropTarget.dayIndex,
+      }
+    : null;
+  // Rows laid out without the dragged page, so it doesn't count its own old place as taken.
+  const dropTopPx = dropBounds
+    ? metrics.allDayTopPadding +
+      firstFreeRowInSpan(
+        assignStableAllDayRows(
+          pages.filter((p) => p.id !== dropTarget?.pageId),
+          days
+        ),
+        dropBounds.lo,
+        dropBounds.hi
+      ) *
+        metrics.allDayRowHeight
+    : 0;
+
   function handleColumnPointerDown(e: React.PointerEvent, dayIndex: number) {
     if (!e.isPrimary || e.button !== 0) return;
     e.preventDefault();
@@ -152,8 +190,8 @@ export function AllDaySection({
           <div className="relative flex flex-1" style={{ minHeight: contentMinHeight }}>
             {days.map((day, dayIndex) => {
               const weekend = day.getDay() === 0 || day.getDay() === 6;
-              const isAllDayTarget = allDayDragHoverIndex === dayIndex;
-              const isTimedTarget = timedDragTarget?.dayIndex === dayIndex;
+              const isDropTarget =
+                dropBounds != null && dayIndex >= dropBounds.lo && dayIndex <= dropBounds.hi;
               return (
                 <div
                   aria-label={`All-day events, ${format(day, "EEEE MMMM d")}`}
@@ -163,7 +201,7 @@ export function AllDaySection({
                     // first column keeps its border: the gutter beside it is empty here, so the line closes the row.
                     "relative min-w-0 flex-1 cursor-cell border-l border-border-grid",
                     weekend && WEEKEND_TINT_CLASS,
-                    (isAllDayTarget || isTimedTarget) && "bg-accent/30"
+                    isDropTarget && "bg-accent/30"
                   )}
                   data-day-index={dayIndex}
                   key={day.toISOString()}
@@ -205,6 +243,35 @@ export function AllDaySection({
                 );
               })}
             </div>
+
+            {dropBounds && dropTarget && (
+              <div
+                aria-hidden
+                className={cn(
+                  "pointer-events-none absolute flex items-center gap-1 opacity-80",
+                  CHIP_BASE_CLASSES,
+                  dropPage && isDone(dropPage) && DONE_BLOCK_CLASS
+                )}
+                data-testid="all-day-drop-preview"
+                style={{
+                  ...chipFolderStyle(
+                    dropPage?.folderId
+                      ? folderColorMap.get(dropPage.folderId)
+                      : dropTarget.folderColor
+                  ),
+                  left: `${(dropBounds.lo / columnCount) * 100}%`,
+                  top: dropTopPx,
+                  width: `calc(${((dropBounds.hi - dropBounds.lo + 1) / columnCount) * 100}% - 2px)`,
+                }}
+              >
+                {dropPage && (
+                  <>
+                    <span className="h-3 w-3 shrink-0 rounded-sm border border-current/30" />
+                    <span className="min-w-0 truncate">{dropPage.title || "Untitled"}</span>
+                  </>
+                )}
+              </div>
+            )}
 
             {previewBounds && (
               <div
