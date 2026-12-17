@@ -12,6 +12,7 @@ import {
   registerListMotion,
   RETURN_MS,
   type RowBox,
+  SUN_MS,
   translateY,
 } from "./listMotion";
 
@@ -348,6 +349,18 @@ describe("list motion in the list", () => {
     expect(fade?.keyframes).toEqual([{ opacity: 0.5 }, { opacity: 1 }]);
     expect(fade?.options).toMatchObject({ duration: RETURN_MS });
     expect(list.glidesOf("b")).toHaveLength(1);
+  });
+
+  it("turns the sun in when a tick empties the list", () => {
+    captureListMotion({ ticked: ["a", "b", "c", "d"] });
+    list.setRows([["empty-state", 0, "empty-state"]]);
+    const sun = document.createElement("span");
+    sun.setAttribute("data-turns-in", "");
+    list.rowOf("empty-state").append(sun);
+    playListMotion(VIEW);
+
+    const turn = list.animations.find((a) => a.element === sun);
+    expect(turn?.options).toMatchObject({ duration: SUN_MS });
   });
 
   it("with Reduce Motion, cross-fades the copy and lets the rows jump", () => {

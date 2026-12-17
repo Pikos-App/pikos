@@ -1,6 +1,6 @@
 // The page list's motion after an edit: rows glide from where they were to where they are, a ticked
-// row leaves a copy of itself with its box ticked, and a row an Undo brings back fades up. One measure
-// before the edit, one after React commits it.
+// row leaves a copy of itself with its box ticked, a row an Undo brings back fades up, and the sun
+// turns in when a tick empties Today. One measure before the edit, one after React commits it.
 //
 // Nothing waits on any of it. The list is true on the first frame and the motion only decorates it:
 // a row's glide animates the `translate` property, which composes with the virtualizer's transform,
@@ -25,6 +25,7 @@ export const COPY_FADE_MS = 160;
 export const COPY_FADE_REDUCED_MS = 120;
 /** How far the copy drifts as it fades. */
 const COPY_DRIFT_PX = 6;
+export const SUN_MS = 200;
 
 /** A capture whose edit never reaches the list (a dialog took over, the write failed) is dropped
  *  after this, so a later, unrelated change can't play it. */
@@ -129,6 +130,7 @@ interface Capture {
   copies: Map<string, Copy>;
   except: Set<string>;
   isRestoring: boolean;
+  isTick: boolean;
 }
 
 let host: ListMotionHost | null = null;
@@ -190,6 +192,7 @@ export function captureListMotion({
     copies,
     except: new Set([...except, ...(isSameView && pending ? pending.except : [])]),
     isRestoring: isRestoring || (isSameView && pending ? pending.isRestoring : false),
+    isTick: ticked.length > 0 || (isSameView && pending ? pending.isTick : false),
     view: hostView,
   };
 }
@@ -249,7 +252,13 @@ export function playListMotion(view: string): void {
     const isStillListed = boxes.has(id);
     if (!isStillListed) leave(list.copies, copy, reduce);
   }
+
+  const isAllClear = capture.isTick && plan.arrived.includes(EMPTY_STATE_KEY);
+  if (isAllClear && !reduce) turnInSun(elements.get(EMPTY_STATE_KEY));
 }
+
+/** The key the list's empty state is rendered under. */
+const EMPTY_STATE_KEY = "empty-state";
 
 function measure(list: ListMotionHost): Measured {
   const boxes = new Map<string, RowBox>();
@@ -362,4 +371,15 @@ function leave(layer: HTMLElement, { node, top }: Copy, reduce: boolean) {
       );
   fade.addEventListener("finish", () => node.remove());
   fade.addEventListener("cancel", () => node.remove());
+}
+
+function turnInSun(emptyState: HTMLElement | undefined) {
+  const sun = emptyState?.querySelector("[data-turns-in]");
+  sun?.animate(
+    [
+      { opacity: 0.4, transform: "rotate(-45deg) scale(0.8)" },
+      { opacity: 1, transform: "none" },
+    ],
+    { duration: SUN_MS, easing: STRONG_EASE_OUT }
+  );
 }

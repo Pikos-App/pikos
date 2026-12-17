@@ -44,6 +44,7 @@ export function PageListEmptyState({
     return (
       <EmptyState
         icon={Sun}
+        iconTurnsIn
         message={isDayDone ? "All done for today" : "Nothing scheduled for today"}
       >
         <CmdNHint />
