@@ -7,27 +7,20 @@ import { cn } from "@/lib/utils";
 // do: rem resolves against the root font size, which the scale setting deliberately never
 // touches, so the switch would stay at its 13px-base size beside a doubled label.
 
-function Switch({
-  className,
-  size = "default",
-  ...props
-}: React.ComponentProps<typeof SwitchPrimitive.Root> & {
-  size?: "sm" | "default";
-}) {
+/** The Mac's switch: a teal track when on, and off the strong hairline's grey, so it darkens with
+ *  Increase Contrast. The thumb is white in both themes. */
+function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) {
   return (
     <SwitchPrimitive.Root
       className={cn(
-        "peer group/switch inline-flex shrink-0 items-center rounded-full border border-transparent shadow-xs transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-[calc(1.15rem*var(--ui-text-scale,1))] data-[size=default]:w-[calc(2rem*var(--ui-text-scale,1))] data-[size=sm]:h-[calc(0.875rem*var(--ui-text-scale,1))] data-[size=sm]:w-[calc(1.5rem*var(--ui-text-scale,1))] data-[state=checked]:bg-primary data-[state=unchecked]:bg-border-control",
+        "peer group/switch inline-flex h-[calc(15px*var(--ui-text-scale,1))] w-[calc(26px*var(--ui-text-scale,1))] shrink-0 items-center rounded-full focus-ring transition-colors duration-[var(--transition-fast)] disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-interactive-primary data-[state=unchecked]:bg-border-hairline-strong",
         className
       )}
-      data-size={size}
       data-slot="switch"
       {...props}
     >
       <SwitchPrimitive.Thumb
-        className={cn(
-          "pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-[calc(1rem*var(--ui-text-scale,1))] group-data-[size=sm]/switch:size-[calc(0.75rem*var(--ui-text-scale,1))] data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=unchecked]:translate-x-0 dark:data-[state=checked]:bg-primary-foreground dark:data-[state=unchecked]:bg-foreground"
-        )}
+        className="pointer-events-none block size-[calc(12px*var(--ui-text-scale,1))] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.25)] transition-transform duration-[var(--transition-fast)] data-[state=checked]:translate-x-[calc(12.5px*var(--ui-text-scale,1))] data-[state=unchecked]:translate-x-[calc(1.5px*var(--ui-text-scale,1))]"
         data-slot="switch-thumb"
       />
     </SwitchPrimitive.Root>

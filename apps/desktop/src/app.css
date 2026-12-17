@@ -405,6 +405,8 @@ html.dragging-resize * {
   --surface-content: #fbfbf9;
   --surface-popover: #ffffff;
   --surface-chip: #f3f2ef;
+  /* A control lifted off a chip-filled track or card. Dark's popover is darker than a chip over the content, so it takes a step lighter than both. */
+  --surface-raised: #ffffff;
   /* A hover in the sidebar. Its ground is a shade off the content's, which leaves no room for a stronger fill before grey text falls below 4.5:1. */
   --surface-hover-fill: rgba(22, 22, 19, 0.05);
   /* A hover on the list and the page: rows and ghost buttons. The strongest fill that keeps grey text at 4.5:1 on the content ground. */
@@ -559,6 +561,7 @@ html.dragging-resize * {
   --surface-content: #1b1b19;
   --surface-popover: #262624;
   --surface-chip: rgba(255, 255, 255, 0.07);
+  --surface-raised: #3a3a37;
   --surface-hover-fill: rgba(255, 255, 255, 0.06);
   --surface-content-hover: rgba(255, 255, 255, 0.09);
   --surface-popover-hover: rgba(255, 255, 255, 0.045);
@@ -665,6 +668,7 @@ html.dragging-resize * {
   --color-surface-content: var(--surface-content);
   --color-surface-popover: var(--surface-popover);
   --color-surface-chip: var(--surface-chip);
+  --color-surface-raised: var(--surface-raised);
   --color-surface-hover-fill: var(--surface-hover-fill);
   --color-surface-content-hover: var(--surface-content-hover);
   --color-surface-popover-hover: var(--surface-popover-hover);

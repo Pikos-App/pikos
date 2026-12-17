@@ -60,7 +60,6 @@ export function SyncCalendarRow({
         aria-label={`Sync ${calendar.displayName}`}
         checked={calendar.enabled}
         onCheckedChange={toggle}
-        size="sm"
       />
 
       <div className="relative">

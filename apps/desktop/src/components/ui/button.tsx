@@ -4,10 +4,10 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-/** A control lifted off a tinted ground: the popover's fill on a hairline and a small shadow. The
+/** A control lifted off a tinted ground: the raised fill on a hairline and a small shadow. The
  *  pressed segment of a segmented control draws the same way. */
 export const RAISED_CLASS =
-  "bg-surface-popover shadow-[0_0_0_0.5px_var(--border-hairline-strong),var(--shadow-app-sm)]";
+  "bg-surface-raised shadow-[0_0_0_0.5px_var(--border-hairline-strong),var(--shadow-app-sm)]";
 
 /** The app's one button: 24pt, a 6pt corner, 12/500 text. Every box and inset is a calc against
  *  the interface text scale, because a plain rem resolves against the root font size, which that

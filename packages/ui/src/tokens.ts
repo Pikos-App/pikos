@@ -305,6 +305,12 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       { dark: hex("#262624"), name: "surface-popover", value: hex("#ffffff") },
       { dark: rgba(255, 255, 255, 0.07), name: "surface-chip", value: hex("#f3f2ef") },
       {
+        dark: hex("#3a3a37"),
+        doc: "A control lifted off a chip-filled track or card. Dark's popover is darker than a chip over the content, so it takes a step lighter than both.",
+        name: "surface-raised",
+        value: hex("#ffffff"),
+      },
+      {
         dark: rgba(255, 255, 255, 0.06),
         doc: "A hover in the sidebar. Its ground is a shade off the content's, which leaves no room for a stronger fill before grey text falls below 4.5:1.",
         name: "surface-hover-fill",
@@ -542,6 +548,7 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       "surface-content",
       "surface-popover",
       "surface-chip",
+      "surface-raised",
       "surface-hover-fill",
       "surface-content-hover",
       "surface-popover-hover",
