@@ -273,7 +273,12 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         name: "border-secondary",
         value: hex("#e6e5e2"),
       },
-      { dark: hex("#1e1e1b"), name: "border-subtle", value: hex("#f0efed") },
+      {
+        contrast: { dark: hex("#3a3a37"), light: hex("#d5d4d0") },
+        dark: hex("#1e1e1b"),
+        name: "border-subtle",
+        value: hex("#f0efed"),
+      },
       { dark: hex("#2dd4a8"), name: "border-focus", value: hex("#2dd4a8") },
       // An unchecked checkbox's stroke. border-primary is 1.6:1 on the dark ground and 1.3:1 on a
       // selected row; this is 3.3:1 on that row. Light's is 1.5:1 on white until Increase Contrast.

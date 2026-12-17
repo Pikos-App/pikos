@@ -481,6 +481,7 @@ html.dragging-resize * {
     --text-disabled: #62615d;
     --border-primary: #908f8a;
     --border-secondary: #b5b4af;
+    --border-subtle: #d5d4d0;
     --border-control: #7a7975;
     --border-hairline: rgba(22, 22, 19, 0.22);
     --border-hairline-strong: rgba(22, 22, 19, 0.45);
@@ -491,6 +492,7 @@ html.dragging-resize * {
     --text-disabled: #a3a29d;
     --border-primary: #6e6d69;
     --border-secondary: #53524f;
+    --border-subtle: #3a3a37;
     --border-control: #a3a29d;
     --border-hairline: rgba(255, 255, 255, 0.22);
     --border-hairline-strong: rgba(255, 255, 255, 0.4);
