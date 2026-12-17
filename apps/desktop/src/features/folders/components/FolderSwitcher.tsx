@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { FIELD_CLASS } from "@/shared/components/field";
 import {
   MENU_ITEM_CLASS,
   MENU_ITEM_SLOT_CLASS,
@@ -115,7 +116,7 @@ export function FolderSwitcher() {
           <div className="px-2 py-1.5">
             <input
               autoFocus
-              className="type-ui-sm w-full rounded border border-border bg-background px-2 py-1 text-foreground placeholder:text-text-tertiary focus-visible:border-ring focus-visible:outline-none"
+              className={cn(FIELD_CLASS, "w-full")}
               onBlur={() => void commitNewFolder()}
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => {

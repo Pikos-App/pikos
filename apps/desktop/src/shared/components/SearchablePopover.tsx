@@ -5,6 +5,7 @@ import { Popover, PopoverContent } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { scrollByWheel } from "@/shared/utils/scrollByWheel";
 
+import { FIELD_CLASS } from "./field";
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "./floatingPanel";
 import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
 
@@ -76,25 +77,23 @@ export function SearchablePopover({
           },
         })}
       >
-        <div className="flex min-h-[calc(26px*var(--ui-text-scale,1))] items-center">
-          <input
-            autoCapitalize="off"
-            autoComplete="off"
-            autoCorrect="off"
-            autoFocus
-            className="w-full bg-transparent px-2 py-1 text-xs text-foreground outline-none placeholder:text-subtle"
-            onChange={(e) => handleQueryChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") close();
-              if (e.key === "Enter" && query.trim()) {
-                onEnter?.(query.trim());
-                setQuery("");
-              }
-            }}
-            placeholder={placeholder}
-            value={query}
-          />
-        </div>
+        <input
+          autoCapitalize="off"
+          autoComplete="off"
+          autoCorrect="off"
+          autoFocus
+          className={cn(FIELD_CLASS, "w-full")}
+          onChange={(e) => handleQueryChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") close();
+            if (e.key === "Enter" && query.trim()) {
+              onEnter?.(query.trim());
+              setQuery("");
+            }
+          }}
+          placeholder={placeholder}
+          value={query}
+        />
 
         <div className={MENU_SEPARATOR_CLASS} role="separator" />
 
