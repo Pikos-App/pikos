@@ -293,22 +293,19 @@ appTest(
       await expect(calendarOf(app).getByRole("button", { name: /^Echo sync, / })).toHaveCount(1);
     });
 
-    await appTest.step(
-      "CAL-09 the toolbar opens month view and a day returns to the grid",
-      async () => {
-        await app.getByRole("button", { name: "Month view" }).click();
-        await expect(month).toBeVisible();
-        await month
-          .getByRole("button", { name: /^Go to / })
-          .first()
-          .click();
-        await expect(calendarOf(app)).toBeVisible();
-        await expect(month).toHaveCount(0);
-      }
-    );
+    await appTest.step("CAL-09 a day in month view returns to the grid", async () => {
+      await app.keyboard.press("m");
+      await expect(month).toBeVisible();
+      await month
+        .getByRole("button", { name: /^Go to / })
+        .first()
+        .click();
+      await expect(calendarOf(app)).toBeVisible();
+      await expect(month).toHaveCount(0);
+    });
 
     await appTest.step("CAL-09 month view never widens the window", async () => {
-      await app.getByRole("button", { name: "Month view" }).click();
+      await app.keyboard.press("m");
       await app.setViewportSize({ height: 800, width: 1000 });
       await expect(month).toBeVisible();
       await expect
@@ -466,8 +463,8 @@ appTest(
       await expect(palette).not.toBeVisible();
     });
 
-    await appTest.step("CAL-12 m returns to the week grid", async () => {
-      await app.keyboard.press("m");
+    await appTest.step("CAL-12 w returns to the week grid", async () => {
+      await app.keyboard.press("w");
       await expect(calendarOf(app)).toBeVisible();
       await expect.poll(() => firstDay(app)).toBe(today);
     });
@@ -624,8 +621,8 @@ appTest(
 );
 
 appTest(
-  "the calendar header leads with the month, and Day, Week and Month pick the span",
-  { tag: ["@CAL-32"] },
+  "the calendar header leads with the month, and d, w and m pick the span",
+  { tag: ["@CAL-32:2"] },
   async ({ app }) => {
     const cells = allDayCells(app);
     const now = new Date();
@@ -638,14 +635,10 @@ appTest(
       await expect(app.getByRole("heading", { name: "Visible week" })).toHaveText(
         /^[A-Z][a-z]+ \d{4} [A-Z][a-z]{2} \d+ – ([A-Z][a-z]{2} )?\d+$/
       );
-      await expect(app.getByRole("button", { name: "Week view" })).toHaveAttribute(
-        "aria-pressed",
-        "true"
-      );
     });
 
-    await appTest.step("CAL-32 Day shows one day, and its arrows step a day", async () => {
-      await app.getByRole("button", { name: "Day view" }).click();
+    await appTest.step("CAL-32 d shows one day, and its arrows step a day", async () => {
+      await app.keyboard.press("d");
       await expect(cells).toHaveCount(1);
       await expect(dayHeading).toHaveText(dayTitle(now));
       await app.getByRole("button", { exact: true, name: "Next day" }).click();
@@ -654,15 +647,15 @@ appTest(
       await expect(dayHeading).toHaveText(dayTitle(now));
     });
 
-    await appTest.step("CAL-32 Month shows the month alone", async () => {
-      await app.getByRole("button", { name: "Month view" }).click();
+    await appTest.step("CAL-32 m shows the month alone", async () => {
+      await app.keyboard.press("m");
       await expect(app.getByRole("heading", { name: "Visible month" })).toHaveText(
         format(now, "MMMM yyyy")
       );
     });
 
-    await appTest.step("CAL-32 Week goes back to the days-shown setting", async () => {
-      await app.getByRole("button", { name: "Week view" }).click();
+    await appTest.step("CAL-32 w goes back to the days-shown setting", async () => {
+      await app.keyboard.press("w");
       await expect(cells).toHaveCount(7);
     });
   }

@@ -271,7 +271,14 @@ appTest(
 
     await appTest.step("SET-06 the calendar's keys are listed under Calendar", async () => {
       const calendar = settings.getByRole("list", { name: "Calendar" });
-      for (const label of ["Previous week", "Next week", "Jump to today", "Switch to month view"]) {
+      for (const label of [
+        "Previous week",
+        "Next week",
+        "Jump to today",
+        "Switch to day view",
+        "Switch to week view",
+        "Switch to month view",
+      ]) {
         await expect(calendar.getByText(label, { exact: true })).toBeVisible();
       }
     });

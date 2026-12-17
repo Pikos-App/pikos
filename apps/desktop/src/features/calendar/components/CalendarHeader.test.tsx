@@ -28,7 +28,6 @@ function renderHeader(
         onNextWeek={() => {}}
         onPrevWeek={() => {}}
         onToday={() => {}}
-        onViewModeChange={() => {}}
         referenceDate={new Date(referenceDate)}
         viewMode={viewMode}
       />
@@ -98,29 +97,6 @@ describe("CalendarHeader's title", () => {
     renderHeader("2026-09-15T09:00:00", "2026-09-15T12:00:00", { viewMode: "month" });
     expect(screen.getByRole("heading", { name: "Visible month" })).toHaveTextContent(
       /^September 2026$/
-    );
-  });
-});
-
-describe("CalendarHeader's span control", () => {
-  afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-  });
-
-  it("presses the segment for the view shown", () => {
-    renderHeader("2026-09-15T09:00:00", "2026-09-15T12:00:00", { viewMode: "day" });
-    expect(screen.getByRole("button", { name: "Day view" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
-    expect(screen.getByRole("button", { name: "Week view" })).toHaveAttribute(
-      "aria-pressed",
-      "false"
-    );
-    expect(screen.getByRole("button", { name: "Month view" })).toHaveAttribute(
-      "aria-pressed",
-      "false"
     );
   });
 });

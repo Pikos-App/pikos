@@ -126,9 +126,19 @@ export function EditorPanel() {
     label: "Jump to today",
     when: calendarShown,
   });
-  useKeyboardShortcut("m", () => setViewMode(isMonth ? "time" : "month"), {
+  useKeyboardShortcut("d", () => setViewMode("day"), {
     group: "Calendar",
-    label: isMonth ? "Switch to week view" : "Switch to month view",
+    label: "Switch to day view",
+    when: calendarShown,
+  });
+  useKeyboardShortcut("w", () => setViewMode("time"), {
+    group: "Calendar",
+    label: "Switch to week view",
+    when: calendarShown,
+  });
+  useKeyboardShortcut("m", () => setViewMode("month"), {
+    group: "Calendar",
+    label: "Switch to month view",
     when: calendarShown,
   });
 
@@ -154,7 +164,6 @@ export function EditorPanel() {
             onNextWeek={handleNextWeek}
             onPrevWeek={handlePrevWeek}
             onToday={handleToday}
-            onViewModeChange={setViewMode}
             referenceDate={referenceDate}
             viewMode={viewMode}
           />

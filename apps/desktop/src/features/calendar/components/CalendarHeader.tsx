@@ -5,9 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
-import { SEGMENT_TRACK_CLASS, segmentClass } from "@/shared/components/segmented";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { useNow } from "@/shared/hooks/useNow";
 
@@ -18,21 +16,13 @@ interface CalendarHeaderProps {
   onToday: () => void;
   referenceDate: Date;
   viewMode: CalendarViewMode;
-  onViewModeChange: (v: CalendarViewMode) => void;
 }
-
-const VIEW_SEGMENTS: { label: string; mode: CalendarViewMode }[] = [
-  { label: "Day", mode: "day" },
-  { label: "Week", mode: "time" },
-  { label: "Month", mode: "month" },
-];
 
 export function CalendarHeader({
   dayCount,
   onNextWeek,
   onPrevWeek,
   onToday,
-  onViewModeChange,
   referenceDate,
   viewMode,
 }: CalendarHeaderProps) {
@@ -115,21 +105,6 @@ export function CalendarHeader({
             </span>
           </TooltipContent>
         </Tooltip>
-      </div>
-      {/* The day count stays a preference (Settings → Calendar days shown); Week shows that many. */}
-      <div aria-label="Calendar span" className={SEGMENT_TRACK_CLASS} role="group">
-        {VIEW_SEGMENTS.map(({ label, mode }) => (
-          <button
-            aria-label={`${label} view`}
-            aria-pressed={viewMode === mode}
-            className={cn(segmentClass(viewMode === mode), "type-ui px-2.5")}
-            key={mode}
-            onClick={() => onViewModeChange(mode)}
-            type="button"
-          >
-            {label}
-          </button>
-        ))}
       </div>
     </>
   );

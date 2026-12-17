@@ -152,6 +152,17 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .id("go_to_today")
         .build(handle)?;
 
+    // No keys: the calendar's D, W and M are bare letters too, and Cmd+1 to 9 open folders.
+    let day_view = MenuItemBuilder::new("Day View")
+        .id("calendar_day_view")
+        .build(handle)?;
+    let week_view = MenuItemBuilder::new("Week View")
+        .id("calendar_week_view")
+        .build(handle)?;
+    let month_view = MenuItemBuilder::new("Month View")
+        .id("calendar_month_view")
+        .build(handle)?;
+
     let toggle_sidebar = MenuItemBuilder::new("Hide Sidebar")
         .id("toggle_sidebar")
         .accelerator("CmdOrCtrl+\\")
@@ -194,6 +205,9 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&text_actual_size)
         .separator()
         .item(&toggle_calendar)
+        .item(&day_view)
+        .item(&week_view)
+        .item(&month_view)
         .item(&go_to_today)
         .item(&taller_hours)
         .item(&shorter_hours)
@@ -550,6 +564,9 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
         | "settings"
         | "toggle_sidebar"
         | "toggle_calendar"
+        | "calendar_day_view"
+        | "calendar_week_view"
+        | "calendar_month_view"
         | "check_updates"
         | "keyboard_shortcuts"
         | "go_back"

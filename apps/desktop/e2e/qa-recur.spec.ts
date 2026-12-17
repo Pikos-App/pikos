@@ -605,7 +605,7 @@ appTest(
 
       await appTest.step(`RECUR-12 two months on it lands on the ${date.detail}`, async () => {
         await openCalendarMode(app);
-        await app.getByRole("button", { name: "Month view" }).click();
+        await app.keyboard.press("m");
         const month = app.getByRole("region", { name: "Month calendar" });
         for (
           let m = 0;
@@ -616,7 +616,7 @@ appTest(
         }
         const cell = month.getByLabel(date.cell.replace(/^Go to /, "Events on "));
         await expect(cell.getByRole("button", { name: new RegExp(`^${title}`) })).toBeVisible();
-        await app.getByRole("button", { name: "Week view" }).click();
+        await app.keyboard.press("w");
         await app.getByRole("button", { name: "Editor view" }).click();
       });
     }
@@ -899,7 +899,7 @@ appTest(
     await openCalendarMode(app);
 
     async function expectNineOn(goTo: string) {
-      await app.getByRole("button", { name: "Month view" }).click();
+      await app.keyboard.press("m");
       const month = app.getByRole("region", { name: "Month calendar" });
       for (
         let m = 0;

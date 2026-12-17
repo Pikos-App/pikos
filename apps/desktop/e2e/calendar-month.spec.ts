@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { test as appTest, expect, openCalendarMode, quickAdd } from "./fixtures";
 
 async function switchToMonth(app: Page) {
-  await app.getByRole("button", { name: "Month view" }).click();
+  await app.keyboard.press("m");
   await expect(app.getByRole("region", { name: "Month calendar" })).toBeVisible();
 }
 

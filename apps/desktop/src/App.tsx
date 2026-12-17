@@ -1,4 +1,4 @@
-import { DEFAULT_CALENDAR_DENSITY, toStorageError } from "@pikos/core";
+import { type CalendarViewMode, DEFAULT_CALENDAR_DENSITY, toStorageError } from "@pikos/core";
 import { lazy, Suspense, useEffect, useRef } from "react";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -69,6 +69,7 @@ type MenuEventId =
   | "close_page"
   | "settings"
   | "toggle_calendar"
+  | keyof typeof CALENDAR_VIEW_MENU_ITEMS
   | "check_updates"
   | "keyboard_shortcuts"
   | "go_back"
@@ -80,6 +81,18 @@ type MenuEventId =
   | keyof typeof COMMAND_MENU_ITEMS
   | ScreenMenuId
   | PageMenuId;
+
+/** View's calendar spans, which show the calendar as well as switching it, so they work from the
+ *  editor too, where the calendar's own keys don't. */
+const CALENDAR_VIEW_MENU_ITEMS = {
+  calendar_day_view: "day",
+  calendar_month_view: "month",
+  calendar_week_view: "time",
+} as const satisfies Record<string, CalendarViewMode>;
+
+function isCalendarViewMenuItem(id: MenuEventId): id is keyof typeof CALENDAR_VIEW_MENU_ITEMS {
+  return id in CALENDAR_VIEW_MENU_ITEMS;
+}
 
 /** Menu items that stand for a command a screen binds to a key, by that command's label. */
 export const COMMAND_MENU_ITEMS = {
@@ -162,7 +175,10 @@ export function useMenuEvents() {
           calendarRef.current.setDensity(DEFAULT_CALENDAR_DENSITY);
           break;
         default:
-          if (isCommandMenuItem(id)) Keyboard.runCommand(COMMAND_MENU_ITEMS[id]);
+          if (isCalendarViewMenuItem(id)) {
+            calendarRef.current.setViewMode(CALENDAR_VIEW_MENU_ITEMS[id]);
+            setRightPanel("calendar");
+          } else if (isCommandMenuItem(id)) Keyboard.runCommand(COMMAND_MENU_ITEMS[id]);
           else if (isScreenMenuId(id)) runScreenMenu(id);
           else runPageMenuCommand(id);
       }
