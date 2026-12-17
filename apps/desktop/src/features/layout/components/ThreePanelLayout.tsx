@@ -191,12 +191,18 @@ export function ThreePanelLayout() {
       <DragOverlay dropAnimation={null} modifiers={activePageData ? [besideCursor] : []}>
         {activePageData && !isDraggingOverCalendar ? (
           <div
+            // The shadow sits on its own layer so the lift can fade it in.
             className={cn(
-              "flex cursor-grabbing items-center gap-2 px-2 py-1.5 text-sm font-medium",
-              FLOATING_CLASS
+              "animate-lift relative flex origin-top-left cursor-grabbing items-center gap-2 px-2 py-1.5 text-sm font-medium",
+              FLOATING_CLASS,
+              "shadow-none"
             )}
             data-testid="page-drag-ghost"
           >
+            <span
+              aria-hidden
+              className="animate-shadow-in pointer-events-none absolute inset-0 rounded-[inherit] shadow-(--shadow-app-popover)"
+            />
             {activePageData.title || "Untitled"}
             {draggedPageCount > 1 && (
               <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground">

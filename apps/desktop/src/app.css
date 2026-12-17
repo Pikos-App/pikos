@@ -86,6 +86,33 @@ html.dragging-resize * {
   animation: block-settle var(--transition-fast);
 }
 
+/* The drag pill lifts off the list: a little small, then just past full size, as its shadow fades
+   in on a layer of its own. Keyframes, since html.dragging-grab zeroes every transition. */
+@keyframes lift {
+  from {
+    transform: scale(0.96);
+  }
+  to {
+    transform: scale(1.02);
+  }
+}
+@keyframes shadow-in {
+  from {
+    opacity: 0;
+  }
+}
+.animate-lift {
+  animation: lift var(--transition-fast) both;
+}
+.animate-shadow-in {
+  animation: shadow-in var(--transition-fast);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-lift {
+    animation: none;
+  }
+}
+
 /* A count rolling to its new number (RollingCount): down for one fewer, up for one more. */
 @keyframes count-out-down {
   to {
