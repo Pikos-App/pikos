@@ -118,7 +118,7 @@ describe("today view", () => {
     expect(types).toEqual(["page", "completed-toggle"]);
   });
 
-  it("overdue header is marked collapsible, today header is not", () => {
+  it("overdue header is marked collapsible, and today's pages under it are headed Scheduled, not collapsible", () => {
     const { rows } = buildPageListRows(
       defaults({
         isTodayView: true,
@@ -131,7 +131,7 @@ describe("today view", () => {
     const headers = rows.filter((r) => r.type === "section-header");
     expect(headers).toHaveLength(2);
     expect(headers[0]).toMatchObject({ collapsible: true, label: "Overdue" });
-    expect(headers[1]).toMatchObject({ collapsible: false, label: "Today" });
+    expect(headers[1]).toMatchObject({ collapsible: false, label: "Scheduled" });
   });
 
   it("does not include collapsed overdue pages in pageToRowIndex", () => {

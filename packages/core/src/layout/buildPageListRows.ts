@@ -169,7 +169,7 @@ export function buildPageListRows(input: BuildPageListRowsInput): BuildPageListR
           collapsible: false,
           count: today.length,
           key: "today-header",
-          label: "Today",
+          label: "Scheduled",
           type: "section-header",
         });
       }

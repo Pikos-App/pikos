@@ -266,12 +266,14 @@ appTest(
     const overdue = await expandOverdue(app);
 
     await appTest.step(
-      "LIST-04 Overdue and Today are headings, with Move to today beside Overdue's, not in it",
+      "LIST-04 Overdue and Scheduled are headings, with Move to today beside Overdue's, not in it",
       async () => {
         const overdueHeading = app.getByRole("heading", { level: 2, name: /^Overdue · \d+$/ });
         await expect(overdueHeading.getByRole("button", { name: /^Overdue/ })).toBeVisible();
         await expect(overdueHeading.getByRole("button", { name: "Move to today" })).toHaveCount(0);
-        await expect(app.getByRole("heading", { level: 2, name: /^Today · \d+$/ })).toBeVisible();
+        await expect(
+          app.getByRole("heading", { level: 2, name: /^Scheduled · \d+$/ })
+        ).toBeVisible();
       }
     );
 
@@ -497,7 +499,7 @@ appTest(
     await quickAdd(app, "water the plants today");
     await app.getByRole("button", { name: /^Today/ }).click();
     const overdue = app.getByRole("heading", { level: 2, name: /^Overdue · \d+$/ });
-    const today = app.getByRole("heading", { level: 2, name: /^Today · \d+$/ });
+    const today = app.getByRole("heading", { level: 2, name: /^Scheduled · \d+$/ });
     const band = (heading: Locator) =>
       heading.locator("xpath=..").evaluate((el) => {
         const style = getComputedStyle(el);
@@ -508,7 +510,7 @@ appTest(
         };
       });
 
-    await appTest.step("LIST-27 no rule or fill around Overdue or Today", async () => {
+    await appTest.step("LIST-27 no rule or fill around Overdue or Scheduled", async () => {
       const none = { background: "rgba(0, 0, 0, 0)", bottom: "0px", top: "0px" };
 
       expect(await band(overdue)).toEqual(none);
