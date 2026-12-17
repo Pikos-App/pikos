@@ -75,11 +75,12 @@ html.dragging-resize * {
   }
 }
 
-/* Starts from the drag ghost's opacity; no `to`, so it ends on the block's own. */
+/* Starts from the drag ghost's opacity; no `to`, so it ends on the block's own. Opacity alone, so
+   it stays on the compositor: a block clips its children, so its shadow has no layer of its own to
+   fade, and animating the block's box-shadow repaints it every frame. */
 @keyframes block-settle {
   from {
     opacity: 0.8;
-    box-shadow: var(--shadow-app-md);
   }
 }
 .animate-block-settle {
