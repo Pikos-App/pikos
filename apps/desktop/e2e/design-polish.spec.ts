@@ -185,3 +185,55 @@ appTest(
     expect(lastBox.y).toBeGreaterThanOrEqual(lineBox.y + lineBox.height - 1);
   }
 );
+
+appTest("a button is 24 tall with a 6pt corner and 12/500 text", async ({ app }) => {
+  await app.keyboard.press(mod("Mod+n"));
+  const add = app.getByRole("dialog", { name: "Quick Add" }).getByRole("button", { name: "Add" });
+  await expect(add).toBeVisible();
+
+  expect(Math.round((await add.boundingBox())!.height)).toBe(24);
+  expect(await computed(add, "border-top-left-radius")).toBe("6px");
+  expect(await computed(add, "font-size")).toBe("12px");
+  expect(await computed(add, "font-weight")).toBe("500");
+});
+
+appTest(
+  "a keycap is one cap in the system font at 11/500, modifiers in Apple's order",
+  async ({ app }) => {
+    await app.keyboard.press(mod("Mod+k"));
+    await app
+      .getByRole("dialog")
+      .getByPlaceholder("Search pages, or > for commands…")
+      .fill(">calendar");
+    // Registered as Mod+Shift+C; the Mac writes ⇧ before ⌘.
+    const cap = app.getByRole("dialog").locator("kbd", { hasText: "⇧⌘C" }).first();
+    await expect(cap).toBeVisible();
+
+    expect(await computed(cap, "font-size")).toBe("11px");
+    expect(await computed(cap, "font-weight")).toBe("500");
+    expect(await computed(cap, "font-family")).toContain("apple-system");
+    expect(await computed(cap, "background-color")).toBe("rgba(0, 0, 0, 0)");
+  }
+);
+
+appTest("the list header's icon buttons are 24pt boxes", async ({ app }) => {
+  const toolbar = app.getByRole("toolbar", { name: "Page actions" });
+  for (const name of ["Search", /^Sort: /, "New page"]) {
+    const box = (await toolbar.getByRole("button", { name }).boundingBox())!;
+    expect(Math.round(box.width), String(name)).toBe(24);
+    expect(Math.round(box.height), String(name)).toBe(24);
+  }
+});
+
+appTest("the find field is the chip fill with no border", async ({ app }) => {
+  await quickAdd(app, "Field check page");
+  await app.locator("[data-page-list-item]").getByText("Field check page").click();
+  await app.getByRole("textbox", { name: "Page content" }).click();
+  await app.keyboard.press(mod("Mod+f"));
+  const field = app.getByPlaceholder("Find…");
+  await expect(field).toBeFocused();
+
+  expect(await computed(field, "border-top-width")).toBe("0px");
+  expect(await computed(field, "border-top-left-radius")).toBe("4px");
+  expect(await computed(field, "background-color")).toBe("rgb(243, 242, 239)");
+});
