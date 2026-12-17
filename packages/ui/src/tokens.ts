@@ -305,10 +305,16 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       { dark: hex("#262624"), name: "surface-popover", value: hex("#ffffff") },
       { dark: rgba(255, 255, 255, 0.07), name: "surface-chip", value: hex("#f3f2ef") },
       {
-        dark: hex("#3a3a37"),
-        doc: "A control lifted off a chip-filled track or card. Dark's popover is darker than a chip over the content, so it takes a step lighter than both.",
+        dark: hex("#4a4a47"),
+        doc: "A control lifted off a chip-filled track or card. In dark it is a clear step lighter than a card, as the Mac's buttons are: the lightest that keeps a picker's tertiary chevron at 3:1 on it.",
         name: "surface-raised",
         value: hex("#ffffff"),
+      },
+      {
+        dark: hex("#fca5a5"),
+        doc: "A destructive word on a raised control, as Reset and Delete in Settings. Dark's raised fill is light enough that the overdue red falls under 4.5:1 on it.",
+        name: "text-destructive-raised",
+        value: hex("#b91c1c"),
       },
       {
         dark: rgba(255, 255, 255, 0.06),
@@ -612,6 +618,7 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       { from: "text-due-soon", name: "due-soon" },
       { from: "text-overdue", name: "overdue" },
       { from: "text-action", name: "action" },
+      { from: "text-destructive-raised", name: "destructive-raised" },
     ],
     comment: ["Short aliases (avoid double text- prefix)"],
   },

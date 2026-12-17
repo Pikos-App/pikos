@@ -260,6 +260,37 @@ function rowOf(settings: Locator, label: string) {
   return settings.locator("[data-settings-row]").filter({ hasText: label });
 }
 
+/** The colour a card is drawn as: its translucent fill laid over the first opaque ground behind it. */
+async function drawnBackground(locator: Locator): Promise<[number, number, number]> {
+  return locator.evaluate((el) => {
+    const channels = (css: string) => (css.match(/[\d.]+/g) ?? []).map(Number);
+    const layers: number[][] = [];
+    for (let node: Element | null = el; node; node = node.parentElement) {
+      const [r = 0, g = 0, b = 0, a = 1] = channels(getComputedStyle(node).backgroundColor);
+      if (a === 0) continue;
+      layers.push([r, g, b, a]);
+      if (a === 1) break;
+    }
+    let drawn = [255, 255, 255];
+    for (const [r, g, b, a] of layers.reverse()) {
+      drawn = [r, g, b].map((c, i) => c! * a! + drawn[i]! * (1 - a!));
+    }
+    return drawn as [number, number, number];
+  });
+}
+
+function contrastRatio(a: readonly number[], b: readonly number[]): number {
+  const luminance = (rgb: readonly number[]) => {
+    const [r, g, b] = rgb.map((c) => {
+      const s = c / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high! + 0.05) / (low! + 0.05);
+}
+
 appTest(
   "a settings group's rows share one card with an 8pt corner, split by inset hairlines",
   async ({ app }) => {
@@ -282,6 +313,44 @@ appTest(
     expect(await line(folder, "background-color")).toBe("rgba(22, 22, 19, 0.08)");
     expect(await line(folder, "left"), "inset to the row's text").toBe("14px");
     expect(await line(folder, "right")).toBe("14px");
+  }
+);
+
+appTest(
+  "in dark a settings card has an edge, and its raised controls are clearly lighter than it",
+  async ({ app }) => {
+    const settings = await openSettings(app, "General");
+    await settings.getByRole("button", { exact: true, name: "Dark" }).click();
+    await expect(app.locator("html")).toHaveClass(/dark/);
+    // Colours are read mid-cross-fade otherwise: the theme switch and the segment both transition.
+    await expect(app.locator("html")).not.toHaveClass(/theme-transitioning/);
+    await app.evaluate(() => {
+      for (const animation of document.getAnimations()) animation.finish();
+    });
+
+    const checkNow = settings.getByRole("button", { name: "Check now" });
+    const card = cardOf(checkNow);
+    expect(await computed(card, "box-shadow"), "a hairline just inside the edge").toContain(
+      "rgba(255, 255, 255, 0.08) 0px 0px 0px 0.5px inset"
+    );
+
+    const cardGround = await drawnBackground(card);
+    const pressed = settings.getByRole("button", { exact: true, name: "Dark" });
+    // Below about 1.5:1 a raised grey reads as the card's own colour in dark.
+    for (const control of [checkNow, pressed]) {
+      expect(contrastRatio(await drawnBackground(control), cardGround)).toBeGreaterThanOrEqual(1.5);
+    }
+
+    const reset = settings.getByRole("button", { exact: true, name: "Reset" });
+    const resetInk = await reset.evaluate((el) =>
+      (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number)
+    );
+    expect(contrastRatio(resetInk, await drawnBackground(reset))).toBeGreaterThanOrEqual(4.5);
+
+    const line = await rowOf(settings, "Check for updates automatically").evaluate((el) =>
+      getComputedStyle(el, "::before").getPropertyValue("background-color")
+    );
+    expect(line).toBe("rgba(255, 255, 255, 0.08)");
   }
 );
 

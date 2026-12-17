@@ -280,7 +280,7 @@ export function DataSettings({
         <SettingsCard>
           <SettingsRow description={DELETE_ALL_WARNING} label="Delete all data">
             <Button
-              className="text-overdue"
+              className="text-destructive-raised"
               disabled={deleting}
               onClick={() => setDeleteOpen(true)}
               variant="raised"

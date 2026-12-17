@@ -38,7 +38,11 @@ function ResetPreferencesGroup() {
           description="Returns every setting to its default. Your pages are not touched."
           label="Reset preferences"
         >
-          <Button className="text-overdue" onClick={() => setConfirming(true)} variant="raised">
+          <Button
+            className="text-destructive-raised"
+            onClick={() => setConfirming(true)}
+            variant="raised"
+          >
             Reset
           </Button>
         </SettingsRow>

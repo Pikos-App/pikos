@@ -191,6 +191,25 @@ describe("the Mac's grounds", () => {
     }
   );
 
+  it.each(["light", "dark"] as const)(
+    "keeps a raised control's label, its destructive word and its chevron readable on it, in %s",
+    (scheme) => {
+      const raised = tokenHex("surface-raised", scheme);
+
+      expect(contrast(tokenHex("text-primary", scheme), raised)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(tokenHex("text-destructive-raised", scheme), raised)).toBeGreaterThanOrEqual(
+        4.5
+      );
+      expect(contrast(tokenHex("text-tertiary", scheme), raised)).toBeGreaterThanOrEqual(3);
+    }
+  );
+
+  it("lifts a dark raised control a clear step off the card it sits on", () => {
+    const card = over("surface-chip", "surface-content", "dark");
+
+    expect(contrast(tokenHex("surface-raised", "dark"), card)).toBeGreaterThanOrEqual(1.5);
+  });
+
   it("lifts dark surfaces as they come forward", () => {
     const content = luminance(tokenHex("surface-content", "dark"));
     const sidebar = luminance(tokenHex("surface-sidebar", "dark"));

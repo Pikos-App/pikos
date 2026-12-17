@@ -410,8 +410,10 @@ html.dragging-resize * {
   --surface-content: #fbfbf9;
   --surface-popover: #ffffff;
   --surface-chip: #f3f2ef;
-  /* A control lifted off a chip-filled track or card. Dark's popover is darker than a chip over the content, so it takes a step lighter than both. */
+  /* A control lifted off a chip-filled track or card. In dark it is a clear step lighter than a card, as the Mac's buttons are: the lightest that keeps a picker's tertiary chevron at 3:1 on it. */
   --surface-raised: #ffffff;
+  /* A destructive word on a raised control, as Reset and Delete in Settings. Dark's raised fill is light enough that the overdue red falls under 4.5:1 on it. */
+  --text-destructive-raised: #b91c1c;
   /* A hover in the sidebar. Its ground is a shade off the content's, which leaves no room for a stronger fill before grey text falls below 4.5:1. */
   --surface-hover-fill: rgba(22, 22, 19, 0.05);
   /* A hover on the list and the page: rows and ghost buttons. The strongest fill that keeps grey text at 4.5:1 on the content ground. */
@@ -566,7 +568,8 @@ html.dragging-resize * {
   --surface-content: #1b1b19;
   --surface-popover: #262624;
   --surface-chip: rgba(255, 255, 255, 0.07);
-  --surface-raised: #3a3a37;
+  --surface-raised: #4a4a47;
+  --text-destructive-raised: #fca5a5;
   --surface-hover-fill: rgba(255, 255, 255, 0.06);
   --surface-content-hover: rgba(255, 255, 255, 0.09);
   --surface-popover-hover: rgba(255, 255, 255, 0.045);
@@ -727,6 +730,7 @@ html.dragging-resize * {
   --color-due-soon: var(--text-due-soon);
   --color-overdue: var(--text-overdue);
   --color-action: var(--text-action);
+  --color-destructive-raised: var(--text-destructive-raised);
 
   /* ── shadcn/ui backward-compatible aliases ── */
   --color-background: var(--background);
