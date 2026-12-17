@@ -135,6 +135,11 @@ html.dragging-resize * {
     opacity: 0;
   }
 }
+/* Radix sets pointer-events: auto inline on an open menu and leaves it while the menu fades, so a
+   quick second click would pick again. */
+[role="menu"][data-state="closed"] {
+  pointer-events: none !important;
+}
 [role="menu"][data-state="closed"]:has([data-picked]) {
   animation: menu-pick-out 120ms cubic-bezier(0.23, 1, 0.32, 1) 90ms both;
 }

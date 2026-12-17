@@ -221,6 +221,18 @@ appTest(
   }
 );
 
+appTest("a click while a picked menu fades passes through it", async ({ app }) => {
+  await app.getByRole("button", { name: /^Sort:/ }).click();
+  const priority = await app.getByRole("menuitem", { name: "Priority" }).boundingBox();
+  if (!priority) throw new Error("the sort menu's Priority item has no box");
+
+  await app.getByRole("menuitem", { name: "Title" }).click();
+  await app.mouse.click(priority.x + priority.width / 2, priority.y + priority.height / 2);
+
+  await expect(app.locator('[role="menu"]')).toHaveCount(0);
+  await expect(app.getByRole("button", { name: "Sort: title" })).toBeVisible();
+});
+
 appTest("with Reduce Motion a menu pick closes the menu at once", async ({ app }) => {
   await app.emulateMedia({ reducedMotion: "reduce" });
   await quickAdd(app, "pick-b");
