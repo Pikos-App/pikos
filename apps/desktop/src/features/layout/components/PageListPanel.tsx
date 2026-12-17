@@ -26,6 +26,7 @@ import { type Step, useStepPage } from "@/features/pages/hooks/useStepPage";
 import { cn } from "@/lib/utils";
 import { FolderChip } from "@/shared/components/FolderChip";
 import { InsertionLine } from "@/shared/components/InsertionLine";
+import { LIST_ROW_SLOT } from "@/shared/components/listRow";
 import { RollingCount } from "@/shared/components/RollingCount";
 import { ViewTitle } from "@/shared/components/ViewTitle";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
@@ -809,7 +810,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
           insertBeforeId === row.page.id &&
           pageIds.includes(row.page.id);
         return (
-          <div className="relative px-[calc(8px*var(--ui-text-scale,1))] pb-[calc(2px*var(--ui-text-scale,1))]">
+          <div className={cn("relative", LIST_ROW_SLOT)}>
             {showLine && (
               <div className="absolute top-0 right-0 left-0 z-10 -translate-y-1/2">
                 <InsertionLine />

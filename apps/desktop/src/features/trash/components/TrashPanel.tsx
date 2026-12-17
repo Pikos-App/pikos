@@ -14,7 +14,9 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/shared/components/EmptyState";
+import { LIST_ROW_BOX, LIST_ROW_PADDING, LIST_ROW_SLOT } from "@/shared/components/listRow";
 import { ViewTitle } from "@/shared/components/ViewTitle";
+import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
 import { useNow } from "@/shared/hooks/useNow";
 import { TITLE_BAR_ROW, useWindowButtonsOverlay } from "@/shared/hooks/useWindowButtonsOverlay";
 
@@ -24,6 +26,9 @@ import { deletedAgoLabel } from "../utils/deletedAgo";
 
 /** Why a mirror cannot be destroyed from here, in the words the CLI's
  *  `delete --hard` already uses for the same refusal. */
+/** Red marks the words of an action that destroys; only the confirmation that follows is filled red. */
+const DESTRUCTIVE_WORDS = "text-overdue hover:text-overdue";
+
 const SYNCED_CANNOT_DESTROY =
   "This event comes from a connected calendar. Delete it there, or disconnect the calendar first.";
 
@@ -39,34 +44,39 @@ function TrashRow({
   onDeleteForever: () => void;
 }) {
   const title = entry.title || "Untitled";
+  const { density } = useInterfaceSettings();
+
   return (
-    <li className="border-b border-border-subtle px-[18px] py-2 last:border-b-0">
-      <p className="type-body-sm truncate text-foreground">{title}</p>
-      <p className="type-ui-sm flex flex-wrap items-center gap-x-1.5 text-subtle">
-        <span>{entry.folderName ?? "Inbox"}</span>
-        <span aria-hidden>·</span>
-        <span>{deletedAgoLabel(entry.deletedAt, now)}</span>
-        {entry.isSynced && (
-          <span className="rounded-sm bg-surface-hover px-1 text-text-tertiary">Synced</span>
-        )}
-      </p>
-      {/* Under the row rather than beside it: the column is narrow and
-          user-resizable, and side-by-side buttons crowd the title out first. */}
-      <div className="mt-1.5 flex gap-1">
-        <Button aria-label={`Restore ${title}`} onClick={onRestore}>
-          <RotateCcw />
-          Restore
-        </Button>
-        <Button
-          aria-label={`Delete ${title} forever`}
-          disabled={entry.isSynced}
-          onClick={onDeleteForever}
-          title={entry.isSynced ? SYNCED_CANNOT_DESTROY : undefined}
-          variant="ghost"
-        >
-          <Trash2 />
-          Delete forever
-        </Button>
+    <li className={LIST_ROW_SLOT}>
+      <div className={cn(LIST_ROW_BOX, LIST_ROW_PADDING[density])}>
+        <p className="type-body truncate font-medium! text-foreground">{title}</p>
+        <p className="mt-[calc(2px*var(--ui-text-scale,1))] flex flex-wrap items-center gap-x-1.5 text-sm text-subtle">
+          <span>{entry.folderName ?? "Inbox"}</span>
+          <span aria-hidden>·</span>
+          <span>{deletedAgoLabel(entry.deletedAt, now)}</span>
+          {entry.isSynced && (
+            <span className="rounded-sm bg-surface-hover px-1 text-text-tertiary">Synced</span>
+          )}
+        </p>
+        {/* Under the row rather than beside it: the column is narrow and
+            user-resizable, and side-by-side buttons crowd the title out first. */}
+        <div className="mt-[calc(8px*var(--ui-text-scale,1))] flex gap-[calc(6px*var(--ui-text-scale,1))]">
+          <Button aria-label={`Restore ${title}`} onClick={onRestore}>
+            <RotateCcw />
+            Restore
+          </Button>
+          <Button
+            aria-label={`Delete ${title} forever`}
+            className={DESTRUCTIVE_WORDS}
+            disabled={entry.isSynced}
+            onClick={onDeleteForever}
+            title={entry.isSynced ? SYNCED_CANNOT_DESTROY : undefined}
+            variant="ghost"
+          >
+            <Trash2 />
+            Delete forever
+          </Button>
+        </div>
       </div>
     </li>
   );
@@ -113,9 +123,9 @@ export function TrashPanel({
         data-tauri-drag-region={windowButtonsOverlay || undefined}
       >
         <Button
+          className={DESTRUCTIVE_WORDS}
           disabled={entries.length === 0 || busy}
           onClick={() => setEmptyOpen(true)}
-          variant="destructive"
         >
           Empty trash
         </Button>

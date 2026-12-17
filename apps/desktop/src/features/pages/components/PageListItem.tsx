@@ -21,6 +21,7 @@ import { useRef } from "react";
 
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
+import { LIST_ROW_BOX, LIST_ROW_PADDING } from "@/shared/components/listRow";
 import { PageRowMenu } from "@/shared/components/PageRowMenu";
 import { PageRowPicker } from "@/shared/components/PageRowPicker";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
@@ -141,12 +142,10 @@ export function PageListItem({
           aria-roledescription={undefined}
           className={cn(
             // eslint-disable-next-line pikos/no-bare-outline-none -- the active row shows keyboard focus with its selected background
-            "flex items-start rounded-lg px-[calc(10px*var(--ui-text-scale,1))] outline-none select-none",
-            density === "compact"
-              ? "gap-2 py-[calc(5px*var(--ui-text-scale,1))]"
-              : density === "spacious"
-                ? "gap-3 py-[calc(12px*var(--ui-text-scale,1))]"
-                : "gap-3 py-[calc(10px*var(--ui-text-scale,1))]",
+            "flex items-start outline-none select-none",
+            LIST_ROW_BOX,
+            LIST_ROW_PADDING[density],
+            density === "compact" ? "gap-2" : "gap-3",
             isActive
               ? "bg-surface-row-selected text-accent-foreground"
               : isSelected

@@ -310,6 +310,43 @@ appTest(
   }
 );
 
+appTest(
+  "Trash's rows sit on the list's row box with no rule, and red marks only the destructive words",
+  async ({ app }) => {
+    await quickAdd(app, "Trash row check");
+    const row = app.locator("[data-page-list-item]").filter({ hasText: "Trash row check" });
+    await row.click({ button: "right" });
+    await app.getByRole("menuitem", { name: "Delete" }).click();
+    await app.getByRole("button", { exact: true, name: "Trash" }).click();
+
+    const item = app.getByRole("list", { name: "Deleted pages" }).getByRole("listitem").first();
+    await expect(item).toContainText("Trash row check");
+    expect(await computed(item, "border-bottom-width")).toBe("0px");
+    const box = item.locator("> div");
+    expect(await computed(box, "border-top-left-radius")).toBe("8px");
+    const title = item.getByText("Trash row check", { exact: true });
+    expect(await computed(title, "font-size")).toBe("14px");
+    expect(await computed(title, "font-weight")).toBe("500");
+
+    const restore = app.getByRole("button", { name: "Restore Trash row check" });
+    const deleteForever = app.getByRole("button", { name: "Delete Trash row check forever" });
+    const emptyTrash = app.getByRole("button", { name: "Empty trash" });
+    const red = await computed(deleteForever, "color");
+    const bordered = await computed(restore, "background-color");
+    expect(red).not.toBe(await computed(restore, "color"));
+    expect(await computed(emptyTrash, "color")).toBe(red);
+    expect(await computed(emptyTrash, "background-color"), "bordered, not filled").toBe(bordered);
+
+    await emptyTrash.click();
+    const confirm = app.getByRole("alertdialog").getByRole("button", { name: "Empty trash" });
+    expect(await computed(confirm, "color")).toBe("rgb(255, 255, 255)");
+    expect(
+      await computed(confirm, "background-color"),
+      "only the confirmation is filled red"
+    ).not.toBe(bordered);
+  }
+);
+
 appTest("an empty menu and an empty search say so in one 13pt tertiary line", async ({ app }) => {
   const tertiary = "rgb(102, 101, 97)";
 
