@@ -17,7 +17,7 @@ function Offer({ action, question, section }: OfferProps) {
   }
 
   return (
-    <p className="type-ui-sm text-muted-foreground">
+    <p className="text-sm text-text-tertiary">
       {question}{" "}
       <button
         className="text-action transition-opacity duration-[var(--transition-fast)] hover:opacity-80"

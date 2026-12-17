@@ -620,8 +620,5 @@
 }
 
 .slash-menu-empty {
-  color: var(--muted-foreground);
-  font-size: 13px;
-  padding: 12px 14px;
   width: 260px;
 }

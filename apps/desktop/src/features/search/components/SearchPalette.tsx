@@ -25,10 +25,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { EmptyState } from "@/shared/components/EmptyState";
 import {
   FLOATING_PANEL_CLASS,
   FLOATING_PANEL_OVERLAY_CLASS,
+  MENU_EMPTY_CLASS,
   MENU_ITEM_CLASS,
   MENU_ITEM_DETAIL_CLASS,
   MENU_ITEM_HIGHLIGHT_CLASS,
@@ -53,6 +53,9 @@ import { SearchResultMenu } from "./SearchResultMenu";
 const log = createLogger("SearchPalette");
 
 const MIN_QUERY_LENGTH = 2;
+
+/** Centred, under the palette's wide input. */
+const PALETTE_EMPTY_CLASS = cn(MENU_EMPTY_CLASS, "justify-center");
 
 const COMMAND_PREFIX = ">";
 // The trailing space is functional: it leaves the caret past the prefix so the
@@ -573,7 +576,9 @@ export function SearchPalette() {
             <>
               {commandItems.map(renderCommand)}
 
-              {commandItems.length === 0 && <EmptyState compact message="No matching commands" />}
+              {commandItems.length === 0 && (
+                <p className={PALETTE_EMPTY_CLASS}>No matching commands</p>
+              )}
             </>
           ) : (
             <>
@@ -581,7 +586,7 @@ export function SearchPalette() {
 
               {trimmedQuery && results.length > 0 && results.map(renderItem)}
 
-              {showEmpty && <EmptyState compact message="No pages found" />}
+              {showEmpty && <p className={PALETTE_EMPTY_CLASS}>No pages found</p>}
 
               {/* `is:done` already asked for completed pages, so the toggle reports that state instead of offering to fight it. */}
               {trimmedQuery &&
@@ -599,7 +604,7 @@ export function SearchPalette() {
                 ))}
 
               {!trimmedQuery && recentItems.length === 0 && (
-                <EmptyState compact message="No recent pages" />
+                <p className={PALETTE_EMPTY_CLASS}>No recent pages</p>
               )}
             </>
           )}

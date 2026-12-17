@@ -309,3 +309,26 @@ appTest(
     await app.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
   }
 );
+
+appTest("an empty menu and an empty search say so in one 13pt tertiary line", async ({ app }) => {
+  const tertiary = "rgb(102, 101, 97)";
+
+  await quickAdd(app, "Empty line check");
+  await openEditorForPage(app, "Empty line check");
+  await app.keyboard.type("/zzzq");
+  const slashLine = app.getByText("No commands match");
+  await expect(slashLine).toBeVisible();
+  expect(await computed(slashLine, "font-size")).toBe("13px");
+  expect(await computed(slashLine, "color")).toBe(tertiary);
+  await app.keyboard.press("Escape");
+
+  await app.keyboard.press(mod("Mod+k"));
+  await app
+    .getByRole("dialog")
+    .getByPlaceholder("Search pages, or > for commands…")
+    .fill("nothing matches this");
+  const searchLine = app.getByRole("dialog").getByText("No pages found");
+  await expect(searchLine).toBeVisible();
+  expect(await computed(searchLine, "font-size")).toBe("13px");
+  expect(await computed(searchLine, "color")).toBe(tertiary);
+});

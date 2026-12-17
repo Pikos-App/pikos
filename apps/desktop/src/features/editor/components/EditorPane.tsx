@@ -8,7 +8,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import Typography from "@tiptap/extension-typography";
 import type { Editor } from "@tiptap/react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { TriangleAlert } from "lucide-react";
+import { FileText, TriangleAlert } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -382,10 +382,10 @@ export function EditorPane() {
       return (
         <div className="flex flex-1 items-center justify-center">
           <EmptyState icon={TriangleAlert} message="Couldn't open this page">
-            <p className="type-ui-sm mt-1 text-subtle">
-              {storageErrorUserMessage(loadError, "opening the page")}
-            </p>
-            <Button onClick={retry}>Try again</Button>
+            <p>{storageErrorUserMessage(loadError, "opening the page")}</p>
+            <Button className="mt-1" onClick={retry}>
+              Try again
+            </Button>
           </EmptyState>
         </div>
       );
@@ -396,8 +396,8 @@ export function EditorPane() {
     }
     return (
       <div className="flex flex-1 items-center justify-center">
-        <EmptyState message="Select a page to start editing">
-          <p className="type-ui-sm mt-1 text-subtle">
+        <EmptyState icon={FileText} message="Select a page to start editing">
+          <p>
             or press <Keycap combo="Mod+N" /> to create a new page
           </p>
         </EmptyState>

@@ -2,9 +2,9 @@ import { CalendarClock, CircleAlert, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/shared/components/EmptyState";
 import {
   SettingsCard,
-  SettingsEmpty,
   SettingsGroup,
   SettingsRowStatus,
   SettingsView,
@@ -57,10 +57,9 @@ export function CalendarSyncSettings() {
       >
         {!loading && accounts.length === 0 && (
           <SettingsCard>
-            <SettingsEmpty
-              icon={CalendarClock}
-              message="No accounts connected yet. Add one to start syncing a calendar."
-            />
+            <EmptyState icon={CalendarClock} message="No accounts connected yet">
+              <p>Add one to start syncing a calendar.</p>
+            </EmptyState>
           </SettingsCard>
         )}
 

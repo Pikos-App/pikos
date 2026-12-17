@@ -3,7 +3,7 @@ import { writableFolders } from "@pikos/core";
 import { FolderOpen, Inbox, Plus } from "lucide-react";
 import { useState } from "react";
 
-import { MENU_ITEM_SLOT_CLASS } from "@/shared/components/floatingPanel";
+import { MENU_EMPTY_CLASS, MENU_ITEM_SLOT_CLASS } from "@/shared/components/floatingPanel";
 import type { AnchoredOpen } from "@/shared/components/PickerTrigger";
 import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
 import { SearchablePopover, SearchablePopoverItem } from "@/shared/components/SearchablePopover";
@@ -163,7 +163,7 @@ export function FolderChip({ anchored, folders, onChange, onClose, value }: Fold
             )}
 
             {filteredFolders.length === 0 && !canCreate && (
-              <p className="px-3 py-2 text-xs text-subtle">No folders found</p>
+              <p className={MENU_EMPTY_CLASS}>No folders found</p>
             )}
           </>
         );

@@ -28,7 +28,7 @@ import type { Instance as TippyInstance } from "tippy.js";
 
 import { cn } from "@/lib/utils";
 import {
-  FLOATING_CLASS,
+  MENU_EMPTY_CLASS,
   MENU_ITEM_CLASS,
   MENU_ITEM_DETAIL_CLASS,
   MENU_ITEM_TWO_LINE_CLASS,
@@ -211,8 +211,8 @@ const SlashMenuList = forwardRef<SlashMenuListRef, SlashMenuListProps>(
 
     if (items.length === 0) {
       return (
-        <div className={cn("slash-menu-empty", FLOATING_CLASS)} role="status">
-          No commands match
+        <div className={cn("slash-menu-empty", MENU_PANEL_CLASS)} role="status">
+          <p className={MENU_EMPTY_CLASS}>No commands match</p>
         </div>
       );
     }

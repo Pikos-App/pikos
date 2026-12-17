@@ -68,5 +68,11 @@ export const MENU_ITEM_SLOT_CLASS = cn(
   "flex size-[calc(16px*var(--ui-text-scale,1))] shrink-0 items-center justify-center"
 );
 
+/** What an empty menu, picker or list of results says instead of items: one 13pt tertiary line,
+ *  set where an item's text would start. */
+export const MENU_EMPTY_CLASS = cn(
+  "flex min-h-[calc(26px*var(--ui-text-scale,1))] items-center px-[calc(8px*var(--ui-text-scale,1))] text-base leading-[1.3] text-text-tertiary select-none"
+);
+
 /** Between groups of items: the 8% hairline, inset to the items' text. */
 export const MENU_SEPARATOR_CLASS = cn("mx-[8px] my-[4px] h-px bg-border-hairline");

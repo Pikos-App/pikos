@@ -1,30 +1,24 @@
 import type { LucideIcon } from "lucide-react";
 
-import { cn } from "@/lib/utils";
-
 interface EmptyStateProps {
   icon?: LucideIcon;
   message: string;
+  /** The lines under the message, each its own element; they draw at 12pt in tertiary. */
   children?: React.ReactNode;
-  compact?: boolean;
   /** Marks the icon as the one a tick that empties the list turns in (shared/motion/listMotion.ts). */
   iconTurnsIn?: boolean;
 }
 
+/** What an empty pane shows: a thin 24pt icon, a 13/500 line, and 12pt tertiary lines under it. An
+ *  empty menu or panel says so in one line instead (`MENU_EMPTY_CLASS`). */
 export function EmptyState({
   children,
-  compact = false,
   icon: Icon,
   iconTurnsIn = false,
   message,
 }: EmptyStateProps) {
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center px-4",
-        compact ? "gap-2 py-6" : "gap-3 py-12"
-      )}
-    >
+    <div className="flex flex-col items-center justify-center gap-3 px-4 py-12">
       {Icon && (
         <Icon
           className="text-text-tertiary"
@@ -33,8 +27,8 @@ export function EmptyState({
           strokeWidth={1}
         />
       )}
-      <div className="text-center">
-        <p className="type-body-sm text-text-tertiary">{message}</p>
+      <div className="flex flex-col items-center gap-[calc(4px*var(--ui-text-scale,1))] text-center text-sm text-text-tertiary">
+        <p className="type-ui text-text-secondary">{message}</p>
         {children}
       </div>
     </div>

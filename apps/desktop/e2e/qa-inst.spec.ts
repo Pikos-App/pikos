@@ -12,7 +12,7 @@ function firstScreen(app: Page) {
 
   return {
     calendar: app.getByRole("region", { name: "Week calendar" }),
-    invitation: app.getByRole("heading", { name: "What’s coming up this week?" }),
+    invitation: app.getByText("What’s coming up this week?"),
     startHere: views.getByRole("button", { exact: true, name: "Start here" }),
     today: views.getByRole("button", { name: /^Today/ }),
     tryIt: app.getByRole("button", { name: "Try it" }),

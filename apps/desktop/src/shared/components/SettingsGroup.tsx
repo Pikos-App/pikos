@@ -2,7 +2,6 @@
 // cards with no rules between them, under 12/600 group headers. In shared/ because another
 // feature's panel, as Import's is, renders its rows inside Settings.
 
-import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -149,18 +148,6 @@ export function SettingsRowStatus({
     >
       <span className="mt-[1.5px] flex shrink-0">{icon}</span>
       <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-/** A card with nothing in it yet: the empty list's look, a thin icon over tertiary text. */
-export function SettingsEmpty({ icon: Icon, message }: { icon: LucideIcon; message: string }) {
-  return (
-    <div className="flex flex-col items-center gap-[8px] px-[40px] py-[22px] text-center">
-      <Icon className="text-text-tertiary" size={24} strokeWidth={1.25} />
-      <p className="max-w-[calc(380px*var(--ui-text-scale,1))] text-base leading-[calc(18px*var(--ui-text-scale,1))] text-text-tertiary">
-        {message}
-      </p>
     </div>
   );
 }

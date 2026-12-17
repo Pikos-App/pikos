@@ -15,7 +15,7 @@ interface PageListEmptyStateProps {
 
 function CmdNHint() {
   return (
-    <p className="type-ui-sm mt-1 text-subtle">
+    <p>
       Press <Keycap combo="Mod+N" /> to create a new page
     </p>
   );
@@ -32,9 +32,7 @@ export function PageListEmptyState({
   if (isExternalCalendar) {
     return (
       <EmptyState icon={CalendarSync} message="No synced events here yet">
-        <p className="type-ui-sm mt-1 text-subtle">
-          Events from this calendar will appear automatically.
-        </p>
+        <p>Events from this calendar will appear automatically.</p>
       </EmptyState>
     );
   }
@@ -61,9 +59,7 @@ export function PageListEmptyState({
   if (activeViewId === "inbox") {
     return (
       <EmptyState icon={Inbox} message="Nothing here yet">
-        <p className="type-ui-sm mt-1 text-subtle">
-          Pages you haven&apos;t filed or dated wait here.
-        </p>
+        <p>Pages you haven&apos;t filed or dated wait here.</p>
         <CmdNHint />
       </EmptyState>
     );

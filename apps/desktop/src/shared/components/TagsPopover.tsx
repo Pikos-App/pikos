@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { MENU_EMPTY_CLASS } from "@/shared/components/floatingPanel";
 import type { AnchoredOpen } from "@/shared/components/PickerTrigger";
 import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
 import { SearchablePopover, SearchablePopoverItem } from "@/shared/components/SearchablePopover";
@@ -122,7 +123,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
             )}
 
             {filteredTags.length === 0 && !canCreate && (
-              <p className="px-3 py-2 text-xs text-subtle">No tags found</p>
+              <p className={MENU_EMPTY_CLASS}>No tags found</p>
             )}
           </>
         );

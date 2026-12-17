@@ -133,11 +133,7 @@ export function TrashPanel({
 
       {entries.length === 0 ? (
         <EmptyState icon={Trash2} message={loading ? "Loading…" : "Nothing deleted"}>
-          {!loading && (
-            <p className="type-ui-sm mt-1 text-subtle">
-              Deleted pages appear here for {TRASH_RETENTION_DAYS} days.
-            </p>
-          )}
+          {!loading && <p>Deleted pages appear here for {TRASH_RETENTION_DAYS} days.</p>}
         </EmptyState>
       ) : (
         <ul aria-label="Deleted pages" className="flex flex-col overflow-y-auto">

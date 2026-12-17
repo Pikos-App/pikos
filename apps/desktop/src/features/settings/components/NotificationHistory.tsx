@@ -7,7 +7,8 @@ import type { NotificationHistoryEntry } from "@pikos/core";
 import { Bell, BellOff, CalendarClock } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { SettingsEmpty, SettingsRow } from "@/shared/components/SettingsGroup";
+import { EmptyState } from "@/shared/components/EmptyState";
+import { SettingsRow } from "@/shared/components/SettingsGroup";
 
 import { describeEntry, formatFiredAt } from "./notificationHistoryFormat";
 
@@ -44,10 +45,9 @@ export function NotificationHistory({
 }: NotificationHistoryProps) {
   if (entries.length === 0) {
     return (
-      <SettingsEmpty
-        icon={Bell}
-        message="Nothing yet. Reminders you receive, and any quiet hours silences, show up here for 30 days."
-      />
+      <EmptyState icon={Bell} message="Nothing yet">
+        <p>Reminders you receive, and any quiet hours silences, show up here for 30 days.</p>
+      </EmptyState>
     );
   }
 

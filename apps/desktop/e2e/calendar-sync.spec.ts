@@ -59,9 +59,7 @@ appTest(
   "Calendar Sync panel adds a CalDAV account, calendars start off @smoke @mock-only",
   async ({ app }) => {
     await openSyncPanel(app);
-    await expect(
-      app.getByText("No accounts connected yet. Add one to start syncing a calendar.")
-    ).toBeVisible();
+    await expect(app.getByText("No accounts connected yet", { exact: true })).toBeVisible();
 
     await app.getByRole("button", { name: "Add account" }).click();
     await expect(app.getByRole("dialog", { name: "Add calendar account" })).toBeVisible();
@@ -191,9 +189,7 @@ appTest("resync then disconnect removes the account and its folder @mock-only", 
   await expect(app.getByRole("alertdialog", { name: /Disconnect/ })).toBeVisible();
   await app.getByRole("button", { name: "Disconnect" }).click();
 
-  await expect(
-    app.getByText("No accounts connected yet. Add one to start syncing a calendar.")
-  ).toBeVisible();
+  await expect(app.getByText("No accounts connected yet", { exact: true })).toBeVisible();
   await app.keyboard.press("Escape");
   await expect(app.getByRole("button", { name: "Personal" })).not.toBeVisible();
 });
