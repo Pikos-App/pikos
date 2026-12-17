@@ -108,6 +108,8 @@ export async function recordTake(
 
   const { camera = "null", opensAt, posterAt } = await flow(page);
   const endsAt = Date.now();
+  // A frame still arriving at close would ack a closed page, and that rejection fails the take.
+  await cdp.send("Page.stopScreencast");
   await ctx.close();
 
   const expectedSize = `${viewport.width * PIXELS_PER_POINT}x${viewport.height * PIXELS_PER_POINT}`;
