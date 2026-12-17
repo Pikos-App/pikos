@@ -57,9 +57,16 @@ function loadAppDesignSystem(): Promise<DesignSystem> {
   });
 }
 
+/** A word glued to a substitution only when it ends, or starts, in a letter or digit: `w-${size}`
+ *  builds one class on purpose, `btn${on ? "text-red" : ""}` fuses two by a missing space. */
+const GLUE_END = /[A-Za-z0-9]$/;
+const GLUE_START = /^[A-Za-z0-9]/;
+
 /**
  * Every class-list string in a `className` (or `*ClassName`) attribute or a `cn(...)` call.
- * A word touching a template substitution is dropped, since it is only part of a class.
+ * A word touching a template substitution is dropped, since it is only part of a class, unless
+ * the substitution yields classes of its own: then the word and each of those classes are kept
+ * as the one fused word the browser sees, so a missing space shows up as an unknown class.
  */
 function classStrings(source: string): string[] {
   const file = ts.createSourceFile(
@@ -71,7 +78,7 @@ function classStrings(source: string): string[] {
   );
   const strings: string[] = [];
 
-  const collect = (node: ts.Node): void => {
+  const collect = (node: ts.Node, out: string[]): void => {
     const parent = node.parent;
     const isComparand = ts.isBinaryExpression(parent) && EQUALITY.has(parent.operatorToken.kind);
     const isKey =
@@ -82,20 +89,38 @@ function classStrings(source: string): string[] {
     if (isComparand || isKey) return;
 
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-      strings.push(node.text);
+      out.push(node.text);
       return;
     }
 
     if (ts.isTemplateExpression(node)) {
-      strings.push(node.head.text.replace(/\S+$/, ""));
+      let before = node.head.text;
+      out.push(before.replace(/\S+$/, ""));
+
       for (const span of node.templateSpans) {
-        collect(span.expression);
-        strings.push(span.literal.text.replace(/^\S+/, "").replace(/\S+$/, ""));
+        const inner: string[] = [];
+        collect(span.expression, inner);
+        out.push(...inner);
+
+        const after = span.literal.text;
+        const wordBefore = /\S+$/.exec(before)?.[0] ?? "";
+        const wordAfter = /^\S+/.exec(after)?.[0] ?? "";
+        for (const text of inner.filter((t) => t !== "")) {
+          if (GLUE_END.test(wordBefore) && /^\S/.test(text)) {
+            out.push(wordBefore + (/^\S+/.exec(text)?.[0] ?? ""));
+          }
+          if (GLUE_START.test(wordAfter) && /\S$/.test(text)) {
+            out.push((/\S+$/.exec(text)?.[0] ?? "") + wordAfter);
+          }
+        }
+
+        out.push(after.replace(/^\S+/, "").replace(/\S+$/, ""));
+        before = after;
       }
       return;
     }
 
-    ts.forEachChild(node, collect);
+    ts.forEachChild(node, (child) => collect(child, out));
   };
 
   const visit = (node: ts.Node): void => {
@@ -104,7 +129,7 @@ function classStrings(source: string): string[] {
     const isCnCall = ts.isCallExpression(node) && node.expression.getText() === "cn";
 
     if (isClassAttribute || isCnCall) {
-      collect(node);
+      collect(node, strings);
       return;
     }
 
@@ -144,6 +169,19 @@ beforeAll(async () => {
 });
 
 describe("every desktop class name is one Tailwind or a stylesheet defines", () => {
+  it("finds a class glued to a template substitution that adds a class of its own", () => {
+    const source = [
+      `<button className={\`toolbar-btn\${danger ? "text-red-500" : ""}\`} />`,
+      `<span className={\`\${open ? "flex" : "hidden"}items-center\`} />`,
+    ].join("\n");
+
+    expect(unknownClasses(source, new Set(["toolbar-btn"]))).toEqual([
+      "toolbar-btntext-red-500",
+      "flexitems-center",
+      "hiddenitems-center",
+    ]);
+  });
+
   it("finds a fused class and leaves real ones, comparisons and partial template words alone", () => {
     const source = [
       `<div className="flexitems-center gap-2" />`,
