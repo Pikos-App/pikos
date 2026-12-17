@@ -105,7 +105,7 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
     scheduleOnce,
     splitSeries,
   } = usePages();
-  const { requestUndoableAction, showNotice } = useUndoDelete();
+  const { requestMoveUndo, showNotice } = useUndoDelete();
   const lookup = usePageLookup();
   const [pending, setPending] = useState<PendingMove | null>(null);
 
@@ -144,8 +144,8 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
         ? `${quoteTitle(page.title)} ${movedWords({ end, from, start })}`
         : `Moved ${landed.length} pages${isOneDay ? ` to ${dayInSentence(day)}` : ""}`;
 
-    requestUndoableAction(
-      `drop:${crypto.randomUUID()}`,
+    requestMoveUndo(
+      landed.map((d) => d.pageId),
       label,
       () => void restoreDates(landed.map((d) => d.page))
     );

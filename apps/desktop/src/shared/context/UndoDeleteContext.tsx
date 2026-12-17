@@ -25,6 +25,11 @@ export interface UndoDeleteContextValue {
 
   requestUndoableAction: (id: string, label: string, undoFn: () => void) => void;
 
+  /** A move's undo, in the one move notice: a later move replaces it in place, its countdown from
+   *  full, and while it's up a move of the same pages keeps its undo, so Undo puts them back where
+   *  they were before the first move. */
+  requestMoveUndo: (pageIds: string[], label: string, undoFn: () => void) => void;
+
   showNotice: (label: string, durationMs?: number) => void;
 
   /** A notice with a button that isn't an undo, so Cmd+Z leaves it alone. */
@@ -37,6 +42,13 @@ export interface UndoDeleteContextValue {
 const NOTICE_PREFIX = "notice:";
 const FOLDER_UNDO_PREFIX = "folder:";
 const PAGES_UNDO_PREFIX = "pages:";
+const MOVE_UNDO_PREFIX = "move:";
+
+interface MoveUndo {
+  id: string;
+  pageIds: string;
+  undo: () => void;
+}
 
 function isUndoable(toast: ToastItem): boolean {
   return toast.action !== undefined && !toast.id.startsWith(NOTICE_PREFIX);
@@ -56,6 +68,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
   const undoCallbacks = useRef<Map<string, () => void>>(new Map());
   const pendingFolderIds = useRef<Set<string>>(new Set());
   const toastPageIds = useRef<Map<string, string[]>>(new Map());
+  const moveUndo = useRef<MoveUndo | null>(null);
 
   function removeToast(id: string) {
     setToastItems((prev) => prev.filter((item) => item.id !== id));
@@ -165,25 +178,51 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     removeToast(id);
   }
 
-  function requestUndoableAction(id: string, label: string, undoFn: () => void) {
+  function undoableToast(id: string, label: string, undoFn: () => void): ToastItem {
     pendingDeleteIds.current.add(id);
     undoCallbacks.current.set(id, undoFn);
-    setToastItems((prev) => [
-      ...prev,
-      {
-        action: {
-          label: "Undo",
-          onClick: () => {
-            pendingDeleteIds.current.delete(id);
-            undoCallbacks.current.delete(id);
-            undoFn();
-            removeToast(id);
-          },
+
+    return {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          pendingDeleteIds.current.delete(id);
+          undoCallbacks.current.delete(id);
+          undoFn();
+          removeToast(id);
         },
-        id,
-        label,
       },
-    ]);
+      id,
+      label,
+    };
+  }
+
+  function requestUndoableAction(id: string, label: string, undoFn: () => void) {
+    const toast = undoableToast(id, label, undoFn);
+    setToastItems((prev) => [...prev, toast]);
+  }
+
+  function requestMoveUndo(pageIds: string[], label: string, undoFn: () => void) {
+    const previous = moveUndo.current;
+    const shown = previous && undoCallbacks.current.has(previous.id) ? previous : null;
+    const pages = [...pageIds].sort().join(" ");
+    const isSamePages = shown?.pageIds === pages;
+    const undo = shown && isSamePages ? shown.undo : undoFn;
+    if (shown) {
+      pendingDeleteIds.current.delete(shown.id);
+      undoCallbacks.current.delete(shown.id);
+    }
+
+    // A fresh id mounts a fresh toast, which is what starts its countdown again from full.
+    const id = `${MOVE_UNDO_PREFIX}${crypto.randomUUID()}`;
+    moveUndo.current = { id, pageIds: pages, undo };
+    const toast = undoableToast(id, label, undo);
+    setToastItems((prev) => {
+      const isReplacing = shown !== null && prev.some((item) => item.id === shown.id);
+      if (!isReplacing) return [...prev, toast];
+
+      return prev.map((item) => (item.id === shown.id ? toast : item));
+    });
   }
 
   function showNotice(label: string, durationMs?: number) {
@@ -232,6 +271,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     requestDeleteFolder,
     requestDeletePage,
     requestDeletePages,
+    requestMoveUndo,
     requestUndoableAction,
     showNotice,
     showNoticeWithAction,

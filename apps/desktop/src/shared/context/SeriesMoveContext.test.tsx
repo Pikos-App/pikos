@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { Keyboard } from "@/shared/keyboard/registry";
 import { useHeldPages } from "@/shared/viewCache/useHeldPages";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { usePagesNow } from "@/test/usePagesNow";
@@ -81,6 +82,15 @@ function Harness() {
           <button onClick={() => dropDates([{ pageId: ids.plain, start: "2099-02-01" }])}>
             Drop the plain page
           </button>
+          <button onClick={() => dropDates([{ pageId: ids.plain, start: "2099-02-02" }])}>
+            Drop the plain page a day later
+          </button>
+          <button onClick={() => dropDates([{ pageId: ids.plain, start: "2099-02-03" }])}>
+            Drop the plain page two days later
+          </button>
+          <button onClick={() => dropDates([{ pageId: ids.other, start: "2099-02-05" }])}>
+            Drop the other page
+          </button>
           <button onClick={() => dropDates([{ pageId: ids.series, start: "2099-01-07T10:00:00" }])}>
             Drop the series
           </button>
@@ -114,6 +124,7 @@ function Harness() {
           <p>Standup {startOf(ids.series)}</p>
           <p>Walk {startOf(ids.walk)}</p>
           <p>Groceries {startOf(ids.plain)}</p>
+          <p>Laundry {startOf(ids.other)}</p>
         </>
       )}
     </>
@@ -276,6 +287,49 @@ describe("SeriesMoveProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: /^“Groceries” moved to .*Feb/ }));
 
     expect(await screen.findByText("Groceries none")).toBeInTheDocument();
+  });
+
+  it("keeps one notice for three drops of a page, whose Undo puts it back before the first", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page" }));
+    await screen.findByText("Groceries 2099-02-01");
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page a day later" }));
+    await screen.findByText("Groceries 2099-02-02");
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page two days later" }));
+    await screen.findByText("Groceries 2099-02-03");
+
+    const notice = await screen.findByRole("button", { name: /^“Groceries” moved to .*Feb 3/ });
+    expect(screen.getAllByRole("button", { name: /^“Groceries” moved/ })).toHaveLength(1);
+    fireEvent.click(notice);
+    expect(await screen.findByText("Groceries none")).toBeInTheDocument();
+  });
+
+  it("replaces the notice for a drop of another page, whose Undo is that drop's", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page" }));
+    await screen.findByRole("button", { name: /^“Groceries” moved/ });
+    fireEvent.click(screen.getByRole("button", { name: "Drop the other page" }));
+
+    const notice = await screen.findByRole("button", { name: /^“Laundry” moved/ });
+    expect(screen.queryByRole("button", { name: /^“Groceries” moved/ })).not.toBeInTheDocument();
+    fireEvent.click(notice);
+    expect(await screen.findByText("Laundry none")).toBeInTheDocument();
+    expect(screen.getByText("Groceries 2099-02-01")).toBeInTheDocument();
+  });
+
+  it("undoes repeated drops of a page on Cmd+Z, back to before the first", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page" }));
+    await screen.findByText("Groceries 2099-02-01");
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page a day later" }));
+    await screen.findByRole("button", { name: /^“Groceries” moved to .*Feb 2/ });
+    Keyboard.runCommand("Undo delete");
+
+    expect(await screen.findByText("Groceries none")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^“Groceries” moved/ })).not.toBeInTheDocument();
   });
 
   it("offers no Undo for a repeating page's drop, whose date became a page of its own", async () => {
