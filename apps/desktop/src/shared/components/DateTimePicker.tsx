@@ -373,7 +373,7 @@ export function DateTimePicker({
           className={cn(
             asChip
               ? propertyChipClass(hasDate)
-              : "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              : "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap focus-ring transition-colors",
             isOverdue
               ? "text-overdue hover:text-overdue"
               : hasDate

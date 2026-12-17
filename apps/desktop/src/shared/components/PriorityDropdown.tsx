@@ -57,7 +57,7 @@ export function PriorityDropdown({
           <button
             aria-label={`Priority: ${cfg.label}`}
             className={cn(
-              "flex shrink-0 items-center justify-center rounded px-[3px] text-sm leading-none font-semibold transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "flex shrink-0 items-center justify-center rounded px-[3px] text-sm leading-none font-semibold focus-ring transition-opacity hover:opacity-80",
               colour
             )}
             onClick={(e) => e.stopPropagation()}
@@ -70,7 +70,7 @@ export function PriorityDropdown({
           <button
             aria-label={`Priority: ${cfg.label}`}
             className={cn(
-              "inline-flex shrink-0 items-center rounded text-sm whitespace-nowrap transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "inline-flex shrink-0 items-center rounded text-sm whitespace-nowrap focus-ring transition-opacity hover:opacity-80",
               colour
             )}
           >

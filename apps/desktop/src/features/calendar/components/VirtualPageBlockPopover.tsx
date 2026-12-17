@@ -150,7 +150,7 @@ export function VirtualPageBlockPopover({ onClose, onDelete, page }: VirtualPage
 
       <div className="flex items-center justify-between border-t border-border/40 pt-1">
         <button
-          className="inline-flex items-center gap-1.5 text-xs text-subtle transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="inline-flex items-center gap-1.5 text-xs text-subtle focus-ring transition-colors hover:text-foreground"
           onClick={(e) => {
             e.stopPropagation();
             openPage(page.id);
@@ -163,14 +163,14 @@ export function VirtualPageBlockPopover({ onClose, onDelete, page }: VirtualPage
         <div className="flex items-center gap-2">
           {completable && (
             <TooltipIconButton
-              className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex items-center gap-1 text-xs text-subtle focus-ring transition-colors hover:text-foreground"
               icon={<Check size={11} />}
               label="Complete this one"
               onClick={handleStatusToggle}
             />
           )}
           <TooltipIconButton
-            className="inline-flex items-center gap-1 text-xs text-subtle transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="inline-flex items-center gap-1 text-xs text-subtle focus-ring transition-colors hover:text-destructive"
             icon={<CalendarX size={11} />}
             label={occurrenceDeleteLabel(locked)}
             onClick={onDelete}

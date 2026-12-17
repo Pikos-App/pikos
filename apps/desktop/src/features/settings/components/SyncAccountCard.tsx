@@ -80,7 +80,7 @@ export function SyncAccountCard({
             <p className="text-xs text-destructive">
               {accountProviderLabel(account)} · Reconnect needed ·{" "}
               <button
-                className="underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring"
+                className="underline underline-offset-2 focus-ring hover:no-underline"
                 onClick={() => setReconnectOpen(true)}
               >
                 Reconnect
@@ -95,7 +95,7 @@ export function SyncAccountCard({
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={`Account actions for ${accountAddress(account)}`}
-            className="rounded p-1 text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded p-1 text-muted-foreground focus-ring hover:bg-accent hover:text-foreground"
           >
             <MoreHorizontal className="size-4" />
           </DropdownMenuTrigger>

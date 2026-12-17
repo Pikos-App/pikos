@@ -804,6 +804,19 @@ html.dragging-resize * {
   top: -0.5px;
 }
 
+/* The one keyboard focus mark for a button or other control: a 2pt teal outline, shown for
+   :focus-visible only, so a click never draws it. An outline rather than a box-shadow ring, so it
+   sits over a control's own hairline and shadow instead of replacing them. A text field draws its
+   own softer ring whenever it has focus (FIELD_CLASS). */
+@utility focus-ring {
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 0;
+  }
+}
+
 @layer utilities {
   /* Display & headings — used in editor, always include line-height */
   .type-page-title {

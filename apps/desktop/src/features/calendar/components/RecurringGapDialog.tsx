@@ -33,7 +33,7 @@ interface ChoiceCardProps {
 function ChoiceCard({ helper, onClick, title }: ChoiceCardProps) {
   return (
     <button
-      className="group flex items-start justify-between gap-3 rounded-md border border-border/60 bg-card px-3 py-2 text-left transition-colors hover:border-border hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="group flex items-start justify-between gap-3 rounded-md border border-border/60 bg-card px-3 py-2 text-left focus-ring transition-colors hover:border-border hover:bg-accent/40"
       onClick={onClick}
       type="button"
     >

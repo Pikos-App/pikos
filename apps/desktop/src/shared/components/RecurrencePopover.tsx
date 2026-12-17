@@ -257,7 +257,7 @@ export function RecurrencePopover({
     <button
       aria-label={hasLabelContent ? `Recurrence: ${ariaTriggerLabel}` : "Set recurrence"}
       className={cn(
-        "inline-flex items-center gap-1 rounded transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "inline-flex items-center gap-1 rounded focus-ring transition-colors",
         asChip
           ? propertyChipClass(hasLabelContent)
           : isIconOnly

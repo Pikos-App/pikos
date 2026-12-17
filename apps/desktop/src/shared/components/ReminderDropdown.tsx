@@ -117,7 +117,7 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
           className={cn(
             asChip
               ? propertyChipClass(!isNone)
-              : "inline-flex items-center rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              : "inline-flex items-center rounded focus-ring transition-colors hover:text-muted-foreground",
             (wontRingReason || (isNone && !asChip)) && "opacity-40"
           )}
           title={wontRingReason ? `Won't ring: ${wontRingReason.toLowerCase()}` : undefined}

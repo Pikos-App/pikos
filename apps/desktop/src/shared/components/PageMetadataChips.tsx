@@ -65,8 +65,8 @@ function StatusChip({
         layout === "chips"
           ? cn("group/status", propertyChipClass(true))
           : layout === "byline"
-            ? "group/status inline-flex items-center gap-ui-sm rounded transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            : "group/status inline-flex items-center gap-ui-sm rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            ? "group/status inline-flex items-center gap-ui-sm rounded focus-ring transition-colors hover:text-muted-foreground"
+            : "group/status inline-flex items-center gap-ui-sm rounded text-sm text-muted-foreground focus-ring transition-colors hover:text-foreground"
       }
       onClick={onToggle}
     >

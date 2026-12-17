@@ -15,7 +15,7 @@ export function MonthOverflowButton({ onOpen, pages }: MonthOverflowButtonProps)
   return (
     <button
       className={cn(
-        "type-ui-sm shrink-0 truncate rounded-sm px-1 text-left text-subtle transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "type-ui-sm shrink-0 truncate rounded-sm px-1 text-left text-subtle focus-ring transition-colors hover:bg-accent hover:text-foreground",
         isHighlighted && "animate-highlight-flash"
       )}
       onClick={(e) => {

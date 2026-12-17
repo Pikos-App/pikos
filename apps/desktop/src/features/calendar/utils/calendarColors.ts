@@ -27,7 +27,7 @@ export const BAR_EDGE_CLASSES = "rounded-sm rounded-l-[3px] border-l-2";
 
 /** Every chip carries its folder's bar on its leading edge, as a timed block does. */
 export const CHIP_BASE_CLASSES =
-  `type-body-sm ${CHIP_HEIGHT_CLASS} overflow-hidden truncate ${BAR_EDGE_CLASSES} px-1.5 leading-none ${BLOCK_TITLE_WEIGHT_CLASS} ${BLOCK_INK_CLASS} transition-[opacity,box-shadow] hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none` as const;
+  `type-body-sm ${CHIP_HEIGHT_CLASS} overflow-hidden truncate ${BAR_EDGE_CLASSES} px-1.5 leading-none ${BLOCK_TITLE_WEIGHT_CLASS} ${BLOCK_INK_CLASS} transition-[opacity,box-shadow] hover:shadow-sm focus-ring` as const;
 
 /** A chip that carries on from an earlier day or week starts square and without the bar, since
  *  its start is drawn elsewhere. */

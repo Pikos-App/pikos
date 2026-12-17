@@ -92,7 +92,7 @@ export function FolderChip({ anchored, folders, onChange, onClose, value }: Fold
           className={
             asChip
               ? propertyChipClass(true)
-              : "inline-flex min-w-0 items-center gap-ui-xs rounded text-sm text-subtle transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              : "inline-flex min-w-0 items-center gap-ui-xs rounded text-sm text-subtle focus-ring transition-colors hover:text-muted-foreground"
           }
         >
           {showSwatch ? (

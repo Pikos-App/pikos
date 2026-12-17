@@ -66,7 +66,7 @@ export function SyncCalendarRow({
       <div className="relative">
         <button
           aria-label={`Colour for ${calendar.displayName}`}
-          className="size-3 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="size-3 shrink-0 rounded-full focus-ring"
           onClick={() => setPickerOpen((o) => !o)}
           style={{ backgroundColor: swatch }}
         />
@@ -87,7 +87,7 @@ export function SyncCalendarRow({
               {PALETTE_COLORS.map(({ label, value }) => (
                 <button
                   aria-label={label}
-                  className="size-4 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="size-4 rounded-full focus-ring"
                   key={value}
                   onClick={() => {
                     onRecolor(value);
