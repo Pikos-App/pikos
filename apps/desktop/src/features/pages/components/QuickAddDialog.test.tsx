@@ -525,17 +525,19 @@ describe("QuickAddDialog — an empty line", () => {
   });
 });
 
-describe("QuickAddDialog — the key strip", () => {
-  it("names the keys and leaves where the page lands to the folder chip", async () => {
+describe("QuickAddDialog — the Add button", () => {
+  it("names Add and open on ⇧↵ in its tooltip, with no key strip under it", async () => {
     await quickAdd("");
 
-    const strip = screen.getByTestId("quick-add-keys");
-    expect(strip.textContent).toBe(
-      `${comboLabel("Enter")}Add${comboLabel("Shift+Enter")}Add and open${comboLabel("Escape")}Close`
-    );
+    const add = screen.getByRole("button", { name: "Add" });
+    fireEvent.focus(add);
+
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.textContent).toContain(`Add and open${comboLabel("Shift+Enter")}`);
+    expect(screen.queryByText("Close")).toBeNull();
   });
 
-  it("adds and opens the page on the strip's ⇧↵", async () => {
+  it("adds and opens the page on ⇧↵", async () => {
     const createPage = vi.spyOn(MockStorageAdapter.prototype, "createPage");
     const input = await quickAdd("");
     fireEvent.change(input, { target: { value: "Plan the trip" } });

@@ -27,11 +27,13 @@ import type React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import {
   FLOATING_PANEL_CLASS,
   FLOATING_PANEL_OVERLAY_CLASS,
 } from "@/shared/components/floatingPanel";
+import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 import { Keycap } from "@/shared/components/Keycap";
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
 import { propertyChipClass } from "@/shared/components/propertyChip";
@@ -62,15 +64,6 @@ function bodyToTiptap(text: string): string {
       line ? { content: [{ text: line, type: "text" }], type: "paragraph" } : { type: "paragraph" }
     );
   return JSON.stringify({ content, type: "doc" });
-}
-
-function KeyHint({ combo, label }: { combo: string; label: string }) {
-  return (
-    <span className="flex items-center gap-1.5">
-      <Keycap combo={combo} />
-      {label}
-    </span>
-  );
 }
 
 function firstParsed(result: ParseResult): ParsedInput | undefined {
@@ -654,20 +647,25 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
           layout="chips"
         />
 
-        <Button className="ml-auto" onClick={() => void handleSubmit()} variant="primary">
-          Add
-          <Keycap aria-hidden combo="Enter" tone="onFill" />
-        </Button>
-      </div>
-
-      <div
-        aria-hidden="true"
-        className="flex items-center gap-4 border-t border-border-hairline px-5 py-2 text-xs text-subtle"
-        data-testid="quick-add-keys"
-      >
-        <KeyHint combo="Enter" label="Add" />
-        <KeyHint combo="Shift+Enter" label="Add and open" />
-        <KeyHint combo="Escape" label="Close" />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              className="ml-auto"
+              onClick={() => void handleSubmit()}
+              type="button"
+              variant="primary"
+            >
+              Add
+              <Keycap aria-hidden combo="Enter" tone="onFill" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            <span className="inline-flex items-center gap-1.5">
+              Add and open
+              <KeyboardShortcut shortcut="Shift+Enter" />
+            </span>
+          </TooltipContent>
+        </Tooltip>
       </div>
     </>
   );
