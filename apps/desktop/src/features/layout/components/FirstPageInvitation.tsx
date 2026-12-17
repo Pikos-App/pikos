@@ -1,8 +1,8 @@
 import { quickAddHighlightTokens } from "@pikos/core";
 
 import { Button } from "@/components/ui/button";
+import { Keycap } from "@/shared/components/Keycap";
 import { QuickAddSentence } from "@/shared/components/QuickAddSentence";
-import { MOD_KEY_LABEL } from "@/shared/constants/platform";
 import { useUI } from "@/shared/context/UIContext";
 
 import { ConnectCalendarOffer } from "./BringInOffers";
@@ -25,7 +25,7 @@ export function FirstPageInvitation() {
       </p>
       <Button className="mt-1" onClick={() => setOpenDialog("quick-add")} size="sm">
         Try it
-        <span aria-hidden="true">{MOD_KEY_LABEL}N</span>
+        <Keycap aria-hidden combo="Mod+N" tone="onFill" />
       </Button>
       <ConnectCalendarOffer />
     </div>

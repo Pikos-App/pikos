@@ -34,10 +34,10 @@ import {
   MENU_ITEM_HIGHLIGHT_CLASS,
   MENU_ITEM_TWO_LINE_CLASS,
 } from "@/shared/components/floatingPanel";
+import { Keycap } from "@/shared/components/Keycap";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
-import { formatCombo } from "@/shared/keyboard/formatCombo";
 import type { Binding } from "@/shared/keyboard/registry";
 import { Keyboard } from "@/shared/keyboard/registry";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
@@ -507,16 +507,7 @@ export function SearchPalette() {
         <span className="min-w-0 flex-1 truncate">
           {markMatched(binding.label ?? "", match.indices)}
         </span>
-        <span className="flex shrink-0 items-center gap-1">
-          {formatCombo(binding.combo).map((token, i) => (
-            <kbd
-              className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-3xs leading-none text-muted-foreground"
-              key={i}
-            >
-              {token}
-            </kbd>
-          ))}
-        </span>
+        <Keycap combo={binding.combo} />
       </button>
     );
   }

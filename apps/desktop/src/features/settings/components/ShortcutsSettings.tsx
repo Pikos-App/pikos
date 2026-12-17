@@ -3,8 +3,8 @@
 // spelled out below are the ones the registry can never see — keys ProseMirror
 // and the Quick Add form own, handled inside those components' own keymaps.
 
+import { Keycap } from "@/shared/components/Keycap";
 import { IS_MACOS } from "@/shared/constants/platform";
-import { formatCombo } from "@/shared/keyboard/formatCombo";
 import type { ShortcutDoc } from "@/shared/keyboard/registry";
 import { Keyboard } from "@/shared/keyboard/registry";
 
@@ -34,24 +34,6 @@ const EXTERNAL_SHORTCUTS: ShortcutDoc[] = [
   { combo: "Mod+Enter", group: "Quick Add", label: "Add and stay open" },
   { combo: "Shift+Enter", group: "Quick Add", label: "Add and open the new page" },
 ];
-
-function KeyBadge({ token }: { token: string }) {
-  return (
-    <kbd className="inline-flex min-w-[1.5rem] items-center justify-center rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-sm leading-none text-foreground shadow-sm">
-      {token}
-    </kbd>
-  );
-}
-
-function ComboDisplay({ combo }: { combo: string }) {
-  return (
-    <span className="flex items-center gap-1">
-      {formatCombo(combo).map((t, i) => (
-        <KeyBadge key={i} token={t} />
-      ))}
-    </span>
-  );
-}
 
 /** Registry entries plus the externally-owned ones, grouped for display.
  *  Within a group entries sort by label: registration order follows React's
@@ -103,7 +85,7 @@ export function ShortcutsSettings() {
                   key={`${item.group}-${item.label}`}
                 >
                   <span className="text-sm">{item.label}</span>
-                  <ComboDisplay combo={item.combo} />
+                  <Keycap combo={item.combo} />
                 </li>
               ))}
             </ul>

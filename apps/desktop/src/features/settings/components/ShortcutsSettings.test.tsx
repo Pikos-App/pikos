@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { comboLabel } from "@/shared/keyboard/formatCombo";
 import { Keyboard } from "@/shared/keyboard/registry";
 
 import { ShortcutsSettings } from "./ShortcutsSettings";
@@ -32,8 +33,7 @@ describe("ShortcutsSettings", () => {
 
     const section = group("Page list");
     expect(within(section).getByText("Yank the page")).toBeInTheDocument();
-    expect(within(section).getByText("⇧")).toBeInTheDocument();
-    expect(within(section).getByText("Y")).toBeInTheDocument();
+    expect(within(section).getByText(comboLabel("Mod+Shift+Y"))).toBeInTheDocument();
   });
 
   it("keeps a shortcut listed after its component unregisters it", () => {

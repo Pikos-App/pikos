@@ -13,8 +13,8 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/shared/components/EmptyState";
+import { Keycap } from "@/shared/components/Keycap";
 import { EDITOR_ATTRIBUTES, LINE_WIDTH_CLASS } from "@/shared/constants/editor";
-import { MOD_KEY_LABEL } from "@/shared/constants/platform";
 import { editorTextScale, useEditorSettings } from "@/shared/context/EditorSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useSelection } from "@/shared/context/SelectionContext";
@@ -400,11 +400,7 @@ export function EditorPane() {
       <div className="flex flex-1 items-center justify-center">
         <EmptyState message="Select a page to start editing">
           <p className="type-ui-sm mt-1 text-subtle">
-            or press{" "}
-            <kbd className="rounded border border-border px-1 py-0.5 text-3xs">
-              {MOD_KEY_LABEL}N
-            </kbd>{" "}
-            to create a new page
+            or press <Keycap combo="Mod+N" /> to create a new page
           </p>
         </EmptyState>
       </div>

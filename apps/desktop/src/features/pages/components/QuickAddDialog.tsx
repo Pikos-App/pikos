@@ -31,6 +31,7 @@ import {
   FLOATING_PANEL_CLASS,
   FLOATING_PANEL_OVERLAY_CLASS,
 } from "@/shared/components/floatingPanel";
+import { Keycap } from "@/shared/components/Keycap";
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
 import { propertyChipClass } from "@/shared/components/propertyChip";
 import { MOD_KEY_SPOKEN } from "@/shared/constants/platform";
@@ -62,12 +63,10 @@ function bodyToTiptap(text: string): string {
   return JSON.stringify({ content, type: "doc" });
 }
 
-function KeyHint({ keys, label }: { keys: string; label: string }) {
+function KeyHint({ combo, label }: { combo: string; label: string }) {
   return (
     <span className="flex items-center gap-1.5">
-      <kbd className="rounded border border-border-hairline-strong px-1 py-0.5 font-sans text-xs leading-none text-muted-foreground">
-        {keys}
-      </kbd>
+      <Keycap combo={combo} />
       {label}
     </span>
   );
@@ -668,9 +667,9 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
         className="flex items-center gap-4 border-t border-border-hairline px-5 py-2 text-xs text-subtle"
         data-testid="quick-add-keys"
       >
-        <KeyHint keys="↵" label="Add" />
-        <KeyHint keys="⇧↵" label="Add and open" />
-        <KeyHint keys="esc" label="Close" />
+        <KeyHint combo="Enter" label="Add" />
+        <KeyHint combo="Shift+Enter" label="Add and open" />
+        <KeyHint combo="Escape" label="Close" />
       </div>
     </>
   );

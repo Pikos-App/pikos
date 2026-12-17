@@ -15,6 +15,7 @@ import { useCalendarDate } from "@/shared/context/CalendarDateContext";
 import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
+import { comboLabel } from "@/shared/keyboard/formatCombo";
 import { useKeyboardListener } from "@/shared/keyboard/useKeyboard";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
@@ -529,7 +530,9 @@ describe("QuickAddDialog — the key strip", () => {
     await quickAdd("");
 
     const strip = screen.getByTestId("quick-add-keys");
-    expect(strip.textContent).toBe("↵Add⇧↵Add and openescClose");
+    expect(strip.textContent).toBe(
+      `${comboLabel("Enter")}Add${comboLabel("Shift+Enter")}Add and open${comboLabel("Escape")}Close`
+    );
   });
 
   it("adds and opens the page on the strip's ⇧↵", async () => {

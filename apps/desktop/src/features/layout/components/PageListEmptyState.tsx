@@ -1,7 +1,7 @@
 import { CalendarRange, CalendarSync, FilePlus, Inbox, Sun } from "lucide-react";
 
 import { EmptyState } from "@/shared/components/EmptyState";
-import { MOD_KEY_LABEL } from "@/shared/constants/platform";
+import { Keycap } from "@/shared/components/Keycap";
 
 import { FirstPageInvitation } from "./FirstPageInvitation";
 
@@ -16,9 +16,7 @@ interface PageListEmptyStateProps {
 function CmdNHint() {
   return (
     <p className="type-ui-sm mt-1 text-subtle">
-      Press{" "}
-      <kbd className="rounded border border-border px-1 py-0.5 text-3xs">{MOD_KEY_LABEL}N</kbd> to
-      create a new page
+      Press <Keycap combo="Mod+N" /> to create a new page
     </p>
   );
 }

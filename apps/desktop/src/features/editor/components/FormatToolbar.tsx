@@ -219,7 +219,7 @@ export function FormatToolbar({ editor, onAddLink, scroller }: FormatToolbarProp
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="top">
-                  <span className={`inline-flex items-center${btn.shortcut ? "gap-1.5" : ""}`}>
+                  <span className="inline-flex items-center gap-1.5">
                     {btn.title}
                     {btn.shortcut && <KeyboardShortcut shortcut={btn.shortcut} />}
                   </span>
