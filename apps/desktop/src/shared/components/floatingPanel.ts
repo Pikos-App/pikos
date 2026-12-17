@@ -32,3 +32,37 @@ export const FLOATING_PANEL_CLASS = cn(
 );
 
 export const FLOATING_PANEL_OVERLAY_CLASS = NO_MOTION_CLASS;
+
+/** A menu's panel: 4pt around its items, so a 4pt item corner sits concentric in the 8pt one. */
+export const MENU_PANEL_CLASS = cn(FLOATING_CLASS, "p-[4px]");
+
+/**
+ * The one menu item, for every menu, picker and list of results that floats: 13/400 in a row
+ * 26pt tall, a 16pt icon slot in tertiary, and a 4pt corner. A Radix item highlights itself; a
+ * listbox option highlights when `aria-selected`; anything else adds `MENU_ITEM_HIGHLIGHT_CLASS`
+ * or `hover:bg-accent` itself.
+ */
+export const MENU_ITEM_CLASS = cn(
+  "relative flex min-h-[calc(26px*var(--ui-text-scale,1))] w-full cursor-default items-center gap-[calc(8px*var(--ui-text-scale,1))] rounded-sm px-[calc(8px*var(--ui-text-scale,1))] text-left text-base leading-[1.3] font-normal text-popover-foreground select-none",
+  "aria-selected:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent",
+  "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[16px] [&_svg:not([class*='text-'])]:text-text-tertiary"
+);
+
+/** The grey a highlighted item takes, for a row that tracks its highlight in state. */
+export const MENU_ITEM_HIGHLIGHT_CLASS = cn("bg-accent");
+
+/** An item with a second line under its title: the icon sits level with the title. */
+export const MENU_ITEM_TWO_LINE_CLASS = cn(
+  "items-start py-[calc(6px*var(--ui-text-scale,1))] [&>svg]:mt-px"
+);
+
+/** The second line of a two-line item. */
+export const MENU_ITEM_DETAIL_CLASS = cn("mt-px block truncate text-sm text-text-tertiary");
+
+/** A 16pt slot for what leads an item when it isn't an icon, like a colour dot. */
+export const MENU_ITEM_SLOT_CLASS = cn(
+  "flex size-[calc(16px*var(--ui-text-scale,1))] shrink-0 items-center justify-center"
+);
+
+/** Between groups of items: the 8% hairline, inset to the items' text. */
+export const MENU_SEPARATOR_CLASS = cn("mx-[8px] my-[4px] h-px bg-border-hairline");

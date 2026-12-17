@@ -2,8 +2,10 @@ import { Check } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { Popover, PopoverContent } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import { scrollByWheel } from "@/shared/utils/scrollByWheel";
 
+import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "./floatingPanel";
 import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
 
 interface SearchablePopoverProps {
@@ -66,7 +68,7 @@ export function SearchablePopover({
       <PopoverContent
         align={align}
         aria-label={label}
-        className={`${className} p-0`}
+        className={`${className} p-[4px]`}
         {...(onCloseAutoFocus && {
           onCloseAutoFocus: (e: Event) => {
             e.preventDefault();
@@ -74,7 +76,7 @@ export function SearchablePopover({
           },
         })}
       >
-        <div className="p-1.5">
+        <div className="flex min-h-[calc(26px*var(--ui-text-scale,1))] items-center">
           <input
             autoCapitalize="off"
             autoComplete="off"
@@ -94,10 +96,9 @@ export function SearchablePopover({
           />
         </div>
 
-        <div
-          className="max-h-48 overflow-y-auto border-t border-border/40 py-1"
-          ref={scrollByWheel}
-        >
+        <div className={MENU_SEPARATOR_CLASS} role="separator" />
+
+        <div className="max-h-48 overflow-y-auto" ref={scrollByWheel}>
           {children({ clearQuery: () => setQuery(""), close, query })}
         </div>
       </PopoverContent>
@@ -120,25 +121,12 @@ export function SearchablePopoverItem({
 }) {
   return (
     <button
-      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent ${
-        selected === undefined
-          ? ""
-          : selected
-            ? "font-medium text-foreground"
-            : "text-muted-foreground"
-      } ${className ?? ""}`}
+      className={cn(MENU_ITEM_CLASS, "hover:bg-accent", className)}
       data-selected={selected}
       onClick={onClick}
     >
       {children}
-      {selected && (
-        <Check
-          aria-hidden
-          className="ml-auto shrink-0 text-foreground"
-          size={12}
-          strokeWidth={2.5}
-        />
-      )}
+      {selected && <Check aria-hidden className="ml-auto size-[14px] text-muted-foreground" />}
     </button>
   );
 }

@@ -66,7 +66,7 @@ export function RepeatSub({
 
   return (
     <ContextMenuSub>
-      <ContextMenuSubTrigger className="gap-2">
+      <ContextMenuSubTrigger>
         <Repeat2 aria-hidden />
         Repeat
       </ContextMenuSubTrigger>

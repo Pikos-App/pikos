@@ -3,6 +3,7 @@ import { writableFolders } from "@pikos/core";
 import { FolderOpen, Inbox, Plus } from "lucide-react";
 import { useState } from "react";
 
+import { MENU_ITEM_SLOT_CLASS } from "@/shared/components/floatingPanel";
 import type { AnchoredOpen } from "@/shared/components/PickerTrigger";
 import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
 import { SearchablePopover, SearchablePopoverItem } from "@/shared/components/SearchablePopover";
@@ -21,20 +22,18 @@ export function FolderMenuItem({
 }) {
   return (
     <SearchablePopoverItem onClick={onClick} selected={selected}>
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="flex w-3 shrink-0 justify-center">
-          {folder ? (
-            <span
-              className="color-dot h-2 w-2 rounded-full"
-              data-testid="folder-color"
-              style={{ backgroundColor: folder.color ?? "hsl(var(--muted-foreground) / 0.4)" }}
-            />
-          ) : (
-            <Inbox aria-hidden size={12} />
-          )}
-        </span>
-        <span className="truncate">{folder?.name ?? "Inbox"}</span>
+      <span className={MENU_ITEM_SLOT_CLASS}>
+        {folder ? (
+          <span
+            className="color-dot h-2 w-2 rounded-full"
+            data-testid="folder-color"
+            style={{ backgroundColor: folder.color ?? "hsl(var(--muted-foreground) / 0.4)" }}
+          />
+        ) : (
+          <Inbox aria-hidden />
+        )}
       </span>
+      <span className="min-w-0 flex-1 truncate">{folder?.name ?? "Inbox"}</span>
     </SearchablePopoverItem>
   );
 }
@@ -159,7 +158,7 @@ export function FolderChip({ anchored, folders, onChange, onClose, value }: Fold
                 onClick={() => void handleCreate(query)}
               >
                 <span className="truncate font-medium text-foreground">{query.trim()}</span>
-                <Plus className="shrink-0 text-muted-foreground" size={12} strokeWidth={2.5} />
+                <Plus className="size-[14px] text-muted-foreground" strokeWidth={2.5} />
               </SearchablePopoverItem>
             )}
 

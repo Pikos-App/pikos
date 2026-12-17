@@ -47,14 +47,15 @@ interface SettingPickerProps<T extends string | number> {
   options: readonly { id: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
-  /** Width of the open list. The trigger is always sized to its own value, so
-   *  every picker in Settings reads as the same control whatever it holds. */
+  /** The open list's least width; it grows to its longest option rather than wrap one. The
+   *  trigger is always sized to its own value, so every picker in Settings reads as the same
+   *  control whatever it holds. */
   listClassName?: string;
 }
 
 export function SettingPicker<T extends string | number>({
   label,
-  listClassName = "w-28",
+  listClassName = "min-w-28",
   onChange,
   options,
   value,
@@ -67,8 +68,8 @@ export function SettingPicker<T extends string | number>({
       <PopoverTrigger asChild>
         <PickerTrigger ariaLabel={`${label}: ${shown}`}>{shown}</PickerTrigger>
       </PopoverTrigger>
-      <PopoverContent align="end" className={`${listClassName} p-0`}>
-        <div className="max-h-48 overflow-y-auto py-1" ref={centreSelected}>
+      <PopoverContent align="end" className={`w-max ${listClassName} p-[4px]`}>
+        <div className="max-h-48 overflow-y-auto" ref={centreSelected}>
           {options.map((opt) => (
             <SearchablePopoverItem
               key={String(opt.id)}

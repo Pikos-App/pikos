@@ -224,7 +224,7 @@ export function NotificationSettings() {
               </div>
               <SettingPicker
                 label="Default reminder"
-                listClassName="w-40"
+                listClassName="min-w-40"
                 onChange={setDefaultReminderMinutes}
                 options={LEAD_TIME_OPTIONS}
                 value={defaultReminderMinutes}

@@ -140,11 +140,7 @@ export function PageListHeader({
             </Tooltip>
             <DropdownMenuContent align="end" className="w-40">
               {SORT_OPTIONS.map(({ icon, label, value }) => (
-                <DropdownMenuItem
-                  className="gap-2"
-                  key={value}
-                  onSelect={() => setSortMode(activeViewId, value)}
-                >
+                <DropdownMenuItem key={value} onSelect={() => setSortMode(activeViewId, value)}>
                   {icon}
                   {label}
                   {sortMode === value && (

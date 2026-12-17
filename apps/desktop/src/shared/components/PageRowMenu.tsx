@@ -132,7 +132,7 @@ export function PageRowMenu({
       {hasTopRow && <ContextMenuSeparator />}
 
       <ContextMenuSub>
-        <ContextMenuSubTrigger className="gap-2">
+        <ContextMenuSubTrigger>
           <Flag aria-hidden />
           Priority
         </ContextMenuSubTrigger>
@@ -168,7 +168,7 @@ export function PageRowMenu({
       )}
       {hasSelectionWhen && (
         <ContextMenuSub>
-          <ContextMenuSubTrigger className="gap-2">
+          <ContextMenuSubTrigger>
             <CalendarDays aria-hidden />
             When
           </ContextMenuSubTrigger>

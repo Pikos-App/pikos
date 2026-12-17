@@ -74,7 +74,7 @@ export function PageMoreMenu({ page }: { page: PageSummary }) {
           <>
             <DropdownMenuSeparator />
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="gap-2">
+              <DropdownMenuSubTrigger>
                 <FolderOpen aria-hidden />
                 Move to folder
               </DropdownMenuSubTrigger>

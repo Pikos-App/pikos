@@ -19,7 +19,7 @@ export function FolderColorSubmenu({ current, onColorChange }: FolderColorSubmen
 
   return (
     <ContextMenuSub>
-      <ContextMenuSubTrigger className="gap-2">
+      <ContextMenuSubTrigger>
         <Palette aria-hidden />
         Color
       </ContextMenuSubTrigger>

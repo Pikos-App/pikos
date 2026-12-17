@@ -29,6 +29,10 @@ import { EmptyState } from "@/shared/components/EmptyState";
 import {
   FLOATING_PANEL_CLASS,
   FLOATING_PANEL_OVERLAY_CLASS,
+  MENU_ITEM_CLASS,
+  MENU_ITEM_DETAIL_CLASS,
+  MENU_ITEM_HIGHLIGHT_CLASS,
+  MENU_ITEM_TWO_LINE_CLASS,
 } from "@/shared/components/floatingPanel";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
@@ -170,9 +174,12 @@ const SEARCH_BURST_MS = 150;
 
 const RECENT_LIMIT = 10;
 
-/** A result row is a list row's tile: rounded, inset from the panel's edge, tinted when selected. */
-const RESULT_ROW_CLASS =
-  "flex w-full gap-2.5 rounded-lg px-[calc(10px*var(--ui-text-scale,1))] py-[calc(8px*var(--ui-text-scale,1))] text-left text-sm";
+/** On the grey highlight the action teal falls under 4.5:1 in light, so a match there is a step
+ *  deeper. */
+const HIGHLIGHTED_ROW_CLASS = cn(
+  MENU_ITEM_HIGHLIGHT_CLASS,
+  "[&_mark]:text-primary-700 dark:[&_mark]:text-action"
+);
 
 export function SearchPalette() {
   const { activePageId, dialogPrefill, openDialog, openPage, setOpenDialog } = useUI();
@@ -438,11 +445,9 @@ export function SearchPalette() {
       <SearchResultMenu key={item.id} onMoved={resetAndClose} pageId={item.id}>
         <button
           className={cn(
-            RESULT_ROW_CLASS,
-            "items-start",
-            idx === clampedIdx
-              ? "bg-surface-row-selected text-foreground"
-              : mouseActive && "hover:bg-surface-content-hover"
+            MENU_ITEM_CLASS,
+            secondLine != null && MENU_ITEM_TWO_LINE_CLASS,
+            idx === clampedIdx ? HIGHLIGHTED_ROW_CLASS : mouseActive && "hover:bg-accent"
           )}
           onClick={() => handleSelect(item.id)}
           onMouseEnter={() => {
@@ -456,7 +461,7 @@ export function SearchPalette() {
             else itemRefs.current.delete(idx);
           }}
         >
-          <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+          <FileText />
           <div className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5 truncate">
               <span className="truncate">
@@ -469,9 +474,7 @@ export function SearchPalette() {
                 <span className="ml-auto shrink-0 text-3xs text-subtle">Completed</span>
               )}
             </span>
-            {secondLine != null && (
-              <span className="mt-0.5 block truncate text-xs text-subtle">{secondLine}</span>
-            )}
+            {secondLine != null && <span className={MENU_ITEM_DETAIL_CLASS}>{secondLine}</span>}
           </div>
         </button>
       </SearchResultMenu>
@@ -485,11 +488,8 @@ export function SearchPalette() {
     return (
       <button
         className={cn(
-          RESULT_ROW_CLASS,
-          "items-center",
-          idx === clampedIdx
-            ? "bg-surface-row-selected text-foreground"
-            : mouseActive && "hover:bg-surface-content-hover"
+          MENU_ITEM_CLASS,
+          idx === clampedIdx ? HIGHLIGHTED_ROW_CLASS : mouseActive && "hover:bg-accent"
         )}
         key={binding.id}
         onClick={() => runCommand(binding)}

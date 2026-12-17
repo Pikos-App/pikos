@@ -194,7 +194,6 @@ export function FolderList() {
               <DropdownMenuContent align="end" className="w-40">
                 {SORT_OPTIONS.map((opt) => (
                   <DropdownMenuItem
-                    className="gap-2"
                     data-active={sortOrder === opt.value}
                     key={opt.value}
                     onSelect={() => setSortOrder(opt.value)}

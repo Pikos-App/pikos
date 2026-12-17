@@ -27,7 +27,7 @@ export function SettingSelect<T extends string | number>({
       </div>
       <SettingPicker
         label={label}
-        listClassName="w-24"
+        listClassName="min-w-24"
         onChange={onChange}
         options={options}
         value={value}

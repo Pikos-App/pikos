@@ -42,6 +42,10 @@ appTest(
     const menu = app.getByRole("menu").first();
     await expect(menu).toBeVisible();
     expect(await computed(menu, "box-shadow")).toContain("0px 18px 48px");
+
+    const item = menu.getByRole("menuitem").first();
+    expect(await computed(item, "font-size")).toBe("13px");
+    expect(await item.evaluate((el: HTMLElement) => el.offsetHeight)).toBe(26);
   }
 );
 

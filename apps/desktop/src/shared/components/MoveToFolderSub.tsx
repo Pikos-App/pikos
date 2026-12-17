@@ -22,7 +22,7 @@ export function MoveToFolderSub({
 }) {
   return (
     <ContextMenuSub>
-      <ContextMenuSubTrigger className="gap-2">
+      <ContextMenuSubTrigger>
         <FolderOpen aria-hidden />
         Move to folder
       </ContextMenuSubTrigger>

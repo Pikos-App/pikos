@@ -32,7 +32,7 @@ describe("TagsPopover", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Tags:/ }));
 
     const item = await screen.findByRole("button", { name: "#health" });
-    expect(item).toHaveClass("font-medium");
+    expect(item).toHaveAttribute("data-selected", "true");
     expect(screen.queryByText("Create")).not.toBeInTheDocument();
   });
 });
