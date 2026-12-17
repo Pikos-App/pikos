@@ -857,21 +857,13 @@ html.dragging-resize * {
     font-weight: 400;
   }
 
-  /* Controls — a square icon button and the icon inside it, both tracking the
-     interface scale.
-
-     Text tokens scale and control boxes did not, so at 200% an icon button stayed
-     28px while everything around it doubled: the calendar's view switcher collapsed
-     into a row of dense, touching squares with no gap to aim at. A control the user
-     turned the text up to reach is the last thing that should stay small.
-
-     Only the box. The icon inside already rides `--ui-text-scale` through the
-     `zoom` rule on `.lucide` further down, so sizing it here would scale it
-     twice. What was missing is the square it sits in, which stayed 28px while
-     the icon grew — hence a row of controls that touched and overlapped. */
+  /* The icon button's box: 24pt, holding a 16pt glyph, the sidebar's icon slot, so the icon
+     buttons in the title-bar row line up across the three panes. Only the box rides the scale
+     here; the icon already does, through the `zoom` rule on `.lucide`, and sizing it here too
+     would scale it twice. */
   .ui-control {
-    height: calc(1.75rem * var(--ui-text-scale, 1));
-    width: calc(1.75rem * var(--ui-text-scale, 1));
+    height: calc(24px * var(--ui-text-scale, 1));
+    width: calc(24px * var(--ui-text-scale, 1));
     font-size: calc(14px * var(--ui-text-scale, 1));
   }
 

@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ICON_BUTTON_CLASS } from "@/shared/components/TooltipIconButton";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { createLogger } from "@/shared/logger";
@@ -93,7 +94,7 @@ export function FocusTimer({ pageId }: { pageId: string }) {
         <TooltipTrigger asChild>
           <button
             aria-label="Stop focus timer"
-            className="inline-flex items-center rounded p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className={ICON_BUTTON_CLASS}
             onClick={stopFocus}
             type="button"
           >

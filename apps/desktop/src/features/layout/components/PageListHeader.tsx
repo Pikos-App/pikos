@@ -25,7 +25,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { FolderSwitcher } from "@/features/folders";
 import { cn } from "@/lib/utils";
 import { IconToolbar } from "@/shared/components/IconToolbar";
-import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
+import { ICON_BUTTON_CLASS, TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import {
   TITLE_BAR_ROW,
   useWindowButtonsOverlay,
@@ -113,7 +113,7 @@ export function PageListHeader({
       </div>
       <IconToolbar aria-label="Page actions" className="flex items-center gap-0.5">
         <TooltipIconButton
-          icon={<Search size={13} />}
+          icon={<Search size={16} />}
           label="Search"
           onClick={() => onOpenDialog("search")}
           shortcut="mod+k"
@@ -129,10 +129,10 @@ export function PageListHeader({
                 <DropdownMenuTrigger asChild>
                   <button
                     aria-label={`Sort: ${sortMode}`}
-                    className="rounded p-1 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-content-hover hover:text-text-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className={ICON_BUTTON_CLASS}
                     tabIndex={0}
                   >
-                    <ArrowUpDown size={13} />
+                    <ArrowUpDown size={16} />
                   </button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
@@ -159,7 +159,7 @@ export function PageListHeader({
         {/* External-calendar folders are read-only mirrors (placement lock), so no New Page affordance. */}
         {!folders.find((f) => f.id === activeViewId)?.isExternalCalendar && (
           <TooltipIconButton
-            icon={<Plus size={15} />}
+            icon={<Plus size={16} />}
             label="New page"
             onClick={() => onOpenDialog("quick-add")}
             shortcut="mod+n"

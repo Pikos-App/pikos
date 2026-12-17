@@ -90,12 +90,11 @@ export function CalendarHeader({
           <TooltipTrigger asChild>
             <Button
               aria-label={`Previous ${unit}`}
-              className="ui-control"
               onClick={onPrevWeek}
               size="icon"
               variant="ghost"
             >
-              <ChevronLeft size={14} />
+              <ChevronLeft size={16} />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom">
@@ -106,14 +105,8 @@ export function CalendarHeader({
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button
-              aria-label={`Next ${unit}`}
-              className="ui-control"
-              onClick={onNextWeek}
-              size="icon"
-              variant="ghost"
-            >
-              <ChevronRight size={14} />
+            <Button aria-label={`Next ${unit}`} onClick={onNextWeek} size="icon" variant="ghost">
+              <ChevronRight size={16} />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom">

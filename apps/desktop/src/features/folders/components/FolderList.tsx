@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { IconToolbar } from "@/shared/components/IconToolbar";
 import { InsertionLine } from "@/shared/components/InsertionLine";
 import { SIDEBAR_ROW_HEIGHT } from "@/shared/components/sidebarRow";
-import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
+import { ICON_BUTTON_CLASS, TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
@@ -180,12 +180,8 @@ export function FolderList() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <DropdownMenuTrigger asChild>
-                    <button
-                      aria-label="Sort folders"
-                      className="rounded p-1 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover-fill hover:text-text-secondary"
-                      tabIndex={-1}
-                    >
-                      <ArrowUpDown size={13} />
+                    <button aria-label="Sort folders" className={ICON_BUTTON_CLASS} tabIndex={-1}>
+                      <ArrowUpDown size={16} />
                     </button>
                   </DropdownMenuTrigger>
                 </TooltipTrigger>
@@ -213,7 +209,7 @@ export function FolderList() {
               </DropdownMenuContent>
             </DropdownMenu>
             <TooltipIconButton
-              icon={<Plus size={15} />}
+              icon={<Plus size={16} />}
               label="New folder"
               onClick={() => void handleCreateFolder()}
               side="right"

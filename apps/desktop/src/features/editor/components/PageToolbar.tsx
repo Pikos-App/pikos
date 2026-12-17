@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { ICON_BUTTON_CLASS } from "@/shared/components/TooltipIconButton";
 import { usePages } from "@/shared/context/PagesContext";
 import { usePageRowActions } from "@/shared/hooks/usePageRowActions";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
@@ -40,11 +41,7 @@ export function PageMoreMenu({ page }: { page: PageSummary }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <button
-              aria-label="More"
-              className="ui-control flex items-center justify-center rounded-md text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-content-hover hover:text-text-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              type="button"
-            >
+            <button aria-label="More" className={ICON_BUTTON_CLASS} type="button">
               <Ellipsis aria-hidden="true" size={16} />
             </button>
           </DropdownMenuTrigger>

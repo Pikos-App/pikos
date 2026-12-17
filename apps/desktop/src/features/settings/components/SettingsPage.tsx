@@ -141,7 +141,7 @@ export function SettingsPage() {
           data-tauri-drag-region={windowButtonsOverlay || undefined}
         >
           <TooltipIconButton
-            icon={<X size={15} />}
+            icon={<X size={16} />}
             label="Close settings"
             onClick={() => setSettingsOpen(false)}
             shortcut="Escape"
