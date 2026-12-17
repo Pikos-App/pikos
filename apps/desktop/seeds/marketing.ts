@@ -46,7 +46,7 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
   //
   //         MON            TUE            WED            THU            FRI
   //         ─────────────  ─────────────  ─────────────  ─────────────  ─────────────
-  //  [all-day Fri: Mum's birthday]
+  //  [all-day Fri: Dad's birthday]
   //
   //  11:00  Write the      Team meeting°                 Team meeting°
   //  12:00  report                        Lunch with Jo
@@ -76,7 +76,7 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
   });
 
   await scheduledPage(adapter, {
-    content: doc(p("Twenty lengths, then the sauna if there's time.")),
+    content: doc(p("Twenty laps, then the sauna if there's time.")),
     end: `${mon}T13:30:00`,
     folderId: personal.id,
     priority: 0,
@@ -87,7 +87,7 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
   });
 
   await scheduledPage(adapter, {
-    content: doc(p("Gate 3. Remember the spare jumper, it's football after.")),
+    content: doc(p("Gate 3. Remember the spare sweater, it's soccer after.")),
     end: `${tue}T16:30:00`,
     folderId: personal.id,
     priority: 0,
@@ -109,7 +109,7 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
   });
 
   await scheduledPage(adapter, {
-    content: doc(p("Practise the left hand on the second page before this.")),
+    content: doc(p("Practice the left hand on the second page before this.")),
     end: `${wed}T17:00:00`,
     folderId: personal.id,
     priority: 0,
@@ -131,12 +131,12 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
   });
 
   await scheduledPage(adapter, {
-    content: doc(p("Sing first, then ask about the trip in May.")),
+    content: doc(p("Sing first, then ask if the present came.")),
     end: `${fri}T16:30:00`,
     folderId: personal.id,
     priority: 2,
     start: `${fri}T16:00:00`,
-    subtitle: "It's Mum's birthday",
+    subtitle: "It's Dad's birthday",
     tags: ["family"],
     title: "Call home",
   });
@@ -148,7 +148,7 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
     status: "not_started",
     subtitle: "Card's in the drawer",
     tags: ["family"],
-    title: "Mum's birthday",
+    title: "Dad's birthday",
   });
   await adapter.createPageSchedule({ pageId: birthday.id, scheduledStart: fri });
 
@@ -174,37 +174,37 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
   await adapter.createPage({
     content: doc(
       bullets(
-        "Lisbon in May, if the flights are under 400",
-        "The coast road north, three nights",
-        "Somewhere with a lake for the summer"
+        "Dad: new gloves for the garden",
+        "Sam: the cookbook from the market",
+        "Jo: something for the new apartment"
       )
     ),
     folderId: notes.id,
     priority: 4,
     status: "not_started",
-    subtitle: "Places for this year",
-    tags: ["travel"],
-    title: "Trip ideas",
+    subtitle: "Birthdays this year",
+    tags: ["family"],
+    title: "Gift ideas",
   });
 
   // ── Inbox: unscheduled, with one done so Completed has a row to open on ──
 
   await adapter.createPage({
-    content: doc(p("Lisbon, the second week of May. Check the Thursday flights first.")),
+    content: doc(p("Chocolate, enough for twelve. Pick it up Saturday morning.")),
     folderId: null,
     priority: 2,
     status: "not_started",
-    subtitle: "Lisbon, second week",
-    tags: ["travel"],
-    title: "Book flights for May",
+    subtitle: "For Jo's party in the garden",
+    tags: ["friends"],
+    title: "Order the cake",
   });
 
   await adapter.createPage({
-    content: doc(p("Photos taken, the form's filled in. Posted on Friday.")),
+    content: doc(p("Photos taken, the form's filled in. Mailed on Friday.")),
     folderId: null,
     priority: 3,
     status: "done",
-    subtitle: "Posted Friday",
+    subtitle: "Mailed Friday",
     tags: [],
     title: "Renew passport",
   });
@@ -260,7 +260,7 @@ async function connectTeamCalendar(adapter: StorageAdapter): Promise<void> {
   );
   await syncedEvent(
     "Team meeting",
-    "Report review. Send it round the night before.",
+    "Report review. Send it around the night before.",
     `${thu}T11:00:00`,
     `${thu}T12:00:00`
   );
