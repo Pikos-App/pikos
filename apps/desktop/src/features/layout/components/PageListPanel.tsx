@@ -26,6 +26,7 @@ import { type Step, useStepPage } from "@/features/pages/hooks/useStepPage";
 import { cn } from "@/lib/utils";
 import { FolderChip } from "@/shared/components/FolderChip";
 import { InsertionLine } from "@/shared/components/InsertionLine";
+import { RollingCount } from "@/shared/components/RollingCount";
 import { ViewTitle } from "@/shared/components/ViewTitle";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
@@ -756,7 +757,11 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         // button is invalid); the collapse toggle stays the row-wide target. The action sits outside
         // the heading so VoiceOver's heading list reads only the section's name and count.
         const isOverdueHeader = row.key === "overdue-header";
-        const count = <span className={SECTION_COUNT}>· {row.count}</span>;
+        const count = (
+          <span className={SECTION_COUNT}>
+            · <RollingCount value={row.count} />
+          </span>
+        );
         return row.collapsible ? (
           <div className={SECTION_HEADER}>
             <h2 className="flex min-w-0 flex-1">

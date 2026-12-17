@@ -86,13 +86,42 @@ html.dragging-resize * {
   animation: block-settle var(--transition-fast);
 }
 
-@keyframes count-change {
-  from {
-    opacity: 0.3;
+/* A count rolling to its new number (RollingCount): down for one fewer, up for one more. */
+@keyframes count-out-down {
+  to {
+    opacity: 0;
+    transform: translateY(70%);
   }
 }
-.animate-count-change {
-  animation: count-change var(--transition-fast);
+@keyframes count-in-down {
+  from {
+    opacity: 0.4;
+    transform: translateY(-70%);
+  }
+}
+@keyframes count-out-up {
+  to {
+    opacity: 0;
+    transform: translateY(-70%);
+  }
+}
+@keyframes count-in-up {
+  from {
+    opacity: 0.4;
+    transform: translateY(70%);
+  }
+}
+.animate-count-out-down {
+  animation: count-out-down 140ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+.animate-count-in-down {
+  animation: count-in-down 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.animate-count-out-up {
+  animation: count-out-up 140ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+.animate-count-in-up {
+  animation: count-in-up 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* From the 0 a dragged row is hidden at; no `to`, so it ends on the row's own. */
