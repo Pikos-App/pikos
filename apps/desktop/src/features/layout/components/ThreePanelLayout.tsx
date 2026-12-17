@@ -9,7 +9,7 @@ import { shouldHideSidebar, shouldOverlayPageList } from "@pikos/core";
 import { AnimatePresence, motion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
-import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
+import { FLOATING_CLASS, FLOATING_SHADOW_CLASS } from "@/shared/components/floatingPanel";
 import { IS_MACOS } from "@/shared/constants/platform";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
@@ -201,7 +201,10 @@ export function ThreePanelLayout() {
           >
             <span
               aria-hidden
-              className="animate-shadow-in pointer-events-none absolute inset-0 rounded-[inherit] shadow-(--shadow-app-popover)"
+              className={cn(
+                "animate-shadow-in pointer-events-none absolute inset-0 rounded-[inherit]",
+                FLOATING_SHADOW_CLASS
+              )}
             />
             {activePageData.title || "Untitled"}
             {draggedPageCount > 1 && (

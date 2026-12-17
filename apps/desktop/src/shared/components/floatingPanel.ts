@@ -9,8 +9,12 @@
  */
 import { cn } from "@/lib/utils";
 
+/** The floating shadow alone, for a layer that fades it in under something lifting off the window. */
+export const FLOATING_SHADOW_CLASS = cn("shadow-(--shadow-app-popover)");
+
 const FLOATING_SURFACE_CLASS = cn(
-  "border-0 bg-popover text-popover-foreground shadow-(--shadow-app-popover)"
+  "border-0 bg-popover text-popover-foreground",
+  FLOATING_SHADOW_CLASS
 );
 
 /** A menu, popover, bar or toast: the floating surface at an 8pt corner. */
