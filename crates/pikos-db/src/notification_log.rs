@@ -605,7 +605,7 @@ pub async fn today_scheduled_count(pool: &SqlitePool, date: &str) -> Result<i64,
         .await
         .map_err(derivation_error)?,
     );
-    Ok(count_ringable(pool, pages).await?)
+    count_ringable(pool, pages).await
 }
 
 /// How many of `pages` may be named in a notification: a page set to never remind is left out
@@ -702,7 +702,7 @@ pub async fn overdue_count(
         .await
         .map_err(derivation_error)?,
     );
-    Ok(count_ringable(pool, pages).await?)
+    count_ringable(pool, pages).await
 }
 
 /// How long a calendar can go without syncing before its events may have moved or gone.
