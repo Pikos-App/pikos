@@ -12,6 +12,7 @@ export {
   PRIMITIVES,
   SEMANTIC_GROUPS,
   SEMANTIC_TOKENS,
+  STRONG_EASE_OUT,
   TAILWIND_ALIAS_GROUPS,
   tokenHex,
   tokenValue,

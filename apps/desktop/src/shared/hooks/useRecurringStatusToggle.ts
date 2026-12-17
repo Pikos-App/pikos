@@ -3,6 +3,7 @@ import { nowLocalISO } from "@pikos/core";
 
 import { usePages } from "@/shared/context/PagesContext";
 import { useRecurringGapDialog } from "@/shared/context/RecurringGapDialogContext";
+import { captureListMotion } from "@/shared/motion/listMotion";
 
 /**
  * The shared recurring-aware status toggle, centralised so a change to how a completion is
@@ -14,6 +15,7 @@ export function useRecurringStatusToggle(): (page: PageSummary, nextStatus: Page
   const { requestComplete } = useRecurringGapDialog();
 
   return (page, nextStatus) => {
+    captureListMotion(nextStatus === "done" ? { ticked: [page.id] } : {});
     if (maybeUncompleteRecurringClone(page, nextStatus)) return;
     if (recurrenceRules.some((r) => r.pageId === page.id)) {
       if (nextStatus === "done") requestComplete(page);

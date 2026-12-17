@@ -55,13 +55,15 @@ export function TaskCheckbox({
     <Tag
       aria-checked={isSpan ? undefined : checked}
       aria-label={isSpan ? undefined : label}
+      // The checked look keys off data-checked, so a ticked row's copy (shared/motion/listMotion.ts)
+      // can tick its box by setting the attribute.
       className={cn(
-        "task-checkbox flex shrink-0 items-center justify-center rounded-sm border-[1.5px] [transition:background-color_var(--transition-fast),border-color_var(--transition-fast)]",
+        "task-checkbox group/box flex shrink-0 items-center justify-center rounded-sm border-[1.5px] [transition:background-color_var(--transition-fast),border-color_var(--transition-fast),scale_80ms_cubic-bezier(0.23,1,0.32,1)] active:scale-[0.86] data-checked:border-muted-foreground/40 data-checked:bg-muted-foreground/40 motion-reduce:active:scale-100",
         SIZE_CLASS[size],
-        checked && "border-muted-foreground/40 bg-muted-foreground/40",
         !checked && !borderColor && "border-border-control",
         className
       )}
+      data-checked={checked ? "" : undefined}
       onClick={(e: React.MouseEvent) => {
         e.stopPropagation();
         onChange(e);
@@ -77,10 +79,7 @@ export function TaskCheckbox({
       {/* Always mounted, so the tick draws in when it is checked and not on every
           row that scrolls into view already done. */}
       <Check
-        className={cn(
-          "text-white [transition:opacity_var(--transition-fast),scale_var(--transition-fast)]",
-          checked ? "scale-100 opacity-100" : "scale-50 opacity-0"
-        )}
+        className="scale-50 text-white opacity-0 [transition:opacity_var(--transition-fast),scale_var(--transition-fast)] group-data-checked/box:scale-100 group-data-checked/box:opacity-100"
         size={9}
         strokeWidth={2}
       />

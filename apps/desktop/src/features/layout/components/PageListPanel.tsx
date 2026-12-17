@@ -42,6 +42,7 @@ import { type SendDay, usePageRowActions } from "@/shared/hooks/usePageRowAction
 import { isArrowKeyConsumer, isInteractiveTarget } from "@/shared/keyboard/isInteractiveTarget";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { registerScreenMenu, setPageListMenuEnabled } from "@/shared/menu/screenMenu";
+import { captureListMotion, playListMotion, registerListMotion } from "@/shared/motion/listMotion";
 
 import { ConnectCalendarOffer, ImportOffer } from "./BringInOffers";
 import { PageListEmptyState } from "./PageListEmptyState";
@@ -308,6 +309,16 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     cached ? `${cached.ids.length}|${cached.sections.map((x) => x.count).join(",")}` : null
   );
 
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const copiesRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const [scroller, rowsEl, copies] = [listRef.current, rowsRef.current, copiesRef.current];
+    if (!scroller || !rowsEl || !copies) return;
+    return registerListMotion({ copies, rows: rowsEl, scroller });
+  }, []);
+  // After the scroll anchor, so the rows are measured where they'll be painted.
+  useLayoutEffect(() => playListMotion(`${activeViewId}|${sortMode}`));
+
   useEffect(() => {
     if (!activePage?.id) return;
     const rowIndex = pageToRowIndex.get(activePage.id);
@@ -402,6 +413,9 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     const { recurring, toComplete, toUncomplete } = partitionToggleSelection(selected, (id) =>
       recurrenceRules.some((r) => r.pageId === id)
     );
+    captureListMotion({
+      ticked: [...toComplete, ...recurring.filter((p) => !isDone(p)).map((p) => p.id)],
+    });
     clearSelection();
     // Plain flips are ONE transactional write per status group, awaited so nothing else writes concurrently.
     if (toComplete.length > 0) await setPagesStatus(toComplete, "done", nowLocalISO());
@@ -896,18 +910,26 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         <SortableContext items={pageIds} strategy={() => null}>
           <div
             className="shrink-0"
+            ref={rowsRef}
             style={{
               height: virtualizer.getTotalSize(),
               position: "relative",
               width: "100%",
             }}
           >
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 z-10"
+              ref={copiesRef}
+            />
             {virtualizer.getVirtualItems().map((virtualItem) => {
               const row = rows[virtualItem.index];
               if (!row) return null;
               return (
                 <div
                   data-index={virtualItem.index}
+                  data-row-key={row.key}
+                  data-row-kind={row.type}
                   key={virtualItem.key}
                   ref={virtualizer.measureElement}
                   style={{

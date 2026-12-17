@@ -1,0 +1,124 @@
+// The list's motion after a tick (PKOS-0260): a tick by Space animates exactly as a click, and every
+// tick in a fast run plays in full from where things are, never queued, skipped or shortened.
+
+import type { Page } from "@playwright/test";
+
+import { test as appTest, expect, quickAdd } from "./fixtures";
+
+interface SeenAnimation {
+  kind: "copy" | "glide";
+  delay: number;
+  duration: number;
+  /** The row's key, for a glide. */
+  row: string | null;
+}
+
+/** Records, each frame, every scripted animation running on a ticked row's copy or on a row of the list. */
+async function watchMotion(app: Page) {
+  await app.evaluate(() => {
+    const seen: SeenAnimation[] = [];
+    const known = new WeakSet<Animation>();
+    (window as unknown as { __motion: SeenAnimation[] }).__motion = seen;
+
+    function frame() {
+      for (const animation of document.getAnimations()) {
+        const target = (animation.effect as KeyframeEffect | null)?.target;
+        const isScripted = !(
+          animation instanceof CSSAnimation || animation instanceof CSSTransition
+        );
+        if (!(target instanceof HTMLElement) || !isScripted || known.has(animation)) continue;
+
+        const kind = target.hasAttribute("data-tick-copy")
+          ? "copy"
+          : target.hasAttribute("data-row-key")
+            ? "glide"
+            : null;
+        if (!kind) continue;
+        known.add(animation);
+        const timing = animation.effect?.getTiming();
+        seen.push({
+          delay: Number(timing?.delay ?? 0),
+          duration: Number(timing?.duration ?? 0),
+          kind,
+          row: target.getAttribute("data-row-key"),
+        });
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+function seenMotion(app: Page): Promise<SeenAnimation[]> {
+  return app.evaluate(() => (window as unknown as { __motion: SeenAnimation[] }).__motion);
+}
+
+async function count(app: Page, kind: SeenAnimation["kind"]) {
+  return (await seenMotion(app)).filter((a) => a.kind === kind).length;
+}
+
+function row(app: Page, title: string) {
+  return app.locator("[data-page-list-item]").filter({ hasText: title });
+}
+
+appTest("a tick by Space leaves and glides as a tick by click does", async ({ app }) => {
+  for (const title of ["tick-a", "tick-b", "tick-c", "tick-d"]) await quickAdd(app, title);
+  await watchMotion(app);
+
+  await app.getByRole("checkbox", { name: "Complete tick-a" }).click();
+  await expect(row(app, "tick-a")).toHaveCount(0);
+  await expect.poll(() => count(app, "copy")).toBe(1);
+  const glidesAfterClick = await count(app, "glide");
+  expect(glidesAfterClick).toBeGreaterThan(0);
+
+  await row(app, "tick-b").click();
+  await app.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await app.keyboard.press("Space");
+  await expect(row(app, "tick-b")).toHaveCount(0);
+  await expect.poll(() => count(app, "copy")).toBe(2);
+  await expect.poll(() => count(app, "glide")).toBeGreaterThan(glidesAfterClick);
+
+  const [byClick, bySpace] = (await seenMotion(app)).filter((a) => a.kind === "copy");
+  expect(bySpace).toEqual(byClick);
+});
+
+appTest("every tick in a fast run plays in full", async ({ app }) => {
+  for (const title of ["run-a", "run-b", "run-c", "run-d", "run-e"]) await quickAdd(app, title);
+  await row(app, "run-a").click();
+  await app.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await watchMotion(app);
+
+  // The clicks land 60ms apart, each while the last tick's rows are still gliding. Dispatched on the
+  // boxes themselves, since a pointer aimed at a moving row can land on its neighbour.
+  await app.keyboard.press("Space");
+  await app.evaluate(async () => {
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 60));
+    for (const title of ["run-b", "run-c"]) {
+      await pause();
+      document.querySelector<HTMLElement>(`[aria-label="Complete ${title}"]`)?.click();
+    }
+  });
+
+  await expect.poll(() => count(app, "copy")).toBe(3);
+  const seen = await seenMotion(app);
+  for (const copy of seen.filter((a) => a.kind === "copy")) {
+    expect(copy).toMatchObject({ delay: 40, duration: 160 });
+  }
+  const glides = seen.filter((a) => a.kind === "glide");
+  for (const glide of glides) expect([160, 180]).toContain(glide.duration);
+  const restarted = glides.filter((g, i) => glides.findIndex((o) => o.row === g.row) !== i);
+  expect(restarted.length).toBeGreaterThan(0);
+});
+
+appTest("with Reduce Motion a tick cross-fades its copy and the rows jump", async ({ app }) => {
+  await app.emulateMedia({ reducedMotion: "reduce" });
+  for (const title of ["calm-a", "calm-b"]) await quickAdd(app, title);
+  await watchMotion(app);
+
+  await app.getByRole("checkbox", { name: "Complete calm-a" }).click();
+  await expect.poll(() => count(app, "copy")).toBe(1);
+
+  const seen = await seenMotion(app);
+  expect(seen.find((a) => a.kind === "copy")).toMatchObject({ delay: 0, duration: 120 });
+  expect(seen.filter((a) => a.kind === "glide")).toHaveLength(0);
+});

@@ -179,7 +179,7 @@ export const PRIMITIVE_GROUPS: readonly TokenGroup[] = [
 const SELECTION_TINT = hex("#2dd4a8");
 
 /** A strong ease-out: motion lands almost at once and settles, so a 120ms change never feels slow. */
-const STRONG_EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+export const STRONG_EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 
 /** One value for both schemes, since its ring is a themed hairline. */
 const POPOVER_SHADOW = shadow(
