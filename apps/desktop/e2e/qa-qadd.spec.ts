@@ -319,12 +319,12 @@ appTest(
 
     await appTest.step('QADD-07 "9am for 30 min" is a 9 to 9:30 block', async () => {
       await addAndView("standup 9am for 30 min", "standup");
-      await expect(calendar.getByRole("button", { name: "standup, 9–9:30 AM" })).toBeVisible();
+      await expect(calendar.getByRole("button", { name: "standup, 9–9:30am" })).toBeVisible();
     });
 
     await appTest.step('QADD-07 "3pm to 5pm" is a 3 to 5 block', async () => {
       await addAndView("workshop 3pm to 5pm", "workshop");
-      await expect(calendar.getByRole("button", { name: "workshop, 3–5 PM" })).toBeVisible();
+      await expect(calendar.getByRole("button", { name: "workshop, 3–5pm" })).toBeVisible();
     });
 
     await appTest.step('QADD-07 "from Mon to Fri" is one bar across five days', async () => {

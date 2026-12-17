@@ -390,7 +390,7 @@ test("3 Calendar @tour", async ({ page }) => {
     await t.capture(8, "Early hours expanded", async () => {
       await t.launch(CALENDAR);
       await page
-        .getByRole("button", { name: /^Expand 12 AM/ })
+        .getByRole("button", { name: /^Expand 12am/ })
         .first()
         .click();
       await page.locator('[aria-label="Time grid"]').evaluate((el) => {
@@ -433,8 +433,8 @@ test("3 Calendar @tour", async ({ page }) => {
       const column = await calendar
         .locator('[aria-label^="All-day events, Thursday"]')
         .boundingBox();
-      const two = await center(calendar.getByText("2 PM", { exact: true }).first());
-      const four = await center(calendar.getByText("4 PM", { exact: true }).first());
+      const two = await center(calendar.getByText("2pm", { exact: true }).first());
+      const four = await center(calendar.getByText("4pm", { exact: true }).first());
       if (!column) throw new Error("no Thursday column");
       const x = column.x + column.width / 2;
       await page.mouse.move(x, two.y + 6);
@@ -457,7 +457,7 @@ test("3 Calendar @tour", async ({ page }) => {
         const column = await calendar
           .locator('[aria-label^="All-day events, Wednesday"]')
           .boundingBox();
-        const three = await center(calendar.getByText("3 PM", { exact: true }).first());
+        const three = await center(calendar.getByText("3pm", { exact: true }).first());
         if (!column) throw new Error("no Wednesday column");
         await dragTo(page, row(page, "Transfer $1,200 to HYSA"), {
           x: column.x + column.width / 2,

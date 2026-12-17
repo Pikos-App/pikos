@@ -390,36 +390,36 @@ appTest("multi-week event continues into the next week with checkbox + title", a
 appTest("collapsed top/bottom bands render labelled chevrons by default", async ({ app }) => {
   await openCalendarMode(app);
 
-  await expect(app.getByRole("button", { name: "Expand 12 AM to 6 AM" })).toBeVisible();
-  await expect(app.getByRole("button", { name: "Expand 10 PM to 12 AM" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Expand 12am to 6am" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Expand 10pm to 12am" })).toBeVisible();
 });
 
 appTest("clicking a band expands it; clicking the chevron collapses again", async ({ app }) => {
   await openCalendarMode(app);
 
-  const topBand = app.getByRole("button", { name: "Expand 12 AM to 6 AM" });
+  const topBand = app.getByRole("button", { name: "Expand 12am to 6am" });
   await topBand.click();
   await expect(topBand).not.toBeVisible();
-  await expect(app.getByRole("button", { name: "Collapse 12 AM to 6 AM" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Collapse 12am to 6am" })).toBeVisible();
   await expect(app.getByRole("separator", { name: "Adjust top collapse boundary" })).toBeVisible();
 
-  await app.getByRole("button", { name: "Collapse 12 AM to 6 AM" }).click();
-  await expect(app.getByRole("button", { name: "Expand 12 AM to 6 AM" })).toBeVisible();
+  await app.getByRole("button", { name: "Collapse 12am to 6am" }).click();
+  await expect(app.getByRole("button", { name: "Expand 12am to 6am" })).toBeVisible();
 });
 
 appTest("collapse state persists across reload", async ({ app }) => {
   await openCalendarMode(app);
 
-  await app.getByRole("button", { name: "Expand 10 PM to 12 AM" }).click();
-  await expect(app.getByRole("button", { name: "Collapse 10 PM to 12 AM" })).toBeVisible();
+  await app.getByRole("button", { name: "Expand 10pm to 12am" }).click();
+  await expect(app.getByRole("button", { name: "Collapse 10pm to 12am" })).toBeVisible();
 
   await app.reload();
   // Re-wait for workspace mount after reload: interactions while the shell boots can be dropped.
   await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
   await openCalendarMode(app);
 
-  await expect(app.getByRole("button", { name: "Collapse 10 PM to 12 AM" })).toBeVisible();
-  await expect(app.getByRole("button", { name: "Expand 10 PM to 12 AM" })).not.toBeVisible();
+  await expect(app.getByRole("button", { name: "Collapse 10pm to 12am" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Expand 10pm to 12am" })).not.toBeVisible();
 });
 
 appTest("clicking a day-column's band overlay also expands the band", async ({ app }) => {
@@ -431,15 +431,15 @@ appTest("clicking a day-column's band overlay also expands the band", async ({ a
   await columnBand.first().click();
 
   // Expansion is global: every column's overlay button is gone and the gutter exposes the collapse target.
-  await expect(app.getByRole("button", { name: "Expand 12 AM to 6 AM" })).not.toBeVisible();
+  await expect(app.getByRole("button", { name: "Expand 12am to 6am" })).not.toBeVisible();
   await expect(columnBand).toHaveCount(0);
-  await expect(app.getByRole("button", { name: "Collapse 12 AM to 6 AM" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Collapse 12am to 6am" })).toBeVisible();
 });
 
 appTest("dragging the top-boundary handle moves the band's hour", async ({ app }) => {
   await openCalendarMode(app);
 
-  await app.getByRole("button", { name: "Expand 12 AM to 6 AM" }).click();
+  await app.getByRole("button", { name: "Expand 12am to 6am" }).click();
   const handle = app.getByRole("separator", { name: "Adjust top collapse boundary" });
   await expect(handle).toBeVisible();
 
@@ -455,8 +455,8 @@ appTest("dragging the top-boundary handle moves the band's hour", async ({ app }
   await app.mouse.up();
 
   // Anything strictly past 6 AM passes; pixel ratio depends on density.
-  await expect(app.getByRole("button", { name: "Collapse 12 AM to 6 AM" })).not.toBeVisible();
-  await expect(app.getByRole("button", { name: /^Collapse 12 AM to (?!6 AM)\d/ })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Collapse 12am to 6am" })).not.toBeVisible();
+  await expect(app.getByRole("button", { name: /^Collapse 12am to (?!6am)\d/ })).toBeVisible();
 });
 
 // Timed-grid mousedown wiring and scheduleOnce(start, end) need their own coverage: regressions fall
@@ -466,7 +466,7 @@ appTest("create timed event via grid click then drag to a different day", async 
   await openCalendarMode(app);
   const calendar = calendarRegion(app);
 
-  await app.getByRole("button", { name: "Expand 12 AM to 6 AM" }).click();
+  await app.getByRole("button", { name: "Expand 12am to 6am" }).click();
   await app.locator('[aria-label="Time grid"]').evaluate((el) => {
     el.scrollTop = 0;
   });
@@ -517,7 +517,7 @@ appTest("events in a collapsed band render as a clickable +N more pill", async (
   await openCalendarMode(app);
   const calendar = calendarRegion(app);
 
-  await app.getByRole("button", { name: "Expand 12 AM to 6 AM" }).click();
+  await app.getByRole("button", { name: "Expand 12am to 6am" }).click();
 
   // Scroll to the top so a click near it lands at midnight, not at the smart-start position.
   await app.locator('[aria-label="Time grid"]').evaluate((el) => {
@@ -540,7 +540,7 @@ appTest("events in a collapsed band render as a clickable +N more pill", async (
   await expect(calendar.getByText("Early bird").first()).toBeVisible();
 
   // The event now sits inside the collapsed band, so it becomes a +N more pill.
-  await app.getByRole("button", { name: "Collapse 12 AM to 6 AM" }).click();
+  await app.getByRole("button", { name: "Collapse 12am to 6am" }).click();
   const pill = calendar.getByRole("button", { name: /\d+ more events?/ });
   await expect(pill.first()).toBeVisible();
 

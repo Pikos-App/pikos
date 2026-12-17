@@ -68,7 +68,7 @@ appTest(
     });
 
     await appTest.step("SCHED-02 a start-and-end page's block spans 3 to 5", async () => {
-      const box = await calendar.getByRole("button", { name: "workshop, 3–5 PM" }).boundingBox();
+      const box = await calendar.getByRole("button", { name: "workshop, 3–5pm" }).boundingBox();
       if (!box) throw new Error("no workshop block");
       near(box.y, await hourLineY(app, 15));
       near(box.y + box.height, await hourLineY(app, 17));

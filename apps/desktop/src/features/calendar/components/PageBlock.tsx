@@ -291,7 +291,7 @@ export function PageBlock({
       {repeatGlyph}
     </div>
   );
-  // "9:30–9:45 AM" as "9:30" and "–9:45 AM", so a narrow one-line block can drop the end first.
+  // "9:30–9:45am" as "9:30" and "–9:45am", so a narrow one-line block can drop the end first.
   const dashAt = timeLabel.indexOf("–");
   const timeStart = dashAt === -1 ? timeLabel : timeLabel.slice(0, dashAt);
   const timeRest = dashAt === -1 ? "" : timeLabel.slice(dashAt);

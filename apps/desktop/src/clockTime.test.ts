@@ -5,22 +5,18 @@ import { describe, expect, it } from "vitest";
 
 const SRC = join(__dirname);
 
-/** The week grid's hour lines, which `formatGridTime` exists for. */
-const GRID_FILES = new Set(["features/calendar/components/TimeGutter.tsx"]);
-
 /** Ways a clock time gets written by hand: a locale formatter given an hour, a date-fns
- *  12-hour pattern, an AM/PM literal, or the grid's formatter off the grid. */
+ *  12-hour pattern, or an AM/PM literal. */
 const HAND_MADE_CLOCK = [
   /toLocaleTimeString/,
   /\bhour:\s*"(?:numeric|2-digit)"/,
   /"[^"\n]*\bh{1,2}:mm[^"\n]*"/,
   /["'](?:AM|PM)["']/,
-  /\bformatGridTime(?:Parts)?\(/,
 ];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { encoding: "utf8", recursive: true }).filter(
-    (path) => /\.tsx?$/.test(path) && !path.includes(".test.") && !GRID_FILES.has(path)
+    (path) => /\.tsx?$/.test(path) && !path.includes(".test.")
   );
 }
 
@@ -38,12 +34,11 @@ describe("desktop clock times go through formatClockTime", () => {
       `at.toLocaleString(undefined, { hour: "numeric", minute: "2-digit" })`,
       `format(at, "h:mmaaa")`,
       `const period = h >= 12 ? "PM" : "AM";`,
-      `formatGridTime(startDate)`,
       `format(d, "yyyy-MM-dd'T'HH:mm:ss")`,
       `formatClockTime(at.getHours(), at.getMinutes())`,
     ].join("\n");
 
-    expect(handMadeClockLines(source)).toHaveLength(5);
+    expect(handMadeClockLines(source)).toHaveLength(4);
   });
 
   it("writes no clock time by hand in a desktop source file", () => {

@@ -1,46 +1,71 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { formatMultiDayTimeRange, formatTimeRange } from "../calendar/calendarTimeFormat";
 import { formatSchedule } from "../import/utils";
 import { formatTriggerLabel, TIME_SLOTS } from "./dateTimePicker";
 import {
   formatClockTime,
-  formatGridTime,
-  formatGridTimeParts,
+  formatHourLine,
+  formatMultiDayTimeRange,
+  formatTimeRange,
   setClockIs24Hour,
 } from "./formatTime";
 import { formatCompactTime, formatPageDate } from "./pageDateLabel";
 
-describe("formatGridTime", () => {
-  it("formats AM hour without minutes", () => {
-    expect(formatGridTime(new Date(2026, 0, 1, 9, 0))).toBe("9 AM");
+describe("formatHourLine", () => {
+  it("writes the hour with its period and no minutes", () => {
+    expect(formatHourLine(9)).toBe("9am");
+    expect(formatHourLine(11)).toBe("11am");
+    expect(formatHourLine(15)).toBe("3pm");
   });
 
-  it("formats PM hour with minutes", () => {
-    expect(formatGridTime(new Date(2026, 0, 1, 14, 30))).toBe("2:30 PM");
-  });
-
-  it("renders midnight as 12 AM", () => {
-    expect(formatGridTime(new Date(2026, 0, 1, 0, 0))).toBe("12 AM");
-  });
-
-  it("renders noon as 12 PM", () => {
-    expect(formatGridTime(new Date(2026, 0, 1, 12, 0))).toBe("12 PM");
-  });
-
-  it("omits the period when period: false", () => {
-    expect(formatGridTime(new Date(2026, 0, 1, 9, 30), { period: false })).toBe("9:30");
+  it("writes midnight as 12am and noon as 12pm", () => {
+    expect(formatHourLine(0)).toBe("12am");
+    expect(formatHourLine(12)).toBe("12pm");
   });
 });
 
-describe("formatGridTimeParts", () => {
-  it("pads single-digit minutes", () => {
-    expect(formatGridTimeParts(9, 5)).toBe("9:05 AM");
+describe("formatTimeRange", () => {
+  const at = (hour: number, minute = 0, day = 15) => new Date(2026, 2, day, hour, minute);
+
+  it("writes a shared period once, after the end", () => {
+    expect(formatTimeRange(at(9), at(10, 30))).toBe("9–10:30am");
+    expect(formatTimeRange(at(13), at(14, 30))).toBe("1–2:30pm");
   });
 
-  it("uses 12 for 0 and 12", () => {
-    expect(formatGridTimeParts(0, 0)).toBe("12 AM");
-    expect(formatGridTimeParts(12, 0)).toBe("12 PM");
+  it("writes both periods when the ends differ", () => {
+    expect(formatTimeRange(at(11, 30), at(13))).toBe("11:30am–1pm");
+  });
+
+  it("reads noon as pm and midnight as am", () => {
+    expect(formatTimeRange(at(11), at(12))).toBe("11am–12pm");
+    expect(formatTimeRange(at(11), at(12, 30))).toBe("11am–12:30pm");
+    expect(formatTimeRange(at(12), at(13))).toBe("12–1pm");
+    expect(formatTimeRange(at(0), at(1))).toBe("12–1am");
+    expect(formatTimeRange(at(22), at(0, 0, 16))).toBe("10pm–12am");
+  });
+
+  it("writes a range crossing midnight with both periods", () => {
+    expect(formatTimeRange(at(23), at(1, 30, 16))).toBe("11pm–1:30am");
+  });
+
+  // qa: SCHED-02:2
+  it("writes a range with no length as a single time", () => {
+    expect(formatTimeRange(at(1), at(1))).toBe("1am");
+    expect(formatTimeRange(at(1, 15), at(1, 15))).toBe("1:15am");
+  });
+});
+
+describe("formatMultiDayTimeRange", () => {
+  it("writes the day of week after each end", () => {
+    expect(formatMultiDayTimeRange(new Date(2026, 2, 17, 10), new Date(2026, 2, 19, 17))).toBe(
+      "10am Tue – 5pm Thu"
+    );
+  });
+
+  it("keeps minutes off the hour", () => {
+    expect(
+      formatMultiDayTimeRange(new Date(2026, 2, 16, 9, 30), new Date(2026, 2, 18, 14, 15))
+    ).toBe("9:30am Mon – 2:15pm Wed");
   });
 });
 
@@ -75,14 +100,26 @@ describe("on a 24-hour device", () => {
     expect(formatSchedule("2026-06-15T14:30:00")).toBe("Jun 15, 14:30");
   });
 
-  it("writes the calendar grid in 24 hours, with the minutes on the hour too", () => {
+  it("writes an hour line as the two-digit hour", () => {
     setClockIs24Hour(true);
-    const nine = new Date(2026, 2, 16, 9, 0);
-    const halfTen = new Date(2026, 2, 16, 10, 30);
-    const wednesday = new Date(2026, 2, 18, 17, 0);
 
-    expect(formatGridTimeParts(0, 0)).toBe("00:00");
-    expect(formatTimeRange(nine, halfTen)).toBe("09:00–10:30");
-    expect(formatMultiDayTimeRange(nine, wednesday)).toBe("09:00 Mon – 17:00 Wed");
+    expect(formatHourLine(0)).toBe("00");
+    expect(formatHourLine(9)).toBe("09");
+    expect(formatHourLine(11)).toBe("11");
+    expect(formatHourLine(12)).toBe("12");
+    expect(formatHourLine(23)).toBe("23");
+  });
+
+  it("writes a range with the minutes on both ends", () => {
+    setClockIs24Hour(true);
+    const at = (hour: number, minute = 0, day = 16) => new Date(2026, 2, day, hour, minute);
+
+    expect(formatTimeRange(at(11), at(12, 30))).toBe("11:00–12:30");
+    expect(formatTimeRange(at(11, 30), at(13))).toBe("11:30–13:00");
+    expect(formatTimeRange(at(11), at(12))).toBe("11:00–12:00");
+    expect(formatTimeRange(at(0), at(1))).toBe("00:00–01:00");
+    expect(formatTimeRange(at(23), at(1, 30, 17))).toBe("23:00–01:30");
+    expect(formatTimeRange(at(9), at(9))).toBe("09:00");
+    expect(formatMultiDayTimeRange(at(9), at(17, 0, 18))).toBe("09:00 Mon – 17:00 Wed");
   });
 });

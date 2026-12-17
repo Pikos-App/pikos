@@ -98,7 +98,7 @@ appTest(
       await openCalendarFolder(app, "Personal");
       await expect(rows(app, "Design review (LA team)")).toContainText("6:00pm");
       await openCalendarMode(app);
-      await app.getByRole("button", { name: "Design review (LA team), 6–7 PM" }).click();
+      await app.getByRole("button", { name: "Design review (LA team), 6–7pm" }).click();
       await expect(app.getByRole("dialog")).toContainText("Today 6:00pm · 1h");
       await app.keyboard.press("Escape");
     });
@@ -114,7 +114,7 @@ appTest(
 
           return new Date(tokyoTenAm).getHours() - 12;
         });
-        await app.getByRole("button", { name: `Tokyo sync, ${hour}–${hour}:30 PM` }).click();
+        await app.getByRole("button", { name: `Tokyo sync, ${hour}–${hour}:30pm` }).click();
         await expect(app.getByRole("dialog")).toContainText(`Today ${hour}:00pm · 30m`);
         await app.keyboard.press("Escape");
       }

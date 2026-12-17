@@ -149,7 +149,7 @@ export async function closeSettings(page: Page) {
 }
 
 function hourLabel(hour: number) {
-  return `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
+  return `${hour % 12 || 12}${hour < 12 ? "am" : "pm"}`;
 }
 
 /** The week grid's gutter label for an hour. */

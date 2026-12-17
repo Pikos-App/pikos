@@ -101,8 +101,8 @@ appTest(
 
     await appTest.step("CAL-01 the grid under it runs all 24 hours", async () => {
       await expect(app.getByLabel("Time grid", { exact: true })).toBeVisible();
-      await app.getByRole("button", { name: "Expand 12 AM to 6 AM" }).click();
-      await app.getByRole("button", { name: "Expand 10 PM to 12 AM" }).click();
+      await app.getByRole("button", { name: "Expand 12am to 6am" }).click();
+      await app.getByRole("button", { name: "Expand 10pm to 12am" }).click();
       for (let hour = 1; hour < 24; hour++) await expect(gutterLabel(app, hour)).toBeAttached();
     });
   }
@@ -150,7 +150,7 @@ appTest(
     await appTest.step("CAL-03 the page is at the clicked time", async () => {
       await nameTitle(app, "Call the bank");
       await expect(
-        calendarOf(app).getByRole("button", { name: /^Call the bank, 2(–| PM,)/ })
+        calendarOf(app).getByRole("button", { name: /^Call the bank, 2(–|pm,)/ })
       ).toHaveCount(1);
     });
   }
@@ -175,7 +175,7 @@ appTest(
         { x: await centerX(column), y: (await hourLineY(app, 9)) + INTO_THE_HOUR }
       );
 
-      const block = calendarOf(app).getByRole("button", { name: /^Draft the brief, 9(–| AM,)/ });
+      const block = calendarOf(app).getByRole("button", { name: /^Draft the brief, 9(–|am,)/ });
       await expect(block).toHaveCount(1);
       const blockX = await centerX(block);
       const columnBox = await column.boundingBox();
@@ -215,7 +215,7 @@ appTest(
       await app.mouse.down();
       await app.mouse.move(x, (await hourLineY(app, 16)) + 2, { steps: 10 });
       await app.mouse.up();
-      await expect(calendar.getByRole("button", { name: /^Review, 2–4 PM, / })).toHaveCount(1);
+      await expect(calendar.getByRole("button", { name: /^Review, 2–4pm, / })).toHaveCount(1);
     });
 
     await appTest.step("CAL-06 a title edited in the block's popover renames it", async () => {
@@ -225,7 +225,7 @@ appTest(
       await expect(titleInput).toHaveValue("Review");
       await titleInput.fill("Design review");
       await app.keyboard.press("Enter");
-      await expect(calendar.getByRole("button", { name: /^Design review, 2–4 PM, / })).toHaveCount(
+      await expect(calendar.getByRole("button", { name: /^Design review, 2–4pm, / })).toHaveCount(
         1
       );
     });
@@ -234,7 +234,7 @@ appTest(
       await flushWrites(app);
       await app.reload();
       await openCalendarMode(app);
-      await expect(calendar.getByRole("button", { name: /^Design review, 2–4 PM, / })).toHaveCount(
+      await expect(calendar.getByRole("button", { name: /^Design review, 2–4pm, / })).toHaveCount(
         1
       );
     });
@@ -326,12 +326,12 @@ appTest(
   async ({ app }) => {
     await openCalendarMode(app);
     const calendar = calendarOf(app);
-    const expandTop = app.getByRole("button", { name: "Expand 12 AM to 6 AM" });
-    const collapseTop = app.getByRole("button", { name: "Collapse 12 AM to 6 AM" });
+    const expandTop = app.getByRole("button", { name: "Expand 12am to 6am" });
+    const collapseTop = app.getByRole("button", { name: "Collapse 12am to 6am" });
 
     await appTest.step("CAL-11 both bands start folded at 6 AM and 10 PM", async () => {
       await expect(expandTop).toBeVisible();
-      await expect(app.getByRole("button", { name: "Expand 10 PM to 12 AM" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Expand 10pm to 12am" })).toBeVisible();
     });
 
     await appTest.step("CAL-11 a click expands a band and its chevron folds it", async () => {
@@ -374,13 +374,13 @@ appTest(
         { x: box.x + box.width / 2, y: box.y + box.height / 2 },
         { x: box.x + box.width / 2, y: box.y + 240 }
       );
-      const moved = app.getByRole("button", { name: /^Collapse 12 AM to (?!6 AM)\d/ });
+      const moved = app.getByRole("button", { name: /^Collapse 12am to (?!6am)\d/ });
       await expect(moved).toBeVisible();
       topName = (await moved.getAttribute("aria-label")) ?? "";
     });
 
     await appTest.step("CAL-11 dragging the bottom boundary moves the band's hour", async () => {
-      await app.getByRole("button", { name: "Expand 10 PM to 12 AM" }).click();
+      await app.getByRole("button", { name: "Expand 10pm to 12am" }).click();
       const handle = app.getByRole("separator", { name: "Adjust bottom collapse boundary" });
       await centreInView(handle);
       const box = await handle.boundingBox();
@@ -390,7 +390,7 @@ appTest(
         { x: box.x + box.width / 2, y: box.y + box.height / 2 },
         { x: box.x + box.width / 2, y: box.y - 240 }
       );
-      const moved = app.getByRole("button", { name: /^Collapse (?!10 PM)\d+ [AP]M to 12 AM$/ });
+      const moved = app.getByRole("button", { name: /^Collapse (?!10pm)\d+[ap]m to 12am$/ });
       await expect(moved).toBeVisible();
       bottomName = (await moved.getAttribute("aria-label")) ?? "";
     });
@@ -791,7 +791,7 @@ appTest(
     await quickAdd(app, "Shift change tomorrow at 12am");
     await openCalendarMode(app);
     // Both ends of the day fold into bands by default, and a folded block is a pill with no title.
-    for (const band of [/^Expand 12 AM to/, /^Expand .* to 12 AM$/]) {
+    for (const band of [/^Expand 12am to/, /^Expand .* to 12am$/]) {
       await app.getByRole("button", { name: band }).first().click();
     }
     const tomorrow = await app.evaluate(() => {
@@ -812,7 +812,7 @@ appTest(
     );
     if (shown) {
       await expect(
-        calendarOf(app).getByRole("button", { name: /^Shift change, 12 AM, / })
+        calendarOf(app).getByRole("button", { name: /^Shift change, 12am, / })
       ).toBeVisible();
     }
   }
@@ -874,7 +874,7 @@ appTest(
     appTest.skip(startsAt.hour === 23 && startsAt.minute >= 58, "the line would wrap to tomorrow");
     await quickAdd(app, "Notes for later");
     await openCalendarMode(app);
-    for (const band of [/^Expand 12 AM to/, /^Expand .* to 12 AM$/]) {
+    for (const band of [/^Expand 12am to/, /^Expand .* to 12am$/]) {
       await app.getByRole("button", { name: band }).first().click();
     }
     const line = calendarOf(app).getByRole("separator", { name: "Current time" });
@@ -955,7 +955,7 @@ appTest(
     const clock = `${Math.floor(start / 60) % 12 || 12}:${String(start % 60).padStart(2, "0")}${start < 720 ? "am" : "pm"}`;
     await quickAdd(app, `Deep work today at ${clock} for ${length}m`);
     await openCalendarMode(app);
-    for (const band of [/^Expand 12 AM to/, /^Expand .* to 12 AM$/]) {
+    for (const band of [/^Expand 12am to/, /^Expand .* to 12am$/]) {
       await app.getByRole("button", { name: band }).first().click();
     }
     const block = calendarOf(app).getByRole("button", { name: /^Deep work, / });

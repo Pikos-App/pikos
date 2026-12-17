@@ -153,7 +153,7 @@ describe("PageBlock — accessible name", () => {
     renderBlock(makePage({ syncState: null }));
 
     expect(
-      screen.getByRole("button", { name: "Standup, 9–10 AM, Monday January 5" })
+      screen.getByRole("button", { name: "Standup, 9–10am, Monday January 5" })
     ).toBeInTheDocument();
   });
 
@@ -161,7 +161,7 @@ describe("PageBlock — accessible name", () => {
     renderBlock(makePage({ status: "done", syncState: null }));
 
     expect(
-      screen.getByRole("button", { name: "Standup, 9–10 AM, Monday January 5, done" })
+      screen.getByRole("button", { name: "Standup, 9–10am, Monday January 5, done" })
     ).toBeInTheDocument();
   });
 });
@@ -181,7 +181,7 @@ describe("PageBlock — too narrow for its title", () => {
     renderBlock(makePage({ syncState: null }), false);
 
     expect(screen.queryByText("Standup")).not.toBeInTheDocument();
-    expect(screen.queryByText(/AM/)).not.toBeInTheDocument();
+    expect(screen.queryByText("9–10am")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Standup/ })).toBeInTheDocument();
   });
 });

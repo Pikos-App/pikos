@@ -96,7 +96,6 @@ export type {
   RemappedBlocks,
   UnplaceablePageReporter,
 } from "./calendar/calendarLayout";
-export { formatMultiDayTimeRange, formatTimeRange } from "./calendar/calendarTimeFormat";
 export {
   CALENDAR_DENSITY_STEPS,
   clampDayCount,
@@ -147,8 +146,9 @@ export { formatElapsed, formatSessionLength, MIN_SESSION_S } from "./format/focu
 export { formatDateRange } from "./format/formatDateRange";
 export {
   formatClockTime,
-  formatGridTime,
-  formatGridTimeParts,
+  formatHourLine,
+  formatMultiDayTimeRange,
+  formatTimeRange,
   setClockIs24Hour,
 } from "./format/formatTime";
 export {
