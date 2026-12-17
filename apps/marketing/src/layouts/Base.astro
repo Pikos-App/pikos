@@ -25,10 +25,11 @@ const {
 const currentPath = "/" + Astro.url.pathname.replace(/^\/|\/$/g, "").split("/")[0];
 
 const ogImage = new URL(ogImagePath, Astro.site);
-// Stated so a link preview can lay out the card without downloading the image; a page with
-// its own image doesn't get the default's size.
+// Stated so a link preview can lay out the card without downloading the image. Only the site's
+// own cards, all made at this size, get it; a page with an image of another size doesn't.
 const DEFAULT_OG_IMAGE = { height: 1260, path: "/og.png", width: 2400 };
-const isDefaultOgImage = ogImagePath === DEFAULT_OG_IMAGE.path;
+const SITE_CARDS = [DEFAULT_OG_IMAGE.path, "/og-0.6.png"];
+const isDefaultOgImage = SITE_CARDS.includes(ogImagePath);
 const ogImageAlt = "Pikos: notes, tasks, and calendar. One app.";
 
 const defaultJsonLd = {

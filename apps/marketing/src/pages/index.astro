@@ -1,33 +1,94 @@
 ---
 import Base from "../layouts/Base.astro";
 import Footer from "../components/Footer.astro";
+import { isOut, publishedVersion } from "../content/published";
+import app from "../data/app.json";
+import { type Op, fmtPages } from "../lib/speed";
 
-/** Each picture is the whole window at a laptop's width, with a close-up of the same moment for phones. */
+/** The release that brought the current look. The hero's "New in" line and its share card show once it is published. */
+const NEW_LOOK_RELEASE = "0.6.0";
+const showNewLook = isOut(NEW_LOOK_RELEASE, await publishedVersion());
+const newLookLabel = `New in ${NEW_LOOK_RELEASE.replace(/\.0$/, "")}`;
+
+/** The speed line quotes the largest workspace /speed measured, from the same file, so the two can't disagree. */
+const speedSizes = app.sizes as { seeded: number; openDirect: Op | null; search: Op | null }[];
+const largest = speedSizes.reduce((a, b) => (b.seeded > a.seeded ? b : a));
+if (!largest.openDirect || !largest.search) {
+  throw new Error(
+    `src/data/app.json has no open or search timing at ${largest.seeded} pages, so the home page's speed line has nothing to quote. Re-run the speed measurement, or take the line out.`
+  );
+}
+const speed = {
+  machine: app.machine.model,
+  openMs: Math.round(largest.openDirect.ms),
+  pages: fmtPages(largest.seeded),
+  searchMs: Math.round(largest.search.ms),
+  yearsAtTenADay: Math.round(largest.seeded / 10 / 365),
+};
+
+/**
+ * Writing gets the whole window, so one picture shows how the three panels fit together. Quick Add
+ * and search open centered on the window, so theirs keep its full width, cut above the afternoon.
+ * The meeting is the window's top-right corner. Every crop keeps each block in frame whole, and
+ * phones get a close-up of the same moment. `windowCorner` marks a shot that shows the window's
+ * top-left corner, where the page draws the window buttons.
+ */
 const features = [
   {
-    alt: "A page with a checklist, and the menu for linking another page open after typing two square brackets",
-    body: "Headings, checklists, code blocks, and the rest, with slash commands to insert anything. Type [[ to link another page, and see what links back. It saves as you type.",
-    shot: "write",
+    alt: "A task opened as a page with a heading and a list, and the menu for linking another page open after typing two square brackets",
+    body: "Even a one-line task opens into a full page, with headings, lists, tables, and images. Type [[ to link another page, and see what links back. It saves as you type.",
+    desktop: { height: 900, src: "write", width: 1440 },
+    phone: { height: 600, src: "write-phone", width: 960 },
     title: "Write it down",
+    windowCorner: true,
   },
   {
     alt: "Quick Add reading a weekly repeat, a time, and a tag from one sentence, over the week's calendar",
     body: "\"Water the plants every sunday 9am #home\" makes a page that repeats every Sunday at 9, tagged home. No menus, no forms.",
-    shot: "capture",
+    desktop: { height: 792, src: "capture-crop", width: 2184 },
+    phone: { height: 232, src: "capture-crop-phone", width: 1296 },
     title: "Type it the way you'd say it",
+    windowCorner: true,
   },
   {
     alt: "A meeting from a connected work calendar, open as a page with notes written in it",
-    body: "Connect Google, iCloud, or most other calendars, and your meetings sit on the calendar beside your pages. Each one opens as a page, so what you write in it is there the next time you open that day.",
+    body: "Connect Google, iCloud, or another calendar that uses CalDAV, like Fastmail, and your meetings sit on the calendar beside your pages. Each one opens as a page, so what you write in it is there the next time you open that day. Pikos only reads your calendar and never changes it.",
+    desktop: { height: 942, src: "meeting-crop", width: 2150 },
     link: { href: "/calendar-sync", text: "Connect your calendar" },
-    shot: "meeting",
+    phone: { height: 522, src: "meeting-crop-phone", width: 1296 },
     title: "Your meetings, with notes in them",
   },
   {
-    alt: "Search for lisbon finding the word inside two pages",
+    alt: "Search for garden finding the word inside two pages",
     body: "Search looks inside your pages, not just their titles, and highlights the words it matched. Press ⌘K from anywhere.",
-    shot: "search",
+    desktop: { height: 792, src: "search-crop", width: 2184 },
+    phone: { height: 320, src: "search-crop-phone", width: 1296 },
     title: "Find anything you wrote",
+    windowCorner: true,
+  },
+];
+
+const basics = [
+  {
+    body: "Drag a task onto the calendar to give it a time. Today shows what's on and what's overdue. Inbox catches what you haven't sorted.",
+    title: "Plan your day",
+  },
+  {
+    body: `That's ten new pages a day for ${speed.yearsAtTenADay} years. On a ${speed.machine}, opening one still takes ${speed.openMs} milliseconds and a search takes ${speed.searchMs}.`,
+    links: [{ href: "/speed", text: "See how it was measured" }],
+    title: `Fast with ${speed.pages} pages`,
+  },
+  {
+    body: "No account, no tracking, and no AI built in. Your pages stay on your computer, so Pikos works offline. Export them any time, in formats other apps open.",
+    title: "Private by default",
+  },
+  {
+    body: "Pikos imports an Obsidian vault or any other folder of Markdown. TickTick and Todoist exports come in with their dates, tags, and priorities.",
+    links: [
+      { href: "/import", text: "How importing works" },
+      { href: "/compare", text: "How Pikos compares" },
+    ],
+    title: "Bring what you already have",
   },
 ];
 
@@ -37,23 +98,44 @@ const shortcuts = [
   ["⌘⇧C", "Calendar"],
   ["/", "Slash commands"],
 ];
+
+const link = "font-medium text-primary-500 hover:underline dark:text-primary-400";
+
+/** The phone cut has no page list on screen, so only the wide one drags the cake. */
+const heroOpening =
+  "Call the dentist tomorrow 3pm is typed into Pikos and lands on tomorrow at 3 on the calendar. The page is opened and two notes are written in it, Schedule a cleaning and Ask about Saturday hours.";
+const heroLabel = {
+  narrow: `${heroOpening} Back on the calendar, the swim that just finished is ticked off.`,
+  wide: `${heroOpening} Order the cake is dragged from the list onto Thursday at 2, then the swim that just finished is ticked off.`,
+};
 ---
 
-<Base title="Pikos: notes, tasks, and calendar as one thing">
+<Base title="Pikos: notes, tasks, and calendar as one thing" ogImagePath={showNewLook ? "/og-0.6.png" : undefined}>
 
-  <main class="relative mx-auto max-w-6xl px-8 pt-10 pb-20 md:pt-14">
+  <main class="relative pt-6 pb-20 md:pt-8">
 
-    <section class="mx-auto max-w-3xl text-center">
-      <h1 class="text-5xl font-bold tracking-tight leading-tight text-neutral-900 sm:text-6xl dark:text-neutral-50">
+    <section class="mx-auto max-w-4xl px-6 text-center sm:px-8">
+      {showNewLook && (
+        <a
+          href={`/release-notes#${NEW_LOOK_RELEASE}`}
+          class="group mb-8 inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white/70 py-1 pr-3 pl-1 text-sm text-neutral-600 backdrop-blur transition-colors hover:border-brand-400/60 hover:text-neutral-900 dark:border-neutral-800 dark:bg-neutral-850/70 dark:text-neutral-300 dark:hover:border-brand-400/50 dark:hover:text-neutral-50"
+        >
+          <span class="rounded-full bg-brand-500/10 px-2 py-0.5 text-xs font-semibold text-brand-600 dark:bg-brand-400/15 dark:text-brand-300">{newLookLabel}</span>
+          A new look, top to bottom
+          <span aria-hidden="true" class="text-neutral-400 transition-transform group-hover:translate-x-0.5">&rarr;</span>
+        </a>
+      )}
+
+      <h1 class="text-[2.75rem] font-bold tracking-tight leading-[1.12] text-neutral-900 sm:text-6xl dark:text-neutral-50">
         Notes, tasks, and calendar.<br />
         <span class="text-brand-500 dark:text-brand-400">One app.</span>
       </h1>
 
-      <p class="mx-auto mt-6 max-w-2xl text-xl leading-relaxed text-neutral-500 dark:text-neutral-400">
-        Write it, mark it done, and put it on a day, all on one page. It runs on your computer, with no account.
+      <p class="mx-auto mt-7 max-w-2xl text-lg leading-relaxed text-neutral-500 sm:text-xl dark:text-neutral-400">
+        Write it, mark it done, and put it on a day, all on one page. Pikos runs on your computer, with no account and no subscription.
       </p>
 
-      <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+      <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
         <a
           href="/download"
           class="inline-flex items-center justify-center rounded-lg bg-brand-500 dark:bg-brand-400 px-7 py-3.5 text-base font-medium text-white transition-colors hover:bg-brand-600 dark:hover:bg-brand-500 focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:outline-none dark:focus:ring-offset-neutral-950"
@@ -64,85 +146,100 @@ const shortcuts = [
       </div>
     </section>
 
-    <figure class="mx-auto mt-14 max-w-5xl">
-      <video
-        id="hero-video"
-        poster="/pikos-hero-light.jpg"
-        autoplay loop muted playsinline preload="metadata"
-        aria-label="Call the dentist tomorrow 3pm is typed into Pikos and lands on tomorrow at 3 on the calendar. The page is opened and two notes are written in it. Book flights for May is dragged from the list onto Thursday at 2, then the swim that just finished is ticked off."
-        class="block w-full rounded-xl shadow-xl ring-1 ring-black/10 dark:ring-white/10"
-      ></video>
-
-      <figcaption class="mt-5 text-center text-lg font-medium text-neutral-700 dark:text-neutral-200">
-        Every page is a note, a task, and a calendar event.
-      </figcaption>
+    <figure class="hero-stage relative mx-auto mt-10 w-full max-w-[1280px] px-4 sm:px-8 md:mt-12">
+      <div aria-hidden="true" class="hero-glow pointer-events-none absolute -inset-x-[4%] -top-[10%] bottom-[-8%] -z-10 rounded-[50%] blur-3xl"></div>
+      <div class="hero-window window-shot relative aspect-[8/9] overflow-hidden rounded-xl border border-black/10 bg-neutral-100 md:aspect-[16/9] md:rounded-[14px] dark:border-white/12 dark:bg-neutral-900">
+        <video
+          id="hero-video"
+          poster="/pikos-hero-light.jpg"
+          autoplay loop muted playsinline preload="metadata"
+          width="1440"
+          height="900"
+          aria-label={heroLabel.wide}
+          data-label-wide={heroLabel.wide}
+          data-label-narrow={heroLabel.narrow}
+          class="block aspect-[4/5] h-auto w-full md:aspect-[16/10]"
+        ></video>
+        <span aria-hidden="true" class="traffic-lights pointer-events-none absolute hidden md:flex" style="--window-points: 1200; --button-row: 25.5"><i></i><i></i><i></i></span>
+      </div>
     </figure>
 
-    <section class="mx-auto mt-32 max-w-5xl">
+    <section class="mx-auto mt-24 max-w-6xl px-8">
       <div class="mx-auto max-w-2xl text-center">
         <h2 class="text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl dark:text-neutral-50">What you can do with it</h2>
         <p class="mt-3 text-lg text-neutral-500 dark:text-neutral-400">
-          Already using something else? <a href="/compare" class="font-medium text-primary-500 hover:underline dark:text-primary-400">See how Pikos compares</a>.
+          Already using something else? <a href="/compare" class={link}>See how Pikos compares</a>.
         </p>
       </div>
 
-      <div class="mt-16 space-y-16 md:space-y-20">
-        {features.map((feature, i) => (
-          <div class="grid items-start gap-6 md:grid-cols-5 md:gap-14">
-            <div class:list={["overflow-hidden rounded-xl shadow-lg ring-1 ring-black/10 md:col-span-3 dark:ring-white/20", i % 2 === 1 && "md:order-2"]}>
+      <div class="mt-16 space-y-20 md:space-y-32">
+        {features.map((feature) => (
+          <div>
+            <div class="reveal max-w-xl">
+              <h3 class="text-2xl font-bold tracking-tight text-neutral-900 md:text-3xl dark:text-neutral-50">{feature.title}</h3>
+              <div class="mt-3">
+                <p class="text-base leading-relaxed text-neutral-500 dark:text-neutral-400">{feature.body}</p>
+                {feature.link && (
+                  <p class="mt-3 text-base">
+                    <a href={feature.link.href} class={link}>{feature.link.text} &rarr;</a>
+                  </p>
+                )}
+              </div>
+            </div>
+            <div class="reveal window-shot relative mt-6 overflow-hidden rounded-xl shadow-xl ring-1 ring-black/10 md:mt-8 md:rounded-[14px] dark:ring-white/12">
               {(["light", "dark"] as const).map((theme) => (
                 <picture class={theme === "light" ? "block dark:hidden" : "hidden dark:block"}>
-                  <source media="(max-width: 767px)" srcset={`/features/${feature.shot}-phone-${theme}.jpg`} />
+                  <source
+                    media="(max-width: 767px)"
+                    srcset={`/features/${feature.phone.src}-${theme}.jpg`}
+                    width={feature.phone.width}
+                    height={feature.phone.height}
+                  />
                   <img
-                    src={`/features/${feature.shot}-${theme}.jpg`}
+                    src={`/features/${feature.desktop.src}-${theme}.jpg`}
                     alt={theme === "light" ? feature.alt : ""}
-                    width="1440"
-                    height="900"
+                    width={feature.desktop.width}
+                    height={feature.desktop.height}
                     loading="lazy"
                     decoding="async"
                     class="block h-auto w-full"
                   />
                 </picture>
               ))}
-            </div>
-            <div class="md:col-span-2 md:pt-8">
-              <h3 class="text-xl font-semibold text-neutral-900 dark:text-neutral-50">{feature.title}</h3>
-              <p class="mt-2 text-base leading-relaxed text-neutral-500 dark:text-neutral-400">{feature.body}</p>
-              {feature.link && (
-                <p class="mt-3 text-base">
-                  <a href={feature.link.href} class="font-medium text-primary-500 hover:underline dark:text-primary-400">{feature.link.text} &rarr;</a>
-                </p>
+              {feature.windowCorner && (
+                <span aria-hidden="true" class="traffic-lights pointer-events-none absolute hidden md:flex" style="--window-points: 1040; --button-row: 26"><i></i><i></i><i></i></span>
               )}
             </div>
           </div>
         ))}
       </div>
 
-      <div class="mt-24 grid gap-10 md:grid-cols-3">
-        <div>
-          <h3 class="text-base font-semibold text-neutral-900 dark:text-neutral-50">Today and your folders</h3>
-          <p class="mt-2 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">Today shows what's on and what's overdue. Inbox catches what you haven't sorted. Folders take a color, and you sort by date, priority, or by hand.</p>
-        </div>
-        <div>
-          <h3 class="text-base font-semibold text-neutral-900 dark:text-neutral-50">Private by default</h3>
-          <p class="mt-2 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">No account, no tracking, and your data stays on your computer. Export it any time, in formats other apps open.</p>
-        </div>
-        <div>
-          <h3 class="text-base font-semibold text-neutral-900 dark:text-neutral-50">Keyboard-first</h3>
-          <p class="mt-2 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">Every action has a shortcut.</p>
-          <div class="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-            {shortcuts.map(([key, label]) => (
-              <span class="inline-flex items-center gap-2 whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
-                <kbd class="rounded-md border border-primary-400/30 bg-neutral-50 px-2.5 py-1 text-xs font-medium text-neutral-600 dark:border-primary-400/40 dark:bg-neutral-800 dark:text-neutral-400">{key}</kbd>
-                {label}
-              </span>
-            ))}
+      <div class="mx-auto mt-28 grid max-w-5xl gap-x-16 gap-y-10 md:grid-cols-2">
+        {basics.map((item) => (
+          <div>
+            <h3 class="text-lg font-semibold text-neutral-900 dark:text-neutral-50">{item.title}</h3>
+            <p class="mt-2 text-base leading-relaxed text-neutral-500 dark:text-neutral-400">{item.body}</p>
+            {item.links && (
+              <p class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-base">
+                {item.links.map((l) => <a href={l.href} class={link}>{l.text} &rarr;</a>)}
+              </p>
+            )}
           </div>
-        </div>
+        ))}
+      </div>
+
+      <div class="mx-auto mt-14 flex max-w-5xl flex-wrap items-center justify-center gap-x-6 gap-y-3">
+        <span class="text-sm text-neutral-400 dark:text-neutral-500">Shortcuts</span>
+        {shortcuts.map(([key, label]) => (
+          <span class="inline-flex items-center gap-2 whitespace-nowrap text-sm text-neutral-500 dark:text-neutral-400">
+            <kbd class="rounded-md border border-primary-400/30 bg-neutral-50 px-2.5 py-1 text-xs font-medium text-neutral-600 dark:border-primary-400/40 dark:bg-neutral-800 dark:text-neutral-400">{key}</kbd>
+            {label}
+          </span>
+        ))}
       </div>
     </section>
 
-    <section class="mx-auto mt-32 max-w-2xl text-center">
+    <section class="mx-auto mt-32 max-w-2xl px-8 text-center">
       <h2 class="text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl dark:text-neutral-50">Free to download. No catch.</h2>
       <p class="mt-4 text-lg leading-relaxed text-neutral-500 dark:text-neutral-400">
         The full app, every feature, no trial period. The version you download keeps working, because there's no server to switch off and no running cost to pass on to you.
@@ -152,16 +249,13 @@ const shortcuts = [
         <a href="/download" class="inline-flex items-center justify-center rounded-lg bg-brand-500 dark:bg-brand-400 px-7 py-3 text-base font-medium text-white transition-colors hover:bg-brand-600 dark:hover:bg-brand-500">
           Download
         </a>
-        <a href="/backer" class="inline-flex items-center justify-center rounded-lg border border-neutral-300 px-7 py-3 text-base font-medium text-neutral-700 transition-colors hover:border-primary-400 hover:text-primary-500 dark:border-neutral-700 dark:text-neutral-200 dark:hover:border-primary-500 dark:hover:text-primary-400">
-          Back Pikos &middot; $29
-        </a>
       </div>
       <p class="mt-3 text-sm text-neutral-400 dark:text-neutral-500">
-        macOS &amp; Linux. Backing is optional and changes nothing about the free app.
+        macOS &amp; Linux
       </p>
 
       <p class="mt-12 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
-        <span class="font-medium text-neutral-700 dark:text-neutral-300">Coming next:</span> the iPhone app, iCloud sync across your devices, and a Mac App Store version as a one-time purchase. Backers get the iPhone app and the Mac App Store version free the day each one ships. <a href="/backer" class="text-primary-500 hover:underline dark:text-primary-400">What backing is</a>.
+        <span class="font-medium text-neutral-700 dark:text-neutral-300">Coming next:</span> the iPhone app, iCloud sync across your devices, and a Mac App Store version as a one-time purchase.
       </p>
     </section>
 
@@ -169,6 +263,121 @@ const shortcuts = [
 
   <Footer />
 </Base>
+
+<style>
+  /* Drawn over the shots because the captures leave them out. Sized in container units from the
+     window's own points, so the lights track the picture at any width: 12 points across, 20 apart,
+     16 in from the left, and level with the sidebar button. */
+  .window-shot {
+    container-type: inline-size;
+  }
+  .traffic-lights {
+    --pt: calc(100cqw / var(--window-points));
+    left: calc(16 * var(--pt));
+    top: calc((var(--button-row) - 6) * var(--pt));
+    gap: calc(8 * var(--pt));
+  }
+  .traffic-lights i {
+    display: block;
+    width: calc(12 * var(--pt));
+    height: calc(12 * var(--pt));
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 0.13);
+  }
+  /* Gray, as macOS draws them on a window that isn't focused: they say "a window" without color
+     pulling the eye from the app, or claiming macOS on a page that also offers Linux. */
+  :global(.dark) .traffic-lights i {
+    background: rgb(255 255 255 / 0.2);
+  }
+  /* Pointing at the window lights them, as macOS does when the pointer reaches an unfocused window's buttons. */
+  .traffic-lights i {
+    transition: background-color 150ms ease;
+  }
+  @media (hover: hover) {
+    .window-shot:hover .traffic-lights i:nth-child(1) { background: #ff5f57; }
+    .window-shot:hover .traffic-lights i:nth-child(2) { background: #febc2e; }
+    .window-shot:hover .traffic-lights i:nth-child(3) { background: #28c840; }
+  }
+
+  /* The recording's last rows are an empty afternoon, a blank sidebar, and "0 words", so the window
+     stops partway down the frame and fades out rather than ending on blank space. */
+  .hero-window {
+    -webkit-mask-image: linear-gradient(to bottom, #000 76%, transparent);
+    mask-image: linear-gradient(to bottom, #000 76%, transparent);
+  }
+  /* The video's controls sit along its bottom edge, so whoever gets them, by asking for less motion
+     or because autoplay failed, sees the whole frame. */
+  .hero-window:has(video[controls]) {
+    aspect-ratio: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-window {
+      aspect-ratio: auto;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+  }
+
+  .hero-glow {
+    background:
+      radial-gradient(60% 70% at 30% 40%, rgb(199 143 58 / 0.32), transparent 70%),
+      radial-gradient(55% 65% at 75% 55%, rgb(166 85 68 / 0.24), transparent 70%);
+  }
+  :global(.dark) .hero-glow {
+    background:
+      radial-gradient(60% 70% at 30% 40%, rgb(45 212 168 / 0.16), transparent 70%),
+      radial-gradient(55% 65% at 75% 55%, rgb(192 106 88 / 0.22), transparent 70%);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-window {
+      animation: hero-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .hero-glow {
+      animation: hero-glow-in 1.6s ease-out both;
+    }
+
+    /* The window starts leaned back and flattens over the first stretch of scrolling. Browsers
+       without scroll-driven animation show it flat. */
+    @supports (animation-timeline: scroll()) {
+      .hero-stage {
+        perspective: 2000px;
+      }
+      .hero-window {
+        transform-origin: 50% 0;
+        animation:
+          hero-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both,
+          hero-flatten linear both;
+        animation-timeline: auto, scroll(root);
+        animation-range: normal, 0 420px;
+      }
+
+      /* Settled once 200px of the element is in view, so text is never faded where it can be read.
+         No backwards fill: anything below the fold, as a full-page capture shows it, stays visible. */
+      .reveal {
+        animation: reveal linear forwards;
+        animation-timeline: view();
+        animation-range: entry 0% entry 200px;
+      }
+    }
+  }
+
+  @keyframes hero-rise {
+    from { opacity: 0; translate: 0 48px; }
+  }
+  @keyframes hero-glow-in {
+    from { opacity: 0; scale: 0.85; }
+  }
+  @keyframes hero-flatten {
+    from { transform: rotateX(14deg) scale(0.96); }
+    to { transform: none; }
+  }
+  @keyframes reveal {
+    from { opacity: 0; translate: 0 32px; scale: 0.98; }
+  }
+</style>
 
 <script>
   const heroVideo = document.getElementById("hero-video") as HTMLVideoElement;
@@ -195,6 +404,8 @@ const shortcuts = [
     if (asset === loaded) return;
 
     loaded = asset;
+    const label = phone.matches ? heroVideo.dataset.labelNarrow : heroVideo.dataset.labelWide;
+    if (label) heroVideo.setAttribute("aria-label", label);
     heroVideo.poster = `${asset}.jpg`;
     heroVideo.src = `${asset}.mp4`;
     heroVideo.load();
@@ -204,10 +415,13 @@ const shortcuts = [
       return;
     }
 
+    // An AbortError only means a newer load replaced this one, as when the theme is applied.
     heroVideo
       .play()
       .then(() => heroVideo.removeAttribute("controls"))
-      .catch(showControls);
+      .catch((error: DOMException) => {
+        if (error.name !== "AbortError") showControls();
+      });
   }
 
   loadHeroVideo();
