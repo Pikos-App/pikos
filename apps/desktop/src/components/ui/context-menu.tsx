@@ -10,6 +10,8 @@ import {
 } from "@/shared/components/floatingPanel";
 import { createLogger } from "@/shared/logger";
 
+import { markPicked } from "./menu-pick";
+
 function ContextMenu({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
   return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />;
 }
@@ -169,6 +171,7 @@ function ContextMenuItem({
   className,
   inset,
   onPointerUp,
+  onSelect,
   variant = "default",
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Item> & {
@@ -189,6 +192,7 @@ function ContextMenuItem({
         ignoreRightButtonRelease(event);
         onPointerUp?.(event);
       }}
+      onSelect={markPicked(onSelect)}
       {...props}
     />
   );
@@ -197,6 +201,7 @@ function ContextMenuItem({
 function ContextMenuCheckboxItem({
   children,
   className,
+  onSelect,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>) {
   return (
@@ -207,6 +212,7 @@ function ContextMenuCheckboxItem({
         className
       )}
       data-slot="context-menu-checkbox-item"
+      onSelect={markPicked(onSelect)}
       {...props}
     >
       <span className="pointer-events-none absolute left-[calc(8px*var(--ui-text-scale,1))] flex size-[calc(16px*var(--ui-text-scale,1))] items-center justify-center">
@@ -222,6 +228,7 @@ function ContextMenuCheckboxItem({
 function ContextMenuRadioItem({
   children,
   className,
+  onSelect,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.RadioItem>) {
   return (
@@ -232,6 +239,7 @@ function ContextMenuRadioItem({
         className
       )}
       data-slot="context-menu-radio-item"
+      onSelect={markPicked(onSelect)}
       {...props}
     >
       <span className="pointer-events-none absolute left-[calc(8px*var(--ui-text-scale,1))] flex size-[calc(16px*var(--ui-text-scale,1))] items-center justify-center">

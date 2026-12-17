@@ -122,6 +122,49 @@ html.dragging-resize * {
   animation: now-ping 600ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+/* A pick (markPicked) blinks its item's highlight once, then the menu fades without shrinking. The
+   highlight moves onto a layer under the item's text for the blink, so only opacity animates, and
+   holds there through the fade whatever the item's own highlight does once focus has left it. */
+@keyframes menu-pick-blink {
+  45% {
+    opacity: 0;
+  }
+}
+@keyframes menu-pick-out {
+  to {
+    opacity: 0;
+  }
+}
+[role="menu"][data-state="closed"]:has([data-picked]) {
+  animation: menu-pick-out 120ms cubic-bezier(0.23, 1, 0.32, 1) 90ms both;
+}
+[role="menu"][data-state="closed"] [data-picked] {
+  isolation: isolate;
+  background-color: transparent;
+}
+[role="menu"][data-state="closed"] [data-picked]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: var(--accent);
+  pointer-events: none;
+  animation: menu-pick-blink 90ms linear;
+}
+[role="menu"][data-state="closed"] [data-picked][data-variant="destructive"]::before {
+  background-color: color-mix(in oklch, var(--destructive) 10%, transparent);
+}
+.dark [role="menu"][data-state="closed"] [data-picked][data-variant="destructive"]::before {
+  background-color: color-mix(in oklch, var(--destructive) 20%, transparent);
+}
+/* With Reduce Motion a pick closes the menu at once. */
+@media (prefers-reduced-motion: reduce) {
+  [role="menu"][data-state="closed"]:has([data-picked]) {
+    animation: none;
+  }
+}
+
 /* Starts from the drag ghost's opacity; no `to`, so it ends on the block's own. Opacity alone, so
    it stays on the compositor: a block clips its children, so its shadow has no layer of its own to
    fade, and animating the block's box-shadow repaints it every frame. */

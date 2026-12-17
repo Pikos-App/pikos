@@ -9,6 +9,8 @@ import {
   MENU_SEPARATOR_CLASS,
 } from "@/shared/components/floatingPanel";
 
+import { markPicked } from "./menu-pick";
+
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }
@@ -53,6 +55,7 @@ function DropdownMenuGroup({ ...props }: React.ComponentProps<typeof DropdownMen
 function DropdownMenuItem({
   className,
   inset,
+  onSelect,
   variant = "default",
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
@@ -69,6 +72,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-slot="dropdown-menu-item"
       data-variant={variant}
+      onSelect={markPicked(onSelect)}
       {...props}
     />
   );
@@ -78,6 +82,7 @@ function DropdownMenuCheckboxItem({
   checked,
   children,
   className,
+  onSelect,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
   return (
@@ -89,6 +94,7 @@ function DropdownMenuCheckboxItem({
       )}
       data-slot="dropdown-menu-checkbox-item"
       {...(checked !== undefined && { checked })}
+      onSelect={markPicked(onSelect)}
       {...props}
     >
       <span className="pointer-events-none absolute left-[calc(8px*var(--ui-text-scale,1))] flex size-[calc(16px*var(--ui-text-scale,1))] items-center justify-center">
@@ -110,6 +116,7 @@ function DropdownMenuRadioGroup({
 function DropdownMenuRadioItem({
   children,
   className,
+  onSelect,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
   return (
@@ -120,6 +127,7 @@ function DropdownMenuRadioItem({
         className
       )}
       data-slot="dropdown-menu-radio-item"
+      onSelect={markPicked(onSelect)}
       {...props}
     >
       <span className="pointer-events-none absolute left-[calc(8px*var(--ui-text-scale,1))] flex size-[calc(16px*var(--ui-text-scale,1))] items-center justify-center">

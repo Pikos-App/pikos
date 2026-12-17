@@ -185,3 +185,50 @@ appTest(
     await expect.poll(ripples).toBe(1);
   }
 );
+
+/** Records, each frame, the name of every CSS animation playing on a closing menu or its items. */
+async function watchMenuExit(app: Page) {
+  await app.evaluate(() => {
+    const seen = new Set<string>();
+    const watch = () => {
+      for (const menu of document.querySelectorAll('[role="menu"][data-state="closed"]')) {
+        for (const a of menu.getAnimations({ subtree: true })) {
+          if (a instanceof CSSAnimation) seen.add(a.animationName);
+        }
+      }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+    (window as unknown as { menuExit: Set<string> }).menuExit = seen;
+  });
+}
+
+const seenMenuExit = (app: Page) =>
+  app.evaluate(() => [...(window as unknown as { menuExit: Set<string> }).menuExit].sort());
+
+appTest(
+  "a menu pick blinks its item once as the menu fades, the pick already done",
+  async ({ app }) => {
+    await quickAdd(app, "pick-a");
+    await watchMenuExit(app);
+
+    await row(app, "pick-a").click({ button: "right" });
+    await app.getByRole("menuitem", { exact: true, name: "Tomorrow" }).click();
+
+    await expect(row(app, "pick-a").getByRole("button", { name: /^Date: / })).toBeVisible();
+    await expect(app.locator('[role="menu"]')).toHaveCount(0);
+    expect(await seenMenuExit(app)).toEqual(["menu-pick-blink", "menu-pick-out"]);
+  }
+);
+
+appTest("with Reduce Motion a menu pick closes the menu at once", async ({ app }) => {
+  await app.emulateMedia({ reducedMotion: "reduce" });
+  await quickAdd(app, "pick-b");
+  await watchMenuExit(app);
+
+  await row(app, "pick-b").click({ button: "right" });
+  await app.getByRole("menuitem", { exact: true, name: "Tomorrow" }).click();
+
+  await expect(app.locator('[role="menu"]')).toHaveCount(0);
+  expect(await seenMenuExit(app)).not.toContain("menu-pick-out");
+});
