@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import { ChevronRight } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useRecurringGapDialog } from "@/shared/context/RecurringGapDialogContext";
 
@@ -112,13 +113,7 @@ export function RecurringGapDialog() {
           ) : (
             <span />
           )}
-          <button
-            className="type-ui-sm rounded px-2 py-1 text-muted-foreground hover:text-foreground"
-            onClick={cancel}
-            type="button"
-          >
-            Cancel
-          </button>
+          <Button onClick={cancel}>Cancel</Button>
         </div>
       </DialogContent>
     </Dialog>

@@ -53,7 +53,7 @@ function TrashRow({
       {/* Under the row rather than beside it: the column is narrow and
           user-resizable, and side-by-side buttons crowd the title out first. */}
       <div className="mt-1.5 flex gap-1">
-        <Button aria-label={`Restore ${title}`} onClick={onRestore} size="xs" variant="outline">
+        <Button aria-label={`Restore ${title}`} onClick={onRestore}>
           <RotateCcw />
           Restore
         </Button>
@@ -61,7 +61,6 @@ function TrashRow({
           aria-label={`Delete ${title} forever`}
           disabled={entry.isSynced}
           onClick={onDeleteForever}
-          size="xs"
           title={entry.isSynced ? SYNCED_CANNOT_DESTROY : undefined}
           variant="ghost"
         >
@@ -116,7 +115,6 @@ export function TrashPanel({
         <Button
           disabled={entries.length === 0 || busy}
           onClick={() => setEmptyOpen(true)}
-          size="xs"
           variant="destructive"
         >
           Empty trash

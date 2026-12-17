@@ -25,6 +25,7 @@ import { Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
 
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
@@ -653,13 +654,10 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
           layout="chips"
         />
 
-        <button
-          className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md bg-interactive-fill px-3 py-1 text-sm font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() => void handleSubmit()}
-        >
+        <Button className="ml-auto" onClick={() => void handleSubmit()} variant="primary">
           Add
-          <span aria-hidden="true">↵</span>
-        </button>
+          <Keycap aria-hidden combo="Enter" tone="onFill" />
+        </Button>
       </div>
 
       <div

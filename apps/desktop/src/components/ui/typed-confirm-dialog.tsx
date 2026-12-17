@@ -29,7 +29,7 @@ export interface TypedConfirmDialogProps {
   inputLabel?: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
-  variant?: "default" | "destructive";
+  variant?: "primary" | "destructive";
   /** When true, dialog stays open and buttons are disabled while async work runs. */
   busy?: boolean;
   onConfirm: () => void;
@@ -56,7 +56,7 @@ function TypedConfirmBody({
   confirmPhrase: string;
   inputLabel: ReactNode | undefined;
   onConfirm: () => void;
-  variant: "default" | "destructive";
+  variant: "primary" | "destructive";
 }) {
   const [typed, setTyped] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);

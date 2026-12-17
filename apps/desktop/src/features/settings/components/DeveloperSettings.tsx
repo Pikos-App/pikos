@@ -108,8 +108,6 @@ export function DeveloperSettings() {
               aria-label={`Seed ${s.label}`}
               disabled={running || !workspace}
               onClick={() => setPending(s.id)}
-              size="sm"
-              variant="outline"
             >
               Seed
             </Button>
@@ -134,7 +132,7 @@ export function DeveloperSettings() {
             <p className="text-sm font-medium">Logs</p>
             <p className="mt-0.5 text-xs text-muted-foreground">Useful for filing bug reports.</p>
           </div>
-          <Button onClick={() => void handleOpenLogs()} size="sm" variant="outline">
+          <Button onClick={() => void handleOpenLogs()}>
             <FileText className="h-3.5 w-3.5" />
             View
           </Button>

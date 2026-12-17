@@ -58,7 +58,7 @@ export function CalendarArrivalNote({
         {coming && <p className="text-muted-foreground">Events from {coming} are on their way…</p>}
       </div>
       {eventCount > 0 && (
-        <Button className="shrink-0" onClick={toThisWeek} size="sm">
+        <Button className="shrink-0" onClick={toThisWeek} variant="primary">
           See your week
         </Button>
       )}

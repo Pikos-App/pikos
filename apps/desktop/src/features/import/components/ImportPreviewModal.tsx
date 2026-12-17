@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 function sortPagesCompletedLast(pages: ImportPage[]): ImportPage[] {
   return [...pages].sort((a, b) => {
@@ -85,14 +86,9 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <div className="flex shrink-0 items-center gap-3 border-b border-border px-8 py-4">
-        <button
-          aria-label="Cancel import"
-          autoFocus
-          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          onClick={onCancel}
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
+        <Button aria-label="Cancel import" autoFocus onClick={onCancel} size="icon" variant="ghost">
+          <ArrowLeft size={16} />
+        </Button>
         <div className="min-w-0">
           <h2 className="text-lg font-semibold">Import preview</h2>
           <p className="text-sm text-muted-foreground">
@@ -200,19 +196,14 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
       </div>
 
       <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border px-8 py-4">
-        <button
-          className="rounded-md px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          onClick={onCancel}
-        >
-          Cancel
-        </button>
-        <button
-          className="rounded-md bg-interactive-fill px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-interactive-fill/90 disabled:pointer-events-none disabled:opacity-50"
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button
           disabled={importCount === 0}
           onClick={() => onConfirm(skipCompleted)}
+          variant="primary"
         >
           Import {importCount} page{importCount !== 1 ? "s" : ""}
-        </button>
+        </Button>
       </div>
     </div>
   );

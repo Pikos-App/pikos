@@ -385,9 +385,7 @@ export function EditorPane() {
             <p className="type-ui-sm mt-1 text-subtle">
               {storageErrorUserMessage(loadError, "opening the page")}
             </p>
-            <Button onClick={retry} size="sm" variant="outline">
-              Try again
-            </Button>
+            <Button onClick={retry}>Try again</Button>
           </EmptyState>
         </div>
       );

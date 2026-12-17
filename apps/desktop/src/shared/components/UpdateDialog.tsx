@@ -39,15 +39,13 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
           )}
 
           <DialogFooter className="sm:justify-between">
-            <Button onClick={updater.skipVersion} size="sm" variant="ghost">
+            <Button onClick={updater.skipVersion} variant="ghost">
               <SkipForward className="size-3.5" />
               Skip this version
             </Button>
             <div className="flex gap-2">
-              <Button onClick={updater.dismiss} size="sm" variant="outline">
-                Later
-              </Button>
-              <Button autoFocus onClick={updater.installUpdate} size="sm">
+              <Button onClick={updater.dismiss}>Later</Button>
+              <Button autoFocus onClick={updater.installUpdate} variant="primary">
                 <Download className="size-3.5" />
                 Update now
               </Button>
@@ -92,7 +90,7 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
             <DialogDescription>{status.message}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button autoFocus onClick={updater.dismiss} size="sm">
+            <Button autoFocus onClick={updater.dismiss} variant="primary">
               OK
             </Button>
           </DialogFooter>

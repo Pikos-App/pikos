@@ -15,9 +15,7 @@ export function PaneErrorFallback({ error, label, onReset }: PaneErrorFallbackPr
           Try again. If it keeps happening, relaunch the app.
         </p>
         <div className="mt-3">
-          <Button onClick={onReset} size="sm" variant="outline">
-            Try again
-          </Button>
+          <Button onClick={onReset}>Try again</Button>
         </div>
         <pre className="mt-3 max-h-40 overflow-auto rounded-md border border-border bg-card px-3 py-2 font-mono text-2xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
           {error.message}

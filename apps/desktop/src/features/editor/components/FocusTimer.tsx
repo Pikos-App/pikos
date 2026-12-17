@@ -7,6 +7,7 @@
 import { Play, Square } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
@@ -62,15 +63,15 @@ export function FocusTimer({ pageId }: { pageId: string }) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
+          <Button
             aria-label="Start focus timer"
-            className="type-ui inline-flex h-[calc(1.75rem*var(--ui-text-scale,1))] shrink-0 items-center gap-1.5 rounded-md px-2 text-text-secondary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-content-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="type-ui"
             onClick={startFocus}
-            type="button"
+            variant="ghost"
           >
-            <Play aria-hidden="true" size={13} />
+            <Play aria-hidden="true" />
             Focus
-          </button>
+          </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">Start focus timer</TooltipContent>
       </Tooltip>

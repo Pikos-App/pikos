@@ -138,7 +138,7 @@ function AlertDialogMedia({ className, ...props }: React.ComponentProps<"div">) 
 function AlertDialogAction({
   className,
   size = "default",
-  variant = "default",
+  variant = "primary",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Action> &
   Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
@@ -156,7 +156,7 @@ function AlertDialogAction({
 function AlertDialogCancel({
   className,
   size = "default",
-  variant = "outline",
+  variant = "default",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel> &
   Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {

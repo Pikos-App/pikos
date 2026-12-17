@@ -280,12 +280,7 @@ export function DataSettings({
               <p className="text-sm font-medium">Delete all data</p>
               <p className="mt-1 text-xs text-muted-foreground">{DELETE_ALL_WARNING}</p>
             </div>
-            <Button
-              disabled={deleting}
-              onClick={() => setDeleteOpen(true)}
-              size="sm"
-              variant="destructive"
-            >
+            <Button disabled={deleting} onClick={() => setDeleteOpen(true)} variant="destructive">
               <Trash2 className="h-3.5 w-3.5" />
               Delete
             </Button>

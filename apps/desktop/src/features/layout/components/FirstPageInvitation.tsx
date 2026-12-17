@@ -23,7 +23,7 @@ export function FirstPageInvitation() {
       <p className="text-sm text-muted-foreground">
         <QuickAddSentence folderColor={null} tokens={tokens} value={FIRST_PAGE_EXAMPLE.line} />
       </p>
-      <Button className="mt-1" onClick={() => setOpenDialog("quick-add")} size="sm">
+      <Button className="mt-1" onClick={() => setOpenDialog("quick-add")} variant="primary">
         Try it
         <Keycap aria-hidden combo="Mod+N" tone="onFill" />
       </Button>

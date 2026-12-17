@@ -4,43 +4,47 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+/** A control lifted off a tinted ground: the popover's fill on a hairline and a small shadow. The
+ *  pressed segment of a segmented control draws the same way. */
+export const RAISED_CLASS =
+  "bg-surface-popover shadow-[0_0_0_0.5px_var(--border-hairline-strong),var(--shadow-app-sm)]";
+
+/** The app's one button: 24pt, a 6pt corner, 12/500 text. Every box and inset is a calc against
+ *  the interface text scale, because a plain rem resolves against the root font size, which that
+ *  setting never touches, and the label would outgrow its box. */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-[calc(0.5rem*var(--ui-text-scale,1))] rounded-md text-sm font-medium whitespace-nowrap outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "focus-ring inline-flex shrink-0 items-center justify-center rounded-md text-sm font-medium whitespace-nowrap disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-2 aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     defaultVariants: {
       size: "default",
       variant: "default",
     },
     variants: {
-      // Every box and inset is a calc against the interface text scale, because a
-      // plain `h-9` resolves against the root font size, which that setting never
-      // touches. Left fixed, a button keeps its 13px-base height and padding while
-      // its label and icon double, and the label runs into the edge. At scale 1
-      // each value below is identical to the Tailwind class it replaces.
       size: {
         default:
-          "h-[calc(2.25rem*var(--ui-text-scale,1))] px-[calc(1rem*var(--ui-text-scale,1))] py-[calc(0.5rem*var(--ui-text-scale,1))] has-[>svg]:px-[calc(0.75rem*var(--ui-text-scale,1))]",
-        icon: "size-[calc(2.25rem*var(--ui-text-scale,1))]",
-        "icon-lg": "size-[calc(2.5rem*var(--ui-text-scale,1))]",
-        "icon-sm": "size-[calc(2rem*var(--ui-text-scale,1))]",
+          "h-[calc(24px*var(--ui-text-scale,1))] gap-[calc(5px*var(--ui-text-scale,1))] px-[calc(10px*var(--ui-text-scale,1))] [&_svg:not([class*='size-'])]:size-4",
+        /** The title bar's icon button: the 24pt box with a 16pt glyph. */
+        icon: "ui-control [&_svg:not([class*='size-'])]:size-[16px]",
         "icon-xs":
-          "size-[calc(1.5rem*var(--ui-text-scale,1))] rounded-md [&_svg:not([class*='size-'])]:size-3",
-        lg: "h-[calc(2.5rem*var(--ui-text-scale,1))] rounded-md px-[calc(1.5rem*var(--ui-text-scale,1))] has-[>svg]:px-[calc(1rem*var(--ui-text-scale,1))]",
-        sm: "h-[calc(2rem*var(--ui-text-scale,1))] gap-[calc(0.375rem*var(--ui-text-scale,1))] rounded-md px-[calc(0.75rem*var(--ui-text-scale,1))] has-[>svg]:px-[calc(0.625rem*var(--ui-text-scale,1))]",
-        xs: "h-[calc(1.5rem*var(--ui-text-scale,1))] gap-[calc(0.25rem*var(--ui-text-scale,1))] rounded-md px-[calc(0.5rem*var(--ui-text-scale,1))] text-xs has-[>svg]:px-[calc(0.375rem*var(--ui-text-scale,1))] [&_svg:not([class*='size-'])]:size-3",
+          "size-[calc(1.5rem*var(--ui-text-scale,1))] [&_svg:not([class*='size-'])]:size-3",
       },
+      // As on the Mac, only a ghost button changes on hover. Disabled, a filled one turns grey: at
+      // half opacity it read as a pale live button with an unreadable label.
       variant: {
-        // As on the Mac, only a ghost button changes on hover; a filled or bordered one doesn't.
-        // A filled button fades to 2:1 at half opacity, which reads as a pale live button with an
-        // unreadable label, so disabled it turns grey instead.
+        /** Bordered: every button that isn't one of the others. Its inner hairline keeps it visible
+         *  on the content ground, which is nearly the popover's white. */
         default:
-          "bg-interactive-fill text-white disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100",
+          "bg-surface-popover text-foreground shadow-[0_0_0_0.5px_var(--border-hairline-strong),inset_0_0_0_1px_var(--border-hairline),var(--shadow-app-sm)] dark:bg-white/6",
+        /** Filled red, only to confirm a delete. */
         destructive:
-          "bg-destructive text-white focus-visible:ring-destructive/20 disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 dark:disabled:bg-secondary",
-        ghost: "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-        link: "text-action underline-offset-4 hover:underline",
-        outline: "border bg-background shadow-xs dark:border-input dark:bg-input/30",
-        secondary: "bg-secondary text-secondary-foreground",
+          "bg-destructive text-white disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100 dark:bg-destructive/60 dark:disabled:bg-secondary",
+        /** For toolbars and the quieter of two actions. */
+        ghost: "text-text-secondary hover:bg-accent hover:text-foreground dark:hover:bg-accent/50",
+        /** Filled teal, for a view's one primary action. */
+        primary:
+          "bg-interactive-fill text-white disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100",
+        /** On a tinted card, where the bordered button's inner hairline would read as a box. */
+        raised: `${RAISED_CLASS} text-foreground`,
       },
     },
   }
@@ -48,7 +52,6 @@ const buttonVariants = cva(
 
 function Button({
   asChild = false,
-  children,
   className,
   size = "default",
   variant = "default",
@@ -58,7 +61,6 @@ function Button({
     asChild?: boolean;
   }) {
   const Comp = asChild ? Slot.Root : "button";
-  const liftsLabel = size === "xs" && !asChild;
 
   return (
     <Comp
@@ -67,13 +69,7 @@ function Button({
       data-slot="button"
       data-variant={variant}
       {...props}
-    >
-      {liftsLabel
-        ? React.Children.map(children, (child) =>
-            typeof child === "string" ? <span className="label-lift">{child}</span> : child
-          )
-        : children}
-    </Comp>
+    />
   );
 }
 

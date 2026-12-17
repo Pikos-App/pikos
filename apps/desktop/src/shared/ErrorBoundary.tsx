@@ -115,14 +115,12 @@ export class ErrorBoundary extends Component<Props, State> {
           </p>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button onClick={this.reset} size="sm" variant="outline">
-              Reset
-            </Button>
-            <Button onClick={this.copyDetails} size="sm" variant="outline">
+            <Button onClick={this.reset}>Reset</Button>
+            <Button onClick={this.copyDetails}>
               <Copy className="h-3.5 w-3.5" />
               {copied ? "Copied" : "Copy details"}
             </Button>
-            <Button onClick={this.reportBug} size="sm" variant="outline">
+            <Button onClick={this.reportBug}>
               <Bug className="h-3.5 w-3.5" />
               Report a bug
             </Button>

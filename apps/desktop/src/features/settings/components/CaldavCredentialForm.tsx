@@ -145,14 +145,14 @@ export function CaldavCredentialForm({
 
       <div className="mt-1 flex justify-end gap-2">
         {onCancel && (
-          <Button className="mr-auto" disabled={busy} onClick={onCancel} size="sm" variant="ghost">
+          <Button className="mr-auto" disabled={busy} onClick={onCancel} variant="ghost">
             Cancel
           </Button>
         )}
-        <Button disabled={busy} onClick={onSecondary} size="sm" variant="ghost">
+        <Button disabled={busy} onClick={onSecondary} variant="ghost">
           {secondaryLabel}
         </Button>
-        <Button disabled={!canSubmit} onClick={onSubmit} size="sm">
+        <Button disabled={!canSubmit} onClick={onSubmit} variant="primary">
           {busy ? busyLabel : submitLabel}
         </Button>
       </div>

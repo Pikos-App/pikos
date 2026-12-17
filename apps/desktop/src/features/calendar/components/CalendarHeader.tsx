@@ -72,11 +72,9 @@ export function CalendarHeader({
         <TooltipTrigger asChild>
           <Button
             aria-label={isDay ? "Jump to today" : `Jump to current ${unit}`}
-            className="type-ui h-[calc(1.5rem*var(--ui-text-scale,1))] px-2 shadow-none"
+            className="type-ui"
             disabled={isCurrentPeriod}
             onClick={onToday}
-            size="sm"
-            variant="outline"
           >
             Today
           </Button>

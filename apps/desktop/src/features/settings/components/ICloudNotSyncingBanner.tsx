@@ -27,11 +27,7 @@ export function ICloudNotSyncingBanner() {
         <div className="flex items-center gap-2">
           <TriangleAlert aria-hidden="true" className="shrink-0" size={14} />
           <p className="type-ui-sm min-w-0 flex-1">Pikos isn't syncing with iCloud. {state.text}</p>
-          {action && (
-            <Button onClick={() => void act()} size="xs" variant="outline">
-              {action}
-            </Button>
-          )}
+          {action && <Button onClick={() => void act()}>{action}</Button>}
         </div>
         {error && <p className="type-ui-sm text-destructive">{error}</p>}
       </div>

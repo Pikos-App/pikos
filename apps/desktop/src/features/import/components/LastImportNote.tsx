@@ -47,11 +47,11 @@ export function LastImportNote({ onDismiss, onUndo, result }: LastImportNoteProp
           Undo import
         </button>
         {destination.kind === "week" ? (
-          <Button onClick={toThisWeek} size="sm">
+          <Button onClick={toThisWeek} variant="primary">
             See your week
           </Button>
         ) : (
-          <Button onClick={() => toView(destination.viewId)} size="sm">
+          <Button onClick={() => toView(destination.viewId)} variant="primary">
             <span className="max-w-40 truncate">Open {destination.name}</span>
           </Button>
         )}

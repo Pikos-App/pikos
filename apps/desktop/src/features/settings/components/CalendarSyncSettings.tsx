@@ -68,7 +68,7 @@ export function CalendarSyncSettings() {
           {error && <p className="text-sm text-destructive">{error}</p>}
 
           <div>
-            <Button onClick={() => setAddOpen(true)} size="sm" variant="outline">
+            <Button onClick={() => setAddOpen(true)}>
               <Plus className="size-3.5" />
               Add account
             </Button>

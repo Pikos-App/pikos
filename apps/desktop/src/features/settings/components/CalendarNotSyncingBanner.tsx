@@ -46,19 +46,11 @@ export function CalendarNotSyncingBanner() {
                 <TriangleAlert aria-hidden="true" className="shrink-0" size={14} />
                 <p className="type-ui-sm min-w-0 flex-1">{message(f, now)}</p>
                 {f.reason === "reconnectNeeded" ? (
-                  <Button
-                    onClick={() => setReconnectingId(f.account.id)}
-                    size="xs"
-                    variant="outline"
-                  >
-                    Reconnect
-                  </Button>
+                  <Button onClick={() => setReconnectingId(f.account.id)}>Reconnect</Button>
                 ) : (
                   <Button
                     disabled={busyAccountId === f.account.id}
                     onClick={() => void resync(f.account.id)}
-                    size="xs"
-                    variant="outline"
                   >
                     Try again
                   </Button>

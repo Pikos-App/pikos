@@ -21,7 +21,7 @@ export interface ConfirmDialogProps {
   description: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
-  variant?: "default" | "destructive";
+  variant?: "primary" | "destructive";
   /** When true, dialog stays open and buttons are disabled while async work runs. */
   busy?: boolean;
   onConfirm: () => void;
@@ -40,7 +40,7 @@ export function ConfirmDialog({
   onOpenChange,
   open,
   title,
-  variant = "default",
+  variant = "primary",
 }: ConfirmDialogProps) {
   return (
     <AlertDialog
@@ -66,7 +66,6 @@ export function ConfirmDialog({
                 if (busy) return;
                 alternative.onSelect();
               }}
-              variant="outline"
             >
               {alternative.label}
             </AlertDialogAction>

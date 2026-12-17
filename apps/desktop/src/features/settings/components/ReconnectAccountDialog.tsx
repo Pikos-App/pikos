@@ -80,7 +80,7 @@ export function ReconnectAccountDialog({
               <Button
                 disabled={busy}
                 onClick={() => void submit(onReconnectGoogle, "reconnecting to Google")}
-                size="sm"
+                variant="primary"
               >
                 {busy ? (
                   <>
