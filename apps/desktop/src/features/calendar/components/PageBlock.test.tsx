@@ -2,7 +2,7 @@
 // but is not dimmed-as-done. Only a `done` status fades a block, so "not done" is asserted as the
 // absence of that class.
 
-import type { CalendarBlock, PageSummary } from "@pikos/core";
+import { type CalendarBlock, type PageSummary, setClockIs24Hour } from "@pikos/core";
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -118,33 +118,54 @@ describe("PageBlock — past and short blocks", () => {
     expect(block.className).toBe(upcomingClasses);
   });
 
-  it("puts a 15-minute block's time on the title's line, after it", () => {
+  function renderShortBlock(start: string, end: string) {
     renderWithProviders(
       <CalendarSettingsProvider>
         <PageBlock
           block={{
             ...makeBlock(makePage({ syncState: null })),
-            endDate: new Date("2099-01-05T09:15:00"),
+            endDate: new Date(end),
+            startDate: new Date(start),
           }}
           folderColor={undefined}
           onDoubleClick={vi.fn()}
         />
       </CalendarSettingsProvider>
     );
+  }
+
+  it("puts a 15-minute block's start on the title's line, after it, and lets the title truncate", () => {
+    renderShortBlock("2099-01-05T09:00:00", "2099-01-05T09:15:00");
 
     const title = screen.getByText("Standup");
-    const start = screen.getByText("9");
-    const rest = screen.getByText(/^–9:15/);
+    const time = screen.getByText("9am");
     const line = title.parentElement!;
 
-    expect([start.parentElement, rest.parentElement]).toEqual([line, line]);
-    expect(title.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(start.compareDocumentPosition(rest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // What doesn't fit wraps onto a clipped second line: the end time first, then the start, so a
-    // narrow block keeps its title.
-    expect(line.className).toMatch(/\bflex-wrap\b/);
-    expect(line.className).toMatch(/\boverflow-hidden\b/);
-    expect(line.className).toMatch(/h-\[1lh\]/);
+    expect(time.parentElement).toBe(line);
+    expect(title.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.className).not.toMatch(/\bflex-wrap\b/);
+    expect(title.className).toMatch(/\btruncate\b/);
+    expect(time.className).toMatch(/\bshrink-0\b/);
+  });
+
+  it.each([
+    ["1pm", "2099-01-05T13:00:00", "2099-01-05T13:30:00"],
+    ["1:30pm", "2099-01-05T13:30:00", "2099-01-05T14:00:00"],
+  ])("writes a 30-minute block's start alone and whole, as %s", (written, start, end) => {
+    renderShortBlock(start, end);
+
+    expect(screen.getByText("Standup").parentElement!.textContent).toBe(`Standup${written}`);
+  });
+
+  it("writes a short block's start on a 24-hour clock", () => {
+    setClockIs24Hour(true);
+    try {
+      renderShortBlock("2099-01-05T13:30:00", "2099-01-05T14:00:00");
+
+      expect(screen.getByText("Standup").parentElement!.textContent).toBe("Standup13:30");
+    } finally {
+      setClockIs24Hour(false);
+    }
   });
 });
 

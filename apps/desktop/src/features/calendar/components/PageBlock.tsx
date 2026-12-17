@@ -291,10 +291,7 @@ export function PageBlock({
       {repeatGlyph}
     </div>
   );
-  // "9:30–9:45am" as "9:30" and "–9:45am", so a narrow one-line block can drop the end first.
-  const dashAt = timeLabel.indexOf("–");
-  const timeStart = dashAt === -1 ? timeLabel : timeLabel.slice(0, dashAt);
-  const timeRest = dashAt === -1 ? "" : timeLabel.slice(dashAt);
+  const oneLineTime = formatTimeRange(startDate, startDate);
   const titleClass = cn("type-body-sm min-w-0", BLOCK_TITLE_WEIGHT_CLASS, BLOCK_INK_CLASS);
 
   const resizeHandle = resizeEnabled ? (
@@ -345,26 +342,20 @@ export function PageBlock({
             >
               {showLabel && checkbox}
               {showTitle && (
-                // One line that wraps what doesn't fit onto a second, clipped line: the end time
-                // goes first, then the start, and the title keeps the row before it truncates.
+                // The title truncates before the start time gives up any room.
                 <span
-                  className="type-body-sm flex h-[1lh] min-w-0 flex-1 flex-wrap items-baseline overflow-hidden leading-tight"
+                  className="type-body-sm flex h-[1lh] min-w-0 flex-1 items-baseline overflow-hidden leading-tight"
                   data-block-line
                 >
-                  <span className={cn(titleClass, "mr-1 max-w-full truncate")}>
+                  <span className={cn(titleClass, "mr-1 truncate")}>
                     {page.title || "Untitled"}
                   </span>
                   {showOneLineTime && (
-                    <>
-                      <span className={cn("type-ui-sm whitespace-nowrap", BLOCK_TIME_TEXT_CLASS)}>
-                        {timeStart}
-                      </span>
-                      {timeRest && (
-                        <span className={cn("type-ui-sm whitespace-nowrap", BLOCK_TIME_TEXT_CLASS)}>
-                          {timeRest}
-                        </span>
-                      )}
-                    </>
+                    <span
+                      className={cn("type-ui-sm shrink-0 whitespace-nowrap", BLOCK_TIME_TEXT_CLASS)}
+                    >
+                      {oneLineTime}
+                    </span>
                   )}
                 </span>
               )}

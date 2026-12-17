@@ -165,7 +165,7 @@ appTest(
 );
 
 appTest(
-  "a one-line block keeps its title and lets its time go when the column is narrow",
+  "a one-line block keeps its start time whole and truncates its title when the column is narrow",
   async ({ app }) => {
     await app.setViewportSize({ height: 900, width: 1440 });
     await quickAdd(app, "Standup with the platform team today at 9:30am for 15m");
@@ -176,13 +176,17 @@ appTest(
       .locator("[data-block-line]");
     await expect(line).toBeVisible();
 
+    const title = line.locator("span").first();
+    const time = line.locator("span").last();
+    await expect(time).toHaveText("9:30am");
+
     const lineBox = (await line.boundingBox())!;
-    const titleBox = (await line.locator("span").first().boundingBox())!;
-    const lastBox = (await line.locator("span").last().boundingBox())!;
-    // The title holds most of the line, where the whole time once cut it to a letter.
-    expect(titleBox.width).toBeGreaterThan(lineBox.width * 0.6);
-    // Whatever of the time didn't fit wrapped onto the clipped line below.
-    expect(lastBox.y).toBeGreaterThanOrEqual(lineBox.y + lineBox.height - 1);
+    const titleBox = (await title.boundingBox())!;
+    const timeBox = (await time.boundingBox())!;
+    expect(timeBox.y).toBeLessThan(lineBox.y + lineBox.height / 2);
+    expect(timeBox.x + timeBox.width).toBeLessThanOrEqual(lineBox.x + lineBox.width + 1);
+    expect(titleBox.width).toBeGreaterThan(0);
+    expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   }
 );
 
