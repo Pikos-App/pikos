@@ -28,6 +28,7 @@ const PROPER_NOUNS = new Set([
   "Safari",
   "Settings",
   "Today",
+  "Todoist",
   "Upcoming",
   "Windows",
 ]);

@@ -59,7 +59,7 @@ export function SyncCalendarRow({
       <div className="relative flex shrink-0">
         <button
           aria-label={`Colour for ${calendar.displayName}`}
-          className="mx-[3px] size-[10px] shrink-0 rounded-[3px] focus-ring"
+          className="mx-[3px] size-[10px] shrink-0 rounded-sm focus-ring"
           onClick={() => setPickerOpen((o) => !o)}
           style={{ backgroundColor: swatch }}
         />

@@ -53,7 +53,7 @@ export function GeneralSettingsAbout() {
           leading={
             <img
               alt=""
-              className="size-[calc(32px*var(--ui-text-scale,1))] shrink-0 rounded-[7px] bg-surface-raised p-[3px] shadow-[0_0_0_0.5px_var(--border-hairline-strong)]"
+              className="size-[calc(32px*var(--ui-text-scale,1))] shrink-0 rounded-lg bg-surface-raised p-[3px] shadow-[0_0_0_0.5px_var(--border-hairline-strong)]"
               src="/pikos-symbol.svg"
             />
           }

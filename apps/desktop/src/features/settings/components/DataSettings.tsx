@@ -262,7 +262,7 @@ export function DataSettings({
         {hasSyncedCalendar && (
           <SettingsCard>
             <SettingsRow
-              description="Adds events Pikos reads in from your connected calendars to the Markdown, CSV and Calendar exports. Ones you've completed or edited are always included."
+              description="Adds events Pikos reads in from your connected calendars to the Markdown, CSV and calendar exports. Ones you've completed or edited are always included."
               htmlFor="export-include-synced"
               label="Include synced calendar events"
             >

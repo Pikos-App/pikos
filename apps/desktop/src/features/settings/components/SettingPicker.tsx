@@ -6,6 +6,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import { SearchablePopoverItem } from "@/shared/components/SearchablePopover";
 
+const RAISED_BUTTON_CLASS = buttonVariants({ variant: "raised" });
+
 /**
  * The trigger every settings dropdown uses: the raised button with the current value and a
  * chevron. The chevron is what marks it as a picker rather than an action.
@@ -27,7 +29,7 @@ export function PickerTrigger({
       {...rest}
       {...(ariaLabel !== undefined && { "aria-label": ariaLabel })}
       className={cn(
-        buttonVariants({ variant: "raised" }),
+        RAISED_BUTTON_CLASS,
         "gap-[calc(5px*var(--ui-text-scale,1))] pr-[calc(6px*var(--ui-text-scale,1))] pl-[calc(8px*var(--ui-text-scale,1))] font-normal",
         className
       )}
