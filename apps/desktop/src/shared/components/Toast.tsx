@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { FocusEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+
+import { type Countdown, startCountdown } from "@/shared/motion/countdown";
 
 import { FLOATING_CLASS } from "./floatingPanel";
 
@@ -32,90 +34,51 @@ function SingleToast({
   onDismiss: (id: string) => void;
 }) {
   const duration = item.duration ?? defaultDuration;
-  const [progress, setProgress] = useState(1);
-  const stateRef = useRef({
-    dismissed: false,
-    focused: false,
-    hovering: false,
-    raf: null as number | null,
-    remaining: duration,
-    startTime: null as number | null,
-  });
+  const barRef = useRef<HTMLDivElement>(null);
+  const countdownRef = useRef<Countdown | null>(null);
+  const heldRef = useRef({ focused: false, hovering: false });
 
-  const callbacksRef = useRef({ action: item.action, onDismiss });
+  const callbacksRef = useRef({ onDismiss });
   useEffect(() => {
-    callbacksRef.current = { action: item.action, onDismiss };
+    callbacksRef.current = { onDismiss };
   });
 
   useEffect(() => {
-    const s = stateRef.current;
+    const bar = barRef.current;
+    if (!bar) return;
 
-    function tick(now: number) {
-      if (s.dismissed) return;
-
-      const isHeld = s.hovering || s.focused;
-      if (isHeld) {
-        s.startTime = null;
-        s.raf = requestAnimationFrame(tick);
-        return;
-      }
-
-      if (s.startTime === null) s.startTime = now;
-      const elapsed = now - s.startTime;
-      const left = s.remaining - elapsed;
-
-      if (left <= 0) {
-        setProgress(0);
-        s.dismissed = true;
-        callbacksRef.current.onDismiss(item.id);
-        return;
-      }
-
-      setProgress(left / duration);
-      s.raf = requestAnimationFrame(tick);
-    }
-
-    s.raf = requestAnimationFrame(tick);
-    return () => {
-      if (s.raf !== null) cancelAnimationFrame(s.raf);
-    };
+    const countdown = startCountdown(bar, duration, () => {
+      countdownRef.current = null;
+      callbacksRef.current.onDismiss(item.id);
+    });
+    countdownRef.current = countdown;
+    return () => countdown.stop();
   }, []);
 
-  function hold() {
-    const s = stateRef.current;
-    s.remaining = duration;
-    s.startTime = null;
-    setProgress(1);
+  function hold(reason: keyof typeof heldRef.current) {
+    heldRef.current[reason] = true;
+    countdownRef.current?.hold();
   }
 
-  function handleMouseEnter() {
-    stateRef.current.hovering = true;
-    hold();
-  }
-
-  function handleMouseLeave() {
-    stateRef.current.hovering = false;
-    stateRef.current.startTime = null;
-  }
-
-  function handleFocus() {
-    stateRef.current.focused = true;
-    hold();
+  function release(reason: keyof typeof heldRef.current) {
+    heldRef.current[reason] = false;
+    const isStillHeld = heldRef.current.focused || heldRef.current.hovering;
+    if (!isStillHeld) countdownRef.current?.release();
   }
 
   function handleBlur(event: FocusEvent<HTMLDivElement>) {
     const isFocusStayingInside = event.currentTarget.contains(event.relatedTarget);
     if (isFocusStayingInside) return;
 
-    stateRef.current.focused = false;
-    stateRef.current.startTime = null;
+    release("focused");
   }
 
   function handleAction() {
-    const s = stateRef.current;
-    if (s.dismissed) return;
-    s.dismissed = true;
-    if (s.raf !== null) cancelAnimationFrame(s.raf);
+    const countdown = countdownRef.current;
+    if (!countdown) return;
+
+    countdownRef.current = null;
+    countdown.stop();
     item.action?.onClick();
   }
 
@@ -129,9 +92,9 @@ function SingleToast({
       exit={{ opacity: 0, y: 8 }}
       initial={{ opacity: 0, y: 8 }}
       onBlur={handleBlur}
-      onFocus={handleFocus}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      onFocus={() => hold("focused")}
+      onMouseEnter={() => hold("hovering")}
+      onMouseLeave={() => release("hovering")}
       role={action ? "alert" : "status"}
       transition={{ duration: 0.18 }}
     >
@@ -146,10 +109,7 @@ function SingleToast({
         </button>
       )}
       <div className="absolute bottom-0 left-0 h-[2px] w-full bg-primary/20">
-        <div
-          className="h-full bg-primary/50 transition-none"
-          style={{ width: `${progress * 100}%` }}
-        />
+        <div className="h-full origin-left bg-primary/50" data-toast-countdown ref={barRef} />
       </div>
     </motion.div>
   );
