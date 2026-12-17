@@ -98,7 +98,7 @@ export function DeveloperSettings() {
 
   return (
     <SettingsView
-      intro="Seed scripts for development. For destructive actions affecting all data, see Data → Danger zone."
+      intro="Seed scripts for development. For destructive actions affecting all data, see Your data → Danger zone."
       title="Developer tools"
     >
       <SettingsGroup>

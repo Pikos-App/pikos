@@ -104,11 +104,11 @@ describe("NotificationSettings daily summary", () => {
     listNotificationHistory.mockResolvedValue([]);
     renderWithProviders(<NotificationSettings />);
     await screen.findByText(/Nothing yet/);
-    expect(screen.getByText("Fire at")).toBeInTheDocument();
+    expect(screen.getByText("Send at")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("switch", { name: "Daily summary" }));
 
-    await waitFor(() => expect(screen.queryByText("Fire at")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Send at")).not.toBeInTheDocument());
     expect(screen.queryByRole("button", { name: /^Daily summary time:/ })).toBeNull();
   });
 });

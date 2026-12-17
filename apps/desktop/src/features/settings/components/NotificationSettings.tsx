@@ -200,7 +200,7 @@ export function NotificationSettings() {
           )}
         >
           <SettingsRow
-            description="Applied to all scheduled pages unless overridden per-page."
+            description="Used for every scheduled page that doesn't set its own."
             label="Default reminder"
           >
             <SettingPicker
@@ -226,7 +226,7 @@ export function NotificationSettings() {
           </SettingsRow>
           {overdueAlerts && (
             <SubRow>
-              <span className="text-sm text-text-secondary">Fire at</span>
+              <span className="text-sm text-text-secondary">Send at</span>
               <SettingPicker
                 label="Daily summary time"
                 onChange={setSummaryTime}
