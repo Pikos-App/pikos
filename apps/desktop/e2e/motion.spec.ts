@@ -3,7 +3,7 @@
 
 import type { Page } from "@playwright/test";
 
-import { test as appTest, expect, mod, quickAdd } from "./fixtures";
+import { test as appTest, expect, mod, openCalendarMode, quickAdd } from "./fixtures";
 
 interface SeenAnimation {
   kind: "copy" | "glide";
@@ -154,3 +154,34 @@ appTest("with Reduce Motion a tick cross-fades its copy and the rows jump", asyn
   expect(seen.find((a) => a.kind === "copy")).toMatchObject({ delay: 0, duration: 120 });
   expect(seen.filter((a) => a.kind === "glide")).toHaveLength(0);
 });
+
+appTest(
+  "Today sends one ripple out of the now dot, and stepping back to now sends none",
+  async ({ app }) => {
+    await openCalendarMode(app);
+    const dot = app.locator("[data-now-dot]");
+    await expect(dot).toBeVisible();
+    const ripples = () =>
+      dot.evaluate(
+        (el) =>
+          el
+            .getAnimations({ subtree: true })
+            .filter((a) => a instanceof CSSAnimation && a.animationName === "now-ping").length
+      );
+
+    await app.getByRole("button", { name: "Next week" }).click();
+    await expect(dot).toHaveCount(0);
+    await app.getByRole("button", { name: "Previous week" }).click();
+    await expect(dot).toBeVisible();
+    expect(await ripples()).toBe(0);
+
+    await app.getByRole("button", { name: "Next week" }).click();
+    await app.getByRole("button", { name: "Jump to current week" }).click();
+    await expect(dot).toHaveClass(/animate-now-ping/);
+    expect(await ripples()).toBe(1);
+    await expect.poll(ripples).toBe(0);
+
+    await app.keyboard.press("t");
+    await expect.poll(ripples).toBe(1);
+  }
+);

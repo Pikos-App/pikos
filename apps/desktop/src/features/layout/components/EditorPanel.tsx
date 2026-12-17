@@ -2,7 +2,12 @@ import { dayCountNavStep } from "@pikos/core";
 import { addDays, addMonths, startOfMonth, subDays, subMonths } from "date-fns";
 import { Activity, useRef } from "react";
 
-import { CalendarHeader, CalendarView, usePreloadCalendarRange } from "@/features/calendar";
+import {
+  CalendarHeader,
+  CalendarView,
+  pingNowDot,
+  usePreloadCalendarRange,
+} from "@/features/calendar";
 import { EditorPane, FocusTimer, PageMoreMenu } from "@/features/editor";
 import { CalendarNotSyncingBanner, ICloudNotSyncingBanner } from "@/features/settings";
 import { PaneErrorFallback } from "@/shared/components/PaneErrorFallback";
@@ -98,6 +103,7 @@ export function EditorPanel() {
 
   function handleToday() {
     setReferenceDate(new Date());
+    pingNowDot();
   }
 
   // Here rather than in the calendar header, which mounts only while the calendar
