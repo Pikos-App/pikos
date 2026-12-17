@@ -3,6 +3,8 @@ import { useEditorState } from "@tiptap/react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
+import { cn } from "@/lib/utils";
+import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 
 import { useFindDecorations } from "../hooks/useFindDecorations";
@@ -137,7 +139,7 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
 
   return (
     <div
-      className="absolute top-2 right-3 z-10 flex items-center gap-1 rounded-lg border border-border/40 bg-surface-secondary px-3 py-1.5 shadow-sm"
+      className={cn("absolute top-2 right-3 z-10 flex items-center gap-1 p-[4px]", FLOATING_CLASS)}
       onBlur={handleFocusOut}
       ref={popoverRef}
     >

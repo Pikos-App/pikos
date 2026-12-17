@@ -13,6 +13,7 @@ import {
   gutterLabel,
   mod,
   openCalendarMode,
+  openEditorForPage,
   quickAdd,
 } from "./fixtures";
 
@@ -46,6 +47,44 @@ appTest(
     const item = menu.getByRole("menuitem").first();
     expect(await computed(item, "font-size")).toBe("13px");
     expect(await item.evaluate((el: HTMLElement) => el.offsetHeight)).toBe(26);
+  }
+);
+
+appTest(
+  "a confirmation, the slash menu and the find bar float on the menus' ground, borderless",
+  async ({ app }) => {
+    await quickAdd(app, "Float check");
+    const row = app.locator("[data-page-list-item]").filter({ hasText: "Float check" });
+
+    await row.click({ button: "right" });
+    const menu = app.getByRole("menu").first();
+    await expect(menu).toBeVisible();
+    const ground = await computed(menu, "background-color");
+    await app.keyboard.press("Escape");
+
+    async function expectFloating(surface: Locator, radius: string) {
+      await expect(surface).toBeVisible();
+      expect(await computed(surface, "background-color")).toBe(ground);
+      expect(await computed(surface, "border-top-width")).toBe("0px");
+      expect(await computed(surface, "border-top-left-radius")).toBe(radius);
+      expect(await computed(surface, "box-shadow")).toContain("0px 18px 48px");
+    }
+
+    await openEditorForPage(app, "Float check");
+    await app.keyboard.press(mod("Mod+f"));
+    await expectFloating(app.getByPlaceholder("Find…").locator(".."), "8px");
+    await app.keyboard.press("Escape");
+
+    await openEditorForPage(app, "Float check");
+    await app.keyboard.type("/");
+    await expectFloating(app.locator(".slash-menu"), "8px");
+    await app.keyboard.press("Escape");
+
+    await row.click({ button: "right" });
+    await app.getByRole("menuitem", { name: "Delete" }).click();
+    await app.getByRole("button", { exact: true, name: "Trash" }).click();
+    await app.getByRole("button", { name: "Delete Float check forever" }).click();
+    await expectFloating(app.getByRole("alertdialog"), "12px");
   }
 );
 

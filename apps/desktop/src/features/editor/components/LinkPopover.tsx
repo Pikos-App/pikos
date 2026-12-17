@@ -4,6 +4,8 @@ import { useEditorState } from "@tiptap/react";
 import { Check, Copy, ExternalLink, Pencil, Unlink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { cn } from "@/lib/utils";
+import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
 import { createLogger } from "@/shared/logger";
 import { getPlatform } from "@/shared/platform";
 
@@ -259,7 +261,7 @@ export function LinkPopover({ editor, isAddingLink, onAddingLinkChange }: LinkPo
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- preventDefault on mousedown is the standard pattern for preventing editor blur; popover content provides its own keyboard surface
     <div
-      className="link-popover"
+      className={cn("link-popover", FLOATING_CLASS)}
       onMouseDown={(e) => {
         e.preventDefault();
       }}

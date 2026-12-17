@@ -471,23 +471,18 @@
 
 /* ─── Bubble format toolbar ────────────────────────────────────────────────── */
 
+/* Its surface is the floating one, from floatingPanel.ts; this is only its layout. */
 .bubble-toolbar {
   display: flex;
   align-items: center;
-  gap: 1px;
-  background: var(--popover);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow:
-    0 4px 6px -1px oklch(0 0 0 / 0.3),
-    0 2px 4px -1px oklch(0 0 0 / 0.2);
-  padding: 3px 4px;
+  gap: 2px;
+  padding: 4px;
 }
 
 .bubble-toolbar-divider {
   width: 1px;
   height: 16px;
-  background: var(--border);
+  background: var(--border-hairline);
   flex-shrink: 0;
   margin: 0 3px;
 }
@@ -525,18 +520,13 @@
 
 /* ─── Link popover ─────────────────────────────────────────────────────────── */
 
+/* Its surface is the floating one, from floatingPanel.ts; this is only its layout. */
 .link-popover {
   position: fixed;
   z-index: 50;
   display: flex;
   align-items: center;
-  background: var(--popover);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow:
-    0 4px 6px -1px oklch(0 0 0 / 0.3),
-    0 2px 4px -1px oklch(0 0 0 / 0.2);
-  padding: 4px 6px;
+  padding: 4px;
   animation: link-popover-in 120ms ease-out;
 }
 
@@ -574,7 +564,7 @@
 .link-popover-divider {
   width: 1px;
   height: 16px;
-  background: var(--border);
+  background: var(--border-hairline);
   flex-shrink: 0;
 }
 

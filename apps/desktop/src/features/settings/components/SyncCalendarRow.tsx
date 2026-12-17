@@ -5,6 +5,8 @@ import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
 import { useNow } from "@/shared/hooks/useNow";
 
 import { SyncStatusDot } from "./SyncStatusDot";
@@ -76,7 +78,12 @@ export function SyncCalendarRow({
               onClick={() => setPickerOpen(false)}
               tabIndex={-1}
             />
-            <div className="absolute top-5 left-0 z-20 grid grid-cols-8 gap-1.5 rounded-md border border-border bg-popover p-2 shadow-md">
+            <div
+              className={cn(
+                "absolute top-5 left-0 z-20 grid grid-cols-8 gap-1.5 p-2",
+                FLOATING_CLASS
+              )}
+            >
               {PALETTE_COLORS.map(({ label, value }) => (
                 <button
                   aria-label={label}

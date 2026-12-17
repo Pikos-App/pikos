@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { FocusEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 
+import { FLOATING_CLASS } from "./floatingPanel";
+
 export interface ToastAction {
   label: string;
   onClick: () => void;
@@ -123,7 +125,7 @@ function SingleToast({
     <motion.div
       animate={{ opacity: 1, y: 0 }}
       aria-label={item.label}
-      className="relative flex w-[calc(20rem*var(--ui-text-scale,1))] items-center gap-3 overflow-hidden rounded-lg border border-border bg-popover px-3 py-2.5 shadow-lg"
+      className={`relative flex w-[calc(20rem*var(--ui-text-scale,1))] items-center gap-3 overflow-hidden px-3 py-2.5 ${FLOATING_CLASS}`}
       exit={{ opacity: 0, y: 8 }}
       initial={{ opacity: 0, y: 8 }}
       onBlur={handleBlur}

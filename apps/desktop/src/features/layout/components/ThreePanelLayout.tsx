@@ -9,6 +9,7 @@ import { shouldHideSidebar, shouldOverlayPageList } from "@pikos/core";
 import { AnimatePresence, motion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
+import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
 import { IS_MACOS } from "@/shared/constants/platform";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
@@ -174,7 +175,7 @@ export function ThreePanelLayout() {
                 />
                 <motion.div
                   animate={{ x: 0 }}
-                  className="absolute inset-y-0 left-0 z-50 w-[280px] shadow-xl"
+                  className="absolute inset-y-0 left-0 z-50 w-[280px] shadow-(--shadow-app-lg)"
                   exit={{ x: "-100%" }}
                   initial={{ x: "-100%" }}
                   transition={PANEL_SPRING}
@@ -190,7 +191,10 @@ export function ThreePanelLayout() {
       <DragOverlay dropAnimation={null} modifiers={activePageData ? [besideCursor] : []}>
         {activePageData && !isDraggingOverCalendar ? (
           <div
-            className="flex cursor-grabbing items-center gap-2 rounded bg-popover px-2 py-1.5 text-sm font-medium text-popover-foreground shadow-lg ring-1 ring-border"
+            className={cn(
+              "flex cursor-grabbing items-center gap-2 px-2 py-1.5 text-sm font-medium",
+              FLOATING_CLASS
+            )}
             data-testid="page-drag-ghost"
           >
             {activePageData.title || "Untitled"}
@@ -201,7 +205,12 @@ export function ThreePanelLayout() {
             )}
           </div>
         ) : activeFolderData ? (
-          <div className="flex cursor-grabbing items-center gap-2 rounded bg-popover px-2 py-1.5 text-sm text-accent-foreground opacity-50 shadow-lg ring-1 ring-border">
+          <div
+            className={cn(
+              "flex cursor-grabbing items-center gap-2 px-2 py-1.5 text-sm opacity-50",
+              FLOATING_CLASS
+            )}
+          >
             <span
               className="color-dot h-2 w-2 shrink-0 rounded-full"
               style={{

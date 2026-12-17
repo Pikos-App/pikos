@@ -12,6 +12,8 @@ import {
 import { useEffect, useRef } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
 
 interface TableToolbarProps {
   editor: Editor;
@@ -130,7 +132,7 @@ export function TableToolbar({ editor }: TableToolbarProps) {
 
   return (
     <div
-      className="bubble-toolbar table-toolbar"
+      className={cn("bubble-toolbar table-toolbar", FLOATING_CLASS)}
       ref={toolbarRef}
       style={{ position: "fixed", zIndex: 50 }}
     >

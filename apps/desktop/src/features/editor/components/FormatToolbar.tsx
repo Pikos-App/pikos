@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
 import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 
 interface FormatToolbarProps {
@@ -193,7 +195,12 @@ export function FormatToolbar({ editor, onAddLink, scroller }: FormatToolbarProp
         ed.isFocused && !state.selection.empty && !ed.isActive("image") && !ed.isActive("table")
       }
     >
-      <div aria-label="Format" className="bubble-toolbar" data-format-toolbar role="toolbar">
+      <div
+        aria-label="Format"
+        className={cn("bubble-toolbar", FLOATING_CLASS)}
+        data-format-toolbar
+        role="toolbar"
+      >
         {groups.map((group, gi) => (
           <div className="flex items-center" key={gi}>
             {gi > 0 && <div className="bubble-toolbar-divider" />}
