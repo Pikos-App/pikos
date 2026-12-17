@@ -224,9 +224,9 @@ appTest("Cmd+A then Space completes plain pages but advances a recurring one", a
 
   // A daily series anchored today has no missed-day gap, so completion skips the dialog.
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day at 9am");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
   await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
     timeout: 2000,
   });

@@ -97,7 +97,7 @@ for (const theme of ["dark", "light"] as const) {
 
     appTest("a11y: quick add dialog", async ({ app }) => {
       await app.keyboard.press(mod("Mod+n"));
-      await expect(app.getByRole("dialog", { name: "Quick add" })).toBeVisible();
+      await expect(app.getByRole("dialog", { name: "Quick Add" })).toBeVisible();
       await scan(app, "quick add dialog");
     });
 

@@ -30,7 +30,7 @@ appTest(
     await quickAdd(app, "Shadow check today");
 
     await app.keyboard.press(mod("Mod+n"));
-    const panel = app.getByRole("dialog", { name: "Quick add" });
+    const panel = app.getByRole("dialog", { name: "Quick Add" });
     await expect(panel).toBeVisible();
     const panelShadow = await computed(panel, "box-shadow");
     expect(panelShadow, "the hairline ring").toContain("0px 0px 0px 0.5px");

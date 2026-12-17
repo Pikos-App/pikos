@@ -534,9 +534,9 @@ appTest("a synced virtual completes itself; a native virtual has no checkbox", a
 
   // A native series' virtual is the other arm of the split: glyph, no checkbox.
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day at 9am");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
   await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
     timeout: 2000,
   });
@@ -1045,7 +1045,7 @@ appTest("no folder picker offers a synced calendar's folder", async ({ app }) =>
 
   await appTest.step("Quick Add's folder chip", async () => {
     await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await dialog.getByRole("button", { name: "Folder: Inbox" }).click();
     const search = app.getByPlaceholder(/search or create/i);
     // Short of the name: an exact one offers to create a folder by that name, a row that reads

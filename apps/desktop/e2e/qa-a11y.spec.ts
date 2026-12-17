@@ -13,7 +13,7 @@ appTest(
   async ({ app }) => {
     const title = "Renew the passport";
     const row = app.locator("[data-page-list-item]").filter({ hasText: title });
-    const quickAddDialog = app.getByRole("dialog", { name: "Quick add" });
+    const quickAddDialog = app.getByRole("dialog", { name: "Quick Add" });
 
     await appTest.step("A11Y-01 Quick Add creates it for today and opens it", async () => {
       await app.keyboard.press(mod("Mod+n"));

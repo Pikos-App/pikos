@@ -77,7 +77,7 @@ async function quickAdd(text: string) {
   // and the reminder write would be a no-op.
   await waitFor(() => expect(screen.getByRole("button", { name: "open quick add" })).toBeTruthy());
   fireEvent.click(screen.getByRole("button", { name: "open quick add" }));
-  const input = await screen.findByLabelText("Quick add input");
+  const input = await screen.findByLabelText("Quick Add input");
   fireEvent.change(input, { target: { value: text } });
   fireEvent.keyDown(input, { key: "Enter" });
   return input;
@@ -191,7 +191,7 @@ describe("QuickAddDialog — the day a dateless line lands on", () => {
     fireEvent.keyDown(input, { key: "Enter", metaKey: true });
     await waitFor(() => expect(createSchedule).toHaveBeenCalledOnce());
 
-    const next = await screen.findByLabelText("Quick add input", {}, { timeout: 2000 });
+    const next = await screen.findByLabelText("Quick Add input", {}, { timeout: 2000 });
     fireEvent.change(next, { target: { value: "Feed the cat" } });
     fireEvent.keyDown(next, { key: "Enter" });
 
@@ -276,7 +276,7 @@ describe("QuickAddDialog — a day picked by hand", () => {
     expect(screen.getByRole("button", { name: "Set schedule" })).toBeTruthy();
     fireEvent.keyDown(input, { key: "Enter" });
 
-    await waitFor(() => expect(screen.queryByLabelText("Quick add input")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Quick Add input")).toBeNull());
     expect(createPage).toHaveBeenCalledOnce();
     expect(createSchedule).not.toHaveBeenCalled();
   });
@@ -295,7 +295,7 @@ describe("QuickAddDialog — where a dated page landed", () => {
   }
 
   async function expectClosedWithNoNotice() {
-    await waitFor(() => expect(screen.queryByLabelText("Quick add input")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Quick Add input")).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
   }
 
@@ -393,7 +393,7 @@ describe("QuickAddDialog — where the page went", () => {
   }
 
   async function expectClosedWithNoNotice() {
-    await waitFor(() => expect(screen.queryByLabelText("Quick add input")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Quick Add input")).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
   }
 
@@ -543,6 +543,6 @@ describe("QuickAddDialog — the key strip", () => {
       MockStorageAdapter["createPage"]
     >);
     await waitFor(() => expect(screen.getByTestId("open-page").textContent).toBe(created.id));
-    expect(screen.queryByLabelText("Quick add input")).toBeNull();
+    expect(screen.queryByLabelText("Quick Add input")).toBeNull();
   });
 });

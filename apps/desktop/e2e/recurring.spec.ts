@@ -28,9 +28,9 @@ async function advanceCalendarOneWeek(app: Page) {
 appTest("add recurrence later via the page editor byline", async ({ app }) => {
   // Avoid "weekly" / "daily" / "monthly" in the title: the QuickAdd parser strips them as recurrence keywords, so "Weekly review" would land as "review" with a FREQ=WEEKLY rule, defeating the premise.
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("Team retro");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("Team retro");
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
 
@@ -64,9 +64,9 @@ appTest(
 
     // Avoid recurrence keywords in the title (see the byline test).
     await page.keyboard.press(mod("Mod+n"));
-    const dialog = page.getByRole("dialog", { name: "Quick add" });
+    const dialog = page.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
-    await page.getByRole("textbox", { name: "Quick add input" }).fill("Team retro");
+    await page.getByRole("textbox", { name: "Quick Add input" }).fill("Team retro");
     await page.keyboard.press("Enter");
     await expect(dialog).not.toBeVisible();
 
@@ -116,9 +116,9 @@ appTest("calendar popover lets users add recurrence to a scheduled page", async 
 appTest("completing a head page creates a done clone and advances head", async ({ app }) => {
   // Seed a daily recurring page so today and tomorrow are both occurrences.
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day at 9am");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
   await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
     timeout: 2000,
   });
@@ -145,12 +145,12 @@ appTest("completing a head page creates a done clone and advances head", async (
 
 appTest("page-list checkbox completes a recurring page into Completed @smoke", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
   // All-day daily recurrence (no "at 9am"): the head anchors to today's date so it always lands in Today. A timed
   // input rolls to tomorrow's 9am once today's has passed (the parser uses chrono forwardDate), dropping the head
   // out of Today.
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day");
   await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
     timeout: 2000,
   });
@@ -187,10 +187,10 @@ appTest(
   "unchecking a done recurring clone restores the occurrence onto the head",
   async ({ app }) => {
     await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
     // All-day daily so the head anchors to today's date and always lands in Today.
-    await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day");
+    await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day");
     await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
       timeout: 2000,
     });
@@ -233,9 +233,9 @@ appTest(
     // An explicit time puts the head in the timed grid. All-day rules expand too, but the parser strips so many words
     // from the title (daily, morning, weekly) that an all-day input is hard to keep stable.
     await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
-    await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day at 9am");
+    await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
     await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
       timeout: 2000,
     });
@@ -264,9 +264,9 @@ appTest(
   { tag: ["@TRASH-02:3"] },
   async ({ app }) => {
     await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
-    await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day at 9am");
+    await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
     await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
       timeout: 2000,
     });
@@ -304,10 +304,10 @@ appTest(
 // timed test above can't reach buildAllDayBars.
 appTest("all-day daily recurrence renders separate chips, not one eternal bar", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
   // No time → all-day. "every day" is stripped to the title "Standup".
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("Standup every day");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("Standup every day");
   await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
     timeout: 2000,
   });
@@ -339,9 +339,9 @@ appTest(
   async ({ app }) => {
     // A definite time puts the virtuals in the timed grid, easier to drag than all-day chips.
     await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
-    await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day at 9am");
+    await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
     await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
       timeout: 2000,
     });
@@ -427,9 +427,9 @@ async function seedOverdueDailyRecurring(page: import("@playwright/test").Page) 
   await expect(page.getByRole("main", { name: "Workspace" })).toBeVisible();
 
   await page.keyboard.press(mod("Mod+n"));
-  const dialog = page.getByRole("dialog", { name: "Quick add" });
+  const dialog = page.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
-  await page.getByRole("textbox", { name: "Quick add input" }).fill("standup every day");
+  await page.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day");
   await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
     timeout: 2000,
   });
@@ -568,9 +568,9 @@ appTest(
 
 appTest("Does not repeat removes the recurrence rule", { tag: ["@RECUR-11"] }, async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("yoga every monday at 7am");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("yoga every monday at 7am");
   await expect(
     dialog.getByRole("button", { name: /Recurrence: every week on Monday/i })
   ).toBeVisible({ timeout: 2000 });
@@ -594,8 +594,8 @@ appTest(
   { tag: ["@RECUR-19"] },
   async ({ app }) => {
     await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
-    await app.getByRole("textbox", { name: "Quick add input" }).fill("yoga every monday at 7am");
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
+    await app.getByRole("textbox", { name: "Quick Add input" }).fill("yoga every monday at 7am");
     await expect(
       dialog.getByRole("button", { name: /Recurrence: every week on Monday/i })
     ).toBeVisible({ timeout: 2000 });

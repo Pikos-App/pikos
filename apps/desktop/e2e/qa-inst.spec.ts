@@ -43,7 +43,7 @@ appTest(
       expect(example).toEqual(["today 3pm", "!high"]);
 
       await tryIt.click();
-      const quickAdd = app.getByRole("dialog", { name: "Quick add" });
+      const quickAdd = app.getByRole("dialog", { name: "Quick Add" });
       await app.keyboard.type("Call the dentist today 3pm !high");
       await expect.poll(() => coloured(quickAdd)).toEqual(example);
       await app.keyboard.press("Escape");
@@ -57,7 +57,7 @@ appTest(
       "INST-05 closing Quick Add without a page keeps the invitation",
       async () => {
         await tryIt.click();
-        await expect(app.getByRole("textbox", { name: "Quick add input" })).toBeFocused();
+        await expect(app.getByRole("textbox", { name: "Quick Add input" })).toBeFocused();
         await app.keyboard.press("Escape");
         await expect(invitation).toBeVisible();
       }

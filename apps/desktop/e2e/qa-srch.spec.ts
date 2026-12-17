@@ -333,7 +333,7 @@ appTest(
       },
       "New page": async () => {
         await run("New page");
-        await expect(app.getByRole("dialog", { name: "Quick add" })).toBeVisible();
+        await expect(app.getByRole("dialog", { name: "Quick Add" })).toBeVisible();
         await app.keyboard.press("Escape");
       },
       // Each calendar-hours check ends on "Reset calendar hours" and checks it restored the height.

@@ -120,14 +120,14 @@ export function QuickAddDialog() {
   return (
     <Dialog onOpenChange={handleOpenChange} open={isOpen}>
       <DialogContent
-        aria-label="Quick add"
+        aria-label="Quick Add"
         className={FLOATING_PANEL_CLASS}
         overlayClassName={FLOATING_PANEL_OVERLAY_CLASS}
         showCloseButton={false}
       >
         {/* Radix requires a title + description for screen readers; sr-only
             keeps the input-first surface visually clean. */}
-        <DialogTitle className="sr-only">Quick add</DialogTitle>
+        <DialogTitle className="sr-only">Quick Add</DialogTitle>
         <DialogDescription className="sr-only">
           Type a title with optional date, time, tags, folder, and recurrence shortcuts. Enter
           commits, {MOD_KEY_SPOKEN}+Enter commits and stays open for the next page, Shift+Enter
@@ -268,7 +268,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
       setPickedSchedule({ end: null, start: localToday() });
       inputRef.current?.focus();
     },
-    { allowInInputs: true, group: "Quick add", label: "Schedule for today", preventDefault: true }
+    { allowInInputs: true, group: "Quick Add", label: "Schedule for today", preventDefault: true }
   );
 
   useEffect(() => {
@@ -509,7 +509,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
           <QuickAddInput
             aria-describedby="quick-add-error"
             aria-invalid={validationError !== null || submitError !== null}
-            aria-label="Quick add input"
+            aria-label="Quick Add input"
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"

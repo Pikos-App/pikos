@@ -10,7 +10,7 @@ import { Keyboard } from "@/shared/keyboard/registry";
 
 /** Section order on the page. Anything in a group not named here follows, in
  *  registration order, so a new group shows up rather than disappearing. */
-const GROUP_ORDER = ["Navigation", "Page list", "Editor", "Quick add", "Calendar"];
+const GROUP_ORDER = ["Navigation", "Page list", "Editor", "Quick Add", "Calendar"];
 
 /** Bindings registered as a family of near-identical entries, documented once.
  *  They register unlabelled so they stay out of the catalog and the command
@@ -30,9 +30,9 @@ const EXTERNAL_SHORTCUTS: ShortcutDoc[] = [
   { combo: "Mod+E", group: "Editor", label: "Inline code" },
   { combo: "Tab", group: "Editor", label: "Indent" },
   { combo: "Shift+Tab", group: "Editor", label: "Outdent" },
-  { combo: "Enter", group: "Quick add", label: "Add and close" },
-  { combo: "Mod+Enter", group: "Quick add", label: "Add and stay open" },
-  { combo: "Shift+Enter", group: "Quick add", label: "Add and open the new page" },
+  { combo: "Enter", group: "Quick Add", label: "Add and close" },
+  { combo: "Mod+Enter", group: "Quick Add", label: "Add and stay open" },
+  { combo: "Shift+Enter", group: "Quick Add", label: "Add and open the new page" },
 ];
 
 function KeyBadge({ token }: { token: string }) {

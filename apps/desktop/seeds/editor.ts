@@ -98,7 +98,7 @@ async function plantEditor(adapter: StorageAdapter): Promise<void> {
         "Today, Upcoming and your folders",
         {
           children: bullets("Capture from the lock screen", "Siri: “Add a page to Pikos”"),
-          text: "Quick add, everywhere",
+          text: "Quick Add, everywhere",
         },
         "Calendar sync over CalDAV"
       ),

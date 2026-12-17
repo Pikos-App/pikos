@@ -4,10 +4,10 @@ import { test as appTest, createFolder, mod } from "./fixtures";
 
 appTest("create page via Quick Add @smoke", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  const input = app.getByRole("textbox", { name: "Quick add input" });
+  const input = app.getByRole("textbox", { name: "Quick Add input" });
   await expect(input).toBeFocused();
 
   await expect(dialog.getByRole("button", { name: "Folder: Inbox" })).toBeVisible();
@@ -32,11 +32,11 @@ appTest("Quick Add parses multi-day all-day ranges", async ({ app }) => {
   // Dec 28-31 is the latest safe span; chrono.forwardDate rolls it past Dec 28, so the label may carry a year suffix. The regex tolerates both.
   async function openQuickAdd() {
     await app.keyboard.press(mod("Mod+n"));
-    await expect(app.getByRole("dialog", { name: "Quick add" })).toBeVisible();
+    await expect(app.getByRole("dialog", { name: "Quick Add" })).toBeVisible();
   }
 
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
-  const input = app.getByRole("textbox", { name: "Quick add input" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
+  const input = app.getByRole("textbox", { name: "Quick Add input" });
 
   await openQuickAdd();
   await input.fill("trip Dec 28-31");
@@ -72,10 +72,10 @@ appTest("Quick Add parses multi-day all-day ranges", async ({ app }) => {
 
 appTest("create recurring page shows recurrence label", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  const input = app.getByRole("textbox", { name: "Quick add input" });
+  const input = app.getByRole("textbox", { name: "Quick Add input" });
   await input.fill("standup every monday at 9am");
 
   // Wait for the NLP debounce. The byline chip shows the short form "Weekly"; the full cadence is in the aria-label.
@@ -104,10 +104,10 @@ appTest(
   { tag: ["@QADD-09:4"] },
   async ({ app }) => {
     await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
 
-    await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every monday at 9am");
+    await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every monday at 9am");
     await app.keyboard.press("Enter");
     await expect(dialog).not.toBeVisible();
 
@@ -120,10 +120,10 @@ appTest(
 
 appTest("create folder inline via QuickAdd FolderChip", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("page in fresh folder");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("page in fresh folder");
 
   await dialog.getByRole("button", { name: "Folder: Inbox" }).click();
   const folderSearch = app.getByPlaceholder(/search or create/i);
@@ -153,7 +153,7 @@ appTest("QuickAdd's folder list scrolls by wheel past what it shows", async ({ a
   for (let i = 1; i <= 12; i++) await createFolder(app, `Folder ${String(i).padStart(2, "0")}`);
 
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await dialog.getByRole("button", { name: /^Folder:/ }).click();
 
   const list = app.getByRole("dialog", { name: "Folder" }).locator(".overflow-y-auto");
@@ -165,7 +165,7 @@ appTest("QuickAdd's folder list scrolls by wheel past what it shows", async ({ a
 
 appTest("QuickAdd's time list scrolls by wheel", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await dialog.getByRole("button", { name: "Set schedule" }).click();
 
   const list = app.getByRole("listbox", { name: "Select start time" });
@@ -180,11 +180,11 @@ appTest("QuickAdd's time list scrolls by wheel", async ({ app }) => {
 
 appTest("QuickAdd bounded recurrence creates 1 page with rrule", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
   await app
-    .getByRole("textbox", { name: "Quick add input" })
+    .getByRole("textbox", { name: "Quick Add input" })
     .fill("practice piano every monday at 3pm for 4 weeks");
 
   await expect(
@@ -202,10 +202,10 @@ appTest("QuickAdd bounded recurrence creates 1 page with rrule", async ({ app })
 
 appTest("QuickAdd 'N times' defaults to daily recurring", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("meditate 10 times");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("meditate 10 times");
 
   await expect(
     dialog.getByRole("button", { name: /Recurrence: every day for 10 times/i })
@@ -222,10 +222,10 @@ appTest("QuickAdd 'N times' defaults to daily recurring", async ({ app }) => {
 
 appTest("QuickAdd m/w/f creates 3 separate pages", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("swim m/w/f");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("swim m/w/f");
 
   await expect(dialog.getByRole("button", { name: /Recurrence: 3 occurrences/i })).toBeVisible({
     timeout: 2000,
@@ -245,10 +245,10 @@ appTest(
   { tag: ["@QADD-09:4"] },
   async ({ app }) => {
     await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
 
-    const input = app.getByRole("textbox", { name: "Quick add input" });
+    const input = app.getByRole("textbox", { name: "Quick Add input" });
     await input.fill("report !low");
     await expect(dialog.getByRole("button", { name: "Priority: Low" })).toBeVisible({
       timeout: 2000,
@@ -271,10 +271,10 @@ appTest(
   { tag: ["@QADD-09:4"] },
   async ({ app }) => {
     await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
 
-    const input = app.getByRole("textbox", { name: "Quick add input" });
+    const input = app.getByRole("textbox", { name: "Quick Add input" });
 
     // Type a date so the preset has an anchor (presets show details tied to anchorDate).
     await input.fill("review tomorrow");
@@ -295,17 +295,17 @@ appTest(
 
 appTest("QuickAdd recurrence chip without NLP creates recurring page", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("standup");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup");
 
   await dialog.getByRole("button", { name: "Set recurrence" }).click();
   await app.getByRole("button", { name: /^Every day/ }).click();
   await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible();
 
   // Press Enter on the input, not the page, so the submit handler receives it.
-  await app.getByRole("textbox", { name: "Quick add input" }).press("Enter");
+  await app.getByRole("textbox", { name: "Quick Add input" }).press("Enter");
   await expect(dialog).not.toBeVisible();
 
   const pages = app.locator("[data-page-list-item]").filter({ hasText: "standup" });
@@ -317,9 +317,9 @@ appTest("QuickAdd recurrence chip without NLP creates recurring page", async ({ 
 
 appTest("byline 'Does not repeat' clears the recurrence rule", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every monday at 9am");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every monday at 9am");
   await expect(
     dialog.getByRole("button", { name: /recurrence: every week on Monday/i })
   ).toBeVisible({ timeout: 2000 });
@@ -341,9 +341,9 @@ appTest("byline 'Does not repeat' clears the recurrence rule", async ({ app }) =
 
 appTest("add recurrence to a page from the byline", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("workout tomorrow");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("workout tomorrow");
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
 
@@ -361,10 +361,10 @@ appTest("add recurrence to a page from the byline", async ({ app }) => {
 
 appTest("empty Quick Add input shakes on submit", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  const input = app.getByRole("textbox", { name: "Quick add input" });
+  const input = app.getByRole("textbox", { name: "Quick Add input" });
   await expect(input).toBeFocused();
 
   // The shake is animation-only; the observable contract is that the dialog stays open with focus on the input.
@@ -382,10 +382,10 @@ appTest("empty Quick Add input shakes on submit", async ({ app }) => {
 
 appTest("token-only Quick Add input creates an Untitled page", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("tomorrow");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("tomorrow");
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
 
@@ -397,10 +397,10 @@ appTest("token-only Quick Add input creates an Untitled page", async ({ app }) =
 
 appTest("Shift+Enter adds page and opens it in the editor", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("open me on create");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("open me on create");
   await app.keyboard.press("Shift+Enter");
 
   await expect(dialog).not.toBeVisible();
@@ -417,10 +417,10 @@ appTest("Shift+Enter adds page and opens it in the editor", async ({ app }) => {
 
 appTest("priority dropdown close restores focus to Quick Add input", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  const input = app.getByRole("textbox", { name: "Quick add input" });
+  const input = app.getByRole("textbox", { name: "Quick Add input" });
   await expect(input).toBeFocused();
 
   // Radix sets aria-hidden on the rest of the page while the menu is open, so input focus can only be asserted after close.
@@ -432,10 +432,10 @@ appTest("priority dropdown close restores focus to Quick Add input", async ({ ap
 
 appTest("Cmd+Enter adds page in batch and clears the input", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  const input = app.getByRole("textbox", { name: "Quick add input" });
+  const input = app.getByRole("textbox", { name: "Quick Add input" });
   await input.fill("first batch task");
   await app.keyboard.press(mod("Mod+Enter"));
 
@@ -443,11 +443,11 @@ appTest("Cmd+Enter adds page in batch and clears the input", async ({ app }) => 
   await expect(dialog.getByText(/first batch task/)).toBeVisible();
 
   // Wait for addedFeedback to clear (1s timeout) and the input to remount.
-  await expect(app.getByRole("textbox", { name: "Quick add input" })).toBeVisible({
+  await expect(app.getByRole("textbox", { name: "Quick Add input" })).toBeVisible({
     timeout: 2000,
   });
 
-  const input2 = app.getByRole("textbox", { name: "Quick add input" });
+  const input2 = app.getByRole("textbox", { name: "Quick Add input" });
   await input2.fill("second batch task");
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
@@ -462,10 +462,10 @@ appTest("Cmd+Enter adds page in batch and clears the input", async ({ app }) => 
 
 appTest("!1 numeric priority maps to Urgent chip", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("blocker !1");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("blocker !1");
   await expect(dialog.getByRole("button", { name: "Priority: Urgent" })).toBeVisible({
     timeout: 2000,
   });
@@ -480,10 +480,10 @@ appTest("!1 numeric priority maps to Urgent chip", async ({ app }) => {
 
 appTest("bare 'today' schedules the page for today", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("lunch today");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("lunch today");
   // The UI may display "Today" or a date like "Mar 15"; both are fine.
   await expect(dialog.getByRole("button", { name: /^Scheduled:/ })).toBeVisible({ timeout: 2000 });
 
@@ -499,11 +499,11 @@ appTest("~inbox folder query routes to Inbox", async ({ app }) => {
   await createFolder(app, "Notes");
 
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Folder: Notes" })).toBeVisible();
 
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("dump ~inbox");
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("dump ~inbox");
   await expect(dialog.getByRole("button", { name: "Folder: Inbox" })).toBeVisible({
     timeout: 2000,
   });
@@ -519,10 +519,10 @@ appTest(
   { tag: ["@QADD-09:4"] },
   async ({ app }) => {
     await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
 
-    const input = app.getByRole("textbox", { name: "Quick add input" });
+    const input = app.getByRole("textbox", { name: "Quick Add input" });
     await input.fill("review tomorrow");
     await expect(dialog.getByRole("button", { name: /Scheduled:/ })).toBeVisible({ timeout: 2000 });
 

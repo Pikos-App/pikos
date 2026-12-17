@@ -254,7 +254,7 @@ appTest(
   { tag: ["@SET-06"] },
   async ({ app }) => {
     const settings = await openSettings(app, "Shortcuts");
-    const groups = ["Navigation", "Page list", "Editor", "Quick add", "Calendar"];
+    const groups = ["Navigation", "Page list", "Editor", "Quick Add", "Calendar"];
 
     await appTest.step("SET-06 the five groups are listed", async () => {
       for (const group of groups) {
@@ -299,7 +299,7 @@ appTest(
       await app.keyboard.press("Escape");
       await expect(settings).not.toBeVisible();
       await app.keyboard.press(mod("Mod+n"));
-      await expect(app.getByRole("dialog", { name: "Quick add" })).toBeVisible();
+      await expect(app.getByRole("dialog", { name: "Quick Add" })).toBeVisible();
       await app.keyboard.press("Escape");
       await app.keyboard.press(mod("Mod+\\"));
       await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();

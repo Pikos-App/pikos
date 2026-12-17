@@ -295,10 +295,10 @@ test("1 Lists @tour", async ({ page }) => {
   });
 });
 
-test("2 Quick add @tour", async ({ page }) => {
-  await tour(page, "2 Quick add", async (t) => {
-    const dialog = page.getByRole("dialog", { name: "Quick add" });
-    const input = page.getByRole("textbox", { name: "Quick add input" });
+test("2 Quick Add @tour", async ({ page }) => {
+  await tour(page, "2 Quick Add", async (t) => {
+    const dialog = page.getByRole("dialog", { name: "Quick Add" });
+    const input = page.getByRole("textbox", { name: "Quick Add input" });
     const sentence = "Call the dentist tomorrow at 3pm !high #health ~Personal";
 
     async function open(text = "") {
@@ -316,11 +316,11 @@ test("2 Quick add @tour", async ({ page }) => {
       await expect(dialog).toBeVisible();
     }
 
-    await t.capture(1, "Quick add", async () => {
+    await t.capture(1, "Quick Add", async () => {
       await t.launch();
       await open();
     });
-    await t.capture(2, "Quick add, a sentence read", async () => {
+    await t.capture(2, "Quick Add, a sentence read", async () => {
       await input.fill(sentence);
       await expect(dialog.getByRole("button", { name: "Priority: High" })).toBeVisible();
     });

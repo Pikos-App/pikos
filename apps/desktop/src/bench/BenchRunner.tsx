@@ -388,7 +388,7 @@ export default function BenchRunner() {
             let start = performance.now();
             uiRef.current.setOpenDialog("quick-add");
             const field = () =>
-              document.querySelector<HTMLInputElement>('input[aria-label="Quick add input"]');
+              document.querySelector<HTMLInputElement>('input[aria-label="Quick Add input"]');
             await whenShown(
               () => field() != null && document.activeElement === field(),
               "quick add"

@@ -319,7 +319,7 @@ export function dayFrom(page: Page, offset: number) {
 export async function quickAdd(page: Page, input: string) {
   await page.keyboard.press(mod("Mod+n"));
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("textbox", { name: "Quick add input" }).fill(input);
+  await page.getByRole("textbox", { name: "Quick Add input" }).fill(input);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).not.toBeVisible();
 }

@@ -4,8 +4,8 @@ import { test as appTest, closeSettings, createFolder, expect, mod, quickAdd } f
 
 function quickAddParts(app: Page) {
   return {
-    dialog: app.getByRole("dialog", { name: "Quick add" }),
-    input: app.getByRole("textbox", { name: "Quick add input" }),
+    dialog: app.getByRole("dialog", { name: "Quick Add" }),
+    input: app.getByRole("textbox", { name: "Quick Add input" }),
   };
 }
 
@@ -37,8 +37,8 @@ appTest(
   "Quick Add files pages by folder chip, ~name and ~inbox",
   { tag: ["@QADD-10"] },
   async ({ app }) => {
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
-    const input = app.getByRole("textbox", { name: "Quick add input" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
+    const input = app.getByRole("textbox", { name: "Quick Add input" });
     const sidebar = app.getByRole("group", { name: "Views and folders" });
     const errands = sidebar.getByRole("button", { exact: true, name: "Errands" });
     const row = (title: string) => app.locator("[data-page-list-item]").filter({ hasText: title });

@@ -216,9 +216,9 @@ runRows(() => {
   choose("File", "New Page");
   check(
     "SET-08",
-    "New Page opens Quick add with its field focused",
+    "New Page opens Quick Add with its field focused",
     eventually(() =>
-      evaluate(`return document.activeElement?.getAttribute("aria-label") === "Quick add input";`)
+      evaluate(`return document.activeElement?.getAttribute("aria-label") === "Quick Add input";`)
     )
   );
   drive("key", "Escape");
