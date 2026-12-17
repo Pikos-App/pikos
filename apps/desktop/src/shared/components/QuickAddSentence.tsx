@@ -3,7 +3,7 @@ import type { QuickAddHighlightKind, QuickAddHighlightToken } from "@pikos/core"
 import { cn } from "@/lib/utils";
 
 /** A pill's padding is cancelled by an equal negative margin, so it widens the fill without moving a letter. */
-const PILL_CLASS = "-mx-0.5 rounded-[4px] px-0.5";
+const PILL_CLASS = "-mx-0.5 rounded-sm px-0.5";
 
 const KIND_CLASS: Record<QuickAddHighlightKind, string> = {
   folder: cn(PILL_CLASS, "bg-surface-chip"),

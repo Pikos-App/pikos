@@ -57,7 +57,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
             aria-label={`Tags: ${hasSelected ? selected.join(", ") : "none"}`}
             className={
               hasSelected
-                ? "inline-flex min-w-0 flex-wrap items-center gap-ui-xs rounded-[6px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                ? "inline-flex min-w-0 flex-wrap items-center gap-ui-xs rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 : propertyChipClass(false)
             }
           >
