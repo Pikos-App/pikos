@@ -5,6 +5,7 @@ import { Check, Copy, ExternalLink, Pencil, Unlink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
+import { FIELD_CLASS } from "@/shared/components/field";
 import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
 import { createLogger } from "@/shared/logger";
 import { getPlatform } from "@/shared/platform";
@@ -278,7 +279,7 @@ export function LinkPopover({ editor, isAddingLink, onAddingLinkChange }: LinkPo
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            className="link-popover-input"
+            className={cn(FIELD_CLASS, "min-w-[200px] flex-1")}
             onChange={(e) => setUrlValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {

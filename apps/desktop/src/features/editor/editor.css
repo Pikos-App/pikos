@@ -597,28 +597,6 @@
   color: var(--text-action);
 }
 
-.link-popover-input {
-  flex: 1;
-  min-width: 200px;
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--foreground);
-  font-size: 12px;
-  line-height: 1.3;
-  outline: none;
-  padding: 5px 8px;
-}
-
-.link-popover-input:focus {
-  border-color: var(--primary);
-}
-
-.link-popover-input::placeholder {
-  color: var(--muted-foreground);
-  opacity: 0.6;
-}
-
 /* ─── Slash command menu ───────────────────────────────────────────────────── */
 
 /* Reset tippy defaults for our theme */

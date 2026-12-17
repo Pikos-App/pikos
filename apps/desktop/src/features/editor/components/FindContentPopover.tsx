@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
+import { FIELD_CLASS } from "@/shared/components/field";
 import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 
@@ -147,7 +148,7 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
         autoCapitalize="off"
         autoComplete="off"
         autoCorrect="off"
-        className="h-[calc(1.75rem*var(--ui-text-scale,1))] w-[calc(12rem*var(--ui-text-scale,1))] rounded border border-border/60 bg-background px-2 text-sm text-foreground outline-none placeholder:text-subtle focus:border-ring/50"
+        className={cn(FIELD_CLASS, "w-[calc(12rem*var(--ui-text-scale,1))]")}
         onChange={(e) => handleQueryChange(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Find…"

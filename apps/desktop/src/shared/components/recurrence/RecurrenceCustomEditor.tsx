@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { FIELD_CLASS } from "@/shared/components/field";
 
 import { FREQ_UNIT_LABELS, WEEKDAYS } from "./recurrenceConstants";
 
@@ -40,7 +41,7 @@ export function RecurrenceCustomEditor({
         <span>Every</span>
         <input
           aria-label="Recurrence interval"
-          className="w-[calc(2rem*var(--ui-text-scale,1))] rounded border border-border/60 bg-transparent py-0.5 text-center text-xs text-foreground transition-colors outline-none focus:border-primary/60"
+          className={cn(FIELD_CLASS, "w-[calc(2rem*var(--ui-text-scale,1))] px-1 text-center")}
           inputMode="numeric"
           onBlur={onIntervalCommit}
           onChange={(event) => onIntervalChange(event.target.value.replace(/\D/g, "").slice(0, 3))}

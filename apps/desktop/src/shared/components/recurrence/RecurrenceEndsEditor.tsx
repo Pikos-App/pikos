@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { FIELD_CLASS } from "@/shared/components/field";
 
 import { MiniCalendar } from "../MiniCalendar";
 
@@ -125,7 +126,7 @@ export function RecurrenceEndsEditor({
           <span>after</span>
           <input
             aria-label="Number of times"
-            className="w-12 rounded border border-border/60 bg-transparent py-0.5 text-center text-xs text-foreground transition-colors outline-none placeholder:text-subtle focus:border-primary/60"
+            className={cn(FIELD_CLASS, "w-12 px-1 text-center")}
             inputMode="numeric"
             onBlur={onCountCommit}
             onChange={(event) => onCountChange(event.target.value.replace(/\D/g, "").slice(0, 4))}

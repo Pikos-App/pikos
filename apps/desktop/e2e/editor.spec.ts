@@ -348,7 +348,7 @@ appTest("bubble toolbar inserts a link around the selection", async ({ app }) =>
   await expect(bubble).toBeVisible();
   await bubble.getByRole("button", { name: "Link" }).click();
 
-  const urlInput = app.locator(".link-popover-input");
+  const urlInput = app.getByPlaceholder("Paste or type a URL…");
   await expect(urlInput).toBeVisible();
   await urlInput.fill("https://pikos.app");
   await app.keyboard.press("Enter");
