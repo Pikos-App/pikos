@@ -13,6 +13,7 @@ import { usePages } from "@/shared/context/PagesContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { postNotice } from "@/shared/events/noticeBus";
 import { createLogger } from "@/shared/logger";
+import { captureListMotion } from "@/shared/motion/listMotion";
 import { quoteTitle } from "@/shared/utils/quoteTitle";
 
 const log = createLogger("pageRowActions");
@@ -75,6 +76,7 @@ export function usePageRowActions() {
     const movable = pages.filter((p) => pageActions(p).some((a) => a.id === day && a.offered));
     if (movable.length === 0) return;
 
+    captureListMotion();
     const moves = movable.map((p) => ({
       ...moveScheduleToDay({ end: p.scheduledEnd, start: p.scheduledStart }, target),
       pageId: p.id,
@@ -101,6 +103,7 @@ export function usePageRowActions() {
     const dated = pages.filter((p) => p.scheduledStart);
     if (dated.length === 0) return;
 
+    captureListMotion();
     const rules = dated.flatMap((p) => recurrenceRules.filter((r) => r.pageId === p.id));
     const plain = dated.filter((p) => !rules.some((r) => r.pageId === p.id));
     void clearAll(dated, rules);
@@ -156,6 +159,7 @@ export function usePageRowActions() {
     const moving = pages.filter((p) => p.folderId !== folderId);
     if (moving.length === 0) return;
 
+    captureListMotion();
     for (const page of moving) updatePage(page.id, { folderId });
 
     const folderName = folders.find((f) => f.id === folderId)?.name ?? "Inbox";
@@ -173,6 +177,7 @@ export function usePageRowActions() {
     const changing = pages.filter((p) => p.priority !== priority);
     if (changing.length === 0) return;
 
+    captureListMotion();
     for (const page of changing) updatePage(page.id, { priority });
 
     const name = priority === 0 ? "No priority" : `${PRIORITY_LABELS[priority]} priority`;

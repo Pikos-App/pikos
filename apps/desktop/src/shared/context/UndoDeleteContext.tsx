@@ -10,6 +10,7 @@ import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 import { subscribeNotices } from "@/shared/events/noticeBus";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
+import { captureListMotion } from "@/shared/motion/listMotion";
 import { quoteTitle } from "@/shared/utils/quoteTitle";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
@@ -88,11 +89,13 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
   }
 
   function undoPages(toastId: string) {
+    captureListMotion({ isRestoring: true });
     for (const id of releasePages(toastId)) void restorePage(id);
     removeToast(toastId);
   }
 
   function undoFolder(undoId: string) {
+    captureListMotion({ isRestoring: true });
     pendingDeleteIds.current.delete(undoId);
     const folderId = undoId.slice(FOLDER_UNDO_PREFIX.length);
     pendingFolderIds.current.delete(folderId);
@@ -110,6 +113,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     const [first] = fresh;
     if (!first) return;
 
+    captureListMotion();
     const ids = fresh.map((p) => p.id);
     const isSingle = ids.length === 1;
     const toastId = isSingle ? first.id : `${PAGES_UNDO_PREFIX}${crypto.randomUUID()}`;
@@ -186,6 +190,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
       action: {
         label: "Undo",
         onClick: () => {
+          captureListMotion({ isRestoring: true });
           pendingDeleteIds.current.delete(id);
           undoCallbacks.current.delete(id);
           undoFn();

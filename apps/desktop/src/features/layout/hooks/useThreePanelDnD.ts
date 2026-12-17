@@ -28,6 +28,7 @@ import { type DateMove, useSeriesMove } from "@/shared/context/SeriesMoveContext
 import { useUI } from "@/shared/context/UIContext";
 import { useViewCacheController } from "@/shared/context/WorkspaceContext";
 import { usePageRowActions } from "@/shared/hooks/usePageRowActions";
+import { captureListMotion } from "@/shared/motion/listMotion";
 import { cachedListNow } from "@/shared/viewCache/useCachedView";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
@@ -192,6 +193,7 @@ export function useThreePanelDnD() {
     const folderData = activeFolderData;
     const calendarDrop = calendarDropRef.current;
     const idsToMove = [...draggedPageIds];
+    if (pageData) captureListMotion({ except: [pageData.id, ...idsToMove] });
 
     setActivePageData(null);
     setActiveFolderData(null);

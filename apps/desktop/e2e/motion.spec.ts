@@ -3,7 +3,7 @@
 
 import type { Page } from "@playwright/test";
 
-import { test as appTest, expect, quickAdd } from "./fixtures";
+import { test as appTest, expect, mod, quickAdd } from "./fixtures";
 
 interface SeenAnimation {
   kind: "copy" | "glide";
@@ -80,6 +80,38 @@ appTest("a tick by Space leaves and glides as a tick by click does", async ({ ap
 
   const [byClick, bySpace] = (await seenMotion(app)).filter((a) => a.kind === "copy");
   expect(bySpace).toEqual(byClick);
+});
+
+async function deleteByMenu(app: Page, title: string) {
+  await row(app, title).click({ button: "right" });
+  await app.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(row(app, title)).toHaveCount(0);
+}
+
+appTest("Undo by Cmd+Z brings a row back as a click on Undo does", async ({ app }) => {
+  for (const title of ["undo-a", "undo-b", "undo-c"]) await quickAdd(app, title);
+  const id = await row(app, "undo-a").getAttribute("data-page-id");
+  await watchMotion(app);
+  const returns = async () =>
+    (await seenMotion(app)).filter((a) => a.row === id && a.duration === 120).length;
+
+  await deleteByMenu(app, "undo-a");
+  const glidesAfterDelete = await count(app, "glide");
+  await app.locator("body").click({ position: { x: 0, y: 0 } });
+  await app.keyboard.press(mod("Mod+z"));
+  await expect(row(app, "undo-a")).toHaveCount(1);
+  await expect.poll(returns).toBe(1);
+  const glidesByKey = (await count(app, "glide")) - glidesAfterDelete - 1;
+
+  await deleteByMenu(app, "undo-a");
+  const glidesAfterSecondDelete = await count(app, "glide");
+  await app.getByRole("button", { name: "Undo" }).click();
+  await expect(row(app, "undo-a")).toHaveCount(1);
+  await expect.poll(returns).toBe(2);
+  const glidesByClick = (await count(app, "glide")) - glidesAfterSecondDelete - 1;
+
+  expect(glidesByKey).toBeGreaterThan(0);
+  expect(glidesByClick).toBe(glidesByKey);
 });
 
 appTest("every tick in a fast run plays in full", async ({ app }) => {
