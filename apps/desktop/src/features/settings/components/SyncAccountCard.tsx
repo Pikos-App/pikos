@@ -186,7 +186,6 @@ export function SyncAccountCard({
         onOpenChange={setConfirmOpen}
         open={confirmOpen}
         title={`Disconnect ${account.displayName}?`}
-        variant="destructive"
       />
     </SettingsCard>
   );

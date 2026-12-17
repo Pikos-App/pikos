@@ -50,7 +50,6 @@ function ResetPreferencesGroup() {
         onOpenChange={setConfirming}
         open={confirming}
         title="Reset preferences?"
-        variant="destructive"
       />
     </SettingsGroup>
   );
