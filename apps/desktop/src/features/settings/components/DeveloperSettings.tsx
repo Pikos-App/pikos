@@ -120,7 +120,7 @@ export function DeveloperSettings() {
         {log && !running && (
           <pre
             className={cn(
-              "rounded-xl p-[12px] font-mono text-sm whitespace-pre-wrap",
+              "rounded-lg p-[12px] font-mono text-sm whitespace-pre-wrap",
               logError
                 ? "bg-[color-mix(in_srgb,var(--status-overdue)_9%,transparent)] text-overdue"
                 : "bg-surface-chip text-text-secondary"

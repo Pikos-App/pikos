@@ -18,7 +18,7 @@ import {
 
 import { RAISED_CLASS } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { SettingsCard } from "@/shared/components/SettingsGroup";
+import { SettingsBlock, SettingsCard } from "@/shared/components/SettingsGroup";
 import { useNow } from "@/shared/hooks/useNow";
 
 import { weekLabel } from "../utils/weekLabel";
@@ -183,8 +183,8 @@ export function UsageStats({
   const memberDays = stats.first_page_date ? daysSince(stats.first_page_date, now) : 0;
 
   return (
-    <>
-      <SettingsCard>
+    <SettingsCard>
+      <SettingsBlock className="p-0">
         <div className="grid grid-cols-3 py-[4px]">
           <Stat icon={FileText} label="Pages" value={formatNumber(stats.total_pages)} />
           <Stat icon={BookOpen} label="Words" value={formatNumber(stats.total_words)} />
@@ -212,20 +212,20 @@ export function UsageStats({
             </span>
           </p>
         )}
-      </SettingsCard>
+      </SettingsBlock>
 
       {stats.weekly_activity.length > 0 && (
-        <SettingsCard className="px-[calc(14px*var(--ui-text-scale,1))] pt-[10px] pb-[12px]">
+        <SettingsBlock>
           <div className="mb-[10px]">
             <CardLabel icon={BarChart3}>Last 12 weeks</CardLabel>
           </div>
           <ActivityChart weeks={stats.weekly_activity} />
-        </SettingsCard>
+        </SettingsBlock>
       )}
 
       <FocusSummary stats={stats} />
 
-      <SettingsCard className="px-[calc(14px*var(--ui-text-scale,1))] pt-[10px] pb-[12px]">
+      <SettingsBlock>
         <CardLabel icon={Layers}>Features used</CardLabel>
         <div className="mt-[10px] flex flex-wrap gap-[6px]">
           <FeatureBadge active={stats.total_words > 0} icon={BookOpen} label="Notes" />
@@ -246,7 +246,7 @@ export function UsageStats({
             label="Calendar sync"
           />
         </div>
-      </SettingsCard>
-    </>
+      </SettingsBlock>
+    </SettingsCard>
   );
 }

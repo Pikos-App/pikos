@@ -252,11 +252,56 @@ async function openSettings(app: Page, section: string) {
   return settingsOf(app);
 }
 
+function cardOf(inside: Locator) {
+  return inside.locator("xpath=ancestor::*[@data-settings-card][1]");
+}
+
+function rowOf(settings: Locator, label: string) {
+  return settings.locator("[data-settings-row]").filter({ hasText: label });
+}
+
+appTest(
+  "a settings group's rows share one card with an 8pt corner, split by inset hairlines",
+  async ({ app }) => {
+    const settings = await openSettings(app, "General");
+    const theme = rowOf(settings, "Choose how Pikos looks.");
+    const folder = rowOf(settings, "Default folder for new pages");
+    await expect(folder).toBeVisible();
+
+    const card = cardOf(theme);
+    expect(await card.evaluate((el) => el.querySelectorAll("[data-settings-row]").length)).toBe(6);
+    expect(
+      await cardOf(folder).evaluate((el, other) => el === other, await card.elementHandle())
+    ).toBe(true);
+    expect(await computed(card, "border-top-left-radius")).toBe("8px");
+
+    const line = (row: Locator, property: string) =>
+      row.evaluate((el, name) => getComputedStyle(el, "::before").getPropertyValue(name), property);
+    expect(await line(theme, "content"), "the card's first row draws no line").toBe("none");
+    expect(await line(folder, "height")).toBe("1px");
+    expect(await line(folder, "background-color")).toBe("rgba(22, 22, 19, 0.08)");
+    expect(await line(folder, "left"), "inset to the row's text").toBe("14px");
+    expect(await line(folder, "right")).toBe("14px");
+  }
+);
+
+appTest("Increase Contrast strengthens a settings card's row hairlines", async ({ app }) => {
+  await app.emulateMedia({ contrast: "more" });
+  const settings = await openSettings(app, "General");
+  const folder = rowOf(settings, "Default folder for new pages");
+  await expect(folder).toBeVisible();
+  expect(
+    await folder.evaluate((el) =>
+      getComputedStyle(el, "::before").getPropertyValue("background-color")
+    )
+  ).toBe("rgba(22, 22, 19, 0.22)");
+});
+
 appTest("a button on a settings card is raised white on the card's chip fill", async ({ app }) => {
   const settings = await openSettings(app, "General");
   const checkNow = settings.getByRole("button", { name: "Check now" });
   await expect(checkNow).toBeVisible();
-  const card = checkNow.locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]");
+  const card = cardOf(checkNow);
 
   expect(await computed(card, "background-color")).toBe("rgb(243, 242, 239)");
   expect(await computed(card, "border-top-width")).toBe("0px");

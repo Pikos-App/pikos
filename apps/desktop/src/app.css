@@ -1089,3 +1089,17 @@ html.theme-transitioning * {
     color 200ms ease,
     border-color 200ms ease !important;
 }
+
+/* Settings: a hairline above each row of a card but its first, inset to the row's text as System
+   Settings draws it. A row is its card's first when it, and every wrapper between it and the card,
+   is a first child; anything else in the card, as a status line, draws no line of its own. */
+[data-settings-card] [data-settings-row]:not(:first-child)::before,
+[data-settings-card] :not(:first-child) [data-settings-row]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: calc(14px * var(--ui-text-scale, 1));
+  height: 1px;
+  background: var(--border-hairline);
+  pointer-events: none;
+}

@@ -258,9 +258,7 @@ export function DataSettings({
             onExport={() => exportAs("ics", setIcsExport, "exporting your calendar")}
             state={icsExport}
           />
-        </SettingsCard>
-        {hasSyncedCalendar && (
-          <SettingsCard>
+          {hasSyncedCalendar && (
             <SettingsRow
               description="Adds events Pikos reads in from your connected calendars to the Markdown, CSV and calendar exports. Ones you've completed or edited are always included."
               htmlFor="export-include-synced"
@@ -272,8 +270,8 @@ export function DataSettings({
                 onCheckedChange={setIncludeSynced}
               />
             </SettingsRow>
-          </SettingsCard>
-        )}
+          )}
+        </SettingsCard>
       </SettingsGroup>
 
       {/* Lives here, not General: it sits next to Export (back up before you wipe). Quiet, as one red

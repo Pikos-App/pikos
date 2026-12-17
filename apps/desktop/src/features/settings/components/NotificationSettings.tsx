@@ -191,80 +191,80 @@ export function NotificationSettings() {
               onCheckedChange={(v) => void handleToggleEnabled(v)}
             />
           </SettingsRow>
-        </SettingsCard>
 
-        <SettingsCard
-          className={cn(
-            "transition-opacity duration-[var(--transition-fast)]",
-            disabled && "pointer-events-none opacity-40"
-          )}
-        >
-          <SettingsRow
-            description="Used for every scheduled page that doesn't set its own."
-            label="Default reminder"
+          <div
+            className={cn(
+              "transition-opacity duration-[var(--transition-fast)]",
+              disabled && "pointer-events-none opacity-40"
+            )}
           >
-            <SettingPicker
+            <SettingsRow
+              description="Used for every scheduled page that doesn't set its own."
               label="Default reminder"
-              listClassName="min-w-40"
-              onChange={setDefaultReminderMinutes}
-              options={LEAD_TIME_OPTIONS}
-              value={defaultReminderMinutes}
-            />
-          </SettingsRow>
+            >
+              <SettingPicker
+                label="Default reminder"
+                listClassName="min-w-40"
+                onChange={setDefaultReminderMinutes}
+                options={LEAD_TIME_OPTIONS}
+                value={defaultReminderMinutes}
+              />
+            </SettingsRow>
 
-          <SettingsRow
-            className={cn(overdueAlerts && "pb-[4px]")}
-            description="One notification per day with today's schedule and overdue items. Deferred if inside quiet hours."
-            htmlFor="notifications-daily-summary"
-            label="Daily summary"
-          >
-            <Switch
-              checked={overdueAlerts}
-              id="notifications-daily-summary"
-              onCheckedChange={(v) => void handleToggleDailySummary(v)}
-            />
-          </SettingsRow>
-          {overdueAlerts && (
-            <SubRow>
-              <span className="text-sm text-text-secondary">Send at</span>
-              <SettingPicker
-                label="Daily summary time"
-                onChange={setSummaryTime}
-                options={HOUR_PICKER_OPTIONS}
-                value={summaryTime}
+            <SettingsRow
+              className={cn(overdueAlerts && "pb-[4px]")}
+              description="One notification per day with today's schedule and overdue items. Deferred if inside quiet hours."
+              htmlFor="notifications-daily-summary"
+              label="Daily summary"
+            >
+              <Switch
+                checked={overdueAlerts}
+                id="notifications-daily-summary"
+                onCheckedChange={(v) => void handleToggleDailySummary(v)}
               />
-            </SubRow>
-          )}
+            </SettingsRow>
+            {overdueAlerts && (
+              <SubRow>
+                <span className="text-sm text-text-secondary">Send at</span>
+                <SettingPicker
+                  label="Daily summary time"
+                  onChange={setSummaryTime}
+                  options={HOUR_PICKER_OPTIONS}
+                  value={summaryTime}
+                />
+              </SubRow>
+            )}
 
-          <SettingsRow
-            className={cn(quietHoursEnabled && "pb-[4px]")}
-            description="Suppress notifications during a time window."
-            htmlFor="notifications-quiet-hours"
-            label="Quiet hours"
-          >
-            <Switch
-              checked={quietHoursEnabled}
-              id="notifications-quiet-hours"
-              onCheckedChange={setQuietHoursEnabled}
-            />
-          </SettingsRow>
-          {quietHoursEnabled && (
-            <SubRow>
-              <SettingPicker
-                label="Quiet hours start"
-                onChange={setQuietHoursStart}
-                options={HOUR_PICKER_OPTIONS}
-                value={quietHoursStart}
+            <SettingsRow
+              className={cn(quietHoursEnabled && "pb-[4px]")}
+              description="Suppress notifications during a time window."
+              htmlFor="notifications-quiet-hours"
+              label="Quiet hours"
+            >
+              <Switch
+                checked={quietHoursEnabled}
+                id="notifications-quiet-hours"
+                onCheckedChange={setQuietHoursEnabled}
               />
-              <span className="text-sm text-text-secondary">to</span>
-              <SettingPicker
-                label="Quiet hours end"
-                onChange={setQuietHoursEnd}
-                options={HOUR_PICKER_OPTIONS}
-                value={quietHoursEnd}
-              />
-            </SubRow>
-          )}
+            </SettingsRow>
+            {quietHoursEnabled && (
+              <SubRow>
+                <SettingPicker
+                  label="Quiet hours start"
+                  onChange={setQuietHoursStart}
+                  options={HOUR_PICKER_OPTIONS}
+                  value={quietHoursStart}
+                />
+                <span className="text-sm text-text-secondary">to</span>
+                <SettingPicker
+                  label="Quiet hours end"
+                  onChange={setQuietHoursEnd}
+                  options={HOUR_PICKER_OPTIONS}
+                  value={quietHoursEnd}
+                />
+              </SubRow>
+            )}
+          </div>
         </SettingsCard>
       </SettingsGroup>
 

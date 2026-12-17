@@ -75,8 +75,6 @@ export function GeneralSettingsPreferences() {
           options={THEME_OPTIONS}
           value={mode}
         />
-      </SettingsCard>
-      <SettingsCard>
         <SettingSelect
           description="Text size in the sidebar, lists, dialogs and menus."
           label="Interface text size"
@@ -91,8 +89,6 @@ export function GeneralSettingsPreferences() {
           options={LIST_DENSITY_OPTIONS}
           value={listDensity}
         />
-      </SettingsCard>
-      <SettingsCard>
         <SettingSelect
           description="Body text size in the editor."
           label="Editor text size"
@@ -107,8 +103,6 @@ export function GeneralSettingsPreferences() {
           options={LINE_WIDTH_OPTIONS}
           value={lineWidth}
         />
-      </SettingsCard>
-      <SettingsCard>
         <SettingsRow
           description="Where a new page goes when you make it outside a folder or the Inbox, such as from Today."
           label="Default folder for new pages"

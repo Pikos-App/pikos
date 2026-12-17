@@ -56,7 +56,7 @@ export function Notice({
   return (
     <div
       className={cn(
-        "flex items-start gap-[10px] rounded-xl py-[12px] pr-[10px] pl-[calc(14px*var(--ui-text-scale,1))]",
+        "flex items-start gap-[10px] rounded-lg py-[12px] pr-[10px] pl-[calc(14px*var(--ui-text-scale,1))]",
         className
       )}
       role={role}

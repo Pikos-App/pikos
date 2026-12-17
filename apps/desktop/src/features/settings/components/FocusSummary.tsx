@@ -6,7 +6,7 @@
 import type { WorkspaceUsageStats } from "@pikos/core";
 import { Timer } from "lucide-react";
 
-import { SettingsCard } from "@/shared/components/SettingsGroup";
+import { SettingsBlock } from "@/shared/components/SettingsGroup";
 
 import { weekLabel } from "../utils/weekLabel";
 
@@ -37,7 +37,7 @@ export function FocusSummary({ stats }: { stats: WorkspaceUsageStats }) {
   const typical = Math.round(stats.total_focus_minutes / stats.total_focus_sessions);
 
   return (
-    <SettingsCard className="px-[calc(14px*var(--ui-text-scale,1))] pt-[10px] pb-[12px]">
+    <SettingsBlock>
       <p className="mb-[10px] flex items-center gap-[6px] text-sm text-text-secondary">
         <Timer className="size-3.5 text-text-tertiary" />
         Focus
@@ -80,6 +80,6 @@ export function FocusSummary({ stats }: { stats: WorkspaceUsageStats }) {
           </div>
         </div>
       )}
-    </SettingsCard>
+    </SettingsBlock>
   );
 }

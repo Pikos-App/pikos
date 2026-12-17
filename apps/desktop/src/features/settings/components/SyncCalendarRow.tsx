@@ -55,7 +55,10 @@ export function SyncCalendarRow({
   }
 
   return (
-    <div className="flex min-h-[calc(34px*var(--ui-text-scale,1))] items-center gap-[16px] py-[6px] pr-[calc(14px*var(--ui-text-scale,1))] pl-[calc(16px*var(--ui-text-scale,1))]">
+    <div
+      className="relative flex min-h-[calc(34px*var(--ui-text-scale,1))] items-center gap-[16px] py-[6px] pr-[calc(14px*var(--ui-text-scale,1))] pl-[calc(16px*var(--ui-text-scale,1))]"
+      data-settings-row
+    >
       <div className="relative flex shrink-0">
         <button
           aria-label={`Colour for ${calendar.displayName}`}

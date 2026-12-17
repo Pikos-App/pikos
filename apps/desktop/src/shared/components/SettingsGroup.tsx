@@ -1,6 +1,6 @@
-// Settings' layout, drawn as the main window's list is: a view title, then groups of rows in tinted
-// cards with no rules between them, under 12/600 group headers. In shared/ because another
-// feature's panel, as Import's is, renders its rows inside Settings.
+// Settings' layout, drawn as System Settings is: a view title, then each group's rows in one tinted
+// card, split by inset hairlines, under 12/600 group headers. In shared/ because another feature's
+// panel, as Import's is, renders its rows inside Settings.
 
 import type { ReactNode } from "react";
 
@@ -69,9 +69,43 @@ export function SettingsGroup({
   );
 }
 
-/** The tinted card a group's rows sit on: the chip fill and a 12pt corner, no border. */
+/** The tinted card all of a group's rows sit on: the chip fill and an 8pt corner. Dark draws a
+ *  hairline just inside its edge, since there the fill alone barely parts from the window. The
+ *  hairlines between its rows are app.css's, keyed on `data-settings-card`. */
 export function SettingsCard({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("rounded-xl bg-surface-chip py-[4px]", className)}>{children}</div>;
+  return (
+    <div
+      className={cn(
+        "rounded-lg bg-surface-chip py-[4px] dark:shadow-[inset_0_0_0_0.5px_var(--border-hairline)]",
+        className
+      )}
+      data-settings-card
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A part of a card that isn't a row, such as a chart: padded as a row, and split from the rows
+ *  around it by the same hairline. */
+export function SettingsBlock({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "relative px-[calc(14px*var(--ui-text-scale,1))] pt-[10px] pb-[12px]",
+        className
+      )}
+      data-settings-row
+    >
+      {children}
+    </div>
+  );
 }
 
 /** A row: its label and description, then its control at the trailing end. With `htmlFor` the label
@@ -101,9 +135,10 @@ export function SettingsRow({
   return (
     <div
       className={cn(
-        "flex min-h-[calc(44px*var(--ui-text-scale,1))] items-center gap-[16px] px-[calc(14px*var(--ui-text-scale,1))] py-[calc(9px*var(--ui-text-scale,1))]",
+        "relative flex min-h-[calc(44px*var(--ui-text-scale,1))] items-center gap-[16px] px-[calc(14px*var(--ui-text-scale,1))] py-[calc(9px*var(--ui-text-scale,1))]",
         className
       )}
+      data-settings-row
     >
       {leading}
       <div className="min-w-0 flex-1">
