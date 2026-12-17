@@ -109,6 +109,18 @@ export function mod(combo: string): string {
   return combo.replace("Mod", MOD);
 }
 
+/** A folder or calendar row in the sidebar by its name. A row with pages ends its accessible name
+ *  in the count ("Errands 2"), so the name matches with or without one. */
+export function sidebarRow(scope: Locator | Page, name: string): Locator {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return scope.getByRole("button", { name: new RegExp(`^${escaped}( \\d+\\+?)?$`) });
+}
+
+/** A calendar's sidebar row, told from a folder of the same name by not being sortable. */
+export function sidebarCalendarRow(scope: Locator | Page, name: string): Locator {
+  return sidebarRow(scope, name).and(scope.locator(':not([aria-roledescription="sortable"])'));
+}
+
 /** Create a folder from the sidebar and name it. The name field exists only once the
  *  writer has made the folder, so keys typed before it takes focus are lost. */
 export async function createFolder(page: Page, name: string) {

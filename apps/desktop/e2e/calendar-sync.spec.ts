@@ -14,6 +14,8 @@ import {
   openCalendarMode,
   quickAdd,
   seedSynced,
+  sidebarCalendarRow,
+  sidebarRow,
 } from "./fixtures";
 
 // Synced events render in the viewer's zone, so pin one and the seed's block
@@ -115,7 +117,7 @@ appTest(
     // The seed stacks on the realistic one, which has its own Personal and Work folders, so the sidebar name
     // is ambiguous and everything here goes through the calendar. The count must not grow: a re-enable that
     // mints a folder rather than reclaiming the de-flagged original strands the kept pages in the first.
-    const personalFolders = app.getByRole("button", { exact: true, name: "Personal" });
+    const personalFolders = sidebarRow(app, "Personal");
     const foldersBefore = await personalFolders.count();
 
     // Own one more Personal mirror so teardown keeps it. A status change lands immediately; a body edit waits
@@ -380,9 +382,7 @@ appTest("a synced block can't be dragged", async ({ app }) => {
  *  Retried until the folder is current: dnd-kit stops every click for 50ms after a
  *  drop, so one sent straight after a drag can vanish without a trace. */
 async function openCalendarFolder(app: Page, name: string) {
-  const folder = app
-    .getByRole("group", { name: "Views and folders" })
-    .locator(`[aria-label="${name}"]:not([aria-roledescription="sortable"])`);
+  const folder = sidebarCalendarRow(app.getByRole("group", { name: "Views and folders" }), name);
   await expect(async () => {
     await folder.click();
     await expect(folder).toHaveAttribute("aria-current", "true", { timeout: 500 });
@@ -914,9 +914,7 @@ appTest("a page can't be dropped onto a calendar folder", async ({ app }) => {
   const rowBox = await row.boundingBox();
   // The other "Personal" is the realistic seed's own folder — a regular one, and a
   // legitimate drop target, which is exactly what this must not be confused with.
-  const calendarFolder = app
-    .locator('[aria-label="Personal"]:not([aria-roledescription="sortable"])')
-    .first();
+  const calendarFolder = sidebarCalendarRow(app, "Personal").first();
   const folderBox = await calendarFolder.boundingBox();
   if (!rowBox || !folderBox) throw new Error("page row or calendar folder missing a box");
 
@@ -1029,7 +1027,9 @@ appTest(
 appTest("no folder picker offers a synced calendar's folder", async ({ app }) => {
   await seedSynced(app);
   const sidebar = app.getByRole("group", { name: "Views and folders" });
-  const ordinary = sidebar.locator('[aria-label="Personal"][aria-roledescription="sortable"]');
+  const ordinary = sidebarRow(sidebar, "Personal").and(
+    sidebar.locator('[aria-roledescription="sortable"]')
+  );
   await ordinary.click({ button: "right" });
   await app.getByRole("menuitem", { name: "Delete" }).click();
   await expect(ordinary).toHaveCount(0);
@@ -1099,7 +1099,7 @@ appTest("no folder picker offers a synced calendar's folder", async ({ app }) =>
     await app.keyboard.press("Escape");
     await expect(await calendarPages("Packing list")).toHaveCount(0);
     await expect(
-      sidebar.locator('[aria-label="Personal"][aria-roledescription="sortable"]')
+      sidebarRow(sidebar, "Personal").and(sidebar.locator('[aria-roledescription="sortable"]'))
     ).toHaveCount(1);
   });
 });

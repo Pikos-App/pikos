@@ -12,6 +12,7 @@ import {
   mod,
   openCalendarMode,
   quickAdd,
+  sidebarRow,
 } from "./fixtures";
 
 function calendarOf(app: Page) {
@@ -964,10 +965,7 @@ appTest(
     await app.getByRole("button", { name: /Import 1 page/ }).click();
     await expect(app.getByRole("heading", { name: "Import preview" })).not.toBeVisible();
     await app.keyboard.press("Escape");
-    await app
-      .getByRole("group", { name: "Views and folders" })
-      .getByRole("button", { exact: true, name: "Work" })
-      .click();
+    await sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Work").click();
     const row = listRows(app, "Next week review");
 
     await appTest.step("RECUR-17 none of the rule's occurrences render", async () => {

@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { test as appTest, bridgeCall, expect, openEditorForPage } from "./fixtures";
+import { test as appTest, bridgeCall, expect, openEditorForPage, sidebarRow } from "./fixtures";
 
 appTest.use({ firstRun: true });
 
@@ -13,7 +13,7 @@ function firstScreen(app: Page) {
   return {
     calendar: app.getByRole("region", { name: "Week calendar" }),
     invitation: app.getByText("What’s coming up this week?"),
-    startHere: views.getByRole("button", { exact: true, name: "Start here" }),
+    startHere: sidebarRow(views, "Start here"),
     today: views.getByRole("button", { name: /^Today/ }),
     tryIt: app.getByRole("button", { name: "Try it" }),
   };

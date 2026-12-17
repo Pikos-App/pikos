@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, mod, test } from "./fixtures";
+import { expect, mod, sidebarRow, test } from "./fixtures";
 
 // A Tuesday late morning, so Today has overdue and upcoming rows and the now line sits inside a block.
 const NOW = new Date("2026-09-15T11:20:00");
@@ -144,7 +144,7 @@ function sidebar(page: Page): Locator {
 async function openView(page: Page, name: RegExp | string): Promise<void> {
   const entry =
     typeof name === "string"
-      ? sidebar(page).getByRole("button", { exact: true, name })
+      ? sidebarRow(sidebar(page), name)
       : sidebar(page).getByRole("button", { name });
   await entry.first().click();
   await page.waitForTimeout(400);
@@ -272,9 +272,7 @@ test("1 Lists @tour", async ({ page }) => {
       "Dragging a page onto a folder",
       async () => {
         await t.launch();
-        const target = await center(
-          sidebar(page).getByRole("button", { exact: true, name: "Projects" })
-        );
+        const target = await center(sidebarRow(sidebar(page), "Projects"));
         await dragTo(page, row(page, "Book the car in for a service"), target);
       },
       { pointer: "keep" }
@@ -675,7 +673,7 @@ test("6 Settings @tour", async ({ page }) => {
 
 test("7 Folders and trash @tour", async ({ page }) => {
   await tour(page, "7 Folders and trash", async (t) => {
-    const folder = (name: string) => sidebar(page).getByRole("button", { exact: true, name });
+    const folder = (name: string) => sidebarRow(sidebar(page), name);
 
     async function trashTwo() {
       await t.launch(TODAY);
@@ -853,7 +851,7 @@ test("10 A calendar's pages @tour", async ({ page }) => {
       "A calendar's folder menu",
       async () => {
         await page.keyboard.press("Escape");
-        await rightClick(sidebar(page).getByRole("button", { exact: true, name: "Personal" }));
+        await rightClick(sidebarRow(sidebar(page), "Personal"));
       },
       { rows: ["F71", "F72", "F74"] }
     );

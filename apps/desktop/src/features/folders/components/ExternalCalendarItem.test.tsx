@@ -1,6 +1,6 @@
 import type { Folder } from "@pikos/core";
 import { PALETTE_COLORS } from "@pikos/core";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { InterfaceSettingsProvider } from "@/shared/context/InterfaceSettingsContext";
@@ -81,5 +81,13 @@ describe("ExternalCalendarItem", () => {
     }
 
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("names its count to a screen reader but never shows it, even selected", () => {
+    renderItem({ isActive: true, pageCount: 4 });
+
+    const row = screen.getByRole("button", { name: "Work Calendar 4" });
+
+    expect(within(row).queryByText("4")).toBeNull();
   });
 });

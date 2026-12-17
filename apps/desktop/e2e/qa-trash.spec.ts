@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 
-import { answerMove, test as appTest, createFolder, expect, mod, quickAdd } from "./fixtures";
+import {
+  answerMove,
+  test as appTest,
+  createFolder,
+  expect,
+  mod,
+  quickAdd,
+  sidebarRow,
+} from "./fixtures";
 
 appTest(
   "a deleted page leaves every list and search, and comes back from the trash",
@@ -94,10 +102,7 @@ appTest(
     );
 
     await appTest.step("TRASH-03 leaving it brings the normal list back", async () => {
-      await app
-        .getByRole("group", { name: "Views and folders" })
-        .getByRole("button", { exact: true, name: "Work" })
-        .click();
+      await sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Work").click();
       await expect(app.getByRole("heading", { name: "Trash" })).toHaveCount(0);
       await expect(app.getByRole("group", { name: "Work" })).toBeVisible();
     });
@@ -110,9 +115,7 @@ appTest(
   async ({ app }) => {
     await createFolder(app, "Garden");
     await quickAdd(app, "plant bulbs");
-    const garden = app
-      .getByRole("group", { name: "Views and folders" })
-      .getByRole("button", { exact: true, name: "Garden" });
+    const garden = sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Garden");
     await garden.click({ button: "right" });
     await app.getByRole("menuitem", { name: "Delete" }).click();
     await expect(garden).toHaveCount(0);

@@ -17,6 +17,8 @@ import {
   quickAdd,
   ringDoorbell,
   seedSynced,
+  sidebarCalendarRow,
+  sidebarRow,
   stamp,
 } from "./fixtures";
 
@@ -338,10 +340,8 @@ for (const scale of [1, 2]) {
         return Math.round(box.height);
       };
       const todayRow = app.locator("#nav-today");
-      const folderRow = sidebar.getByRole("button", { exact: true, name: "Errands" });
-      const calendarRow = sidebar.locator(
-        '[aria-label="Personal"]:not([aria-roledescription="sortable"])'
-      );
+      const folderRow = sidebarRow(sidebar, "Errands");
+      const calendarRow = sidebarCalendarRow(sidebar, "Personal");
 
       const today = await labelX(todayRow, "Today");
       const folder = await labelX(folderRow, "Errands");
@@ -396,11 +396,9 @@ appTest(
       await app.getByRole("button", { name: /^Inbox/ }).click();
       await expect(title("Inbox")).toBeVisible();
       await expect(header).not.toContainText("Inbox");
-      await sidebar.getByRole("button", { exact: true, name: "Errands" }).click();
+      await sidebarRow(sidebar, "Errands").click();
       await expect(title("Errands")).toBeVisible();
-      await sidebar
-        .locator('[aria-label="Personal"]:not([aria-roledescription="sortable"])')
-        .click();
+      await sidebarCalendarRow(sidebar, "Personal").click();
       await expect(title("Personal")).toBeVisible();
       await app.locator("#nav-trash").click();
       await expect(title("Trash")).toBeVisible();
@@ -546,7 +544,7 @@ appTest(
   { tag: ["@LIST-06"] },
   async ({ app }) => {
     const sidebar = app.getByRole("group", { name: "Views and folders" });
-    const folder = (name: string) => sidebar.getByRole("button", { exact: true, name });
+    const folder = (name: string) => sidebarRow(sidebar, name);
     const folderRows = sidebar.getByRole("button").filter({ has: app.getByTestId("folder-color") });
     const folderOrder = async () => {
       const names: string[] = [];
@@ -662,10 +660,7 @@ appTest(
     await quickAdd(app, "zulu task !low");
     await quickAdd(app, "yankee task !1");
     const inbox = app.getByRole("button", { name: /^Inbox/ });
-    const work = app.getByRole("group", { name: "Views and folders" }).getByRole("button", {
-      exact: true,
-      name: "Work",
-    });
+    const work = sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Work");
 
     await appTest.step("LIST-07 Title, Priority and Date each reorder the list", async () => {
       await inbox.click();
@@ -1004,7 +999,7 @@ appTest(
         await search.press("Enter");
         await expect(list).toHaveCount(0);
 
-        await app.getByRole("button", { exact: true, name: "Errands" }).click();
+        await sidebarRow(app, "Errands").click();
         await expect(second).toBeVisible();
         await expect(third).toBeVisible();
       }
@@ -1321,9 +1316,10 @@ appTest(
 
     await appTest.step("LIST-15 a calendar's series deletes at once", async () => {
       await seedSynced(app);
-      const folder = app
-        .getByRole("group", { name: "Views and folders" })
-        .locator('[aria-label="Personal"]:not([aria-roledescription="sortable"])');
+      const folder = sidebarCalendarRow(
+        app.getByRole("group", { name: "Views and folders" }),
+        "Personal"
+      );
       await folder.click();
       await expect(folder).toHaveAttribute("aria-current", "true");
       const mirror = items.filter({ hasText: "Weekly 1:1 (London)" }).first();
@@ -1383,10 +1379,7 @@ appTest(
       await app.getByRole("group", { name: "Inbox" }).hover();
       await open("first stop");
       await open("third stop");
-      await app
-        .getByRole("group", { name: "Views and folders" })
-        .getByRole("button", { exact: true, name: "Errands" })
-        .click();
+      await sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Errands").click();
       await openCalendarMode(app);
       await app.getByRole("button", { exact: true, name: "Next week" }).click();
       await back();

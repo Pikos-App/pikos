@@ -2,8 +2,8 @@ import type { Folder } from "@pikos/core";
 import { CalendarSync } from "lucide-react";
 
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { SidebarCount } from "@/shared/components/SidebarCount";
 import { SidebarIconSlot, SidebarListItem } from "@/shared/components/SidebarListItem";
+import { sidebarRowName } from "@/shared/components/sidebarRow";
 
 import { FolderColorSubmenu } from "./FolderColorSubmenu";
 
@@ -36,6 +36,7 @@ export function ExternalCalendarItem({
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <SidebarListItem
+          aria-label={sidebarRowName(folder.name, pageCount)}
           id={folder.id}
           inputRef={{ current: null }}
           isActive={isActive}
@@ -57,7 +58,6 @@ export function ExternalCalendarItem({
           tabIndex={-1}
         >
           <span className="min-w-0 flex-1 truncate">{folder.name}</span>
-          {pageCount !== undefined && pageCount > 0 && <SidebarCount value={pageCount} />}
         </SidebarListItem>
       </ContextMenuTrigger>
 

@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 
-import { test as appTest, closeSettings, createFolder, expect, mod, quickAdd } from "./fixtures";
+import {
+  test as appTest,
+  closeSettings,
+  createFolder,
+  expect,
+  mod,
+  quickAdd,
+  sidebarRow,
+} from "./fixtures";
 
 function quickAddParts(app: Page) {
   return {
@@ -40,7 +48,7 @@ appTest(
     const dialog = app.getByRole("dialog", { name: "Quick Add" });
     const input = app.getByRole("textbox", { name: "Quick Add input" });
     const sidebar = app.getByRole("group", { name: "Views and folders" });
-    const errands = sidebar.getByRole("button", { exact: true, name: "Errands" });
+    const errands = sidebarRow(sidebar, "Errands");
     const row = (title: string) => app.locator("[data-page-list-item]").filter({ hasText: title });
 
     await appTest.step("QADD-10 the folder chip creates a folder inline", async () => {

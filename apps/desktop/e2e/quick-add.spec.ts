@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { test as appTest, createFolder, mod } from "./fixtures";
+import { test as appTest, createFolder, mod, sidebarRow } from "./fixtures";
 
 appTest("create page via Quick Add @smoke", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
@@ -136,7 +136,7 @@ appTest("create folder inline via QuickAdd FolderChip", async ({ app }) => {
   await expect(dialog).not.toBeVisible();
 
   const sidebar = app.getByRole("group", { name: "Views and folders" });
-  const folderBtn = sidebar.getByRole("button", { exact: true, name: "Fresh Folder" });
+  const folderBtn = sidebarRow(sidebar, "Fresh Folder");
   await expect(folderBtn).toBeVisible();
   await folderBtn.click();
   await expect(

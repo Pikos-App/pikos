@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { test as appTest, bridgeCall, expect, quickAdd, seedSynced } from "./fixtures";
+import { test as appTest, bridgeCall, expect, quickAdd, seedSynced, sidebarRow } from "./fixtures";
 
 const VAULT = {
   files: [
@@ -79,10 +79,9 @@ async function commitImport(app: Page, pages: number) {
 }
 
 function folderRow(app: Page, name: string) {
-  return app
-    .getByRole("group", { name: "Views and folders" })
-    .getByRole("button", { exact: true, name })
-    .filter({ has: app.getByTestId("folder-color") });
+  return sidebarRow(app.getByRole("group", { name: "Views and folders" }), name).filter({
+    has: app.getByTestId("folder-color"),
+  });
 }
 
 /** Open a folder, retrying while an overlay closing over the sidebar eats the click. */
@@ -426,9 +425,7 @@ appTest(
     await appTest.step("IMP-10 a regular Work folder is made beside the calendar's", async () => {
       await expect(folderRow(app, "Work")).toHaveCount(1);
       await expect(
-        app
-          .getByRole("group", { name: "Views and folders" })
-          .getByRole("button", { exact: true, name: "Work" })
+        sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Work")
       ).toHaveCount(2);
       await openFolder(app, "Work");
       await expect(rowOf(app, "Meeting notes")).toBeVisible();

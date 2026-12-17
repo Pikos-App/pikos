@@ -10,6 +10,8 @@ import {
   openCalendarMode,
   quickAdd,
   seedSynced,
+  sidebarCalendarRow,
+  sidebarRow,
   stamp,
 } from "./fixtures";
 
@@ -25,12 +27,9 @@ function dateLabel(row: Locator) {
   return row.getByRole("button", { name: /^Date:/ });
 }
 
-/** A calendar folder in the sidebar. The realistic seed has ordinary folders of the same names,
- *  and those are the sortable ones. */
+/** A calendar folder in the sidebar. The realistic seed has ordinary folders of the same names. */
 function calendarFolder(app: Page, name: string) {
-  return app
-    .getByRole("group", { name: "Views and folders" })
-    .locator(`[aria-label="${name}"]:not([aria-roledescription="sortable"])`);
+  return sidebarCalendarRow(app.getByRole("group", { name: "Views and folders" }), name);
 }
 
 async function openCalendarFolder(app: Page, name: string) {
@@ -918,7 +917,7 @@ appTest(
         await flushWrites(app);
         await turnOff("Family");
 
-        await expect(app.getByRole("button", { exact: true, name: "Family" })).toBeVisible();
+        await expect(sidebarRow(app, "Family")).toBeVisible();
         await openFromSearch(app, "School play");
         await expect(
           app.getByText("The Family calendar is turned off. Turn it back on and this page rejoins.")
@@ -935,7 +934,7 @@ appTest(
       "SYNC-06 a calendar with nothing kept takes its folder with it",
       async () => {
         await turnOff("Holidays");
-        await expect(app.getByRole("button", { exact: true, name: "Holidays" })).toHaveCount(0);
+        await expect(sidebarRow(app, "Holidays")).toHaveCount(0);
       }
     );
 

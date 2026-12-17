@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { test as appTest, createFolder, mod, quickAdd } from "./fixtures";
+import { test as appTest, createFolder, mod, quickAdd, sidebarRow } from "./fixtures";
 
 async function createPages(app: Page, titles: string[]) {
   for (const title of titles) {
@@ -203,10 +203,7 @@ appTest("Cmd+A then Space completes all with the folder row focused", async ({ a
 
   // Focus on the folder row (role="button") must not swallow Space: Cmd+A moves focus onto
   // the list, so the selection owns the key.
-  await app
-    .getByRole("group", { name: "Views and folders" })
-    .getByRole("button", { exact: true, name: "Bulk QA" })
-    .click();
+  await sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Bulk QA").click();
 
   await app.keyboard.press(mod("Mod+a"));
   await expect(selected).toHaveCount(3);

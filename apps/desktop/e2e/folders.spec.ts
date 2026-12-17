@@ -1,10 +1,30 @@
 import { expect } from "@playwright/test";
 
-import { test as appTest, createFolder, quickAdd } from "./fixtures";
+import { test as appTest, createFolder, quickAdd, sidebarRow } from "./fixtures";
+
+appTest(
+  "a folder names its count to a screen reader but never shows it, and Inbox shows its own",
+  async ({ app }) => {
+    const sidebar = app.getByRole("group", { name: "Views and folders" });
+    await createFolder(app, "Projects");
+    await quickAdd(app, "folder page");
+    const projects = sidebar.getByRole("button", { exact: true, name: "Projects 1" });
+    await expect(projects).toHaveAttribute("aria-current", "true");
+    await expect(projects).toHaveText("Projects");
+
+    await app.getByRole("button", { name: /^Inbox/ }).click();
+    await quickAdd(app, "inbox page");
+
+    await projects.hover();
+    await expect(projects).toHaveText("Projects");
+    const inbox = sidebar.getByRole("button", { exact: true, name: "Inbox 1" });
+    await expect(inbox.getByText("1", { exact: true })).toBeVisible();
+  }
+);
 
 appTest("create and navigate folders @smoke", async ({ app }) => {
   const sidebar = app.getByRole("group", { name: "Views and folders" });
-  const folderBtn = sidebar.getByRole("button", { exact: true, name: "Projects" });
+  const folderBtn = sidebarRow(sidebar, "Projects");
 
   await createFolder(app, "Projects");
 
@@ -62,8 +82,8 @@ appTest("drag a folder to reorder its position in the sidebar", async ({ app }) 
   expect(initial).toHaveLength(3);
 
   // dnd-kit activates after 8 px: nudge before moving onto the target.
-  const lastFolder = sidebar.getByRole("button", { exact: true, name: initial[2]! });
-  const firstFolder = sidebar.getByRole("button", { exact: true, name: initial[0]! });
+  const lastFolder = sidebarRow(sidebar, initial[2]!);
+  const firstFolder = sidebarRow(sidebar, initial[0]!);
   const lastBox = await lastFolder.boundingBox();
   const firstBox = await firstFolder.boundingBox();
   if (!lastBox || !firstBox) throw new Error("folder box missing");
@@ -93,11 +113,13 @@ appTest(
   "the sidebar badges follow a page as it's created, moved, completed and deleted",
   async ({ app }) => {
     const sidebar = app.getByRole("group", { name: "Views and folders" });
-    // A folder row's name is the folder's alone, so the count is read from its text.
     const badge = (name: string, count: number) =>
       expect(sidebar.getByRole("button", { name: new RegExp(`^${name}`) }).first()).toHaveText(
         new RegExp(`^${name}${count ? `\\s*${count}` : ""}$`)
       );
+    // A folder shows no count, so it is read from the row's name, as a screen reader hears it.
+    const folderCount = (name: string, count: number) =>
+      expect(sidebarRow(sidebar, name)).toHaveAccessibleName(count ? `${name} ${count}` : name);
     const row = (title: string) => app.locator("[data-page-list-item]").filter({ hasText: title });
 
     await createFolder(app, "Errands");
@@ -111,7 +133,8 @@ appTest(
     await app.getByRole("menuitem", { name: "Move to folder" }).click();
     await app.getByRole("menuitem", { name: /Errands/ }).click();
     await badge("Inbox", 1);
-    await badge("Errands", 1);
+    await folderCount("Errands", 1);
+    await expect(sidebarRow(sidebar, "Errands")).toHaveText("Errands");
 
     await row("Call the bank")
       .getByRole("checkbox", { name: /^Complete / })
@@ -122,6 +145,6 @@ appTest(
     await sidebar.getByRole("button", { name: /^Errands/ }).click();
     await row("Post the letter").click({ button: "right" });
     await app.getByRole("menuitem", { name: "Delete" }).click();
-    await badge("Errands", 0);
+    await folderCount("Errands", 0);
   }
 );

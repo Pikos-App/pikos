@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { test as appTest, expect, mod, quickAdd, seedSynced } from "./fixtures";
+import { test as appTest, expect, mod, quickAdd, seedSynced, sidebarCalendarRow } from "./fixtures";
 
 const VAULT = {
   files: [{ content: "Quarterly planning notes.", path: "Projects/Q3 plan.md" }],
@@ -98,10 +98,7 @@ async function closeSettings(app: Page) {
 }
 
 async function openCalendarFolder(app: Page, name: string) {
-  await app
-    .getByRole("group", { name: "Views and folders" })
-    .locator(`[aria-label="${name}"]:not([aria-roledescription="sortable"])`)
-    .click();
+  await sidebarCalendarRow(app.getByRole("group", { name: "Views and folders" }), name).click();
 }
 
 appTest(

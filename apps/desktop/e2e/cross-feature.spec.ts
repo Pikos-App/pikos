@@ -3,7 +3,15 @@
 
 import type { Page } from "@playwright/test";
 
-import { test as appTest, createFolder, expect, mod, openCalendarMode, quickAdd } from "./fixtures";
+import {
+  test as appTest,
+  createFolder,
+  expect,
+  mod,
+  openCalendarMode,
+  quickAdd,
+  sidebarRow,
+} from "./fixtures";
 
 async function openEditorMode(app: Page) {
   const editorBtn = app.getByRole("button", { name: "Editor view" });
@@ -152,7 +160,7 @@ appTest(
     await quickAdd(app, "research notes");
 
     const sidebar = app.getByRole("group", { name: "Views and folders" });
-    const folderBtn = sidebar.getByRole("button", { exact: true, name: "Work" });
+    const folderBtn = sidebarRow(sidebar, "Work");
     await expect(folderBtn).toBeVisible();
 
     // The rename input sits inside a role="button" wrapper, which makes Playwright's `.fill()` flake on the
@@ -166,10 +174,10 @@ appTest(
     await app.keyboard.type("Workstreams");
     await app.keyboard.press("Enter");
 
-    await expect(sidebar.getByRole("button", { exact: true, name: "Workstreams" })).toBeVisible();
-    await expect(sidebar.getByRole("button", { exact: true, name: "Work" })).not.toBeVisible();
+    await expect(sidebarRow(sidebar, "Workstreams")).toBeVisible();
+    await expect(sidebarRow(sidebar, "Work")).not.toBeVisible();
 
-    await sidebar.getByRole("button", { exact: true, name: "Workstreams" }).click();
+    await sidebarRow(sidebar, "Workstreams").click();
     const list = app.locator("[data-page-list-item]");
     await expect(list.filter({ hasText: "kickoff sync" })).toBeVisible();
     await expect(list.filter({ hasText: "research notes" })).toBeVisible();
@@ -303,7 +311,7 @@ appTest(
     if (!itemBox) throw new Error("page item missing");
 
     const sidebar = app.getByRole("group", { name: "Views and folders" });
-    const folder = sidebar.getByRole("button", { exact: true, name: "Archive" });
+    const folder = sidebarRow(sidebar, "Archive");
     const folderBox = await folder.boundingBox();
     if (!folderBox) throw new Error("folder missing");
 

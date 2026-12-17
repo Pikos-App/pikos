@@ -5,7 +5,7 @@
 
 import { expect } from "@playwright/test";
 
-import { test as appTest } from "./fixtures";
+import { test as appTest, sidebarRow } from "./fixtures";
 
 const VAULT_PATH = "/tmp/pikos-e2e-vault";
 
@@ -70,11 +70,11 @@ appTest("markdown import: folder pick → preview → commit", async ({ app }) =
 
   // Exact match, so an unrelated "Work in progress" in a default workspace isn't picked up.
   const sidebar = app.getByRole("group", { name: "Views and folders" });
-  await expect(sidebar.getByRole("button", { exact: true, name: "Work" })).toBeVisible();
-  await expect(sidebar.getByRole("button", { exact: true, name: "Personal" })).toBeVisible();
+  await expect(sidebarRow(sidebar, "Work")).toBeVisible();
+  await expect(sidebarRow(sidebar, "Personal")).toBeVisible();
 
   // Quarterly Report is status=done, so it sits under the collapsed Completed section; expand it before asserting.
-  await sidebar.getByRole("button", { exact: true, name: "Work" }).click();
+  await sidebarRow(sidebar, "Work").click();
   const workItems = app.locator("[data-page-list-item]");
   await expect(workItems.getByText("Followups")).toBeVisible();
   await app.getByRole("button", { name: /^Completed/ }).click();
@@ -168,7 +168,7 @@ appTest(
     await app.keyboard.press("Escape");
 
     const sidebar = app.getByRole("group", { name: "Views and folders" });
-    await sidebar.getByRole("button", { exact: true, name: "Work" }).click();
+    await sidebarRow(sidebar, "Work").click();
     const workItems = app.locator("[data-page-list-item]");
     await expect(workItems.filter({ hasText: "Followups" })).toBeVisible();
 
@@ -289,10 +289,10 @@ appTest("CSV import: TickTick autodetect → mapping → preview → commit", as
   await app.keyboard.press("Escape");
 
   const sidebar = app.getByRole("group", { name: "Views and folders" });
-  await expect(sidebar.getByRole("button", { exact: true, name: "Work" })).toBeVisible();
-  await expect(sidebar.getByRole("button", { exact: true, name: "Personal" })).toBeVisible();
+  await expect(sidebarRow(sidebar, "Work")).toBeVisible();
+  await expect(sidebarRow(sidebar, "Personal")).toBeVisible();
 
-  await sidebar.getByRole("button", { exact: true, name: "Work" }).click();
+  await sidebarRow(sidebar, "Work").click();
   const workItems = app.locator("[data-page-list-item]");
   await expect(workItems.filter({ hasText: "Quarterly plan" })).toBeVisible();
 

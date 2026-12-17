@@ -17,6 +17,8 @@ import {
   openEditorForPage,
   quickAdd,
   seedSynced,
+  sidebarCalendarRow,
+  sidebarRow,
   stamp,
 } from "./fixtures";
 
@@ -848,10 +850,7 @@ appTest(
     await appTest.step("CAL-27 it takes the tag, priority and folder", async () => {
       await app.waitForTimeout(2 * CLICK_EATEN_AFTER_RELEASE_MS);
       await app.getByRole("button", { name: "Editor view" }).click();
-      await app
-        .getByRole("group", { name: "Views and folders" })
-        .getByRole("button", { exact: true, name: "Team" })
-        .click();
+      await sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Team").click();
       await app.locator("[data-page-list-item]").filter({ hasText: "Standup tomorrow" }).click();
       await expect(app.getByLabel("Page title")).toHaveText("Standup tomorrow");
       await expect(app.getByRole("button", { name: "Tags: work" })).toBeVisible();
@@ -1217,9 +1216,10 @@ appTest(
     });
     await app.reload();
     await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
-    const folder = app
-      .getByRole("group", { name: "Views and folders" })
-      .locator('[aria-label="Family"]:not([aria-roledescription="sortable"])');
+    const folder = sidebarCalendarRow(
+      app.getByRole("group", { name: "Views and folders" }),
+      "Family"
+    );
     await folder.click();
     for (const title of ["Swim meet", "Field day"]) {
       await app.locator("[data-page-list-item]").filter({ hasText: title }).click();
