@@ -96,7 +96,11 @@ export class ViewCacheController {
     readonly config: ViewCacheConfig
   ) {
     this.cache = new ViewCache({ windowSize: config.windowSize });
-    this.mirror = new WriteMirror(this.store, (ids) => this.adapter.getPages(ids));
+    this.mirror = new WriteMirror(
+      this.store,
+      (ids) => this.adapter.getPages(ids),
+      (id) => this.holdOnShownRange(id)
+    );
     this.store.subscribe(() => this.bump());
     this.waitForMidnight();
     window.addEventListener("focus", () => this.doorbell());
@@ -321,10 +325,17 @@ export class ViewCacheController {
    *  refetch that would bring it, so a block made by a click is there to open its popover. */
   adoptCreated(page: PageSummary): void {
     this.store.confirm([page]);
+    this.holdOnShownRange(page.id);
+    this.bump();
+  }
+
+  /** Put a page just made or dated on the range on screen, so a drop draws its block in the frame
+   *  it lands rather than after the write's refetch. The calendar places a page by its own date,
+   *  so one dated outside the range shows nowhere, and the range's next load lets it go. */
+  private holdOnShownRange(id: string): void {
     const range =
       this.shownRange && this.ranges.get(`${this.shownRange.start}|${this.shownRange.end}`);
-    if (range && !range.ids.includes(page.id)) range.ids = [...range.ids, page.id];
-    this.bump();
+    if (range && !range.ids.includes(id)) range.ids = [...range.ids, id];
   }
 
   /** The calendar unmounted or was hidden: every range but the one on screen goes, and the series
