@@ -3,22 +3,26 @@ import { expect } from "@playwright/test";
 import { test as appTest, createFolder, quickAdd, sidebarRow } from "./fixtures";
 
 appTest(
-  "a folder names its count to a screen reader but never shows it, and Inbox shows its own",
+  "a folder's count shows while it is selected and hides once it isn't, without moving its name, and Inbox's always shows",
   async ({ app }) => {
     const sidebar = app.getByRole("group", { name: "Views and folders" });
     await createFolder(app, "Projects");
     await quickAdd(app, "folder page");
     const projects = sidebar.getByRole("button", { exact: true, name: "Projects 1" });
-    await expect(projects).toHaveAttribute("aria-current", "true");
-    await expect(projects).toHaveText("Projects");
+    // The wrapper fades, not the rolling number inside it.
+    const count = projects.locator('[aria-hidden="true"]', { hasText: /^1$/ }).first();
+    const name = projects.getByText("Projects", { exact: true });
+    await expect(count).toHaveCSS("opacity", "1");
+    const shownBox = await name.boundingBox();
 
     await app.getByRole("button", { name: /^Inbox/ }).click();
     await quickAdd(app, "inbox page");
 
-    await projects.hover();
-    await expect(projects).toHaveText("Projects");
+    await expect(count).toHaveCSS("opacity", "0");
+    expect(await name.boundingBox()).toEqual(shownBox);
+    // Hover is left to the unit test: WebKit never re-styles on hover for the nested rules the dev server serves.
     const inbox = sidebar.getByRole("button", { exact: true, name: "Inbox 1" });
-    await expect(inbox.getByText("1", { exact: true })).toBeVisible();
+    await expect(inbox.getByText("1", { exact: true })).toHaveCSS("opacity", "1");
   }
 );
 
@@ -117,9 +121,6 @@ appTest(
       expect(sidebar.getByRole("button", { name: new RegExp(`^${name}`) }).first()).toHaveText(
         new RegExp(`^${name}${count ? `\\s*${count}` : ""}$`)
       );
-    // A folder shows no count, so it is read from the row's name, as a screen reader hears it.
-    const folderCount = (name: string, count: number) =>
-      expect(sidebarRow(sidebar, name)).toHaveAccessibleName(count ? `${name} ${count}` : name);
     const row = (title: string) => app.locator("[data-page-list-item]").filter({ hasText: title });
 
     await createFolder(app, "Errands");
@@ -133,8 +134,8 @@ appTest(
     await app.getByRole("menuitem", { name: "Move to folder" }).click();
     await app.getByRole("menuitem", { name: /Errands/ }).click();
     await badge("Inbox", 1);
-    await folderCount("Errands", 1);
-    await expect(sidebarRow(sidebar, "Errands")).toHaveText("Errands");
+    await badge("Errands", 1);
+    await expect(sidebarRow(sidebar, "Errands")).toHaveAccessibleName("Errands 1");
 
     await row("Call the bank")
       .getByRole("checkbox", { name: /^Complete / })
@@ -145,6 +146,7 @@ appTest(
     await sidebar.getByRole("button", { name: /^Errands/ }).click();
     await row("Post the letter").click({ button: "right" });
     await app.getByRole("menuitem", { name: "Delete" }).click();
-    await folderCount("Errands", 0);
+    await badge("Errands", 0);
+    await expect(sidebarRow(sidebar, "Errands")).toHaveAccessibleName("Errands");
   }
 );

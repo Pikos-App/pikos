@@ -11,7 +11,7 @@ import {
   MENU_ITEM_SLOT_CLASS,
   MENU_SEPARATOR_CLASS,
 } from "@/shared/components/floatingPanel";
-import { sidebarRowName } from "@/shared/components/sidebarRow";
+import { sidebarCountLabel } from "@/shared/components/sidebarRow";
 import { usePages } from "@/shared/context/PagesContext";
 
 import { useFolderList } from "../hooks/useFolderList";
@@ -104,7 +104,7 @@ export function FolderSwitcher() {
         {folders.length > 0 && <div className={MENU_SEPARATOR_CLASS} role="separator" />}
         {folders.map((folder) => (
           <Row
-            accessibleName={sidebarRowName(folder.name || "Untitled", pageCountByFolder[folder.id])}
+            badge={pageCountByFolder[folder.id] ?? 0}
             dot={folder.color ?? undefined}
             isActive={activeViewId === folder.id}
             key={folder.id}
@@ -147,8 +147,6 @@ export function FolderSwitcher() {
 }
 
 interface RowProps {
-  /** A folder's name with its count, which it says but doesn't show (`sidebarRowName`). */
-  accessibleName?: string;
   badge?: number;
   dot?: string | undefined;
   icon?: React.ReactNode;
@@ -157,11 +155,10 @@ interface RowProps {
   onSelect: () => void;
 }
 
-function Row({ accessibleName, badge, dot, icon, isActive, label, onSelect }: RowProps) {
+function Row({ badge, dot, icon, isActive, label, onSelect }: RowProps) {
   return (
     <button
       aria-current={isActive ? "true" : undefined}
-      aria-label={accessibleName}
       className={cn(MENU_ITEM_CLASS, "hover:bg-accent")}
       onClick={onSelect}
     >
@@ -176,7 +173,7 @@ function Row({ accessibleName, badge, dot, icon, isActive, label, onSelect }: Ro
       )}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {badge !== undefined && badge > 0 && (
-        <span className="type-ui-sm text-subtle tabular-nums">{badge > 99 ? "99+" : badge}</span>
+        <span className="type-ui-sm text-subtle tabular-nums">{sidebarCountLabel(badge)}</span>
       )}
       {isActive && <Check aria-hidden className="size-[14px] text-muted-foreground" />}
     </button>
