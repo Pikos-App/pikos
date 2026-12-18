@@ -236,6 +236,33 @@ appTest("formatted content persists across page switches @smoke", async ({ app }
   await expect(editor.locator("em")).toHaveText("italic");
 });
 
+appTest(
+  "a trip to the calendar and back keeps the editor and its place on the page",
+  async ({ app }) => {
+    await quickAdd(app, "kept under the calendar");
+    const editor = await openEditorForPage(app, "kept under the calendar");
+    for (let line = 0; line < 60; line++) {
+      await app.keyboard.type(`line ${line}`);
+      await app.keyboard.press("Enter");
+    }
+    const scroller = editor.locator("xpath=ancestor::div[contains(@class, 'overflow-y-auto')][1]");
+    await scroller.evaluate((el) => {
+      el.scrollTop = 400;
+    });
+    await editor.evaluate((el) => {
+      Object.assign(el, { keptAcrossTheCalendar: true });
+    });
+
+    await app.keyboard.press(mod("Mod+Shift+c"));
+    await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
+    await app.keyboard.press(mod("Mod+Shift+c"));
+    await expect(editor).toBeVisible();
+
+    expect(await editor.evaluate((el) => "keptAcrossTheCalendar" in el)).toBe(true);
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBe(400);
+  }
+);
+
 // Search drains pending writes through the same flush a quit and a window close run.
 appTest("words typed a moment ago are written before a flush returns", async ({ app }) => {
   await quickAdd(app, "Field notes");

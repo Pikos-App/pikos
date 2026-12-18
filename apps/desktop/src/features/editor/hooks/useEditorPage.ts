@@ -48,8 +48,17 @@ interface EditorPageState {
   retry: () => void;
 }
 
+/** The page the editor holds: the open one, or while the calendar covers the editor, the one it
+ *  shows again after, so a trip to the calendar and back keeps the editor, its place and its caret
+ *  rather than building them again. */
+export function useEditorPageId(): string | null {
+  const { activePageId, lastEditorPageId, rightPanel } = useUI();
+  const isUnderCalendar = rightPanel === "calendar";
+  return activePageId ?? (isUnderCalendar ? lastEditorPageId : null);
+}
+
 export function useEditorPage(): EditorPageState {
-  const { activePageId } = useUI();
+  const activePageId = useEditorPageId();
   const { getPage } = usePages();
   const { on } = useWorkspace();
   const [loadedPage, setLoadedPage] = useState<Page | null>(null);
