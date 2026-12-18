@@ -32,9 +32,9 @@ export function SyncCalendarRow({
   const lastSynced =
     calendar.lastSyncedAt &&
     `synced ${formatDistanceToNow(new Date(calendar.lastSyncedAt), { addSuffix: true })}`;
-  const isHealthy = dot.state === "active";
-  const statusText =
-    isHealthy && lastSynced ? lastSynced : [dot.label, lastSynced].filter(Boolean).join(" · ");
+  // A healthy calendar says nothing here: its account's row says when the account last synced, once.
+  const showsStatus = calendar.enabled && dot.state !== "active";
+  const statusText = [dot.label, lastSynced].filter(Boolean).join(" · ");
   const swatch = currentPaletteColor(calendar.color) ?? "var(--text-tertiary)";
   const kept = calendar.detachedPages;
 
@@ -107,8 +107,8 @@ export function SyncCalendarRow({
       </span>
 
       <div className="flex shrink-0 items-center gap-[10px]">
-        {calendar.enabled && <span className="text-sm text-text-tertiary">{statusText}</span>}
-        {calendar.enabled && (
+        {showsStatus && <span className="text-sm text-text-tertiary">{statusText}</span>}
+        {showsStatus && (
           <SyncStatusDot label={`${calendar.displayName}: ${dot.label}`} state={dot.state} />
         )}
         <Switch

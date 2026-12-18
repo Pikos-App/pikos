@@ -204,10 +204,10 @@ describe("the Mac's grounds", () => {
     }
   );
 
-  it("lifts a dark raised control a clear step off the card it sits on", () => {
-    const card = over("surface-chip", "surface-content", "dark");
+  it("lifts a dark raised control a clear step off the chip-filled track it sits in", () => {
+    const track = over("surface-chip", "surface-content", "dark");
 
-    expect(contrast(tokenHex("surface-raised", "dark"), card)).toBeGreaterThanOrEqual(1.5);
+    expect(contrast(tokenHex("surface-raised", "dark"), track)).toBeGreaterThanOrEqual(1.5);
   });
 
   it("lifts dark surfaces as they come forward", () => {

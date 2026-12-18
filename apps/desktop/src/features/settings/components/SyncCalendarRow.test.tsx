@@ -84,9 +84,10 @@ describe("SyncCalendarRow", () => {
     expect(screen.getByText("Out of date · synced about 2 hours ago")).toBeInTheDocument();
   });
 
-  it("says only when a healthy calendar last synced", () => {
+  it("says nothing of a healthy calendar's sync, which its account's row says once", () => {
     render_({ enabled: true, lastSyncedAt: new Date(Date.now() - 5 * 60_000).toISOString() });
-    expect(screen.getByText("synced 5 minutes ago")).toBeInTheDocument();
+    expect(screen.queryByText(/synced/i)).toBeNull();
+    expect(screen.queryByTitle(/Personal:/)).toBeNull();
   });
 
   it("shows no status for a calendar that's off", () => {

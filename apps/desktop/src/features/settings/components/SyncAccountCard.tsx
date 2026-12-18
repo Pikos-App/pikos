@@ -5,6 +5,7 @@ import {
   accountProviderLabel,
   defaultColorForProvider,
 } from "@pikos/core";
+import { formatDistance } from "date-fns";
 import {
   CalendarDays,
   CalendarSync,
@@ -26,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SettingsCard, SettingsRow } from "@/shared/components/SettingsGroup";
+import { useNow } from "@/shared/hooks/useNow";
 import { useStillGoing } from "@/shared/hooks/useStillGoing";
 
 import { ReconnectAccountDialog } from "./ReconnectAccountDialog";
@@ -66,6 +68,14 @@ export function SyncAccountCard({
   const everyCalendarOff =
     account.calendars.length > 0 && account.calendars.every((c) => !c.enabled);
   const ProviderIcon = account.provider === "google" ? CalendarDays : Server;
+  const now = useNow();
+  const syncTimes = account.calendars
+    .flatMap((c) => (c.enabled && c.lastSyncedAt ? [c.lastSyncedAt] : []))
+    .sort();
+  const lastSyncedAt = syncTimes[syncTimes.length - 1];
+  const connectedText = lastSyncedAt
+    ? `Synced ${formatDistance(new Date(lastSyncedAt), now, { addSuffix: true })}`
+    : "Connected";
 
   return (
     <SettingsCard>
@@ -88,7 +98,7 @@ export function SyncAccountCard({
               </button>
             </span>
           ) : (
-            `${accountProviderLabel(account)} · Connected`
+            `${accountProviderLabel(account)} · ${connectedText}`
           )
         }
         label={<span className="block truncate">{accountAddress(account)}</span>}

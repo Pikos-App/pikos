@@ -266,6 +266,10 @@ function cardOf(inside: Locator) {
   return inside.locator("xpath=ancestor::*[@data-settings-card][1]");
 }
 
+function bottomOf(box: { height: number; y: number }) {
+  return box.y + box.height;
+}
+
 function rowOf(settings: Locator, label: string) {
   return settings.locator("[data-settings-row]").filter({ hasText: label });
 }
@@ -302,32 +306,57 @@ function contrastRatio(a: readonly number[], b: readonly number[]): number {
 }
 
 appTest(
-  "a settings group's rows share one card with an 8pt corner, split by inset hairlines",
+  "a settings group is a 15/600 title over a hairline rule, its rows open on the window",
   async ({ app }) => {
     const settings = await openSettings(app, "General");
-    const theme = rowOf(settings, "Choose how Pikos looks.");
+    const title = settings.getByRole("heading", { level: 2, name: "Preferences" });
     const folder = rowOf(settings, "Default folder for new pages");
     await expect(folder).toBeVisible();
 
-    const card = cardOf(theme);
-    expect(await card.evaluate((el) => el.querySelectorAll("[data-settings-row]").length)).toBe(6);
-    expect(
-      await cardOf(folder).evaluate((el, other) => el === other, await card.elementHandle())
-    ).toBe(true);
-    expect(await computed(card, "border-top-left-radius")).toBe("8px");
+    expect(await computed(title, "font-size")).toBe("15px");
+    expect(await computed(title, "font-weight")).toBe("600");
+    expect(await computed(title, "color")).toBe("rgb(22, 22, 19)");
+    const header = title.locator("xpath=..");
+    expect(await computed(header, "border-bottom-width")).toBe("1px");
+    expect(await computed(header, "border-bottom-color")).toBe("rgba(22, 22, 19, 0.08)");
 
-    const line = (row: Locator, property: string) =>
-      row.evaluate((el, name) => getComputedStyle(el, "::before").getPropertyValue(name), property);
-    expect(await line(theme, "content"), "the card's first row draws no line").toBe("none");
-    expect(await line(folder, "height")).toBe("1px");
-    expect(await line(folder, "background-color")).toBe("rgba(22, 22, 19, 0.08)");
-    expect(await line(folder, "left"), "inset to the row's text").toBe("14px");
-    expect(await line(folder, "right")).toBe("14px");
+    const group = cardOf(folder);
+    expect(await computed(group, "background-color"), "no card fill").toBe("rgba(0, 0, 0, 0)");
+    expect(await computed(group, "box-shadow")).toBe("none");
+    expect(
+      await folder.evaluate((el) => getComputedStyle(el, "::before").getPropertyValue("content")),
+      "no line between rows"
+    ).toBe("none");
   }
 );
 
+appTest("the gap between settings groups is clearly wider than between rows", async ({ app }) => {
+  const settings = await openSettings(app, "General");
+  const folder = rowOf(settings, "Default folder for new pages");
+  const editorWidth = rowOf(settings, "Editor line width");
+  const feedback = settings
+    .getByRole("heading", { level: 2, name: "Feedback" })
+    .locator("xpath=..");
+  await expect(folder).toBeVisible();
+
+  const rowGap = (await folder.boundingBox())!.y - bottomOf((await editorWidth.boundingBox())!);
+  const groupGap = (await feedback.boundingBox())!.y - bottomOf((await folder.boundingBox())!);
+  expect(groupGap).toBeGreaterThanOrEqual(32);
+  expect(groupGap).toBeGreaterThanOrEqual(rowGap + 28);
+});
+
+appTest("Increase Contrast strengthens a settings group's rule", async ({ app }) => {
+  await app.emulateMedia({ contrast: "more" });
+  const settings = await openSettings(app, "General");
+  const title = settings.getByRole("heading", { level: 2, name: "Preferences" });
+  await expect(title).toBeVisible();
+  expect(await computed(title.locator("xpath=.."), "border-bottom-color")).toBe(
+    "rgba(22, 22, 19, 0.22)"
+  );
+});
+
 appTest(
-  "in dark a settings card has an edge, and its raised controls are clearly lighter than it",
+  "in dark Settings' raised controls are clearly lighter than the window",
   async ({ app }) => {
     const settings = await openSettings(app, "General");
     await settings.getByRole("button", { exact: true, name: "Dark" }).click();
@@ -339,16 +368,11 @@ appTest(
     });
 
     const checkNow = settings.getByRole("button", { name: "Check now" });
-    const card = cardOf(checkNow);
-    expect(await computed(card, "box-shadow"), "a hairline just inside the edge").toContain(
-      "rgba(255, 255, 255, 0.08) 0px 0px 0px 0.5px inset"
-    );
-
-    const cardGround = await drawnBackground(card);
     const pressed = settings.getByRole("button", { exact: true, name: "Dark" });
-    // Below about 1.5:1 a raised grey reads as the card's own colour in dark.
+    // Below about 1.5:1 a raised grey reads as the ground's own colour in dark.
     for (const control of [checkNow, pressed]) {
-      expect(contrastRatio(await drawnBackground(control), cardGround)).toBeGreaterThanOrEqual(1.5);
+      const ground = await drawnBackground(control.locator("xpath=.."));
+      expect(contrastRatio(await drawnBackground(control), ground)).toBeGreaterThanOrEqual(1.5);
     }
 
     const reset = settings.getByRole("button", { exact: true, name: "Reset" });
@@ -356,37 +380,30 @@ appTest(
       (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number)
     );
     expect(contrastRatio(resetInk, await drawnBackground(reset))).toBeGreaterThanOrEqual(4.5);
-
-    const line = await rowOf(settings, "Check for updates automatically").evaluate((el) =>
-      getComputedStyle(el, "::before").getPropertyValue("background-color")
-    );
-    expect(line).toBe("rgba(255, 255, 255, 0.08)");
   }
 );
 
-appTest("Increase Contrast strengthens a settings card's row hairlines", async ({ app }) => {
-  await app.emulateMedia({ contrast: "more" });
-  const settings = await openSettings(app, "General");
-  const folder = rowOf(settings, "Default folder for new pages");
-  await expect(folder).toBeVisible();
-  expect(
-    await folder.evaluate((el) =>
-      getComputedStyle(el, "::before").getPropertyValue("background-color")
-    )
-  ).toBe("rgba(22, 22, 19, 0.22)");
-});
-
-appTest("a button on a settings card is raised white on the card's chip fill", async ({ app }) => {
+appTest("a button in Settings is raised white on a hairline", async ({ app }) => {
   const settings = await openSettings(app, "General");
   const checkNow = settings.getByRole("button", { name: "Check now" });
   await expect(checkNow).toBeVisible();
-  const card = cardOf(checkNow);
 
-  expect(await computed(card, "background-color")).toBe("rgb(243, 242, 239)");
-  expect(await computed(card, "border-top-width")).toBe("0px");
   expect(await computed(checkNow, "background-color")).toBe("rgb(255, 255, 255)");
   expect(await computed(checkNow, "box-shadow")).toContain("0px 0px 0px 0.5px");
   expect(Math.round((await checkNow.boundingBox())!.height)).toBe(24);
+});
+
+appTest("a shortcut in Settings is its glyphs alone, with no cap", async ({ app }) => {
+  const settings = await openSettings(app, "Shortcuts");
+  const navigation = settings.getByRole("list", { name: "Navigation" });
+  const keys = navigation.locator("kbd").first();
+  await expect(keys).toBeVisible();
+
+  expect(await computed(keys, "border-top-color")).toBe("rgba(0, 0, 0, 0)");
+  expect(await computed(keys, "padding-left")).toBe("0px");
+  expect(await computed(keys, "font-size")).toBe("13px");
+  await expect(settings.getByRole("list", { name: "Pages" })).toContainText("New page");
+  await expect(navigation).not.toContainText("New page");
 });
 
 appTest("settings reads as a 600 column centred in its pane", async ({ app }) => {

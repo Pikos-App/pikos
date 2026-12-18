@@ -410,7 +410,7 @@ html.dragging-resize * {
   --surface-content: #fbfbf9;
   --surface-popover: #ffffff;
   --surface-chip: #f3f2ef;
-  /* A control lifted off a chip-filled track or card. In dark it is a clear step lighter than a card, as the Mac's buttons are: the lightest that keeps a picker's tertiary chevron at 3:1 on it. */
+  /* A control lifted off a chip-filled track or the window. In dark it is a clear step lighter than a track, as the Mac's buttons are: the lightest that keeps a picker's tertiary chevron at 3:1 on it. */
   --surface-raised: #ffffff;
   /* A destructive word on a raised control, as Reset and Delete in Settings. Dark's raised fill is light enough that the overdue red falls under 4.5:1 on it. */
   --text-destructive-raised: #b91c1c;
@@ -1092,18 +1092,4 @@ html.theme-transitioning * {
     background-color 200ms ease,
     color 200ms ease,
     border-color 200ms ease !important;
-}
-
-/* Settings: a hairline above each row of a card but its first, inset to the row's text as System
-   Settings draws it. A row is its card's first when it, and every wrapper between it and the card,
-   is a first child; anything else in the card, as a status line, draws no line of its own. */
-[data-settings-card] [data-settings-row]:not(:first-child)::before,
-[data-settings-card] :not(:first-child) [data-settings-row]::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  inset-inline: calc(14px * var(--ui-text-scale, 1));
-  height: 1px;
-  background: var(--border-hairline);
-  pointer-events: none;
 }

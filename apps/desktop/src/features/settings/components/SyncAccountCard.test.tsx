@@ -65,6 +65,18 @@ describe("SyncAccountCard", () => {
     expect(screen.getByText("Personal")).toBeInTheDocument();
   });
 
+  it("says when its most recently synced calendar that's on last synced", () => {
+    const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+    render_({
+      account: account([
+        cal({ lastSyncedAt: minutesAgo(30) }),
+        cal({ displayName: "Work", id: "c2", lastSyncedAt: minutesAgo(5) }),
+        cal({ displayName: "Old", enabled: false, id: "c3", lastSyncedAt: minutesAgo(1) }),
+      ]),
+    });
+    expect(screen.getByText("CalDAV · Synced 5 minutes ago")).toBeInTheDocument();
+  });
+
   it("shows Reconnect needed when a calendar's last resync failed auth", () => {
     render_({ results: { c1: "reconnectNeeded" } });
     expect(screen.getByText(/CalDAV · Reconnect needed/)).toBeInTheDocument();

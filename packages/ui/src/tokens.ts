@@ -306,7 +306,7 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       { dark: rgba(255, 255, 255, 0.07), name: "surface-chip", value: hex("#f3f2ef") },
       {
         dark: hex("#4a4a47"),
-        doc: "A control lifted off a chip-filled track or card. In dark it is a clear step lighter than a card, as the Mac's buttons are: the lightest that keeps a picker's tertiary chevron at 3:1 on it.",
+        doc: "A control lifted off a chip-filled track or the window. In dark it is a clear step lighter than a track, as the Mac's buttons are: the lightest that keeps a picker's tertiary chevron at 3:1 on it.",
         name: "surface-raised",
         value: hex("#ffffff"),
       },

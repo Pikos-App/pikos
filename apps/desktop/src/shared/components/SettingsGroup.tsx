@@ -1,6 +1,8 @@
-// Settings' layout, drawn as System Settings is: a view title, then each group's rows in one tinted
-// card, split by inset hairlines, under 12/600 group headers. In shared/ because another feature's
-// panel, as Import's is, renders its rows inside Settings.
+// Settings' layout: a view title, then each group as a 15/600 title over a hairline rule, its rows on
+// the window with space between them and no lines or cards, as Safari's and Xcode's settings are
+// drawn. Space carries the structure, so a gap between groups is always clearly wider than one
+// between rows. In shared/ because another feature's panel, as Import's is, renders its rows inside
+// Settings.
 
 import type { ReactNode } from "react";
 
@@ -26,13 +28,13 @@ export function SettingsView({
           </p>
         )}
       </header>
-      <div className="mt-[18px] flex flex-col gap-[24px]">{children}</div>
+      <div className="mt-[14px] flex flex-col gap-[36px]">{children}</div>
     </div>
   );
 }
 
-/** A titled block of cards. `action` sits at the header's trailing end, where the list puts Move to
- *  today; `footer` sits under the cards, for a link line or an Add button. */
+/** A titled block of rows. `action` sits at the header's trailing end, where the list puts Move to
+ *  today; `footer` sits under the rows, for a link line or an Add button. */
 export function SettingsGroup({
   action,
   children,
@@ -51,17 +53,17 @@ export function SettingsGroup({
   return (
     <section>
       {hasHeader && (
-        <div className="flex min-h-[calc(26px*var(--ui-text-scale,1))] items-center justify-between pr-[6px] pl-[calc(14px*var(--ui-text-scale,1))]">
-          {title && <h2 className="text-sm font-semibold text-text-secondary">{title}</h2>}
+        <div className="mx-[calc(14px*var(--ui-text-scale,1))] flex min-h-[calc(28px*var(--ui-text-scale,1))] items-center justify-between border-b border-border-hairline pb-[6px]">
+          {title && <h2 className="text-lg font-semibold text-foreground">{title}</h2>}
           {action}
         </div>
       )}
       {description && (
-        <p className="mb-[8px] px-[calc(14px*var(--ui-text-scale,1))] text-sm leading-[calc(16px*var(--ui-text-scale,1))] text-text-tertiary">
+        <p className="mt-[8px] px-[calc(14px*var(--ui-text-scale,1))] text-sm leading-[calc(16px*var(--ui-text-scale,1))] text-text-tertiary">
           {description}
         </p>
       )}
-      <div className={cn("flex flex-col gap-[8px]", hasHeader && !description && "mt-[2px]")}>
+      <div className={cn("flex flex-col gap-[16px]", (hasHeader || description) && "mt-[6px]")}>
         {children}
       </div>
       {footer && <div className="mt-[8px] flex flex-wrap items-center gap-[6px]">{footer}</div>}
@@ -69,25 +71,17 @@ export function SettingsGroup({
   );
 }
 
-/** The tinted card all of a group's rows sit on: the chip fill and an 8pt corner. Dark draws a
- *  hairline just inside its edge, since there the fill alone barely parts from the window. The
- *  hairlines between its rows are app.css's, keyed on `data-settings-card`. */
+/** The rows that belong together within a group, as one account and its calendars: no fill and no
+ *  lines, set apart from the group's other runs of rows by the group's gap. */
 export function SettingsCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div
-      className={cn(
-        "rounded-lg bg-surface-chip py-[4px] dark:shadow-[inset_0_0_0_0.5px_var(--border-hairline)]",
-        className
-      )}
-      data-settings-card
-    >
+    <div className={className} data-settings-card>
       {children}
     </div>
   );
 }
 
-/** A part of a card that isn't a row, such as a chart: padded as a row, and split from the rows
- *  around it by the same hairline. */
+/** A part of a group that isn't a row, such as a chart: padded as a row. */
 export function SettingsBlock({
   children,
   className,
@@ -150,7 +144,7 @@ export function SettingsRow({
           <p className={labelClass}>{label}</p>
         )}
         {description && (
-          <div className="mt-px text-sm leading-[calc(16px*var(--ui-text-scale,1))] text-text-secondary">
+          <div className="mt-px text-sm leading-[calc(16px*var(--ui-text-scale,1))] text-text-tertiary">
             {description}
           </div>
         )}
