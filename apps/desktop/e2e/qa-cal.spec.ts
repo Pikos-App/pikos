@@ -1477,6 +1477,9 @@ appTest(
     await flushWrites(app);
     await app.reload();
     await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
+    // The hidden calendar preloads its week at launch; a click inside that first fetch, which a slow
+    // runner's bridge stretches past a few frames, is no relaunch a person makes.
+    await app.waitForLoadState("networkidle");
 
     const frames = await app.evaluate(
       () =>
