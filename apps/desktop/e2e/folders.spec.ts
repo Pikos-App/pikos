@@ -20,7 +20,11 @@ appTest(
 
     await expect(count).toHaveCSS("opacity", "0");
     expect(await name.boundingBox()).toEqual(shownBox);
-    // Hover is left to the unit test: WebKit never re-styles on hover for the nested rules the dev server serves.
+
+    await projects.hover();
+    await expect(count).toHaveCSS("opacity", "1");
+    expect(await name.boundingBox()).toEqual(shownBox);
+
     const inbox = sidebar.getByRole("button", { exact: true, name: "Inbox 1" });
     await expect(inbox.getByText("1", { exact: true })).toHaveCSS("opacity", "1");
   }
