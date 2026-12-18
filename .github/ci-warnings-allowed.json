@@ -18,5 +18,9 @@
   {
     "pattern": "xcodebuild: WARNING: Using the first of multiple matching destinations",
     "why": "The runner image has several simulators matching the iPhone named in _ios.yml, and any of them runs the tests the same."
+  },
+  {
+    "pattern": "Docker pull failed with exit code \\d+, back off [\\d.]+ seconds before retry",
+    "why": "The GitHub runner retries pulling a job's container image after a registry hiccup; the retry is the runner's, and a pull that never succeeds fails its job on its own."
   }
 ]
