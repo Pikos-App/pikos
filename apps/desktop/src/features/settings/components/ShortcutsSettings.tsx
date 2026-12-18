@@ -16,7 +16,15 @@ import { Keyboard } from "@/shared/keyboard/registry";
 
 /** Section order on the page. Anything in a group not named here follows, in
  *  registration order, so a new group shows up rather than disappearing. */
-const GROUP_ORDER = ["Navigation", "Page list", "Editor", "Quick Add", "Calendar"];
+const GROUP_ORDER = [
+  "Navigation",
+  "Pages",
+  "Page list",
+  "Editor",
+  "Quick Add",
+  "Calendar",
+  "Panels and app",
+];
 
 /** Bindings registered as a family of near-identical entries, documented once.
  *  They register unlabelled so they stay out of the catalog and the command
@@ -88,10 +96,7 @@ export function ShortcutsSettings() {
                     label={item.label}
                     labelClassName="font-normal"
                   >
-                    <Keycap
-                      className="h-[calc(20px*var(--ui-text-scale,1))] px-[6px] text-sm"
-                      combo={item.combo}
-                    />
+                    <Keycap combo={item.combo} tone="plain" />
                   </SettingsRow>
                 </li>
               ))}

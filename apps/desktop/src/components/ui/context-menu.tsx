@@ -188,11 +188,11 @@ function ContextMenuItem({
       data-inset={inset}
       data-slot="context-menu-item"
       data-variant={variant}
+      onPointerLeave={ignoreLeaveWhileClosing}
       onPointerUp={(event) => {
         ignoreRightButtonRelease(event);
         onPointerUp?.(event);
       }}
-      onPointerLeave={ignoreLeaveWhileClosing}
       onSelect={markPicked(onSelect)}
       {...props}
     />

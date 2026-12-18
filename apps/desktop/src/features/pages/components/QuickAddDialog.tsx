@@ -102,7 +102,7 @@ export function QuickAddDialog() {
   // Mod+N opens the dialog from anywhere; idempotent when already open.
   useKeyboardShortcut("Mod+N", () => setOpenDialog("quick-add"), {
     allowInInputs: true,
-    group: "Navigation",
+    group: "Pages",
     label: "New page",
   });
 

@@ -259,7 +259,7 @@ export function SearchPalette() {
     () => {
       if (!isOpen) setOpenDialog("search", COMMAND_PREFILL);
     },
-    { allowInInputs: true, group: "Navigation", inPalette: false, label: "Run a command" }
+    { allowInInputs: true, group: "Panels and app", inPalette: false, label: "Run a command" }
   );
 
   const lastInputAtRef = useRef(Number.NEGATIVE_INFINITY);

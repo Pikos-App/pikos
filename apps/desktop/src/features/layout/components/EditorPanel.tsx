@@ -44,7 +44,7 @@ export function EditorPanel() {
     },
     {
       allowInInputs: true,
-      group: "Navigation",
+      group: "Panels and app",
       label: ui.rightPanel === "calendar" ? "Hide calendar" : "Show calendar",
     }
   );
@@ -82,7 +82,7 @@ export function EditorPanel() {
 
   useKeyboardShortcut("Mod+\\", leftNav.toggle, {
     allowInInputs: true,
-    group: "Navigation",
+    group: "Panels and app",
     label: leftNav.isOpen ? "Hide sidebar" : "Show sidebar",
   });
   useViewMenu();

@@ -18,7 +18,7 @@ export function ExportPageShortcut() {
     },
     {
       allowInInputs: true,
-      group: "Navigation",
+      group: "Pages",
       label: "Export page as Markdown",
       preventDefault: true,
       when: () => Boolean(activePage) && !Keyboard.isModalOpen(),

@@ -253,12 +253,12 @@ export function useGlobalShortcuts() {
 
   useKeyboardShortcut("Mod+,", () => setSettingsOpen(!settingsOpen), {
     allowInInputs: true,
-    group: "Navigation",
+    group: "Panels and app",
     label: "Settings",
   });
   useKeyboardShortcut("Mod+W", () => setActivePage(null), {
     allowInInputs: true,
-    group: "Navigation",
+    group: "Pages",
     label: "Close page",
   });
   useKeyboardShortcut("Mod+[", () => void stepHistory(-1), {
@@ -278,7 +278,7 @@ export function useGlobalShortcuts() {
       setSettingsSection("shortcuts");
       setSettingsOpen(true);
     },
-    { allowInInputs: true, group: "Navigation", label: "Keyboard shortcuts" }
+    { allowInInputs: true, group: "Panels and app", label: "Keyboard shortcuts" }
   );
 
   // Allowed in inputs because the surface being sized is often one itself.

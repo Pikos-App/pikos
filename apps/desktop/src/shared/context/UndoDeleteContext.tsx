@@ -263,7 +263,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
       undoable[undoable.length - 1]?.action?.onClick();
     },
     {
-      group: "Navigation",
+      group: "Pages",
       label: "Undo delete",
       when: () => toastItems.some(isUndoable),
     }

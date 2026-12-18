@@ -254,19 +254,27 @@ appTest(
   { tag: ["@SET-06"] },
   async ({ app }) => {
     const settings = await openSettings(app, "Shortcuts");
-    const groups = ["Navigation", "Page list", "Editor", "Quick Add", "Calendar"];
+    const groups = [
+      "Navigation",
+      "Pages",
+      "Page list",
+      "Editor",
+      "Quick Add",
+      "Calendar",
+      "Panels and app",
+    ];
 
-    await appTest.step("SET-06 the five groups are listed", async () => {
+    await appTest.step("SET-06 every group is listed", async () => {
       for (const group of groups) {
         await expect(settings.getByRole("list", { name: group })).toBeVisible();
       }
     });
 
-    await appTest.step("SET-06 the palette's own keys are listed under Navigation", async () => {
+    await appTest.step("SET-06 the palette's own keys are listed", async () => {
       const navigation = settings.getByRole("list", { name: "Navigation" });
-      for (const label of ["Search pages", "Run a command"]) {
-        await expect(navigation.getByText(label, { exact: true })).toBeVisible();
-      }
+      await expect(navigation.getByText("Search pages", { exact: true })).toBeVisible();
+      const panels = settings.getByRole("list", { name: "Panels and app" });
+      await expect(panels.getByText("Run a command", { exact: true })).toBeVisible();
     });
 
     await appTest.step("SET-06 the calendar's keys are listed under Calendar", async () => {
