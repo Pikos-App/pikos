@@ -211,6 +211,27 @@ appTest("a button is 24 tall with a 6pt corner and 12/500 text", async ({ app })
 });
 
 appTest(
+  "the week's day header keeps one height with and without today's circle",
+  async ({ app }) => {
+    await openCalendarMode(app);
+    const calendar = calendarOf(app);
+    const today = calendar.locator(".bg-interactive-fill.rounded-full");
+    await expect(today).toBeVisible();
+    const header = calendar
+      .getByRole("button", { name: /^[A-Z][a-z]+day, [A-Z][a-z]+ \d+$/ })
+      .first();
+    const thisWeek = (await header.boundingBox())!.height;
+
+    const circle = (await today.boundingBox())!;
+    expect(circle.width).toBe(circle.height);
+
+    await app.getByRole("button", { exact: true, name: "Next week" }).click();
+    await expect(today).toHaveCount(0);
+    expect((await header.boundingBox())!.height).toBe(thisWeek);
+  }
+);
+
+appTest(
   "a keycap is one cap in the system font at 11/500, modifiers in the platform's order",
   async ({ app }) => {
     await app.keyboard.press(mod("Mod+k"));
