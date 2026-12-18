@@ -9,7 +9,7 @@ import {
   MENU_SEPARATOR_CLASS,
 } from "@/shared/components/floatingPanel";
 
-import { markPicked } from "./menu-pick";
+import { ignoreLeaveWhileClosing, markPicked } from "./menu-pick";
 
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
@@ -72,6 +72,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-slot="dropdown-menu-item"
       data-variant={variant}
+      onPointerLeave={ignoreLeaveWhileClosing}
       onSelect={markPicked(onSelect)}
       {...props}
     />
@@ -94,6 +95,7 @@ function DropdownMenuCheckboxItem({
       )}
       data-slot="dropdown-menu-checkbox-item"
       {...(checked !== undefined && { checked })}
+      onPointerLeave={ignoreLeaveWhileClosing}
       onSelect={markPicked(onSelect)}
       {...props}
     >
@@ -127,6 +129,7 @@ function DropdownMenuRadioItem({
         className
       )}
       data-slot="dropdown-menu-radio-item"
+      onPointerLeave={ignoreLeaveWhileClosing}
       onSelect={markPicked(onSelect)}
       {...props}
     >

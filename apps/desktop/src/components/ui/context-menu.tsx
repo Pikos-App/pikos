@@ -10,7 +10,7 @@ import {
 } from "@/shared/components/floatingPanel";
 import { createLogger } from "@/shared/logger";
 
-import { markPicked } from "./menu-pick";
+import { ignoreLeaveWhileClosing, markPicked } from "./menu-pick";
 
 function ContextMenu({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
   return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />;
@@ -192,6 +192,7 @@ function ContextMenuItem({
         ignoreRightButtonRelease(event);
         onPointerUp?.(event);
       }}
+      onPointerLeave={ignoreLeaveWhileClosing}
       onSelect={markPicked(onSelect)}
       {...props}
     />
@@ -212,6 +213,7 @@ function ContextMenuCheckboxItem({
         className
       )}
       data-slot="context-menu-checkbox-item"
+      onPointerLeave={ignoreLeaveWhileClosing}
       onSelect={markPicked(onSelect)}
       {...props}
     >
@@ -239,6 +241,7 @@ function ContextMenuRadioItem({
         className
       )}
       data-slot="context-menu-radio-item"
+      onPointerLeave={ignoreLeaveWhileClosing}
       onSelect={markPicked(onSelect)}
       {...props}
     >
