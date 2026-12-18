@@ -26,7 +26,9 @@ export function listShift(indexOf: Map<string, number>, rows: VirtualRow[]): num
  * stayed in place relative to each other sit where they were. The shift most of those rows moved
  * by is the list's; a row that moved by any other amount moved itself, and is never followed.
  * With none of them left, the offset stays as it was. Only a change of `data`, the rows loaded,
- * moves the scroll: rows shifting because a section was expanded are the user's own doing.
+ * moves the scroll: rows shifting because a section was expanded are the user's own doing. A list
+ * whose `data` is null hasn't loaded, so what it shows, like Completed alone, isn't kept still: a
+ * long list would otherwise open at its foot, following Completed down past every row.
  */
 export function useScrollAnchor(
   listRef: RefObject<HTMLDivElement | null>,
@@ -53,12 +55,12 @@ export function useScrollAnchor(
   useEffect(() => {
     const el = listRef.current;
     const first = items.find((item) => item.end > (el?.scrollTop ?? 0));
-    if (!el || !first) {
+    if (data === null || !el || !first) {
       seen.current = null;
       return;
     }
     seen.current = {
-      data: data ?? "",
+      data,
       delta: first.start - el.scrollTop,
       firstKey: rows[first.index]?.key ?? "",
       indexOf: new Map(items.map((item) => [rows[item.index]?.key ?? "", item.index])),

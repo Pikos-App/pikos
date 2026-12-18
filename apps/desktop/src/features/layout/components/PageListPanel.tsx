@@ -304,11 +304,12 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     for (const [section, span] of spans) cached.ensure(section, span.first, span.last);
   }, [rows.length, cached?.ids.length, firstVisible, lastVisible, scrolledRows]);
 
+  const hasLoaded = cached !== null && !(cached.loading && cached.ids.length === 0);
   useScrollAnchor(
     listRef,
     virtualizer,
     rows,
-    cached ? `${cached.ids.length}|${cached.sections.map((x) => x.count).join(",")}` : null
+    hasLoaded ? `${cached.ids.length}|${cached.sections.map((x) => x.count).join(",")}` : null
   );
 
   const rowsRef = useRef<HTMLDivElement>(null);
