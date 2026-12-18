@@ -7,7 +7,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import {
-  test as appTest,
+  test as base,
   centreInView,
   expect,
   gutterLabel,
@@ -16,6 +16,15 @@ import {
   openEditorForPage,
   quickAdd,
 } from "./fixtures";
+
+// The colours measured here are light mode's. Stored rather than emulated, since Linux hides
+// System and always starts dark.
+const appTest = base.extend({
+  context: async ({ context }, use) => {
+    await context.addInitScript(() => localStorage.setItem("pikos-theme", "light"));
+    await use(context);
+  },
+});
 
 function calendarOf(app: Page) {
   return app.getByRole("region", { name: "Week calendar" });
@@ -202,15 +211,16 @@ appTest("a button is 24 tall with a 6pt corner and 12/500 text", async ({ app })
 });
 
 appTest(
-  "a keycap is one cap in the system font at 11/500, modifiers in Apple's order",
+  "a keycap is one cap in the system font at 11/500, modifiers in the platform's order",
   async ({ app }) => {
     await app.keyboard.press(mod("Mod+k"));
     await app
       .getByRole("dialog")
       .getByPlaceholder("Search pages, or > for commands…")
       .fill(">calendar");
-    // Registered as Mod+Shift+C; the Mac writes ⇧ before ⌘.
-    const cap = app.getByRole("dialog").locator("kbd", { hasText: "⇧⌘C" }).first();
+    // Registered as Mod+Shift+C; the Mac writes ⇧ before ⌘, elsewhere Ctrl comes first.
+    const label = process.platform === "darwin" ? "⇧⌘C" : "Ctrl+Shift+C";
+    const cap = app.getByRole("dialog").locator("kbd", { hasText: label }).first();
     await expect(cap).toBeVisible();
 
     expect(await computed(cap, "font-size")).toBe("11px");

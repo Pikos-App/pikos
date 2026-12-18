@@ -76,7 +76,7 @@ appTest(
       const editor = await openEditorForPage(app, "Link this page to another");
       await editor.getByRole("button", { name: "Welcome to Pikos" }).click();
 
-      await expect(editor).toContainText("Everything stays on your device");
+      await expect(editor).toContainText("Your pages stay on this device");
     });
   }
 );

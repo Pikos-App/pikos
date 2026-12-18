@@ -23,9 +23,13 @@ const appTest = base.extend<{ theme: Theme }>({
 
 async function scan(app: Page, label: string, knownRules: string[] = []) {
   // axe reads composited colors, so scanning mid-fade (Radix fade-ins, slow CI) reports
-  // transient color-contrast violations. finish() snaps animations to their end state.
+  // transient color-contrast violations. finish() snaps animations to their end state, all but a
+  // toast's countdown, whose end dismisses the toast and fades it out under the scan.
   await app.evaluate(() => {
     for (const anim of document.getAnimations()) {
+      const target = (anim.effect as KeyframeEffect | null)?.target;
+      if (target?.closest("[data-toast-countdown]")) continue;
+
       try {
         anim.finish();
       } catch {

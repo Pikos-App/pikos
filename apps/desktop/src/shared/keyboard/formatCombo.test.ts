@@ -1,13 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// The platform is pinned where the app reads it, not by mocking the module: vitest settles a
+// queued unmock and the next test's mock in parallel, so either could win.
 async function loadFor(platform: "mac" | "other") {
   vi.resetModules();
-  vi.doMock("@/shared/constants/platform", () => ({ IS_MACOS: platform === "mac" }));
+  vi.stubGlobal("navigator", {
+    ...navigator,
+    platform: platform === "mac" ? "MacIntel" : "Linux x86_64",
+  });
   return import("./formatCombo");
 }
 
 afterEach(() => {
-  vi.doUnmock("@/shared/constants/platform");
+  vi.unstubAllGlobals();
 });
 
 describe("formatCombo on the Mac", () => {
