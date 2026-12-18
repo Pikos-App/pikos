@@ -1028,6 +1028,37 @@ describe("useRecurrenceExpansion — async in-flight", () => {
     expect(expand).toHaveBeenLastCalledWith(expect.anything(), "2026-03-07", "2026-04-01");
   });
 
+  it("a jump back to a week shown a few jumps ago draws its occurrences without a fetch", async () => {
+    const pages = [makePage({ scheduledStart: "2026-03-02T09:00:00" })];
+    const expand = vi.fn(EXPAND);
+    const { rerender, result } = renderHook(
+      ({ days }: { days: Date[] }) =>
+        useRecurrenceExpansion({
+          days,
+          expandRecurrenceRange: expand,
+          listOverridesForRules: NOOP_LIST_SCHEDULES,
+          margin: 7,
+          pages,
+          recurrenceRules: [makeRule()],
+        }),
+      { initialProps: { days: weekDays(new Date(2026, 2, 9)) } }
+    );
+    const starts = () =>
+      result.current
+        .filter((p): p is VirtualOccurrence => "isVirtual" in p)
+        .map((p) => p.scheduledStart);
+    await waitFor(() => expect(starts()).toEqual(["2026-03-09T09:00:00"]));
+    rerender({ days: weekDays(new Date(2026, 3, 6)) });
+    await waitFor(() => expect(starts()).toEqual(["2026-04-06T09:00:00"]));
+    rerender({ days: weekDays(new Date(2026, 4, 4)) });
+    await waitFor(() => expect(starts()).toEqual(["2026-05-04T09:00:00"]));
+
+    rerender({ days: weekDays(new Date(2026, 2, 9)) });
+
+    expect(starts()).toEqual(["2026-03-09T09:00:00"]);
+    expect(expand).toHaveBeenCalledTimes(3);
+  });
+
   it("a remount sharing a hold draws its occurrences and moved rows in the first frame", async () => {
     const pages = [makePage({ scheduledStart: "2026-03-02T09:00:00", ...SYNCED })];
     const hold = new ExpansionHold();

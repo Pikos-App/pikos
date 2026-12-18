@@ -55,8 +55,13 @@ interface HeldExpansion {
   start: string;
 }
 
-const holds = (held: HeldExpansion | null, rulesKey: string, start: string, end: string) =>
-  held !== null && held.rulesKey === rulesKey && held.start <= start && held.end >= end;
+const holds = (held: HeldExpansion, rulesKey: string, start: string, end: string) =>
+  held.rulesKey === rulesKey && held.start <= start && held.end >= end;
+
+/** Expansions a hold keeps for its rule set, newest first. A shown range's margin reaches the
+ *  next step, not a jump back to today, so the ranges shown lately stay held too and a return to
+ *  one draws its occurrences in its first frame rather than a fetch later. */
+const KEPT_EXPANSIONS = 8;
 
 /** The part of a held expansion from `start` to `end`. The engine places an occurrence in a
  *  range by its start, and local ISO strings order as their instants do. */
@@ -115,7 +120,7 @@ class LatestRequest {
  * it, across every caller: the calendar's preload and the calendar itself fill one hold.
  */
 export class ExpansionHold {
-  private held: HeldExpansion | null = null;
+  private held: HeldExpansion[] = [];
   private last: Map<string, RawOccurrence[]> | null = null;
   private listeners = new Set<() => void>();
   private schedules = NO_SCHEDULES;
@@ -128,16 +133,21 @@ export class ExpansionHold {
   };
 
   holds(rulesKey: string, start: string, end: string): boolean {
-    return holds(this.held, rulesKey, start, end);
+    return this.covering(rulesKey, start, end) !== undefined;
   }
 
-  /** Everything held, margin included; a new map each time the hold is refilled. */
-  window = (): Map<string, RawOccurrence[]> | null => this.held?.byRule ?? null;
+  private covering(rulesKey: string, start: string, end: string): HeldExpansion | undefined {
+    return this.held.find((held) => holds(held, rulesKey, start, end));
+  }
+
+  /** The newest expansion, margin included; a new map each time the hold is refilled. */
+  window = (): Map<string, RawOccurrence[]> | null => this.held[0]?.byRule ?? null;
 
   overrides = (): PageSchedule[] => this.schedules;
 
   set(held: HeldExpansion): void {
-    this.held = held;
+    const kept = this.held.filter((h) => h.rulesKey === held.rulesKey);
+    this.held = [held, ...kept].slice(0, KEPT_EXPANSIONS);
     this.notify();
   }
 
@@ -184,11 +194,13 @@ export class ExpansionHold {
     for (const listener of this.listeners) listener();
   }
 
-  /** Occurrences from `start` to `end`, or the last held while that range loads; the same map
+  /** Occurrences from `start` to `end`, or the newest held while that range loads; the same map
    *  while its contents are. */
   read(rulesKey: string, start: string, end: string): Map<string, RawOccurrence[]> | null {
-    if (!this.held) return null;
-    const next = this.holds(rulesKey, start, end) ? slice(this.held, start, end) : this.held.byRule;
+    const newest = this.held[0];
+    if (!newest) return null;
+    const covering = this.covering(rulesKey, start, end);
+    const next = covering ? slice(covering, start, end) : newest.byRule;
     const last = this.last;
     if (
       last &&
@@ -448,7 +460,8 @@ export function useRecurrenceExpansion(
   const { days, hold, margin = 0, pages, recurrenceRules } = params;
 
   // Empty until the first IPC batch resolves, then kept across a range change (stale-while-revalidate) so a
-  // nearby nav keeps showing virtuals; a jump past the margin renders without them for a frame.
+  // nearby nav keeps showing virtuals; a jump past the margin to a range not held lately renders
+  // without them for a frame.
   const [ownHold] = useState(() => new ExpansionHold());
   const expansion = hold ?? ownHold;
   const { endStr, readEnd, readStart, rulesKey, startStr } = useExpansionLoads(params, expansion);
