@@ -408,6 +408,8 @@ html.dragging-resize * {
          shared surfaces and borders above until it takes its own polish. ─── */
   /* The list and page panes' one ground. */
   --surface-content: #fbfbf9;
+  /* Settings' window, the ground its cards sit on, as System Settings draws it. In light a shade under the white cards, the sidebar's grey, so a card reads by its fill; dark keeps the content ground, which the popover-grey cards lift off. */
+  --surface-settings: #f3f2ef;
   --surface-popover: #ffffff;
   --surface-chip: #f3f2ef;
   /* A control lifted off a chip-filled track or the window. In dark it is a clear step lighter than a track, as the Mac's buttons are: the lightest that keeps a picker's tertiary chevron at 3:1 on it. */
@@ -566,6 +568,7 @@ html.dragging-resize * {
   /* ─── Desktop — the Mac's grounds, lines and fills. Not a native group, so the phone keeps the
          shared surfaces and borders above until it takes its own polish. ─── */
   --surface-content: #1b1b19;
+  --surface-settings: #1b1b19;
   --surface-popover: #262624;
   --surface-chip: rgba(255, 255, 255, 0.07);
   --surface-raised: #4a4a47;
@@ -674,6 +677,7 @@ html.dragging-resize * {
   --color-surface-selected: var(--surface-selected);
   --color-surface-nav-selected: var(--surface-nav-selected);
   --color-surface-content: var(--surface-content);
+  --color-surface-settings: var(--surface-settings);
   --color-surface-popover: var(--surface-popover);
   --color-surface-chip: var(--surface-chip);
   --color-surface-raised: var(--surface-raised);
@@ -1092,4 +1096,18 @@ html.theme-transitioning * {
     background-color 200ms ease,
     color 200ms ease,
     border-color 200ms ease !important;
+}
+
+/* Settings: a hairline above each row of a card but its first, inset to the row's text as System
+   Settings draws it. A row is its card's first when it, and every wrapper between it and the card,
+   is a first child; anything else in the card, as a status line, draws no line of its own. */
+[data-settings-card] [data-settings-row]:not(:first-child)::before,
+[data-settings-card] :not(:first-child) [data-settings-row]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: calc(14px * var(--ui-text-scale, 1));
+  height: 1px;
+  background: var(--border-hairline);
+  pointer-events: none;
 }

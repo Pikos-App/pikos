@@ -11,16 +11,10 @@ const log = createLogger("GeneralSettingsFeedback");
 
 export function GeneralSettingsFeedback() {
   return (
-    <SettingsGroup
-      description="Found a bug or have a suggestion? I'd love to hear from you."
-      title="Feedback"
-    >
+    <SettingsGroup title="Feedback">
       <SettingsCard>
         <CopyEmailRow />
-        <SettingsRow
-          description="Opens pikos.app with your version info pre-filled."
-          label="Report a bug"
-        >
+        <SettingsRow label="Report a bug">
           <Button
             onClick={() => {
               const os = IS_MACOS ? "macOS" : "Linux";
@@ -33,10 +27,7 @@ export function GeneralSettingsFeedback() {
             Report
           </Button>
         </SettingsRow>
-        <SettingsRow
-          description="Opens pikos.log so you can review and copy what to share."
-          label="Open log file"
-        >
+        <SettingsRow label="Open log file">
           <Button onClick={() => void handleOpenLogFile()} variant="raised">
             <FileText className="size-3.5 text-text-secondary" />
             Open

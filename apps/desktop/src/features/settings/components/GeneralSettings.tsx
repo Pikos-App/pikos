@@ -34,10 +34,7 @@ function ResetPreferencesGroup() {
   return (
     <SettingsGroup>
       <SettingsCard>
-        <SettingsRow
-          description="Returns every setting to its default. Your pages are not touched."
-          label="Reset preferences"
-        >
+        <SettingsRow description="Your pages are not touched." label="Reset preferences">
           <Button
             className="text-destructive-raised"
             onClick={() => setConfirming(true)}

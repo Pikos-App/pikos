@@ -302,6 +302,12 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         name: "surface-content",
         value: hex("#fbfbf9"),
       },
+      {
+        dark: hex("#1b1b19"),
+        doc: "Settings' window, the ground its cards sit on, as System Settings draws it. In light a shade under the white cards, the sidebar's grey, so a card reads by its fill; dark keeps the content ground, which the popover-grey cards lift off.",
+        name: "surface-settings",
+        value: hex("#f3f2ef"),
+      },
       { dark: hex("#262624"), name: "surface-popover", value: hex("#ffffff") },
       { dark: rgba(255, 255, 255, 0.07), name: "surface-chip", value: hex("#f3f2ef") },
       {
@@ -552,6 +558,7 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       "surface-selected",
       "surface-nav-selected",
       "surface-content",
+      "surface-settings",
       "surface-popover",
       "surface-chip",
       "surface-raised",

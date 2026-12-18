@@ -4,7 +4,7 @@ import { SettingPicker } from "./SettingPicker";
 
 interface SettingSelectProps<T extends string | number> {
   label: string;
-  description: React.ReactNode;
+  description?: React.ReactNode;
   options: readonly { id: T; label: string }[];
   value: T;
   onChange: (value: T) => void;

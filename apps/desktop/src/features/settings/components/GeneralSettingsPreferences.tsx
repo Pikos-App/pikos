@@ -68,43 +68,34 @@ export function GeneralSettingsPreferences() {
   return (
     <SettingsGroup title="Preferences">
       <SettingsCard>
-        <SettingChoice
-          description="Choose how Pikos looks."
-          label="Theme"
-          onChange={setTheme}
-          options={THEME_OPTIONS}
-          value={mode}
-        />
+        <SettingChoice label="Theme" onChange={setTheme} options={THEME_OPTIONS} value={mode} />
         <SettingSelect
-          description="Text size in the sidebar, lists, dialogs and menus."
+          description="Sidebar, lists, dialogs and menus."
           label="Interface text size"
           onChange={setInterfaceTextScale}
           options={TEXT_SCALE_OPTIONS}
           value={interfaceTextScale}
         />
         <SettingChoice
-          description="How tightly rows pack in the page and folder lists."
           label="List density"
           onChange={setListDensity}
           options={LIST_DENSITY_OPTIONS}
           value={listDensity}
         />
         <SettingSelect
-          description="Body text size in the editor."
           label="Editor text size"
           onChange={setFontSize}
           options={FONT_SIZE_OPTIONS}
           value={fontSize}
         />
         <SettingChoice
-          description="How wide the text area is."
           label="Editor line width"
           onChange={setLineWidth}
           options={LINE_WIDTH_OPTIONS}
           value={lineWidth}
         />
         <SettingsRow
-          description="Where a new page goes when you make it outside a folder or the Inbox, such as from Today."
+          description="For a page made outside a folder, such as from Today."
           label="Default folder for new pages"
         >
           <SearchablePopover

@@ -57,8 +57,7 @@ export function GeneralSettingsAbout() {
               src="/pikos-symbol.svg"
             />
           }
-        />
-        <SettingsRow htmlFor="general-auto-updates" label="Check for updates automatically">
+        >
           <Button
             disabled={status.state === "checking"}
             onClick={() => updater.checkForUpdates()}
@@ -66,6 +65,8 @@ export function GeneralSettingsAbout() {
           >
             Check now
           </Button>
+        </SettingsRow>
+        <SettingsRow htmlFor="general-auto-updates" label="Check for updates automatically">
           <Switch
             checked={autoUpdateEnabled}
             id="general-auto-updates"

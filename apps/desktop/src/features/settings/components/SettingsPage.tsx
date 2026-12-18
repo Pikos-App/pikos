@@ -125,7 +125,7 @@ export function SettingsPage() {
   return (
     <div
       aria-label="Settings"
-      className="fixed inset-x-0 bottom-0 z-50 flex bg-background text-foreground"
+      className="fixed inset-x-0 bottom-0 z-50 flex bg-surface-settings text-foreground"
       data-modal-surface
       role="region"
       // Below Windows' and Linux's 30px title bar; the Mac has none, its panes' headers are it.

@@ -4,7 +4,7 @@ import { SettingsRow } from "@/shared/components/SettingsGroup";
 
 interface SettingChoiceProps<T extends string | number> {
   label: string;
-  description: string;
+  description?: string;
   options: readonly { id: T; label: string }[];
   value: T;
   onChange: (value: T) => void;

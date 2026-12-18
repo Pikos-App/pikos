@@ -306,51 +306,57 @@ function contrastRatio(a: readonly number[], b: readonly number[]): number {
 }
 
 appTest(
-  "a settings group is a 15/600 title over a hairline rule, its rows open on the window",
+  "a settings group is a 13/600 title over a white card on a darker window, rows split by inset hairlines",
   async ({ app }) => {
     const settings = await openSettings(app, "General");
     const title = settings.getByRole("heading", { level: 2, name: "Preferences" });
+    const theme = rowOf(settings, "Theme");
     const folder = rowOf(settings, "Default folder for new pages");
     await expect(folder).toBeVisible();
 
-    expect(await computed(title, "font-size")).toBe("15px");
+    expect(await computed(title, "font-size")).toBe("13px");
     expect(await computed(title, "font-weight")).toBe("600");
     expect(await computed(title, "color")).toBe("rgb(22, 22, 19)");
-    const header = title.locator("xpath=..");
-    expect(await computed(header, "border-bottom-width")).toBe("1px");
-    expect(await computed(header, "border-bottom-color")).toBe("rgba(22, 22, 19, 0.08)");
 
-    const group = cardOf(folder);
-    expect(await computed(group, "background-color"), "no card fill").toBe("rgba(0, 0, 0, 0)");
-    expect(await computed(group, "box-shadow")).toBe("none");
-    expect(
-      await folder.evaluate((el) => getComputedStyle(el, "::before").getPropertyValue("content")),
-      "no line between rows"
-    ).toBe("none");
+    const card = cardOf(folder);
+    expect(await computed(card, "background-color")).toBe("rgb(255, 255, 255)");
+    expect(await computed(card, "box-shadow")).toContain("0px 0px 0px 0.5px");
+    expect(await drawnBackground(card.locator("xpath=.."))).toEqual([243, 242, 239]);
+
+    const line = (row: Locator) =>
+      row.evaluate((el) => {
+        const before = getComputedStyle(el, "::before");
+        return { color: before.backgroundColor, content: before.content, left: before.left };
+      });
+    expect((await line(theme)).content, "the card's first row draws no line").toBe("none");
+    expect(await line(folder)).toEqual({
+      color: "rgba(22, 22, 19, 0.08)",
+      content: '""',
+      left: "14px",
+    });
   }
 );
 
-appTest("the gap between settings groups is clearly wider than between rows", async ({ app }) => {
+appTest("the gap between settings cards is wider than a row's own padding", async ({ app }) => {
   const settings = await openSettings(app, "General");
   const folder = rowOf(settings, "Default folder for new pages");
-  const editorWidth = rowOf(settings, "Editor line width");
   const feedback = settings
     .getByRole("heading", { level: 2, name: "Feedback" })
     .locator("xpath=..");
   await expect(folder).toBeVisible();
 
-  const rowGap = (await folder.boundingBox())!.y - bottomOf((await editorWidth.boundingBox())!);
-  const groupGap = (await feedback.boundingBox())!.y - bottomOf((await folder.boundingBox())!);
-  expect(groupGap).toBeGreaterThanOrEqual(32);
-  expect(groupGap).toBeGreaterThanOrEqual(rowGap + 28);
+  const groupGap =
+    (await feedback.boundingBox())!.y - bottomOf((await cardOf(folder).boundingBox())!);
+  expect(groupGap).toBeGreaterThanOrEqual(20);
+  expect(Math.round((await rowOf(settings, "Theme").boundingBox())!.height)).toBe(40);
 });
 
-appTest("Increase Contrast strengthens a settings group's rule", async ({ app }) => {
+appTest("Increase Contrast strengthens the lines between a card's rows", async ({ app }) => {
   await app.emulateMedia({ contrast: "more" });
   const settings = await openSettings(app, "General");
-  const title = settings.getByRole("heading", { level: 2, name: "Preferences" });
-  await expect(title).toBeVisible();
-  expect(await computed(title.locator("xpath=.."), "border-bottom-color")).toBe(
+  const folder = rowOf(settings, "Default folder for new pages");
+  await expect(folder).toBeVisible();
+  expect(await folder.evaluate((el) => getComputedStyle(el, "::before").backgroundColor)).toBe(
     "rgba(22, 22, 19, 0.22)"
   );
 });

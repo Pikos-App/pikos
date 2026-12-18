@@ -1,8 +1,6 @@
-// Settings' layout: a view title, then each group as a 15/600 title over a hairline rule, its rows on
-// the window with space between them and no lines or cards, as Safari's and Xcode's settings are
-// drawn. Space carries the structure, so a gap between groups is always clearly wider than one
-// between rows. In shared/ because another feature's panel, as Import's is, renders its rows inside
-// Settings.
+// Settings' layout, drawn as System Settings is: a view title, then each group as a 13/600 title over
+// a white card of rows split by inset hairlines, on a window a shade darker than the card. In shared/
+// because another feature's panel, as Import's is, renders its rows inside Settings.
 
 import type { ReactNode } from "react";
 
@@ -28,7 +26,7 @@ export function SettingsView({
           </p>
         )}
       </header>
-      <div className="mt-[14px] flex flex-col gap-[36px]">{children}</div>
+      <div className="mt-[14px] flex flex-col gap-[24px]">{children}</div>
     </div>
   );
 }
@@ -53,17 +51,17 @@ export function SettingsGroup({
   return (
     <section>
       {hasHeader && (
-        <div className="mx-[calc(14px*var(--ui-text-scale,1))] flex min-h-[calc(28px*var(--ui-text-scale,1))] items-center justify-between border-b border-border-hairline pb-[6px]">
-          {title && <h2 className="text-lg font-semibold text-foreground">{title}</h2>}
+        <div className="mx-[calc(14px*var(--ui-text-scale,1))] flex min-h-[calc(24px*var(--ui-text-scale,1))] items-center justify-between">
+          {title && <h2 className="text-base font-semibold text-foreground">{title}</h2>}
           {action}
         </div>
       )}
       {description && (
-        <p className="mt-[8px] px-[calc(14px*var(--ui-text-scale,1))] text-sm leading-[calc(16px*var(--ui-text-scale,1))] text-text-tertiary">
+        <p className="mt-[2px] px-[calc(14px*var(--ui-text-scale,1))] text-sm leading-[calc(16px*var(--ui-text-scale,1))] text-text-tertiary">
           {description}
         </p>
       )}
-      <div className={cn("flex flex-col gap-[16px]", (hasHeader || description) && "mt-[6px]")}>
+      <div className={cn("flex flex-col gap-[12px]", (hasHeader || description) && "mt-[6px]")}>
         {children}
       </div>
       {footer && <div className="mt-[8px] flex flex-wrap items-center gap-[6px]">{footer}</div>}
@@ -71,17 +69,24 @@ export function SettingsGroup({
   );
 }
 
-/** The rows that belong together within a group, as one account and its calendars: no fill and no
- *  lines, set apart from the group's other runs of rows by the group's gap. */
+/** The card a group's rows sit on: the popover's fill, an 8pt corner and a half-point ring. The
+ *  hairlines between its rows are app.css's, keyed on `data-settings-card`. */
 export function SettingsCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={className} data-settings-card>
+    <div
+      className={cn(
+        "rounded-lg bg-card shadow-[0_0_0_0.5px_var(--border-hairline-strong)]",
+        className
+      )}
+      data-settings-card
+    >
       {children}
     </div>
   );
 }
 
-/** A part of a group that isn't a row, such as a chart: padded as a row. */
+/** A part of a card that isn't a row, such as a chart: padded as a row, and split from the rows
+ *  around it by the same hairline. */
 export function SettingsBlock({
   children,
   className,
@@ -122,14 +127,14 @@ export function SettingsRow({
   leading?: ReactNode;
 }) {
   const labelClass = cn(
-    "block text-base leading-[calc(18px*var(--ui-text-scale,1))] font-medium text-foreground",
+    "block text-base leading-[calc(18px*var(--ui-text-scale,1))] text-foreground",
     labelClassName
   );
 
   return (
     <div
       className={cn(
-        "relative flex min-h-[calc(44px*var(--ui-text-scale,1))] items-center gap-[16px] px-[calc(14px*var(--ui-text-scale,1))] py-[calc(9px*var(--ui-text-scale,1))]",
+        "relative flex min-h-[calc(40px*var(--ui-text-scale,1))] items-center gap-[16px] px-[calc(14px*var(--ui-text-scale,1))] py-[calc(7px*var(--ui-text-scale,1))]",
         className
       )}
       data-settings-row

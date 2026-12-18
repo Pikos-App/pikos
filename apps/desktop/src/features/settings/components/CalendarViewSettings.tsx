@@ -56,7 +56,6 @@ export function CalendarViewSettings() {
       <SettingsGroup>
         <SettingsCard>
           <SettingSelect
-            description="Text size for event titles and time labels."
             label="Calendar text size"
             onChange={setTextSize}
             options={CALENDAR_TEXT_SIZE_OPTIONS}
@@ -65,7 +64,6 @@ export function CalendarViewSettings() {
           <SettingSelect
             description={
               <>
-                How tall each hour row renders.{" "}
                 <Keycap className={INLINE_KEYCAP} combo="Mod+Alt+=" /> and{" "}
                 <Keycap className={INLINE_KEYCAP} combo="Mod+Alt+-" /> step it from anywhere.
               </>
@@ -76,14 +74,13 @@ export function CalendarViewSettings() {
             value={density}
           />
           <SettingChoice
-            description="Number of day columns in the calendar. Narrow windows may show fewer."
+            description="A narrow window may show fewer."
             label="Calendar days shown"
             onChange={setDayCount}
             options={CALENDAR_DAY_COUNT_OPTIONS}
             value={dayCount}
           />
           <SettingChoice
-            description="Controls the calendar and date picker layout."
             label="Week starts on"
             onChange={setWeekStart}
             options={WEEK_START_OPTIONS}
