@@ -247,6 +247,10 @@ final class Route {
             store.scope = scope
             pendingScope = scope
 
+        case .folder:
+            // Nothing on the phone links to a folder, so it's ignored like any link the phone doesn't offer.
+            break
+
         case .page(let pageId, let focus):
             // A jump, not a step: appending would build a back stack nobody walked.
             path = [.page(pageId)]
