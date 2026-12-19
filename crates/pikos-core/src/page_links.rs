@@ -30,7 +30,7 @@ pub fn link_text(node: &Value) -> &str {
     link_label(node).unwrap_or_else(|| link_title(node))
 }
 
-fn link_target(node: &Value) -> Option<&str> {
+pub(crate) fn link_target(node: &Value) -> Option<&str> {
     let is_link = node.get("type").and_then(Value::as_str) == Some("pageLink");
     if !is_link {
         return None;
@@ -55,7 +55,7 @@ pub fn link_targets(doc: &Value) -> Vec<String> {
     targets
 }
 
-fn visit(node: &Value, f: &mut impl FnMut(&Value)) {
+pub(crate) fn visit(node: &Value, f: &mut impl FnMut(&Value)) {
     f(node);
     if let Some(children) = node.get("content").and_then(Value::as_array) {
         for child in children {
