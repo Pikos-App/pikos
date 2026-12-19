@@ -2167,8 +2167,8 @@ async fn add_writes_the_parsed_reminder_lead() {
     assert_eq!(rows[0]["minutesBefore"], 30);
 }
 
-/// An all-day page takes the day-before anchor (-2), which `reminders add`
-/// itself refuses — the parser resolved it, so the row is written directly.
+/// An all-day page has no start time for a lead to count back from, so the parser writes the
+/// day-before anchor (-2) whatever lead was typed.
 #[tokio::test]
 async fn add_writes_the_day_before_anchor_for_an_all_day_page() {
     let db = unique_db();
@@ -2547,6 +2547,43 @@ async fn update_status_done_on_a_series_ticks_off_one_occurrence() {
         series["completedOccurrences"]["2026-06-01"].is_string(),
         "{series}"
     );
+}
+
+#[tokio::test]
+async fn reminders_add_takes_the_day_before_value_on_an_all_day_page_and_not_a_timed_one() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(
+        dbs,
+        vec![
+            NewPage {
+                scheduled_start: Some("2026-11-02".into()),
+                ..base_page("Passport renewal")
+            },
+            NewPage {
+                scheduled_start: Some("2026-11-02T09:00:00".into()),
+                ..base_page("Standup")
+            },
+        ],
+    )
+    .await;
+
+    let all_day = cli(
+        dbs,
+        &["reminders", "add", &ids[0], "--minutes=-2", "--json"],
+    );
+    let timed = cli(
+        dbs,
+        &["reminders", "add", &ids[1], "--minutes=-2", "--json"],
+    );
+
+    assert!(
+        all_day.status.success(),
+        "{}",
+        String::from_utf8_lossy(&all_day.stderr)
+    );
+    assert_eq!(json(&all_day)["minutesBefore"], -2);
+    assert_eq!(code(&timed), 2);
 }
 
 #[tokio::test]

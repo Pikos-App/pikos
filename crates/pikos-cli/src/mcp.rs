@@ -420,7 +420,7 @@ fn tool_definitions() -> Vec<Value> {
             Effect::Changes,
             json!({
                 "pageId": string_prop("The page id."),
-                "minutes": { "type": "integer", "description": "Minutes before the start; 0 fires at the start." },
+                "minutes": { "type": "integer", "description": "Minutes before the start; 0 fires at the start. An all-day page has no start time, so its one reminder is -2: 9am the day before. -1 turns the page's reminders off." },
             }),
             &["pageId", "minutes"],
         ),

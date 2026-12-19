@@ -19,7 +19,7 @@ use pikos_db::{
     soft_delete_page_impl, today_local, update_folder_impl, update_page_impl,
     CompleteRecurringInput, Folder, FolderUpdate, ListExtras, NewFolder, NewRecurrenceRule, Page,
     PageFilter, PageOrder, PageReminder, PageSummary, PageUpdate, SearchCursor, SearchPage, Terms,
-    TrashedPage,
+    TrashedPage, DAY_BEFORE_MINUTES,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -27,7 +27,9 @@ use sqlx::SqlitePool;
 
 use crate::error::{classify, CliError};
 use crate::quick_add;
-use crate::schedule::{parse_day_range, parse_due, resolve_schedule_change, ScheduleChange};
+use crate::schedule::{
+    parse_day_range, parse_due, resolve_schedule_change, shape_of, ScheduleChange, Shape,
+};
 use crate::write::{
     apply_patch, local_tz, markdown_to_doc, markdown_to_linked_doc, markdown_to_tiptap,
     page_with_body, priority_num, resolve_folder, schedule_once, write_reminders,
@@ -369,19 +371,31 @@ pub async fn list_reminders(
     list_page_reminders(pool, page_id).await.map_err(classify)
 }
 
-/// `minutes` is minutes *ahead* of the scheduled start — 0 fires at the start,
-/// and -1 is pikos-db's "no reminders for this page" sentinel.
+/// `minutes` is minutes *ahead* of the scheduled start (0 fires at the start), or one of
+/// pikos-db's sentinels: [`pikos_db::NO_REMINDERS`], or [`DAY_BEFORE_MINUTES`], the reminder an
+/// all-day page carries. The day-before value on a timed page would be a row the scheduler never
+/// rings, so it is refused.
 pub async fn add_reminder(
     pool: &SqlitePool,
     page_id: &str,
     minutes: i64,
 ) -> Result<PageReminder, CliError> {
-    if minutes < -1 {
+    if minutes < DAY_BEFORE_MINUTES {
         return Err(CliError::usage(format!(
-            "minutes counts backwards from the start, so it cannot be below -1 (got {minutes})"
+            "minutes counts back from the start, so it can't be below -2 (got {minutes}). -2 is \
+             9am the day before, for an all-day page, and -1 turns reminders off for the page."
         )));
     }
-    require_page(pool, page_id).await?;
+    let page = require_page(pool, page_id).await?;
+
+    let is_timed = page.scheduled_start.as_deref().and_then(shape_of) == Some(Shape::Timed);
+    if is_timed && minutes == DAY_BEFORE_MINUTES {
+        return Err(CliError::usage(
+            "-2 is 9am the day before, which only an all-day page uses, and this page has a \
+             time. Give the minutes before its start instead, like 1440 for a day before.",
+        ));
+    }
+
     create_page_reminder(pool, page_id, minutes)
         .await
         .map_err(classify)

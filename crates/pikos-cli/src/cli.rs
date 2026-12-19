@@ -311,7 +311,8 @@ pub enum ReminderCommand {
         page_id: String,
         #[arg(
             long,
-            help = "Minutes before the scheduled start; 0 fires at the start"
+            allow_negative_numbers = true,
+            help = "Minutes before the scheduled start; 0 fires at the start. On an all-day page, -2: 9am the day before. -1 turns the page's reminders off"
         )]
         minutes: i64,
     },

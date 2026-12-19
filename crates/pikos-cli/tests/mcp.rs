@@ -1204,3 +1204,44 @@ async fn remove_reminder_with_an_id_that_names_no_reminder_says_nothing_was_remo
 
     server.shutdown();
 }
+
+#[tokio::test]
+async fn add_reminder_takes_the_day_before_value_list_pages_reports() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(
+        dbs,
+        vec![
+            NewPage {
+                scheduled_start: Some("2026-11-02".into()),
+                ..base_page("Passport renewal")
+            },
+            NewPage {
+                scheduled_start: Some("2026-11-02T09:00:00".into()),
+                ..base_page("Standup")
+            },
+        ],
+    )
+    .await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+
+    let added = server.call(
+        2,
+        "add_reminder",
+        json!({ "pageId": ids[0], "minutes": -2 }),
+    );
+    assert_eq!(added["minutesBefore"], -2);
+    let listed = server.call(3, "list_pages", json!({ "hasReminders": true }));
+    assert_eq!(listed[0]["reminders"], json!([-2]));
+
+    let timed = server.call_expecting_error(
+        4,
+        "add_reminder",
+        json!({ "pageId": ids[1], "minutes": -2 }),
+    );
+    assert_eq!(timed["error"]["kind"], "Usage");
+
+    server.shutdown();
+}
