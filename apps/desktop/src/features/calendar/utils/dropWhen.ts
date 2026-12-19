@@ -17,4 +17,4 @@ export const DROP_WHEN_FLIP_PX = 24;
 
 /** The tag above a drag's ghost: above it so the pointer, holding the block, doesn't cover it. */
 export const DROP_WHEN_CLASS =
-  "pointer-events-none absolute bottom-full left-0 z-10 mb-1 rounded-sm bg-surface-popover px-1.5 py-0.5 type-ui-sm font-medium whitespace-nowrap text-foreground tabular-nums shadow-[0_0_0_0.5px_var(--border-hairline-strong),var(--shadow-app-sm)] data-[below]:top-full data-[below]:bottom-auto data-[below]:mt-1 data-[below]:mb-0";
+  "pointer-events-none absolute bottom-full left-0 z-10 mb-1 rounded-sm bg-surface-popover px-1.5 py-0.5 type-ui-sm whitespace-nowrap text-foreground tabular-nums shadow-[0_0_0_0.5px_var(--border-hairline-strong),var(--shadow-app-sm)] data-[below]:top-full data-[below]:bottom-auto data-[below]:mt-1 data-[below]:mb-0";
