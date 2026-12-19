@@ -1,5 +1,5 @@
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -252,12 +252,12 @@ describe("SeriesMoveProvider", () => {
     expect(screen.getByText("Standup 2099-01-05T09:00:00")).toBeInTheDocument();
   });
 
-  it("splits the series at a later date on This and following", async () => {
+  it("splits the series at a later date on This and following dates", async () => {
     const spy = vi.spyOn(MockStorageAdapter.prototype, "splitSeries");
     await setup();
 
     fireEvent.click(screen.getByRole("button", { name: "Move a later date" }));
-    fireEvent.click(await screen.findByRole("button", { name: "This and following" }));
+    fireEvent.click(await screen.findByRole("button", { name: "This and following dates" }));
 
     await waitFor(() =>
       expect(spy).toHaveBeenCalledWith(
@@ -269,13 +269,29 @@ describe("SeriesMoveProvider", () => {
     );
   });
 
-  it("offers no This and following on the series' first date, which All dates already moves", async () => {
+  it("fills only This date, which Return picks, and borders the wider answers", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move a later date" }));
+
+    const dialog = await screen.findByRole("alertdialog", { name: "Move “Standup”?" });
+    const button = (name: string) => within(dialog).getByRole("button", { name });
+    expect(button("This date")).toHaveAttribute("data-variant", "primary");
+    expect(button("This date")).toHaveFocus();
+    for (const name of ["All dates", "This and following dates", "Cancel"]) {
+      expect(button(name)).toHaveAttribute("data-variant", "default");
+    }
+  });
+
+  it("offers no This and following dates on the series' first date, which All dates already moves", async () => {
     await setup();
 
     fireEvent.click(screen.getByRole("button", { name: "Move the series" }));
     await screen.findByRole("alertdialog", { name: "Move “Standup”?" });
 
-    expect(screen.queryByRole("button", { name: "This and following" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "This and following dates" })
+    ).not.toBeInTheDocument();
   });
 
   // qa: LIST-23:3
@@ -367,7 +383,7 @@ describe("SeriesMoveProvider", () => {
     ["Move the series", "All dates", "Every date of “Standup” moved"],
     ["Move a later date", "This date", /^This date of “Standup” moved to .*Jan.*, 11:00am$/],
     ["Move a later date", "All dates", "Every date of “Standup” moved"],
-    ["Move a later date", "This and following", "“Standup” moved from this date on"],
+    ["Move a later date", "This and following dates", "“Standup” moved from this date on"],
     ["Move all three", "This date", "Moved one date of 2 pages"],
     ["Move all three", "All dates", "Moved every date of 2 pages"],
   ])("%s, answered %s, says what moved", async (gesture, choice, notice) => {
@@ -384,7 +400,7 @@ describe("SeriesMoveProvider", () => {
     ["Move the series", "This date", "rescheduleVirtualOccurrence"],
     ["Move the series", "All dates", "updateRecurrenceRule"],
     ["Move a later date", "This date", "rescheduleVirtualOccurrence"],
-    ["Move a later date", "This and following", "splitSeries"],
+    ["Move a later date", "This and following dates", "splitSeries"],
   ] as const)(
     "%s, answered %s, says only that it failed when the write does",
     async (gesture, choice, write) => {

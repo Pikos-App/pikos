@@ -1,5 +1,5 @@
 import type { PageSummary } from "@pikos/core";
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -82,11 +82,25 @@ describe("RecurringGapDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tick the head" }));
 
     const dialog = await screen.findByRole("dialog", {
-      name: "Mark “Standup” done for Mon Jan 5?",
+      name: "Complete “Standup” for Mon Jan 5?",
     });
     expect(dialog).toHaveTextContent(BACKLOG);
     expect(dialog).toHaveTextContent("Marks Mon Jan 5 done. The other 2 days stay open.");
     expect(dialog).toHaveTextContent("Marks all 3 days done.");
+  });
+
+  it("asks in the same scope words as moving and deleting, with Return on This date", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Tick the head" }));
+
+    const dialog = await screen.findByRole("dialog");
+    const thisDate = within(dialog).getByRole("button", { name: /^This date/ });
+    expect(thisDate).toHaveFocus();
+    expect(thisDate).toHaveAttribute("data-default");
+    expect(
+      within(dialog).getByRole("button", { name: /^This and earlier dates/ })
+    ).not.toHaveAttribute("data-default");
   });
 
   it("a delete names the day it deletes and lists the same days as a tick", async () => {

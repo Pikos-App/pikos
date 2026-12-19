@@ -45,12 +45,11 @@ function ResetPreferencesGroup() {
         </SettingsRow>
       </SettingsCard>
       <ConfirmDialog
-        confirmLabel="Reset"
+        action={{ label: "Reset", onSelect: resetPreferences }}
         description="Theme, text sizes, density, the calendar, week start, default folder and reminders go back to their defaults."
-        onConfirm={resetPreferences}
         onOpenChange={setConfirming}
         open={confirming}
-        title="Reset preferences?"
+        title="Reset settings?"
       />
     </SettingsGroup>
   );

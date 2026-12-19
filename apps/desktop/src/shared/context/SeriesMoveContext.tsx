@@ -1,9 +1,9 @@
 // Every place on the Mac that changes a page's date or time goes through here, so a repeating
-// page asks the same question in the same words wherever it is moved: This date moves
-// that one date and the series goes on from its next one, This and following ends the series
-// there and starts a copy of it from the moved date, All dates moves the series' start and
-// time. A plain page moves at once. Each says what moved once its write lands; a write that fails
-// has already posted its own notice, so nothing here claims it.
+// page asks the same question in the same words wherever it is moved: This date moves that one
+// date and the series goes on from its next one, This and following dates ends the series there
+// and starts a copy of it from the moved date, All dates moves the series' start and time. A
+// plain page moves at once. Each says what moved once its write lands; a write that fails has
+// already posted its own notice, so nothing here claims it.
 
 import { dateKey, type PageRecurrenceRule, type PageSummary } from "@pikos/core";
 import { createContext, type ReactNode, useContext, useState } from "react";
@@ -283,17 +283,19 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
 
   const alternatives = [{ label: "All dates", onSelect: () => answer("allDates") }];
   if (pending?.thisAndFollowing) {
-    alternatives.push({ label: "This and following", onSelect: () => answer("thisAndFollowing") });
+    alternatives.push({
+      label: "This and following dates",
+      onSelect: () => answer("thisAndFollowing"),
+    });
   }
 
   return (
     <SeriesMoveContext.Provider value={{ dropDates, moveDates, moveOccurrence }}>
       {children}
       <ConfirmDialog
+        action={{ label: "This date", onSelect: () => answer("thisDate") }}
         alternatives={alternatives}
-        confirmLabel="This date"
         description={pending?.description ?? ""}
-        onConfirm={() => answer("thisDate")}
         onOpenChange={(open) => {
           if (!open) setPending(null);
         }}

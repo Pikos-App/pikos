@@ -119,24 +119,28 @@ export function SyncCalendarRow({
       </div>
 
       <ConfirmDialog
-        confirmLabel="Turn on"
-        description={`You kept ${kept} ${kept === 1 ? "page" : "pages"} when this calendar was off. Turning it back on takes back their title, time, and folder. Anything you wrote on them stays.`}
-        onConfirm={() => {
-          setConfirmOpen(false);
-          onToggle(true);
+        action={{
+          label: "Turn on",
+          onSelect: () => {
+            setConfirmOpen(false);
+            onToggle(true);
+          },
         }}
+        description={`You kept ${kept} ${kept === 1 ? "page" : "pages"} when this calendar was off. Turning it back on takes back their title, time, and folder. Anything you wrote on them stays.`}
         onOpenChange={setConfirmOpen}
         open={confirmOpen}
         title={`Turn ${calendar.displayName} back on?`}
       />
 
       <ConfirmDialog
-        confirmLabel="Turn off"
-        description="Its events leave Pikos until you turn it back on. Anything you've changed stays."
-        onConfirm={() => {
-          setConfirmOffOpen(false);
-          onToggle(false);
+        action={{
+          label: "Turn off",
+          onSelect: () => {
+            setConfirmOffOpen(false);
+            onToggle(false);
+          },
         }}
+        description="Its events leave Pikos until you turn it back on. Anything you've changed stays."
         onOpenChange={setConfirmOffOpen}
         open={confirmOffOpen}
         title={`Turn ${calendar.displayName} off?`}

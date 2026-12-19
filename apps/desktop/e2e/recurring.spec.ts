@@ -448,9 +448,9 @@ appTest(
   }
 );
 
-// Ticking an overdue recurring head (today > head, with intermediate occurrences) asks only for scope: "Just this
-// one" resolves the head's own day and leaves the rest open, "This and everything before today" clones a done page
-// per missed day. Raw `page` fixture, as in the snap-forward test above.
+// Ticking an overdue recurring head (today > head, with intermediate occurrences) asks only for scope: "This date"
+// resolves the head's own day and leaves the rest open, "This and earlier dates" clones a done page per missed
+// day. Raw `page` fixture, as in the snap-forward test above.
 
 /** Daily recurring head anchored Mon 2026-06-08, with "now" jumped to Thu
  *  2026-06-11 so Tue + Wed are missed. Returns the "standup" list-item locator. */
@@ -488,14 +488,12 @@ appTest(
 
     await expect(page.getByText(/3 days before today are still open/)).toBeVisible();
     // It names the page it is about to act on, and calls them days the way the body does.
-    await expect(page.getByRole("dialog")).toContainText(/Mark .*standup.* done for /);
+    await expect(page.getByRole("dialog")).toContainText(/Complete .*standup.* for /);
     await expect(page.getByRole("dialog")).not.toContainText(/occurrence/i);
-    await expect(page.getByRole("button", { name: /Just this one/ })).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: /This and everything before today/ })
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /^This date/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /This and earlier dates/ })).toBeVisible();
 
-    await page.getByRole("button", { name: /Just this one/ }).click();
+    await page.getByRole("button", { name: /^This date/ }).click();
     await expect(page.getByText(/3 days before today are still open/)).not.toBeVisible();
 
     await page.getByRole("button", { exact: true, name: "Completed" }).click();
@@ -515,7 +513,7 @@ appTest(
       .click();
 
     await expect(page.getByText(/3 days before today are still open/)).toBeVisible();
-    await page.getByRole("button", { name: /This and everything before today/ }).click();
+    await page.getByRole("button", { name: /This and earlier dates/ }).click();
     await expect(page.getByText(/3 days before today are still open/)).not.toBeVisible();
 
     // Mon, Tue and Wed each land as their own done page; the head moves to today.

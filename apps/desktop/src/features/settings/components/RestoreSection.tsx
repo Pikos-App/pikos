@@ -137,15 +137,14 @@ export function RestoreSection({ storage }: { storage: StorageAdapter | null }) 
       </SettingsCard>
 
       <ConfirmDialog
+        action={{ label: "Restore and restart", onSelect: () => void confirmRestore() }}
         busy={restoring}
-        cancelLabel="Keep what I have"
-        confirmLabel="Restore and restart"
+        cancelLabel="Keep current data"
         description={
           chosen
             ? `Pikos will close, put this backup in place, and open again. If this workspace syncs with iCloud, the backup replaces it on every device that syncs it, not just this Mac. Everything you have now is kept as a backup of its own, so you can come straight back.`
             : ""
         }
-        onConfirm={() => void confirmRestore()}
         onOpenChange={(open) => {
           if (!open && !restoring) setChosen(null);
         }}

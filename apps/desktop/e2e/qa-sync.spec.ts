@@ -738,12 +738,12 @@ appTest(
         await head.getByRole("checkbox", { name: /^Complete / }).click();
         const headDay = await dayLabel(app, -5, "gap");
         const dialog = app.getByRole("dialog", {
-          name: `Mark “Release countdown” done for ${headDay}?`,
+          name: `Complete “Release countdown” for ${headDay}?`,
         });
         await expect(dialog).toContainText(
           `5 days before today are still open: ${headDay}, ${await dayLabel(app, -4, "gap")}, and 3 more.`
         );
-        await dialog.getByRole("button", { name: /This and everything before today/ }).click();
+        await dialog.getByRole("button", { name: /This and earlier dates/ }).click();
         await expect(dialog).not.toBeVisible();
         await expect(app.getByText(/read-only/i)).toHaveCount(0);
         await expect(dateLabel(head)).toHaveAttribute("aria-label", /Date: \d{1,2}:\d{2}[ap]m/);

@@ -143,13 +143,15 @@ export function DeveloperSettings() {
       </SettingsGroup>
 
       <ConfirmDialog
-        confirmLabel="Confirm"
-        description={`The current database will be wiped and replaced with the “${pending ?? ""}” seed data. This cannot be undone.`}
-        onConfirm={() => void handleConfirm()}
+        action={{
+          label: "Replace data",
+          onSelect: () => void handleConfirm(),
+          tone: "destructive",
+        }}
+        description={`The current database will be wiped and replaced with the “${pending ?? ""}” seed data. You can't undo this action.`}
         onOpenChange={(o) => !o && setPending(null)}
         open={pending !== null}
         title={`Seed with “${pending ?? ""}” data?`}
-        variant="destructive"
       />
     </SettingsView>
   );

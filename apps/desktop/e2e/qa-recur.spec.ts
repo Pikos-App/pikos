@@ -362,7 +362,7 @@ appTest(
     await expect(virtuals.first()).toBeVisible();
 
     await appTest.step(
-      "RECUR-18 a later date given a new time with This and following",
+      "RECUR-18 a later date given a new time with This and following dates",
       async () => {
         await centreInView(virtuals.first());
         await virtuals.first().click();
@@ -371,7 +371,7 @@ appTest(
           .getByRole("dialog", { name: "Schedule picker" })
           .getByRole("option", { exact: true, name: "11:00am" })
           .click();
-        await answerMove(app, "This and following");
+        await answerMove(app, "This and following dates");
         await expect(
           app.getByRole("status", { name: "“standup” moved from this date on" })
         ).toBeVisible();
@@ -775,13 +775,13 @@ appTest(
       });
 
     await appTest.step(
-      "RECUR-03 Just this one completes one day and leaves the rest open",
+      "RECUR-03 This date completes one day and leaves the rest open",
       async () => {
         await overdueSeries(app, "stretch every day", "stretch");
         await app.getByRole("button", { exact: true, name: "Complete" }).click();
         await expect(scopeDialog(app)).toBeVisible();
         await scopeDialog(app)
-          .getByRole("button", { name: /Just this one/ })
+          .getByRole("button", { name: /^This date/ })
           .click();
         await expect(scopeDialog(app)).toHaveCount(0);
         await app.getByRole("button", { exact: true, name: "Completed" }).click();
@@ -792,11 +792,11 @@ appTest(
       }
     );
 
-    await appTest.step("RECUR-03 everything before today marks one done page per day", async () => {
+    await appTest.step("RECUR-03 This and earlier dates marks one done page per day", async () => {
       await overdueSeries(app, "pushups every day", "pushups");
       await app.getByRole("button", { exact: true, name: "Complete" }).click();
       await scopeDialog(app)
-        .getByRole("button", { name: /This and everything before today/ })
+        .getByRole("button", { name: /This and earlier dates/ })
         .click();
       await expect(scopeDialog(app)).toHaveCount(0);
       await expect(doneRows("pushups")).toHaveCount(3);
@@ -864,7 +864,7 @@ appTest(
       await app.getByRole("button", { name: "Delete this date" }).click();
       await expect(scopeDialog(app)).toBeVisible();
       await scopeDialog(app)
-        .getByRole("button", { name: /Just this one/ })
+        .getByRole("button", { name: /^This date/ })
         .click();
       await expect(target).toHaveCount(0);
     });

@@ -714,11 +714,9 @@ appTest(
 
     await head.getByRole("checkbox", { name: /^Complete / }).click();
 
-    await expect(page.getByRole("button", { name: /Just this one/ })).toBeVisible();
-    await page.getByRole("button", { name: /This and everything before today/ }).click();
-    await expect(
-      page.getByRole("button", { name: /This and everything before today/ })
-    ).not.toBeVisible();
+    await expect(page.getByRole("button", { name: /^This date/ })).toBeVisible();
+    await page.getByRole("button", { name: /This and earlier dates/ }).click();
+    await expect(page.getByRole("button", { name: /This and earlier dates/ })).not.toBeVisible();
     // The locked mirror accepted the completion — a mis-routed write would surface
     // the read-only rejection instead.
     await expect(page.getByText(/read-only/i)).toHaveCount(0);

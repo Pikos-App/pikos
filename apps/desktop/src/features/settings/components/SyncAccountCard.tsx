@@ -184,15 +184,17 @@ export function SyncAccountCard({
       />
 
       <ConfirmDialog
-        busy={disconnecting}
-        confirmLabel="Disconnect"
-        description="Synced calendars will stop updating. Events you've edited or completed are kept; untouched mirror events are removed."
-        onConfirm={() => {
-          setDisconnecting(true);
-          void onDisconnect()
-            .then(() => setConfirmOpen(false))
-            .finally(() => setDisconnecting(false));
+        action={{
+          label: "Disconnect",
+          onSelect: () => {
+            setDisconnecting(true);
+            void onDisconnect()
+              .then(() => setConfirmOpen(false))
+              .finally(() => setDisconnecting(false));
+          },
         }}
+        busy={disconnecting}
+        description="Synced calendars will stop updating. Events you've edited or completed are kept; untouched synced events are removed."
         onOpenChange={setConfirmOpen}
         open={confirmOpen}
         title={`Disconnect ${account.displayName}?`}

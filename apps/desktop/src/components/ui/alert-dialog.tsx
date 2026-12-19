@@ -135,10 +135,11 @@ function AlertDialogMedia({ className, ...props }: React.ComponentProps<"div">) 
   );
 }
 
+/** Bordered unless told otherwise, so an extra answer never passes for the dialog's one fill. */
 function AlertDialogAction({
   className,
   size = "default",
-  variant = "primary",
+  variant = "default",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Action> &
   Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {

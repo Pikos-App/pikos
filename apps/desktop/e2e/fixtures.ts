@@ -232,7 +232,7 @@ export async function clickBlockCheckbox(block: Locator, title: string) {
 /** Answer the question moving a repeating page's date or time asks. */
 export async function answerMove(
   page: Page,
-  answer: "This date" | "This and following" | "All dates"
+  answer: "This date" | "This and following dates" | "All dates"
 ) {
   const prompt = page.getByRole("alertdialog", { name: /^Move / });
   await prompt.getByRole("button", { exact: true, name: answer }).click();
