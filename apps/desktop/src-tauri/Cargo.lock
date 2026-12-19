@@ -3496,6 +3496,7 @@ dependencies = [
  "base64 0.22.1",
  "block2",
  "chrono",
+ "dispatch2",
  "http-body-util",
  "hyper",
  "hyper-util",

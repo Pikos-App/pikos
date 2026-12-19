@@ -35,7 +35,8 @@
 //                                                       prints each visible window's title and labels
 //   node scripts/verify-desktop.mjs mouse <button>      a native click of AppKit's button 2 to 31 in
 //                                                       the window: 3 is back, 4 is forward
-//   node scripts/verify-desktop.mjs quit                quit it as the Quit menu item does
+//   node scripts/verify-desktop.mjs quit [--as-system]  quit it as the Quit menu item does, or as
+//                                                       the Dock's Quit and a logout do
 //   node scripts/verify-desktop.mjs relaunch            open the last build again, keeping its data
 //
 // relaunch, read and screenshot take --no-workspace first, for an app that refused its workspace:
@@ -498,15 +499,21 @@ async function doctor() {
   process.exit(failed ? 1 : 0);
 }
 
-/** Quits as the Quit menu item does, so the window's state and every pending write are saved. */
-async function quit() {
+/** Quits as the Quit menu item does, so the window's state and every pending write are saved.
+ *  With `--as-system`, through macOS's own quit request instead: the Apple event the Dock's Quit,
+ *  logging out and restarting send, which the app has to answer itself. */
+async function quit(args) {
   const info = await send({ cmd: "info" }, { quiet: true });
   if (!info) {
     log(`${NAME} isn't running`);
     return;
   }
   if (identityProblems(info).length) fail("refusing to quit an app that isn't Pikos Verify");
-  await send({ cmd: "quit" });
+  if (args.includes("--as-system")) {
+    execFileSync("osascript", ["-e", `tell application ${JSON.stringify(APP)} to quit`]);
+  } else {
+    await send({ cmd: "quit" });
+  }
   await waitFor(`${NAME} quitting`, async () => !alive(info.pid), 20);
   log(`quit ${NAME}, pid ${info.pid}`);
 }
@@ -625,7 +632,7 @@ return el.innerText;`,
     break;
   }
   case "quit":
-    await quit();
+    await quit(args);
     break;
   case "relaunch":
     await relaunch(args);

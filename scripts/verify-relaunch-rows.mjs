@@ -5,6 +5,7 @@
 //   WIN-02   closing the window and opening the app again brings its state back
 //   WIN-04   after Quit and a relaunch, the window's size and position and the last view persist
 //   EDIT-16  after Quit and a relaunch, an image pasted into a page earlier still renders
+//   and macOS's own quit request, which the Dock's Quit and a logout send, saves the last typing
 //   INST-08  a workspace list naming a file outside the app's data folder, as another build's list
 //            does, opens nothing: the app says why and the file is left untouched
 //
@@ -34,6 +35,8 @@ const FRAME = { height: 640, width: 980, x: 90, y: 110 };
 /** A view no fresh launch opens on. */
 const LAST_VIEW = "Upcoming";
 const IMAGE_PAGE = "EDIT-16 image page";
+/** Typed straight before a quit, while the write queue still holds it. */
+const TYPED_BEFORE_QUIT = "typed just before the Dock's Quit";
 /** A 2×2 red PNG, so the pasted image has pixels a decode can measure. */
 const PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==";
@@ -48,8 +51,8 @@ function sameFrame(a, b) {
   return ["x", "y", "width", "height"].every((side) => Math.abs(a[side] - b[side]) <= 1);
 }
 
-function quitAndRelaunch(row, pid) {
-  drive("quit");
+function quitAndRelaunch(row, pid, ...quitArgs) {
+  drive("quit", ...quitArgs);
   drive("relaunch");
   const next = pidOf(drive("wait"));
   check(row, `the app opened again as a new process (pid ${pid} → ${next})`, next !== pid);
@@ -154,13 +157,23 @@ runRows(() => {
   check("EDIT-16", "the pasted image renders", eventually(imageRenders));
   check("EDIT-16", "the image is saved in the workspace", savedImages().length === 1);
 
-  quitAndRelaunch("EDIT-16", pid);
+  pid = quitAndRelaunch("EDIT-16", pid);
   check(
     "EDIT-16",
     "the page reopens",
     eventually(() => openPageTitle() === IMAGE_PAGE)
   );
   check("EDIT-16", "the image still renders after the relaunch", eventually(imageRenders));
+
+  // The Dock's Quit and a logout send macOS's own quit request, not the menu's.
+  drive("eval", 'document.querySelector(".ProseMirror").focus();');
+  drive("type", TYPED_BEFORE_QUIT);
+  quitAndRelaunch("System quit", pid, "--as-system");
+  check(
+    "System quit",
+    "typing still waiting on the write queue was saved",
+    eventually(() => drive("read", '[aria-label="Page content"]').includes(TYPED_BEFORE_QUIT))
+  );
 
   // INST-08
   drive("quit");

@@ -505,19 +505,29 @@ const QUIT_DEADLINE: Duration = Duration::from_secs(3);
 /// up to two debounces of typing.
 pub(crate) fn quit<R: Runtime>(app: &AppHandle<R>) {
     let Some(window) = app.get_webview_window("main") else {
-        app.exit(0);
+        end(app);
         return;
     };
 
     let handle = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(QUIT_DEADLINE);
-        handle.exit(0);
+        end(&handle);
     });
 
     if window.close().is_err() {
-        app.exit(0);
+        end(app);
     }
+}
+
+/// When macOS asked to quit, it is waiting on an answer and ends the app itself once given one.
+fn end<R: Runtime>(app: &AppHandle<R>) {
+    #[cfg(target_os = "macos")]
+    if crate::quit_request::reply_if_waiting() {
+        return;
+    }
+
+    app.exit(0);
 }
 
 const HELP_DOCS: &str = "help_docs";

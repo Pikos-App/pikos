@@ -48,7 +48,6 @@ verify-driver = [
   "objc2-app-kit/NSImage",
   "objc2-app-kit/NSImageRep",
   "objc2-app-kit/NSBitmapImageRep",
-  "objc2-app-kit/NSApplication",
   "objc2-app-kit/NSMenu",
   "objc2-app-kit/NSMenuItem",
   "objc2-app-kit/NSView",
@@ -106,9 +105,10 @@ objc2 = { version = "0.6", features = ["exception"] }
 objc2-foundation = { version = "0.3", features = ["NSArray", "NSString", "NSError", "NSBundle", "NSDateFormatter", "NSFormatter", "NSLocale"] }
 objc2-user-notifications = "0.3"
 block2 = "0.6"
-# The mouse's side buttons (src/side_buttons.rs), and the verify driver's window snapshot. Already
-# in the tree through tao.
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSEvent", "NSResponder", "NSWindow"] }
+# The mouse's side buttons (src/side_buttons.rs), macOS's quit request (src/quit_request.rs), and
+# the verify driver's window snapshot. Already in the tree through tao.
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSApplication", "NSEvent", "NSResponder", "NSWindow"] }
+dispatch2 = { version = "0.3", default-features = false, features = ["std"] }
 # The verify driver's mouse buttons past the right one, already in the tree.
 objc2-core-graphics = { version = "0.3", optional = true, default-features = false, features = ["std", "CGEvent", "CGEventTypes"] }
 objc2-web-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "block2", "objc2-app-kit", "WKWebView", "WKSnapshotConfiguration"] }
