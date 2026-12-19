@@ -150,7 +150,7 @@ export function PageListItem({
               ? "bg-surface-row-selected text-accent-foreground"
               : isSelected
                 ? "bg-surface-row-selected/50 text-accent-foreground"
-                : "hover:bg-surface-content-hover",
+                : "hover:bg-surface-row-hover",
             dropSettle.isSettling && "animate-row-settle"
           )}
           data-page-item

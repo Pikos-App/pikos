@@ -336,9 +336,15 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       },
       {
         dark: rgba(255, 255, 255, 0.09),
-        doc: "A hover on the list and the page: rows and ghost buttons. The strongest fill that keeps grey text at 4.5:1 on the content ground.",
+        doc: "A hover on a ghost button in the list and the page, where the fill marks a small target. The strongest fill that keeps grey text at 4.5:1 on the content ground.",
         name: "surface-content-hover",
         value: rgba(22, 22, 19, 0.1),
+      },
+      {
+        dark: rgba(255, 255, 255, 0.05),
+        doc: "A hover on a list row, at the sidebar's weight. Lighter than the selection, so the row that is open leads and the one under the pointer only reads as a target.",
+        name: "surface-row-hover",
+        value: rgba(22, 22, 19, 0.045),
       },
       {
         dark: rgba(255, 255, 255, 0.045),
@@ -571,6 +577,7 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       "surface-raised",
       "surface-hover-fill",
       "surface-content-hover",
+      "surface-row-hover",
       "surface-popover-hover",
       "surface-row-selected",
       "surface-sidebar-selected",

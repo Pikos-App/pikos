@@ -420,8 +420,10 @@ html.dragging-resize * {
   --text-destructive-raised: #b91c1c;
   /* A hover in the sidebar. Its ground is a shade off the content's, which leaves no room for a stronger fill before grey text falls below 4.5:1. */
   --surface-hover-fill: rgba(22, 22, 19, 0.05);
-  /* A hover on the list and the page: rows and ghost buttons. The strongest fill that keeps grey text at 4.5:1 on the content ground. */
+  /* A hover on a ghost button in the list and the page, where the fill marks a small target. The strongest fill that keeps grey text at 4.5:1 on the content ground. */
   --surface-content-hover: rgba(22, 22, 19, 0.1);
+  /* A hover on a list row, at the sidebar's weight. Lighter than the selection, so the row that is open leads and the one under the pointer only reads as a target. */
+  --surface-row-hover: rgba(22, 22, 19, 0.045);
   /* A hover in a menu or picker. Dark's popover is its lightest ground, so the fill that keeps grey text at 4.5:1 there is half the content's; it still shows, where the old solid hover matched the popover. */
   --surface-popover-hover: rgba(22, 22, 19, 0.1);
   --surface-row-selected: color-mix(in srgb, #1aae8a 11%, transparent);
@@ -578,6 +580,7 @@ html.dragging-resize * {
   --text-destructive-raised: #fca5a5;
   --surface-hover-fill: rgba(255, 255, 255, 0.06);
   --surface-content-hover: rgba(255, 255, 255, 0.09);
+  --surface-row-hover: rgba(255, 255, 255, 0.05);
   --surface-popover-hover: rgba(255, 255, 255, 0.045);
   --surface-row-selected: color-mix(in srgb, #2dd4a8 14%, transparent);
   --surface-sidebar-selected: color-mix(in srgb, #2dd4a8 9%, transparent);
@@ -687,6 +690,7 @@ html.dragging-resize * {
   --color-surface-raised: var(--surface-raised);
   --color-surface-hover-fill: var(--surface-hover-fill);
   --color-surface-content-hover: var(--surface-content-hover);
+  --color-surface-row-hover: var(--surface-row-hover);
   --color-surface-popover-hover: var(--surface-popover-hover);
   --color-surface-row-selected: var(--surface-row-selected);
   --color-surface-sidebar-selected: var(--surface-sidebar-selected);

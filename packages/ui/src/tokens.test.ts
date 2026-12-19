@@ -210,6 +210,18 @@ describe("the Mac's grounds", () => {
     expect(contrast(tokenHex("surface-raised", "dark"), track)).toBeGreaterThanOrEqual(1.5);
   });
 
+  it.each(["light", "dark"] as const)(
+    "draws a hovered list row lighter than the selected one, in %s",
+    (scheme) => {
+      const ground = tokenHex("surface-content", scheme);
+      const hovered = contrast(over("surface-row-hover", "surface-content", scheme), ground);
+      const selected = contrast(over("surface-row-selected", "surface-content", scheme), ground);
+
+      expect(hovered).toBeGreaterThan(1);
+      expect(hovered).toBeLessThan(selected);
+    }
+  );
+
   it("lifts dark surfaces as they come forward", () => {
     const content = luminance(tokenHex("surface-content", "dark"));
     const sidebar = luminance(tokenHex("surface-sidebar", "dark"));
@@ -227,6 +239,7 @@ describe("the Mac's grounds", () => {
     ["surface-hover-fill", "surface-content"],
     ["surface-hover-fill", "surface-sidebar"],
     ["surface-content-hover", "surface-content"],
+    ["surface-row-hover", "surface-content"],
     ["surface-popover-hover", "surface-popover"],
     ["surface-popover-hover", "surface-content"],
     ["surface-row-selected", "surface-content"],
