@@ -1,8 +1,12 @@
+import { finishedDayLines, localToday } from "@pikos/core";
 import { CalendarRange, CalendarSync, FilePlus, Inbox, Sun } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { Keycap } from "@/shared/components/Keycap";
+import { useUI } from "@/shared/context/UIContext";
 
+import { useTomorrowStart } from "../hooks/useTomorrowStart";
 import { FirstPageInvitation } from "./FirstPageInvitation";
 
 interface PageListEmptyStateProps {
@@ -13,6 +17,10 @@ interface PageListEmptyStateProps {
   invitesFirstPage: boolean;
   /** A page dated today has been finished, so an empty Today is a day that's done. */
   isDayDone: boolean;
+  /** How many pages were finished today, which a done day sums up. */
+  finishedToday: number;
+  /** The Inbox has held a page, so an empty one has been cleared rather than never used. */
+  inboxHasHeld: boolean;
   isExternalCalendar?: boolean;
 }
 
@@ -27,6 +35,8 @@ function CmdNHint() {
 export function PageListEmptyState({
   activeViewId,
   centredIn,
+  finishedToday,
+  inboxHasHeld,
   invitesFirstPage,
   isDayDone,
   isExternalCalendar,
@@ -36,6 +46,8 @@ export function PageListEmptyState({
   const message = (
     <EmptyMessage
       activeViewId={activeViewId}
+      finishedToday={finishedToday}
+      inboxHasHeld={inboxHasHeld}
       isDayDone={isDayDone}
       isExternalCalendar={isExternalCalendar ?? false}
     />
@@ -54,10 +66,14 @@ export function PageListEmptyState({
 
 function EmptyMessage({
   activeViewId,
+  finishedToday,
+  inboxHasHeld,
   isDayDone,
   isExternalCalendar,
 }: {
   activeViewId: string;
+  finishedToday: number;
+  inboxHasHeld: boolean;
   isDayDone: boolean;
   isExternalCalendar: boolean;
 }) {
@@ -70,13 +86,16 @@ function EmptyMessage({
       </EmptyState>
     );
   }
+  if (activeViewId === "today" && isDayDone) {
+    return (
+      <EmptyState icon={Sun} iconTurnsIn message="All done for today">
+        <FinishedDay finished={finishedToday} />
+      </EmptyState>
+    );
+  }
   if (activeViewId === "today") {
     return (
-      <EmptyState
-        icon={Sun}
-        iconTurnsIn
-        message={isDayDone ? "All done for today" : "Nothing scheduled for today"}
-      >
+      <EmptyState icon={Sun} iconTurnsIn message="Nothing scheduled for today">
         <CmdNHint />
       </EmptyState>
     );
@@ -85,6 +104,13 @@ function EmptyMessage({
     return (
       <EmptyState icon={CalendarRange} message="Nothing scheduled in the next 7 days">
         <CmdNHint />
+      </EmptyState>
+    );
+  }
+  if (activeViewId === "inbox" && inboxHasHeld) {
+    return (
+      <EmptyState icon={Inbox} message="Inbox clear">
+        <p>Everything’s filed or dated.</p>
       </EmptyState>
     );
   }
@@ -100,5 +126,26 @@ function EmptyMessage({
     <EmptyState icon={FilePlus} message="No pages in this folder">
       <CmdNHint />
     </EmptyState>
+  );
+}
+
+/** What a done day added up to, and what tomorrow starts with, which "See tomorrow" opens. */
+function FinishedDay({ finished }: { finished: number }) {
+  const { setActiveViewId } = useUI();
+  const tomorrow = useTomorrowStart(localToday(), finished);
+  const lines = finishedDayLines(finished, tomorrow);
+
+  return (
+    <>
+      <p>{lines.finished}</p>
+      {lines.tomorrow && (
+        <p className="max-w-[calc(320px*var(--ui-text-scale,1))] text-balance">
+          {lines.tomorrow}{" "}
+          <Button onClick={() => setActiveViewId("upcoming")} variant="link">
+            See tomorrow
+          </Button>
+        </p>
+      )}
+    </>
   );
 }

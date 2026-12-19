@@ -26,6 +26,48 @@ appTest("Today says the day is done once its last page is ticked", async ({ app 
   await expect(app.getByText("Nothing scheduled for today")).not.toBeVisible();
 });
 
+appTest(
+  "a done day says how many pages were finished and what tomorrow starts with",
+  async ({ app }) => {
+    await quickAdd(app, "call the dentist today");
+    await quickAdd(app, "pay the rent today");
+    await quickAdd(app, "standup tomorrow 9:30am");
+    await quickAdd(app, "review the plan tomorrow 11am");
+    await app.getByRole("button", { name: /^Today/ }).click();
+    await app.getByRole("checkbox", { name: /^Complete call the dentist/ }).click();
+    await app.getByRole("checkbox", { name: /^Complete pay the rent/ }).click();
+
+    await expect(app.getByText("All done for today")).toBeVisible();
+    await expect(app.getByText("You finished 2 pages.")).toBeVisible();
+    await expect(
+      app.getByText("Tomorrow starts with standup at 9:30am, and 1 more.")
+    ).toBeVisible();
+    await expect(app.getByText("to create a new page.")).toHaveCount(0);
+
+    await app.getByRole("button", { name: "See tomorrow" }).click();
+    await expect(app.getByRole("heading", { name: "Upcoming" })).toBeVisible();
+  }
+);
+
+appTest("a done day with nothing tomorrow doesn't mention tomorrow", async ({ app }) => {
+  await quickAdd(app, "call the dentist today");
+  await app.getByRole("button", { name: /^Today/ }).click();
+  await app.getByRole("checkbox", { name: /^Complete call the dentist/ }).click();
+
+  await expect(app.getByText("You finished 1 page.")).toBeVisible();
+  await expect(app.getByText(/^Tomorrow starts with/)).toHaveCount(0);
+});
+
+appTest("an emptied Inbox says it's clear", async ({ app }) => {
+  await expect(app.getByText("Nothing here yet")).toBeVisible();
+  await quickAdd(app, "a loose thought");
+  await app.getByRole("checkbox", { name: /^Complete a loose thought/ }).click();
+
+  await expect(app.getByText("Inbox clear")).toBeVisible();
+  await expect(app.getByText("Everything’s filed or dated.")).toBeVisible();
+  await expect(app.getByText("Nothing here yet")).toHaveCount(0);
+});
+
 appTest("an empty Trash states the 30-day rule once", async ({ app }) => {
   await app.getByRole("button", { exact: true, name: "Trash" }).click();
 

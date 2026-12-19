@@ -122,6 +122,7 @@ export function usePageList() {
     cached,
     completedHasMore: completed.hasMore,
     completedPages,
+    completedTotal: completed.total,
     deletingSeries,
     dismissSeriesDelete: () => setDeletingSeries(null),
     folders,

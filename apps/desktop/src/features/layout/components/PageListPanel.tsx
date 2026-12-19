@@ -108,6 +108,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     cached,
     completedHasMore,
     completedPages,
+    completedTotal,
     folders,
     handleRenameCancel,
     handleRenameChange,
@@ -236,6 +237,12 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   useEffect(() => {
     if (isEmptyView) void onExpandCompleted();
   }, [isEmptyView, activeViewId]);
+
+  const [inboxHasHeld, setInboxHasHeld] = useLocalStorage(STORAGE_KEYS.inboxHasHeld, false);
+  const isInboxHolding = activeViewId === "inbox" && rows.some((r) => r.type === "page");
+  useEffect(() => {
+    if (isInboxHolding && !inboxHasHeld) setInboxHasHeld(true);
+  }, [isInboxHolding]);
 
   /** The view title scrolls with the rows above them, so the rows start this far down the list. */
   const titleRef = useRef<HTMLDivElement>(null);
@@ -779,6 +786,8 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
             {...(isLoneEmptyState && {
               centredIn: { height: viewHeight - titleHeight, titleHeight },
             })}
+            finishedToday={completedTotal}
+            inboxHasHeld={inboxHasHeld}
             invitesFirstPage={invitesFirstPage}
             isDayDone={isDayDone}
             isExternalCalendar={

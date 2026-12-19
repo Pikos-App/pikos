@@ -130,11 +130,14 @@ export function useCompletedPages(activeViewId: string) {
     });
 
   const hasMore = pagination != null && pagination.offset < pagination.total;
+  /** Every completed page the view has, loaded or not. */
+  const total = hasMore ? pagination.total : completedPages.length;
 
   return {
     completedPages,
     hasMore,
     loadMore,
     onExpand,
+    total,
   };
 }

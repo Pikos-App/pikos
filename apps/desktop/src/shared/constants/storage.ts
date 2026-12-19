@@ -23,6 +23,7 @@ export const STORAGE_KEYS = {
   defaultReminderMinutes: "pikos:defaultReminderMinutes",
   editorFontSize: "pikos:editorFontSize",
   hasImported: "pikos:hasImported",
+  inboxHasHeld: "pikos:inboxHasHeld",
   interfaceTextScale: "pikos:interfaceTextScale",
   lastActivePageId: "pikos:lastActivePageId",
   lastActiveViewId: "pikos:lastActiveViewId",

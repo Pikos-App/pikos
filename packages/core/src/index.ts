@@ -143,6 +143,8 @@ export {
   toISODateTime,
 } from "./format/dateTimePicker";
 export type { TimeSlot } from "./format/dateTimePicker";
+export { finishedDayLines } from "./format/finishedDay";
+export type { TomorrowStart } from "./format/finishedDay";
 export { formatElapsed, formatSessionLength, MIN_SESSION_S } from "./format/focusDuration";
 export { formatDateRange } from "./format/formatDateRange";
 export {
