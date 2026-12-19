@@ -12,10 +12,10 @@
 use serde_json::Value;
 
 pub fn prosemirror_to_markdown(doc: &Value) -> String {
-    let mut out = String::new();
-    if let Some(content) = doc.get("content").and_then(|c| c.as_array()) {
-        render_blocks(&mut out, content, 0);
-    }
+    let out = match doc.get("content").and_then(|c| c.as_array()) {
+        Some(content) => block_pieces(content).concat(),
+        None => String::new(),
+    };
     let trimmed = out.trim_end();
     if trimmed.is_empty() {
         String::new()
@@ -66,23 +66,25 @@ fn with_alternate_marker(list: &str, family: ListFamily) -> String {
         })
 }
 
-fn render_blocks(out: &mut String, nodes: &[Value], depth: usize) {
+/// Each block's markdown with the blank line that parts it from the next, so the pieces join into
+/// the markdown of the run, its trailing blank lines not yet trimmed.
+pub(crate) fn block_pieces(nodes: &[Value]) -> Vec<String> {
     let len = nodes.len();
+    let mut pieces = Vec::with_capacity(len);
     let mut previous: Option<(ListFamily, bool)> = None;
     for (i, node) in nodes.iter().enumerate() {
-        match (depth, list_family(node)) {
-            (0, Some(family)) => {
+        let mut piece = String::new();
+        match list_family(node) {
+            Some(family) => {
                 let alternate = previous.is_some_and(|(f, alt)| f == family && !alt);
-                let mut list = String::new();
-                render_block(&mut list, node, depth);
+                render_block(&mut piece, node, 0);
                 if alternate {
-                    list = with_alternate_marker(&list, family);
+                    piece = with_alternate_marker(&piece, family);
                 }
-                out.push_str(&list);
                 previous = Some((family, alternate));
             }
-            _ => {
-                render_block(out, node, depth);
+            None => {
+                render_block(&mut piece, node, 0);
                 if !is_empty_paragraph(node) {
                     previous = None;
                 }
@@ -90,15 +92,18 @@ fn render_blocks(out: &mut String, nodes: &[Value], depth: usize) {
         }
         // A block's separator is the blank line that parts it from the next; each empty paragraph
         // after it renders as one more blank line, which the importer reads back as that paragraph.
-        if depth == 0 && i + 1 < len && !is_empty_paragraph(node) {
-            out.push('\n');
+        if i + 1 < len && !is_empty_paragraph(node) {
+            piece.push('\n');
         }
+        pieces.push(piece);
     }
+
+    pieces
 }
 
 /// True for a paragraph with no inline content, the importer's shape for a blank line
-/// past the separating one. It gets no separator of its own (see `render_blocks`).
-fn is_empty_paragraph(node: &Value) -> bool {
+/// past the separating one. It gets no separator of its own (see `block_pieces`).
+pub(crate) fn is_empty_paragraph(node: &Value) -> bool {
     node.get("type").and_then(|t| t.as_str()) == Some("paragraph")
         && node
             .get("content")
@@ -266,8 +271,7 @@ fn render_block(out: &mut String, node: &Value, depth: usize) {
 /// Every line of a quote carries the marker, blank ones included, so a second
 /// paragraph, a list or a code block stays inside it when read back.
 fn render_quote(out: &mut String, content: &[Value]) {
-    let mut inner = String::new();
-    render_blocks(&mut inner, content, 0);
+    let inner = block_pieces(content).concat();
     for line in inner.trim_end().lines() {
         if line.is_empty() {
             out.push_str(">\n");
