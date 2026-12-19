@@ -58,6 +58,7 @@ export function SyncAccountCard({
   results,
 }: SyncAccountCardProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [refreshConfirmOpen, setRefreshConfirmOpen] = useState(false);
   const [reconnectOpen, setReconnectOpen] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const stillSyncing = useStillGoing(busy);
@@ -120,14 +121,9 @@ export function SyncAccountCard({
               <RefreshCw className="size-3.5" />
               Sync now
             </DropdownMenuItem>
-            <DropdownMenuItem disabled={busy} onSelect={onRefresh}>
+            <DropdownMenuItem disabled={busy} onSelect={() => setRefreshConfirmOpen(true)}>
               <CalendarSync className="size-3.5" />
-              <span className="flex flex-col items-start">
-                Refresh from calendar
-                <span className="text-sm text-muted-foreground">
-                  Re-reads every event. Use if something looks out of date.
-                </span>
-              </span>
+              Refresh from calendar…
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setReconnectOpen(true)}>
               <KeyRound className="size-3.5" />
@@ -178,6 +174,20 @@ export function SyncAccountCard({
         onReconnect={onReconnect}
         onReconnectGoogle={onReconnectGoogle}
         open={reconnectOpen}
+      />
+
+      <ConfirmDialog
+        action={{
+          label: "Refresh",
+          onSelect: () => {
+            setRefreshConfirmOpen(false);
+            onRefresh();
+          },
+        }}
+        description="Pikos reads every event from the calendar again. Use it when something looks out of date."
+        onOpenChange={setRefreshConfirmOpen}
+        open={refreshConfirmOpen}
+        title={`Refresh ${account.displayName} from its calendar?`}
       />
 
       <ConfirmDialog
