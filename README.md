@@ -22,7 +22,7 @@ AI never gets in your way: Pikos opens to your page, not a chat box. If you want
 - **Built-in calendar.** One to seven days, or a month, alongside the editor. Drag pages to schedule them. Click a time slot to create a page.
 - **Calendar sync.** Read-only, opt-in sync from iCloud, Google Calendar, or any CalDAV server. Your events arrive as pages you can take notes on. Nothing you write is sent back, and credentials go to the OS keychain.
 - **Full-text search.** FTS5-powered search across all page content, with ranked results and previews.
-- **Quick capture.** Natural language input: "Call dentist tomorrow high priority #health" creates a page with title, date, priority, and tag set automatically.
+- **Quick capture.** Natural language input: "Call dentist tomorrow !high #health" creates a page with title, date, priority, and tag set automatically.
 - **Keyboard-first.** Every action has a shortcut.
 - **Private by default.** Everything is stored locally in SQLite. No accounts, no telemetry. Two network requests, both visible: an update check at launch, which you can turn off, and calendar sync once you connect a calendar. Updates are never installed without your approval.
 - **Export.** SQLite backup, Markdown folder, CSV, or an `.ics` calendar of your scheduled pages, at any time.
