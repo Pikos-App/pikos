@@ -2592,6 +2592,66 @@ async fn delete_without_a_terminal_refuses_and_says_to_pass_yes() {
 }
 
 #[tokio::test]
+async fn a_db_path_that_is_not_a_database_is_not_called_damaged() {
+    let db = unique_db();
+    let notes = db.with_file_name("notes.txt");
+    std::fs::write(&notes, "shopping list\n").unwrap();
+    let path = notes.to_str().unwrap();
+
+    let out = cli(path, &["list"]);
+
+    assert_eq!(code(&out), 5);
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.contains(path), "names the file: {said}");
+    assert!(said.contains("isn't a Pikos workspace"), "{said}");
+    assert!(!said.contains("damaged"), "{said}");
+}
+
+#[tokio::test]
+async fn a_db_path_holding_another_apps_database_is_refused_and_left_alone() {
+    let db = unique_db();
+    let other = db.with_file_name("other.sqlite");
+    let path = other.to_str().unwrap().to_string();
+    let pool = sqlx::SqlitePool::connect_with(
+        sqlx::sqlite::SqliteConnectOptions::new()
+            .filename(&path)
+            .create_if_missing(true),
+    )
+    .await
+    .unwrap();
+    sqlx::query("CREATE TABLE recipes (name TEXT)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+    let empty = db.with_file_name("empty.sqlite");
+    std::fs::write(&empty, "").unwrap();
+
+    let out = cli(&path, &["list"]);
+    let blank = cli(empty.to_str().unwrap(), &["list"]);
+
+    assert_eq!(code(&out), 5, "{}", String::from_utf8_lossy(&out.stderr));
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.contains("isn't a Pikos workspace"), "{said}");
+    assert_eq!(
+        scalar::<i64>(
+            &path,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'pages'"
+        )
+        .await,
+        0,
+        "the other app's file was given Pikos tables"
+    );
+    assert_eq!(
+        code(&blank),
+        5,
+        "{}",
+        String::from_utf8_lossy(&blank.stderr)
+    );
+    assert_eq!(std::fs::metadata(&empty).unwrap().len(), 0);
+}
+
+#[tokio::test]
 async fn reminders_add_takes_the_day_before_value_on_an_all_day_page_and_not_a_timed_one() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
