@@ -1,35 +1,10 @@
-import { CircleCheck, Info, type LucideIcon, TriangleAlert, X } from "lucide-react";
+import { type LucideIcon, X } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/** Every state a notice reports draws one way: a soft tint of its status colour, an icon in that
- *  colour and the text in ordinary ink, with no border. */
-const TONES: Record<NoticeTone, { className: string; icon: LucideIcon; iconClassName: string }> = {
-  done: {
-    className: "bg-[color-mix(in_srgb,var(--status-done)_10%,transparent)]",
-    icon: CircleCheck,
-    iconClassName: "text-status-done",
-  },
-  error: {
-    className: "bg-[color-mix(in_srgb,var(--status-overdue)_9%,transparent)]",
-    icon: TriangleAlert,
-    iconClassName: "text-status-overdue",
-  },
-  info: {
-    className: "bg-[color-mix(in_srgb,var(--interactive-primary)_9%,transparent)]",
-    icon: Info,
-    iconClassName: "text-interactive-primary",
-  },
-  warning: {
-    className: "bg-[color-mix(in_srgb,var(--status-due-soon)_11%,transparent)]",
-    icon: TriangleAlert,
-    iconClassName: "text-status-due-soon",
-  },
-};
-
-type NoticeTone = "done" | "error" | "info" | "warning";
+import { NOTICE_TONES, type NoticeTone } from "./noticeTones";
 
 export function Notice({
   actions,
@@ -50,7 +25,7 @@ export function Notice({
   title: ReactNode;
   tone: NoticeTone;
 }) {
-  const { className, icon: toneIcon, iconClassName } = TONES[tone];
+  const { className, icon: toneIcon, iconClassName } = NOTICE_TONES[tone];
   const Icon = icon ?? toneIcon;
 
   return (

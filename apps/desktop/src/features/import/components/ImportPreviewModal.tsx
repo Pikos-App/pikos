@@ -26,6 +26,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { NOTICE_TONES } from "@/shared/components/noticeTones";
 function sortPagesCompletedLast(pages: ImportPage[]): ImportPage[] {
   return [...pages].sort((a, b) => {
     if (isDone(a) && isOpen(b)) return 1;
@@ -143,9 +144,9 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
 
       {(plan.warnings.length > 0 || totalSkipped > 0 || plan.meta.transformations.length > 0) && (
         <div className="shrink-0 border-b border-border px-8 py-3">
-          <div className="rounded-md border border-yellow-500/20 bg-yellow-500/5 px-3 py-2">
-            <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-yellow-600 dark:text-yellow-400">
-              <AlertTriangle className="h-3.5 w-3.5" />
+          <div className={cn("rounded-md px-3 py-2", NOTICE_TONES.warning.className)}>
+            <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-text-primary">
+              <AlertTriangle className={cn("h-3.5 w-3.5", NOTICE_TONES.warning.iconClassName)} />
               Import notes
             </p>
             <ul className="max-h-40 space-y-0.5 overflow-y-auto">
@@ -229,9 +230,9 @@ function FolderGroup({
         onClick={onToggle}
       >
         {expanded ? (
-          <ChevronDown className="h-3 w-3 text-muted-foreground" />
+          <ChevronDown className="size-3.5 text-muted-foreground" />
         ) : (
-          <ChevronRight className="h-3 w-3 text-muted-foreground" />
+          <ChevronRight className="size-3.5 text-muted-foreground" />
         )}
         {icon}
         <span className="min-w-0 truncate font-medium">{folderName}</span>
@@ -245,7 +246,7 @@ function FolderGroup({
               key={`${page.title}-${i}`}
             >
               {isDone(page) ? (
-                <CheckCircle2 className="h-3 w-3 shrink-0 text-green-500" />
+                <CheckCircle2 className="h-3 w-3 shrink-0 text-status-done" />
               ) : (
                 <FileText className="h-3 w-3 shrink-0 text-muted-foreground" />
               )}

@@ -84,18 +84,15 @@ export function SyncAccountCard({
         description={
           busy ? (
             <span className="flex items-center gap-[6px]">
-              <RefreshCw className="size-3 animate-spin" />
+              <RefreshCw className="size-3.5 animate-spin" />
               {accountProviderLabel(account)} · {stillSyncing ? "Still syncing…" : "Syncing…"}
             </span>
           ) : connection === "reconnectNeeded" ? (
             <span className="text-overdue">
               {accountProviderLabel(account)} · Reconnect needed ·{" "}
-              <button
-                className="rounded-sm underline underline-offset-2 focus-ring hover:no-underline"
-                onClick={() => setReconnectOpen(true)}
-              >
-                Reconnect
-              </button>
+              <Button onClick={() => setReconnectOpen(true)} variant="link">
+                Reconnect…
+              </Button>
             </span>
           ) : (
             `${accountProviderLabel(account)} · ${connectedText}`

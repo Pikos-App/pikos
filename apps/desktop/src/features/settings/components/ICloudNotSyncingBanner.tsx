@@ -2,6 +2,8 @@ import { TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { NOTICE_TONES } from "@/shared/components/noticeTones";
 
 import { ICLOUD_ACTION_LABELS, useICloudSync } from "../hooks/useICloudSync";
 
@@ -20,12 +22,19 @@ export function ICloudNotSyncingBanner() {
   return (
     <div
       aria-label="iCloud not syncing"
-      className="flex items-start gap-2 border-b border-border bg-amber-500/10 px-4 py-2 text-amber-600/90 dark:text-amber-400/90"
+      className={cn(
+        "flex items-start gap-2 border-b border-border px-4 py-2 text-text-primary",
+        NOTICE_TONES.warning.className
+      )}
       role="region"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-2">
-          <TriangleAlert aria-hidden="true" className="shrink-0" size={14} />
+          <TriangleAlert
+            aria-hidden="true"
+            className={cn("shrink-0", NOTICE_TONES.warning.iconClassName)}
+            size={14}
+          />
           <p className="type-ui-sm min-w-0 flex-1">Pikos isn't syncing with iCloud. {state.text}</p>
           {action && <Button onClick={() => void act()}>{action}</Button>}
         </div>

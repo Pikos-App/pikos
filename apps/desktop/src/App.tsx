@@ -1,6 +1,7 @@
 import { type CalendarViewMode, DEFAULT_CALENDAR_DENSITY, toStorageError } from "@pikos/core";
 import { lazy, Suspense, useEffect, useRef } from "react";
 
+import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { RecurringGapDialog } from "@/features/calendar/components/RecurringGapDialog";
 import { type PageMenuId, runPageMenuCommand } from "@/features/editor";
@@ -445,19 +446,16 @@ function WorkspaceLoadError({ error }: { error: unknown }) {
               Pikos keeps a snapshot before anything that rewrites your workspace. Putting one back
               is the way out of this, and it takes a moment.
             </p>
-            <button
-              className="mt-4 inline-flex items-center rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent"
-              onClick={() => void getPlatform().openBackupsDir()}
-            >
-              Show me the backups
-            </button>
+            <Button className="mt-4" onClick={() => void getPlatform().openBackupsDir()}>
+              Show backups
+            </Button>
             <div className="mt-6">
               <RestoreSection storage={adapter} />
             </div>
           </>
         ) : (
           <p className="mt-1 text-sm text-muted-foreground">
-            Quit and relaunch the app. If this keeps happening, file a bug. It is usually a path or
+            Quit and relaunch Pikos. If this keeps happening, file a bug. It is usually a path or
             permission problem on disk.
           </p>
         )}

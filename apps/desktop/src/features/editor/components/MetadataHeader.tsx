@@ -6,6 +6,8 @@ import type { JSONContent } from "@tiptap/core";
 import { CalendarOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { cn } from "@/lib/utils";
+import { NOTICE_TONES } from "@/shared/components/noticeTones";
 import { SyncedEventDetails } from "@/shared/components/SyncedEventDetails";
 import { SyncedLockHint } from "@/shared/components/SyncedLockHint";
 import { LINE_WIDTH_CLASS } from "@/shared/constants/editor";
@@ -169,8 +171,17 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
     <div className="shrink-0">
       <div className={`mx-auto ${LINE_WIDTH_CLASS[lineWidth] ?? "max-w-[640px]"} px-8`}>
         {detached && (
-          <div className="mt-10 flex items-center gap-2 rounded-md bg-amber-500/10 px-3 py-2 text-amber-800 dark:text-amber-400/90">
-            <CalendarOff aria-hidden="true" className="shrink-0" size={14} />
+          <div
+            className={cn(
+              "mt-10 flex items-center gap-2 rounded-md px-3 py-2 text-text-primary",
+              NOTICE_TONES.warning.className
+            )}
+          >
+            <CalendarOff
+              aria-hidden="true"
+              className={cn("shrink-0", NOTICE_TONES.warning.iconClassName)}
+              size={14}
+            />
             <span className="type-ui-sm">
               {page.detachIsReversible
                 ? `The ${calendarName} calendar is turned off. Turn it back on and this page rejoins.`

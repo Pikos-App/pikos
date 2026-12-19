@@ -81,12 +81,13 @@ export function GeneralSettingsAbout() {
 /** A quiet link under the card rather than a row in it, since it leaves the app. */
 function FooterLink({ children, href }: { children: string; href: string }) {
   return (
-    <button
-      className="inline-flex h-[calc(24px*var(--ui-text-scale,1))] items-center gap-[4px] rounded-md px-[8px] text-sm text-text-secondary focus-ring first:pl-[calc(14px*var(--ui-text-scale,1))] hover:text-foreground"
+    <Button
+      className="font-normal first:ml-[calc(4px*var(--ui-text-scale,1))]"
       onClick={() => void getPlatform().openExternal(href)}
+      variant="ghost"
     >
       {children}
-      <ExternalLink className="size-3 text-text-tertiary" />
-    </button>
+      <ExternalLink className="size-3.5 text-text-tertiary" />
+    </Button>
   );
 }

@@ -19,6 +19,7 @@ import { ChevronRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 
+import { Button } from "@/components/ui/button";
 import { useScrollAnchor } from "@/features/layout/hooks/useScrollAnchor";
 import { PageListItem, useMoveOverdueToToday, usePageListContext } from "@/features/pages";
 import { useActiveSortMode } from "@/features/pages/hooks/useActiveSortMode";
@@ -57,13 +58,26 @@ const PRELOAD_ROWS = 30;
 
 /** A row not loaded yet takes a subtitle row's height, the taller kind, so loading it shrinks the
  *  list below the screen rather than pushing what's on screen down. */
-/** A section header is a line of text 26pt tall with 10pt above it, its chevron in line with the
- *  rows' checkboxes. Padding rather than margin, so the virtualizer measures the gap. */
+/** A section header is a line of text 26pt tall with 10pt above it. Its label starts at one x
+ *  whether or not the section folds, so a fold's chevron follows the label and count. Padding
+ *  rather than margin, so the virtualizer measures the gap. */
 const SECTION_HEADER =
   "flex w-full items-center pt-[calc(10px*var(--ui-text-scale,1))] px-[calc(18px*var(--ui-text-scale,1))]";
 const SECTION_LABEL =
   "flex min-h-[calc(26px*var(--ui-text-scale,1))] items-center gap-1.5 text-sm font-semibold text-text-secondary";
 const SECTION_COUNT = "ml-1 font-normal text-text-tertiary tabular-nums";
+
+/** A folding section's disclosure: after its label, in tertiary, pointing down while open. */
+function SectionChevron({ expanded }: { expanded: boolean }) {
+  return (
+    <ChevronRight
+      aria-hidden
+      className={cn("shrink-0 text-text-tertiary transition-transform", expanded && "rotate-90")}
+      data-testid="section-chevron"
+      size={14}
+    />
+  );
+}
 
 function placeholderHeight(density: string): number {
   if (density === "compact") return 44;
@@ -791,25 +805,23 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
                 className={cn(SECTION_LABEL, "min-w-0 flex-1 text-left hover:text-foreground")}
                 onClick={isOverdueHeader ? toggleOverdue : undefined}
               >
-                <ChevronRight
-                  className={cn("transition-transform", !row.collapsed && "rotate-90")}
-                  size={12}
-                />
                 {row.label}
                 {count}
+                <SectionChevron expanded={!row.collapsed} />
               </button>
             </h2>
             {isOverdueHeader && (
-              <button
-                className="shrink-0 text-sm text-action transition-opacity duration-[var(--transition-fast)] hover:opacity-80"
+              <Button
+                className="shrink-0"
                 onClick={() =>
                   cached
                     ? void cached.sectionPages("overdue").then(moveOverdueToToday)
                     : moveOverdueToToday(overdue)
                 }
+                variant="link"
               >
                 Move to today
-              </button>
+              </Button>
             )}
           </div>
         ) : (
@@ -855,11 +867,8 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
                 className={cn(SECTION_LABEL, "flex-1 text-left hover:text-foreground")}
                 onClick={toggleCompletedCollapsed}
               >
-                <ChevronRight
-                  className={cn("transition-transform", !completedCollapsed && "rotate-90")}
-                  size={12}
-                />
                 Completed
+                <SectionChevron expanded={!completedCollapsed} />
               </button>
             </div>
           </div>
@@ -867,12 +876,11 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
 
       case "load-more":
         return (
-          <button
-            className="w-full px-3 py-1.5 text-left text-xs text-subtle transition-colors hover:text-muted-foreground"
-            onClick={() => void loadMoreCompleted()}
-          >
-            Show more completed
-          </button>
+          <div className="px-[calc(18px*var(--ui-text-scale,1))] py-1.5">
+            <Button onClick={() => void loadMoreCompleted()} variant="link-quiet">
+              Show more completed
+            </Button>
+          </div>
         );
 
       case "empty-completed":

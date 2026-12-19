@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ChoiceCard } from "@/shared/components/ChoiceCard";
 import { createLogger } from "@/shared/logger";
 
 import { calendarErrorMessage } from "../utils/calendarErrorMessage";
@@ -132,53 +133,42 @@ export function AddAccountDialog({
 
         {provider === "pick" ? (
           <div className="flex flex-col gap-2">
-            <button
-              className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-left transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+            <ChoiceCard
               disabled={busy}
+              helper="Sign in with your Apple Account email and an app password"
+              icon={<Cloud aria-hidden className="size-4 shrink-0 text-text-secondary" />}
               onClick={() => setProvider("icloud")}
-            >
-              <Cloud className="size-4 text-muted-foreground" />
-              <div>
-                <p className="text-sm font-medium">iCloud</p>
-                <p className="text-xs text-muted-foreground">
-                  Sign in with your Apple Account email and an app password
-                </p>
-              </div>
-            </button>
-            <button
-              className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-left transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+              title="iCloud"
+            />
+            <ChoiceCard
               disabled={!googleAvailable || busy}
+              helper={
+                !googleAvailable
+                  ? "Not available in this build"
+                  : busy
+                    ? "Waiting for your browser. Finish signing in there, or close this to stop waiting."
+                    : "Sign in with your Google account"
+              }
+              icon={
+                busy ? (
+                  <Loader2
+                    aria-hidden
+                    className="size-4 shrink-0 animate-spin text-text-secondary"
+                  />
+                ) : (
+                  <CalendarDays aria-hidden className="size-4 shrink-0 text-text-secondary" />
+                )
+              }
               onClick={() => void submitGoogle()}
-            >
-              {busy ? (
-                <Loader2 className="size-4 animate-spin text-muted-foreground" />
-              ) : (
-                <CalendarDays className="size-4 text-muted-foreground" />
-              )}
-              <div>
-                <p className="text-sm font-medium">Google Calendar</p>
-                <p className="text-xs text-muted-foreground">
-                  {!googleAvailable
-                    ? "Not available in this build"
-                    : busy
-                      ? "Waiting for your browser. Finish signing in there, or close this to stop waiting."
-                      : "Sign in with your Google account"}
-                </p>
-              </div>
-            </button>
-            <button
-              className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-left transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+              title="Google Calendar"
+            />
+            <ChoiceCard
               disabled={busy}
+              helper="Fastmail, Nextcloud or any CalDAV server"
+              icon={<Server aria-hidden className="size-4 shrink-0 text-text-secondary" />}
               onClick={() => setProvider("other")}
-            >
-              <Server className="size-4 text-muted-foreground" />
-              <div>
-                <p className="text-sm font-medium">Other calendar</p>
-                <p className="text-xs text-muted-foreground">
-                  Fastmail, Nextcloud or any CalDAV server
-                </p>
-              </div>
-            </button>
+              title="Other calendar"
+            />
 
             {error && <p className="text-xs text-destructive">{error}</p>}
           </div>

@@ -10,6 +10,7 @@ import { AnimatePresence, motion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
 import { FLOATING_CLASS, FLOATING_SHADOW_CLASS } from "@/shared/components/floatingPanel";
+import { FolderSwatch } from "@/shared/components/FolderSwatch";
 import { IS_MACOS } from "@/shared/constants/platform";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
@@ -220,12 +221,7 @@ export function ThreePanelLayout() {
               FLOATING_CLASS
             )}
           >
-            <span
-              className="color-dot h-2 w-2 shrink-0 rounded-full"
-              style={{
-                backgroundColor: activeFolderData.color ?? "hsl(var(--muted-foreground) / 0.4)",
-              }}
-            />
+            <FolderSwatch color={activeFolderData.color} />
             {activeFolderData.name}
           </div>
         ) : null}

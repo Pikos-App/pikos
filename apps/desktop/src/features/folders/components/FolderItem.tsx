@@ -12,6 +12,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { FolderSwatch } from "@/shared/components/FolderSwatch";
 import { SidebarRowCount } from "@/shared/components/SidebarCount";
 import { SidebarIconSlot, SidebarListItem } from "@/shared/components/SidebarListItem";
 import { sidebarRowName } from "@/shared/components/sidebarRow";
@@ -93,11 +94,7 @@ export function FolderItem({
           onSelect={onSelect}
           prefix={
             <SidebarIconSlot>
-              <span
-                className="color-dot size-[10px] rounded-sm"
-                data-testid="folder-color"
-                style={{ backgroundColor: folder.color ?? "var(--text-tertiary)" }}
-              />
+              <FolderSwatch color={folder.color} testId="folder-color" />
             </SidebarIconSlot>
           }
           tabIndex={-1}

@@ -5,6 +5,8 @@ import { TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { NOTICE_TONES } from "@/shared/components/noticeTones";
 import { useNow } from "@/shared/hooks/useNow";
 
 import { useCalendarSync } from "../hooks/useCalendarSync";
@@ -37,16 +39,23 @@ export function CalendarNotSyncingBanner() {
       {found.length > 0 && (
         <div
           aria-label="Calendar not syncing"
-          className="flex items-start gap-2 border-b border-border bg-amber-500/10 px-4 py-2 text-amber-600/90 dark:text-amber-400/90"
+          className={cn(
+            "flex items-start gap-2 border-b border-border px-4 py-2 text-text-primary",
+            NOTICE_TONES.warning.className
+          )}
           role="region"
         >
           <ul className="flex min-w-0 flex-1 flex-col gap-1">
             {found.map((f) => (
               <li className="flex items-center gap-2" key={f.account.id}>
-                <TriangleAlert aria-hidden="true" className="shrink-0" size={14} />
+                <TriangleAlert
+                  aria-hidden="true"
+                  className={cn("shrink-0", NOTICE_TONES.warning.iconClassName)}
+                  size={14}
+                />
                 <p className="type-ui-sm min-w-0 flex-1">{message(f, now)}</p>
                 {f.reason === "reconnectNeeded" ? (
-                  <Button onClick={() => setReconnectingId(f.account.id)}>Reconnect</Button>
+                  <Button onClick={() => setReconnectingId(f.account.id)}>Reconnect…</Button>
                 ) : (
                   <Button
                     disabled={busyAccountId === f.account.id}

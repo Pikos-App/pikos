@@ -12,8 +12,10 @@ import { FileText, TriangleAlert } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { Keycap } from "@/shared/components/Keycap";
+import { NOTICE_TONES } from "@/shared/components/noticeTones";
 import { ScrollEdge } from "@/shared/components/ScrollEdge";
 import { EDITOR_ATTRIBUTES, LINE_WIDTH_CLASS } from "@/shared/constants/editor";
 import { editorTextScale, useEditorSettings } from "@/shared/context/EditorSettingsContext";
@@ -470,10 +472,17 @@ export function EditorPane() {
         >
           {isReadOnly && (
             <p
-              className="mb-3 flex items-center gap-2 rounded-md bg-amber-500/10 px-3 py-2 text-amber-800 dark:text-amber-400/90"
+              className={cn(
+                "mb-3 flex items-center gap-2 rounded-md px-3 py-2 text-text-primary",
+                NOTICE_TONES.warning.className
+              )}
               role="status"
             >
-              <TriangleAlert aria-hidden="true" className="shrink-0" size={14} />
+              <TriangleAlert
+                aria-hidden="true"
+                className={cn("shrink-0", NOTICE_TONES.warning.iconClassName)}
+                size={14}
+              />
               <span className="type-ui-sm">
                 This page was edited in a newer version of Pikos. Update to edit it.
               </span>

@@ -9,6 +9,10 @@ import { cn } from "@/lib/utils";
 export const RAISED_CLASS =
   "bg-surface-raised shadow-[0_0_0_0.5px_var(--border-hairline-strong),var(--shadow-app-sm)]";
 
+/** A link button keeps the text's own height and a 14pt icon, whatever size it's given. */
+const LINK_CLASS =
+  "h-auto rounded-sm p-0 underline-offset-2 transition-colors [&_svg:not([class*='size-'])]:size-[14px]";
+
 /** A filled button, disabled, draws as a dimmed bordered one, as the Mac draws a disabled default
  *  button: its fill at half opacity read as a pale live button with an unreadable label. */
 const DISABLED_FILLED_CLASS =
@@ -43,6 +47,11 @@ const buttonVariants = cva(
         destructive: `bg-destructive text-white dark:bg-destructive/60 ${DISABLED_FILLED_CLASS}`,
         /** For toolbars and the quieter of two actions. */
         ghost: "text-text-secondary hover:bg-accent hover:text-foreground dark:hover:bg-accent/50",
+        /** Text that acts, with no box: teal, underlined on hover. */
+        link: `${LINK_CLASS} text-action hover:underline`,
+        /** A link that offers more of what's already there, like "Show completed": tertiary,
+         *  turning primary on hover. */
+        "link-quiet": `${LINK_CLASS} text-text-tertiary hover:text-foreground`,
         /** Filled teal, for a view's one primary action. */
         primary: `bg-interactive-fill text-white ${DISABLED_FILLED_CLASS}`,
         /** On a tinted card, where the bordered button's inner hairline would read as a box. */

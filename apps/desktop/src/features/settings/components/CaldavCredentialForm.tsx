@@ -91,7 +91,7 @@ export function CaldavCredentialForm({
             />
           </label>
           {caldavSendsPasswordInClear(server.url) && (
-            <p className="-mt-1.5 text-xs text-amber-800 dark:text-amber-400">
+            <p className="-mt-1.5 text-xs text-due-soon">
               Without https://, your password crosses the network unencrypted.
             </p>
           )}
@@ -130,25 +130,19 @@ export function CaldavCredentialForm({
       {isICloud ? (
         <p className="-mt-1.5 text-xs text-subtle">
           Not your usual password. Make one at{" "}
-          <a
-            className="text-action hover:underline"
-            href={APPLE_ACCOUNT_URL}
-            rel="noreferrer"
-            target="_blank"
-          >
-            account.apple.com
-          </a>
+          <Button asChild variant="link">
+            <a href={APPLE_ACCOUNT_URL} rel="noreferrer" target="_blank">
+              account.apple.com
+            </a>
+          </Button>
           , under Sign-In and Security, then App-Specific Passwords.
         </p>
       ) : (
-        <a
-          className="-mt-1.5 text-xs text-action hover:underline"
-          href={APP_PASSWORD_HELP}
-          rel="noreferrer"
-          target="_blank"
-        >
-          How to generate an app password
-        </a>
+        <Button asChild className="-mt-1.5 self-start" variant="link">
+          <a href={APP_PASSWORD_HELP} rel="noreferrer" target="_blank">
+            How to generate an app password
+          </a>
+        </Button>
       )}
 
       {error && <p className="text-xs text-destructive">{error}</p>}

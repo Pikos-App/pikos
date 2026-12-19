@@ -2,6 +2,7 @@ import { writableFolders } from "@pikos/core";
 import { Inbox } from "lucide-react";
 
 import { FolderMenuItem } from "@/shared/components/FolderChip";
+import { FolderSwatch } from "@/shared/components/FolderSwatch";
 import { SearchablePopover } from "@/shared/components/SearchablePopover";
 import { SettingsCard, SettingsGroup, SettingsRow } from "@/shared/components/SettingsGroup";
 import { IS_LINUX } from "@/shared/constants/platform";
@@ -105,10 +106,7 @@ export function GeneralSettingsPreferences() {
             trigger={
               <PickerTrigger ariaLabel={`Default folder for new pages: ${defaultFolderName}`}>
                 {defaultFolder ? (
-                  <span
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: defaultFolder.color ?? "var(--text-tertiary)" }}
-                  />
+                  <FolderSwatch color={defaultFolder.color} />
                 ) : (
                   <Inbox aria-hidden className="size-3.5 text-icon-inbox" />
                 )}
