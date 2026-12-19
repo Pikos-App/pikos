@@ -129,7 +129,7 @@ appTest(
         app.getByRole("button", { name: /^Tags: (finance, home|home, finance)$/ })
       ).toBeVisible();
       await expect(app.getByRole("button", { name: "Priority: High" })).toBeVisible();
-      await expect(app.getByRole("button", { name: /^Scheduled: Nov 20/ })).toBeVisible();
+      await expect(app.getByRole("button", { name: /^Scheduled: \w{3}, Nov 20/ })).toBeVisible();
     });
 
     await appTest.step("IMP-01 the created date is the file's, not today", async () => {

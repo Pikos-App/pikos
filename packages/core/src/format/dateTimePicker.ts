@@ -66,7 +66,21 @@ export function formatTriggerLabel(
   if (isToday(date)) return { isOverdue, label: `Today${time}` };
   if (isTomorrow(date)) return { isOverdue, label: `Tomorrow${time}` };
 
-  return { isOverdue, label: `${format(date, "MMM d")}${time}` };
+  if (isAllDay) return { isOverdue, label: formatDayAndTime(date, null) };
+  return {
+    isOverdue,
+    label: `${formatDayAndTime(date, { hour24: getHours(date), minute: getMinutes(date) })}${durationSuffix}`,
+  };
+}
+
+/** A day named by its weekday first, so it needn't be worked out from the date: "Fri, Sep 18 ·
+ *  4:00pm", or "Fri, Sep 18" with no time. */
+export function formatDayAndTime(
+  day: Date,
+  time: { hour24: number; minute: number } | null
+): string {
+  const dayLabel = format(day, "EEE, MMM d");
+  return time ? `${dayLabel} · ${formatClockTime(time.hour24, time.minute)}` : dayLabel;
 }
 
 export interface TimeSlot {

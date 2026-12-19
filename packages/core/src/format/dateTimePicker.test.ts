@@ -43,9 +43,9 @@ describe("formatTriggerLabel", () => {
     expect(r.label).toBe("Tomorrow");
   });
 
-  it("all-day single-day absolute: 'May 15'", () => {
+  it("all-day single-day absolute leads with the weekday: 'Fri, May 15'", () => {
     const r = formatTriggerLabel("2026-05-15", null, false);
-    expect(r.label).toBe("May 15");
+    expect(r.label).toBe("Fri, May 15");
   });
 
   it("timed today with duration: 'Today 3:00pm · 1h'", () => {
@@ -53,14 +53,24 @@ describe("formatTriggerLabel", () => {
     expect(r.label).toBe("Today 3:00pm · 1h");
   });
 
-  it("timed future date without end: 'May 15 3:00pm'", () => {
+  it("timed future date leads with the weekday: 'Fri, May 15 · 3:00pm'", () => {
     const r = formatTriggerLabel("2026-05-15T15:00:00", null, false);
-    expect(r.label).toBe("May 15 3:00pm");
+    expect(r.label).toBe("Fri, May 15 · 3:00pm");
+  });
+
+  it("timed future date with a length: 'Fri, May 15 · 3:00pm · 1h'", () => {
+    const r = formatTriggerLabel("2026-05-15T15:00:00", "2026-05-15T16:00:00", false);
+    expect(r.label).toBe("Fri, May 15 · 3:00pm · 1h");
+  });
+
+  it("timed tomorrow stays 'Tomorrow'", () => {
+    const r = formatTriggerLabel("2026-04-22T09:30:00", null, false);
+    expect(r.label).toBe("Tomorrow 9:30am");
   });
 
   it("end equal to start (no span): falls back to single-day label", () => {
     const r = formatTriggerLabel("2026-05-02", "2026-05-02", false);
-    expect(r.label).toBe("May 2");
+    expect(r.label).toBe("Sat, May 2");
   });
 
   it("all-day page from an earlier day: overdue", () => {

@@ -134,6 +134,7 @@ export {
   computeEndTimeLabel,
   DAYS_PRESETS,
   DURATION_PRESETS,
+  formatDayAndTime,
   formatDurationLabel,
   formatTriggerLabel,
   parseCustomDurationStr,

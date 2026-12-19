@@ -54,7 +54,7 @@ appTest("Quick Add parses multi-day all-day ranges", async ({ app }) => {
 
   await openQuickAdd();
   await input.fill("review Dec 28");
-  const chip = dialog.getByRole("button", { name: /Scheduled: Dec 28/ });
+  const chip = dialog.getByRole("button", { name: /Scheduled: \w{3}, Dec 28/ });
   await expect(chip).toBeVisible();
   await expect(chip).not.toHaveAccessibleName(/31/);
   await app.keyboard.press("Enter");
