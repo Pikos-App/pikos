@@ -11,7 +11,7 @@ import {
   toISODateTime,
 } from "./dateTimePicker";
 
-// An all-day span reads as the explicit range ("May 2 – 10"), not a day count.
+// An all-day span reads as the explicit range ("May 2–10"), not a day count.
 
 describe("formatTriggerLabel", () => {
   beforeAll(() => {
@@ -23,14 +23,14 @@ describe("formatTriggerLabel", () => {
     vi.useRealTimers();
   });
 
-  it("all-day multi-day span: explicit 'May 2 – 10'", () => {
+  it("all-day multi-day span: explicit 'May 2–10'", () => {
     const r = formatTriggerLabel("2026-05-02", "2026-05-10", false);
-    expect(r.label).toBe("May 2 – 10");
+    expect(r.label).toBe("May 2–10");
   });
 
-  it("all-day multi-day span (cross-month): 'May 30 – Jun 3'", () => {
+  it("all-day multi-day span (cross-month): 'May 30–Jun 3'", () => {
     const r = formatTriggerLabel("2026-05-30", "2026-06-03", false);
-    expect(r.label).toBe("May 30 – Jun 3");
+    expect(r.label).toBe("May 30–Jun 3");
   });
 
   it("all-day single-day today: 'Today' (no suffix)", () => {

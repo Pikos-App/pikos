@@ -110,7 +110,7 @@ export function CalendarHeader({
   );
 }
 
-/** "Sep 14 – 20", "Sep 28 – Oct 4" or, for one day, "Tue, Sep 15". The title beside it holds the
+/** "Sep 14–20", "Sep 28–Oct 4" or, for one day, "Tue, Sep 15". The title beside it holds the
  * year, so the range drops it. */
 function formatVisibleRange(first: Date, last: Date): string {
   const isOneDay = isSameDay(first, last);
@@ -118,5 +118,5 @@ function formatVisibleRange(first: Date, last: Date): string {
 
   const lastFormat = isSameMonth(first, last) ? "d" : "MMM d";
 
-  return `${format(first, "MMM d")} – ${format(last, lastFormat)}`;
+  return `${format(first, "MMM d")}–${format(last, lastFormat)}`;
 }

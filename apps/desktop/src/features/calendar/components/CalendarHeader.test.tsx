@@ -67,21 +67,21 @@ describe("CalendarHeader's title", () => {
   it("leads a week with its month, then the range of days without the year", () => {
     renderHeader("2026-09-15T09:00:00", "2026-09-15T12:00:00");
     expect(screen.getByRole("heading", { name: "Visible week" })).toHaveTextContent(
-      /^September 2026 Sep \d+ – \d+$/
+      /^September 2026 Sep \d+–\d+$/
     );
   });
 
   it("names both months of a week that crosses into the next", () => {
     renderHeader("2026-09-30T09:00:00", "2026-09-30T12:00:00");
     expect(screen.getByRole("heading", { name: "Visible week" })).toHaveTextContent(
-      /^September 2026 Sep \d+ – Oct \d+$/
+      /^September 2026 Sep \d+–Oct \d+$/
     );
   });
 
   it("starts the range on the week's first day where the week starts on Sunday", () => {
     renderHeader("2026-09-15T09:00:00", "2026-09-15T12:00:00", { weekStart: 0 });
     expect(screen.getByRole("heading", { name: "Visible week" })).toHaveTextContent(
-      "September 2026 Sep 13 – 19"
+      "September 2026 Sep 13–19"
     );
   });
 

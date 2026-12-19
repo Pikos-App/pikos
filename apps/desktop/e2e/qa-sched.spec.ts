@@ -87,7 +87,7 @@ appTest(
       const picker = await openPicker(app, "server shift");
       await picker.getByRole("button", { name: "All day, no specific time" }).click();
       await app.keyboard.press("Escape");
-      await expect(chip).toHaveAccessibleName(/^Scheduled: \w{3} \d+ – (\w{3} )?\d+$/);
+      await expect(chip).toHaveAccessibleName(/^Scheduled: \w{3} \d+–(\w{3} )?\d+$/);
     });
 
     await appTest.step("SCHED-05 an all-day span given a time collapses to one day", async () => {

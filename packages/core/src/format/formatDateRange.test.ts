@@ -12,12 +12,12 @@ describe("formatDateRange", () => {
     vi.useRealTimers();
   });
 
-  it("same month, current year: 'May 2 – 10'", () => {
-    expect(formatDateRange("2026-05-02", "2026-05-10")).toBe("May 2 – 10");
+  it("same month, current year: 'May 2–10'", () => {
+    expect(formatDateRange("2026-05-02", "2026-05-10")).toBe("May 2–10");
   });
 
-  it("cross-month, current year: 'May 30 – Jun 3'", () => {
-    expect(formatDateRange("2026-05-30", "2026-06-03")).toBe("May 30 – Jun 3");
+  it("cross-month, current year: 'May 30–Jun 3'", () => {
+    expect(formatDateRange("2026-05-30", "2026-06-03")).toBe("May 30–Jun 3");
   });
 
   it("cross-year: includes year on both sides", () => {

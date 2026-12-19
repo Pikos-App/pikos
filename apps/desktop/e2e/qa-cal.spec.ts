@@ -633,7 +633,7 @@ appTest(
     await appTest.step("CAL-32 Week leads with the month, then the range of days", async () => {
       await expect(cells).toHaveCount(7);
       await expect(app.getByRole("heading", { name: "Visible week" })).toHaveText(
-        /^[A-Z][a-z]+ \d{4} [A-Z][a-z]{2} \d+ – ([A-Z][a-z]{2} )?\d+$/
+        /^[A-Z][a-z]+ \d{4} [A-Z][a-z]{2} \d+–([A-Z][a-z]{2} )?\d+$/
       );
     });
 
