@@ -269,14 +269,48 @@ fn deleting_a_block_with_its_blank_line_removes_it() {
 
 #[test]
 fn append_lands_before_the_closing_empty_paragraph() {
-    let before = stored("- [ ] one");
+    let before = stored("Text.");
 
-    let after = edit(&before, &[BodyEdit::Append("- [ ] two".into())]).unwrap();
+    let after = edit(&before, &[BodyEdit::Append("More.".into())]).unwrap();
 
-    assert_eq!(markdown_of(&after.content), "- [ ] one\n\n* [ ] two\n");
+    assert_eq!(markdown_of(&after.content), "Text.\n\nMore.\n");
     let blocks = blocks_of(&after.content);
-    assert_eq!(blocks.len(), 3);
-    assert_eq!(blocks[2], empty_paragraph().to_string());
+    assert_eq!(blocks.len(), 2);
+    assert_eq!(blocks[1], blocks_of(&stored("More."))[0]);
+}
+
+#[test]
+fn an_appended_item_joins_the_list_the_page_ends_on() {
+    let before = stored("Shopping:\n\n- [ ] milk\n\nErrands:\n\n- bank");
+
+    let bullets = edit(
+        &before,
+        &[BodyEdit::Append("- post office\n- pharmacy".into())],
+    )
+    .unwrap();
+    let ticked = edit(
+        &stored("- [ ] milk"),
+        &[BodyEdit::Append("- [ ] eggs\n\nThen home.".into())],
+    )
+    .unwrap();
+
+    assert_eq!(
+        markdown_of(&bullets.content),
+        "Shopping:\n\n- [ ] milk\n\nErrands:\n\n- bank\n- post office\n- pharmacy\n"
+    );
+    assert_eq!(
+        markdown_of(&ticked.content),
+        "- [ ] milk\n- [ ] eggs\n\nThen home.\n"
+    );
+}
+
+#[test]
+fn an_appended_item_of_another_kind_starts_its_own_list() {
+    let before = stored("- [ ] milk");
+
+    let after = edit(&before, &[BodyEdit::Append("- note".into())]).unwrap();
+
+    assert_eq!(markdown_of(&after.content), "- [ ] milk\n\n* note\n");
 }
 
 #[test]

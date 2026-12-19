@@ -23,7 +23,7 @@ pub enum BodyEdit {
     Replace { old: String, new: String },
     /// Everything under a heading, named by its text or by a path like `Dec 18 > Decisions`.
     Section { section: String, new: String },
-    /// Markdown added after the page's last block.
+    /// Markdown added after the page's last block. Items of the kind its last list holds join it.
     Append(String),
 }
 
@@ -158,15 +158,32 @@ impl<'a> Page<'a> {
             }
             BodyEdit::Append(new) => {
                 // After the last block with anything in it, so the trailing empty paragraph the
-                // editor keeps stays last and the page's markdown reads as the text appended.
+                // editor keeps stays last.
                 let at = self
                     .values
                     .iter()
                     .rposition(|v| !is_empty_paragraph(v))
                     .map_or(0, |i| i + 1);
-                let blocks =
+                let mut blocks =
                     blocks_from_markdown(new, &HashMap::new(), link_to).map_err(not_markdown)?;
-                self.splice(at..at, blocks);
+                let joins_last_list = at > 0
+                    && blocks.first().is_some_and(|first| {
+                        is_list(first) && first["type"] == self.values[at - 1]["type"]
+                    });
+                if !joins_last_list {
+                    self.splice(at..at, blocks);
+                    return Ok(());
+                }
+
+                let mut list = self.values[at - 1].clone();
+                if let (Some(items), Value::Array(added)) = (
+                    list["content"].as_array_mut(),
+                    blocks.remove(0)["content"].take(),
+                ) {
+                    items.extend(added);
+                }
+                blocks.insert(0, list);
+                self.splice(at - 1..at, blocks);
                 Ok(())
             }
         }
@@ -254,6 +271,13 @@ impl<'a> Page<'a> {
         self.values.splice(range.clone(), values);
         self.stored.splice(range, stored);
     }
+}
+
+fn is_list(block: &Value) -> bool {
+    matches!(
+        block["type"].as_str(),
+        Some("bulletList" | "orderedList" | "taskList")
+    )
 }
 
 /// `prosemirror_to_markdown`'s trim of the joined pieces.
