@@ -103,17 +103,17 @@ function ActivityChart({ weeks }: { weeks: WorkspaceWeekActivity[] }) {
               key={w.week}
             >
               <div
-                className="w-full max-w-[7px] rounded-t-sm bg-blue-500/60 transition-colors group-hover:bg-blue-500"
+                className="w-full max-w-[7px] rounded-t-sm bg-chart-3/60 transition-colors group-hover:bg-chart-3"
                 style={{ height: Math.max(createdH, w.created > 0 ? 2 : 0) }}
                 title={`${label}: ${w.created} created`}
               />
               <div
-                className="w-full max-w-[7px] rounded-t-sm bg-violet-500/60 transition-colors group-hover:bg-violet-500"
+                className="w-full max-w-[7px] rounded-t-sm bg-chart-5/60 transition-colors group-hover:bg-chart-5"
                 style={{ height: Math.max(editedH, w.edited > 0 ? 2 : 0) }}
                 title={`${label}: ${w.edited} edited`}
               />
               <div
-                className="w-full max-w-[7px] rounded-t-sm bg-emerald-500/60 transition-colors group-hover:bg-emerald-500"
+                className="w-full max-w-[7px] rounded-t-sm bg-chart-2/60 transition-colors group-hover:bg-chart-2"
                 style={{ height: Math.max(completedH, w.completed > 0 ? 2 : 0) }}
                 title={`${label}: ${w.completed} completed`}
               />
@@ -127,15 +127,15 @@ function ActivityChart({ weeks }: { weeks: WorkspaceWeekActivity[] }) {
       </div>
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-1.5">
-          <div className="h-2 w-2 rounded-full bg-blue-500/60" />
+          <div className="h-2 w-2 rounded-full bg-chart-3/60" />
           <span className="text-sm text-text-secondary">Created</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <div className="h-2 w-2 rounded-full bg-violet-500/60" />
+          <div className="h-2 w-2 rounded-full bg-chart-5/60" />
           <span className="text-sm text-text-secondary">Edited</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <div className="h-2 w-2 rounded-full bg-emerald-500/60" />
+          <div className="h-2 w-2 rounded-full bg-chart-2/60" />
           <span className="text-sm text-text-secondary">Completed</span>
         </div>
       </div>
