@@ -1179,3 +1179,28 @@ async fn an_argument_of_the_wrong_type_is_refused_rather_than_dropped() {
 
     server.shutdown();
 }
+
+#[tokio::test]
+async fn remove_reminder_with_an_id_that_names_no_reminder_says_nothing_was_removed() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(dbs, vec![base_page("Dentist")]).await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+    server.call(
+        2,
+        "add_reminder",
+        json!({ "pageId": ids[0], "minutes": 15 }),
+    );
+
+    let wrong = server.call_expecting_error(3, "remove_reminder", json!({ "reminderId": ids[0] }));
+    assert_eq!(wrong["error"]["kind"], "NotFound");
+    let message = wrong["error"]["message"].as_str().unwrap();
+    assert!(message.contains("nothing was removed"), "{message}");
+
+    let kept = server.call(4, "list_reminders", json!({ "pageId": ids[0] }));
+    assert_eq!(kept.as_array().unwrap().len(), 1);
+
+    server.shutdown();
+}

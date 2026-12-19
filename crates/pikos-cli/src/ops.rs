@@ -13,9 +13,9 @@ use pikos_db::{
     complete_recurring_page_impl, create_folder_impl, create_page_impl, create_page_reminder,
     create_recurrence_rule_impl, delete_page_reminder, delete_page_schedule_impl,
     edit_page_section_impl, fts_tokens, fuzzy_match_folder, get_folder_impl, get_page,
-    get_recurrence_rule_impl, list_folders_impl, list_page_reminders, list_page_schedules_impl,
-    list_pages_impl, list_pages_window, list_trashed_pages_impl, now_local_iso,
-    restore_folder_impl, restore_page_impl, search_page, soft_delete_folder_impl,
+    get_page_reminder, get_recurrence_rule_impl, list_folders_impl, list_page_reminders,
+    list_page_schedules_impl, list_pages_impl, list_pages_window, list_trashed_pages_impl,
+    now_local_iso, restore_folder_impl, restore_page_impl, search_page, soft_delete_folder_impl,
     soft_delete_page_impl, today_local, update_folder_impl, update_page_impl,
     CompleteRecurringInput, Folder, FolderUpdate, ListExtras, NewFolder, NewRecurrenceRule, Page,
     PageFilter, PageOrder, PageReminder, PageSummary, PageUpdate, SearchCursor, SearchPage, Terms,
@@ -388,6 +388,16 @@ pub async fn add_reminder(
 }
 
 pub async fn remove_reminder(pool: &SqlitePool, reminder_id: &str) -> Result<(), CliError> {
+    if get_page_reminder(pool, reminder_id)
+        .await
+        .map_err(classify)?
+        .is_none()
+    {
+        return Err(CliError::not_found(format!(
+            "No reminder has the id {reminder_id}, so nothing was removed. Listing the page's \
+             reminders shows their ids."
+        )));
+    }
     delete_page_reminder(pool, reminder_id)
         .await
         .map_err(classify)

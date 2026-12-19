@@ -163,3 +163,13 @@ async fn deleting_the_page_cascades_to_its_reminders() {
 
     assert_eq!(reminder_count(&pool, "p1").await, 0);
 }
+
+#[tokio::test]
+async fn get_finds_a_reminder_by_its_own_id_and_nothing_by_another() {
+    let pool = test_pool().await;
+    seed_page(&pool, "p1").await;
+    let r = create_page_reminder(&pool, "p1", 15).await.unwrap();
+
+    assert_eq!(get_page_reminder(&pool, &r.id).await.unwrap(), Some(r));
+    assert_eq!(get_page_reminder(&pool, "p1").await.unwrap(), None);
+}
