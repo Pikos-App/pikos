@@ -432,6 +432,11 @@ html.dragging-resize * {
   /* A bordered control's edge, and the ring around a popover. */
   --border-hairline-strong: rgba(22, 22, 19, 0.14);
   --border-grid: rgba(22, 22, 19, 0.06);
+  /* A segmented control's track on a card already filled with the chip tint: a step darker than the card. */
+  --surface-track-on-card: rgba(22, 22, 19, 0.06);
+  --surface-find-match: color-mix(in srgb, #d9a514 30%, transparent);
+  --surface-find-match-active: color-mix(in srgb, #d9a514 55%, transparent);
+  --border-find-match-active: color-mix(in srgb, #d9a514 70%, transparent);
   /* What dims the window behind Quick Add and search, light enough that it still reads. */
   --overlay-dim: rgba(0, 0, 0, 0.06);
   --icon-today: #a8741a;
@@ -472,6 +477,8 @@ html.dragging-resize * {
   --shadow-app-popover:
     0 0 0 0.5px var(--border-hairline-strong), 0 2px 6px rgba(0, 0, 0, 0.06),
     0 18px 48px rgba(0, 0, 0, 0.18);
+  /* A switch's white thumb, the same in both themes so it reads on the teal track. */
+  --shadow-switch-thumb: 0 1px 2px rgba(0, 0, 0, 0.25);
 
   /* ─── Transitions (used via var()) ─── */
   --transition-fast: 120ms cubic-bezier(0.23, 1, 0.32, 1);
@@ -587,6 +594,10 @@ html.dragging-resize * {
   --border-hairline: rgba(255, 255, 255, 0.08);
   --border-hairline-strong: rgba(255, 255, 255, 0.14);
   --border-grid: rgba(255, 255, 255, 0.06);
+  --surface-track-on-card: rgba(0, 0, 0, 0.22);
+  --surface-find-match: color-mix(in srgb, #d9a514 30%, transparent);
+  --surface-find-match-active: color-mix(in srgb, #d9a514 55%, transparent);
+  --border-find-match-active: color-mix(in srgb, #d9a514 70%, transparent);
   --overlay-dim: rgba(0, 0, 0, 0.25);
   --icon-today: #d99a2b;
   --icon-upcoming: var(--color-brand-300);
@@ -625,6 +636,7 @@ html.dragging-resize * {
   --shadow-app-popover:
     0 0 0 0.5px var(--border-hairline-strong), 0 2px 6px rgba(0, 0, 0, 0.06),
     0 18px 48px rgba(0, 0, 0, 0.18);
+  --shadow-switch-thumb: 0 1px 2px rgba(0, 0, 0, 0.25);
 
   /* ─── Chart colors ─── */
   --chart-1: #f87171;
@@ -689,6 +701,7 @@ html.dragging-resize * {
   --color-surface-settings-card: var(--surface-settings-card);
   --color-surface-popover: var(--surface-popover);
   --color-surface-chip: var(--surface-chip);
+  --color-surface-track-on-card: var(--surface-track-on-card);
   --color-surface-raised: var(--surface-raised);
   --color-surface-hover-fill: var(--surface-hover-fill);
   --color-surface-content-hover: var(--surface-content-hover);

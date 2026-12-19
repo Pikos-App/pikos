@@ -31,6 +31,13 @@ function scale(
   return stops.map(([stop, value]) => ({ name: `color-${prefix}-${stop}`, value: hex(value) }));
 }
 
+/** Find-in-page's amber, the same in both themes so a match reads the same on either ground. */
+function findMatch(name: string, percent: number): TokenDefinition {
+  const value = mix("srgb", hex("#d9a514"), percent, transparent);
+
+  return { dark: value, name, value };
+}
+
 function alias(name: string, from: string): TokenDefinition {
   return { name, value: ref(from) };
 }
@@ -384,6 +391,15 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         value: rgba(22, 22, 19, 0.06),
       },
       {
+        dark: rgba(0, 0, 0, 0.22),
+        doc: "A segmented control's track on a card already filled with the chip tint: a step darker than the card.",
+        name: "surface-track-on-card",
+        value: rgba(22, 22, 19, 0.06),
+      },
+      findMatch("surface-find-match", 30),
+      findMatch("surface-find-match-active", 55),
+      findMatch("border-find-match-active", 70),
+      {
         dark: rgba(0, 0, 0, 0.25),
         doc: "What dims the window behind Quick Add and search, light enough that it still reads.",
         name: "overlay-dim",
@@ -469,6 +485,12 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         ),
       },
       { dark: POPOVER_SHADOW, name: "shadow-app-popover", value: POPOVER_SHADOW },
+      {
+        dark: shadow(layer(0, 1, 2, 0, rgba(0, 0, 0, 0.25))),
+        doc: "A switch's white thumb, the same in both themes so it reads on the teal track.",
+        name: "shadow-switch-thumb",
+        value: shadow(layer(0, 1, 2, 0, rgba(0, 0, 0, 0.25))),
+      },
     ],
   },
   {
@@ -579,6 +601,7 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       "surface-settings-card",
       "surface-popover",
       "surface-chip",
+      "surface-track-on-card",
       "surface-raised",
       "surface-hover-fill",
       "surface-content-hover",

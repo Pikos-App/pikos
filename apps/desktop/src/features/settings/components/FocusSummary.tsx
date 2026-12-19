@@ -62,7 +62,7 @@ export function FocusSummary({ stats }: { stats: WorkspaceUsageStats }) {
                     week reads as "some" rather than rounding away to "none". */}
                 <div
                   aria-hidden="true"
-                  className="w-full max-w-[10px] rounded-t-sm bg-amber-500/60 transition-colors hover:bg-amber-500"
+                  className="w-full max-w-[10px] rounded-t-sm bg-chart-4/60 transition-colors hover:bg-chart-4"
                   style={{
                     height:
                       w.focus_minutes > 0

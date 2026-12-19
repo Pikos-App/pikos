@@ -13,14 +13,14 @@ function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimi
   return (
     <SwitchPrimitive.Root
       className={cn(
-        "peer group/switch inline-flex h-[calc(15px*var(--ui-text-scale,1))] w-[calc(26px*var(--ui-text-scale,1))] shrink-0 items-center rounded-full focus-ring transition-colors duration-[var(--transition-fast)] disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-interactive-primary data-[state=unchecked]:bg-border-hairline-strong",
+        "peer group/switch inline-flex h-[calc(15px*var(--ui-text-scale,1))] w-[calc(26px*var(--ui-text-scale,1))] shrink-0 items-center rounded-full focus-ring transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-interactive-primary data-[state=unchecked]:bg-border-hairline-strong",
         className
       )}
       data-slot="switch"
       {...props}
     >
       <SwitchPrimitive.Thumb
-        className="pointer-events-none block size-[calc(12px*var(--ui-text-scale,1))] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.25)] transition-transform duration-[var(--transition-fast)] data-[state=checked]:translate-x-[calc(12.5px*var(--ui-text-scale,1))] data-[state=unchecked]:translate-x-[calc(1.5px*var(--ui-text-scale,1))]"
+        className="pointer-events-none block size-[calc(12px*var(--ui-text-scale,1))] rounded-full bg-white shadow-[var(--shadow-switch-thumb)] transition-transform duration-(--motion-base) data-[state=checked]:translate-x-[calc(12.5px*var(--ui-text-scale,1))] data-[state=unchecked]:translate-x-[calc(1.5px*var(--ui-text-scale,1))]"
         data-slot="switch-thumb"
       />
     </SwitchPrimitive.Root>
