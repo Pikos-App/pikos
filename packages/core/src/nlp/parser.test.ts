@@ -3290,3 +3290,107 @@ describe("parser invariants (property tests)", () => {
     });
   });
 });
+
+describe("a weekday followed straight by a time", () => {
+  // NOW is Sunday, March 15, so "thursday" is the 19th.
+  it.each<ParserCase>([
+    {
+      expected: {
+        input: { scheduledStart: "2026-03-19T14:30:00", title: "Lunch" },
+        type: "single",
+      },
+      input: "Lunch thursday 2:30pm",
+    },
+    {
+      expected: {
+        input: {
+          scheduledEnd: "2026-03-19T16:00:00",
+          scheduledStart: "2026-03-19T15:00:00",
+          title: "Review",
+        },
+        type: "single",
+      },
+      input: "Review thursday 3-4pm",
+    },
+    {
+      expected: {
+        input: {
+          scheduledEnd: "2026-03-19T16:00:00",
+          scheduledStart: "2026-03-19T15:00:00",
+          title: "Review",
+        },
+        type: "single",
+      },
+      input: "Review thursday 3 to 4pm",
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2026-03-20T09:15:00", title: "Call" },
+        type: "single",
+      },
+      input: "Call fri 9:15am",
+    },
+  ])("$input", runCase);
+});
+
+describe("a length of an hour or half an hour", () => {
+  it.each<ParserCase>([
+    {
+      expected: {
+        input: {
+          durationMinutes: 60,
+          scheduledEnd: "2026-03-16T15:00:00",
+          scheduledStart: "2026-03-16T14:00:00",
+          title: "Lunch",
+        },
+        type: "single",
+      },
+      input: "Lunch tomorrow at 2pm for an hour",
+    },
+    {
+      expected: {
+        input: {
+          durationMinutes: 30,
+          scheduledEnd: "2026-03-16T14:30:00",
+          scheduledStart: "2026-03-16T14:00:00",
+          title: "Lunch",
+        },
+        type: "single",
+      },
+      input: "Lunch tomorrow at 2pm for half an hour",
+    },
+  ])("$input", runCase);
+});
+
+describe("a weekday's time reads the same with or without 'at'", () => {
+  // Late evening, the week's last day, the turn of the year and both US clock changes.
+  const hardTimes = [
+    new Date("2026-03-19T23:30:00"),
+    new Date("2026-03-21T16:00:00"),
+    new Date("2026-12-31T23:30:00"),
+    new Date("2026-03-07T12:00:00"),
+    new Date("2026-10-31T12:00:00"),
+  ];
+  const pairs = [
+    ["Lunch thursday 2:30pm", "Lunch thursday at 2:30pm"],
+    ["Review thursday 3-4pm", "Review thursday 3pm-4pm"],
+    ["Review thursday 3 to 4pm", "Review thursday 3pm-4pm"],
+    ["Call fri 9:15am", "Call fri at 9:15am"],
+  ] as const;
+
+  it.each(hardTimes.flatMap((now) => pairs.map(([bare, withAt]) => ({ bare, now, withAt }))))(
+    "$bare at $now",
+    ({ bare, now, withAt }) => {
+      expect(parseInput(bare, now)).toEqual(parseInput(withAt, now));
+    }
+  );
+
+  it("leaves a weekday and a day of the month as a date", () => {
+    const r = parseInput("Dentist sat 21 at 3pm", NOW);
+
+    expect(r.type === "single" && r.input).toMatchObject({
+      scheduledStart: "2026-03-21T15:00:00",
+      title: "Dentist",
+    });
+  });
+});

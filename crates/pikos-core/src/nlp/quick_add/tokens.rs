@@ -160,11 +160,12 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
     // "<weekday> N" — "Sat 24", "fri 13th". When the weekday and the number
     // disagree the number wins: it is the specific signal and the weekday a
     // loose hint. The lookbehind keeps "every friday 13" out, so a recurrence
-    // phrase is not consumed here.
+    // phrase is not consumed here, and the lookahead keeps a number that starts
+    // a time ("thursday 2:30pm", "thursday 3-4pm") for the date engine.
     static WEEKDAY_NTH: OnceLock<fancy_regex::Regex> = OnceLock::new();
     let weekday_nth = WEEKDAY_NTH.get_or_init(|| {
         compile(
-            "(?<!\\bevery\\s)\\b(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\s+(3[01]|[12]\\d|0?[1-9])(?:st|nd|rd|th)?\\b",
+            "(?<!\\bevery\\s)\\b(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\s+(3[01]|[12]\\d|0?[1-9])(?:st|nd|rd|th)?\\b(?!:\\d|\\s*[ap]\\.?m\\b|\\s*(?:-|–|to)\\s*\\d{1,2}(?::\\d{2})?\\s*[ap]\\.?m?\\b)",
         )
     });
     text = replace_all_with(&text, weekday_nth, |captures| {
@@ -372,6 +373,12 @@ pub fn extract(text: &str, reference: NaiveDateTime) -> (String, Tokens) {
     });
 
     static DURATION: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    static DURATION_AN_HOUR: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    let an_hour = DURATION_AN_HOUR.get_or_init(|| compile("\\bfor\\s+(half\\s+)?an\\s+hour\\b"));
+    text = replace_all_with(&text, an_hour, |captures| {
+        tokens.duration_minutes = Some(if group(captures, 1).is_some() { 30 } else { 60 });
+        " ".to_string()
+    });
     let duration = DURATION.get_or_init(|| {
         compile(
             "\\bfor\\s+(\\d+(?:\\.\\d+)?)\\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)\\b",

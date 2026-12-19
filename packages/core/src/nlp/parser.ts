@@ -246,9 +246,10 @@ function rewriteDatePhrases(input: string, ref: Date): string {
       return target ? ` ${format(target, "MMM d yyyy")} ` : match;
     }
   );
-  // Guarded against a leading "every" so "every friday ..." isn't consumed here.
+  // Guarded against a leading "every" so "every friday ..." isn't consumed here, and against a
+  // number that starts a time ("thursday 2:30pm", "thursday 3-4pm"), which chrono reads itself.
   text = text.replace(
-    /(?<!\bevery\s)\b(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?\b/gi,
+    /(?<!\bevery\s)\b(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?\b(?!:\d|\s*[ap]\.?m\b|\s*(?:-|–|to)\s*\d{1,2}(?::\d{2})?\s*[ap]\.?m?\b)/gi,
     (match, dayStr: string) => {
       const target = resolveDayOfMonth(parseInt(dayStr, 10));
       return target ? ` ${format(target, "MMM d yyyy")} ` : match;
@@ -380,6 +381,11 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
   );
 
   let durationMinutes: number | undefined;
+  text = text.replace(/\bfor\s+(half\s+)?an\s+hour\b/gi, (match, half: string | undefined) => {
+    if (rename) return match;
+    durationMinutes = half ? 30 : 60;
+    return " ";
+  });
   text = text.replace(
     /\bfor\s+(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)\b/gi,
     (match, num: string, unit: string) => {

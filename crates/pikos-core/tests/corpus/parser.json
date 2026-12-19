@@ -370,6 +370,21 @@
       }
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call",
+            "scheduledStart": "2026-03-20T09:15:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mom !r30",
       "ref": "sun_noon",
       "result": {
@@ -947,6 +962,55 @@
       }
     },
     {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "scheduledStart": "2026-03-19T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 60,
+            "scheduledStart": "2026-03-16T14:00:00",
+            "scheduledEnd": "2026-03-16T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for half an hour",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 30,
+            "scheduledStart": "2026-03-16T14:00:00",
+            "scheduledEnd": "2026-03-16T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "MEETING TOMORROW AT 2PM",
       "ref": "sun_noon",
       "result": {
@@ -1199,6 +1263,40 @@
             "tags": [],
             "title": "Review",
             "scheduledStart": "2026-05-24"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2026-03-19T15:00:00",
+            "scheduledEnd": "2026-03-19T16:00:00",
+            "durationMinutes": 60
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2026-03-19T15:00:00",
+            "scheduledEnd": "2026-03-19T16:00:00",
+            "durationMinutes": 60
           },
           "type": "single"
         }
@@ -6647,6 +6745,21 @@
       }
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call",
+            "scheduledStart": "2026-03-20T09:15:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mom !r30",
       "ref": "wed_noon",
       "result": {
@@ -7224,6 +7337,55 @@
       }
     },
     {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "scheduledStart": "2026-03-19T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 60,
+            "scheduledStart": "2026-03-19T14:00:00",
+            "scheduledEnd": "2026-03-19T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for half an hour",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 30,
+            "scheduledStart": "2026-03-19T14:00:00",
+            "scheduledEnd": "2026-03-19T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "MEETING TOMORROW AT 2PM",
       "ref": "wed_noon",
       "result": {
@@ -7476,6 +7638,40 @@
             "tags": [],
             "title": "Review",
             "scheduledStart": "2026-05-24"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2026-03-19T15:00:00",
+            "scheduledEnd": "2026-03-19T16:00:00",
+            "durationMinutes": 60
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2026-03-19T15:00:00",
+            "scheduledEnd": "2026-03-19T16:00:00",
+            "durationMinutes": 60
           },
           "type": "single"
         }
@@ -12913,6 +13109,21 @@
       }
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call",
+            "scheduledStart": "2026-03-20T09:15:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mom !r30",
       "ref": "mon_morning",
       "result": {
@@ -13490,6 +13701,55 @@
       }
     },
     {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "scheduledStart": "2026-03-19T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 60,
+            "scheduledStart": "2026-03-17T14:00:00",
+            "scheduledEnd": "2026-03-17T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for half an hour",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 30,
+            "scheduledStart": "2026-03-17T14:00:00",
+            "scheduledEnd": "2026-03-17T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "MEETING TOMORROW AT 2PM",
       "ref": "mon_morning",
       "result": {
@@ -13742,6 +14002,40 @@
             "tags": [],
             "title": "Review",
             "scheduledStart": "2026-05-24"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2026-03-19T15:00:00",
+            "scheduledEnd": "2026-03-19T16:00:00",
+            "durationMinutes": 60
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2026-03-19T15:00:00",
+            "scheduledEnd": "2026-03-19T16:00:00",
+            "durationMinutes": 60
           },
           "type": "single"
         }
@@ -19190,6 +19484,21 @@
       }
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call",
+            "scheduledStart": "2026-03-27T09:15:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mom !r30",
       "ref": "sat_late",
       "result": {
@@ -19767,6 +20076,55 @@
       }
     },
     {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "scheduledStart": "2026-03-26T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 60,
+            "scheduledStart": "2026-03-22T14:00:00",
+            "scheduledEnd": "2026-03-22T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for half an hour",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 30,
+            "scheduledStart": "2026-03-22T14:00:00",
+            "scheduledEnd": "2026-03-22T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "MEETING TOMORROW AT 2PM",
       "ref": "sat_late",
       "result": {
@@ -20019,6 +20377,40 @@
             "tags": [],
             "title": "Review",
             "scheduledStart": "2026-05-24"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2026-03-26T15:00:00",
+            "scheduledEnd": "2026-03-26T16:00:00",
+            "durationMinutes": 60
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2026-03-26T15:00:00",
+            "scheduledEnd": "2026-03-26T16:00:00",
+            "durationMinutes": 60
           },
           "type": "single"
         }
@@ -25438,6 +25830,21 @@
       }
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call",
+            "scheduledStart": "2026-04-03T09:15:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mom !r30",
       "ref": "dst_eve",
       "result": {
@@ -26015,6 +26422,55 @@
       }
     },
     {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "scheduledStart": "2026-04-02T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 60,
+            "scheduledStart": "2026-03-29T14:00:00",
+            "scheduledEnd": "2026-03-29T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for half an hour",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 30,
+            "scheduledStart": "2026-03-29T14:00:00",
+            "scheduledEnd": "2026-03-29T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "MEETING TOMORROW AT 2PM",
       "ref": "dst_eve",
       "result": {
@@ -26267,6 +26723,40 @@
             "tags": [],
             "title": "Review",
             "scheduledStart": "2026-05-24"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2026-04-02T15:00:00",
+            "scheduledEnd": "2026-04-02T16:00:00",
+            "durationMinutes": 60
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2026-04-02T15:00:00",
+            "scheduledEnd": "2026-04-02T16:00:00",
+            "durationMinutes": 60
           },
           "type": "single"
         }
@@ -31668,6 +32158,21 @@
       }
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call",
+            "scheduledStart": "2024-03-01T09:15:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mom !r30",
       "ref": "leap_day",
       "result": {
@@ -32245,6 +32750,55 @@
       }
     },
     {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "scheduledStart": "2024-02-29T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 60,
+            "scheduledStart": "2024-03-01T14:00:00",
+            "scheduledEnd": "2024-03-01T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for half an hour",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 30,
+            "scheduledStart": "2024-03-01T14:00:00",
+            "scheduledEnd": "2024-03-01T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "MEETING TOMORROW AT 2PM",
       "ref": "leap_day",
       "result": {
@@ -32497,6 +33051,40 @@
             "tags": [],
             "title": "Review",
             "scheduledStart": "2024-05-24"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2024-02-29T15:00:00",
+            "scheduledEnd": "2024-02-29T16:00:00",
+            "durationMinutes": 60
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2024-02-29T15:00:00",
+            "scheduledEnd": "2024-02-29T16:00:00",
+            "durationMinutes": 60
           },
           "type": "single"
         }
@@ -38008,6 +38596,21 @@
       }
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call",
+            "scheduledStart": "2027-01-01T09:15:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mom !r30",
       "ref": "year_end",
       "result": {
@@ -38585,6 +39188,55 @@
       }
     },
     {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "scheduledStart": "2027-01-07T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 60,
+            "scheduledStart": "2027-01-01T14:00:00",
+            "scheduledEnd": "2027-01-01T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for half an hour",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Lunch",
+            "durationMinutes": 30,
+            "scheduledStart": "2027-01-01T14:00:00",
+            "scheduledEnd": "2027-01-01T14:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "MEETING TOMORROW AT 2PM",
       "ref": "year_end",
       "result": {
@@ -38837,6 +39489,40 @@
             "tags": [],
             "title": "Review",
             "scheduledStart": "2027-05-24"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2027-01-07T15:00:00",
+            "scheduledEnd": "2027-01-07T16:00:00",
+            "durationMinutes": 60
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review",
+            "scheduledStart": "2027-01-07T15:00:00",
+            "scheduledEnd": "2027-01-07T16:00:00",
+            "durationMinutes": 60
           },
           "type": "single"
         }
@@ -44257,7 +44943,7 @@
       }
     }
   ],
-  "inputCount": 380,
+  "inputCount": 386,
   "meta": {
     "generatedBy": "packages/core/scripts/gen-parity-corpus.ts",
     "note": "Golden output of the TypeScript reference implementation. Regenerate with `pnpm --filter @pikos/core gen:parity` after any intentional behaviour change, and review the diff — an unexpected line here is a regression, not a rebase.",
