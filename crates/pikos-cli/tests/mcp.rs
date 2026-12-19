@@ -1061,3 +1061,45 @@ async fn complete_page_ticks_off_a_named_occurrence_of_a_calendar_series() {
 
     server.shutdown();
 }
+
+async fn seed_weekly_review(db: &str) -> String {
+    let ids = seed(db, vec![base_page("Review")]).await;
+    let pool = open_pool(db).await.unwrap();
+    pikos_db::create_recurrence_rule_impl(
+        &pool,
+        pikos_db::NewRecurrenceRule {
+            page_id: ids[0].clone(),
+            rrule: "FREQ=WEEKLY;BYDAY=MO".into(),
+            rrule_exdates: vec![],
+            scheduled_start: "2026-06-01T09:00:00".into(),
+            scheduled_end: Some("2026-06-01T10:00:00".into()),
+            timezone: "UTC".into(),
+        },
+    )
+    .await
+    .unwrap();
+    pool.close().await;
+    ids.into_iter().next().unwrap()
+}
+
+#[tokio::test]
+async fn update_page_status_done_on_a_series_ticks_off_one_occurrence() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let id = seed_weekly_review(dbs).await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+
+    let series = server.call(2, "update_page", json!({ "id": id, "status": "done" }));
+
+    assert_eq!(series["id"], id.as_str());
+    assert_eq!(series["status"], "not_started", "{series}");
+    assert_eq!(series["scheduledStart"], "2026-06-08T09:00:00");
+    assert!(
+        series["completedOccurrences"]["2026-06-01"].is_string(),
+        "{series}"
+    );
+
+    server.shutdown();
+}

@@ -225,7 +225,8 @@ pub async fn move_occurrence(
     .map_err(classify)
 }
 
-async fn completed_occurrence_of(
+/// The series and date `page` is the done copy of, or `None` when it isn't one.
+pub async fn completed_occurrence_of(
     pool: &SqlitePool,
     page: &Page,
 ) -> Result<Option<(String, String)>, CliError> {

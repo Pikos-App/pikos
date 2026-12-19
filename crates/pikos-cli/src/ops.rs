@@ -702,6 +702,51 @@ pub struct PageEdit {
     pub no_end: bool,
 }
 
+impl PageEdit {
+    /// Destructured so a new field can't be added without deciding whether it counts.
+    fn changes_more_than_status(&self) -> bool {
+        let PageEdit {
+            title,
+            content,
+            append,
+            insert,
+            replace_section,
+            section,
+            status: _,
+            due,
+            all_day,
+            end,
+            priority,
+            folder,
+            add_tags,
+            remove_tags,
+            subtitle,
+            unschedule,
+            no_end,
+        } = self;
+        let texts = [
+            title,
+            content,
+            append,
+            insert,
+            replace_section,
+            section,
+            due,
+            all_day,
+            end,
+            folder,
+            subtitle,
+        ];
+
+        texts.iter().any(|t| t.is_some())
+            || priority.is_some()
+            || !add_tags.is_empty()
+            || !remove_tags.is_empty()
+            || *unschedule
+            || *no_end
+    }
+}
+
 /// `--untag Work` must find the stored `work`; a leading `#` is Quick Add syntax, not
 /// part of the name.
 fn tag_name(raw: &str) -> Result<String, CliError> {
@@ -780,7 +825,8 @@ fn section_edit(edit: &PageEdit) -> Result<Option<(SectionEdit, String)>, CliErr
 }
 
 /// Every rejection is settled before the first write, so a bad field can't leave the
-/// title and priority half-applied.
+/// title and priority half-applied. A status goes last, through [`set_status`], so done on a
+/// repeating page ticks off one occurrence rather than closing the whole series.
 pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<Page, CliError> {
     let page = require_page(pool, id).await?;
     // clap enforces this pair for the CLI; MCP arguments arrive unguarded, and
@@ -871,6 +917,18 @@ pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<
     if let Some(p) = edit.priority {
         validate_priority(p)?;
     }
+    let reopens = edit.status.as_deref() == Some("not_started") && page.status == "done";
+    if reopens
+        && edit.changes_more_than_status()
+        && crate::occurrences::completed_occurrence_of(pool, &page)
+            .await?
+            .is_some()
+    {
+        return Err(CliError::usage(
+            "Reopening a ticked-off date gives it back to its series and removes this page, so \
+             the other changes would have nowhere to go. Reopen it on its own first.",
+        ));
+    }
 
     // The one rejection only the write can find, a heading that isn't there, lands before any
     // other field is written.
@@ -892,14 +950,6 @@ pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<
     if let Some(c) = edit.content {
         upd.content = Some(markdown_to_tiptap(pool, &c, &page.links).await?);
     }
-    if let Some(s) = &edit.status {
-        upd.status = Some(s.clone());
-        upd.completed_at = Some(if s == "done" {
-            Value::String(now_local_iso())
-        } else {
-            Value::Null
-        });
-    }
     if let Some(p) = edit.priority {
         upd.priority = Some(p);
     }
@@ -916,7 +966,10 @@ pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<
                 .map_err(classify)?;
         }
     }
-    require_page(pool, id).await
+    match &edit.status {
+        Some(state) => set_status(pool, id, state).await,
+        None => require_page(pool, id).await,
+    }
 }
 
 pub async fn confirm(question: &str) -> bool {

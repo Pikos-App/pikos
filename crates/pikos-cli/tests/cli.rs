@@ -2526,3 +2526,65 @@ async fn export_refuses_to_overwrite_an_existing_file() {
         "last night's export"
     );
 }
+
+#[tokio::test]
+async fn update_status_done_on_a_series_ticks_off_one_occurrence() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let id = seed_weekly_meeting(dbs).await;
+
+    let out = cli(dbs, &["update", &id, "--status", "done", "--json"]);
+
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let series = json(&out);
+    assert_eq!(series["status"], "not_started", "{series}");
+    assert_eq!(series["scheduledStart"], "2026-06-08T09:00:00");
+    assert!(
+        series["completedOccurrences"]["2026-06-01"].is_string(),
+        "{series}"
+    );
+}
+
+#[tokio::test]
+async fn update_refuses_to_reopen_a_ticked_off_date_alongside_other_changes() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let id = seed_weekly_meeting(dbs).await;
+    assert!(cli(dbs, &["done", &id]).status.success());
+    let clone = json(&cli(dbs, &["read", &id, "--json"]))["completedOccurrences"]["2026-06-01"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let out = cli(
+        dbs,
+        &[
+            "update",
+            &clone,
+            "--status",
+            "not_started",
+            "--title",
+            "Renamed",
+        ],
+    );
+
+    assert_eq!(code(&out), 2, "{}", String::from_utf8_lossy(&out.stderr));
+    let kept = json(&cli(dbs, &["read", &clone, "--json"]));
+    assert_eq!(kept["status"], "done");
+    assert_eq!(kept["title"], "Review");
+
+    let alone = cli(
+        dbs,
+        &["update", &clone, "--status", "not_started", "--json"],
+    );
+    assert!(
+        alone.status.success(),
+        "{}",
+        String::from_utf8_lossy(&alone.stderr)
+    );
+    assert_eq!(json(&alone)["scheduledStart"], "2026-06-01T09:00:00");
+}

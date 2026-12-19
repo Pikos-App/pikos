@@ -270,7 +270,7 @@ fn tool_definitions() -> Vec<Value> {
                 "insert": string_prop("Markdown to add straight under section's heading."),
                 "replaceSection": string_prop("Markdown that replaces everything under section's heading, up to the next heading of the same or a higher level. The heading stays."),
                 "section": string_prop("The heading append, insert or replaceSection works under, by its text, e.g. \"Notes\". A heading that isn't on the page, or is there twice, is refused."),
-                "status": { "type": "string", "enum": ["not_started", "done"], "description": "New state." },
+                "status": { "type": "string", "enum": ["not_started", "done"], "description": "New state. done on a repeating page ticks off its oldest open occurrence, as complete_page does." },
                 "due": string_prop("Move the page: YYYY-MM-DDTHH:MM:SS, or YYYY-MM-DD if it is not already timed."),
                 "allDay": string_prop("Make the page all-day on YYYY-MM-DD — the only way to drop an existing time."),
                 "end": string_prop("When the page ends, in the page's own shape. Valid on its own."),
