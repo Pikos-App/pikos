@@ -28,8 +28,8 @@ import { AllDaySection } from "./AllDaySection";
 import type { DragGhost } from "./DayColumn";
 import { DayColumn } from "./DayColumn";
 import { DayHeaderRow } from "./DayHeaderRow";
-import { QuickAddLandingGhost } from "./QuickAddLandingGhost";
 import { DragGhostOverlay } from "./DragGhostOverlay";
+import { QuickAddLandingGhost } from "./QuickAddLandingGhost";
 import { TimeGutter } from "./TimeGutter";
 
 interface WeekGridProps {
