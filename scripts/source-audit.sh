@@ -104,9 +104,10 @@ else
 fi
 
 # `.agent/` and `.claude/` are gitignored, so a decision-record id, a backlog id or a path into
-# them is a dead end for readers of the published source. State the fact inline.
+# them is a dead end for readers of the published source. State the fact inline. A reader's own
+# `~/.claude/`, where Claude keeps skills, is a path they can follow.
 hits=$({ src_files; published_docs; } \
-  | xargs grep -nE '(PKOS-[0-9]{4}|GAR-[0-9]{4}|SOLO-[0-9]{4}|\.agent/|\.claude/|`[A-Z][0-9]{1,3}`)' 2>/dev/null \
+  | xargs grep -nE '(PKOS-[0-9]{4}|GAR-[0-9]{4}|SOLO-[0-9]{4}|\.agent/|(^|[^~])/\.claude/|(^|[^~/])\.claude/|`[A-Z][0-9]{1,3}`)' 2>/dev/null \
   | grep -v 'node_modules' || true)
 
 if [ -n "$hits" ]; then
