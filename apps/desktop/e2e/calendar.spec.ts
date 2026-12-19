@@ -958,3 +958,59 @@ appTest(
     });
   }
 );
+
+/** Each day's left edge, in order, in every row the selectors name. */
+function dayEdges(app: Page, selectors: string[]): Promise<number[][]> {
+  return app.evaluate(
+    (all) =>
+      all.map((selector) =>
+        [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect().left)
+      ),
+    selectors
+  );
+}
+
+/** Every row holds the first row's days, each within a pixel of the first row's. */
+function expectColumnsLineUp(rows: number[][]) {
+  const [first, ...rest] = rows;
+  expect(first!.length).toBeGreaterThan(1);
+  for (const row of rest) {
+    expect(row).toHaveLength(first!.length);
+    row.forEach((left, day) => expect(Math.abs(left - first![day]!)).toBeLessThanOrEqual(1));
+  }
+}
+
+for (const theme of ["light", "dark"] as const) {
+  appTest(
+    `in ${theme}, each day's column lines up from the header down through the grid`,
+    async ({ app }) => {
+      await app.evaluate((name) => localStorage.setItem("pikos-theme", name), theme);
+      await app.reload();
+      await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
+      await openCalendarMode(app);
+
+      await appTest.step("week: the day header, the all-day strip and the time grid", async () => {
+        const week = '[aria-label="Week calendar"]';
+        expectColumnsLineUp(
+          await dayEdges(app, [
+            `${week} > div:first-child > [role="button"]`,
+            `${week} [aria-label="All-day events"] [data-day-index]`,
+            `${week} [aria-label="Time grid"] [role="group"]`,
+          ])
+        );
+      });
+
+      await appTest.step("month: the weekday header and the first week's cells", async () => {
+        await app.keyboard.press("m");
+        const month = app.getByRole("region", { name: "Month calendar" });
+        await expect(month).toBeVisible();
+        expectColumnsLineUp(
+          await dayEdges(app, [
+            '[aria-label="Month calendar"] > div:first-child > div',
+            '[aria-label="Month calendar"] > div:nth-child(2) > div:first-child > [data-month-day]',
+          ])
+        );
+      });
+    }
+  );
+}
