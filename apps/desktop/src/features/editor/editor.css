@@ -487,37 +487,6 @@
   margin: 0 3px;
 }
 
-.bubble-toolbar-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--text-tertiary);
-  flex-shrink: 0;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.bubble-toolbar-btn:hover {
-  background: var(--surface-hover);
-  color: var(--text-secondary);
-}
-
-.bubble-toolbar-btn.is-active {
-  background: var(--surface-active);
-  color: var(--text-secondary);
-}
-
-.bubble-toolbar-btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
 /* ─── Link popover ─────────────────────────────────────────────────────────── */
 
 /* Its surface is the floating one, from floatingPanel.ts; this is only its layout. */
@@ -566,35 +535,6 @@
   height: 16px;
   background: var(--border-hairline);
   flex-shrink: 0;
-}
-
-.link-popover-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--muted-foreground);
-  flex-shrink: 0;
-  transition:
-    background 100ms ease,
-    color 100ms ease;
-}
-
-.link-popover-btn:hover {
-  background: var(--accent);
-  color: var(--foreground);
-}
-
-.link-popover-btn-primary {
-  color: var(--text-action);
-}
-
-.link-popover-btn-primary:hover {
-  color: var(--text-action);
 }
 
 /* ─── Slash command menu ───────────────────────────────────────────────────── */

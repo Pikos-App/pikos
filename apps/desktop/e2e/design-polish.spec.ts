@@ -304,6 +304,58 @@ appTest("the find field is the chip fill with no border", async ({ app }) => {
   expect(await computed(field, "background-color")).toBe("rgb(243, 242, 239)");
 });
 
+appTest(
+  "the floating bars' icon buttons are the title bar's 24pt box, with the app's tooltip",
+  async ({ app }) => {
+    async function expectIconButton(button: Locator, name: string) {
+      // Measured at rest, once the bar holding it has finished growing in.
+      await button.evaluate((el) =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => (a.effect as KeyframeEffect | null)?.target?.contains(el))
+            .map((a) => a.finished.catch(() => undefined))
+        )
+      );
+      const box = (await button.boundingBox())!;
+      expect(Math.round(box.width), name).toBe(24);
+      expect(Math.round(box.height), name).toBe(24);
+      expect(await computed(button, "border-top-left-radius"), name).toBe("6px");
+      expect(await button.getAttribute("title"), name).toBeNull();
+    }
+
+    await quickAdd(app, "Bar check page");
+    const editor = await openEditorForPage(app, "Bar check page");
+    await app.keyboard.type("Visit Pikos");
+    for (let i = 0; i < 5; i++) await app.keyboard.press("Shift+ArrowLeft");
+
+    const format = app.getByRole("toolbar", { name: "Format" });
+    for (const name of ["Bold", "Heading 1", "Link"]) {
+      await expectIconButton(format.getByRole("button", { exact: true, name }), name);
+    }
+
+    await format.getByRole("button", { exact: true, name: "Link" }).click();
+    await app.getByPlaceholder("Paste or type a URL…").fill("https://pikos.app");
+    await app.keyboard.press("Enter");
+    await editor.locator('a[href="https://pikos.app"]').click();
+    for (const name of ["Open link", "Copy URL", "Edit link", "Remove link"]) {
+      const button = app.getByRole("button", { exact: true, name });
+      await expectIconButton(button, name);
+    }
+    await app.getByRole("button", { exact: true, name: "Edit link" }).hover();
+    await expect(app.getByRole("tooltip")).toHaveText("Edit link");
+
+    await editor.click();
+    await app.keyboard.press(mod("Mod+f"));
+    await app.getByPlaceholder("Find…").fill("Pikos");
+    for (const name of ["Previous match", "Next match", "Close find"]) {
+      await expectIconButton(app.getByRole("button", { exact: true, name }), name);
+    }
+    await app.getByRole("button", { exact: true, name: "Next match" }).hover();
+    await expect(app.getByRole("tooltip")).toHaveText("Next match");
+  }
+);
+
 function settingsOf(app: Page) {
   return app.getByRole("region", { name: "Settings" });
 }

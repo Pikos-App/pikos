@@ -4,9 +4,11 @@ import { useEditorState } from "@tiptap/react";
 import { Check, Copy, ExternalLink, Pencil, Unlink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { FIELD_CLASS } from "@/shared/components/field";
 import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
+import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { createLogger } from "@/shared/logger";
 import { getPlatform } from "@/shared/platform";
 
@@ -293,37 +295,47 @@ export function LinkPopover({ editor, isAddingLink, onAddingLinkChange }: LinkPo
             type="url"
             value={urlValue}
           />
-          <button
-            className="link-popover-btn link-popover-btn-primary"
+          <TooltipIconButton
+            className="text-action hover:text-action"
+            icon={<Check size={16} />}
+            label="Apply"
             onClick={handleApply}
-            title="Apply"
-          >
-            <Check size={14} />
-          </button>
+          />
           {isLink && (
-            <button className="link-popover-btn" onClick={handleUnlink} title="Remove link">
-              <Unlink size={14} />
-            </button>
+            <TooltipIconButton
+              icon={<Unlink size={16} />}
+              label="Remove link"
+              onClick={handleUnlink}
+            />
           )}
         </div>
       ) : (
         <div className="flex items-center gap-1">
-          <button className="link-popover-url" onClick={handleOpen} title={linkHref}>
-            {truncateUrl(linkHref)}
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button className="link-popover-url" onClick={handleOpen} type="button">
+                {truncateUrl(linkHref)}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{linkHref}</TooltipContent>
+          </Tooltip>
           <div className="link-popover-divider" />
-          <button className="link-popover-btn" onClick={handleOpen} title="Open link">
-            <ExternalLink size={13} />
-          </button>
-          <button className="link-popover-btn" onClick={() => void handleCopy()} title="Copy URL">
-            {copied ? <Check size={13} /> : <Copy size={13} />}
-          </button>
-          <button className="link-popover-btn" onClick={handleEdit} title="Edit link">
-            <Pencil size={13} />
-          </button>
-          <button className="link-popover-btn" onClick={handleUnlink} title="Remove link">
-            <Unlink size={13} />
-          </button>
+          <TooltipIconButton
+            icon={<ExternalLink size={16} />}
+            label="Open link"
+            onClick={handleOpen}
+          />
+          <TooltipIconButton
+            icon={copied ? <Check size={16} /> : <Copy size={16} />}
+            label="Copy URL"
+            onClick={() => void handleCopy()}
+          />
+          <TooltipIconButton icon={<Pencil size={16} />} label="Edit link" onClick={handleEdit} />
+          <TooltipIconButton
+            icon={<Unlink size={16} />}
+            label="Remove link"
+            onClick={handleUnlink}
+          />
         </div>
       )}
     </div>

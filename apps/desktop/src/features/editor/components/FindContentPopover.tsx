@@ -6,6 +6,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { FIELD_CLASS } from "@/shared/components/field";
 import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
+import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 
 import { useFindDecorations } from "../hooks/useFindDecorations";
@@ -159,29 +160,19 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
       <span className="min-w-[4rem] text-center text-xs text-muted-foreground tabular-nums">
         {query ? `${totalMatches > 0 ? clamped + 1 : 0} of ${totalMatches}` : ""}
       </span>
-      <button
-        aria-label="Previous match"
-        className="rounded p-1 text-muted-foreground transition-colors hover:bg-surface-content-hover hover:text-foreground disabled:opacity-30"
+      <TooltipIconButton
         disabled={totalMatches === 0}
+        icon={<ChevronUp size={16} />}
+        label="Previous match"
         onClick={handlePrev}
-      >
-        <ChevronUp size={14} />
-      </button>
-      <button
-        aria-label="Next match"
-        className="rounded p-1 text-muted-foreground transition-colors hover:bg-surface-content-hover hover:text-foreground disabled:opacity-30"
+      />
+      <TooltipIconButton
         disabled={totalMatches === 0}
+        icon={<ChevronDown size={16} />}
+        label="Next match"
         onClick={handleNext}
-      >
-        <ChevronDown size={14} />
-      </button>
-      <button
-        aria-label="Close find"
-        className="rounded p-1 text-muted-foreground transition-colors hover:bg-surface-content-hover hover:text-foreground"
-        onClick={handleClose}
-      >
-        <X size={14} />
-      </button>
+      />
+      <TooltipIconButton icon={<X size={16} />} label="Close find" onClick={handleClose} />
     </div>
   );
 }

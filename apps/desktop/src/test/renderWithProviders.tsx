@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { setMockStorageFactory } from "@/shared/adapters/mockStorageChunk";
 import { AppSettingsProvider } from "@/shared/context/AppSettingsContext";
 import { CalendarDnDProvider } from "@/shared/context/CalendarDnDContext";
@@ -45,7 +46,9 @@ function TestProviders({ children }: { children: ReactNode }) {
                     <RecurringGapDialogProvider>
                       <SeriesMoveProvider>
                         <CalendarSettingsProvider>
-                          <InterfaceSettingsProvider>{children}</InterfaceSettingsProvider>
+                          <InterfaceSettingsProvider>
+                            <TooltipProvider>{children}</TooltipProvider>
+                          </InterfaceSettingsProvider>
                         </CalendarSettingsProvider>
                       </SeriesMoveProvider>
                     </RecurringGapDialogProvider>

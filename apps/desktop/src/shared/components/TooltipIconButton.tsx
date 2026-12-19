@@ -7,7 +7,7 @@ import { KeyboardShortcut } from "./KeyboardShortcut";
 
 /** The title bar's icon button: the 24pt box, for a 16pt glyph. */
 export const ICON_BUTTON_CLASS =
-  "focus-ring ui-control flex shrink-0 items-center justify-center rounded-md text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-content-hover hover:text-text-secondary";
+  "focus-ring ui-control flex shrink-0 items-center justify-center rounded-md text-text-tertiary transition-[background-color,color] hover:bg-surface-content-hover hover:text-text-secondary disabled:opacity-30";
 
 interface TooltipIconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
