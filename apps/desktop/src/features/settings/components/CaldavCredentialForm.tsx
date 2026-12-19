@@ -62,8 +62,17 @@ export function CaldavCredentialForm({
   // form is the case worth naming, where Connect is grey and the reason isn't on screen.
   const started = !!(password || server?.url.trim() || user?.name.trim());
 
+  // noValidate, since the URL field's native check would block Return with a bubble of its own
+  // where the form names what's missing.
   return (
-    <div className="flex flex-col gap-3">
+    <form
+      className="flex flex-col gap-3"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (canSubmit) onSubmit();
+      }}
+    >
       {server && (
         <>
           <label className="flex flex-col gap-1">
@@ -149,17 +158,17 @@ export function CaldavCredentialForm({
 
       <div className="mt-1 flex justify-end gap-2">
         {onCancel && (
-          <Button className="mr-auto" disabled={busy} onClick={onCancel} variant="ghost">
+          <Button className="mr-auto" disabled={busy} onClick={onCancel} type="button">
             Cancel
           </Button>
         )}
-        <Button disabled={busy} onClick={onSecondary} variant="ghost">
+        <Button disabled={busy} onClick={onSecondary} type="button">
           {secondaryLabel}
         </Button>
-        <Button disabled={!canSubmit} onClick={onSubmit} variant="primary">
+        <Button disabled={!canSubmit} type="submit" variant="primary">
           {busy ? busyLabel : submitLabel}
         </Button>
       </div>
-    </div>
+    </form>
   );
 }

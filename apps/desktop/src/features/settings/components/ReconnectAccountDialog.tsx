@@ -76,8 +76,12 @@ export function ReconnectAccountDialog({
         {google ? (
           <div className="flex flex-col gap-3">
             {error && <p className="text-xs text-destructive">{error}</p>}
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+              <Button disabled={busy} onClick={() => close(false)}>
+                Cancel
+              </Button>
               <Button
+                autoFocus
                 disabled={busy}
                 onClick={() => void submit(onReconnectGoogle, "reconnecting to Google")}
                 variant="primary"
