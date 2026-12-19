@@ -957,14 +957,19 @@ appTest(
     const blockBox = (await block.boundingBox())!;
     const lineBox = (await line.boundingBox())!;
 
-    // The line ignores the pointer, so it is made hit-testable to ask what paints on top.
+    // The line ignores the pointer, so it is made hit-testable to ask which of the two paints on
+    // top. Late in the day the block sits low enough for the Quick Add toast to cover both.
     const blockIsOnTop = await line.evaluate(
       (el, point) => {
         const separator = el as HTMLElement;
         separator.style.pointerEvents = "auto";
         for (const child of separator.children) (child as HTMLElement).style.pointerEvents = "auto";
-        const hit = document.elementFromPoint(point.x, point.y);
-        return Boolean(hit?.closest("[data-cal-page-id]"));
+        const stack = document.elementsFromPoint(point.x, point.y);
+        const blockAt = stack.findIndex((hit) => hit.closest("[data-cal-page-id]"));
+        const lineAt = stack.findIndex((hit) => separator.contains(hit));
+        const isBothHit = blockAt !== -1 && lineAt !== -1;
+
+        return isBothHit && blockAt < lineAt;
       },
       { x: blockBox.x + blockBox.width / 2, y: lineBox.y + lineBox.height / 2 }
     );
