@@ -86,7 +86,21 @@ describe("AllDaySection", () => {
     const strip = screen.getByRole("group", { name: "All-day events" });
     fireEvent.scroll(strip, { target: { scrollTop: 32 } });
 
-    expect(bars.style.maskImage).toBe("");
+    expect(bars.style.maskImage).not.toContain("transparent 92px");
+  });
+
+  it("fades the first bars once they scroll under the day header", () => {
+    renderStrip(
+      Array.from({ length: 4 }, (_, i) => allDayPage(i)),
+      60
+    );
+    const bars = screen.getByTestId("all-day-bars");
+    expect(bars.style.maskImage).toMatch(/^linear-gradient\(black/);
+
+    const strip = screen.getByRole("group", { name: "All-day events" });
+    fireEvent.scroll(strip, { target: { scrollTop: 32 } });
+
+    expect(bars.style.maskImage).toMatch(/^linear-gradient\(transparent 32px, black/);
   });
 
   it("draws the dragged page's chip, at its full length, on the day it would drop on", () => {

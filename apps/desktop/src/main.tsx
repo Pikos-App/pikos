@@ -12,6 +12,7 @@ import { followLastUse, openOnTodayAfterAWhile } from "./shared/lastUse";
 import { createLogger, installGlobalErrorHandlers } from "./shared/logger";
 import { keepNativeContextMenuToText } from "./shared/nativeContextMenu";
 import { followReducedMotion } from "./shared/reducedMotion";
+import { followScrolling } from "./shared/scrollIndicator";
 import { followWindowFocus } from "./shared/windowFocus";
 
 installGlobalErrorHandlers();
@@ -21,6 +22,7 @@ setUnplaceablePageReporter((pageId, zone, cause) =>
 );
 followReducedMotion();
 followWindowFocus();
+followScrolling();
 openOnTodayAfterAWhile();
 followLastUse();
 

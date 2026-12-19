@@ -29,8 +29,9 @@ import { AllDayBar } from "./AllDayBar";
  *  a strip a few rows tall, and drawing them all was most of the cost of showing the week. */
 const OVERSCAN_ROWS = 4;
 
-/** Share of a row the last bars fade over when more are below. The scrollbar is hidden, so without
- *  the fade a bar cut by the strip's edge reads as broken rather than scrollable. */
+/** Share of a row the bars fade over at an edge with more beyond it. An overlay scroll bar shows
+ *  only while scrolling, so without the fade a bar cut by the strip's edge reads as broken rather
+ *  than scrollable. */
 const FADE_ROWS = 0.75;
 
 /** Where a drag would drop a page into the strip. A page dragged within the calendar names itself,
@@ -126,12 +127,20 @@ export function AllDaySection({
   const viewBottom = scrollTop + height;
   const lastBarBottom =
     metrics.allDayTopPadding + (rowCount - 1) * metrics.allDayRowHeight + metrics.allDayBarHeight;
+  const hasMoreAbove = scrollTop > 0;
   const hasMoreBelow = lastBarBottom > viewBottom;
-  const fadeStart = viewBottom - FADE_ROWS * metrics.allDayRowHeight;
-  // On the bars alone, so the column dividers still reach the grid below.
-  const moreBelowMask = hasMoreBelow
-    ? `linear-gradient(to bottom, black ${fadeStart}px, transparent ${viewBottom}px)`
-    : undefined;
+  const fadeLength = FADE_ROWS * metrics.allDayRowHeight;
+  const topStops = hasMoreAbove
+    ? `transparent ${scrollTop}px, black ${scrollTop + fadeLength}px`
+    : "black";
+  const bottomStops = hasMoreBelow
+    ? `black ${viewBottom - fadeLength}px, transparent ${viewBottom}px`
+    : "black";
+  // On the bars alone, so the column dividers still reach the day header and the grid below.
+  const edgeMask =
+    hasMoreAbove || hasMoreBelow
+      ? `linear-gradient(to bottom, ${topStops}, ${bottomStops})`
+      : undefined;
 
   const previewBounds = createPreview
     ? {
@@ -180,7 +189,7 @@ export function AllDaySection({
       {/* Scrolls rather than clips past the user-set height; `min-h-full` keeps weekend bg and dividers to the bottom edge. */}
       <div
         aria-label="All-day events"
-        className="h-full overflow-x-hidden overflow-y-auto [&::-webkit-scrollbar]:hidden"
+        className="h-full overflow-x-hidden overflow-y-auto"
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
         role="group"
       >
@@ -217,7 +226,7 @@ export function AllDaySection({
             <div
               className="pointer-events-none absolute inset-0"
               data-testid="all-day-bars"
-              style={{ maskImage: moreBelowMask }}
+              style={{ maskImage: edgeMask }}
             >
               {drawnBars.map((bar) => {
                 const folderColor = bar.page.folderId

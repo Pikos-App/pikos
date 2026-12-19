@@ -931,12 +931,23 @@ html.dragging-resize * {
     font-weight: 600;
   }
 
-  /* Hide scrollbars — rely on macOS/iOS overlay scrollbars */
-  * {
-    scrollbar-width: none; /* Firefox */
-  }
+  /* The system's bars are hidden; scrollIndicator.ts draws a thin one while a pane scrolls. */
   ::-webkit-scrollbar {
-    display: none; /* Chrome / Safari / Tauri */
+    display: none;
+  }
+  [data-scroll-indicator] {
+    position: fixed;
+    z-index: 100;
+    width: 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--foreground) 35%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--motion-slow) var(--ease-out);
+  }
+  [data-scroll-indicator][data-scrolling] {
+    opacity: 1;
+    transition-duration: 0s;
   }
 
   /* Primary-tinted text selection */
