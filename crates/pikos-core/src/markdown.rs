@@ -140,7 +140,14 @@ fn render_block(out: &mut String, node: &Value, depth: usize) {
             out.push_str("```");
             out.push_str(lang);
             out.push('\n');
-            render_inline_content(out, node);
+            for child in node
+                .get("content")
+                .and_then(|c| c.as_array())
+                .into_iter()
+                .flatten()
+            {
+                out.push_str(child.get("text").and_then(|t| t.as_str()).unwrap_or(""));
+            }
             if !out.ends_with('\n') {
                 out.push('\n');
             }
@@ -197,7 +204,7 @@ fn render_block(out: &mut String, node: &Value, depth: usize) {
                                     if pi > 0 {
                                         cell_out.push_str("<br>");
                                     }
-                                    render_inline_content(&mut cell_out, para);
+                                    render_inline_within(&mut cell_out, para, Within::Cell);
                                 }
                             }
                             cell_texts.push(cell_out);
@@ -350,20 +357,37 @@ fn render_task_item(out: &mut String, item: &Value, depth: usize) {
 }
 
 fn render_inline_content(out: &mut String, node: &Value) {
-    if let Some(content) = node.get("content").and_then(|c| c.as_array()) {
-        for child in content {
-            render_inline(out, child);
-        }
+    render_inline_within(out, node, Within::Block);
+}
+
+/// Where inline text is written, which decides what in it markdown would read as syntax.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Within {
+    Block,
+    /// A table cell, where a `|` would end the cell.
+    Cell,
+}
+
+fn render_inline_within(out: &mut String, node: &Value, within: Within) {
+    let mut line_start = true;
+    for child in node
+        .get("content")
+        .and_then(|c| c.as_array())
+        .into_iter()
+        .flatten()
+    {
+        render_inline(out, child, line_start, within);
+        line_start = child.get("type").and_then(|t| t.as_str()) == Some("hardBreak");
     }
 }
 
-fn render_inline(out: &mut String, node: &Value) {
+fn render_inline(out: &mut String, node: &Value, line_start: bool, within: Within) {
     let node_type = node.get("type").and_then(|t| t.as_str()).unwrap_or("");
     match node_type {
         "text" => {
             let text = node.get("text").and_then(|t| t.as_str()).unwrap_or("");
             let marks = node.get("marks").and_then(|m| m.as_array());
-            render_marked_text(out, text, marks);
+            render_marked_text(out, text, marks, line_start, within);
         }
         "hardBreak" => {
             out.push_str("  \n");
@@ -385,11 +409,99 @@ fn render_inline(out: &mut String, node: &Value) {
     }
 }
 
-fn render_marked_text(out: &mut String, text: &str, marks: Option<&Vec<Value>>) {
+/// `text` with a backslash before each character markdown would read as syntax where it is
+/// written, so it reads back as typed. A character that is syntax only in some places, like `_`
+/// inside a word, `<` before a space or `#` past the start of a line, stays as typed.
+fn escaped(text: &str, line_start: bool, within: Within) -> String {
+    let opens_a_block = if line_start {
+        block_syntax_at(text)
+    } else {
+        None
+    };
+    let has_strike_pair = text.matches('~').count() > 1;
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let mut out = String::with_capacity(text.len() + 4);
+
+    for (i, &(at, c)) in chars.iter().enumerate() {
+        let prev = i.checked_sub(1).map(|p| chars[p].1);
+        let next = chars.get(i + 1).map(|&(_, n)| n);
+        let rest = &text[at + c.len_utf8()..];
+        let is_syntax = match c {
+            '\\' => next.is_none_or(|n| n.is_ascii_punctuation()),
+            '*' | '`' => true,
+            '~' => has_strike_pair,
+            '_' => {
+                !(prev.is_some_and(char::is_alphanumeric)
+                    && next.is_some_and(char::is_alphanumeric))
+            }
+            '<' => next.is_some_and(|n| n.is_ascii_alphabetic() || matches!(n, '/' | '!' | '?')),
+            ']' => next == Some('('),
+            '&' => starts_an_entity(rest),
+            '|' => within == Within::Cell,
+            _ => false,
+        };
+        if is_syntax || opens_a_block == Some(at) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+
+    out
+}
+
+/// Where a line opening with `text` would start a heading, quote, list, task or rule, as the byte
+/// to escape.
+fn block_syntax_at(text: &str) -> Option<usize> {
+    let ends_marker = |rest: &str| rest.is_empty() || rest.starts_with([' ', '\t']);
+    let hashes = text.bytes().take_while(|&b| b == b'#').count();
+    let digits = text.bytes().take_while(u8::is_ascii_digit).count();
+    let is_rule = |mark: char| !text.is_empty() && text.chars().all(|c| c == mark || c == ' ');
+
+    if (1..=6).contains(&hashes) && ends_marker(&text[hashes..]) {
+        return Some(0);
+    }
+    if text.starts_with('>') || is_rule('-') || is_rule('=') {
+        return Some(0);
+    }
+    if (text.starts_with('-') || text.starts_with('+')) && ends_marker(&text[1..]) {
+        return Some(0);
+    }
+    if ["[ ]", "[x]", "[X]"].iter().any(|t| text.starts_with(t)) && ends_marker(&text[3..]) {
+        return Some(0);
+    }
+    let is_numbered = (1..=9).contains(&digits)
+        && text[digits..].starts_with(['.', ')'])
+        && ends_marker(&text[digits + 1..]);
+    is_numbered.then_some(digits)
+}
+
+/// True when `rest`, following a `&`, would read as an HTML entity like `&amp;` or `&#38;`.
+fn starts_an_entity(rest: &str) -> bool {
+    let Some(end) = rest.find(';') else {
+        return false;
+    };
+    let name = &rest[..end];
+    let is_named = name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && name.chars().all(|c| c.is_ascii_alphanumeric());
+    let is_numbered = name
+        .strip_prefix('#')
+        .map(|n| n.strip_prefix(['x', 'X']).unwrap_or(n))
+        .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_hexdigit()));
+
+    is_named || is_numbered
+}
+
+fn render_marked_text(
+    out: &mut String,
+    text: &str,
+    marks: Option<&Vec<Value>>,
+    line_start: bool,
+    within: Within,
+) {
     let marks = match marks {
         Some(m) if !m.is_empty() => m,
         _ => {
-            out.push_str(text);
+            out.push_str(&escaped(text, line_start, within));
             return;
         }
     };
@@ -441,17 +553,19 @@ fn render_marked_text(out: &mut String, text: &str, marks: Option<&Vec<Value>>) 
         suffix.insert_str(0, "~~");
     }
 
+    let opens_line = line_start && prefix.is_empty() && link_href.is_none();
+    let text = escaped(text, opens_line, within);
     if let Some(href) = link_href {
         out.push('[');
         out.push_str(&prefix);
-        out.push_str(text);
+        out.push_str(&text);
         out.push_str(&suffix);
         out.push_str("](");
         out.push_str(href);
         out.push(')');
     } else {
         out.push_str(&prefix);
-        out.push_str(text);
+        out.push_str(&text);
         out.push_str(&suffix);
     }
 }

@@ -255,3 +255,125 @@ fn back_to_back_lists_take_turns_with_the_marker_so_they_stay_apart() {
         "- a\n\n\n* [ ] b\n\n- c\n\nthen\n\n1. d\n\n1) e\n"
     );
 }
+
+fn paragraph_of(inline: Value) -> Value {
+    json!({ "type": "paragraph", "attrs": { "indent": 0 }, "content": inline })
+}
+
+fn read_back(block: &Value) -> Value {
+    let markdown = prosemirror_to_markdown(&json!({ "type": "doc", "content": [block] }));
+    crate::markdown_import::markdown_to_prosemirror(&markdown).unwrap()["content"][0].clone()
+}
+
+const READS_AS_SYNTAX: &[&str] = &[
+    "2 * 3 * 4",
+    "_private_ note",
+    "`not code`",
+    "~~not struck~~",
+    "# not a heading",
+    "###### nor this",
+    "> not a quote",
+    "- not a list",
+    "+ not a list",
+    "1. not a list",
+    "3) not a list",
+    "<b>not html</b>",
+    "[not](a link)",
+    "![not](an image)",
+    "&amp; stays as typed",
+    "back\\*slash",
+    "a trailing backslash\\",
+];
+
+#[test]
+fn text_that_reads_as_markdown_syntax_is_escaped_and_reads_back_as_typed() {
+    for text in READS_AS_SYNTAX {
+        let block = paragraph_of(json!([{ "type": "text", "text": text }]));
+
+        assert_eq!(
+            read_back(&block),
+            block,
+            "{text:?} as {:?}",
+            prosemirror_to_markdown(&json!({ "type": "doc", "content": [block] }))
+        );
+    }
+}
+
+#[test]
+fn syntax_at_the_start_of_a_line_after_a_hard_break_is_escaped() {
+    for text in [
+        "# not a heading",
+        "---",
+        "===",
+        "- not a list",
+        "> not a quote",
+    ] {
+        let block = paragraph_of(json!([
+            { "type": "text", "text": "first line" },
+            { "type": "hardBreak" },
+            { "type": "text", "text": text },
+        ]));
+
+        assert_eq!(read_back(&block), block, "{text:?}");
+    }
+}
+
+#[test]
+fn text_inside_a_list_item_or_heading_reads_back_as_typed() {
+    let item = json!({ "type": "bulletList", "attrs": { "tight": true }, "content": [
+        { "type": "listItem", "content": [paragraph_of(json!([{ "type": "text", "text": "# not a heading" }]))] },
+    ]});
+    let heading = json!({ "type": "heading", "attrs": { "indent": 0, "level": 2 }, "content": [
+        { "type": "text", "text": "Notes on *nix_tools" },
+    ]});
+
+    assert_eq!(read_back(&item), item);
+    assert_eq!(read_back(&heading), heading);
+}
+
+#[test]
+fn ordinary_text_is_written_as_it_is() {
+    for text in [
+        "snake_case_name",
+        "x < y and y > z",
+        "C:\\Users\\me",
+        "a | b",
+        "Q&A at 3pm",
+        "[[Trip]] next week",
+        "2024-12-19 - 2024-12-20",
+    ] {
+        let doc = json!({ "type": "doc", "content": [paragraph_of(json!([{ "type": "text", "text": text }]))] });
+
+        assert_eq!(prosemirror_to_markdown(&doc), format!("{text}\n"));
+    }
+}
+
+#[test]
+fn a_pipe_in_a_table_cell_is_escaped() {
+    let cell = |kind: &str, text: &str| {
+        json!({ "type": kind, "attrs": { "colspan": 1, "rowspan": 1, "colwidth": null },
+                "content": [paragraph_of(json!([{ "type": "text", "text": text }]))] })
+    };
+    let doc = json!({ "type": "doc", "content": [{ "type": "table", "content": [
+        { "type": "tableRow", "content": [cell("tableHeader", "a | b"), cell("tableHeader", "c")] },
+        { "type": "tableRow", "content": [cell("tableCell", "1"), cell("tableCell", "2")] },
+    ]}]});
+
+    assert_eq!(
+        prosemirror_to_markdown(&doc),
+        "| a \\| b | c |\n| --- | --- |\n| 1 | 2 |\n"
+    );
+}
+
+#[test]
+fn code_keeps_its_text_unescaped() {
+    let doc = json!({ "type": "doc", "content": [
+        { "type": "codeBlock", "attrs": { "language": null }, "content": [{ "type": "text", "text": "a * b # c" }] },
+        paragraph_of(json!([{ "type": "text", "text": "x_*y", "marks": [{ "type": "code" }] }])),
+    ]});
+
+    assert_eq!(
+        prosemirror_to_markdown(&doc),
+        "```\na * b # c\n```\n\n`x_*y`\n"
+    );
+}

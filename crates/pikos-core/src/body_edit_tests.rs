@@ -413,5 +413,25 @@ fn edit_timing_on_a_two_thousand_block_page() {
     }
     let one_edit = started.elapsed() / runs;
 
-    println!("{blocks} blocks: render {render:?}, one edit {one_edit:?}");
+    eprintln!("{blocks} blocks: render {render:?}, one edit {one_edit:?}");
+}
+
+#[test]
+fn a_paragraph_with_literal_markdown_characters_takes_an_edit() {
+    let text = json!({ "type": "paragraph", "attrs": { "indent": 0 }, "content": [
+        { "type": "text", "text": "2 * 3 * 4 for _private_ use" },
+    ]});
+    let before = body(&[text.to_string()]);
+    assert_eq!(
+        markdown_of(&before),
+        "2 \\* 3 \\* 4 for \\_private\\_ use\n"
+    );
+
+    let after = edit(&before, &[replace("\\_private\\_ use", "\\_shared\\_ use")]).unwrap();
+
+    let doc: Value = serde_json::from_str(&after.content).unwrap();
+    assert_eq!(
+        doc["content"][0]["content"][0]["text"],
+        "2 * 3 * 4 for _shared_ use"
+    );
 }
