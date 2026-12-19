@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DatedRow } from "./pageDateLabel";
 import {
+  formatComesBack,
   formatCompactTime,
   formatLongDate,
   formatPageDate,
@@ -142,5 +143,22 @@ describe("formatPageDate", () => {
   it("tooltips an all-day date without a time and a timed one with it", () => {
     expect(formatPageDate("2026-06-15").tooltip).toBe("Monday, June 15, 2026");
     expect(formatPageDate("2026-06-15T14:00:00").tooltip).toBe("Monday, June 15, 2026 at 2:00pm");
+  });
+});
+
+describe("formatComesBack", () => {
+  it("names tomorrow and its time", () => {
+    expect(formatComesBack("2026-06-16T09:30:00", NOW)).toBe("Back tomorrow, 9:30am");
+    expect(formatComesBack("2026-06-16", NOW)).toBe("Back tomorrow");
+  });
+
+  it("names today", () => {
+    expect(formatComesBack("2026-06-15T17:00:00", NOW)).toBe("Back today, 5:00pm");
+    expect(formatComesBack("2026-06-15", NOW)).toBe("Back today");
+  });
+
+  it("names a later day by its weekday and date", () => {
+    expect(formatComesBack("2026-06-22T09:30:00", NOW)).toBe("Back Mon, Jun 22, 9:30am");
+    expect(formatComesBack("2026-06-22", NOW)).toBe("Back Mon, Jun 22");
   });
 });

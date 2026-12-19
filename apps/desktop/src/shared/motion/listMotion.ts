@@ -200,9 +200,13 @@ export function captureListMotion({
 /**
  * Called by the list after every commit. Does nothing unless an edit was captured; once the commit
  * that carries it lands, plays it. `view` names what the list shows and how it's sorted: a commit
- * that changes it replaced the list, and stays still.
+ * that changes it replaced the list, and stays still. `noteFor` is the line a leaving copy carries,
+ * such as when a ticked repeating page comes back.
  */
-export function playListMotion(view: string): void {
+export function playListMotion(
+  view: string,
+  noteFor: (id: string) => string | null = () => null
+): void {
   const list = host;
   if (!list) return;
 
@@ -250,7 +254,7 @@ export function playListMotion(view: string): void {
 
   for (const [id, copy] of capture.copies) {
     const isStillListed = boxes.has(id);
-    if (!isStillListed) leave(list.copies, copy, reduce);
+    if (!isStillListed) leave(list.copies, copy, reduce, noteFor(id));
   }
 
   const isAllClear = capture.isTick && plan.arrived.includes(EMPTY_STATE_KEY);
@@ -346,8 +350,9 @@ function copyOf(row: HTMLElement): HTMLElement {
 
 /** Lays the copy over the place its row held, ticks its box and fades it out. It's drawn on the
  *  list's ground, so the row gliding up into that place stays under it until it fades. */
-function leave(layer: HTMLElement, { node, top }: Copy, reduce: boolean) {
+function leave(layer: HTMLElement, { node, top }: Copy, reduce: boolean, note: string | null) {
   node.style.cssText = `position:absolute;left:0;top:0;width:100%;pointer-events:none;background-color:var(--surface-content);transform:translateY(${top}px)`;
+  if (note) addNote(node, note);
   layer.append(node);
 
   // The box ticks in on its own transition, so the copy is laid out unticked first.
@@ -372,6 +377,23 @@ function leave(layer: HTMLElement, { node, top }: Copy, reduce: boolean) {
       );
   fade.addEventListener("finish", () => node.remove());
   fade.addEventListener("cancel", () => node.remove());
+}
+
+/** Sets `note` on the copy's title line, after the title, which gives up width to it. The copy is
+ *  aria-hidden: whoever needs the note read out hears it from the action that ticked the row. */
+function addNote(copy: HTMLElement, note: string) {
+  const title = copy.querySelector<HTMLElement>("[data-row-title]");
+  const line = title?.parentElement;
+  if (!title || !line) return;
+
+  line.style.cssText =
+    "display:flex;align-items:baseline;column-gap:calc(8px*var(--ui-text-scale,1))";
+  title.style.minWidth = "0";
+  const words = document.createElement("span");
+  words.className = "shrink-0 text-sm leading-none whitespace-nowrap text-subtle";
+  words.dataset["comesBack"] = "";
+  words.textContent = note;
+  title.after(words);
 }
 
 function turnInSun(emptyState: HTMLElement | undefined) {

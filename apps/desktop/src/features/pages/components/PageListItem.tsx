@@ -203,6 +203,7 @@ export function PageListItem({
                     isCompleted && !isRenaming && "text-subtle"
                   )}
                   contentEditable={isRenaming}
+                  data-row-title
                   key={isRenaming ? "editing" : "display"}
                   onBlur={
                     isRenaming

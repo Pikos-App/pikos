@@ -661,3 +661,36 @@ appTest(
     await expect(app.getByRole("button", { name: /^Scheduled: / })).toBeVisible();
   }
 );
+
+/** Records the words each leaving row carries, which last only as long as their motion. */
+async function recordLeaving(app: Page) {
+  await app.evaluate(() => {
+    const seen: string[] = [];
+    (globalThis as { __seen?: string[] }).__seen = seen;
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!(node instanceof HTMLElement)) continue;
+          const note = node.querySelector("[data-comes-back]");
+          if (note) seen.push(`note: ${note.textContent ?? ""}`);
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  return () => app.evaluate(() => (globalThis as { __seen?: string[] }).__seen ?? []);
+}
+
+appTest(
+  "ticking a repeating page in Today says when it comes back, in the words VoiceOver hears",
+  async ({ app }) => {
+    // All day, so the series starts today whatever the hour the test runs.
+    await quickAdd(app, "standup every day");
+    await app.getByRole("button", { name: /^Today/ }).click();
+    const seen = await recordLeaving(app);
+
+    await app.getByRole("checkbox", { name: /^Complete standup/ }).click();
+
+    await expect.poll(seen).toContain("note: Back tomorrow");
+    await expect(app.getByRole("status").filter({ hasText: "Done. Back tomorrow" })).toHaveCount(1);
+  }
+);

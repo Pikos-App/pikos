@@ -2,10 +2,12 @@ import { SortableContext } from "@dnd-kit/sortable";
 import type { PageSummary, VirtualRow } from "@pikos/core";
 import {
   buildPageListRows,
+  formatComesBack,
   formatDateOnly,
   groupTodayPages,
   groupUpcomingPages,
   isDone,
+  isOpen,
   nextDueTodayId,
   nowLocalISO,
   occurrenceDateOf,
@@ -48,6 +50,7 @@ import { isArrowKeyConsumer, isInteractiveTarget } from "@/shared/keyboard/isInt
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { registerScreenMenu, setPageListMenuEnabled } from "@/shared/menu/screenMenu";
 import { captureListMotion, playListMotion, registerListMotion } from "@/shared/motion/listMotion";
+import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
 import { ConnectCalendarOffer, ImportOffer } from "./BringInOffers";
 import { PageListEmptyState } from "./PageListEmptyState";
@@ -191,6 +194,14 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const [folderPickerAnchor, setFolderPickerAnchor] = useState<HTMLDivElement | null>(null);
   const [folderPickerPages, setFolderPickerPages] = useState<PageSummary[] | null>(null);
   const navRafRef = useRef<number | null>(null);
+
+  const lookupPage = usePageLookup();
+  /** A ticked repeating page that leaves the list says when it's back. */
+  function comesBackNote(id: string): string | null {
+    const page = lookupPage(id);
+    const nextStart = page?.isRecurring && isOpen(page) ? viewerStart(page) : null;
+    return nextStart ? formatComesBack(nextStart) : null;
+  }
 
   const isTodayView = activeViewId === "today";
   const isUpcomingView = activeViewId === "upcoming";
@@ -357,7 +368,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     return registerListMotion({ copies, rows: rowsEl, scroller });
   }, []);
   // After the scroll anchor, so the rows are measured where they'll be painted.
-  useLayoutEffect(() => playListMotion(`${activeViewId}|${sortMode}`));
+  useLayoutEffect(() => playListMotion(`${activeViewId}|${sortMode}`, comesBackNote));
 
   useEffect(() => {
     if (!activePage?.id) return;

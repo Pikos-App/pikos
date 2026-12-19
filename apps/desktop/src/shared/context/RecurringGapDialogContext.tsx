@@ -6,12 +6,13 @@
 import type { PageRecurrenceRule, PageSchedule, PageSummary } from "@pikos/core";
 import {
   dateKey,
+  formatComesBack,
   formatDateOnly,
   missedOccurrencesBetween,
   occurrenceDateOf,
   parseLocalISO,
 } from "@pikos/core";
-import { format, startOfDay, subMilliseconds } from "date-fns";
+import { startOfDay, subMilliseconds } from "date-fns";
 import { createContext, type ReactNode, useContext, useState } from "react";
 
 import { usePages } from "@/shared/context/PagesContext";
@@ -91,15 +92,12 @@ function missedBefore(
   return dates.filter((d) => d !== gesturedDate && (!floor || d >= floor));
 }
 
-/**
- * What a screen reader hears after a tick, since the row stays and only its date changes. Worded
- * as the phone's announcement is.
- */
+/** What a screen reader hears after a tick: the words a sighted person reads on the row. */
 function completionAnnouncement(head: PageSummary | undefined): string {
   const nextStart = head?.status === "done" ? undefined : head?.scheduledStart;
   if (!nextStart) return "Done";
 
-  return `Done. Next: ${format(parseLocalISO(nextStart), "EEE, MMM d")}`;
+  return `Done. ${formatComesBack(nextStart)}`;
 }
 
 export function RecurringGapDialogProvider({ children }: { children: ReactNode }) {

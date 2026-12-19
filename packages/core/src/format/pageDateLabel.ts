@@ -1,7 +1,7 @@
 // Date chip labels for the page list. Locale is left to the system so these read the way the
 // rest of the app does.
 
-import { addDays, endOfDay, startOfDay } from "date-fns";
+import { addDays, endOfDay, format, isSameDay, startOfDay } from "date-fns";
 
 import { isAllDayIso, parseLocalISO } from "../utils/dates";
 import { formatClockTime } from "./formatTime";
@@ -116,4 +116,21 @@ export function formatPageDate(iso: string, now: Date = new Date()): PageDateLab
 
   const label = dateLabel;
   return { isPast, label, tooltip };
+}
+
+/**
+ * When a ticked repeating page comes back: "Back tomorrow, 9:30am", "Back today, 5:00pm",
+ * "Back Wed, Sep 16" further out. Shown on the row as it leaves and spoken to VoiceOver, one wording
+ * for both so a sighted person and a listener hear the same thing.
+ */
+export function formatComesBack(nextStart: string, now: Date = new Date()): string {
+  const date = parseLocalISO(nextStart);
+  const time = isAllDayIso(nextStart) ? null : formatCompactTime(date);
+
+  const day = isSameDay(date, now)
+    ? "today"
+    : isSameDay(date, addDays(now, 1))
+      ? "tomorrow"
+      : format(date, "EEE, MMM d");
+  return time ? `Back ${day}, ${time}` : `Back ${day}`;
 }

@@ -155,6 +155,7 @@ export {
   setClockIs24Hour,
 } from "./format/formatTime";
 export {
+  formatComesBack,
   formatCompactTime,
   formatLongDate,
   formatPageDate,

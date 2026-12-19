@@ -290,7 +290,7 @@ describe("announcing the next date", () => {
       await Promise.resolve();
     });
 
-    expect(await screen.findByText("Done. Next: Tue, Jan 6")).toHaveAttribute(
+    expect(await screen.findByText("Done. Back Tue, Jan 6, 9:00am")).toHaveAttribute(
       "aria-live",
       "polite"
     );
@@ -309,7 +309,7 @@ describe("announcing the next date", () => {
       await Promise.resolve();
     });
 
-    expect(await screen.findByText("Done. Next: Tue, Jan 6")).toBeInTheDocument();
+    expect(await screen.findByText("Done. Back Tue, Jan 6, 9:00am")).toBeInTheDocument();
   });
 
   // qa: A11Y-07:3
@@ -325,7 +325,7 @@ describe("announcing the next date", () => {
       await Promise.resolve();
     });
 
-    expect(await screen.findByText("Done. Next: Sat, Jan 10")).toBeInTheDocument();
+    expect(await screen.findByText("Done. Back today, 9:00am")).toBeInTheDocument();
   });
 });
 
