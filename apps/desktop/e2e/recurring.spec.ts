@@ -39,13 +39,13 @@ appTest("add recurrence later via the page editor byline", async ({ app }) => {
   const listItem = app.locator("[data-page-list-item]").filter({ hasText: "Team retro" });
   await listItem.click();
 
-  // The chip is icon-only; its accessible name is "Set recurrence" until a rule is attached.
-  await app.getByRole("button", { name: "Set recurrence" }).click();
+  // The chip is icon-only; its accessible name is "Set repeat" until a rule is attached.
+  await app.getByRole("button", { name: "Set repeat" }).click();
 
   await app.getByRole("button", { name: /^Every day/ }).click();
 
   // The icon-only variant exposes the full rrule label as its aria-label.
-  await expect(app.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible();
+  await expect(app.getByRole("button", { name: /Repeat: every day/i })).toBeVisible();
 });
 
 // Attaching a weekly rule whose BYDAY excludes the page's current weekday must move the head onto the first
@@ -76,7 +76,7 @@ appTest(
     await listItem.click();
     await expect(page.getByRole("button", { name: "Set schedule" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Set recurrence" }).click();
+    await page.getByRole("button", { name: "Set repeat" }).click();
     await page.getByRole("button", { name: /^Every weekday/ }).click();
 
     // Head snapped to Monday 2026-06-08 = "Tomorrow" under the pinned clock. The
@@ -104,11 +104,11 @@ appTest("calendar popover lets users add recurrence to a scheduled page", async 
   // Re-open the popover by clicking the chip: for non-recurring pages the calendar popover routes through PageBlockPopover (real page, not virtual).
   await chip.click();
 
-  // With no rule yet the chip's aria-label is "Set recurrence".
-  await app.getByRole("button", { name: "Set recurrence" }).click();
+  // With no rule yet the chip's aria-label is "Set repeat".
+  await app.getByRole("button", { name: "Set repeat" }).click();
   await app.getByRole("button", { name: /^Every day/ }).click();
 
-  await expect(app.getByRole("button", { name: /Recurrence: every day/i }).first()).toBeVisible();
+  await expect(app.getByRole("button", { name: /Repeat: every day/i }).first()).toBeVisible();
 });
 
 // Mirrors the WorkspaceContext unit test through the full UI: the head's checkbox click on the calendar block
@@ -121,7 +121,7 @@ appTest("completing a head page creates a done clone and advances head", async (
   const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
   await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
-  await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+  await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible({
     timeout: 2000,
   });
   await app.keyboard.press("Enter");
@@ -137,7 +137,7 @@ appTest("completing a head page creates a done clone and advances head", async (
   await statusButton.click();
 
   // The head advances (status back to open) and keeps its rule.
-  await expect(app.getByRole("button", { name: /^Recurrence: every day/i })).toBeVisible();
+  await expect(app.getByRole("button", { name: /^Repeat: every day/i })).toBeVisible();
 });
 
 // Completing a today-anchored recurring page from the page list advances the head out of Today (to tomorrow) and
@@ -153,7 +153,7 @@ appTest("page-list checkbox completes a recurring page into Completed @smoke", a
   // input rolls to tomorrow's 9am once today's has passed (the parser uses chrono forwardDate), dropping the head
   // out of Today.
   await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day");
-  await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+  await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible({
     timeout: 2000,
   });
   await app.keyboard.press("Enter");
@@ -193,7 +193,7 @@ appTest(
     await expect(dialog).toBeVisible();
     // All-day daily so the head anchors to today's date and always lands in Today.
     await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day");
-    await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+    await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible({
       timeout: 2000,
     });
     await app.keyboard.press("Enter");
@@ -226,7 +226,7 @@ appTest(
 );
 
 // A daily recurrence anchored today renders the head plus virtual occurrences for the rest of the week. Virtuals
-// carry a Repeat2 icon (aria-label "Recurring") instead of the head's status checkbox, the signal that "this is a
+// carry a Repeat2 icon (aria-label "Repeat") instead of the head's status checkbox, the signal that "this is a
 // future repeat, not a real page". Clicking one opens VirtualPageBlockPopover with a Skip action.
 
 appTest(
@@ -238,7 +238,7 @@ appTest(
     const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
     await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
-    await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+    await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible({
       timeout: 2000,
     });
     await app.keyboard.press("Enter");
@@ -249,7 +249,9 @@ appTest(
     const calendar = calendarRegion(app);
 
     // At least one Recurring icon proves expansion has finished and avoids racing the post-navigation render.
-    await expect(calendar.getByLabel("Recurring").first()).toBeVisible({ timeout: 5_000 });
+    await expect(calendar.getByLabel("Repeat", { exact: true }).first()).toBeVisible({
+      timeout: 5_000,
+    });
     const chips = calendar.getByRole("button", { name: /^standup/i });
     const count = await chips.count();
     // A full week of daily virtuals = 7 chips; ≥2 leaves slack for a changed expansion window or week start day.
@@ -280,7 +282,7 @@ appTest(
       .getByRole("button", { name: /^standup, 9am, .+, repeats daily$/ })
       .first();
     await centreInView(standup);
-    const iconBox = await standup.getByLabel("Recurring").boundingBox();
+    const iconBox = await standup.getByLabel("Repeat", { exact: true }).boundingBox();
     const titleBox = await standup.getByText("standup", { exact: true }).boundingBox();
 
     expect(iconBox!.x).toBeLessThan(titleBox!.x);
@@ -301,7 +303,7 @@ appTest(
     const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
     await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
-    await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+    await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible({
       timeout: 2000,
     });
     await app.keyboard.press("Enter");
@@ -310,25 +312,27 @@ appTest(
     await openCalendarMode(app);
     await advanceCalendarOneWeek(app);
     const calendar = calendarRegion(app);
-    await expect(calendar.getByLabel("Recurring").first()).toBeVisible({ timeout: 5000 });
-    const virtualsBefore = await calendar.getByLabel("Recurring").count();
+    await expect(calendar.getByLabel("Repeat", { exact: true }).first()).toBeVisible({
+      timeout: 5000,
+    });
+    const virtualsBefore = await calendar.getByLabel("Repeat", { exact: true }).count();
     expect(virtualsBefore).toBeGreaterThanOrEqual(2);
 
     const firstVirtual = calendar
       .getByRole("button", { name: /^standup/i })
-      .filter({ has: app.getByLabel("Recurring") })
+      .filter({ has: app.getByLabel("Repeat", { exact: true }) })
       .first();
     await centreInView(firstVirtual);
     await firstVirtual.click();
     await app.getByRole("button", { name: "Delete this date" }).click();
 
-    await expect(calendar.getByLabel("Recurring")).toHaveCount(virtualsBefore - 1);
+    await expect(calendar.getByLabel("Repeat", { exact: true })).toHaveCount(virtualsBefore - 1);
 
     // Cmd+Z fires the most recent undoable toast, which exists only once the delete
     // has been written; the occurrence leaves the calendar before that.
     await expect(app.getByRole("alert", { name: /Deleted this date of/ })).toBeVisible();
     await app.keyboard.press(mod("Mod+z"));
-    await expect(calendar.getByLabel("Recurring")).toHaveCount(virtualsBefore);
+    await expect(calendar.getByLabel("Repeat", { exact: true })).toHaveCount(virtualsBefore);
   }
 );
 
@@ -342,7 +346,7 @@ appTest("all-day daily recurrence renders separate chips, not one eternal bar", 
   await expect(dialog).toBeVisible();
   // No time → all-day. "every day" is stripped to the title "Standup".
   await app.getByRole("textbox", { name: "Quick Add input" }).fill("Standup every day");
-  await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+  await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible({
     timeout: 2000,
   });
   await app.keyboard.press("Enter");
@@ -353,7 +357,9 @@ appTest("all-day daily recurrence renders separate chips, not one eternal bar", 
   await advanceCalendarOneWeek(app);
   const calendar = calendarRegion(app);
 
-  await expect(calendar.getByLabel("Recurring").first()).toBeVisible({ timeout: 5_000 });
+  await expect(calendar.getByLabel("Repeat", { exact: true }).first()).toBeVisible({
+    timeout: 5_000,
+  });
   // Each day must be its own chip: ≥2 distinct all-day bars prove they didn't merge.
   const chips = calendar.getByRole("button", { name: /^Standup/ });
   expect(await chips.count()).toBeGreaterThanOrEqual(2);
@@ -376,7 +382,7 @@ appTest(
     const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
     await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
-    await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+    await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible({
       timeout: 2000,
     });
     await app.keyboard.press("Enter");
@@ -386,18 +392,20 @@ appTest(
     await advanceCalendarOneWeek(app);
     const calendar = calendarRegion(app);
 
-    // A full week of virtuals = 7 chips, all carrying the "Recurring" aria-label.
-    await expect(calendar.getByLabel("Recurring").first()).toBeVisible({ timeout: 5000 });
-    const virtualsBefore = await calendar.getByLabel("Recurring").count();
+    // A full week of virtuals = 7 chips, all carrying the "Repeat" aria-label.
+    await expect(calendar.getByLabel("Repeat", { exact: true }).first()).toBeVisible({
+      timeout: 5000,
+    });
+    const virtualsBefore = await calendar.getByLabel("Repeat", { exact: true }).count();
     const totalChipsBefore = await calendar.getByRole("button", { name: /^standup/i }).count();
     expect(virtualsBefore).toBeGreaterThanOrEqual(1);
     expect(totalChipsBefore).toBeGreaterThanOrEqual(2);
 
-    // The first virtual chip is the parent button containing a "Recurring" icon. Dragging its body 60px up snaps to
+    // The first virtual chip is the parent button containing a "Repeat" icon. Dragging its body 60px up snaps to
     // one hour earlier on the same day (the calendar is hour-pitched).
     const firstVirtual = calendar
       .getByRole("button", { name: /^standup/i })
-      .filter({ has: app.getByLabel("Recurring") })
+      .filter({ has: app.getByLabel("Repeat", { exact: true }) })
       .first();
     // WeekGrid smart-starts at max(7am, now-1h), so late in the day 9am chips sit above the viewport and
     // boundingBox() returns coords the mouse path never reaches; scroll the chip in first.
@@ -416,9 +424,9 @@ appTest(
     await app.mouse.up();
     await answerMove(app, "This date");
 
-    // After drop: one fewer "Recurring" icon (the dragged virtual is now a real page); the total chip count is
+    // After drop: one fewer "Repeat" icon (the dragged virtual is now a real page); the total chip count is
     // unchanged (remaining virtuals + the materialised page).
-    await expect(calendar.getByLabel("Recurring")).toHaveCount(virtualsBefore - 1);
+    await expect(calendar.getByLabel("Repeat", { exact: true })).toHaveCount(virtualsBefore - 1);
     await expect(calendar.getByRole("button", { name: /^standup/i })).toHaveCount(totalChipsBefore);
 
     // Complete the head via the editor byline: more reliable than the calendar chip's nested checkbox, and avoids the
@@ -428,9 +436,7 @@ appTest(
     const listHead = app.locator("[data-page-list-item]").filter({ hasText: "standup" }).first();
     await listHead.click();
     await listHead.press("Enter");
-    // Anchor /^Complete$/: page-list checkbox names start with "Complete " ("Complete standup ..."), while the
-    // byline button's name is exactly "Complete".
-    const bylineDone = app.getByRole("button", { name: /^Complete$/ });
+    const bylineDone = app.getByRole("button", { exact: true, name: "Complete" });
     await expect(bylineDone).toBeVisible();
     await bylineDone.click();
     await app.keyboard.press(mod("Mod+Shift+c"));
@@ -464,7 +470,7 @@ async function seedOverdueDailyRecurring(page: import("@playwright/test").Page) 
   const dialog = page.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
   await page.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day");
-  await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+  await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible({
     timeout: 2000,
   });
   await page.keyboard.press("Enter");
@@ -536,12 +542,14 @@ appTest(
 async function deleteFirstOverdueVirtual(page: import("@playwright/test").Page) {
   await openCalendarMode(page);
   const calendar = calendarRegion(page);
-  await expect(calendar.getByLabel("Recurring").first()).toBeVisible({ timeout: 5_000 });
-  const before = await calendar.getByLabel("Recurring").count();
+  await expect(calendar.getByLabel("Repeat", { exact: true }).first()).toBeVisible({
+    timeout: 5_000,
+  });
+  const before = await calendar.getByLabel("Repeat", { exact: true }).count();
 
   const firstVirtual = calendar
     .getByRole("button", { name: /^standup/i })
-    .filter({ has: page.getByLabel("Recurring") })
+    .filter({ has: page.getByLabel("Repeat", { exact: true }) })
     .first();
   await centreInView(firstVirtual);
   await firstVirtual.click();
@@ -569,11 +577,11 @@ appTest(
     const items = await seedOverdueDailyRecurring(page);
     const { before, calendar } = await deleteFirstOverdueVirtual(page);
 
-    await page.getByRole("button", { name: /This and everything before today/ }).click();
+    await page.getByRole("button", { name: /This and earlier dates/ }).click();
 
     // Tue and Wed are dismissed, and today's occurrence stops being a virtual — the
     // head advanced onto it once Mon went to the skip-set.
-    await expect(calendar.getByLabel("Recurring")).toHaveCount(before - 3);
+    await expect(calendar.getByLabel("Repeat", { exact: true })).toHaveCount(before - 3);
     await expectNothingCompleted(page, items);
   }
 );
@@ -584,28 +592,28 @@ appTest(
     const items = await seedOverdueDailyRecurring(page);
     const { before, calendar } = await deleteFirstOverdueVirtual(page);
 
-    await expect(page.getByRole("button", { name: /Just this one/ })).toBeVisible();
-    await page.getByRole("button", { name: /Just this one/ }).click();
+    await expect(page.getByRole("button", { name: /^This date/ })).toBeVisible();
+    await page.getByRole("button", { name: /^This date/ }).click();
 
     // Only the day that was clicked goes. The head's own Monday and the Wednesday
     // after it stay open — the backlog surviving is the whole difference from the
     // arm above, and the head cannot advance while its own day is neither ticked
     // nor dismissed.
-    await expect(calendar.getByLabel("Recurring")).toHaveCount(before - 1);
+    await expect(calendar.getByLabel("Repeat", { exact: true })).toHaveCount(before - 1);
     await expectNothingCompleted(page, items);
   }
 );
 
-// "Does not repeat" deletes the rule entirely; the page stays scheduled and the byline chip flips back to "Set recurrence".
+// "Does not repeat" deletes the rule entirely; the page stays scheduled and the byline chip flips back to "Set repeat".
 
 appTest("Does not repeat removes the recurrence rule", { tag: ["@RECUR-11"] }, async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
   const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
   await app.getByRole("textbox", { name: "Quick Add input" }).fill("yoga every monday at 7am");
-  await expect(
-    dialog.getByRole("button", { name: /Recurrence: every week on Monday/i })
-  ).toBeVisible({ timeout: 2000 });
+  await expect(dialog.getByRole("button", { name: /Repeat: every week on Monday/i })).toBeVisible({
+    timeout: 2000,
+  });
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
 
@@ -613,11 +621,11 @@ appTest("Does not repeat removes the recurrence rule", { tag: ["@RECUR-11"] }, a
   await listItem.click();
 
   // In the editor's icon variant the trigger carries the cadence in its accessible name.
-  await app.getByRole("button", { name: /Recurrence: every week on Monday/i }).click();
+  await app.getByRole("button", { name: /Repeat: every week on Monday/i }).click();
 
   await app.getByRole("button", { name: "Does not repeat" }).click();
 
-  await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Set repeat" })).toBeVisible();
   await expect(app.getByRole("button", { name: /^Scheduled: / })).toBeVisible();
 });
 
@@ -628,9 +636,9 @@ appTest(
     await app.keyboard.press(mod("Mod+n"));
     const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await app.getByRole("textbox", { name: "Quick Add input" }).fill("yoga every monday at 7am");
-    await expect(
-      dialog.getByRole("button", { name: /Recurrence: every week on Monday/i })
-    ).toBeVisible({ timeout: 2000 });
+    await expect(dialog.getByRole("button", { name: /Repeat: every week on Monday/i })).toBeVisible(
+      { timeout: 2000 }
+    );
     await app.keyboard.press("Enter");
     await expect(dialog).not.toBeVisible();
 
@@ -641,7 +649,7 @@ appTest(
       .getByRole("button", { name: "No date" })
       .click();
 
-    await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Set repeat" })).toBeVisible();
     await expect(app.getByRole("button", { name: "Set schedule" })).toBeVisible();
 
     await app
@@ -649,9 +657,7 @@ appTest(
       .getByRole("button", { name: "Undo" })
       .click();
 
-    await expect(
-      app.getByRole("button", { name: /Recurrence: every week on Monday/i })
-    ).toBeVisible();
+    await expect(app.getByRole("button", { name: /Repeat: every week on Monday/i })).toBeVisible();
     await expect(app.getByRole("button", { name: /^Scheduled: / })).toBeVisible();
   }
 );

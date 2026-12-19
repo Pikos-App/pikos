@@ -100,9 +100,9 @@ appTest(
     const downloads = await downloadsOf(app);
 
     await appTest.step("EXP-14 the whole workspace writes the link by the new title", async () => {
-      await app.getByRole("button", { name: "Open settings" }).click();
+      await app.getByRole("button", { exact: true, name: "Settings" }).click();
       await app.getByRole("button", { exact: true, name: "Your data" }).click();
-      await app.getByRole("button", { exact: true, name: "Markdown" }).click();
+      await app.getByRole("button", { exact: true, name: "Export Markdown" }).click();
       await expect(app.getByText("Saved to Downloads")).toBeVisible();
       const [folder] = readdirSync(downloads).filter((name) => name.startsWith("pikos-markdown-"));
       const tree = join(downloads, folder!);
@@ -153,14 +153,11 @@ appTest(
       await expect(app.getByRole("main", { name: "Workspace" })).toHaveCount(0);
     });
 
-    await appTest.step(
-      "EXP-15 it offers Show me the backups and the snapshots to restore",
-      async () => {
-        await expect(app.getByRole("button", { name: "Show me the backups" })).toBeVisible();
-        await expect(app.getByText("Before an import")).toBeVisible();
-        await expect(app.getByRole("button", { name: /^Restore the backup from / })).toHaveCount(1);
-      }
-    );
+    await appTest.step("EXP-15 it offers Show backups and the snapshots to restore", async () => {
+      await expect(app.getByRole("button", { name: "Show backups" })).toBeVisible();
+      await expect(app.getByText("Before an import")).toBeVisible();
+      await expect(app.getByRole("button", { name: /^Restore the backup from / })).toHaveCount(1);
+    });
   }
 );
 
@@ -184,7 +181,7 @@ appTest(
         () => quickAdd(app, "After the damage"),
         () => app.getByRole("button", { name: /^Upcoming/ }).click(),
         () => app.getByRole("button", { exact: true, name: "Trash" }).click(),
-        () => app.getByRole("button", { name: "Calendar view" }).click(),
+        () => app.getByRole("button", { name: "Show calendar" }).click(),
         async () => {
           await app.keyboard.press(mod("Mod+k"));
           await app.keyboard.type("damage");

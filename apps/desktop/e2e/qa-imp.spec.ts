@@ -18,7 +18,7 @@ appTest(
     await app.evaluate((vault) => {
       (window as unknown as Record<string, unknown>)["__PIKOS_TEST_VAULT__"] = vault;
     }, VAULT);
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
@@ -54,7 +54,7 @@ async function importVault(app: Page, files: VaultFile[]) {
     },
     { files, path: "/tmp/pikos-e2e-vault" }
   );
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select folder/ }).click();
   await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
@@ -64,7 +64,7 @@ async function importCsv(app: Page, csv: string) {
   await app.evaluate((text) => {
     (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = text;
   }, csv);
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select file/ }).click();
   await expect(app.getByRole("heading", { name: "Map CSV columns" })).toBeVisible();
@@ -323,7 +323,7 @@ appTest(
       await app.keyboard.press("Escape");
       await importVault(app, [{ content: "Hello.", path: "Note.md" }]);
       await commitImport(app, 1);
-      await app.getByRole("button", { name: "Open settings" }).click();
+      await app.getByRole("button", { exact: true, name: "Settings" }).click();
       await app.getByRole("button", { exact: true, name: "Your data" }).click();
       await expect(snapshot).toBeVisible();
     });
@@ -345,7 +345,7 @@ appTest(
     await expect(app.getByLabel("Page title")).toHaveText("First");
 
     await appTest.step("IMP-08 Undo import takes every imported page", async () => {
-      await app.getByRole("button", { name: "Open settings" }).click();
+      await app.getByRole("button", { exact: true, name: "Settings" }).click();
       await app.getByRole("button", { exact: true, name: "Your data" }).click();
       await app.getByRole("button", { name: "Undo import" }).click();
       await app.keyboard.press("Escape");
@@ -378,7 +378,7 @@ appTest(
       ]);
       await app.getByRole("button", { name: /^Import 4 pages/ }).click();
       await expect(settings.getByText("Imported 4 pages into 2 folders and Inbox")).toBeVisible();
-      await expect(settings.getByRole("button", { name: "Select folder" })).toBeFocused();
+      await expect(settings.getByRole("button", { name: "Select folder…" })).toBeFocused();
 
       await expect(settings.getByLabel("Folders", { exact: true })).toContainText("2");
 

@@ -441,7 +441,7 @@ appTest(
 
     await appTest.step("EDIT-25 with no match it says so and makes nothing", async () => {
       await app.keyboard.type("xyz");
-      await expect(app.getByRole("status").filter({ hasText: "No pages match" })).toBeVisible();
+      await expect(app.getByRole("status").filter({ hasText: "No pages found" })).toBeVisible();
       await app.keyboard.press("Enter");
       await expect(rows).toHaveCount(4);
       await expect(body.getByRole("button")).toHaveCount(0);
@@ -477,7 +477,7 @@ appTest(
       await app.keyboard.type("[[Gar");
       await expect(body.getByRole("code")).toContainText("[[Gar");
       await expect(picker).toHaveCount(0);
-      await expect(app.getByText("No pages match")).toHaveCount(0);
+      await expect(app.getByText("No pages found")).toHaveCount(0);
     });
 
     await appTest.step("EDIT-25 clicking the link opens that page", async () => {
@@ -680,7 +680,7 @@ appTest(
     appTest.skip(storage !== "bridge", "EDIT-28 fails a write in the real writer's database");
     await quickAdd(app, "Ledger");
     const body = await openEditorForPage(app, "Ledger");
-    const notSaved = app.getByRole("button", { name: "Save failed. Click to retry" });
+    const notSaved = app.getByRole("button", { name: "Not saved. Try saving again" });
     const byline = app.getByRole("button", { name: /^Tags: / });
     const db = await bridgeCall<string>(app, "bridge_workspace_path");
     const sql = (statement: string) =>

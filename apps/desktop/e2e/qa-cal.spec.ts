@@ -59,7 +59,7 @@ async function drag(app: Page, from: { x: number; y: number }, to: { x: number; 
 }
 
 async function choose(app: Page, setting: string, option: string) {
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   const settings = app.getByRole("region", { name: "Settings" });
   await settings.getByRole("button", { exact: true, name: "Calendar" }).click();
   const choice = settings
@@ -71,7 +71,7 @@ async function choose(app: Page, setting: string, option: string) {
 }
 
 async function pickDensity(app: Page, option: string) {
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   const settings = app.getByRole("region", { name: "Settings" });
   await settings.getByRole("button", { exact: true, name: "Calendar" }).click();
   await settings.getByRole("button", { name: /^Calendar density:/ }).click();
@@ -256,9 +256,9 @@ appTest(
     await expect(block).not.toBeInViewport();
 
     await appTest.step("CAL-07 View in calendar brings 8 PM into view", async () => {
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await app.locator("[data-page-list-item]").filter({ hasText: "Budget review" }).click();
-      await app.getByRole("button", { name: "View in calendar" }).click();
+      await app.getByRole("button", { name: "Show in calendar" }).click();
       await expect(calendarOf(app)).toBeVisible();
       await expect(block).toBeInViewport();
     });
@@ -352,7 +352,7 @@ appTest(
       await nameTitle(app, "Early bird");
       await collapseTop.click();
       await calendar
-        .getByRole("button", { name: /^\d+ more events?$/ })
+        .getByRole("button", { name: /^\d+ more pages?$/ })
         .first()
         .click();
       await expect(app.getByRole("button", { name: /^Early bird/ }).first()).toBeVisible();
@@ -409,7 +409,7 @@ appTest(
   async ({ app }) => {
     await openCalendarMode(app);
     const today = await firstDay(app);
-    const jumpToWeek = app.getByRole("button", { name: "Jump to current week" });
+    const jumpToWeek = app.getByRole("button", { name: "Go to today" });
 
     await appTest.step("CAL-12 Next and Previous page one week", async () => {
       await app.getByRole("button", { exact: true, name: "Next week" }).click();
@@ -470,11 +470,11 @@ appTest(
     });
 
     await appTest.step("CAL-12 the keys leave a hidden calendar alone", async () => {
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await app.getByText("Folders", { exact: true }).click();
       await app.keyboard.press("ArrowRight");
       await app.keyboard.press("m");
-      await app.getByRole("button", { name: "Calendar view" }).click();
+      await app.getByRole("button", { name: "Show calendar" }).click();
       await expect(calendarOf(app)).toBeVisible();
       await expect.poll(() => firstDay(app)).toBe(today);
     });
@@ -495,7 +495,7 @@ appTest(
     await nameTitle(app, "Conference");
     await chip.click();
     await app.getByRole("button", { name: /^Scheduled: / }).click();
-    await app.getByRole("button", { name: "Ends in 3d" }).click();
+    await app.getByRole("button", { name: "Lasts 3d" }).click();
     await app.keyboard.press("Escape");
     await app.keyboard.press("Escape");
 
@@ -541,7 +541,7 @@ appTest(
         new RegExp(`^All-day events, ${day} `)
       );
 
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await app.locator("[data-page-list-item]").filter({ hasText: "Dentist" }).click();
       await app.getByRole("button", { name: "Set schedule" }).click();
       await expect(picker).toBeVisible();
@@ -643,7 +643,7 @@ appTest(
       await expect(dayHeading).toHaveText(dayTitle(now));
       await app.getByRole("button", { exact: true, name: "Next day" }).click();
       await expect(dayHeading).toHaveText(dayTitle(addDays(now, 1)));
-      await app.getByRole("button", { name: "Jump to today" }).click();
+      await app.getByRole("button", { name: "Go to today" }).click();
       await expect(dayHeading).toHaveText(dayTitle(now));
     });
 
@@ -694,7 +694,7 @@ appTest(
   { tag: ["@CAL-25"] },
   async ({ app }) => {
     await quickAdd(app, "Planning today at 10am for 2h");
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Calendar" }).click();
     await app.getByRole("button", { name: /^Calendar text size:/ }).click();
     await app.getByRole("button", { exact: true, name: "28" }).click();
@@ -749,7 +749,7 @@ appTest(
       parked = await scrollTop();
       await expect.poll(saved).not.toBe(opened);
 
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await openCalendarMode(app);
       await expect.poll(async () => Math.abs((await scrollTop()) - parked)).toBeLessThan(2);
     });
@@ -842,14 +842,14 @@ appTest(
 
     await appTest.step("CAL-27 it takes the tag, priority and folder", async () => {
       await app.waitForTimeout(2 * CLICK_EATEN_AFTER_RELEASE_MS);
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Team").click();
       await app.locator("[data-page-list-item]").filter({ hasText: "Standup tomorrow" }).click();
       await expect(app.getByLabel("Page title")).toHaveText("Standup tomorrow");
       await expect(app.getByRole("button", { name: "Tags: work" })).toBeVisible();
       await expect(app.getByRole("button", { name: "Priority: High" })).toBeVisible();
       await expect(app.getByRole("button", { name: "Folder: Team" })).toBeVisible();
-      await expect(app.getByRole("button", { name: /^Recurrence: .*weekday/i })).toBeVisible();
+      await expect(app.getByRole("button", { name: /^Repeat: .*weekday/i })).toBeVisible();
     });
   }
 );
@@ -974,7 +974,7 @@ appTest(
 );
 
 async function setCalendarTextSize(app: Page, size: number) {
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Calendar" }).click();
   await app.getByRole("button", { name: /^Calendar text size:/ }).click();
   await app.getByRole("button", { exact: true, name: String(size) }).click();
@@ -1124,7 +1124,7 @@ appTest(
           await app.reload();
           await openCalendarMode(app);
           await expect.poll(async () => Math.round(await hourPitch())).toBe(height);
-          await app.getByRole("button", { name: "Open settings" }).click();
+          await app.getByRole("button", { exact: true, name: "Settings" }).click();
           await settings.getByRole("button", { exact: true, name: "Calendar" }).click();
           await expect(
             settings.getByRole("button", { name: `Calendar density: ${step}` })
@@ -1161,7 +1161,7 @@ appTest(
       ],
     });
     await app.reload();
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
     await app.getByRole("switch", { name: "Sync Family" }).click();
     await expect(app.getByRole("switch", { name: "Sync Family" })).toBeChecked();
@@ -1226,7 +1226,7 @@ appTest(
       await app.keyboard.type("Ours now.");
       await flushWrites(app);
     }
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
     await app.getByRole("switch", { name: "Sync Family" }).click();
     await app
@@ -1418,7 +1418,7 @@ appTest(
         const ask = app.getByRole("alertdialog", { name: "Move “Standup”?" });
         await expect(ask).toBeVisible();
         await expect(ask.getByRole("button", { name: "All dates" })).toBeVisible();
-        await expect(ask.getByRole("button", { name: "This and following" })).toBeVisible();
+        await expect(ask.getByRole("button", { name: "This and following dates" })).toBeVisible();
         await ask.getByRole("button", { name: "This date" }).click();
         await expect(chipIn(22, "Standup 8:00am, repeats daily")).toHaveCount(0);
         await expect(chipIn(23, "Standup 8:00am, repeats daily")).toHaveCount(1);
@@ -1499,7 +1499,7 @@ appTest(
             else resolve(seen);
           };
           requestAnimationFrame(frame);
-          document.querySelector<HTMLButtonElement>('button[aria-label="Calendar view"]')!.click();
+          document.querySelector<HTMLButtonElement>('button[aria-label="Show calendar"]')!.click();
         })
     );
 

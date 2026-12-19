@@ -64,7 +64,7 @@ async function upstream(app: Page, command: string, args: Record<string, unknown
 }
 
 async function openSyncPanel(app: Page) {
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
 }
 
@@ -146,7 +146,7 @@ appTest(
 
     await appTest.step("SYNC-12 date, time, repeat and folder offer no control", async () => {
       await expect(app.getByText("Today 11:00am · 30m")).toBeVisible();
-      for (const name of [/^Scheduled: /, /^Folder: /, "Set recurrence", /^Repeats/]) {
+      for (const name of [/^Scheduled: /, /^Folder: /, "Set repeat", /^Repeat: /]) {
         await expect(app.getByRole("button", { name })).toHaveCount(0);
       }
     });
@@ -174,16 +174,16 @@ appTest(
         );
 
         await app.getByRole("button", { name: "Tags: none" }).click();
-        await app.getByPlaceholder("Add a tag").fill("meetings");
+        await app.getByPlaceholder("Search or add a tag…").fill("meetings");
         await app.keyboard.press("Enter");
         await app.keyboard.press("Escape");
         await expect(app.getByRole("button", { name: "Tags: meetings" })).toBeVisible();
 
         await app.getByRole("button", { name: /^Priority: / }).click();
-        await app.getByRole("menuitem", { name: /High/ }).click();
+        await app.getByRole("menuitemradio", { name: /High/ }).click();
         await expect(app.getByRole("button", { name: "Priority: High" })).toBeVisible();
 
-        await app.getByRole("button", { name: "Page reminders" }).click();
+        await app.getByRole("button", { name: /^Reminder:/ }).click();
         const lead = app
           .getByRole("menu")
           .getByRole("menuitemcheckbox", { name: "30 minutes before" });
@@ -315,7 +315,7 @@ appTest(
     await appTest.step("SYNC-17 they are in their calendar folder, in date order", async () => {
       await openCalendarFolder(app, "Personal");
       for (const title of mirrors) await expect(rows(app, title).first()).toBeVisible();
-      await expect(app.getByRole("button", { name: "Sort: date" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Sort by date" })).toBeVisible();
     });
   }
 );
@@ -559,7 +559,7 @@ appTest(
     });
 
     await appTest.step("SYNC-37 Reconnect opens the account's reconnect dialog", async () => {
-      await banner.getByRole("button", { name: "Reconnect" }).click();
+      await banner.getByRole("button", { name: "Reconnect…" }).click();
       const dialog = app.getByRole("dialog", { name: "Reconnect Mock Calendar (dev)" });
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -607,7 +607,7 @@ appTest(
     await appTest.step(
       "SYNC-20 a moved instance's delete names the local copy and takes only it",
       async () => {
-        await app.getByRole("button", { name: "Jump to current week" }).click();
+        await app.getByRole("button", { name: "Go to today" }).click();
         const moved = app.getByRole("button", { name: /Recurring review, 3/ });
         for (let i = 0; i < 6 && (await moved.count()) === 0; i++) {
           await nextWeek();
@@ -634,7 +634,7 @@ appTest(
       await expect(app.getByRole("button", { name: "Page title" })).toBeVisible();
       await expect(app.getByRole("button", { name: /^Folder: / })).toBeVisible();
       await expect(app.getByRole("button", { name: /^Scheduled: / })).toBeVisible();
-      await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Set repeat" })).toBeVisible();
       await expect(app.getByRole("img", { name: LOCK_HINT })).toHaveCount(0);
     };
 
@@ -812,7 +812,7 @@ appTest(
       await open("Team standup");
       await expect(notice).toBeVisible();
       await expect(body).toHaveText("My prep: land the calendar-sync PR before we demo.");
-      await app.getByRole("button", { exact: true, name: "View" }).click();
+      await app.getByRole("button", { exact: true, name: "Show" }).click();
       await expect(app.getByText("Agenda two: blockers first.", { exact: false })).toBeVisible();
     });
 

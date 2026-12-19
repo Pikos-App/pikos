@@ -43,7 +43,7 @@ appTest("markdown import: folder pick → preview → commit", async ({ app }) =
     { files: VAULT_FILES, path: VAULT_PATH }
   );
 
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await expect(app.getByRole("heading", { name: "Import" })).toBeVisible();
 
@@ -94,7 +94,7 @@ appTest("markdown import: cancel from preview returns to settings", async ({ app
     { files: VAULT_FILES.slice(0, 1), path: VAULT_PATH }
   );
 
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select folder/ }).click();
 
@@ -123,7 +123,7 @@ appTest("markdown import: empty vault shows error and skips preview", async ({ a
     { path: VAULT_PATH }
   );
 
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select folder/ }).click();
 
@@ -147,7 +147,7 @@ appTest(
       { files: VAULT_FILES, path: VAULT_PATH }
     );
 
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
@@ -197,7 +197,7 @@ appTest(
       { path: VAULT_PATH }
     );
 
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
@@ -232,7 +232,7 @@ appTest(
       { path: VAULT_PATH }
     );
 
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
@@ -267,7 +267,7 @@ appTest("CSV import: TickTick autodetect → mapping → preview → commit", as
     (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = csv;
   }, TICKTICK_CSV);
 
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select file/ }).click();
 
@@ -309,7 +309,7 @@ appTest("CSV import: cancel from mapping page returns to Data settings", async (
     (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = csv;
   }, TICKTICK_CSV);
 
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select file/ }).click();
   await expect(app.getByRole("heading", { name: "Map CSV columns" })).toBeVisible();

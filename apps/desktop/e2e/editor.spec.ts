@@ -437,15 +437,15 @@ appTest(
     await openEditorForPage(app, "Deep work");
     const hiddenListRow = app.locator("[inert] [data-page-list-item]").getByText("Deep work");
 
-    await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
     await expect(hiddenListRow).toHaveCount(0);
 
     await app.getByRole("button", { name: "Start focus timer" }).click();
-    await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
     await expect(hiddenListRow).toHaveCount(1);
 
     await app.getByRole("button", { name: "Stop focus timer" }).click();
-    await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
     await expect(hiddenListRow).toHaveCount(0);
   }
 );
@@ -460,11 +460,11 @@ appTest(
     await openEditorForPage(app, "Deep work");
 
     await app.getByRole("button", { name: "Start focus timer" }).click();
-    await app.getByRole("button", { name: "Expand sidebar" }).click();
-    await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+    await app.getByRole("button", { name: "Show sidebar" }).click();
+    await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
 
     await app.getByRole("button", { name: "Stop focus timer" }).click();
-    await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
   }
 );
 
@@ -492,19 +492,19 @@ appTest(
 
     await appTest.step("EDIT-23 an open sidebar comes back open", async () => {
       await relaunchMidSession(PAST_THE_RECORDING_FLOOR_MS);
-      await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
     });
 
     await appTest.step("EDIT-23 a collapsed sidebar stays collapsed", async () => {
       await app.keyboard.press(mod("Mod+\\"));
-      await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
       await relaunchMidSession(0);
-      await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
     });
 
     await appTest.step("EDIT-23 neither session was recorded", async () => {
-      await app.getByRole("button", { name: "Expand sidebar" }).click();
-      await app.getByRole("button", { name: "Open settings" }).click();
+      await app.getByRole("button", { name: "Show sidebar" }).click();
+      await app.getByRole("button", { exact: true, name: "Settings" }).click();
       const settings = app.getByRole("region", { name: "Settings" });
       await settings.getByRole("button", { exact: true, name: "Your data" }).click();
       await expect(settings.getByRole("group", { name: "Focus: not used" })).toBeVisible();

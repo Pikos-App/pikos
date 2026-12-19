@@ -14,7 +14,7 @@ import {
 } from "./fixtures";
 
 async function openEditorMode(app: Page) {
-  const editorBtn = app.getByRole("button", { name: "Editor view" });
+  const editorBtn = app.getByRole("button", { name: "Show page" });
   await editorBtn.waitFor({ state: "visible" });
   if ((await editorBtn.getAttribute("aria-pressed")) !== "true") {
     await editorBtn.click();

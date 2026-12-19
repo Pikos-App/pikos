@@ -15,8 +15,8 @@ appTest("today view shows scheduled pages @smoke", { tag: ["@LIST-02:3"] }, asyn
 });
 
 appTest("toggle editor and calendar view @smoke", { tag: ["@LIST-14:2"] }, async ({ app }) => {
-  const editorBtn = app.getByRole("button", { name: "Editor view" });
-  const calendarBtn = app.getByRole("button", { name: "Calendar view" });
+  const editorBtn = app.getByRole("button", { name: "Show page" });
+  const calendarBtn = app.getByRole("button", { name: "Show calendar" });
 
   await expect(editorBtn).toHaveAttribute("aria-pressed", "true");
   await expect(calendarBtn).toHaveAttribute("aria-pressed", "false");
@@ -56,14 +56,14 @@ appTest(
 );
 
 appTest("sidebar collapse and expand @smoke", async ({ app }) => {
-  await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
 
-  await app.getByRole("button", { name: "Collapse sidebar" }).click();
+  await app.getByRole("button", { name: "Hide sidebar" }).click();
 
-  await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
 
-  await app.getByRole("button", { name: "Expand sidebar" }).click();
+  await app.getByRole("button", { name: "Show sidebar" }).click();
 
-  await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
   await expect(app.getByRole("button", { name: /Inbox/ })).toBeVisible();
 });

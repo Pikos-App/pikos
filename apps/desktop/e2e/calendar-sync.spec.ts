@@ -23,7 +23,7 @@ import {
 appTest.use({ timezoneId: "America/New_York" });
 
 async function openSyncPanel(app: Page) {
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   // Settings reopens on the tab it was last left on, and Developer's "Seed Mock
   // calendar sync" also matches loosely — the nav item is the exact name.
   await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
@@ -34,7 +34,7 @@ async function openSyncPanel(app: Page) {
  *  calendar names, so a second one collides with the first by design. */
 async function connectCaldav(app: Page, username = "me@example.com") {
   await openSyncPanel(app);
-  await app.getByRole("button", { name: "Add account" }).click();
+  await app.getByRole("button", { name: "Add account…" }).click();
   await app.getByRole("button", { name: /CalDAV/ }).click();
 
   await app.getByLabel("Server URL").fill("https://caldav.example.com");
@@ -63,7 +63,7 @@ appTest(
     await openSyncPanel(app);
     await expect(app.getByText("No accounts connected yet", { exact: true })).toBeVisible();
 
-    await app.getByRole("button", { name: "Add account" }).click();
+    await app.getByRole("button", { name: "Add account…" }).click();
     await expect(app.getByRole("dialog", { name: "Add calendar account" })).toBeVisible();
     // Google is offered rather than the not-available-in-this-build state because the mock adapter reports an OAuth client.
     await expect(app.getByRole("button", { name: /Google/ })).toBeEnabled();
@@ -515,7 +515,7 @@ appTest("a synced virtual completes itself; a native virtual has no checkbox", a
 
   // No repeat glyph on a synced-origin occurrence — it carries a checkbox, and its
   // popover offers the same status toggle a real block does.
-  await expect(virtual.getByLabel("Recurring")).toHaveCount(0);
+  await expect(virtual.getByLabel("Repeat", { exact: true })).toHaveCount(0);
   await virtual.click();
   await app.getByRole("button", { exact: true, name: "Complete" }).click();
   await expect(app.getByText(/read-only/i)).toHaveCount(0);
@@ -533,7 +533,7 @@ appTest("a synced virtual completes itself; a native virtual has no checkbox", a
   const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
   await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
-  await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+  await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible({
     timeout: 2000,
   });
   await app.keyboard.press("Enter");
@@ -543,7 +543,7 @@ appTest("a synced virtual completes itself; a native virtual has no checkbox", a
   await app.getByRole("button", { name: "Next week" }).click();
   const nativeVirtual = app
     .getByRole("button", { name: /^standup/i })
-    .filter({ has: app.getByLabel("Recurring") })
+    .filter({ has: app.getByLabel("Repeat", { exact: true }) })
     .first();
   await expect(nativeVirtual).toBeVisible({ timeout: 5_000 });
   await nativeVirtual.click();
@@ -680,10 +680,10 @@ appTest(
     await expect(app.getByText("Zoom")).toBeVisible();
     await expect(app.getByText("3 guests")).toBeVisible();
 
-    // Exact "View" avoids the byline's "View in calendar" button.
+    // Exact "Show" avoids the byline's "Show in calendar" button.
     await expect(app.getByText(/calendar description changed/i)).toBeVisible();
     await expect(app.getByText(/demo the new sync panel/i)).toHaveCount(0);
-    await app.getByRole("button", { exact: true, name: "View" }).click();
+    await app.getByRole("button", { exact: true, name: "Show" }).click();
     await expect(app.getByText(/demo the new sync panel/i)).toBeVisible();
   }
 );
@@ -1041,7 +1041,7 @@ appTest("no folder picker offers a synced calendar's folder", async ({ app }) =>
     await app.keyboard.press(mod("Mod+n"));
     const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await dialog.getByRole("button", { name: "Folder: Inbox" }).click();
-    const search = app.getByPlaceholder(/search or create/i);
+    const search = app.getByPlaceholder(/search or add a folder/i);
     // Short of the name: an exact one offers to create a folder by that name, a row that reads
     // the same as the folder it must not list.
     await search.fill("Persona");
@@ -1058,14 +1058,14 @@ appTest("no folder picker offers a synced calendar's folder", async ({ app }) =>
     const item = app.locator("[data-page-list-item]").filter({ hasText: "loose page" });
     await item.click({ button: "right" });
     await app.getByRole("menuitem", { name: "Move to folder" }).click();
-    await expect(app.getByRole("menuitem", { name: "Work" }).first()).toBeVisible();
-    await expect(app.getByRole("menuitem", { name: /Personal/ })).toHaveCount(0);
+    await expect(app.getByRole("menuitemradio", { name: "Work" }).first()).toBeVisible();
+    await expect(app.getByRole("menuitemradio", { name: /Personal/ })).toHaveCount(0);
     await app.keyboard.press("Escape");
     await app.keyboard.press("Escape");
   });
 
   await appTest.step("Settings' default folder", async () => {
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     const settings = app.getByRole("region", { name: "Settings" });
     await settings.getByRole("button", { exact: true, name: "General" }).click();
     await settings.getByRole("button", { name: /^Default folder for new pages:/ }).click();
@@ -1089,7 +1089,7 @@ appTest("no folder picker offers a synced calendar's folder", async ({ app }) =>
         path: "/tmp/pikos-e2e-vault",
       };
     });
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await app.getByRole("button", { name: /Import 1 page/ }).click();

@@ -224,7 +224,7 @@ appTest("Cmd+A then Space completes plain pages but advances a recurring one", a
   const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
   await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
-  await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+  await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible({
     timeout: 2000,
   });
   await app.keyboard.press("Enter");

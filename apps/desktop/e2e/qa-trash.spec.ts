@@ -188,7 +188,7 @@ appTest(
     const dialogs: [string, () => Promise<void>][] = [
       ["Quick Add", () => app.keyboard.press(mod("Mod+n"))],
       ["Search", () => app.keyboard.press(mod("Mod+k"))],
-      ["Settings", () => app.getByRole("button", { name: "Open settings" }).click()],
+      ["Settings", () => app.getByRole("button", { exact: true, name: "Settings" }).click()],
     ];
     for (const [name, open] of dialogs) {
       await appTest.step(`TRASH-07 ${name} open: nothing is deleted or completed`, async () => {

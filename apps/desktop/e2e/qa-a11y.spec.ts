@@ -99,7 +99,7 @@ async function expectDialogFocus(
 }
 
 async function openSettingsPanel(app: Page, panel: string) {
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: panel }).click();
 }
 
@@ -140,7 +140,7 @@ appTest(
       await openSettingsPanel(app, "Calendar accounts");
       await expectDialogFocus(
         app,
-        app.getByRole("button", { name: "Add account" }),
+        app.getByRole("button", { name: "Add account…" }),
         app.getByRole("dialog", { name: "Add calendar account" })
       );
     });
@@ -173,7 +173,7 @@ appTest(
       await expectDialogFocus(
         app,
         head,
-        app.getByRole("dialog", { name: /^Mark “Release countdown” done/ }),
+        app.getByRole("dialog", { name: /^Complete “Release countdown” for/ }),
         { openKey: "Space" }
       );
     });

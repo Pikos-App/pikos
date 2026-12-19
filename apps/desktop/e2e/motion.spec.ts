@@ -184,7 +184,7 @@ appTest(
     expect(await ripples()).toBe(0);
 
     await app.getByRole("button", { name: "Next week" }).click();
-    await app.getByRole("button", { name: "Jump to current week" }).click();
+    await app.getByRole("button", { name: "Go to today" }).click();
     await expect(dot).toHaveClass(/animate-now-ping/);
     expect(await ripples()).toBe(1);
     await expect.poll(ripples).toBe(0);
@@ -230,15 +230,15 @@ appTest(
 );
 
 appTest("a click while a picked menu fades passes through it", async ({ app }) => {
-  await app.getByRole("button", { name: /^Sort:/ }).click();
-  const priority = await app.getByRole("menuitem", { name: "Priority" }).boundingBox();
+  await app.getByRole("button", { name: /^Sort (by|manually)/ }).click();
+  const priority = await app.getByRole("menuitemradio", { name: "Priority" }).boundingBox();
   if (!priority) throw new Error("the sort menu's Priority item has no box");
 
-  await app.getByRole("menuitem", { name: "Title" }).click();
+  await app.getByRole("menuitemradio", { name: "Title" }).click();
   await app.mouse.click(priority.x + priority.width / 2, priority.y + priority.height / 2);
 
   await expect(app.locator('[role="menu"]')).toHaveCount(0);
-  await expect(app.getByRole("button", { name: "Sort: title" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Sort by title" })).toBeVisible();
 });
 
 appTest("with Reduce Motion a menu pick closes the menu at once", async ({ app }) => {

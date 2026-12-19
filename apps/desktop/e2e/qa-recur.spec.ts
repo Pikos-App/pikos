@@ -23,14 +23,14 @@ function calendarOf(app: Page) {
 function virtualsOf(app: Page, title: string) {
   return calendarOf(app)
     .getByRole("button", { name: new RegExp(`^${title}`) })
-    .filter({ has: app.getByLabel("Recurring") });
+    .filter({ has: app.getByLabel("Repeat", { exact: true }) });
 }
 
 /** The page's own blocks: no repeat glyph, so the head, clones and moved occurrences. */
 function realBlocksOf(app: Page, title: string) {
   return calendarOf(app)
     .getByRole("button", { name: new RegExp(`^${title}`) })
-    .filter({ hasNot: app.getByLabel("Recurring") });
+    .filter({ hasNot: app.getByLabel("Repeat", { exact: true }) });
 }
 
 async function nextWeek(app: Page) {
@@ -46,7 +46,7 @@ async function weekPastTheHead(app: Page) {
 }
 
 async function thisWeek(app: Page) {
-  const jump = app.getByRole("button", { name: "Jump to current week" });
+  const jump = app.getByRole("button", { name: "Go to today" });
   if (await jump.isEnabled()) await jump.click();
 }
 
@@ -56,7 +56,7 @@ function listRows(app: Page, title: string) {
 
 /** Open a page in the editor by its list row. */
 async function openInEditor(app: Page, row: Locator) {
-  await app.getByRole("button", { name: "Editor view" }).click();
+  await app.getByRole("button", { name: "Show page" }).click();
   await row.click();
 }
 
@@ -179,7 +179,7 @@ appTest(
     });
 
     await appTest.step("RECUR-02 the head's row carries the repeat mark", async () => {
-      await expect(head.getByRole("img", { name: "Repeats" })).toBeVisible();
+      await expect(head.getByRole("img", { name: "Repeat" })).toBeVisible();
     });
 
     await appTest.step("RECUR-02 ticking the row advances it and leaves a done clone", async () => {
@@ -242,7 +242,7 @@ appTest(
     );
 
     await appTest.step("RECUR-05 both are pages in the list, the originals excluded", async () => {
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await expect(listRows(app, "standup")).toHaveCount(3);
     });
   }
@@ -279,18 +279,18 @@ appTest(
     });
 
     await appTest.step("RECUR-05 the series' head moved on to its next date", async () => {
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await expect(listRows(app, "standup")).toHaveCount(2);
       await listRows(app, "standup")
-        .filter({ has: app.getByRole("img", { name: "Repeats" }) })
+        .filter({ has: app.getByRole("img", { name: "Repeat" }) })
         .click();
       expect(await bylineSchedule(app)).not.toBe(headSchedule);
-      await expect(app.getByRole("button", { name: /^Recurrence: every day/i })).toBeVisible();
+      await expect(app.getByRole("button", { name: /^Repeat: every day/i })).toBeVisible();
     });
 
     await appTest.step("RECUR-05 a row's When… moves the head's date alone too", async () => {
       await listRows(app, "standup")
-        .filter({ has: app.getByRole("img", { name: "Repeats" }) })
+        .filter({ has: app.getByRole("img", { name: "Repeat" }) })
         .click({ button: "right" });
       await app.getByRole("menuitem", { exact: true, name: "When…" }).click();
       const picker = app.getByRole("dialog", { name: "Schedule picker" });
@@ -303,7 +303,7 @@ appTest(
       "RECUR-05 the byline asks too, and This date moves its date alone",
       async () => {
         await listRows(app, "standup")
-          .filter({ has: app.getByRole("img", { name: "Repeats" }) })
+          .filter({ has: app.getByRole("img", { name: "Repeat" }) })
           .click();
         await setBylineDate(app, await pickerDay(app, 20), "forward", "This date");
         await expect(listRows(app, "standup")).toHaveCount(4);
@@ -340,7 +340,7 @@ appTest(
     await appTest.step(
       "RECUR-05 the series is still one page, its head at the new time",
       async () => {
-        await app.getByRole("button", { name: "Editor view" }).click();
+        await app.getByRole("button", { name: "Show page" }).click();
         await expect(listRows(app, "standup")).toHaveCount(1);
         await listRows(app, "standup").click();
         expect(await bylineSchedule(app)).not.toBe(headSchedule);
@@ -381,9 +381,9 @@ appTest(
     );
 
     await appTest.step("RECUR-18 the original and its copy are both repeating pages", async () => {
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await expect(
-        listRows(app, "standup").filter({ has: app.getByRole("img", { name: "Repeats" }) })
+        listRows(app, "standup").filter({ has: app.getByRole("img", { name: "Repeat" }) })
       ).toHaveCount(2);
     });
   }
@@ -417,7 +417,7 @@ appTest(
 
     async function expectHeadUntouched() {
       await thisWeek(app);
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       const openHead = listRows(app, "standup").first();
       await openHead.click();
       expect(await bylineSchedule(app)).toBe(headSchedule);
@@ -465,7 +465,7 @@ appTest(
     await expect(blocks.first()).toBeVisible();
 
     await appTest.step("RECUR-07 after an edit a week out, this week has none", async () => {
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await setBylineDate(app, await pickerDay(app, 7), "forward", "All dates");
       await openCalendarMode(app);
       await thisWeek(app);
@@ -502,7 +502,7 @@ appTest(
     });
 
     await appTest.step("RECUR-08 the done clone remains as history", async () => {
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await completed.click();
       await expect(clone).toHaveCount(1);
     });
@@ -586,17 +586,17 @@ appTest(
         await quickAdd(app, `${title} today`);
         await openInEditor(app, listRows(app, title));
         await setBylineDate(app, date.picker);
-        await app.getByRole("button", { name: "Set recurrence" }).click();
+        await app.getByRole("button", { name: "Set repeat" }).click();
         const preset = app.getByRole("button", {
           exact: true,
           name: `Every month on the ${date.detail}`,
         });
         await preset.click();
-        await expect(app.getByRole("button", { name: /^Recurrence: / })).toBeVisible();
+        await expect(app.getByRole("button", { name: /^Repeat: / })).toBeVisible();
       });
 
       await appTest.step(`RECUR-12 reopened, ${date.detail} is still the checked row`, async () => {
-        await app.getByRole("button", { name: /^Recurrence: / }).click();
+        await app.getByRole("button", { name: /^Repeat: / }).click();
         await expect(
           app.getByRole("button", { exact: true, name: `Every month on the ${date.detail}` })
         ).toHaveAttribute("aria-pressed", "true");
@@ -617,7 +617,7 @@ appTest(
         const cell = month.getByLabel(date.cell.replace(/^Go to /, "Events on "));
         await expect(cell.getByRole("button", { name: new RegExp(`^${title}`) })).toBeVisible();
         await app.keyboard.press("w");
-        await app.getByRole("button", { name: "Editor view" }).click();
+        await app.getByRole("button", { name: "Show page" }).click();
       });
     }
   }
@@ -632,7 +632,7 @@ appTest(
     const ends = (name: string) => app.getByRole("button", { exact: true, name });
 
     await appTest.step("RECUR-13 Never, On and After each take the Ends choice", async () => {
-      await app.getByRole("button", { name: /^Recurrence: / }).click();
+      await app.getByRole("button", { name: /^Repeat: / }).click();
       await expect(ends("Never")).toHaveAttribute("aria-pressed", "true");
       await ends("On").click();
       await expect(ends("On")).toHaveAttribute("aria-pressed", "true");
@@ -641,7 +641,7 @@ appTest(
       await app.getByLabel("Number of times").fill("2");
       await app.keyboard.press("Enter");
       await app.keyboard.press("Escape");
-      await expect(app.getByRole("button", { name: /^Recurrence: .*2 times/i })).toBeVisible();
+      await expect(app.getByRole("button", { name: /^Repeat: .*2 times/i })).toBeVisible();
     });
 
     await appTest.step("RECUR-13 after the second completion the head is done", async () => {
@@ -679,7 +679,7 @@ appTest(
       await expect(app.getByRole("button", { name: "Scheduled: Tomorrow" })).toBeVisible();
       await expect(
         app.getByRole("button", {
-          name: new RegExp(`^Recurrence: every week on ${await weekdayIn(1)}`, "i"),
+          name: new RegExp(`^Repeat: every week on ${await weekdayIn(1)}`, "i"),
         })
       ).toBeVisible();
     });
@@ -700,7 +700,7 @@ appTest(
       await expect(app.getByRole("button", { name: /^Scheduled: / })).not.toHaveAccessibleName(
         new RegExp(saturday)
       );
-      await expect(app.getByRole("button", { name: /^Recurrence: every weekday/i })).toBeVisible();
+      await expect(app.getByRole("button", { name: /^Repeat: every weekday/i })).toBeVisible();
     });
   }
 );
@@ -716,12 +716,12 @@ appTest(
     await openInEditor(app, listRows(app, "conference"));
     await setBylineDate(app, await pickerDay(app, toNextMonday), "forward", "All dates");
     await app.getByRole("button", { name: /^Scheduled: / }).click();
-    await app.getByRole("button", { name: "Ends in 3d" }).click();
+    await app.getByRole("button", { name: "Lasts 3d" }).click();
     await answerMove(app, "All dates");
     if (await app.getByRole("dialog", { name: "Schedule picker" }).isVisible()) {
       await app.keyboard.press("Escape");
     }
-    await expect(app.getByRole("button", { name: /^Scheduled: .* – / })).toBeVisible();
+    await expect(app.getByRole("button", { name: /^Scheduled: .*–/ })).toBeVisible();
     const columnWidth = async () =>
       (
         await calendarOf(app)
@@ -741,14 +741,14 @@ appTest(
     });
 
     await appTest.step("RECUR-15 the completed clone keeps the span", async () => {
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await app.getByRole("button", { exact: true, name: "Complete" }).click();
       await app.getByRole("button", { exact: true, name: "Completed" }).click();
       const clone = listRows(app, "conference").filter({
         has: app.getByRole("checkbox", { name: /^Reopen / }),
       });
       await clone.click();
-      await expect(app.getByRole("button", { name: /^Scheduled: .* – / })).toBeVisible();
+      await expect(app.getByRole("button", { name: /^Scheduled: .*–/ })).toBeVisible();
     });
   }
 );
@@ -837,7 +837,7 @@ appTest(
     });
 
     await appTest.step("RECUR-04 with earlier days open, it asks scope first", async () => {
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await overdueSeries(app, "journal every day at 9am", "journal");
       await openCalendarMode(app);
       await thisWeek(app);
@@ -916,7 +916,7 @@ appTest(
       if (!box) throw new Error("no standup block");
       expect(Math.abs(box.y - (await hourLineY(app, 9)))).toBeLessThan(4);
       // In the week before a clock change, that week is this one and the button is off.
-      const thisWeek = app.getByRole("button", { name: "Jump to current week" });
+      const thisWeek = app.getByRole("button", { name: "Go to today" });
       if (await thisWeek.isEnabled()) await thisWeek.click();
     }
 
@@ -958,7 +958,7 @@ appTest(
     await app.evaluate((text) => {
       (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = text;
     }, csv);
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select file/ }).click();
     await app.getByRole("button", { name: "Continue" }).click();
@@ -983,7 +983,7 @@ appTest(
 
     await appTest.step("RECUR-17 its recurrence chip opens no editor", async () => {
       await openInEditor(app, row);
-      await app.getByRole("button", { name: /^Recurrence: / }).click();
+      await app.getByRole("button", { name: /^Repeat: / }).click();
       await expect(app.getByRole("button", { name: /^Every day/ })).toHaveCount(0);
     });
 

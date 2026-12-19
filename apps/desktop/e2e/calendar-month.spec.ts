@@ -79,7 +79,7 @@ appTest("month view header navigates by month and back to today", async ({ app }
   await app.getByRole("button", { name: "Next month" }).click();
   await expect(label).not.toHaveText(current ?? "");
 
-  await app.getByRole("button", { name: "Jump to current month" }).click();
+  await app.getByRole("button", { name: "Go to today" }).click();
   await expect(label).toHaveText(current ?? "");
 });
 

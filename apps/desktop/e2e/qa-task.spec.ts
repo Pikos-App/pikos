@@ -11,7 +11,7 @@ appTest(
     await quickAdd(app, "Field research");
     const row = app.locator("[data-page-list-item]").filter({ hasText: "Field research" });
     await row.click();
-    const search = app.getByPlaceholder("Add a tag");
+    const search = app.getByPlaceholder("Search or add a tag…");
 
     await appTest.step("TASK-03 adding two tags shows both on the chip", async () => {
       await app.getByRole("button", { name: "Tags: none" }).click();
@@ -115,7 +115,7 @@ appTest(
         await app.keyboard.press("Escape");
         // The popover fades out before it leaves the page, and its own priority button with it.
         await expect(app.getByRole("dialog")).toHaveCount(0);
-        await app.getByRole("button", { name: "Editor view" }).click();
+        await app.getByRole("button", { name: "Show page" }).click();
       });
     }
 

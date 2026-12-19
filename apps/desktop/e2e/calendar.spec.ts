@@ -303,7 +303,7 @@ appTest(
     const dateTrigger = app.getByRole("button", { name: /^Scheduled: / });
     await dateTrigger.click();
 
-    const ends3d = app.getByRole("button", { name: "Ends in 3d" });
+    const ends3d = app.getByRole("button", { name: "Lasts 3d" });
     await expect(ends3d).toBeVisible();
     await ends3d.click();
 
@@ -374,7 +374,7 @@ appTest("multi-week event continues into the next week with checkbox + title", a
 
   await chips.first().click();
   await app.getByRole("button", { name: /^Scheduled: / }).click();
-  await app.getByRole("button", { name: "Ends in 3d" }).click();
+  await app.getByRole("button", { name: "Lasts 3d" }).click();
   // Dismiss the date picker and popover so they don't trap focus during navigation.
   await app.keyboard.press("Escape");
   await app.keyboard.press("Escape");
@@ -542,7 +542,7 @@ appTest("events in a collapsed band render as a clickable +N more pill", async (
 
   // The event now sits inside the collapsed band, so it becomes a +N more pill.
   await app.getByRole("button", { name: "Collapse 12am to 6am" }).click();
-  const pill = calendar.getByRole("button", { name: /\d+ more events?/ });
+  const pill = calendar.getByRole("button", { name: /\d+ more pages?/ });
   await expect(pill.first()).toBeVisible();
 
   await pill.first().click();
@@ -554,7 +554,7 @@ appTest("Jump to current week button returns to today's week", async ({ app }) =
   const heading = app.getByRole("heading", { name: "Visible week" });
   const initialLabel = await heading.textContent();
 
-  const todayBtn = app.getByRole("button", { name: "Jump to current week" });
+  const todayBtn = app.getByRole("button", { name: "Go to today" });
   await expect(todayBtn).toBeDisabled();
 
   const nextWeek = app.locator('button[aria-label="Next week"]');
@@ -880,17 +880,15 @@ for (const repeating of [true, false]) {
       const calendar = calendarRegion(app);
       const standup = calendar
         .getByRole("button", { name: /^Standup, / })
-        .filter({ hasNot: app.getByLabel("Recurring") });
+        .filter({ hasNot: app.getByLabel("Repeat", { exact: true }) });
       const review = calendar.getByRole("button", { name: /^Review, / });
       await centreInView(review);
 
       if (repeating) {
         await standup.click();
-        await app.getByRole("button", { name: "Set recurrence" }).click();
+        await app.getByRole("button", { name: "Set repeat" }).click();
         await app.getByRole("button", { name: /^Every day/ }).click();
-        await expect(
-          app.getByRole("button", { name: /Recurrence: every day/i }).first()
-        ).toBeVisible();
+        await expect(app.getByRole("button", { name: /Repeat: every day/i }).first()).toBeVisible();
         await expect(async () => {
           await app.keyboard.press("Escape");
           await expect(app.getByRole("dialog")).toHaveCount(0, { timeout: 500 });

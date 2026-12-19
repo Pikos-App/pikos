@@ -68,9 +68,9 @@ appTest(
     let order: string[] = [];
 
     await appTest.step("LIST-08 a drag in Manual order moves the page", async () => {
-      await app.getByRole("button", { name: /^Sort:/ }).click();
-      await app.getByRole("menuitem", { name: "Manual" }).click();
-      await expect(app.getByRole("button", { name: "Sort: manual" })).toBeVisible();
+      await app.getByRole("button", { name: /^Sort (by|manually)/ }).click();
+      await app.getByRole("menuitemradio", { name: "Manual" }).click();
+      await expect(app.getByRole("button", { name: "Sort manually" })).toBeVisible();
       await expect(items).toHaveCount(3);
       const before = (await items.allInnerTexts()).map((t) => t.trim().split("\n")[0]!);
 
@@ -347,7 +347,10 @@ for (const scale of [1, 2]) {
       const folder = await labelX(folderRow, "Errands");
       const calendar = await labelX(calendarRow, "Personal");
       const trash = await labelX(app.locator("#nav-trash"), "Trash");
-      const settings = await labelX(app.getByRole("button", { name: "Open settings" }), "Settings");
+      const settings = await labelX(
+        app.getByRole("button", { exact: true, name: "Settings" }),
+        "Settings"
+      );
 
       expect({ calendar, folder, settings, trash }).toEqual({
         calendar: today,
@@ -661,11 +664,15 @@ appTest(
       storage !== "bridge",
       "LIST-07 reloads, and the mock keeps nothing across a reload"
     );
-    const sortChip = app.getByRole("button", { name: /^Sort:/ });
+    const sortChip = app.getByRole("button", { name: /^Sort (by|manually)/ });
     async function sortBy(mode: "Date" | "Title" | "Priority" | "Manual") {
       await sortChip.click();
-      await app.getByRole("menuitem", { name: mode }).click();
-      await expect(app.getByRole("button", { name: `Sort: ${mode.toLowerCase()}` })).toBeVisible();
+      await app.getByRole("menuitemradio", { name: mode }).click();
+      await expect(
+        app.getByRole("button", {
+          name: mode === "Manual" ? "Sort manually" : `Sort by ${mode.toLowerCase()}`,
+        })
+      ).toBeVisible();
     }
 
     await quickAdd(app, "charlie idea !low");
@@ -690,11 +697,11 @@ appTest(
 
     await appTest.step("LIST-07 each view keeps its own choice", async () => {
       await work.click();
-      await expect(app.getByRole("button", { name: "Sort: manual" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Sort manually" })).toBeVisible();
       await sortBy("Priority");
       expect(await firstLines(app)).toEqual(["yankee task", "zulu task"]);
       await inbox.click();
-      await expect(app.getByRole("button", { name: "Sort: title" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Sort by title" })).toBeVisible();
     });
 
     await appTest.step("LIST-07 both choices survive a relaunch", async () => {
@@ -702,10 +709,10 @@ appTest(
       await app.reload();
       await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
       await inbox.click();
-      await expect(app.getByRole("button", { name: "Sort: title" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Sort by title" })).toBeVisible();
       expect(await firstLines(app)).toEqual(["alpha idea", "bravo idea", "charlie idea"]);
       await work.click();
-      await expect(app.getByRole("button", { name: "Sort: priority" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Sort by priority" })).toBeVisible();
     });
 
     await appTest.step("LIST-07 Today and Upcoming have no sort menu", async () => {
@@ -887,7 +894,7 @@ appTest(
     await appTest.step("LIST-23 Undo puts a page moved to a folder back in the Inbox", async () => {
       await filed.click({ button: "right" });
       await app.getByRole("menuitem", { name: "Move to folder" }).click();
-      await app.getByRole("menuitem", { name: /Work/ }).click();
+      await app.getByRole("menuitemradio", { name: /Work/ }).click();
       await expect(filed).toHaveCount(0);
       await undoOn("Moved to Work").click();
       await expect(filed).toHaveCount(1);
@@ -1053,29 +1060,29 @@ appTest(
     await appTest.step("LIST-12 Tags… creates and adds a tag", async () => {
       await row.click({ button: "right" });
       await app.getByRole("menuitem", { exact: true, name: "Tags…" }).click();
-      await app.getByPlaceholder("Add a tag").fill("errand");
+      await app.getByPlaceholder("Search or add a tag…").fill("errand");
       await app.keyboard.press("Enter");
       await app.keyboard.press("Escape");
-      await expect(app.getByPlaceholder("Add a tag")).not.toBeVisible();
+      await expect(app.getByPlaceholder("Search or add a tag…")).not.toBeVisible();
     });
 
     await appTest.step("LIST-12 Repeat › Every day makes the page repeat", async () => {
       await row.click({ button: "right" });
       await app.getByRole("menuitem", { exact: true, name: "Repeat" }).click();
-      await app.getByRole("menuitem", { exact: true, name: "Every day" }).click();
+      await app.getByRole("menuitemradio", { exact: true, name: "Every day" }).click();
       await expect(app.getByRole("menu")).toHaveCount(0);
     });
 
     await appTest.step("LIST-12 the page's byline shows the tag and the repeat", async () => {
       await row.click();
       await expect(app.getByRole("button", { name: "Tags: errand" })).toBeVisible();
-      await expect(app.getByRole("button", { name: "Recurrence: every day" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Repeat: Every day" })).toBeVisible();
     });
 
     await appTest.step("LIST-12 Repeat › Custom… opens the repeat picker", async () => {
       await row.click({ button: "right" });
       await app.getByRole("menuitem", { exact: true, name: "Repeat" }).click();
-      await app.getByRole("menuitem", { exact: true, name: "Custom…" }).click();
+      await app.getByRole("menuitemradio", { exact: true, name: "Custom…" }).click();
       const everyDay = app.getByRole("button", { exact: true, name: "Every day" });
       await expect(everyDay).toBeVisible();
       await app.keyboard.press("Escape");
@@ -1085,8 +1092,8 @@ appTest(
     await appTest.step("LIST-12 Repeat › Does not repeat stops it", async () => {
       await row.click({ button: "right" });
       await app.getByRole("menuitem", { exact: true, name: "Repeat" }).click();
-      await app.getByRole("menuitem", { exact: true, name: "Does not repeat" }).click();
-      await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
+      await app.getByRole("menuitemradio", { exact: true, name: "Does not repeat" }).click();
+      await expect(app.getByRole("button", { name: "Set repeat" })).toBeVisible();
     });
   }
 );
@@ -1117,11 +1124,11 @@ appTest(
     );
 
     await appTest.step("LIST-13 Cmd+\\ hides the sidebar and brings it back", async () => {
-      await expect(nav.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+      await expect(nav.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
       await app.keyboard.press(mod("Mod+\\"));
-      await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
       await app.keyboard.press(mod("Mod+\\"));
-      await expect(nav.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+      await expect(nav.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
     });
 
     await appTest.step(
@@ -1133,7 +1140,7 @@ appTest(
         await expect(switcher).toBeVisible();
         // Polled, since the switcher shows while the toggle is still where the wide layout put
         // it: measured once, on a slow runner, the toggle read as after the switcher.
-        const toggle = app.getByRole("button", { name: "Collapse sidebar" });
+        const toggle = app.getByRole("button", { name: "Hide sidebar" });
         await expect
           .poll(
             async () => {

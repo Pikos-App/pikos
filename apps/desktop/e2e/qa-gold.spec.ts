@@ -46,7 +46,7 @@ appTest(
     });
 
     await appTest.step("GOLD-03 the calendar shows it on today, at 2 PM", async () => {
-      await app.getByRole("button", { name: "Calendar view" }).click();
+      await app.getByRole("button", { name: "Show calendar" }).click();
       const calendar = app.getByRole("region", { name: "Week calendar" });
       const block = calendar.getByRole("button", {
         // A page with no end reads as its start alone; one with an end, as a range.
@@ -66,7 +66,7 @@ appTest(
       expect(centre).toBeGreaterThan(header.x);
       expect(centre).toBeLessThan(header.x + header.width);
 
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
     });
 
     await appTest.step("GOLD-04 completing it moves it to Completed and out of Today", async () => {

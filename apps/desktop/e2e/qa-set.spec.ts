@@ -18,7 +18,7 @@ import {
 appTest("every settings panel opens without an error", { tag: ["@SET-01"] }, async ({ app }) => {
   const errors: string[] = [];
   app.on("pageerror", (e) => errors.push(e.message));
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
 
   const panels: [string, string][] = [
     ["General", "About"],
@@ -93,7 +93,7 @@ appTest(
       calendarLabelSize: async () => {
         await openCalendarMode(app);
         const size = await gutterLabel(app, 9).evaluate((el) => getComputedStyle(el).fontSize);
-        await app.getByRole("button", { name: "Editor view" }).click();
+        await app.getByRole("button", { name: "Show page" }).click();
         return size;
       },
       columns: async () => {
@@ -103,7 +103,7 @@ appTest(
           count: await cells.count(),
           first: (await cells.first().getAttribute("aria-label")) ?? "",
         };
-        await app.getByRole("button", { name: "Editor view" }).click();
+        await app.getByRole("button", { name: "Show page" }).click();
         return out;
       },
       editorFont: () => editor.evaluate((el) => getComputedStyle(el).fontSize),
@@ -111,7 +111,7 @@ appTest(
       hourPitch: async () => {
         await openCalendarMode(app);
         const pitch = (await hourLineY(app, 10)) - (await hourLineY(app, 9));
-        await app.getByRole("button", { name: "Editor view" }).click();
+        await app.getByRole("button", { name: "Show page" }).click();
         return pitch;
       },
       rowHeight: async () => (await row.boundingBox())?.height ?? 0,
@@ -282,7 +282,7 @@ appTest(
       for (const label of [
         "Previous week",
         "Next week",
-        "Jump to today",
+        "Go to today",
         "Switch to day view",
         "Switch to week view",
         "Switch to month view",
@@ -317,7 +317,7 @@ appTest(
       await expect(app.getByRole("dialog", { name: "Quick Add" })).toBeVisible();
       await app.keyboard.press("Escape");
       await app.keyboard.press(mod("Mod+\\"));
-      await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
       await app.keyboard.press(mod("Mod+\\"));
       await app.keyboard.press(mod("Mod+Shift+c"));
       await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
@@ -353,7 +353,7 @@ appTest(
     });
 
     await appTest.step("Report opens pikos.app/bugs with os and version", async () => {
-      await settings.getByRole("button", { exact: true, name: "Report" }).click();
+      await settings.getByRole("button", { exact: true, name: "Report a bug" }).click();
       const opened = await app.evaluate(() =>
         (
           window as unknown as { __PIKOS_PLATFORM_CALLS__: { args: unknown[]; method: string }[] }
@@ -379,11 +379,11 @@ appTest(
       await openSettings(app, "Your data");
       for (const feature of [
         "Notes",
-        "Tasks",
+        "Completed",
         "Scheduling",
         "Priorities",
         "Tags",
-        "Recurring",
+        "Repeat",
         "Focus",
       ]) {
         await expect(chip(feature, "not used")).toBeVisible();
@@ -416,7 +416,7 @@ appTest(
     );
 
     await appTest.step("SET-11 the chips light for what is in use and no more", async () => {
-      for (const feature of ["Notes", "Tasks", "Scheduling", "Priorities", "Tags", "Recurring"]) {
+      for (const feature of ["Notes", "Completed", "Scheduling", "Priorities", "Tags", "Repeat"]) {
         await expect(chip(feature, "in use")).toBeVisible();
       }
       await expect(chip("Focus", "not used")).toBeVisible();

@@ -55,13 +55,13 @@ appTest(
 
     await input.fill("");
     await input.fill("archive");
-    const showCompletedBtn = palette.getByRole("button", { name: /^Show completed \(\d+\)/ });
+    const showCompletedBtn = palette.getByRole("button", { name: /^Show completed · \d+/ });
     await expect(showCompletedBtn).toBeVisible();
     await expect(palette.getByText("archive item")).not.toBeVisible();
 
     await showCompletedBtn.click();
     await expect(palette.getByText("archive item")).toBeVisible();
-    await expect(palette.getByRole("button", { name: "Hide completed (1)" })).toBeVisible();
+    await expect(palette.getByRole("button", { name: "Hide completed · 1" })).toBeVisible();
   }
 );
 
@@ -72,7 +72,7 @@ appTest(
     // "lunch today" parses cleanly; bare "today" anchors the date.
     await quickAdd(app, "lunch today");
 
-    const calendarBtn = app.getByRole("button", { name: "Calendar view" });
+    const calendarBtn = app.getByRole("button", { name: "Show calendar" });
     await calendarBtn.click();
     await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
 
@@ -81,7 +81,7 @@ appTest(
     await expect(chip).toHaveCount(1);
 
     // Delete from the list: the calendar chip's context menu takes a different code path.
-    const editorBtn = app.getByRole("button", { name: "Editor view" });
+    const editorBtn = app.getByRole("button", { name: "Show page" });
     await editorBtn.click();
     const item = app.locator("[data-page-list-item]").filter({ hasText: "lunch" });
     await item.click({ button: "right" });

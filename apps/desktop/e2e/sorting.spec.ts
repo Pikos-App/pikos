@@ -3,9 +3,10 @@ import type { Page } from "@playwright/test";
 import { test as appTest, dayFrom, expect, quickAdd } from "./fixtures";
 
 async function setSort(app: Page, mode: "Date" | "Title" | "Priority" | "Manual") {
-  await app.getByRole("button", { name: /^Sort:/ }).click();
-  await app.getByRole("menuitem", { name: mode }).click();
-  await expect(app.getByRole("button", { name: `Sort: ${mode.toLowerCase()}` })).toBeVisible();
+  await app.getByRole("button", { name: /^Sort (by|manually)/ }).click();
+  await app.getByRole("menuitemradio", { name: mode }).click();
+  const name = mode === "Manual" ? "Sort manually" : `Sort by ${mode.toLowerCase()}`;
+  await expect(app.getByRole("button", { name })).toBeVisible();
 }
 
 /** The visible page-list-item titles in document order, trimmed: rows carry badges and dates after the title. */
@@ -26,7 +27,7 @@ appTest("sort by Title orders the page list alphabetically", async ({ app }) => 
   await quickAdd(app, "alpha note");
   await quickAdd(app, "bravo note");
 
-  await expect(app.getByRole("button", { name: "Sort: manual" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Sort manually" })).toBeVisible();
 
   await setSort(app, "Title");
 

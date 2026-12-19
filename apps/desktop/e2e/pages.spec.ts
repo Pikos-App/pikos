@@ -182,9 +182,9 @@ appTest("drag a page above another reorders the page list", async ({ app }) => {
   await quickAdd(app, "charlie task");
 
   // Reorder is a no-op in the automatic sort modes.
-  await app.getByRole("button", { name: /^Sort:/ }).click();
-  await app.getByRole("menuitem", { name: "Manual" }).click();
-  await expect(app.getByRole("button", { name: "Sort: manual" })).toBeVisible();
+  await app.getByRole("button", { name: /^Sort (by|manually)/ }).click();
+  await app.getByRole("menuitemradio", { name: "Manual" }).click();
+  await expect(app.getByRole("button", { name: "Sort manually" })).toBeVisible();
 
   // Manual sort defaults to creation order, newest or oldest first by build; either way the post-drag order must differ.
   const items = app.locator("[data-page-list-item]");

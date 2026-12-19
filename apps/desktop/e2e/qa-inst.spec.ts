@@ -113,7 +113,7 @@ appTest(
     await appTest.step("INST-05 the first screen leads to connecting a calendar", async () => {
       await expect(invitation).toBeVisible();
       await connectOffer.click();
-      await expect(settings.getByRole("button", { name: "Add account" })).toBeVisible();
+      await expect(settings.getByRole("button", { name: "Add account…" })).toBeVisible();
       await app.keyboard.press("Escape");
     });
 
@@ -127,7 +127,7 @@ appTest(
         };
       });
       await importOffer.click();
-      await settings.getByRole("button", { name: "Select folder" }).click();
+      await settings.getByRole("button", { name: "Select folder…" }).click();
       await settings.getByRole("button", { name: /^Import 1 page/ }).click();
       await expect(settings.getByText("Imported 1 page into 1 folder")).toBeVisible();
       await app.keyboard.press("Escape");

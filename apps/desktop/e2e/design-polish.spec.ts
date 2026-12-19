@@ -284,7 +284,7 @@ appTest(
 
 appTest("the list header's icon buttons are 24pt boxes", async ({ app }) => {
   const toolbar = app.getByRole("toolbar", { name: "Page actions" });
-  for (const name of ["Search", /^Sort: /, "New page"]) {
+  for (const name of ["Search", /^Sort (by|manually)/, "New page"]) {
     const box = (await toolbar.getByRole("button", { name }).boundingBox())!;
     expect(Math.round(box.width), String(name)).toBe(24);
     expect(Math.round(box.height), String(name)).toBe(24);
@@ -622,7 +622,7 @@ appTest("an empty menu and an empty search say so in one 13pt tertiary line", as
   await quickAdd(app, "Empty line check");
   await openEditorForPage(app, "Empty line check");
   await app.keyboard.type("/zzzq");
-  const slashLine = app.getByText("No commands match");
+  const slashLine = app.getByText("No blocks found");
   await expect(slashLine).toBeVisible();
   expect(await computed(slashLine, "font-size")).toBe("13px");
   expect(await computed(slashLine, "color")).toBe(tertiary);

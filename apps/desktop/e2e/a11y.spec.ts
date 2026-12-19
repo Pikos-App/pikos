@@ -161,7 +161,7 @@ for (const theme of ["dark", "light"] as const) {
       await quickAdd(app, "tags popover scan");
       await openPage(app, "tags popover scan");
       await app.getByRole("button", { name: "Tags: none" }).click();
-      await expect(app.getByPlaceholder("Add a tag")).toBeVisible();
+      await expect(app.getByPlaceholder("Search or add a tag…")).toBeVisible();
       await scan(app, "byline tags popover");
     });
 

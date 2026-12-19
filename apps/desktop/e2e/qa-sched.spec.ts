@@ -12,7 +12,7 @@ import {
 
 /** Open a page's schedule picker from its byline. */
 async function openPicker(app: Page, title: string) {
-  await app.getByRole("button", { name: "Editor view" }).click();
+  await app.getByRole("button", { name: "Show page" }).click();
   await app.locator("[data-page-list-item]").filter({ hasText: title }).click();
   await app.getByRole("button", { name: /^Scheduled: / }).click();
   const picker = app.getByRole("dialog", { name: "Schedule picker" });
@@ -24,7 +24,7 @@ appTest("a date-only page sits in the all-day strip", { tag: ["@SCHED-01"] }, as
   await quickAdd(app, "Pay rent today");
 
   await appTest.step("SCHED-01 it sits in today's all-day strip, not the hour grid", async () => {
-    await app.getByRole("button", { name: "Calendar view" }).click();
+    await app.getByRole("button", { name: "Show calendar" }).click();
     const calendar = app.getByRole("region", { name: "Week calendar" });
 
     const today = await app.evaluate(() => {

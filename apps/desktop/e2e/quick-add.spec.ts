@@ -79,9 +79,9 @@ appTest("create recurring page shows recurrence label", async ({ app }) => {
   await input.fill("standup every monday at 9am");
 
   // Wait for the NLP debounce. The byline chip shows the short form "Weekly"; the full cadence is in the aria-label.
-  await expect(
-    dialog.getByRole("button", { name: /recurrence: every week on Monday/i })
-  ).toBeVisible({ timeout: 2000 });
+  await expect(dialog.getByRole("button", { name: /repeat: every week on Monday/i })).toBeVisible({
+    timeout: 2000,
+  });
 
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
@@ -91,9 +91,7 @@ appTest("create recurring page shows recurrence label", async ({ app }) => {
 
   // The byline chip is icon-only; the cadence is its accessible name.
   await listItem.click();
-  await expect(
-    app.getByRole("button", { name: /recurrence: every week on Monday/i })
-  ).toBeVisible();
+  await expect(app.getByRole("button", { name: /repeat: every week on Monday/i })).toBeVisible();
 });
 
 // The chip preview runs on a 200ms debounce, and submit must not read the rrule from it: Enter inside the
@@ -112,9 +110,7 @@ appTest(
     await expect(dialog).not.toBeVisible();
 
     await app.locator("[data-page-list-item]").filter({ hasText: "standup" }).click();
-    await expect(
-      app.getByRole("button", { name: /recurrence: every week on Monday/i })
-    ).toBeVisible();
+    await expect(app.getByRole("button", { name: /repeat: every week on Monday/i })).toBeVisible();
   }
 );
 
@@ -126,7 +122,7 @@ appTest("create folder inline via QuickAdd FolderChip", async ({ app }) => {
   await app.getByRole("textbox", { name: "Quick Add input" }).fill("page in fresh folder");
 
   await dialog.getByRole("button", { name: "Folder: Inbox" }).click();
-  const folderSearch = app.getByPlaceholder(/search or create/i);
+  const folderSearch = app.getByPlaceholder(/search or add a folder/i);
   await folderSearch.fill("Fresh Folder");
 
   await app.keyboard.press("Enter");
@@ -188,7 +184,7 @@ appTest("QuickAdd bounded recurrence creates 1 page with rrule", async ({ app })
     .fill("practice piano every monday at 3pm for 4 weeks");
 
   await expect(
-    dialog.getByRole("button", { name: /Recurrence: every week on Monday until/i })
+    dialog.getByRole("button", { name: /Repeat: every week on Monday until/i })
   ).toBeVisible({ timeout: 2000 });
 
   await app.keyboard.press("Enter");
@@ -207,9 +203,9 @@ appTest("QuickAdd 'N times' defaults to daily recurring", async ({ app }) => {
 
   await app.getByRole("textbox", { name: "Quick Add input" }).fill("meditate 10 times");
 
-  await expect(
-    dialog.getByRole("button", { name: /Recurrence: every day for 10 times/i })
-  ).toBeVisible({ timeout: 2000 });
+  await expect(dialog.getByRole("button", { name: /Repeat: every day for 10 times/i })).toBeVisible(
+    { timeout: 2000 }
+  );
 
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
@@ -227,7 +223,7 @@ appTest("QuickAdd m/w/f creates 3 separate pages", async ({ app }) => {
 
   await app.getByRole("textbox", { name: "Quick Add input" }).fill("swim m/w/f");
 
-  await expect(dialog.getByRole("button", { name: /Recurrence: 3 occurrences/i })).toBeVisible({
+  await expect(dialog.getByRole("button", { name: /Repeat: 3 occurrences/i })).toBeVisible({
     timeout: 2000,
   });
 
@@ -280,14 +276,14 @@ appTest(
     await input.fill("review tomorrow");
     await expect(dialog.getByRole("button", { name: /Scheduled:/ })).toBeVisible({ timeout: 2000 });
 
-    await dialog.getByRole("button", { name: "Set recurrence" }).click();
+    await dialog.getByRole("button", { name: "Set repeat" }).click();
     await app.getByRole("button", { name: /^Every day/ }).click();
-    await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible();
 
     // Conflicting recurrence NLP would normally infer WEEKLY; the tag is an observable signal that the parse fired.
     await input.fill("review tomorrow every monday #work");
     await expect(dialog.getByRole("button", { name: /Tags: work/ })).toBeVisible({ timeout: 2000 });
-    await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible();
   }
 );
 
@@ -300,9 +296,9 @@ appTest("QuickAdd recurrence chip without NLP creates recurring page", async ({ 
 
   await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup");
 
-  await dialog.getByRole("button", { name: "Set recurrence" }).click();
+  await dialog.getByRole("button", { name: "Set repeat" }).click();
   await app.getByRole("button", { name: /^Every day/ }).click();
-  await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible();
 
   // Press Enter on the input, not the page, so the submit handler receives it.
   await app.getByRole("textbox", { name: "Quick Add input" }).press("Enter");
@@ -312,7 +308,7 @@ appTest("QuickAdd recurrence chip without NLP creates recurring page", async ({ 
   await expect(pages).toHaveCount(1);
 
   await pages.first().click();
-  await expect(app.getByRole("button", { name: /recurrence: every day/i })).toBeVisible();
+  await expect(app.getByRole("button", { name: /repeat: every day/i })).toBeVisible();
 });
 
 appTest("byline 'Does not repeat' clears the recurrence rule", async ({ app }) => {
@@ -320,9 +316,9 @@ appTest("byline 'Does not repeat' clears the recurrence rule", async ({ app }) =
   const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
   await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every monday at 9am");
-  await expect(
-    dialog.getByRole("button", { name: /recurrence: every week on Monday/i })
-  ).toBeVisible({ timeout: 2000 });
+  await expect(dialog.getByRole("button", { name: /repeat: every week on Monday/i })).toBeVisible({
+    timeout: 2000,
+  });
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
 
@@ -330,13 +326,13 @@ appTest("byline 'Does not repeat' clears the recurrence rule", async ({ app }) =
   await expect(listItem).toBeVisible();
   await listItem.click();
 
-  const byline = app.getByRole("button", { name: /recurrence: every week on Monday/i });
+  const byline = app.getByRole("button", { name: /repeat: every week on Monday/i });
   await expect(byline).toBeVisible();
   await byline.click();
 
   await app.getByRole("button", { name: "Does not repeat" }).click();
 
-  await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Set repeat" })).toBeVisible();
 });
 
 appTest("add recurrence to a page from the byline", async ({ app }) => {
@@ -350,13 +346,13 @@ appTest("add recurrence to a page from the byline", async ({ app }) => {
   const listItem = app.locator("[data-page-list-item]").filter({ hasText: "workout" });
   await listItem.click();
 
-  const setChip = app.getByRole("button", { name: "Set recurrence" });
+  const setChip = app.getByRole("button", { name: "Set repeat" });
   await expect(setChip).toBeVisible();
   await setChip.click();
 
   await app.getByRole("button", { name: /^Every day/ }).click();
 
-  await expect(app.getByRole("button", { name: /recurrence: every day/i })).toBeVisible();
+  await expect(app.getByRole("button", { name: /repeat: every day/i })).toBeVisible();
 });
 
 appTest("empty Quick Add input shakes on submit", async ({ app }) => {

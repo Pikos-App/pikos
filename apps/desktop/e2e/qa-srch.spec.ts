@@ -311,9 +311,9 @@ appTest(
       },
       "Hide sidebar": async () => {
         await run("Hide sidebar");
-        await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+        await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
         await run("Show sidebar");
-        await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+        await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
       },
       "Increase text size": async () => {
         await run("Increase text size");

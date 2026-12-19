@@ -141,7 +141,7 @@ export async function createFolder(page: Page, name: string) {
 /** Show the calendar by its header button: a Mod+Shift+C pressed before the keyboard
  *  registry mounts, as after a reload, is dropped. */
 export async function openCalendarMode(page: Page) {
-  const calendarBtn = page.getByRole("button", { name: "Calendar view" });
+  const calendarBtn = page.getByRole("button", { name: "Show calendar" });
   await calendarBtn.waitFor({ state: "visible" });
   if ((await calendarBtn.getAttribute("aria-pressed")) !== "true") {
     await calendarBtn.click();
@@ -308,12 +308,12 @@ export async function ringDoorbell(
 
 /** Wipe + load the synced-calendar seed via the Developer settings tab. */
 export async function seedSynced(page: Page) {
-  await page.getByRole("button", { name: "Open settings" }).click();
+  await page.getByRole("button", { exact: true, name: "Settings" }).click();
   await page.getByRole("button", { name: "Developer" }).click();
   await page.getByRole("button", { name: "Seed Mock calendar sync" }).click();
-  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Replace data" }).click();
   // The gear comes back before the seed's rows reach the page; the calendar folders arrive with them.
-  await expect(page.getByRole("button", { name: "Open settings" })).toBeVisible();
+  await expect(page.getByRole("button", { exact: true, name: "Settings" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Calendars" })).toBeVisible();
 }
 
