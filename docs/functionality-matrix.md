@@ -665,10 +665,11 @@ opens a list of them. A link can show text of its own, set and cleared from its 
 a rename of the target leaves that text alone. Search and the word count read a link as the text
 it shows.
 The CLI and MCP speak Markdown, so a link comes out of `read` as `[[Title]]` under the target's
-current title, or `[[Title|text]]` when it shows text of its own, and either going in through `add` or `update --content` links the page of
+current title, or `[[Title|text]]` when it shows text of its own, and either going in through `add`, `update --content` or MCP's `edit_page` and `write_page` links the page of
 that title, matched without regard to case among pages outside the trash. A title no page has
 stays text, and so does one several pages share, unless one of them is the page the body
-already linked to, which is what keeps a link through a read and a write back. The CLI has no
+already linked to, which is what keeps a link through a read and a write back. MCP's edit and
+write tools name each title left as text in `unresolvedLinks`. The CLI has no
 backlinks command. The Markdown export writes links the same way, and Markdown import reads them
 back: a `[[title]]` links the one imported page of that title, else the one page already in the
 workspace, and is otherwise kept as text and counted in the import's summary. The phone's editor shares the document schema, so it shows a
@@ -822,7 +823,8 @@ provider.
 | F113 | Description change                                              | —      | ⚠️ silent refresh vs notice ⁷³                                                  | — ⁷⁰        | —   | ⚠️ same                          | — each device polls its own             |
 
 ⁶⁸ `pikos mcp` speaks Model Context Protocol on stdio so an agent can drive the workspace:
-search / read / list / create / update pages, set status, complete (one occurrence of a
+search / read / list / create pages, edit a page's text in place (find-and-replace or a whole
+section) or replace it over the version read, update a page's details, set status, complete (one occurrence of a
 calendar series), skip, unskip or move an occurrence, delete, restore, list the trash and the
 tags, plus reminders and folders (create, rename, trash, restore). A page body goes in and
 comes out as Markdown. Every tool routes through the same `pikos-db` writer the CLI and the
