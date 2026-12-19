@@ -68,6 +68,18 @@ async function openBlock(app: Page, title: string): Promise<Locator> {
   return popover;
 }
 
+/** The visible week's last day as Quick Add reads it ("Dec 20"), so a block there sits in the rightmost column whatever day the test runs. */
+async function lastDayOfWeek(app: Page): Promise<string> {
+  const label = await app
+    .getByRole("region", { name: "Week calendar" })
+    .getByLabel(/^All-day events,/)
+    .last()
+    .getAttribute("aria-label");
+  const [month = "", day = ""] = (label ?? "").split(" ").slice(-2);
+
+  return `${month.slice(0, 3)} ${day}`;
+}
+
 /** The check sits at its item's trailing edge, after its text, and the text stays regular weight. */
 async function expectTrailingCheck(item: Locator, text: string) {
   const check = item.locator("[data-menu-check] svg");
@@ -107,8 +119,8 @@ appTest(
   "a block popover that opens left of its block opens its date picker further left, not over it",
   async ({ app }) => {
     await app.setViewportSize({ height: 1000, width: 1280 });
-    await quickAdd(app, "Week end review tomorrow at 10am");
     await openCalendarMode(app);
+    await quickAdd(app, `Week end review ${await lastDayOfWeek(app)} at 10am`);
 
     const popover = await openBlock(app, "Week end review");
     await popover.getByRole("button", { name: /^Scheduled: / }).click();
