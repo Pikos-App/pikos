@@ -652,6 +652,7 @@ html.dragging-resize * {
     --border-control: #7a7975;
     --border-hairline: rgba(22, 22, 19, 0.22);
     --border-hairline-strong: rgba(22, 22, 19, 0.45);
+    --border-grid: rgba(22, 22, 19, 0.16);
   }
 
   .dark {
@@ -663,6 +664,7 @@ html.dragging-resize * {
     --border-control: #a3a29d;
     --border-hairline: rgba(255, 255, 255, 0.22);
     --border-hairline-strong: rgba(255, 255, 255, 0.4);
+    --border-grid: rgba(255, 255, 255, 0.18);
   }
 }
 

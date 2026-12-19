@@ -377,7 +377,12 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         name: "border-hairline-strong",
         value: rgba(22, 22, 19, 0.14),
       },
-      { dark: rgba(255, 255, 255, 0.06), name: "border-grid", value: rgba(22, 22, 19, 0.06) },
+      {
+        contrast: { dark: rgba(255, 255, 255, 0.18), light: rgba(22, 22, 19, 0.16) },
+        dark: rgba(255, 255, 255, 0.06),
+        name: "border-grid",
+        value: rgba(22, 22, 19, 0.06),
+      },
       {
         dark: rgba(0, 0, 0, 0.25),
         doc: "What dims the window behind Quick Add and search, light enough that it still reads.",

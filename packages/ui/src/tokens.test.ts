@@ -349,6 +349,7 @@ describe("Increase Contrast", () => {
       "border-control",
       "border-hairline",
       "border-hairline-strong",
+      "border-grid",
     ]);
   });
 
