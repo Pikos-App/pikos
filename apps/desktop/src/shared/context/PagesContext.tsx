@@ -147,6 +147,8 @@ export interface PagesContextValue {
    * recompute would revert. Returns true when handled; the caller must not fall through.
    */
   maybeUncompleteRecurringClone: (page: PageSummary, nextStatus: PageStatus) => boolean;
+  /** Takes one completed occurrence back: its done copy goes and the series opens on it again. */
+  uncompleteRecurringClone: (seriesId: string, occurrenceDate: string) => Promise<void>;
   /**
    * Occurrence-uncomplete of a native recurring head. Returns false (non-recurring, active-synced,
    * or legacy completion) to leave the caller to its plain flip.
@@ -474,6 +476,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     maybeUncompleteRecurringClone,
     overridesVersion,
     skipOccurrences,
+    uncompleteRecurringClone,
     uncompleteRecurringHead,
     uncompleteRecurringOrFlip,
     updateRecurrence,
@@ -523,6 +526,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     softDeletePage,
     splitSeries,
     tags,
+    uncompleteRecurringClone,
     uncompleteRecurringHead,
     uncompleteRecurringOrFlip,
     updateFolder,

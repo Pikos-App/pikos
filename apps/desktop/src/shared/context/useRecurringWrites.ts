@@ -70,6 +70,7 @@ export interface RecurringWrites {
   ) => Promise<PageSummary | null>;
   skipOccurrences: (pageId: string, dates: string[]) => Promise<() => Promise<void>>;
   splitSeries: (ruleId: string, originalDate: string, start: string, end?: string) => Promise<void>;
+  uncompleteRecurringClone: (seriesId: string, occurrenceDate: string) => Promise<void>;
   uncompleteRecurringHead: (pageId: string) => Promise<boolean>;
   uncompleteRecurringOrFlip: (pageId: string) => Promise<void>;
   updateRecurrence: (ruleId: string, updates: RecurrenceRuleUpdate) => Promise<PageRecurrenceRule>;
@@ -456,6 +457,7 @@ export function useRecurringWrites({
     rescheduleVirtualOccurrence,
     skipOccurrences,
     splitSeries,
+    uncompleteRecurringClone,
     uncompleteRecurringHead,
     uncompleteRecurringOrFlip,
     updateRecurrence,

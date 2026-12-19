@@ -50,6 +50,7 @@ import { isArrowKeyConsumer, isInteractiveTarget } from "@/shared/keyboard/isInt
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { registerScreenMenu, setPageListMenuEnabled } from "@/shared/menu/screenMenu";
 import { captureListMotion, playListMotion, registerListMotion } from "@/shared/motion/listMotion";
+import { flipStatusLabel } from "@/shared/utils/flipStatusLabel";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
 import { ConnectCalendarOffer, ImportOffer } from "./BringInOffers";
@@ -503,22 +504,14 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   }
 
   /** Undo flips the plain pages back; a page it reopened is done again as of now, since the list
-   *  doesn't hold when it was first done. A repeating page's tick made a done copy and moved the
-   *  series on, which no write takes back, so it has no Undo. */
+   *  doesn't hold when it was first done. The selection's repeating pages stay as ticked. */
   function offerFlipUndo(completed: string[], reopened: string[]) {
     const isNothingFlipped = completed.length === 0 && reopened.length === 0;
     if (isNothingFlipped) return;
 
-    const count = (ids: string[]) => `${ids.length} ${ids.length === 1 ? "page" : "pages"}`;
-    const label =
-      reopened.length === 0
-        ? `Completed ${count(completed)}`
-        : completed.length === 0
-          ? `Reopened ${count(reopened)}`
-          : `Completed ${count(completed)}, reopened ${reopened.length}`;
     requestUndoableAction(
       `flip-status:${crypto.randomUUID()}`,
-      label,
+      flipStatusLabel(completed.length, reopened.length),
       () => void undoFlip(completed, reopened)
     );
   }

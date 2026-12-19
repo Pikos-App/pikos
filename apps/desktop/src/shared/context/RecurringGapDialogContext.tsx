@@ -5,18 +5,22 @@
 
 import type { PageRecurrenceRule, PageSchedule, PageSummary } from "@pikos/core";
 import {
+  type CompleteRecurringResult,
   dateKey,
+  findRecurringOccurrenceClone,
   formatComesBack,
   formatDateOnly,
   missedOccurrencesBetween,
   occurrenceDateOf,
   parseLocalISO,
+  viewerStart,
 } from "@pikos/core";
 import { startOfDay, subMilliseconds } from "date-fns";
 import { createContext, type ReactNode, useContext, useState } from "react";
 
 import { usePages } from "@/shared/context/PagesContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
+import { flipStatusLabel } from "@/shared/utils/flipStatusLabel";
 import { quoteTitle } from "@/shared/utils/quoteTitle";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
@@ -108,6 +112,7 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
     listOverridesForRules,
     recurrenceRules,
     skipOccurrences,
+    uncompleteRecurringClone,
   } = usePages();
   const { requestUndoableAction } = useUndoDelete();
   const lookup = usePageLookup();
@@ -174,7 +179,10 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
           })
         : await completeRecurringPage(page.id);
     if (scope === "one") {
-      if (result) setAnnouncement(completionAnnouncement(result.head));
+      if (result) {
+        setAnnouncement(completionAnnouncement(result.head));
+        offerCompletionUndo(result);
+      }
       return;
     }
 
@@ -183,6 +191,21 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
       ...(result?.head ? { fromHead: result.head } : {}),
     });
     setAnnouncement(completionAnnouncement(lastHead));
+  }
+
+  /** One tick is taken back by uncompleting the occurrence it finished, the write that unticking
+   *  its done copy makes. The notice says when the page is back, as its row did leaving. */
+  function offerCompletionUndo(result: CompleteRecurringResult): void {
+    const completed = findRecurringOccurrenceClone([result.head], result.clone.id);
+    if (!completed) return;
+
+    const nextStart = result.head.status === "done" ? null : viewerStart(result.head);
+    const label = nextStart ? formatComesBack(nextStart) : flipStatusLabel(1, 0);
+    requestUndoableAction(
+      `complete:${result.head.id}:${completed.occurrenceDate}`,
+      label,
+      () => void uncompleteRecurringClone(completed.seriesId, completed.occurrenceDate)
+    );
   }
 
   async function dismiss(page: PageSummary, scope: GapScope, missedDates: string[]): Promise<void> {

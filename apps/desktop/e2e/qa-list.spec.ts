@@ -937,6 +937,36 @@ appTest(
   }
 );
 
+appTest("a page ticked by its box offers Undo, and Cmd+Z takes the tick back", async ({ app }) => {
+  await quickAdd(app, "Dinner with Sam");
+
+  await app.getByRole("checkbox", { name: "Complete Dinner with Sam" }).click();
+  await expect(app.getByRole("checkbox", { name: "Complete Dinner with Sam" })).toHaveCount(0);
+  await expect(app.getByRole("alert", { name: "Completed 1 page" })).toBeVisible();
+
+  await app.keyboard.press(mod("Mod+z"));
+  await expect(app.getByRole("checkbox", { name: "Complete Dinner with Sam" })).toBeVisible();
+  await expect(app.getByRole("alert", { name: "Completed 1 page" })).toHaveCount(0);
+});
+
+appTest(
+  "a repeating page ticked by its box says when it's back, and Undo brings today's back",
+  async ({ app }) => {
+    await app.getByRole("button", { name: /^Today/ }).click();
+    await quickAdd(app, "water plants every day");
+    const tick = app.getByRole("checkbox", { name: "Complete water plants" });
+
+    await tick.click();
+    await expect(tick).toHaveCount(0);
+    const notice = app.getByRole("alert", { name: "Back tomorrow" });
+    await notice.getByRole("button", { name: "Undo" }).click();
+
+    await expect(tick).toBeVisible();
+    await app.getByRole("button", { exact: true, name: "Completed" }).click();
+    await expect(app.getByRole("checkbox", { name: "Reopen water plants" })).toHaveCount(0);
+  }
+);
+
 appTest(
   "the menu bar's Page items act on the open page, or on the selection when there is one",
   { tag: ["@WIN-13:4"] },
