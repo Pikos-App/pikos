@@ -1,5 +1,4 @@
-import { isAllDayIso, parseLocalISO } from "../utils/dates";
-import { formatCompactTime } from "./pageDateLabel";
+import { andMore, namePageAndTime } from "./dayStart";
 
 /** The first open page of tomorrow, and how many tomorrow holds in all. */
 export interface TomorrowStart {
@@ -21,11 +20,10 @@ export function finishedDayLines(
   const finishedLine = `You finished ${pages}.`;
   if (!tomorrow || tomorrow.total === 0) return { finished: finishedLine, tomorrow: null };
 
-  const title = tomorrow.title || "Untitled";
-  const time = isAllDayIso(tomorrow.start)
-    ? ""
-    : ` at ${formatCompactTime(parseLocalISO(tomorrow.start))}`;
-  const more = tomorrow.total > 1 ? `, and ${tomorrow.total - 1} more` : "";
+  const first = namePageAndTime(tomorrow.title, tomorrow.start);
 
-  return { finished: finishedLine, tomorrow: `Tomorrow starts with ${title}${time}${more}.` };
+  return {
+    finished: finishedLine,
+    tomorrow: `Tomorrow starts with ${first}${andMore(tomorrow.total)}.`,
+  };
 }

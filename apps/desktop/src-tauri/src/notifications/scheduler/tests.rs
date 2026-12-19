@@ -94,7 +94,7 @@ fn summary_fires_after_quiet_hours_end_when_summary_time_passed() {
     ));
 }
 
-// qa: NOTIF-05:5
+// qa: NOTIF-05:2
 #[test]
 fn summary_fires_at_configured_time_when_quiet_hours_off() {
     let mut s = settings_with_quiet("22:00", "08:00");
@@ -158,7 +158,7 @@ fn summary_deferred_when_summary_time_inside_late_quiet_hours() {
     ));
 }
 
-// qa: NOTIF-05:5
+// qa: NOTIF-05:2
 #[test]
 fn summary_does_not_refire_same_day() {
     let s = settings_with_quiet("22:00", "08:00");
@@ -541,7 +541,7 @@ async fn a_tick_shows_each_due_reminder_and_the_summary_and_logs_them_at_its_tim
     assert_eq!(
         titles,
         vec![
-            "Today — Mon, May 25",
+            "Monday, May 25",
             "default",
             "explicit",
             "moved",
@@ -1057,28 +1057,81 @@ fn time_from_iso_invalid() {
     assert_eq!(format_time_from_iso("garbage", false), "");
 }
 
-#[test]
-fn summary_title_format() {
-    let t = format_summary_title(&local_at(2026, 4, 18, 8, 0));
-    assert_eq!(t, "Today — Sat, Apr 18");
+fn summary_only() -> NotificationSettings {
+    let mut settings = settings_with_quiet("22:00", "08:00");
+    settings.quiet_hours_enabled = false;
+    settings
 }
 
-// qa: NOTIF-05:5
-#[test]
-fn summary_body_both_counts() {
-    assert_eq!(format_summary_body(3, 2), "3 scheduled · 2 overdue");
+/// Pages made well before the tick, so none reads as a fresh import the overdue count skips.
+async fn seed_day(pool: &SqlitePool, pages: &[(&str, &str)]) {
+    for (title, start) in pages {
+        insert_test_page(pool, TestPage::new(title, title))
+            .await
+            .unwrap();
+        insert_schedule(pool, &format!("s-{title}"), title, start, None).await;
+    }
+    sqlx::query("UPDATE pages SET created_at = '2026-09-01T00:00:00'")
+        .execute(pool)
+        .await
+        .unwrap();
 }
 
-// qa: NOTIF-05:5
-#[test]
-fn summary_body_today_only() {
-    assert_eq!(format_summary_body(3, 0), "3 scheduled");
+async fn summary_at(pool: &SqlitePool, now: chrono::DateTime<chrono::Local>) -> (String, String) {
+    let shown = run_tick(pool, &summary_only(), &mut SchedulerRuntime::default(), now).await;
+    let [(title, body, _)] = shown.as_slice() else {
+        panic!("expected the summary alone, got {shown:?}");
+    };
+    (title.clone(), body.clone())
 }
 
-// qa: NOTIF-05:5
-#[test]
-fn summary_body_overdue_only() {
-    assert_eq!(format_summary_body(0, 2), "2 overdue");
+// qa: NOTIF-17:5
+#[tokio::test]
+async fn the_summary_names_the_day_its_first_page_still_ahead_and_what_is_overdue() {
+    let pool = test_pool().await;
+    seed_day(
+        &pool,
+        &[
+            ("Gym", "2026-09-15T06:00:00"),
+            ("Daily standup", "2026-09-15T09:30:00"),
+            ("Lunch", "2026-09-15T12:00:00"),
+            ("Water the plants", "2026-09-15"),
+        ],
+    )
+    .await;
+
+    let (title, body) = summary_at(&pool, local_at(2026, 9, 15, 7, 0)).await;
+
+    let at = if crate::clock::uses_24_hour() {
+        "09:30"
+    } else {
+        "9:30am"
+    };
+    assert_eq!(title, "Tuesday, September 15");
+    assert_eq!(
+        body,
+        format!("Daily standup at {at} first, and 3 more. 1 overdue.")
+    );
+}
+
+// qa: NOTIF-17:5
+#[tokio::test]
+async fn with_nothing_timed_ahead_the_summary_counts_the_day_and_what_is_overdue() {
+    let pool = test_pool().await;
+    seed_day(
+        &pool,
+        &[
+            ("Pay rent", "2026-09-15"),
+            ("Call mom", "2026-09-15"),
+            ("File taxes", "2026-09-14T17:00:00"),
+        ],
+    )
+    .await;
+
+    assert_eq!(
+        summary_at(&pool, local_at(2026, 9, 15, 7, 0)).await.1,
+        "2 pages today. 1 overdue."
+    );
 }
 
 struct Capture(std::sync::Mutex<Vec<String>>);

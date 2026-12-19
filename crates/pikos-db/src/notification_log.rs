@@ -612,15 +612,84 @@ pub async fn today_scheduled_count(pool: &SqlitePool, date: &str) -> Result<i64,
 /// of the daily summary too, so a page that asks for quiet never brings the summary, or the
 /// system's permission prompt, on its own.
 async fn count_ringable(pool: &SqlitePool, mut pages: HashSet<String>) -> Result<i64, sqlx::Error> {
+    for page_id in never_remind_pages(pool).await? {
+        pages.remove(&page_id);
+    }
+    Ok(pages.len() as i64)
+}
+
+async fn never_remind_pages(pool: &SqlitePool) -> Result<HashSet<String>, sqlx::Error> {
     let quiet: Vec<String> =
         sqlx::query_scalar("SELECT page_id FROM page_reminders WHERE minutes_before = ?")
             .bind(crate::NO_REMINDERS)
             .fetch_all(pool)
             .await?;
-    for page_id in quiet {
-        pages.remove(&page_id);
-    }
-    Ok(pages.len() as i64)
+    Ok(quiet.into_iter().collect())
+}
+
+/// The page the daily summary names first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FirstTimedPage {
+    pub title: String,
+    /// The viewer's wall clock, `YYYY-MM-DDTHH:MM:SS`.
+    pub start: String,
+}
+
+/// The earliest open timed page starting at or after `now_ts` on its day, among the pages
+/// [`today_scheduled_count`] counts. Started pages are left out, so a summary deferred past
+/// quiet hours names what is still to come.
+pub async fn first_timed_page_ahead(
+    pool: &SqlitePool,
+    now_ts: &str,
+) -> Result<Option<FirstTimedPage>, sqlx::Error> {
+    let now = to_the_second(now_ts);
+    let date = &now[..10];
+    let day_end = format!("{date}T23:59:59");
+
+    let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
+        "SELECT ps.page_id, ps.scheduled_start, ps.timezone
+         FROM page_schedules ps
+         JOIN pages p ON p.id = ps.page_id
+         WHERE p.status != 'done'
+           AND p.deleted_at IS NULL
+           AND ps.status != 'done'
+           AND ps.scheduled_start LIKE '%T%'
+           AND date(ps.scheduled_start) BETWEEN date(?1, '-1 day') AND date(?1, '+1 day')
+           AND (ps.rule_id IS NOT NULL
+                OR NOT EXISTS (SELECT 1 FROM page_recurrence_rules r WHERE r.page_id = p.id))",
+    )
+    .bind(date)
+    .fetch_all(pool)
+    .await?;
+    let mut starts: Vec<(String, String)> = rows
+        .into_iter()
+        .map(|(page_id, start, zone)| {
+            let local = to_the_second(&crate::sync::viewer_wall_clock(&start, zone.as_deref()));
+            (local, page_id)
+        })
+        .filter(|(local, _)| local.as_str() >= now.as_str() && local.as_str() <= day_end.as_str())
+        .collect();
+
+    let series =
+        crate::recurrence_derive::recurring_starts_in_window(pool, &now, &day_end, true, None)
+            .await
+            .map_err(derivation_error)?;
+    starts.extend(series.into_iter().map(|(page_id, start)| (start, page_id)));
+
+    let quiet = never_remind_pages(pool).await?;
+    let Some((start, page_id)) = starts
+        .into_iter()
+        .filter(|(_, page_id)| !quiet.contains(page_id))
+        .min()
+    else {
+        return Ok(None);
+    };
+
+    let title: String = sqlx::query_scalar("SELECT title FROM pages WHERE id = ?")
+        .bind(&page_id)
+        .fetch_one(pool)
+        .await?;
+    Ok(Some(FirstTimedPage { title, start }))
 }
 
 /// `YYYY-MM-DDTHH:MM:SS`, so two wall-clock values compare as their instants do whether they

@@ -12,7 +12,8 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use chrono::{Datelike, NaiveDate, Timelike};
+use chrono::{NaiveDate, Timelike};
+use pikos_core::morning::{morning_summary, MorningFirst};
 use pikos_db::DueReminder;
 use sqlx::SqlitePool;
 use tauri::{AppHandle, Manager};
@@ -272,6 +273,7 @@ enum DueSummary {
     Due {
         today_count: i64,
         overdue_count: i64,
+        first: Option<pikos_db::FirstTimedPage>,
     },
 }
 
@@ -341,6 +343,7 @@ async fn collect_daily_summary(
             now.with_timezone(&chrono::Utc),
         )
         .await?,
+        first: pikos_db::first_timed_page_ahead(pool, &now_ts).await?,
     })
 }
 
@@ -355,6 +358,7 @@ pub(crate) async fn daily_summary_counts(
         DueSummary::Due {
             today_count,
             overdue_count,
+            ..
         } => Some((today_count, overdue_count)),
         DueSummary::NotDue | DueSummary::AlreadyLogged => None,
     })
@@ -421,7 +425,7 @@ async fn tick(
 
     let summary_to_show = matches!(
         batch.summary,
-        DueSummary::Due { today_count, overdue_count } if today_count > 0 || overdue_count > 0
+        DueSummary::Due { today_count, overdue_count, .. } if today_count > 0 || overdue_count > 0
     );
     let reminders_to_show = !batch.quiet && !batch.reminders.is_empty();
     let notifications_off = (summary_to_show || reminders_to_show) && notifications_off().await;
@@ -432,16 +436,24 @@ async fn tick(
         DueSummary::Due {
             today_count,
             overdue_count,
+            first,
         } => {
             // Local time, consistent with the date(fired_at) dedup read.
             let now_ts = now.format("%Y-%m-%d %H:%M:%S").to_string();
             let log_id = pikos_db::log_daily_summary(pool, &now_ts).await?;
-            if today_count > 0 || overdue_count > 0 {
-                show(
-                    &format_summary_title(&now),
-                    &format_summary_body(today_count, overdue_count),
-                    &log_id,
-                );
+            let first = first.as_ref().map(|f| MorningFirst {
+                title: &f.title,
+                start: &f.start,
+            });
+            let summary = morning_summary(
+                now.date_naive(),
+                first,
+                today_count,
+                overdue_count,
+                crate::clock::uses_24_hour(),
+            );
+            if let Some(summary) = summary {
+                show(&summary.title, &summary.body, &log_id);
             }
             runtime.last_summary_date = Some(now.date_naive());
         }
@@ -555,45 +567,6 @@ fn format_time_from_iso(scheduled_start: &str, is_24_hour: bool) -> String {
     } else {
         String::new()
     }
-}
-
-fn format_summary_title(now: &chrono::DateTime<chrono::Local>) -> String {
-    let weekday = match now.weekday() {
-        chrono::Weekday::Mon => "Mon",
-        chrono::Weekday::Tue => "Tue",
-        chrono::Weekday::Wed => "Wed",
-        chrono::Weekday::Thu => "Thu",
-        chrono::Weekday::Fri => "Fri",
-        chrono::Weekday::Sat => "Sat",
-        chrono::Weekday::Sun => "Sun",
-    };
-    let month = match now.month() {
-        1 => "Jan",
-        2 => "Feb",
-        3 => "Mar",
-        4 => "Apr",
-        5 => "May",
-        6 => "Jun",
-        7 => "Jul",
-        8 => "Aug",
-        9 => "Sep",
-        10 => "Oct",
-        11 => "Nov",
-        _ => "Dec",
-    };
-    format!("Today — {}, {} {}", weekday, month, now.day())
-}
-
-fn format_summary_body(today_count: i64, overdue_count: i64) -> String {
-    let mut parts: Vec<String> = Vec::new();
-    if today_count > 0 {
-        parts.push(format!("{} scheduled", today_count));
-    }
-    if overdue_count > 0 {
-        parts.push(format!("{} overdue", overdue_count));
-    }
-
-    parts.join(" · ")
 }
 
 const NOT_SYNCING_NOTE: &str = "\nCalendar not syncing, so this may have changed";

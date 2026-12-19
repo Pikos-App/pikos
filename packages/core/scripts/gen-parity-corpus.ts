@@ -16,6 +16,8 @@ import { dirname, resolve } from "node:path";
 
 import { defaultColorForProvider, PALETTE_COLORS } from "../src/constants/colors";
 import { formatElapsed, formatSessionLength, MIN_SESSION_S } from "../src/format/focusDuration";
+import { setClockIs24Hour } from "../src/format/formatTime";
+import { morningSummary } from "../src/format/morningSummary";
 import { parseInput } from "../src/nlp/parser";
 import { parseSearchQuery } from "../src/nlp/searchQuery";
 import { moveOverdueToTodayLabel, planMoveOverdueToToday } from "../src/pages/moveOverdueToToday";
@@ -750,6 +752,53 @@ const SUPPLEMENTARY_SEARCH_INPUTS: string[] = [
   "tag:work\nnewline",
 ];
 
+// ─── Daily summary words ─────────────────────────────────────────────────────
+// Each branch of the sentence, a page from the morning and the afternoon so both clocks' forms
+// show, the singular and plural, and an untitled page. Each runs on a 12- and a 24-hour clock.
+
+const MORNING_CASES: {
+  day: string;
+  first: { title: string; start: string } | null;
+  total: number;
+  overdue: number;
+}[] = [
+  {
+    day: "2026-09-15",
+    first: { start: "2026-09-15T09:30:00", title: "Daily standup" },
+    overdue: 2,
+    total: 7,
+  },
+  {
+    day: "2026-09-15",
+    first: { start: "2026-09-15T09:30:00", title: "Daily standup" },
+    overdue: 0,
+    total: 7,
+  },
+  {
+    day: "2026-09-15",
+    first: { start: "2026-09-15T14:05:00", title: "Review" },
+    overdue: 1,
+    total: 1,
+  },
+  { day: "2026-09-15", first: { start: "2026-09-15T07:00:00", title: "" }, overdue: 0, total: 2 },
+  { day: "2026-09-15", first: null, overdue: 2, total: 7 },
+  { day: "2026-09-15", first: null, overdue: 0, total: 1 },
+  { day: "2026-09-15", first: null, overdue: 2, total: 0 },
+  { day: "2026-09-15", first: null, overdue: 0, total: 0 },
+  {
+    day: "2026-02-28",
+    first: { start: "2026-02-28T12:00:00", title: "Lunch" },
+    overdue: 0,
+    total: 3,
+  },
+  {
+    day: "2026-12-31",
+    first: { start: "2026-12-31T00:15:00", title: "Fireworks" },
+    overdue: 0,
+    total: 2,
+  },
+];
+
 function main(): void {
   assertEnvironment();
 
@@ -912,6 +961,18 @@ function main(): void {
     text: capture(() => extractText(c.doc)),
   }));
 
+  const morningCases = MORNING_CASES.flatMap((c) =>
+    [false, true].map((is24Hour) => {
+      setClockIs24Hour(is24Hour);
+      try {
+        const summary = morningSummary(new Date(`${c.day}T00:00:00`), c.first, c.total, c.overdue);
+        return { ...c, is24Hour, summary };
+      } finally {
+        setClockIs24Hour(false);
+      }
+    })
+  );
+
   const meta = {
     generatedBy: "packages/core/scripts/gen-parity-corpus.ts",
     note:
@@ -932,6 +993,10 @@ function main(): void {
     JSON.stringify({ meta, pages: VIEW_PAGES, viewCases }, null, 2) + "\n"
   );
   writeFileSync(resolve(OUT_DIR, "focus.json"), JSON.stringify({ ...focus, meta }, null, 2) + "\n");
+  writeFileSync(
+    resolve(OUT_DIR, "morning.json"),
+    JSON.stringify({ cases: morningCases, meta }, null, 2) + "\n"
+  );
   writeFileSync(
     resolve(OUT_DIR, "colors.json"),
     JSON.stringify({ ...colors, meta }, null, 2) + "\n"
@@ -959,6 +1024,7 @@ function main(): void {
     `parser.json:     ${parserCases.length} cases (${inputs.length} inputs × ${REFERENCES.length} refs), ${failures} throwing\n` +
       `recurrence.json: ${recurrenceCases.length} next-occurrence, ${expansionCases.length} expansion, ${snapCases.length} snap, ${degradeCases.length} degrade\n` +
       `focus.json:      ${focus.cases.length} durations, floor ${focus.minSessionS}s\n` +
+      `morning.json:    ${morningCases.length} daily summaries\n` +
       `colors.json:     ${colors.palette.length} palette entries, ${colors.defaults.length} provider defaults\n` +
       `overdue.json:    ${overdueCases.length} reference times × ${OVERDUE_PAGES.length} pages\n` +
       `search.json:     ${searchCases.length} cases (${searchInputs.length} queries × ${REFERENCES.length} refs)\n` +

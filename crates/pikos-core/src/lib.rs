@@ -16,6 +16,7 @@ pub mod focus;
 pub mod hash;
 pub mod markdown;
 pub mod markdown_import;
+pub mod morning;
 pub mod nlp;
 pub mod now;
 pub mod overdue;

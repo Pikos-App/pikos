@@ -620,6 +620,95 @@ async fn today_count_reads_every_schedule_of_a_non_recurring_page() {
     assert_eq!(today_scheduled_count(&pool, "2026-05-25").await.unwrap(), 1);
 }
 
+// qa: NOTIF-17:5
+#[tokio::test]
+async fn the_first_page_ahead_is_the_earliest_open_timed_one_still_to_come_today() {
+    let pool = test_pool().await;
+    insert_page(&pool, "earlier", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "e1", "earlier", "2026-05-25T08:00:00", "not_started").await;
+    insert_page(&pool, "allday", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "a1", "allday", "2026-05-25", "not_started").await;
+    insert_page(&pool, "done", "done", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "d1", "done", "2026-05-25T09:15:00", "not_started").await;
+    insert_page(&pool, "quiet", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "q1", "quiet", "2026-05-25T09:20:00", "not_started").await;
+    crate::create_page_reminder(&pool, "quiet", crate::NO_REMINDERS)
+        .await
+        .unwrap();
+    insert_page(&pool, "standup", "not_started", "2026-05-25T00:00:00").await;
+    insert_schedule(&pool, "s1", "standup", "2026-05-25T09:30:00", "not_started").await;
+    insert_page(&pool, "lunch", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "l1", "lunch", "2026-05-25T12:00:00", "not_started").await;
+    insert_page(&pool, "tomorrow", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(
+        &pool,
+        "t1",
+        "tomorrow",
+        "2026-05-26T08:00:00",
+        "not_started",
+    )
+    .await;
+
+    let first = first_timed_page_ahead(&pool, NOW_TS)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(first.title, "standup");
+    assert_eq!(first.start, "2026-05-25T09:30:00");
+}
+
+// qa: NOTIF-17:5
+#[tokio::test]
+async fn the_first_page_ahead_can_be_a_series_occurrence_or_one_moved_onto_today() {
+    let pool = test_pool().await;
+    insert_page(&pool, "series", "not_started", "2026-05-01T00:00:00").await;
+    insert_rule(&pool, "series", "2026-05-01T10:00:00").await;
+    set_page_start(&pool, "series", "2026-05-20T10:00:00").await;
+    insert_page(&pool, "standup", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "s1", "standup", "2026-05-25T11:00:00", "not_started").await;
+
+    let first = first_timed_page_ahead(&pool, NOW_TS)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (first.title.as_str(), first.start.as_str()),
+        ("series", "2026-05-25T10:00:00")
+    );
+
+    insert_override(
+        &pool,
+        "ovr",
+        "series",
+        "2026-05-25T09:45:00",
+        "2026-05-25T10:00:00",
+        "not_started",
+    )
+    .await;
+
+    let first = first_timed_page_ahead(&pool, NOW_TS)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(first.start, "2026-05-25T09:45:00");
+}
+
+// qa: NOTIF-17:5
+#[tokio::test]
+async fn no_page_is_ahead_once_today_s_timed_pages_have_started() {
+    let pool = test_pool().await;
+    insert_page(&pool, "earlier", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "e1", "earlier", "2026-05-25T08:00:00", "not_started").await;
+    insert_page(&pool, "allday", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "a1", "allday", "2026-05-25", "not_started").await;
+
+    assert!(first_timed_page_ahead(&pool, NOW_TS)
+        .await
+        .unwrap()
+        .is_none());
+}
+
 #[tokio::test]
 async fn overdue_count_window_and_recency() {
     let pool = test_pool().await;

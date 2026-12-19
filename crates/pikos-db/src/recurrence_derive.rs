@@ -336,6 +336,19 @@ pub(crate) async fn recurring_pages_in_window(
     timed_only: bool,
     created_before: Option<&str>,
 ) -> AppResult<Vec<String>> {
+    let starts = recurring_starts_in_window(pool, lo, hi, timed_only, created_before).await?;
+    Ok(starts.into_iter().map(|(page_id, _)| page_id).collect())
+}
+
+/// Each page of [`recurring_pages_in_window`] with the start of its first open occurrence in
+/// the window, a local wall clock.
+pub(crate) async fn recurring_starts_in_window(
+    pool: &SqlitePool,
+    lo: &str,
+    hi: &str,
+    timed_only: bool,
+    created_before: Option<&str>,
+) -> AppResult<Vec<(String, String)>> {
     // CROSS JOIN fixes the order, rules first, with or without statistics: `gather_statistics`.
     let series: Vec<WindowSeries> = sqlx::query_as(
         "SELECT r.id AS rule_id, r.page_id, r.rrule, r.rrule_exdates,
@@ -374,12 +387,13 @@ pub(crate) async fn recurring_pages_in_window(
                 continue;
             }
         };
-        if occurrences.iter().any(|o| {
+        let first = occurrences.into_iter().find(|o| {
             floor
                 .as_deref()
                 .is_none_or(|f| o.original_date.as_str() >= f)
-        }) {
-            pages.push(s.page_id);
+        });
+        if let Some(first) = first {
+            pages.push((s.page_id, first.scheduled_start));
         }
     }
     Ok(pages)
