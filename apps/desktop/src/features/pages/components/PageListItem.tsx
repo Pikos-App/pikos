@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { LIST_ROW_BOX, LIST_ROW_PADDING } from "@/shared/components/listRow";
 import { PageRowMenu } from "@/shared/components/PageRowMenu";
 import { PageRowPicker } from "@/shared/components/PageRowPicker";
+import { RollingCount } from "@/shared/components/RollingCount";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
@@ -275,7 +276,17 @@ export function PageListItem({
                         title={hoverText}
                         type="button"
                       >
-                        {label}
+                        {page.isRecurring ? (
+                          // A tick moves a repeating page on to its next date, which rolls in as a
+                          // count does; padded so the roll's clip spares descenders.
+                          <RollingCount
+                            className="-my-[0.2em] py-[0.2em]"
+                            label={label}
+                            value={parseLocalISO(start).getTime()}
+                          />
+                        ) : (
+                          label
+                        )}
                       </button>
                     );
                   })()}

@@ -4,11 +4,13 @@ import {
   answerMove,
   test as appTest,
   centreInView,
+  createFolder,
   dayFrom,
   expect,
   mod,
   openCalendarMode,
   quickAdd,
+  sidebarRow,
 } from "./fixtures";
 
 /** The last visible all-day column, within the current week so denorms hold. */
@@ -662,7 +664,8 @@ appTest(
   }
 );
 
-/** Records the words each leaving row carries, which last only as long as their motion. */
+/** Records the words each leaving row carries and each date a row rolls away from, which last only
+ *  as long as their motion. */
 async function recordLeaving(app: Page) {
   await app.evaluate(() => {
     const seen: string[] = [];
@@ -673,6 +676,9 @@ async function recordLeaving(app: Page) {
           if (!(node instanceof HTMLElement)) continue;
           const note = node.querySelector("[data-comes-back]");
           if (note) seen.push(`note: ${note.textContent ?? ""}`);
+          if (node.classList.contains("animate-count-out-up")) {
+            seen.push(`rolled from: ${node.textContent ?? ""}`);
+          }
         }
       }
     }).observe(document.body, { childList: true, subtree: true });
@@ -692,5 +698,25 @@ appTest(
 
     await expect.poll(seen).toContain("note: Back tomorrow");
     await expect(app.getByRole("status").filter({ hasText: "Done. Back tomorrow" })).toHaveCount(1);
+  }
+);
+
+appTest(
+  "ticking a repeating page in a folder rolls its date on to the next one",
+  async ({ app }) => {
+    await createFolder(app, "Home");
+    await sidebarRow(app, "Home").click();
+    await quickAdd(app, "water the plants every day");
+    const row = app.locator("[data-page-list-item]").filter({ hasText: "water the plants" });
+    await expect(row.getByRole("button", { name: /^Date: Today/ })).toBeVisible();
+    const seen = await recordLeaving(app);
+
+    await row.getByRole("checkbox", { name: /^Complete water the plants/ }).click();
+
+    const tomorrow = (await dayFrom(app, 1)).monthDay;
+    await expect(
+      row.getByRole("button", { name: new RegExp(`^Date: ${tomorrow},`) })
+    ).toBeVisible();
+    await expect.poll(seen).toContain("rolled from: Today");
   }
 );
