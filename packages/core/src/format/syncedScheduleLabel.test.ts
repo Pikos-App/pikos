@@ -46,19 +46,19 @@ describe("syncedScheduleLabel", () => {
           timezone: "Europe/Berlin",
         })
       );
-      expect(label).toBe("Mar 15 8:00am · 1h");
+      expect(label).toBe("Sun, Mar 15 · 8:00am · 1h");
     });
   });
 
   it("falls back to the stored wall clock when no timezone is recorded", () => {
     const label = syncedScheduleLabel(makePage({ scheduledStart: "2099-03-15T09:00:00" }));
-    expect(label).toBe("Mar 15 9:00am");
+    expect(label).toBe("Sun, Mar 15 · 9:00am");
   });
 
   it("drops the past styling once a locked event is done", () => {
     const label = syncedScheduleLabel(
       makePage({ scheduledStart: "2020-01-02T09:00:00", status: "done" })
     );
-    expect(label).toBe("Jan 2 9:00am");
+    expect(label).toBe("Thu, Jan 2 · 9:00am");
   });
 });
