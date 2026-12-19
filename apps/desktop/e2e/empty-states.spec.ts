@@ -26,6 +26,13 @@ appTest("Today says the day is done once its last page is ticked", async ({ app 
   await expect(app.getByText("Nothing scheduled for today")).not.toBeVisible();
 });
 
+appTest("an empty Trash states the 30-day rule once", async ({ app }) => {
+  await app.getByRole("button", { exact: true, name: "Trash" }).click();
+
+  await expect(app.getByText("Nothing deleted")).toBeVisible();
+  await expect(app.getByText(/30 days/)).toHaveCount(1);
+});
+
 appTest("Today isn't done when only an earlier day's page is ticked", async ({ app }) => {
   await quickAdd(app, "water the plants yesterday");
   await app.getByRole("button", { name: /^Today/ }).click();

@@ -360,9 +360,7 @@ export function TrashPanel({
         {entries.length === 0 ? (
           // Centred in the pane under the title bar, title and all, as an empty list's message is.
           <div className="absolute inset-0 flex flex-col justify-center">
-            <EmptyState icon={Trash2} message={loading ? "Loading…" : "Nothing deleted"}>
-              {!loading && <p>Deleted pages appear here for {TRASH_RETENTION_DAYS} days.</p>}
-            </EmptyState>
+            <EmptyState icon={Trash2} message={loading ? "Loading…" : "Nothing deleted"} />
           </div>
         ) : (
           <ul aria-label="Deleted pages" className="flex flex-col overflow-y-auto" ref={listRef}>
