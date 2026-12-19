@@ -1066,3 +1066,52 @@ appTest(
     await page.mouse.up();
   }
 );
+
+appTest(
+  "Quick Add outlines on the week where the page will land as the words read a time @mock-only",
+  async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-09-15T11:20:00") });
+    await page.clock.resume();
+    await page.goto("/");
+    await expect(page.getByRole("main", { name: "Workspace" })).toBeVisible();
+    await openCalendarMode(page);
+
+    await page.keyboard.press(mod("Mod+n"));
+    const dialog = page.getByRole("dialog", { name: "Quick Add" });
+    const input = page.getByRole("textbox", { name: "Quick Add input" });
+    // The open dialog hides the week from the accessibility tree, so it's found by its markup.
+    const landing = page.locator("[data-quick-add-landing]");
+    await input.fill("Lunch with Sam thursday");
+    await expect(landing).toHaveCount(0);
+
+    await input.fill("Lunch with Sam thursday 1pm");
+    await expect(landing).toBeVisible();
+    const thursday = await centerOf(
+      page.locator('[aria-label="All-day events, Thursday September 17"]')
+    );
+    const at = await centerOf(landing);
+    expect(Math.abs(at.x - thursday.x)).toBeLessThan(10);
+    const box = await landing.boundingBox();
+    const onePm = await page
+      .locator('[aria-label="Time grid"]')
+      .getByText("1pm", { exact: true })
+      .boundingBox();
+    const onePmLine = (onePm?.y ?? 0) + (onePm?.height ?? 0) / 2;
+    expect(Math.abs((box?.y ?? 0) - onePmLine)).toBeLessThan(3);
+
+    await input.fill("Lunch with Sam friday 7am");
+    const friday = await centerOf(
+      page.locator('[aria-label="All-day events, Friday September 18"]')
+    );
+    await expect
+      .poll(async () => Math.abs((await centerOf(landing)).x - friday.x))
+      .toBeLessThan(10);
+    const morning = await landing.boundingBox();
+    const panel = await dialog.boundingBox();
+    expect(morning?.y ?? 0).toBeGreaterThan((panel?.y ?? 0) + (panel?.height ?? 0));
+    await expect(landing).toBeInViewport();
+
+    await page.keyboard.press("Escape");
+    await expect(landing).toHaveCount(0);
+  }
+);

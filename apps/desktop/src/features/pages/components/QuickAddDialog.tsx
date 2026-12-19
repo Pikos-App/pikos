@@ -12,6 +12,7 @@ import {
   folderIdForNewPage,
   fuzzyMatchFolder,
   getLocalTimezone,
+  isAllDayIso,
   localToday,
   NLP_PRIORITY_MAP,
   parseInput,
@@ -46,6 +47,7 @@ import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { useCalendarDayInView } from "@/shared/hooks/useCalendarDays";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { createLogger } from "@/shared/logger";
+import { showQuickAddLanding } from "@/shared/quickAddGhost";
 
 import { useQuickAddPlaceholder } from "../hooks/useQuickAddPlaceholder";
 import { type Added, useShowWhereAdded } from "../hooks/useShowWhereAdded";
@@ -251,6 +253,18 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
   }
 
   const schedule = scheduleFor(liveResult);
+  const landingStart =
+    schedule.start !== null && !isAllDayIso(schedule.start) ? schedule.start : null;
+  const landingColor =
+    typedFolder?.color ?? folders.find((folder) => folder.id === folderValue)?.color ?? undefined;
+
+  useEffect(() => {
+    showQuickAddLanding(
+      landingStart ? { end: schedule.end, folderColor: landingColor, start: landingStart } : null
+    );
+  }, [landingStart, schedule.end, landingColor]);
+
+  useEffect(() => () => showQuickAddLanding(null), []);
 
   function handleInputChange(next: string) {
     const before = typedSchedule(liveResult);

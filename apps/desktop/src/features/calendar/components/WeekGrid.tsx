@@ -28,6 +28,7 @@ import { AllDaySection } from "./AllDaySection";
 import type { DragGhost } from "./DayColumn";
 import { DayColumn } from "./DayColumn";
 import { DayHeaderRow } from "./DayHeaderRow";
+import { QuickAddLandingGhost } from "./QuickAddLandingGhost";
 import { DragGhostOverlay } from "./DragGhostOverlay";
 import { TimeGutter } from "./TimeGutter";
 
@@ -309,6 +310,13 @@ export function WeekGrid({
                   />
                 );
               })}
+
+              <QuickAddLandingGhost
+                compactHeight={metrics.compactBlockHeight}
+                days={days}
+                geometry={geometry}
+                scrollRef={scrollRef}
+              />
 
               {ghostContent && (
                 <DragGhostOverlay
