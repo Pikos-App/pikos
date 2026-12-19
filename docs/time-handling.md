@@ -202,3 +202,92 @@ therefore asserts the wall-clock match per field.
 4. Native data floats. Synced data is absolute, discriminated by origin.
 5. Every recurrence instant of a synced rule is normalized to source-zone wall-clock before
    matching, and the viewer conversion happens after.
+
+## Testing time
+
+A test runs on any day, at any hour, in any of several zones, and a date written for the day it
+was authored fails on another. So the work is split: **logic that depends on the date takes now
+and the zone as inputs and is proved at the unit layer, with both fixed, across every hard time
+below; an end-to-end test proves only the wiring, with dates that can't go wrong on any day.** An
+e2e test is never the only proof of what happens at midnight, a month end or a clock change.
+
+### The zone each layer runs in
+
+| Layer            | Zone                                                                                                | Clock                            | Set in                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
+| TS unit (vitest) | UTC, and a second CI pass at UTC+14                                                                 | real unless the test fixes it    | each package's `vitest.config.ts`, `PIKOS_TEST_TZ` in CI                 |
+| Rust tests       | the machine's: UTC in CI, the Mac's own locally; `pikos-db` reads its device zone as UTC under test | real unless the test injects one | `pikos-db`'s `device_zone` only, so a test never relies on the machine's |
+| e2e, mock lane   | the runner's: UTC in CI, the Mac's own locally                                                      | real, or pinned by the test      | `playwright.config.ts` sets none                                         |
+| e2e, real writer | America/New_York for browser, writer and runner alike                                               | real, always                     | `playwright.bridge.config.ts`                                            |
+
+- **A test about zones names its zone.** A unit test passes the IANA zone to the function under
+  test, or sets `process.env.TZ` around the case and restores it, as
+  `calendarGeometry.clockChange.test.ts` does; it never leans on the zone the suite happens to run
+  in.
+- **An e2e test sets a zone only on the mock lane.** `test.use({ timezoneId })` makes it
+  `@mock-only`, because the real-writer lane runs browser and writer in one zone and refuses a
+  spec's own, as production never splits them.
+- **Read today where the code under test reads it.** An e2e expectation is computed in the browser
+  (`page.evaluate`), never in Node, whose zone can differ from the page's; the fixture helpers
+  already do.
+
+### The hard times
+
+A test of logic that depends on the date or time covers each of these that the logic can reach.
+
+- **Midnight and the late evening.** 11:59pm and 12:05am, a time just ahead and one just past, a
+  span that crosses midnight, and "tomorrow" read after 11pm.
+- **The week's edges.** A Saturday, a Sunday, and the first and last day of the week under a Sunday
+  start and a Monday start, since a day counted from today leaves the week there.
+- **Month ends and lengths.** January 31 plus a month, February 29 in a leap year and the 28th in
+  another, and the 31st in a 30-day month.
+- **The year's turn.** December 31 to January 1, a week or a span that crosses it, a month-day that
+  rolls to next year, and a date printed with its year because it isn't this one.
+- **Clock changes.** The spring-forward hour that doesn't exist and the fall-back hour that happens
+  twice, in a zone that has them, for a repeat that crosses one and a time placed in one.
+- **More than one zone.** UTC+14 and a zone behind UTC, where the UTC date and the local date
+  differ for part of every day.
+- **Both clock formats.** A time label in 12-hour and in 24-hour form, set with
+  `setClockIs24Hour`.
+
+### One way per layer
+
+- **TS unit: pass the reference date, or fix the clock.** A function that reads today takes it as a
+  parameter where it can, like `parseInput(raw, now)`; otherwise `vi.useFakeTimers` and
+  `vi.setSystemTime` with a local-time `Date`, one case per hard time, and never an expectation
+  built from a `new Date()` of the test's own.
+- **Rust: inject now.** A function that reads the clock takes `now` or `today` from its caller,
+  like `plan(items, now)` in `pikos-core` or `list_pages_today_at(pool, today)` in `pikos-db`, and
+  a test passes a fixed value, never `today_local()` or `Local::now()`, which can read a different
+  day than the code under test did.
+- **e2e mock lane: pin the clock when the moment is the subject.** `page.clock.install` makes a
+  test `@mock-only`, since a pinned browser clock can't reach the real writer; use it for a clock
+  change, a fixed weekday or a late-evening case, and nowhere a date counted from today would do.
+- **e2e real writer: the real clock, with dates that hold on any day.** Build every date from
+  today with the helpers in `apps/desktop/e2e/fixtures.ts`, and where a case can't exist at this
+  hour, skip it by name rather than assert something weaker.
+
+### Dates in an e2e test
+
+Lint (`pikos/no-relative-typed-date`) refuses the first two in text an e2e spec types.
+
+- **Type a date with its year.** Quick Add reads a month-day alone as its next occurrence, so a
+  day already past, or today at an hour already past, lands a year out; `typedDate` spells the
+  year.
+- **Type no relative day or weekday name.** "Tomorrow", "next week", "in 10 days" and "friday"
+  name a different date each run, which on some days falls outside the week, month or year the
+  test looks at; "today" is the exception, as it is always on screen, and so is a weekday after
+  "every", which names a repeat.
+- **Give a typed time its day.** Quick Add puts a bare "3pm", "tonight" or "this evening" on
+  tomorrow once that hour has passed, so write "today at 3pm" or a typed date with the time.
+- **Put a page that must be seen on the visible week.** Today is always in the week view, but
+  tomorrow isn't on the week's last day and yesterday isn't on its first; `lastDayOfWeek` gives a
+  day that is always in it, and the month view's edges work the same way.
+- **Scroll to what you aim at.** The calendar opens on the morning and a notice can sit over the
+  grid's foot late in the day, so `centreInView` the block first and assert on the block itself,
+  not on what shares its spot at this hour.
+- **Expect a year in a printed date off this year.** A list writes "Jan 2, 2027" for a date in
+  another year, so an expected label built from a month-day fails in the last days of December;
+  `dayLabel` builds it the app's way.
+- **Seed a provider's time with `stamp`.** It gives the wall-clock time of a day counted from
+  today in the page's zone, so a synced event lands on the day the test means.
