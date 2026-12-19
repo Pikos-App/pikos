@@ -789,7 +789,8 @@ pub async fn edit_page_section_impl(
 #[derive(Debug)]
 pub struct BodyEdited {
     pub page: Page,
-    /// The edited lines of the page's markdown with a line either side, each numbered.
+    /// The edited lines of the page's markdown with a line either side, each numbered; empty for
+    /// a whole-body write.
     pub excerpt: String,
     /// The `[[titles]]` the write left as text: no page has the title, or several do and the page
     /// linked none of them before.
@@ -847,6 +848,66 @@ pub async fn edit_page_body_impl(
     Ok(BodyEdited {
         page,
         excerpt: edited.excerpt,
+        unresolved_links,
+    })
+}
+
+/// Replaces a page's whole body with `markdown`, only over `version`, the `updated_at` the caller
+/// read the page at: any other is refused, so a change made since is never written over unseen.
+/// A save landing between that check and the write is merged, as a section edit's is.
+pub async fn write_page_body_impl(
+    pool: &sqlx::SqlitePool,
+    id: &str,
+    markdown: &str,
+    version: &str,
+) -> AppResult<BodyEdited> {
+    let current: Option<String> =
+        sqlx::query_scalar("SELECT updated_at FROM pages WHERE id = ? AND deleted_at IS NULL")
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
+    let Some(current) = current else {
+        return Err(AppError::NotFound(format!("page {id}")));
+    };
+    if current != version {
+        return Err(AppError::Conflict(format!(
+            "page {id} has changed since version {version}; it is at {current} now. Read it again \
+             and write over that version"
+        )));
+    }
+    let Some(stored) = live_body(pool, id).await? else {
+        return Err(AppError::NotFound(format!("page {id}")));
+    };
+
+    let mut doc = pikos_core::markdown_to_prosemirror(markdown)
+        .map_err(|pikos_core::Refused(why)| AppError::Invalid(why))?;
+    let linked = linked_pages(pool, id).await?;
+    let by_title =
+        crate::page_links::pages_titled(pool, &pikos_core::page_links::wikilink_titles(&doc))
+            .await?;
+    let mut unresolved_links: Vec<String> = Vec::new();
+    pikos_core::page_links::resolve_wikilinks(&mut doc, &mut |title| {
+        let target = crate::page_links::link_for(&by_title, title, &linked);
+        if target.is_none() && !unresolved_links.iter().any(|t| t == title) {
+            unresolved_links.push(title.to_string());
+        }
+        target
+    });
+
+    let page = update_page_impl(
+        pool,
+        id.to_string(),
+        PageUpdate {
+            content: Some(doc.to_string()),
+            base_content: Some(stored),
+            ..Default::default()
+        },
+    )
+    .await?;
+
+    Ok(BodyEdited {
+        page,
+        excerpt: String::new(),
         unresolved_links,
     })
 }

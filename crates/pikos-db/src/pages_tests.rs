@@ -2812,6 +2812,27 @@ async fn a_text_edit_that_misses_writes_nothing_and_says_why() {
 }
 
 #[tokio::test]
+async fn a_whole_body_write_lands_only_over_the_version_it_names() {
+    let pool = test_pool().await;
+    page_of_markdown(&pool, "p", "Plans", "Old text.").await;
+    let version: String = sqlx::query_scalar("SELECT updated_at FROM pages WHERE id = 'p'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    let stale = write_page_body_impl(&pool, "p", "New text.", "2000-01-01T00:00:00Z").await;
+    let written = write_page_body_impl(&pool, "p", "New text.", &version)
+        .await
+        .unwrap();
+
+    assert!(matches!(stale, Err(AppError::Conflict(_))), "{stale:?}");
+    assert_eq!(
+        pikos_core::prosemirror_to_markdown(&serde_json::from_str(&written.page.content).unwrap()),
+        "New text.\n"
+    );
+}
+
+#[tokio::test]
 async fn typing_over_a_body_the_cli_changed_since_it_loaded_merges_and_keeps_its_links() {
     let pool = test_pool().await;
     insert_test_page(&pool, TestPage::new("p", "Plans"))
