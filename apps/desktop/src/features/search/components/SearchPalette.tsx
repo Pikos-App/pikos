@@ -361,13 +361,18 @@ export function SearchPalette() {
   const parsed = parseSearchQuery(trimmedQuery);
   // On the operator path only the residual text reached the index, so only it is highlighted.
   const searchedText = parsed.hasOperators ? parsed.text : trimmedQuery;
+  /** The opened page's Find bar takes focus, so closing must not hand it back: Find closes when
+   *  focus leaves it, and a slow close would land after Find opened. */
+  const findTakesFocusRef = useRef(false);
   const queryWords = ftsTokens(searchedText);
 
   /** A page found by its body opens with Find holding the words; one found by its title opens as
    *  it would from the list. */
   function handleSelect(item: SearchResult) {
     const isBodyMatch = item.matchSource === "content" || item.matchSource === "both";
-    openPage(item.id, isBodyMatch && searchedText ? { findWords: searchedText } : undefined);
+    const opensFind = isBodyMatch && searchedText !== "";
+    findTakesFocusRef.current = opensFind;
+    openPage(item.id, opensFind ? { findWords: searchedText } : undefined);
     resetAndClose();
   }
 
@@ -536,6 +541,11 @@ export function SearchPalette() {
           if (!input) return;
           input.focus();
           input.setSelectionRange(input.value.length, input.value.length);
+        }}
+        onCloseAutoFocus={(e) => {
+          if (!findTakesFocusRef.current) return;
+          findTakesFocusRef.current = false;
+          e.preventDefault();
         }}
         overlayClassName={FLOATING_PANEL_OVERLAY_CLASS}
       >
