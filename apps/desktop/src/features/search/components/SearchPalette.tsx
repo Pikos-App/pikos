@@ -511,7 +511,7 @@ export function SearchPalette() {
         <span className="min-w-0 flex-1 truncate">
           {markMatched(binding.label ?? "", match.indices)}
         </span>
-        <Keycap combo={binding.combo} />
+        <Keycap combo={binding.combo} tone="plain" />
       </button>
     );
   }
