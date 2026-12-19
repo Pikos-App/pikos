@@ -408,8 +408,10 @@ html.dragging-resize * {
          shared surfaces and borders above until it takes its own polish. ─── */
   /* The list and page panes' one ground. */
   --surface-content: #fbfbf9;
-  /* Settings' window, the ground its cards sit on, as System Settings draws it. In light a shade under the white cards, the sidebar's grey, so a card reads by its fill; dark keeps the content ground, which the popover-grey cards lift off. */
-  --surface-settings: #f3f2ef;
+  /* Settings' window, the ground its cards sit on, as System Settings draws it. In light a shade under the white cards and a shade over the sidebar, so the nav still reads as a sidebar; dark keeps the content ground. */
+  --surface-settings: #f8f7f5;
+  /* A Settings card. Dark is a step over the popover grey, which is only a shade off the sidebar, and still leaves a raised button 1.5:1 off the card. */
+  --surface-settings-card: #ffffff;
   --surface-popover: #ffffff;
   --surface-chip: #f3f2ef;
   /* A control lifted off a chip-filled track or the window. In dark it is a clear step lighter than a track, as the Mac's buttons are: the lightest that keeps a picker's tertiary chevron at 3:1 on it. */
@@ -569,6 +571,7 @@ html.dragging-resize * {
          shared surfaces and borders above until it takes its own polish. ─── */
   --surface-content: #1b1b19;
   --surface-settings: #1b1b19;
+  --surface-settings-card: #2c2c2a;
   --surface-popover: #262624;
   --surface-chip: rgba(255, 255, 255, 0.07);
   --surface-raised: #4a4a47;
@@ -678,6 +681,7 @@ html.dragging-resize * {
   --color-surface-nav-selected: var(--surface-nav-selected);
   --color-surface-content: var(--surface-content);
   --color-surface-settings: var(--surface-settings);
+  --color-surface-settings-card: var(--surface-settings-card);
   --color-surface-popover: var(--surface-popover);
   --color-surface-chip: var(--surface-chip);
   --color-surface-raised: var(--surface-raised);

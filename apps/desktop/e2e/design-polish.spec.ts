@@ -372,7 +372,13 @@ appTest(
     const card = cardOf(folder);
     expect(await computed(card, "background-color")).toBe("rgb(255, 255, 255)");
     expect(await computed(card, "box-shadow")).toContain("0px 0px 0px 0.5px");
-    expect(await drawnBackground(card.locator("xpath=.."))).toEqual([243, 242, 239]);
+    const ground = await drawnBackground(card.locator("xpath=.."));
+    expect(ground).toEqual([248, 247, 245]);
+    const nav = settings.getByRole("navigation", { name: "Settings sections" });
+    expect(
+      contrastRatio(await drawnBackground(nav), ground),
+      "the nav reads as a sidebar, a shade off the window"
+    ).toBeGreaterThanOrEqual(1.04);
 
     const line = (row: Locator) =>
       row.evaluate((el) => {
@@ -431,6 +437,13 @@ appTest(
       const ground = await drawnBackground(control.locator("xpath=.."));
       expect(contrastRatio(await drawnBackground(control), ground)).toBeGreaterThanOrEqual(1.5);
     }
+
+    const card = cardOf(checkNow);
+    const nav = settings.getByRole("navigation", { name: "Settings sections" });
+    expect(
+      contrastRatio(await drawnBackground(card), await drawnBackground(nav)),
+      "a card reads as a card, not more sidebar"
+    ).toBeGreaterThanOrEqual(1.1);
 
     const reset = settings.getByRole("button", { exact: true, name: "Reset" });
     const resetInk = await reset.evaluate((el) =>

@@ -69,13 +69,13 @@ export function SettingsGroup({
   );
 }
 
-/** The card a group's rows sit on: the popover's fill, an 8pt corner and a half-point ring. The
- *  hairlines between its rows are app.css's, keyed on `data-settings-card`. */
+/** The card a group's rows sit on: an 8pt corner and a half-point ring. The hairlines between its
+ *  rows are app.css's, keyed on `data-settings-card`. */
 export function SettingsCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
       className={cn(
-        "rounded-lg bg-card shadow-[0_0_0_0.5px_var(--border-hairline-strong)]",
+        "rounded-lg bg-surface-settings-card shadow-[0_0_0_0.5px_var(--border-hairline-strong)]",
         className
       )}
       data-settings-card
