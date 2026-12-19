@@ -131,7 +131,7 @@ export function usePageRowActions() {
           await deleteRecurrence(rule.id);
         } catch (err) {
           log.error(`ending ${page.id}'s repeat to clear its date failed`, err);
-          postNotice(storageErrorUserMessage(toStorageError(err), "clearing this page's date"));
+          postNotice(storageErrorUserMessage(toStorageError(err), "clearing this page’s date"));
           continue;
         }
       }

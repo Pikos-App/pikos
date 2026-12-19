@@ -256,7 +256,7 @@ export function RecurrencePopover({
   const iconTooltipText = disabled
     ? (disabledHint ?? "Set a date first")
     : degradeLocked
-      ? "This repeat can't be edited here"
+      ? "This repeat can’t be edited here"
       : triggerName;
 
   const isLocked = disabled || effectiveReadOnly;

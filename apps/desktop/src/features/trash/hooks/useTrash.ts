@@ -60,7 +60,7 @@ export function useTrash(active: boolean): TrashState {
     } catch (e) {
       if (asked !== askedRef.current) return;
       log.error("listTrashedPages failed", e);
-      setError({ from: "read", message: "Couldn't read the trash." });
+      setError({ from: "read", message: "Couldn’t read the trash." });
     } finally {
       if (asked === askedRef.current) setLoading(false);
     }

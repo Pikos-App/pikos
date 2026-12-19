@@ -156,7 +156,7 @@ export function NotificationSettings() {
             </Button>
           }
           onDismiss={() => setPermissionError(false)}
-          title="Couldn't request notification permission"
+          title="Couldn’t request notification permission"
           tone="error"
         >
           Pikos asked your system for permission and the request failed. Try again, or grant
@@ -174,7 +174,7 @@ export function NotificationSettings() {
           title="Notifications blocked by your system"
           tone="warning"
         >
-          Pikos can't send desktop notifications until you allow them in your system settings.
+          Pikos can’t send desktop notifications until you allow them in your system settings.
         </Notice>
       )}
 
@@ -194,7 +194,7 @@ export function NotificationSettings() {
 
           <div className={cn("transition-opacity", disabled && "pointer-events-none opacity-40")}>
             <SettingsRow
-              description="Applies to every scheduled page that doesn't set its own."
+              description="Applies to every scheduled page that doesn’t set its own."
               label="Default reminder"
             >
               <SettingPicker
@@ -208,7 +208,7 @@ export function NotificationSettings() {
 
             <SettingsRow
               className={cn(overdueAlerts && "pb-[4px]")}
-              description="Sends one notification a day with today's schedule and overdue pages. Held until quiet hours end."
+              description="Sends one notification a day with today’s schedule and overdue pages. Held until quiet hours end."
               htmlFor="notifications-daily-summary"
               label="Daily summary"
             >
@@ -274,7 +274,7 @@ export function NotificationSettings() {
             <RefreshCw className="size-3.5" />
           </Button>
         }
-        description="What Pikos sent you over the last 30 days, including anything that wasn't shown."
+        description="What Pikos sent you over the last 30 days, including anything that wasn’t shown."
         title="Recent reminders"
       >
         <SettingsCard>

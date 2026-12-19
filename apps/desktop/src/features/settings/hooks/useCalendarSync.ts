@@ -262,7 +262,7 @@ export function useCalendarSync(): CalendarSyncState {
     try {
       await storage.setSyncCalendarColor(calendarRowId, color);
     } catch (e) {
-      setError(actionError("recolouring a calendar", e, "changing the calendar's colour"));
+      setError(actionError("recolouring a calendar", e, "changing the calendar’s colour"));
       return;
     }
     await refresh();

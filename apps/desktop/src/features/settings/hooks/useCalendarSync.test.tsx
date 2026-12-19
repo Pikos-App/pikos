@@ -347,7 +347,7 @@ describe("useCalendarSync", () => {
         await hook.result.current.sync.resync(account.id);
       });
 
-      expect(hook.result.current.sync.error).toMatch(/^Couldn't reach the network while syncing/);
+      expect(hook.result.current.sync.error).toMatch(/^Couldn’t reach the network while syncing/);
       expect(hook.result.current.sync.busyAccountId).toBeNull();
     });
 
@@ -408,7 +408,7 @@ describe("useCalendarSync", () => {
       await act(async () => {
         await hook.result.current.sync.resync(account.id);
       });
-      expect(hook.result.current.sync.error).toMatch(/^Couldn't reach the network while syncing/);
+      expect(hook.result.current.sync.error).toMatch(/^Couldn’t reach the network while syncing/);
 
       await act(async () => {
         await hook.result.current.sync.resync(account.id);

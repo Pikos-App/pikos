@@ -384,7 +384,7 @@ export function EditorPane() {
     if (loadError) {
       return (
         <div className="flex flex-1 items-center justify-center">
-          <EmptyState icon={TriangleAlert} message="Couldn't open this page">
+          <EmptyState icon={TriangleAlert} message="Couldn’t open this page">
             <p>{storageErrorUserMessage(loadError, "opening the page")}</p>
             <Button className="mt-1" onClick={retry}>
               Try again

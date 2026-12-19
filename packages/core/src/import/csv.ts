@@ -638,7 +638,7 @@ export function applyMappings(
         });
       } else if (!parseRrule(cleaned)) {
         warnings.push({
-          message: `Row ${i + 2} has a repeat rule Pikos can't read (${cleaned}): rule dropped`,
+          message: `Row ${i + 2} has a repeat rule Pikos can’t read (${cleaned}): rule dropped`,
           source: `row ${i + 2}`,
           type: "unsupported_content",
         });

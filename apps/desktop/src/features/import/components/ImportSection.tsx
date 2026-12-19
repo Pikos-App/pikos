@@ -187,8 +187,8 @@ export function ImportShortfallNote({
             {count > 0 && (
               <p>
                 {count === 1
-                  ? "1 image wasn't in the folder, so it was left out"
-                  : `${count} images weren't in the folder, so they were left out`}
+                  ? "1 image wasn’t in the folder, so it was left out"
+                  : `${count} images weren’t in the folder, so they were left out`}
               </p>
             )}
           </>

@@ -337,8 +337,8 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     const pageId = recurrenceRulesRef.current.find((r) => r.id === ruleId)?.pageId;
 
     if (!pageId) {
-      postNotice("Couldn't move this and the following dates, since the series isn't loaded.");
-      throw new Error(`splitting the series of rule ${ruleId} failed: the rule isn't loaded`);
+      postNotice("Couldn’t move this and the following dates, since the series isn’t loaded.");
+      throw new Error(`splitting the series of rule ${ruleId} failed: the rule isn’t loaded`);
     }
 
     try {

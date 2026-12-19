@@ -140,7 +140,7 @@ export function SyncCalendarRow({
             onToggle(false);
           },
         }}
-        description="Its events leave Pikos until you turn it back on. Anything you've changed stays."
+        description="Its events leave Pikos until you turn it back on. Anything you’ve changed stays."
         onOpenChange={setConfirmOffOpen}
         open={confirmOffOpen}
         title={`Turn ${calendar.displayName} off?`}

@@ -27,9 +27,7 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Pikos {status.update.version} is available</DialogTitle>
-            <DialogDescription>
-              You&apos;re currently on version {__APP_VERSION__}.
-            </DialogDescription>
+            <DialogDescription>You’re currently on version {__APP_VERSION__}.</DialogDescription>
           </DialogHeader>
 
           {status.update.body && (
@@ -64,7 +62,7 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
             <DialogTitle>Installing update…</DialogTitle>
             <DialogDescription role="status">
               {stillDownloading
-                ? "Still downloading. A slow connection takes a while, and Pikos restarts once it's in."
+                ? "Still downloading. A slow connection takes a while, and Pikos restarts once it’s in."
                 : "Downloading the update. Pikos will restart automatically."}
             </DialogDescription>
           </DialogHeader>

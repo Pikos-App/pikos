@@ -35,7 +35,7 @@ export function ICloudNotSyncingBanner() {
             className={cn("shrink-0", NOTICE_TONES.warning.iconClassName)}
             size={14}
           />
-          <p className="type-ui-sm min-w-0 flex-1">Pikos isn't syncing with iCloud. {state.text}</p>
+          <p className="type-ui-sm min-w-0 flex-1">Pikos isn’t syncing with iCloud. {state.text}</p>
           {action && <Button onClick={() => void act()}>{action}</Button>}
         </div>
         {error && <p className="type-ui-sm text-destructive">{error}</p>}

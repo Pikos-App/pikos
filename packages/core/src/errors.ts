@@ -82,7 +82,7 @@ function toStorageErrorKind(raw: unknown): StorageErrorKind {
 export function storageErrorUserMessage(err: StorageError, verb = "the operation"): string {
   switch (err.kind) {
     case "NotFound":
-      return `Couldn't find it while ${verb}. It may have been deleted; refresh and try again.`;
+      return `Couldn’t find it while ${verb}. It may have been deleted; refresh and try again.`;
     case "Conflict":
       return `Conflict while ${verb}. Try again in a moment.`;
     case "Io":
@@ -92,9 +92,9 @@ export function storageErrorUserMessage(err: StorageError, verb = "the operation
     case "Serde":
       return `Data shape mismatch while ${verb}. The workspace may need a restart.`;
     case "Invalid":
-      return `Pikos couldn't accept that while ${verb}. Check what you entered and try again.`;
+      return `Pikos couldn’t accept that while ${verb}. Check what you entered and try again.`;
     case "Network":
-      return `Couldn't reach the network while ${verb}. Check your connection.`;
+      return `Couldn’t reach the network while ${verb}. Check your connection.`;
     case "Corrupt":
       return `The workspace file is damaged. Restore a backup from Settings → Data.`;
     case "TooNew":

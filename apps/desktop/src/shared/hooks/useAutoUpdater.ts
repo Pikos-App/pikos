@@ -96,7 +96,7 @@ export function useAutoUpdater(): AutoUpdater {
       // Updater errors can include URLs from the GitHub Releases response, which formatError scrubs.
       log.error("Update check failed", e);
       setStatus({
-        message: "Couldn't check for updates. Check your network connection and try again.",
+        message: "Couldn’t check for updates. Check your network connection and try again.",
         scope: "check",
         state: "error",
       });
@@ -127,7 +127,7 @@ export function useAutoUpdater(): AutoUpdater {
     } catch (e: unknown) {
       log.error("Update install failed", e);
       setStatus({
-        message: "Couldn't install the update. Try again, or download the latest from pikos.app.",
+        message: "Couldn’t install the update. Try again, or download the latest from pikos.app.",
         scope: "install",
         state: "error",
       });

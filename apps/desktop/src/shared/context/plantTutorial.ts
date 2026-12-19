@@ -8,7 +8,7 @@ import { createLogger } from "@/shared/logger";
 const log = createLogger("plantTutorial");
 
 export const TUTORIAL_FAILED_NOTICE =
-  "Pikos couldn't add its Start here pages. Everything else works as normal.";
+  "Pikos couldn’t add its Start here pages. Everything else works as normal.";
 
 /**
  * Plants the tutorial on a first launch and returns whether the workspace was empty before it. A

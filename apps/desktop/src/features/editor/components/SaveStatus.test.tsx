@@ -35,6 +35,6 @@ describe("SaveStatus", () => {
     fireEvent.click(screen.getByRole("button", { name: "Not saved. Try saving again" }));
 
     expect(onRetry).toHaveBeenCalledOnce();
-    expect(screen.getByText("Couldn't save. Try again.")).toBeTruthy();
+    expect(screen.getByText("Couldn’t save. Try again.")).toBeTruthy();
   });
 });

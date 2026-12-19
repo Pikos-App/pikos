@@ -91,7 +91,7 @@ function EmptyMessage({
   if (activeViewId === "inbox") {
     return (
       <EmptyState icon={Inbox} message="Nothing here yet">
-        <p>Pages you haven&apos;t filed or dated wait here.</p>
+        <p>Pages you haven’t filed or dated wait here.</p>
         <CmdNHint />
       </EmptyState>
     );

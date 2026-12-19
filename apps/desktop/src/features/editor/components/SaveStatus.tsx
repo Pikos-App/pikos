@@ -43,7 +43,7 @@ export function SaveStatus({
   return (
     <>
       <div aria-atomic="true" aria-live="assertive" className="sr-only">
-        {errorMessage ? "Couldn't save. Try again." : isSaving ? "Saving…" : ""}
+        {errorMessage ? "Couldn’t save. Try again." : isSaving ? "Saving…" : ""}
       </div>
       {errorMessage && (
         <Tooltip>

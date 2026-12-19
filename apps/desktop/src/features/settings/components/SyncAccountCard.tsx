@@ -191,7 +191,7 @@ export function SyncAccountCard({
           },
         }}
         busy={disconnecting}
-        description="Synced calendars will stop updating. Events you've edited or completed are kept; untouched synced events are removed."
+        description="Synced calendars will stop updating. Events you’ve edited or completed are kept; untouched synced events are removed."
         onOpenChange={setConfirmOpen}
         open={confirmOpen}
         title={`Disconnect ${account.displayName}?`}

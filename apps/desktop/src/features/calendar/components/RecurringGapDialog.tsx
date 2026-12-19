@@ -81,7 +81,7 @@ export function RecurringGapDialog() {
         <div className="flex items-center justify-between gap-3">
           {isDelete && pending?.syncedActive ? (
             <p className="type-ui-sm text-subtle">
-              Removes the local copy. Your calendar isn't touched.
+              Removes the local copy. Your calendar isn’t touched.
             </p>
           ) : (
             <span />

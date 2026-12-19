@@ -106,7 +106,7 @@ describe("ICloudSyncSettings", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Copy" }));
 
     expect(
-      await screen.findByText("Couldn't copy the report to the clipboard. Try again.")
+      await screen.findByText("Couldn’t copy the report to the clipboard. Try again.")
     ).toBeInTheDocument();
   });
 });

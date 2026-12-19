@@ -26,7 +26,7 @@ export function EmptyTrashDialog({
       description={
         <>
           {keepsSyncedPages
-            ? "Every page in the trash will be gone for good, except the ones a connected calendar still owns. Those stay so the calendar can't put them back."
+            ? "Every page in the trash will be gone for good, except the ones a connected calendar still owns. Those stay so the calendar can’t put them back."
             : "Every page in the trash will be gone for good. This cannot be undone."}
           {error && (
             <span className="mt-2 block text-destructive" role="alert">

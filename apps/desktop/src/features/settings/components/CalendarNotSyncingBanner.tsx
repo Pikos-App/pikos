@@ -108,6 +108,6 @@ function message(f: AccountNotSyncing, now: Date): string {
     case "failing":
       return `Syncing ${name} keeps failing, so ${outOfDate}`;
     case "unreachable":
-      return `Pikos can't reach ${name}, so ${outOfDate}`;
+      return `Pikos can’t reach ${name}, so ${outOfDate}`;
   }
 }

@@ -260,7 +260,7 @@ describe("AddAccountDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
 
     expect(
-      await screen.findByText(/^Couldn't reach the network while connecting the account/)
+      await screen.findByText(/^Couldn’t reach the network while connecting the account/)
     ).toBeInTheDocument();
     expect(screen.queryByText(/dns error/)).toBeNull();
   });

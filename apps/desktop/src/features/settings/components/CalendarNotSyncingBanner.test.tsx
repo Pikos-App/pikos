@@ -88,7 +88,7 @@ describe("CalendarNotSyncingBanner", () => {
     render(<CalendarNotSyncingBanner />);
 
     expect(screen.getByRole("region", { name: "Calendar not syncing" })).toHaveTextContent(
-      "Pikos can't reach me@work.example"
+      "Pikos can’t reach me@work.example"
     );
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(resync).toHaveBeenCalledWith("a");

@@ -181,7 +181,7 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
             className={cn(rowValueClass(activeLabels.length > 0), wontRingReason && "opacity-40")}
             title={
               wontRingReason
-                ? `Won't ring: ${wontRingReason.charAt(0).toLowerCase()}${wontRingReason.slice(1)}`
+                ? `Won’t ring: ${wontRingReason.charAt(0).toLowerCase()}${wontRingReason.slice(1)}`
                 : undefined
             }
           >
@@ -199,7 +199,7 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
             )}
             title={
               wontRingReason
-                ? `Won't ring: ${wontRingReason.charAt(0).toLowerCase()}${wontRingReason.slice(1)}`
+                ? `Won’t ring: ${wontRingReason.charAt(0).toLowerCase()}${wontRingReason.slice(1)}`
                 : undefined
             }
           >

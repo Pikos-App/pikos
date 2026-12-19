@@ -242,7 +242,7 @@ export function SeriesMoveProvider({ children }: { children: ReactNode }) {
       allDates: () => {
         if (!headStart) {
           log.error(`moving every date of page ${move.pageId} failed: its first date isn't loaded`);
-          postNotice("Couldn't move every date, since the series' first date isn't loaded.");
+          postNotice("Couldn’t move every date, since the series’ first date isn’t loaded.");
           return;
         }
 

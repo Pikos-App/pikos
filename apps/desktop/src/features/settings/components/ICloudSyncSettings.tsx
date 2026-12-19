@@ -76,7 +76,7 @@ export function ICloudSyncSettings() {
       <SettingsGroup>
         <SettingsCard>
           <SettingsRow
-            description="Copies this Mac's sync state and log, with no page titles or text, to paste into a message."
+            description="Copies this Mac’s sync state and log, with no page titles or text, to paste into a message."
             label="Sync report"
           >
             <Button onClick={() => void handleCopyReport()} variant="raised">

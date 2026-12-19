@@ -32,7 +32,7 @@ describe("ReminderDropdown while the system blocks notifications", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /^Reminder:/ })).toHaveAttribute(
         "title",
-        "Won't ring: notifications blocked by your system"
+        "Won’t ring: notifications blocked by your system"
       )
     );
     openMenu();

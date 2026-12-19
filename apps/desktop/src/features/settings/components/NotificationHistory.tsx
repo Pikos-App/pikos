@@ -26,7 +26,7 @@ function entryIcon(kind: string) {
 /** The page a row is about. A row outlives its page, so a missing title is a
  *  real state and says so rather than rendering an empty line. */
 function entryTitle(entry: NotificationHistoryEntry): string {
-  if (entry.kind === "overdue") return "Today's schedule";
+  if (entry.kind === "overdue") return "Today’s schedule";
   if (entry.pageTitle != null && entry.pageTitle !== "") return entry.pageTitle;
   return entry.pageId != null ? "Deleted page" : "Pikos";
 }

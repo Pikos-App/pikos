@@ -276,7 +276,7 @@ describe("applyMappings", () => {
     ];
     const plan = applyMappings(rows, buildRepeatConfig());
     expect(plan.pages[0]!.rrule).toBeNull();
-    expect(plan.warnings.some((w) => w.message.includes("repeat rule Pikos can't read"))).toBe(
+    expect(plan.warnings.some((w) => w.message.includes("repeat rule Pikos can’t read"))).toBe(
       true
     );
   });

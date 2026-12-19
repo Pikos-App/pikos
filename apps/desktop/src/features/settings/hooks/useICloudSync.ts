@@ -10,7 +10,7 @@ const log = createLogger("iCloudSync");
 export type ICloudSyncAction = "none" | "useThisAccount" | "uploadAgain";
 
 export const ICLOUD_ACTION_LABELS: Record<Exclude<ICloudSyncAction, "none">, string> = {
-  uploadAgain: "Upload this Mac's pages again",
+  uploadAgain: "Upload this Mac’s pages again",
   useThisAccount: "Sync with this account",
 };
 
@@ -100,7 +100,7 @@ export function useICloudSync(): ICloudSync {
       await navigator.clipboard.writeText(report);
     } catch (e) {
       log.warn("copying the sync report failed", e);
-      setError("Couldn't copy the report to the clipboard. Try again.");
+      setError("Couldn’t copy the report to the clipboard. Try again.");
       return false;
     }
     setError(null);

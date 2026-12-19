@@ -34,7 +34,7 @@ const SEED_SCENARIOS: { id: SeedScenario; label: string; description: string }[]
   },
   {
     description:
-      "This week's overlap ramp, four weeks of layout fixtures, repeating pages in every rule shape with done, skipped and moved occurrences, and reminders that fire over the next few minutes.",
+      "This week’s overlap ramp, four weeks of layout fixtures, repeating pages in every rule shape with done, skipped and moved occurrences, and reminders that fire over the next few minutes.",
     id: "calendar",
     label: "Calendar",
   },
@@ -148,7 +148,7 @@ export function DeveloperSettings() {
           onSelect: () => void handleConfirm(),
           tone: "destructive",
         }}
-        description={`The current database will be wiped and replaced with the “${pending ?? ""}” seed data. You can't undo this action.`}
+        description={`The current database will be wiped and replaced with the “${pending ?? ""}” seed data. You can’t undo this action.`}
         onOpenChange={(o) => !o && setPending(null)}
         open={pending !== null}
         title={`Seed with “${pending ?? ""}” data?`}

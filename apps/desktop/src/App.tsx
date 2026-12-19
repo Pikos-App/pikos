@@ -433,7 +433,7 @@ function WorkspaceLoadError({ error }: { error: unknown }) {
             ? "Your workspace file is damaged"
             : tooNew
               ? "This workspace needs a newer Pikos"
-              : "Couldn't open your workspace"}
+              : "Couldn’t open your workspace"}
         </p>
         {tooNew ? (
           <p className="mt-1 text-sm text-muted-foreground">

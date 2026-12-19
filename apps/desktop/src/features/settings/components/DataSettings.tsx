@@ -157,7 +157,7 @@ export function DataSettings({
       // On success, deleteAllData calls relaunch — no further UI needed.
     } catch (e) {
       log.error("deleteAllData failed", e);
-      showNotice("Couldn't delete data. Check disk permissions and try again.", 6000);
+      showNotice("Couldn’t delete data. Check disk permissions and try again.", 6000);
       setDeleting(false);
     }
   }
@@ -265,7 +265,7 @@ export function DataSettings({
           />
           {hasSyncedCalendar && (
             <SettingsRow
-              description="Adds events Pikos reads in from your connected calendars to the Markdown, CSV and calendar exports. Ones you've completed or edited are always included."
+              description="Adds events Pikos reads in from your connected calendars to the Markdown, CSV and calendar exports. Ones you’ve completed or edited are always included."
               htmlFor="export-include-synced"
               label="Include synced calendar events"
             >

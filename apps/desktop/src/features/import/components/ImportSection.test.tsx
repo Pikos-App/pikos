@@ -68,7 +68,7 @@ describe("ImportShortfallNote after a Markdown import", () => {
     });
     render(<ImportShortfallNote onDismiss={vi.fn()} state={result.current.state} />);
     expect(screen.getByRole("status")).toHaveTextContent(
-      "1 image wasn't in the folder, so it was left out"
+      "1 image wasn’t in the folder, so it was left out"
     );
     expect(screen.getByText("gone.png")).toBeInTheDocument();
     expect(screen.getByText(/^Trip:/)).toBeInTheDocument();

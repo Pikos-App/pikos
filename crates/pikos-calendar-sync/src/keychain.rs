@@ -36,7 +36,7 @@ impl KeychainError {
                  Calendar sync needs GNOME Keyring, KWallet or KeePassXC running. ({self})"
             )
         } else {
-            format!("Pikos couldn't reach your system keychain, so your sign-in was not saved. ({self})")
+            format!("Pikos couldn’t reach your system keychain, so your sign-in was not saved. ({self})")
         }
     }
 }

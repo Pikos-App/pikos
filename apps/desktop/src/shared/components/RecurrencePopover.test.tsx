@@ -99,7 +99,7 @@ describe("RecurrencePopover degrade lock", () => {
       pointerType: "mouse",
     });
 
-    expect((await screen.findAllByText("This repeat can't be edited here")).length).toBeGreaterThan(
+    expect((await screen.findAllByText("This repeat can’t be edited here")).length).toBeGreaterThan(
       0
     );
   });
