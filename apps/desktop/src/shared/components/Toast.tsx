@@ -43,24 +43,31 @@ function SingleToast({
     callbacksRef.current = { onDismiss };
   });
 
-  useEffect(() => {
+  function countDown() {
     const bar = barRef.current;
     if (!bar) return;
 
-    const countdown = startCountdown(bar, duration, () => {
+    countdownRef.current = startCountdown(bar, duration, () => {
       countdownRef.current = null;
       callbacksRef.current.onDismiss(item.id);
     });
-    countdownRef.current = countdown;
-    return () => countdown.stop();
+  }
+
+  useEffect(() => {
+    countDown();
+    return () => countdownRef.current?.stop();
   }, []);
 
-  // A toast replaced under its id keeps its place and counts down again from full for what it now says.
+  // A toast replaced under its id keeps its place and counts down again from full. One whose
+  // countdown has ended can come back as it fades out, as a page deleted again just after Undo.
   const shownItemRef = useRef(item);
   useEffect(() => {
     const isReplaced = shownItemRef.current !== item;
     shownItemRef.current = item;
-    if (isReplaced) countdownRef.current?.restart();
+    if (!isReplaced) return;
+
+    if (countdownRef.current) countdownRef.current.restart();
+    else countDown();
   }, [item]);
 
   function hold(reason: keyof typeof heldRef.current) {

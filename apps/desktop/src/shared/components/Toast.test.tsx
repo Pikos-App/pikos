@@ -161,6 +161,22 @@ describe("Toast's countdown", () => {
     expect(onDismiss).toHaveBeenCalledWith("move:1");
   });
 
+  it("counts down anew when an item comes back under its id after Undo", () => {
+    const onDismiss = vi.fn();
+    const deleted = () => ({ action: { label: "Undo", onClick: vi.fn() }, id: "t1", label: "x" });
+    const { rerender } = render(
+      <Toast duration={5000} items={[deleted()]} onDismiss={onDismiss} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    rerender(<Toast duration={5000} items={[deleted()]} onDismiss={onDismiss} />);
+
+    expect(drains).toHaveLength(2);
+    expect(drains[1]!.playState).toBe("running");
+    drains[1]!.finish();
+    expect(onDismiss).toHaveBeenCalledWith("t1");
+  });
+
   it("stays held at full when replaced while the pointer is over it", () => {
     const item = (label: string) => ({ id: "move:1", label });
     const { rerender } = render(
