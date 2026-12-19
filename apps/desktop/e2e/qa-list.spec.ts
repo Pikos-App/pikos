@@ -523,6 +523,21 @@ appTest(
       expect(Math.round(box.height)).toBe(36);
     });
 
+    await appTest.step("LIST-27 Overdue, which folds, starts at Scheduled's x", async () => {
+      const labelLeft = (heading: Locator) =>
+        heading.evaluate((el) => {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          let text = walker.nextNode();
+          while (text && !text.textContent?.trim()) text = walker.nextNode();
+          if (!text) throw new Error("the heading has no text");
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          return range.getBoundingClientRect().left;
+        });
+
+      expect(Math.abs((await labelLeft(overdue)) - (await labelLeft(today)))).toBeLessThan(1);
+    });
+
     await appTest.step("LIST-27 Move to today reads in the action colour", async () => {
       const move = app.getByRole("button", { name: "Move to today" });
       const actionColour = await app.evaluate(() => {
