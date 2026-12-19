@@ -24,7 +24,7 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
   if (status.state === "available") {
     return (
       <Dialog onOpenChange={(open) => !open && updater.dismiss()} open>
-        <DialogContent showCloseButton={false}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Pikos {status.update.version} is available</DialogTitle>
             <DialogDescription>
@@ -59,7 +59,7 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
   if (status.state === "downloading") {
     return (
       <Dialog open>
-        <DialogContent showCloseButton={false}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Installing update…</DialogTitle>
             <DialogDescription role="status">

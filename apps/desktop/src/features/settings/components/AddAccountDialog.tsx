@@ -2,6 +2,7 @@ import type { NewCaldavConnection } from "@pikos/core";
 import { CalendarDays, Cloud, Loader2, Server } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -146,7 +147,7 @@ export function AddAccountDialog({
                 !googleAvailable
                   ? "Not available in this build"
                   : busy
-                    ? "Waiting for your browser. Finish signing in there, or close this to stop waiting."
+                    ? "Waiting for your browser. Finish signing in there, or cancel to stop waiting."
                     : "Sign in with your Google account"
               }
               icon={
@@ -171,6 +172,12 @@ export function AddAccountDialog({
             />
 
             {error && <p className="text-xs text-destructive">{error}</p>}
+
+            <div className="mt-1 flex justify-end">
+              <Button disabled={progress.kind === "connecting"} onClick={() => close(false)}>
+                Cancel
+              </Button>
+            </div>
           </div>
         ) : (
           <CaldavCredentialForm

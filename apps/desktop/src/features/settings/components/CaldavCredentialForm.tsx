@@ -26,7 +26,8 @@ interface CaldavCredentialFormProps {
   onSubmit: () => void;
   secondaryLabel: string;
   onSecondary: () => void;
-  /** Present when the secondary action is a step back rather than a way out. */
+  /** Present when the secondary action is a step back rather than a way out. The step back then
+   *  sits at the far left and Cancel beside the submit, as a Mac sheet orders them. */
   onCancel?: () => void;
 }
 
@@ -151,14 +152,19 @@ export function CaldavCredentialForm({
       )}
 
       <div className="mt-1 flex justify-end gap-2">
+        <Button
+          className={onCancel && "mr-auto"}
+          disabled={busy}
+          onClick={onSecondary}
+          type="button"
+        >
+          {secondaryLabel}
+        </Button>
         {onCancel && (
-          <Button className="mr-auto" disabled={busy} onClick={onCancel} type="button">
+          <Button disabled={busy} onClick={onCancel} type="button">
             Cancel
           </Button>
         )}
-        <Button disabled={busy} onClick={onSecondary} type="button">
-          {secondaryLabel}
-        </Button>
         <Button disabled={!canSubmit} type="submit" variant="primary">
           {busy ? busyLabel : submitLabel}
         </Button>

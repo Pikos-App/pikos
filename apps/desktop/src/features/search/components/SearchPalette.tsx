@@ -535,7 +535,6 @@ export function SearchPalette() {
           input.setSelectionRange(input.value.length, input.value.length);
         }}
         overlayClassName={FLOATING_PANEL_OVERLAY_CLASS}
-        showCloseButton={false}
       >
         {/* Radix Dialog requires a title and description for screen readers; sr-only hides both. */}
         <DialogTitle className="sr-only">Search pages</DialogTitle>

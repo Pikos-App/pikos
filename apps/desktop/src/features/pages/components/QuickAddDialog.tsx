@@ -116,7 +116,6 @@ export function QuickAddDialog() {
         aria-label="Quick Add"
         className={FLOATING_PANEL_CLASS}
         overlayClassName={FLOATING_PANEL_OVERLAY_CLASS}
-        showCloseButton={false}
       >
         {/* Radix requires a title + description for screen readers; sr-only
             keeps the input-first surface visually clean. */}

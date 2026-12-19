@@ -1,4 +1,3 @@
-import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import * as React from "react";
 
@@ -41,17 +40,16 @@ function DialogOverlay({
   );
 }
 
+/** Closes with Escape or the dialog's own Cancel, as a Mac sheet does: no × in the corner. */
 function DialogContent({
   children,
   className,
   onCloseAutoFocus,
   onOpenAutoFocus,
   overlayClassName,
-  showCloseButton = true,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   overlayClassName?: string;
-  showCloseButton?: boolean;
 }) {
   const returnFocus = useReturnFocus({ onCloseAutoFocus, onOpenAutoFocus });
 
@@ -70,15 +68,6 @@ function DialogContent({
         {...returnFocus}
       >
         {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            className="absolute top-4 right-4 rounded-sm opacity-70 ring-offset-background hover:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
-            data-slot="dialog-close"
-          >
-            <XIcon />
-            <span className="sr-only">Close</span>
-          </DialogPrimitive.Close>
-        )}
       </DialogPrimitive.Content>
     </DialogPortal>
   );

@@ -58,7 +58,7 @@ describe("AddAccountDialog", () => {
     // Why the waiting state exists: see submitGoogle in AddAccountDialog.tsx.
     expect(
       await screen.findByText(
-        "Waiting for your browser. Finish signing in there, or close this to stop waiting."
+        "Waiting for your browser. Finish signing in there, or cancel to stop waiting."
       )
     ).toBeInTheDocument();
 
@@ -76,6 +76,18 @@ describe("AddAccountDialog", () => {
     await screen.findByText(/Waiting for your browser/);
 
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it("Cancel closes the picker, even while the Google grant is pending", async () => {
+    const onConnectGoogle = vi.fn(() => new Promise<void>(() => {}));
+    const onOpenChange = vi.fn();
+    render({ onConnectGoogle, onOpenChange });
+    fireEvent.click(screen.getByRole("button", { name: /Google Calendar/ }));
+    await screen.findByText(/Waiting for your browser/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
