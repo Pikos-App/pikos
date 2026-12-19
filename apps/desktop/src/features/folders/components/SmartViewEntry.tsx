@@ -31,7 +31,7 @@ export function SmartViewEntry({
       aria-current={isActive ? "true" : undefined}
       className={cn(
         SIDEBAR_ENTRY_BOX,
-        "w-full transition-[background-color,color] duration-[120ms] ease-out select-none",
+        "w-full transition-[background-color,color] select-none",
         isActive ? "font-medium" : "font-normal",
         isDragOver
           ? "bg-accent text-accent-foreground"

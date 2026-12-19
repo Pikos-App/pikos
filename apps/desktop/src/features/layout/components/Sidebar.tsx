@@ -48,7 +48,7 @@ export function Sidebar({ onResizeStart, width }: SidebarProps) {
             aria-label="Open settings"
             className={cn(
               SIDEBAR_ENTRY_BOX,
-              "w-full font-normal text-muted-foreground transition-[background-color,color] duration-[120ms] ease-out hover:bg-surface-hover-fill hover:text-foreground"
+              "w-full font-normal text-muted-foreground transition-[background-color,color] hover:bg-surface-hover-fill hover:text-foreground"
             )}
             onClick={() => setSettingsOpen(true)}
             style={sidebarRowStyle(density)}
