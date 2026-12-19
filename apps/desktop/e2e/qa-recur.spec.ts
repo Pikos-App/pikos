@@ -202,7 +202,7 @@ appTest(
 
 appTest(
   "a virtual moved by its popover date or by a resize becomes its own page",
-  { tag: ["@RECUR-05:3"] },
+  { tag: ["@RECUR-05:5"] },
   async ({ app }) => {
     await quickAdd(app, "standup every day at 9am");
     await openCalendarMode(app);
@@ -252,7 +252,7 @@ appTest(
 
 appTest(
   "dragging the head or picking it a date from its row moves its own date alone",
-  { tag: ["@RECUR-05:3"] },
+  { tag: ["@RECUR-05:5"] },
   async ({ app }) => {
     await quickAdd(app, "standup every day at 9am");
     await openInEditor(app, listRows(app, "standup"));
@@ -323,7 +323,7 @@ function spokenDay(label: string | null): string {
 
 appTest(
   "the head dragged to another day lands there as the page that was open, and the series goes on",
-  { tag: ["@RECUR-05:3"] },
+  { tag: ["@RECUR-05:5"] },
   async ({ app }) => {
     await quickAdd(app, "standup every day at 9am");
     await openInEditor(app, listRows(app, "standup"));
@@ -404,7 +404,7 @@ appTest(
 
 appTest(
   "This date from the head's byline keeps it open on the new date with what was just typed",
-  { tag: ["@RECUR-05:3"] },
+  { tag: ["@RECUR-05:5"] },
   async ({ app }) => {
     await quickAdd(app, "standup every day at 9am");
     await openInEditor(app, listRows(app, "standup"));
@@ -427,7 +427,7 @@ appTest(
 
 appTest(
   "All dates on a later date moves the whole series by as many days",
-  { tag: ["@RECUR-05:3"] },
+  { tag: ["@RECUR-05:5"] },
   async ({ app }) => {
     await quickAdd(app, "standup every day at 9am");
     await openInEditor(app, listRows(app, "standup"));
