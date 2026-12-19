@@ -150,11 +150,11 @@ export function EditorPanel() {
     <div className="flex min-w-0 flex-1 flex-col bg-background">
       <RightPanelHeader
         actions={
-          ui.activePageId && (
+          editorPageId && (
             // Hidden rather than unmounted under the calendar, as the editor is: unmounting ends
             // a running session.
             <div hidden={!isEditorShown}>
-              <FocusTimer key={ui.activePageId} pageId={ui.activePageId} />
+              <FocusTimer key={editorPageId} pageId={editorPageId} />
             </div>
           )
         }
