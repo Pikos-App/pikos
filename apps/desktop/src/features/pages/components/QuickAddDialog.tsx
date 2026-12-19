@@ -660,9 +660,15 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom">
-            <span className="inline-flex items-center gap-1.5">
-              Add and open
-              <KeyboardShortcut shortcut="Shift+Enter" />
+            <span className="flex flex-col gap-0.5">
+              <span className="inline-flex items-center gap-1.5">
+                Add
+                <KeyboardShortcut shortcut="Enter" />
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                Add and open
+                <KeyboardShortcut shortcut="Shift+Enter" />
+              </span>
             </span>
           </TooltipContent>
         </Tooltip>
