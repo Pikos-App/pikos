@@ -24,8 +24,8 @@ import { PickerTrigger } from "./SettingPicker";
 import { SettingSelect } from "./SettingSelect";
 
 const THEME_OPTIONS: readonly { id: ThemeMode; label: string }[] = [
-  { id: "dark", label: "Dark" },
   { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
   // "System" hidden on Linux — WebKit2GTK's prefers-color-scheme is unreliable.
   ...(IS_LINUX ? [] : [{ id: "system" as const, label: "System" }]),
 ];
