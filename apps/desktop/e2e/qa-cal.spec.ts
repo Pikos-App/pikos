@@ -12,6 +12,7 @@ import {
   flushWrites,
   gutterLabel,
   hourLineY,
+  lastDayOfWeek,
   mod,
   openCalendarMode,
   openEditorForPage,
@@ -783,33 +784,18 @@ appTest(
   "a page starting at midnight sits on its own day only",
   { tag: ["@CAL-01:2"] },
   async ({ app }) => {
-    await quickAdd(app, "Shift change tomorrow at 12am");
     await openCalendarMode(app);
+    await quickAdd(app, `Shift change ${await lastDayOfWeek(app)} at 12am`);
     // Both ends of the day fold into bands by default, and a folded block is a pill with no title.
     for (const band of [/^Expand 12am to/, /^Expand .* to 12am$/]) {
       await app.getByRole("button", { name: band }).first().click();
     }
-    const tomorrow = await app.evaluate(() => {
-      const d = new Date();
-      d.setDate(d.getDate() + 1);
-      const weekday = d.toLocaleDateString("en-US", { weekday: "long" });
-      const month = d.toLocaleDateString("en-US", { month: "long" });
-      return `All-day events, ${weekday} ${month} ${d.getDate()}`;
-    });
-    const shown = await allDayCells(app).evaluateAll(
-      (cells, label) => cells.some((c) => c.getAttribute("aria-label") === label),
-      tomorrow
-    );
-    // Today's column ends where tomorrow starts; the page belongs to tomorrow alone. With no end
-    // it has no length, so its label is a time, not a range.
-    await expect(calendarOf(app).getByRole("button", { name: /^Shift change,/ })).toHaveCount(
-      shown ? 1 : 0
-    );
-    if (shown) {
-      await expect(
-        calendarOf(app).getByRole("button", { name: /^Shift change, 12am, / })
-      ).toBeVisible();
-    }
+    // The day before's column ends where this one starts; the page belongs to its own day alone.
+    // With no end it has no length, so its label is a time, not a range.
+    await expect(calendarOf(app).getByRole("button", { name: /^Shift change,/ })).toHaveCount(1);
+    await expect(
+      calendarOf(app).getByRole("button", { name: /^Shift change, 12am, / })
+    ).toBeVisible();
   }
 );
 
