@@ -44,10 +44,11 @@ export const MENU_PANEL_CLASS = cn(FLOATING_CLASS, "p-[4px]");
  * The one menu item, for every menu, picker and list of results that floats: 13/400 in a row
  * 26pt tall, a 16pt icon slot in tertiary, and a 4pt corner. A Radix item highlights itself; a
  * listbox option highlights when `aria-selected`; anything else adds `MENU_ITEM_HIGHLIGHT_CLASS`
- * or `hover:bg-accent` itself.
+ * or `hover:bg-accent` itself. It never shrinks: in a flex list that scrolls, as search's, a
+ * shrinking item falls to its 26pt least height and its second line overlaps the next item.
  */
 export const MENU_ITEM_CLASS = cn(
-  "relative flex min-h-[calc(26px*var(--ui-text-scale,1))] w-full cursor-default items-center gap-[calc(8px*var(--ui-text-scale,1))] rounded-sm px-[calc(8px*var(--ui-text-scale,1))] text-left text-base leading-[1.3] font-normal text-popover-foreground select-none",
+  "relative flex min-h-[calc(26px*var(--ui-text-scale,1))] w-full shrink-0 cursor-default items-center gap-[calc(8px*var(--ui-text-scale,1))] rounded-sm px-[calc(8px*var(--ui-text-scale,1))] text-left text-base leading-[1.3] font-normal text-popover-foreground select-none",
   "aria-selected:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent",
   "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[16px] [&_svg:not([class*='text-'])]:text-text-tertiary"
 );
