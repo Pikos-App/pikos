@@ -68,7 +68,9 @@ async function openBlock(app: Page, title: string): Promise<Locator> {
   return popover;
 }
 
-/** The visible week's last day as Quick Add reads it ("Dec 20"), so a block there sits in the rightmost column whatever day the test runs. */
+/** The visible week's last day as Quick Add reads it ("Dec 20, 2026"), so a block there sits in the
+ *  rightmost column whatever day the test runs. The year is spelled out because Quick Add moves a
+ *  date already past to next year, and on the week's last day 10am may be past. */
 async function lastDayOfWeek(app: Page): Promise<string> {
   const label = await app
     .getByRole("region", { name: "Week calendar" })
@@ -76,8 +78,14 @@ async function lastDayOfWeek(app: Page): Promise<string> {
     .last()
     .getAttribute("aria-label");
   const [month = "", day = ""] = (label ?? "").split(" ").slice(-2);
+  const today = await app.evaluate(() => ({
+    month: new Date().getMonth(),
+    year: new Date().getFullYear(),
+  }));
+  const isNextYear = month === "January" && today.month === 11;
+  const year = isNextYear ? today.year + 1 : today.year;
 
-  return `${month.slice(0, 3)} ${day}`;
+  return `${month.slice(0, 3)} ${day}, ${year}`;
 }
 
 /** The check sits at its item's trailing edge, after its text, and the text stays regular weight. */
