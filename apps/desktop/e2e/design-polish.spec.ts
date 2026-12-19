@@ -262,8 +262,19 @@ appTest(
   }
 );
 
+appTest("a keycap is one cap in the system font at 11/500", async ({ app }) => {
+  await app.keyboard.press(mod("Mod+n"));
+  const cap = app.getByRole("dialog", { name: "Quick Add" }).locator("kbd").first();
+  await expect(cap).toBeVisible();
+
+  expect(await computed(cap, "font-size")).toBe("11px");
+  expect(await computed(cap, "font-weight")).toBe("500");
+  expect(await computed(cap, "font-family")).toContain("apple-system");
+  expect(await computed(cap, "background-color")).toBe("rgba(0, 0, 0, 0)");
+});
+
 appTest(
-  "a keycap is one cap in the system font at 11/500, modifiers in the platform's order",
+  "the palette writes a shortcut as its glyphs alone, modifiers in the platform's order",
   async ({ app }) => {
     await app.keyboard.press(mod("Mod+k"));
     await app
@@ -272,13 +283,12 @@ appTest(
       .fill(">calendar");
     // Registered as Mod+Shift+C; the Mac writes ⇧ before ⌘, elsewhere Ctrl comes first.
     const label = process.platform === "darwin" ? "⇧⌘C" : "Ctrl+Shift+C";
-    const cap = app.getByRole("dialog").locator("kbd", { hasText: label }).first();
-    await expect(cap).toBeVisible();
+    const keys = app.getByRole("dialog").locator("kbd", { hasText: label }).first();
+    await expect(keys).toBeVisible();
 
-    expect(await computed(cap, "font-size")).toBe("11px");
-    expect(await computed(cap, "font-weight")).toBe("500");
-    expect(await computed(cap, "font-family")).toContain("apple-system");
-    expect(await computed(cap, "background-color")).toBe("rgba(0, 0, 0, 0)");
+    expect(await computed(keys, "border-top-color")).toBe("rgba(0, 0, 0, 0)");
+    expect(await computed(keys, "padding-left")).toBe("0px");
+    expect(await computed(keys, "font-size")).toBe("13px");
   }
 );
 
