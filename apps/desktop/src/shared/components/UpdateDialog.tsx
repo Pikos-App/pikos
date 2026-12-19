@@ -84,7 +84,7 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
         <DialogContent>
           <DialogHeader>
             <div className="flex items-center gap-2">
-              <AlertTriangle className="size-4 text-destructive" />
+              <AlertTriangle className="size-4 text-status-due-soon" />
               <DialogTitle>Update failed</DialogTitle>
             </div>
             <DialogDescription>{status.message}</DialogDescription>

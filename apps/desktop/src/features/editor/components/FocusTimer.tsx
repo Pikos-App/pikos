@@ -1,5 +1,5 @@
 // A focus stopwatch for the open page, in the page toolbar and the menu bar's Page menu.
-// Deliberately quiet: a ghost "Focus" button at rest, a monospaced elapsed count and a stop button
+// Deliberately quiet: a ghost "Focus" button at rest, an elapsed count in tabular figures and a stop button
 // while running. No target, chime
 // or persistence of a running session (see `useFocusTimer`). Stopping writes one `focus_sessions`
 // row, which the Data panel's "Focus time" card sums.
@@ -85,7 +85,7 @@ export function FocusTimer({ pageId }: { pageId: string }) {
           the coarse changes in between, without every second being announced. */}
       <span
         aria-live="off"
-        className="type-mono text-muted-foreground tabular-nums"
+        className="type-ui text-muted-foreground tabular-nums"
         data-testid="focus-elapsed"
       >
         {formatElapsed(elapsedS)}

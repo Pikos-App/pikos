@@ -26,7 +26,7 @@ export function SettingChoice<T extends string | number>({
             aria-pressed={value === opt.id}
             className={cn(
               segmentClass(value === opt.id),
-              "h-[calc(20px*var(--ui-text-scale,1))] px-[calc(9px*var(--ui-text-scale,1))] text-sm font-medium"
+              "px-[calc(9px*var(--ui-text-scale,1))] text-sm font-medium"
             )}
             key={String(opt.id)}
             onClick={() => onChange(opt.id)}
