@@ -35,7 +35,7 @@ export function PickerTrigger({
       )}
     >
       {children}
-      <ChevronDown className="size-3 text-text-tertiary" />
+      <ChevronDown className="size-3.5 text-text-tertiary" />
     </button>
   );
 }

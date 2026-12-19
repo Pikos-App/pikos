@@ -75,7 +75,7 @@ function ExportRow({
       description={
         saving ? (
           <span className="flex items-center gap-[5px]" role="status">
-            <Loader2 className="size-3 shrink-0 animate-spin" />
+            <Loader2 className="size-3.5 shrink-0 animate-spin" />
             {stillSaving
               ? "Still saving to Downloads. A large workspace takes a while."
               : "Saving to Downloads…"}

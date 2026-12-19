@@ -59,7 +59,7 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
               onClick={() => ui.setRightPanel("editor")}
               type="button"
             >
-              <FileText size={14} />
+              <FileText size={16} />
             </button>
           </TooltipTrigger>
           <TooltipContent side="bottom">
@@ -77,7 +77,7 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
               onClick={() => ui.setRightPanel("calendar")}
               type="button"
             >
-              <Calendar size={14} />
+              <Calendar size={16} />
             </button>
           </TooltipTrigger>
           <TooltipContent side="bottom">

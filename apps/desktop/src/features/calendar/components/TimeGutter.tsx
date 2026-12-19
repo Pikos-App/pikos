@@ -100,7 +100,7 @@ export function TimeGutter({ now }: { now: Date | null }) {
           type="button"
         >
           <span className="type-ui-sm">{hourLabel(0)}</span>
-          <ChevronsDownUp aria-hidden className="h-3 w-3 text-subtle" strokeWidth={1.5} />
+          <ChevronsDownUp aria-hidden className="h-3 w-3 text-subtle" />
           <span className="type-ui-sm">{hourLabel(collapse.topHour)}</span>
         </button>
       ) : (
@@ -216,7 +216,7 @@ export function TimeGutter({ now }: { now: Date | null }) {
           type="button"
         >
           <span className="type-ui-sm">{hourLabel(collapse.bottomHour)}</span>
-          <ChevronsDownUp aria-hidden className="h-3 w-3 text-subtle" strokeWidth={1.5} />
+          <ChevronsDownUp aria-hidden className="h-3 w-3 text-subtle" />
           <span className="type-ui-sm">{hourLabel(0)}</span>
         </button>
       ) : (
