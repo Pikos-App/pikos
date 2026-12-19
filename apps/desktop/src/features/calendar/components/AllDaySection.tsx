@@ -22,6 +22,7 @@ import {
   DONE_BLOCK_CLASS,
   WEEKEND_TINT_CLASS,
 } from "../utils/calendarColors";
+import { allDayDropWhenLabel } from "../utils/dropWhen";
 import { CALENDAR_GUTTER_WIDTH } from "../utils/gutterWidth";
 import { AllDayBar } from "./AllDayBar";
 
@@ -279,6 +280,10 @@ export function AllDaySection({
                     <span className="min-w-0 truncate">{dropPage.title || "Untitled"}</span>
                   </>
                 )}
+                {/* Inside the bar rather than over it: the strip clips anything above its top row. */}
+                <span className="ml-auto shrink-0 font-medium! tabular-nums" data-drop-when>
+                  {allDayDropWhenLabel(days[dropBounds.lo]!)}
+                </span>
               </div>
             )}
 

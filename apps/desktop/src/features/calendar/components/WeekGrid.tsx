@@ -110,6 +110,7 @@ export function WeekGrid({
     ghostContent,
     ghostRefCallback,
     ghostTimeLabelRefCallback,
+    ghostWhenRefCallback,
     hideGhost,
     positionGhost,
     queueInitialPosition: queueInitialGhostPosition,
@@ -314,6 +315,7 @@ export function WeekGrid({
                   content={ghostContent}
                   ghostRefCallback={ghostRefCallback}
                   ghostTimeLabelRefCallback={ghostTimeLabelRefCallback}
+                  ghostWhenRefCallback={ghostWhenRefCallback}
                 />
               )}
             </div>

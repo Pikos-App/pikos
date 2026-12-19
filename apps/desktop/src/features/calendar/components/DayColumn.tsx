@@ -29,6 +29,7 @@ import {
   chipFolderStyle,
   WEEKEND_TINT_CLASS,
 } from "../utils/calendarColors";
+import { DROP_WHEN_CLASS, DROP_WHEN_FLIP_PX, dropWhenLabel } from "../utils/dropWhen";
 import { NowIndicator } from "./NowIndicator";
 import { OverflowPill } from "./OverflowPill";
 import { PageBlock } from "./PageBlock";
@@ -371,39 +372,29 @@ export function DayColumn({
         {dragGhost && (
           <div
             aria-hidden
-            className={cn(
-              "pointer-events-none absolute overflow-hidden opacity-80",
-              BAR_EDGE_CLASSES,
-              dragGhost.isCompact
-                ? "flex items-center gap-1 px-1.5"
-                : "flex flex-col items-start px-1.5 py-0.5"
-            )}
+            className="pointer-events-none absolute"
             data-drag-ghost
-            style={{
-              height: dragGhost.height,
-              left: 2,
-              right: 2,
-              top: dragGhost.top,
-              ...chipFolderStyle(dragGhost.folderColor),
-            }}
+            style={{ height: dragGhost.height, left: 2, right: 2, top: dragGhost.top }}
           >
-            {dragGhost.isCompact ? (
-              <>
-                <span
-                  className={cn(
-                    "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
-                    dragGhost.isDone ? "border-foreground/40 bg-foreground/10" : "border-current/30"
-                  )}
-                >
-                  {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
-                </span>
-                <span className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
-                  {dragGhost.title || "Untitled"}
-                </span>
-              </>
-            ) : (
-              <>
-                <div className="flex w-full min-w-0 items-center gap-1">
+            <span
+              className={DROP_WHEN_CLASS}
+              data-below={dragGhost.top < DROP_WHEN_FLIP_PX || undefined}
+              data-drop-when
+            >
+              {dropWhenLabel(mapYToDate(dragGhost.top, day, geometry))}
+            </span>
+            <div
+              className={cn(
+                "h-full w-full overflow-hidden opacity-80",
+                BAR_EDGE_CLASSES,
+                dragGhost.isCompact
+                  ? "flex items-center gap-1 px-1.5"
+                  : "flex flex-col items-start px-1.5 py-0.5"
+              )}
+              style={chipFolderStyle(dragGhost.folderColor)}
+            >
+              {dragGhost.isCompact ? (
+                <>
                   <span
                     className={cn(
                       "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
@@ -414,20 +405,38 @@ export function DayColumn({
                   >
                     {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
                   </span>
-                  <p className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
+                  <span className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
                     {dragGhost.title || "Untitled"}
-                  </p>
-                </div>
-                {dragGhost.height >= 40 && (
-                  <p className={cn("type-ui-sm mt-0.5 truncate", BLOCK_TIME_TEXT_CLASS)}>
-                    {formatTimeRange(
-                      mapYToDate(dragGhost.top, day, geometry),
-                      mapYToDate(dragGhost.top + dragGhost.height, day, geometry)
-                    )}
-                  </p>
-                )}
-              </>
-            )}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <div className="flex w-full min-w-0 items-center gap-1">
+                    <span
+                      className={cn(
+                        "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
+                        dragGhost.isDone
+                          ? "border-foreground/40 bg-foreground/10"
+                          : "border-current/30"
+                      )}
+                    >
+                      {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
+                    </span>
+                    <p className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
+                      {dragGhost.title || "Untitled"}
+                    </p>
+                  </div>
+                  {dragGhost.height >= 40 && (
+                    <p className={cn("type-ui-sm mt-0.5 truncate", BLOCK_TIME_TEXT_CLASS)}>
+                      {formatTimeRange(
+                        mapYToDate(dragGhost.top, day, geometry),
+                        mapYToDate(dragGhost.top + dragGhost.height, day, geometry)
+                      )}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         )}
 

@@ -1030,3 +1030,39 @@ appTest(
     await expect(page.getByRole("separator", { name: "Current time" })).toBeInViewport();
   }
 );
+
+appTest(
+  "a block being dragged carries a tag with the day and time it will land on @mock-only",
+  async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-09-15T08:00:00") });
+    await page.clock.resume();
+    await page.goto("/");
+    await expect(page.getByRole("main", { name: "Workspace" })).toBeVisible();
+    await quickAdd(page, "Call the bank wed 10am");
+    await openCalendarMode(page);
+    const block = calendarRegion(page).getByRole("button", { name: /^Call the bank/ });
+    await centreInView(block);
+
+    const from = await centerOf(block);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + 60, { steps: 8 });
+
+    const tag = calendarRegion(page).locator("[data-drop-when]:visible");
+    await expect(tag).toHaveText(/^Wed \d{1,2}:\d\d(am|pm)$/);
+    const tagBox = await tag.boundingBox();
+    if (!tagBox) throw new Error("no tag");
+    const coversPointer =
+      from.x >= tagBox.x &&
+      from.x <= tagBox.x + tagBox.width &&
+      from.y + 60 >= tagBox.y &&
+      from.y + 60 <= tagBox.y + tagBox.height;
+    expect(coversPointer).toBe(false);
+
+    const strip = page.getByLabel("All-day events, Wednesday September 16");
+    const stripAt = await centerOf(strip);
+    await page.mouse.move(stripAt.x, stripAt.y, { steps: 8 });
+    await expect(tag).toHaveText("Wed, all day");
+    await page.mouse.up();
+  }
+);
