@@ -4,6 +4,7 @@ import {
   answerMove,
   test as appTest,
   bridgeCall,
+  centreInView,
   expect,
   flushWrites,
   mod,
@@ -983,6 +984,8 @@ async function findBlock(app: Page, name: RegExp) {
     await app.getByRole("button", { name: "Next week" }).click();
   }
   await expect(block).toHaveCount(1);
+  await centreInView(block);
+
   return block;
 }
 
