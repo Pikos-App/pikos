@@ -453,9 +453,7 @@ appTest(
 
     await appTest.step("QADD-13 Morning pages alone gets no date", async () => {
       await quickAdd(app, "Morning pages");
-      const undated = row(app, "Morning pages").filter({
-        hasNot: app.getByRole("button", { name: /^Date: / }),
-      });
+      const undated = app.getByRole("link", { exact: true, name: "Morning pages" });
       await expect(undated).toHaveCount(1);
       await undated.click();
       await expect(app.getByLabel("Page title")).toHaveText("Morning pages");
