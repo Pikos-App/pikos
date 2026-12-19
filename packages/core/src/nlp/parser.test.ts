@@ -611,7 +611,7 @@ describe("NL Page Creation Parser", () => {
       {
         expected: {
           custom: (r) => {
-            expect(rruleToShortLabel(r.rrule)).toBe("Weekly thru May 9");
+            expect(rruleToShortLabel(r.rrule)).toBe("Weekly until May 9");
           },
           expansion: { count: 8, dtstart: "20260321T000000Z" },
           rrule: ["BYDAY=SA", "UNTIL=20260509"],

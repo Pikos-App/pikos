@@ -767,8 +767,15 @@ describe("rruleToShortLabel", () => {
     expect(rruleToShortLabel("FREQ=DAILY")).toBe("Daily");
   });
 
-  it("FREQ=WEEKLY → Weekly (drops BYDAY)", () => {
+  it("FREQ=WEEKLY on one day → Weekly", () => {
     expect(rruleToShortLabel("FREQ=WEEKLY;BYDAY=MO")).toBe("Weekly");
+  });
+
+  it("a weekly rule on several days names them", () => {
+    expect(rruleToShortLabel("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR")).toBe("Weekdays");
+    expect(rruleToShortLabel("FREQ=WEEKLY;BYDAY=SA,SU")).toBe("Weekends");
+    expect(rruleToShortLabel("FREQ=WEEKLY;BYDAY=TH,TU")).toBe("Tue, Thu");
+    expect(rruleToShortLabel("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU")).toBe("Daily");
   });
 
   it("FREQ=MONTHLY → Monthly", () => {
@@ -790,11 +797,11 @@ describe("rruleToShortLabel", () => {
     expect(rruleToShortLabel("FREQ=DAILY;COUNT=5")).toBe("Daily × 5");
   });
 
-  it("UNTIL → appends thru <MMM d>", () => {
+  it("UNTIL → appends until <MMM d>", () => {
     expect(rruleToShortLabel("FREQ=WEEKLY;BYDAY=MO;UNTIL=20260628T235959Z")).toBe(
-      "Weekly thru Jun 28"
+      "Weekly until Jun 28"
     );
-    expect(rruleToShortLabel("FREQ=DAILY;UNTIL=20260105T235959Z")).toBe("Daily thru Jan 5");
+    expect(rruleToShortLabel("FREQ=DAILY;UNTIL=20260105T235959Z")).toBe("Daily until Jan 5");
   });
 
   it("interval > 1 with COUNT", () => {
