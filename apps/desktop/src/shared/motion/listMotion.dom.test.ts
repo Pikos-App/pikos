@@ -261,6 +261,18 @@ describe("list motion in the list", () => {
     expect(copy.isConnected).toBe(false);
   });
 
+  it("draws the ticked copy on the list's ground, so the row gliding up passes under it", () => {
+    captureListMotion({ ticked: ["b"] });
+    list.setRows([
+      ["a", 0],
+      ["c", 40],
+    ]);
+    playListMotion(VIEW);
+
+    const copy = list.copies.querySelector<HTMLElement>("[data-tick-copy]")!;
+    expect(copy.style.backgroundColor).toBe("var(--surface-content)");
+  });
+
   it("starts a second tick's glides from where the rows are mid-glide, at full length", () => {
     captureListMotion({ ticked: ["a"] });
     list.setRows([

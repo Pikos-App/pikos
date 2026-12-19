@@ -344,9 +344,10 @@ function copyOf(row: HTMLElement): HTMLElement {
   return node;
 }
 
-/** Lays the copy over the place its row held, ticks its box and fades it out. */
+/** Lays the copy over the place its row held, ticks its box and fades it out. It's drawn on the
+ *  list's ground, so the row gliding up into that place stays under it until it fades. */
 function leave(layer: HTMLElement, { node, top }: Copy, reduce: boolean) {
-  node.style.cssText = `position:absolute;left:0;top:0;width:100%;pointer-events:none;transform:translateY(${top}px)`;
+  node.style.cssText = `position:absolute;left:0;top:0;width:100%;pointer-events:none;background-color:var(--surface-content);transform:translateY(${top}px)`;
   layer.append(node);
 
   // The box ticks in on its own transition, so the copy is laid out unticked first.
