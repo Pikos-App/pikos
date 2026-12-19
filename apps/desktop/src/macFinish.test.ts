@@ -41,6 +41,23 @@ function transitionsOfAll(source: string): string[] {
   return source.match(/\btransition-all\b|transition:\s*all\b/g) ?? [];
 }
 
+/** A curve in `transition-duration` makes the whole value invalid, so WebKit runs it in 0s. */
+function durationsCarryingACurve(source: string): string[] {
+  return (
+    source.match(/\bduration-\[[^\]]*(?:--transition-|cubic-bezier|ease|linear|steps)[^\]]*\]/g) ??
+    []
+  );
+}
+
+/** The motion scale's lengths in ms; 0 is the instant step. */
+const MOTION_LENGTHS = new Set([0, 150, 240, 320]);
+
+function durationsOffTheScale(source: string): string[] {
+  return [...source.matchAll(/\bduration-(?:\[(\d+)ms\]|(\d+)\b)/g)]
+    .filter(([, bracketed, bare]) => !MOTION_LENGTHS.has(Number(bracketed ?? bare)))
+    .map(([match]) => match);
+}
+
 function radiiOffTheSet(source: string): string[] {
   const named = source.match(/\brounded(?:-[trbl]{1,2}|-[se]{1,2})?-(?:xs|2xl|3xl|4xl)\b/g) ?? [];
   const pxValues = [
@@ -83,6 +100,24 @@ describe("the Mac app drops the web's habits", () => {
     ]);
   });
 
+  it("finds a duration that carries a curve, which WebKit drops to 0s", () => {
+    const source = [
+      `duration-[var(--transition-fast)] duration-[120ms_ease] duration-(--motion-quick)`,
+      `duration-[var(--motion-base)] duration-150`,
+    ].join("\n");
+
+    expect(durationsCarryingACurve(source)).toEqual([
+      "duration-[var(--transition-fast)]",
+      "duration-[120ms_ease]",
+    ]);
+  });
+
+  it("finds a hard-coded duration off the motion scale", () => {
+    const source = `duration-[120ms] duration-200 duration-150 duration-[240ms] duration-0 duration-(--motion-slow)`;
+
+    expect(durationsOffTheScale(source)).toEqual(["duration-[120ms]", "duration-200"]);
+  });
+
   it("finds a radius outside 4, 6, 8 and 12, but a 3 on a leading side", () => {
     const source = [
       `rounded-[5px] rounded-[6px] rounded-xs rounded-tl-2xl rounded-l-[3px] rounded-r-[3px]`,
@@ -105,6 +140,14 @@ describe("the Mac app drops the web's habits", () => {
 
   it("transitions only named properties", () => {
     expect(offenders((_path, source) => transitionsOfAll(source))).toEqual([]);
+  });
+
+  it("gives every transition a duration WebKit can run", () => {
+    expect(offenders((_path, source) => durationsCarryingACurve(source))).toEqual([]);
+  });
+
+  it("times transitions only on the motion scale", () => {
+    expect(offenders((_path, source) => durationsOffTheScale(source))).toEqual([]);
   });
 
   it("rounds corners only by 4, 6, 8 or 12, or 3 where a folder's bar sits", () => {

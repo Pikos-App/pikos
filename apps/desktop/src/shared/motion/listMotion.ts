@@ -8,24 +8,24 @@
 // moving measures where things are on screen and starts every animation again from there, at full
 // length, so a fast run of ticks looks like one tick, ten times.
 
-import { STRONG_EASE_OUT } from "@pikos/ui";
+import { EASE_OUT, MOTION } from "@pikos/ui";
 
 import { prefersReducedMotion } from "@/shared/reducedMotion";
 
 /** A row that moves within its section. */
-export const GLIDE_MS = 160;
-/** A row that moves into another section travels further, so it gets a little longer. */
-export const GLIDE_ACROSS_MS = 180;
+export const GLIDE_MS = MOTION.base;
+/** A row that moves into another section travels further, so it gets longer. */
+export const GLIDE_ACROSS_MS = MOTION.slow;
 /** A row an Undo brings back fades up from half. */
-export const RETURN_MS = 120;
-/** A ticked row's copy shows its tick for a moment before it fades. */
-export const COPY_HOLD_MS = 40;
-export const COPY_FADE_MS = 160;
+export const RETURN_MS = MOTION.base;
+/** A ticked row's copy holds until its tick, a quick transition, is mostly drawn, then fades. */
+export const COPY_HOLD_MS = 100;
+export const COPY_FADE_MS = MOTION.base;
 /** With Reduce Motion the copy only cross-fades. */
-export const COPY_FADE_REDUCED_MS = 120;
+export const COPY_FADE_REDUCED_MS = MOTION.quick;
 /** How far the copy drifts as it fades. */
-const COPY_DRIFT_PX = 6;
-export const SUN_MS = 200;
+const COPY_DRIFT_PX = 8;
+export const SUN_MS = MOTION.slow;
 
 /** A capture whose edit never reaches the list (a dialog took over, the write failed) is dropped
  *  after this, so a later, unrelated change can't play it. */
@@ -305,7 +305,7 @@ export function translateY(value: string): number {
 function startGlide(row: HTMLElement, from: number, duration: number) {
   const glide = row.animate([{ translate: `0 ${from}px` }, { translate: "0 0" }], {
     duration,
-    easing: STRONG_EASE_OUT,
+    easing: EASE_OUT,
   });
   running.set(row, glide);
   glide.addEventListener("finish", () => {
@@ -314,7 +314,7 @@ function startGlide(row: HTMLElement, from: number, duration: number) {
 }
 
 function fadeUp(row: HTMLElement) {
-  row.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: RETURN_MS, easing: STRONG_EASE_OUT });
+  row.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: RETURN_MS, easing: EASE_OUT });
 }
 
 /** Attributes that make a row findable: the copy is a picture of the row, never the row. */
@@ -367,7 +367,7 @@ function leave(layer: HTMLElement, { node, top }: Copy, reduce: boolean) {
           { opacity: 1, translate: "0 0" },
           { opacity: 0, translate: `${COPY_DRIFT_PX}px 0` },
         ],
-        { delay: COPY_HOLD_MS, duration: COPY_FADE_MS, easing: STRONG_EASE_OUT, fill: "forwards" }
+        { delay: COPY_HOLD_MS, duration: COPY_FADE_MS, easing: EASE_OUT, fill: "forwards" }
       );
   fade.addEventListener("finish", () => node.remove());
   fade.addEventListener("cancel", () => node.remove());
@@ -380,6 +380,6 @@ function turnInSun(emptyState: HTMLElement | undefined) {
       { opacity: 0.4, transform: "rotate(-45deg) scale(0.8)" },
       { opacity: 1, transform: "none" },
     ],
-    { duration: SUN_MS, easing: STRONG_EASE_OUT }
+    { duration: SUN_MS, easing: EASE_OUT }
   );
 }

@@ -25,7 +25,7 @@ export function SidebarRowCount({ isActive, value }: { isActive: boolean; value:
     <span
       aria-hidden="true"
       className={cn(
-        "shrink-0 transition-opacity duration-[var(--transition-fast)]",
+        "shrink-0 transition-opacity",
         isActive
           ? "opacity-100"
           : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100"

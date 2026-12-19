@@ -41,9 +41,8 @@ describe("CSS rendering", () => {
       '"SF Mono", ui-monospace, monospace'
     );
     expect(renderValue(tokenValue("tracking-tight", "light"))).toBe("-0.02em");
-    expect(renderValue(tokenValue("transition-fast", "light"))).toBe(
-      "120ms cubic-bezier(0.23, 1, 0.32, 1)"
-    );
+    expect(renderValue(tokenValue("motion-base", "light"))).toBe("240ms");
+    expect(renderValue(tokenValue("ease-out", "light"))).toBe("cubic-bezier(0.25, 1, 0.5, 1)");
     expect(renderValue(tokenValue("border-hairline", "dark"))).toBe("rgba(255, 255, 255, 0.08)");
   });
 
@@ -56,6 +55,13 @@ describe("CSS rendering", () => {
     expect(css).toContain("  --color-brand-500: #a65544;");
     expect(css).toContain("  --surface-primary: #ffffff;");
     expect(css).toContain("  --color-surface-primary: var(--surface-primary);");
+  });
+
+  it("points a bare transition utility's length and curve at the motion scale", () => {
+    const bridge = renderTokenCss().slice(renderTokenCss().indexOf("@theme inline {"));
+
+    expect(bridge).toContain("  --default-transition-duration: var(--motion-quick);");
+    expect(bridge).toContain("  --default-transition-timing-function: var(--ease-out);");
   });
 
   it("breaks a shadow too long for one line the way prettier does", () => {

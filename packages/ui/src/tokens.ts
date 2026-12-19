@@ -6,6 +6,8 @@
 import {
   type ColorScheme,
   type Contrast,
+  duration,
+  easing,
   em,
   fontStack,
   hex,
@@ -19,7 +21,6 @@ import {
   type TokenDefinition,
   type TokenGroup,
   type TokenValue,
-  transition,
   transparent,
   typeStyle,
 } from "./token-types.ts";
@@ -185,8 +186,20 @@ export const PRIMITIVE_GROUPS: readonly TokenGroup[] = [
 
 const SELECTION_TINT = hex("#2dd4a8");
 
-/** A strong ease-out: motion lands almost at once and settles, so a 120ms change never feels slow. */
-export const STRONG_EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+/**
+ * The one curve every moment eases on, an ease-out quart. It answers a click at once, but spends
+ * long enough in the middle of a move for the eye to follow it; a stronger ease-out looks finished
+ * in a third of its length, so the motion barely registers.
+ */
+export const EASE_OUT_POINTS = [0.25, 1, 0.5, 1] as const;
+export const EASE_OUT = `cubic-bezier(${EASE_OUT_POINTS.join(", ")})`;
+
+/**
+ * The motion scale, in ms. Quick is for hover and press feedback and for anything leaving; base for
+ * a row gliding or a popover arriving; slow for a dialog presenting or a long glide. Nothing waits
+ * on any of them: the result is on screen and focusable in the first frame.
+ */
+export const MOTION = { base: 240, quick: 150, slow: 320 } as const;
 
 /** One value for both schemes, since its ring is a themed hairline. */
 const POPOVER_SHADOW = shadow(
@@ -494,10 +507,16 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
     ],
   },
   {
-    comment: ["Transitions (used via var())"],
+    comment: ["Motion (used via var())"],
     tokens: [
-      { name: "transition-fast", value: transition(120, STRONG_EASE_OUT) },
-      { name: "transition-normal", value: transition(200, STRONG_EASE_OUT) },
+      {
+        doc: "Tailwind's own `ease-out` reads this name too, so that utility takes the one curve.",
+        name: "ease-out",
+        value: easing(EASE_OUT),
+      },
+      { name: "motion-quick", value: duration(MOTION.quick) },
+      { name: "motion-base", value: duration(MOTION.base) },
+      { name: "motion-slow", value: duration(MOTION.slow) },
     ],
   },
   {
@@ -710,6 +729,14 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
     comment: ["shadcn/ui backward-compatible aliases"],
   },
 ];
+
+/** Tailwind's defaults for a transition utility that names no length or curve, such as a bare
+ *  `transition-colors`, pointed at the motion scale. */
+export const TAILWIND_MOTION_DEFAULTS: readonly { readonly name: string; readonly from: string }[] =
+  [
+    { from: "motion-quick", name: "default-transition-duration" },
+    { from: "ease-out", name: "default-transition-timing-function" },
+  ];
 
 function index(groups: readonly TokenGroup[]): ReadonlyMap<string, TokenDefinition> {
   return new Map(groups.flatMap((g) => g.tokens.map((t) => [t.name, t] as const)));

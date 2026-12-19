@@ -304,7 +304,7 @@ export function AllDaySection({
           browser claims a touch drag here for a scroll. */}
       <div
         aria-label="Resize all-day section"
-        className="absolute inset-x-0 bottom-0 z-20 h-[3px] cursor-row-resize touch-none bg-border/25 transition-colors duration-[var(--transition-fast)] hover:bg-border/60 active:bg-border/80"
+        className="absolute inset-x-0 bottom-0 z-20 h-[3px] cursor-row-resize touch-none bg-border/25 transition-colors hover:bg-border/60 active:bg-border/80"
         onPointerDown={onResizeStart}
         role="separator"
       />

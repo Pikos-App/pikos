@@ -6,6 +6,7 @@ import {
   pointerWithin,
 } from "@dnd-kit/core";
 import { shouldHideSidebar, shouldOverlayPageList } from "@pikos/core";
+import { MOTION } from "@pikos/ui";
 import { AnimatePresence, motion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ import { useIsFullscreen } from "@/shared/hooks/useIsFullscreen";
 import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 import { SIDEBAR_PANEL } from "@/shared/hooks/useSidebarWidth";
 import { useWindowWidth } from "@/shared/hooks/useWindowWidth";
+import { tween } from "@/shared/motion/tween";
 
 import { besideCursor } from "../besideCursor";
 import { usePanelResize } from "../hooks/usePanelResize";
@@ -172,7 +174,7 @@ export function ThreePanelLayout() {
                   exit={{ opacity: 0 }}
                   initial={{ opacity: 0 }}
                   onClick={() => setPageListDrawerOpen(false)}
-                  transition={{ duration: 0.15 }}
+                  transition={tween(MOTION.slow)}
                 />
                 <motion.div
                   animate={{ x: 0 }}

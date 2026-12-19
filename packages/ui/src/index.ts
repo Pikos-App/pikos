@@ -8,12 +8,15 @@ export {
 export * from "./token-types.ts";
 export {
   ALL_TOKENS,
+  EASE_OUT,
+  EASE_OUT_POINTS,
+  MOTION,
   PRIMITIVE_GROUPS,
   PRIMITIVES,
   SEMANTIC_GROUPS,
   SEMANTIC_TOKENS,
-  STRONG_EASE_OUT,
   TAILWIND_ALIAS_GROUPS,
+  TAILWIND_MOTION_DEFAULTS,
   tokenHex,
   tokenValue,
 } from "./tokens.ts";

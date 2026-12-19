@@ -158,8 +158,8 @@
   display: block;
   flex-shrink: 0;
   transition:
-    background var(--transition-fast),
-    border-color var(--transition-fast);
+    background var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out);
 }
 
 .editor-content ul[data-type="taskList"] li > label input[type="checkbox"]:hover {

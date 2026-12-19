@@ -3,7 +3,12 @@
 // because the prettier gate reads app.css like any other file.
 
 import type { ColorScheme, ColorValue, ShadowValue, TokenValue } from "./token-types.ts";
-import { PRIMITIVE_GROUPS, SEMANTIC_GROUPS, TAILWIND_ALIAS_GROUPS } from "./tokens.ts";
+import {
+  PRIMITIVE_GROUPS,
+  SEMANTIC_GROUPS,
+  TAILWIND_ALIAS_GROUPS,
+  TAILWIND_MOTION_DEFAULTS,
+} from "./tokens.ts";
 
 /** The generator locates the block by this marker's first line. */
 export const TOKEN_CSS_START =
@@ -73,8 +78,10 @@ export function renderValue(value: TokenValue): string {
       return `${value.weight} ${value.sizePx}px/${value.lineHeight} var(--font-${value.family})`;
     case "length":
       return `${value.value}${value.unit}`;
-    case "transition":
-      return `${value.durationMs}ms ${value.easing}`;
+    case "duration":
+      return `${value.ms}ms`;
+    case "easing":
+      return value.curve;
     default:
       return renderColor(value);
   }
@@ -163,6 +170,8 @@ function renderTailwindBridge(): string[] {
     out.push(...groupBanner(group.comment, "──"));
     for (const a of group.aliases) out.push(`  --color-${a.name}: var(--${a.from});`);
   }
+  out.push("", ...groupBanner(["Motion defaults"], "──"));
+  for (const d of TAILWIND_MOTION_DEFAULTS) out.push(`  --${d.name}: var(--${d.from});`);
   return out;
 }
 

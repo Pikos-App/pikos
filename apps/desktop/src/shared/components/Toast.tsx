@@ -1,8 +1,11 @@
+import { MOTION } from "@pikos/ui";
 import { AnimatePresence, motion } from "framer-motion";
 import type { FocusEvent } from "react";
 import { useEffect, useRef } from "react";
 
+import { Button } from "@/components/ui/button";
 import { type Countdown, startCountdown } from "@/shared/motion/countdown";
+import { tween } from "@/shared/motion/tween";
 
 import { FLOATING_CLASS } from "./floatingPanel";
 
@@ -101,27 +104,22 @@ function SingleToast({
 
   return (
     <motion.div
-      animate={{ opacity: 1, y: 0 }}
+      animate={{ opacity: 1, transition: tween(MOTION.base), y: 0 }}
       aria-label={item.label}
       className={`relative flex w-[calc(20rem*var(--ui-text-scale,1))] items-center gap-3 overflow-hidden px-3 py-2.5 ${FLOATING_CLASS}`}
-      exit={{ opacity: 0, y: 8 }}
+      exit={{ opacity: 0, transition: tween(MOTION.quick), y: 4 }}
       initial={{ opacity: 0, y: 8 }}
       onBlur={handleBlur}
       onFocus={() => hold("focused")}
       onMouseEnter={() => hold("hovering")}
       onMouseLeave={() => release("hovering")}
       role={action ? "alert" : "status"}
-      transition={{ duration: 0.18 }}
     >
       <span className="min-w-0 flex-1 text-sm break-words text-foreground">{item.label}</span>
       {action && (
-        <button
-          aria-label={action.label}
-          className="shrink-0 text-xs font-medium text-action"
-          onClick={handleAction}
-        >
+        <Button className="shrink-0" onClick={handleAction} variant="link">
           {action.label}
-        </button>
+        </Button>
       )}
       <div className="absolute bottom-0 left-0 h-[2px] w-full bg-primary/20">
         <div className="h-full origin-left bg-primary/50" data-toast-countdown ref={barRef} />
@@ -135,9 +133,14 @@ export function Toast({ duration = 5000, items, onDismiss }: ToastProps) {
     <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2">
       <AnimatePresence mode="popLayout">
         {items.map((item) => (
-          <div className="pointer-events-auto" key={item.id}>
+          <motion.div
+            className="pointer-events-auto"
+            key={item.id}
+            layout="position"
+            transition={tween(MOTION.base)}
+          >
             <SingleToast duration={duration} item={item} onDismiss={onDismiss} />
-          </div>
+          </motion.div>
         ))}
       </AnimatePresence>
     </div>
