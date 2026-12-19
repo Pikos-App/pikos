@@ -137,7 +137,7 @@ appTest("quick add has no long tasks during NLP input @perf", async ({ app }) =>
 
   await app.keyboard.press(mod("Mod+n"));
   await expect(app.getByRole("dialog", { name: "Quick Add" })).toBeVisible();
-  await app.keyboard.type("weekly team standup @tomorrow at 9am !high #work #meetings", {
+  await app.keyboard.type("weekly team standup @today at 9am !high #work #meetings", {
     delay: 15,
   });
 

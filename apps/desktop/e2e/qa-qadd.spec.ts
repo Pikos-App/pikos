@@ -8,6 +8,7 @@ import {
   mod,
   quickAdd,
   sidebarRow,
+  typedDate,
 } from "./fixtures";
 
 function quickAddParts(app: Page) {
@@ -440,7 +441,7 @@ appTest(
     const schedule = app.getByRole("button", { name: /^(Scheduled: |Set schedule)/ });
 
     await appTest.step("QADD-13 Morning pages tomorrow 9am lands at 9 AM tomorrow", async () => {
-      await quickAdd(app, "Morning pages tomorrow 9am");
+      await quickAdd(app, `Morning pages ${await typedDate(app, 1)} 9am`);
       await openRow(app, "Morning pages");
       await expect(schedule).toHaveAccessibleName(/^Scheduled: Tomorrow.*9(:00)?\s?AM/i);
     });

@@ -29,7 +29,7 @@ import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { expect, mod, quickAdd, test } from "./fixtures";
+import { expect, mod, quickAdd, test, typedDate } from "./fixtures";
 
 declare global {
   interface Window {
@@ -109,7 +109,7 @@ test(
     const expectClean = await bootUnderReleaseCsp(page);
 
     // A policy can also deny what only loads on use: a lazy chunk, a font, a worker.
-    await quickAdd(page, "Under the shipped policy tomorrow at 3pm");
+    await quickAdd(page, `Under the shipped policy ${await typedDate(page, 1)} at 3pm`);
     await page
       .locator("[data-page-list-item]")
       .filter({ hasText: "Under the shipped policy" })

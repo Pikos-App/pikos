@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { test as appTest, createFolder, mod, sidebarRow } from "./fixtures";
+import { test as appTest, createFolder, mod, sidebarRow, typedDate } from "./fixtures";
 
 appTest("create page via Quick Add @smoke", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
@@ -15,7 +15,7 @@ appTest("create page via Quick Add @smoke", async ({ app }) => {
   await expect(dialog.getByRole("button", { name: "Priority: No priority" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Tags: none" })).toBeVisible();
 
-  await input.fill("team meeting @tomorrow at 2pm !high #work");
+  await input.fill(`team meeting ${await typedDate(app, 1)} at 2pm !high #work`);
   await expect(dialog.getByRole("button", { name: /Scheduled:/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Priority: High" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Tags: work" })).toBeVisible();
@@ -29,7 +29,8 @@ appTest("create page via Quick Add @smoke", async ({ app }) => {
 // scheduledEnd so the chip doesn't collapse to the start day.
 
 appTest("Quick Add parses multi-day all-day ranges", async ({ app }) => {
-  // Dec 28-31 is the latest safe span; chrono.forwardDate rolls it past Dec 28, so the label may carry a year suffix. The regex tolerates both.
+  // Next year's, so the span is always ahead and its year always printed.
+  const year = await app.evaluate(() => new Date().getFullYear() + 1);
   async function openQuickAdd() {
     await app.keyboard.press(mod("Mod+n"));
     await expect(app.getByRole("dialog", { name: "Quick Add" })).toBeVisible();
@@ -39,24 +40,24 @@ appTest("Quick Add parses multi-day all-day ranges", async ({ app }) => {
   const input = app.getByRole("textbox", { name: "Quick Add input" });
 
   await openQuickAdd();
-  await input.fill("trip Dec 28-31");
-  await expect(dialog.getByRole("button", { name: /Scheduled: Dec 28.*31/ })).toBeVisible();
+  await input.fill(`trip Mar 10-13, ${year}`);
+  await expect(dialog.getByRole("button", { name: /Scheduled: Mar 10.*13/ })).toBeVisible();
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
 
   // Chrono reads "28 through 31" as a time range; the normalizer rewrites it to "28 to 31" so both syntaxes give the same span.
   await openQuickAdd();
-  await input.fill("offsite Dec 28 through 31");
-  await expect(dialog.getByRole("button", { name: /Scheduled: Dec 28.*31/ })).toBeVisible();
+  await input.fill(`offsite Mar 10 through 13, ${year}`);
+  await expect(dialog.getByRole("button", { name: /Scheduled: Mar 10.*13/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: /Tomorrow/ })).not.toBeVisible();
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
 
   await openQuickAdd();
-  await input.fill("review Dec 28");
-  const chip = dialog.getByRole("button", { name: /Scheduled: \w{3}, Dec 28/ });
+  await input.fill(`review Mar 10, ${year}`);
+  const chip = dialog.getByRole("button", { name: /Scheduled: \w{3}, Mar 10/ });
   await expect(chip).toBeVisible();
-  await expect(chip).not.toHaveAccessibleName(/31/);
+  await expect(chip).not.toHaveAccessibleName(/13/);
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
 
@@ -64,10 +65,10 @@ appTest("Quick Add parses multi-day all-day ranges", async ({ app }) => {
   const offsiteItem = app.locator("[data-page-list-item]").filter({ hasText: "offsite" });
   const reviewItem = app.locator("[data-page-list-item]").filter({ hasText: "review" });
 
-  await expect(tripItem).toContainText(/Dec 28.*31/);
-  await expect(offsiteItem).toContainText(/Dec 28.*31/);
-  await expect(reviewItem).toContainText(/Dec 28/);
-  await expect(reviewItem).not.toContainText(/31/);
+  await expect(tripItem).toContainText(/Mar 10.*13/);
+  await expect(offsiteItem).toContainText(/Mar 10.*13/);
+  await expect(reviewItem).toContainText(/Mar 10/);
+  await expect(reviewItem).not.toContainText(/13/);
 });
 
 appTest("create recurring page shows recurrence label", async ({ app }) => {
@@ -255,7 +256,7 @@ appTest(
     await expect(dialog.getByRole("button", { name: "Priority: High" })).toBeVisible();
 
     // Keep typing: NLP would normally set priority=low from !low; the manual flag must prevent it.
-    await input.fill("report !low tomorrow");
+    await input.fill(`report !low ${await typedDate(app, 1)}`);
     // Wait for the 200ms parse debounce; the Date chip filling is the observable signal.
     await expect(dialog.getByRole("button", { name: /Scheduled:/ })).toBeVisible({ timeout: 2000 });
     await expect(dialog.getByRole("button", { name: "Priority: High" })).toBeVisible();
@@ -273,7 +274,8 @@ appTest(
     const input = app.getByRole("textbox", { name: "Quick Add input" });
 
     // Type a date so the preset has an anchor (presets show details tied to anchorDate).
-    await input.fill("review tomorrow");
+    const tomorrow = await typedDate(app, 1);
+    await input.fill(`review ${tomorrow}`);
     await expect(dialog.getByRole("button", { name: /Scheduled:/ })).toBeVisible({ timeout: 2000 });
 
     await dialog.getByRole("button", { name: "Set repeat" }).click();
@@ -281,7 +283,7 @@ appTest(
     await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible();
 
     // Conflicting recurrence NLP would normally infer WEEKLY; the tag is an observable signal that the parse fired.
-    await input.fill("review tomorrow every monday #work");
+    await input.fill(`review ${tomorrow} every monday #work`);
     await expect(dialog.getByRole("button", { name: /Tags: work/ })).toBeVisible({ timeout: 2000 });
     await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible();
   }
@@ -339,7 +341,9 @@ appTest("add recurrence to a page from the byline", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
   const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
-  await app.getByRole("textbox", { name: "Quick Add input" }).fill("workout tomorrow");
+  await app
+    .getByRole("textbox", { name: "Quick Add input" })
+    .fill(`workout ${await typedDate(app, 1)}`);
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
 
@@ -381,14 +385,17 @@ appTest("token-only Quick Add input creates an Untitled page", async ({ app }) =
   const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
 
-  await app.getByRole("textbox", { name: "Quick Add input" }).fill("tomorrow");
+  const date = await typedDate(app, 1);
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill(date);
   await app.keyboard.press("Enter");
   await expect(dialog).not.toBeVisible();
 
   const untitled = app.locator("[data-page-list-item]").filter({ hasText: "Untitled" });
   await expect(untitled).toBeVisible();
-  const literalTomorrow = app.locator("[data-page-list-item]").filter({ hasText: /^tomorrow$/i });
-  await expect(literalTomorrow).toHaveCount(0);
+  const literalDate = app
+    .locator("[data-page-list-item]")
+    .filter({ hasText: new RegExp(`^${date}`) });
+  await expect(literalDate).toHaveCount(0);
 });
 
 appTest("Shift+Enter adds page and opens it in the editor", async ({ app }) => {
@@ -519,7 +526,8 @@ appTest(
     await expect(dialog).toBeVisible();
 
     const input = app.getByRole("textbox", { name: "Quick Add input" });
-    await input.fill("review tomorrow");
+    const tomorrow = await typedDate(app, 1);
+    await input.fill(`review ${tomorrow}`);
     await expect(dialog.getByRole("button", { name: /Scheduled:/ })).toBeVisible({ timeout: 2000 });
 
     await dialog.getByRole("button", { name: /Scheduled:/ }).click();
@@ -527,7 +535,7 @@ appTest(
     await expect(dialog.getByRole("button", { name: "Set schedule" })).toBeVisible();
 
     // A date in later text must not auto-fill the chip (manual override); the tag shows the parse fired.
-    await input.fill("review tomorrow next week #work");
+    await input.fill(`review ${tomorrow} #work`);
     await expect(dialog.getByRole("button", { name: /Tags: work/ })).toBeVisible({ timeout: 2000 });
     await expect(dialog.getByRole("button", { name: "Set schedule" })).toBeVisible();
   }
