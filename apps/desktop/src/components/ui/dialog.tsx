@@ -31,7 +31,7 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       className={cn(
-        "fixed inset-0 z-50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 z-50 ease-out data-[state=closed]:animate-out data-[state=closed]:duration-(--motion-quick) data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--motion-base) data-[state=open]:fade-in-0",
         FLOATING_OVERLAY_CLASS,
         className
       )}
@@ -61,7 +61,7 @@ function DialogContent({
       <DialogPrimitive.Content
         className={cn(
           // eslint-disable-next-line pikos/no-bare-outline-none -- Radix focuses the dialog itself only until its first control takes focus
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 p-6 duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
+          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 p-6 ease-out outline-none data-[state=closed]:animate-out data-[state=closed]:duration-(--motion-quick) data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--motion-slow) data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-96 sm:max-w-lg",
           FLOATING_DIALOG_CLASS,
           className
         )}

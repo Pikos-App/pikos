@@ -168,6 +168,7 @@ function renderPopup() {
         appendTo: () => document.body,
         arrow: false,
         content: renderer.element,
+        duration: 0,
         getReferenceClientRect: props.clientRect as () => DOMRect,
         interactive: true,
         placement: "bottom-start",

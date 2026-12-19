@@ -1003,6 +1003,30 @@ html.dragging-resize * {
       animation-duration: 900ms !important;
       animation-timing-function: linear;
     }
+
+    /* Popovers, dialogs and tooltips dissolve rather than cut: their scale is motion-safe only,
+       so all that's left to play is the fade. Menus still open and close at once. */
+    [data-slot="popover-content"],
+    [data-slot="dialog-content"],
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="alert-dialog-overlay"],
+    [data-slot="tooltip-content"],
+    .link-popover {
+      animation-duration: var(--motion-quick) !important;
+    }
+
+    /* Progress isn't decoration, so a spinner keeps turning. */
+    .animate-spin,
+    .animate-pulse {
+      animation-iteration-count: infinite !important;
+    }
+    .animate-spin {
+      animation-duration: 1s !important;
+    }
+    .animate-pulse {
+      animation-duration: 2s !important;
+    }
   }
 }
 

@@ -1,9 +1,17 @@
 // The list's motion after a tick (PKOS-0260): a tick by Space animates exactly as a click, and every
 // tick in a fast run plays in full from where things are, never queued, skipped or shortened.
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-import { test as appTest, expect, mod, openCalendarMode, quickAdd } from "./fixtures";
+import {
+  test as appTest,
+  centreInView,
+  expect,
+  mod,
+  openCalendarMode,
+  openEditorForPage,
+  quickAdd,
+} from "./fixtures";
 
 interface SeenAnimation {
   kind: "copy" | "glide";
@@ -93,7 +101,7 @@ appTest("Undo by Cmd+Z brings a row back as a click on Undo does", async ({ app 
   const id = await row(app, "undo-a").getAttribute("data-page-id");
   await watchMotion(app);
   const returns = async () =>
-    (await seenMotion(app)).filter((a) => a.row === id && a.duration === 120).length;
+    (await seenMotion(app)).filter((a) => a.row === id && a.duration === 240).length;
 
   await deleteByMenu(app, "undo-a");
   const glidesAfterDelete = await count(app, "glide");
@@ -134,10 +142,10 @@ appTest("every tick in a fast run plays in full", async ({ app }) => {
   await expect.poll(() => count(app, "copy")).toBe(3);
   const seen = await seenMotion(app);
   for (const copy of seen.filter((a) => a.kind === "copy")) {
-    expect(copy).toMatchObject({ delay: 40, duration: 160 });
+    expect(copy).toMatchObject({ delay: 100, duration: 240 });
   }
   const glides = seen.filter((a) => a.kind === "glide");
-  for (const glide of glides) expect([160, 180]).toContain(glide.duration);
+  for (const glide of glides) expect([240, 320]).toContain(glide.duration);
   const restarted = glides.filter((g, i) => glides.findIndex((o) => o.row === g.row) !== i);
   expect(restarted.length).toBeGreaterThan(0);
 });
@@ -151,7 +159,7 @@ appTest("with Reduce Motion a tick cross-fades its copy and the rows jump", asyn
   await expect.poll(() => count(app, "copy")).toBe(1);
 
   const seen = await seenMotion(app);
-  expect(seen.find((a) => a.kind === "copy")).toMatchObject({ delay: 0, duration: 120 });
+  expect(seen.find((a) => a.kind === "copy")).toMatchObject({ delay: 0, duration: 150 });
   expect(seen.filter((a) => a.kind === "glide")).toHaveLength(0);
 });
 
@@ -244,3 +252,155 @@ appTest("with Reduce Motion a menu pick closes the menu at once", async ({ app }
   await expect(app.locator('[role="menu"]')).toHaveCount(0);
   expect(await seenMenuExit(app)).not.toContain("menu-pick-out");
 });
+
+const EASE_OUT = "cubic-bezier(0.25, 1, 0.5, 1)";
+/** tw-animate's `zoom-in-96`, as WebKit computes it. */
+const GROWN_FROM = "calc(96*1%)";
+
+interface SeenCssAnimation {
+  name: string;
+  duration: number;
+  easing: string;
+  /** The element's data-state when the animation started. */
+  state: string | null;
+  /** The scale an enter animation starts from, as tw-animate reads it. */
+  enterScale: string;
+}
+
+/** Records, each frame, every CSS animation that starts on an element matching `selector`. */
+async function watchCssAnimations(app: Page, selector: string) {
+  await app.evaluate((selector) => {
+    const seen: SeenCssAnimation[] = [];
+    const known = new WeakSet<Animation>();
+    (window as unknown as { __css: SeenCssAnimation[] }).__css = seen;
+
+    function frame() {
+      for (const el of document.querySelectorAll(selector)) {
+        for (const animation of el.getAnimations()) {
+          if (!(animation instanceof CSSAnimation) || known.has(animation)) continue;
+          known.add(animation);
+          const style = getComputedStyle(el);
+          seen.push({
+            duration: Number(animation.effect?.getTiming().duration),
+            easing: style.animationTimingFunction,
+            enterScale: style.getPropertyValue("--tw-enter-scale").trim(),
+            name: animation.animationName,
+            state: el.getAttribute("data-state"),
+          });
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }, selector);
+}
+
+const seenCss = (app: Page) =>
+  app.evaluate(() => (window as unknown as { __css: SeenCssAnimation[] }).__css);
+
+async function openSchedulePicker(app: Page, title: string): Promise<Locator> {
+  await quickAdd(app, `${title} today`);
+  await openEditorForPage(app, title);
+  await app.getByRole("button", { name: /^Scheduled: / }).click();
+  const picker = app.getByRole("dialog", { name: "Schedule picker" });
+  await expect(picker).toBeVisible();
+  return picker;
+}
+
+appTest("a popover grows from its anchor, then fades out quickly", async ({ app }) => {
+  await watchCssAnimations(app, '[data-slot="popover-content"]');
+  const picker = await openSchedulePicker(app, "grow-a");
+
+  await app.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+
+  const seen = await seenCss(app);
+  expect(seen.find((a) => a.name === "enter")).toMatchObject({
+    duration: 240,
+    easing: EASE_OUT,
+    enterScale: GROWN_FROM,
+    state: "open",
+  });
+  expect(seen.find((a) => a.name === "exit")).toMatchObject({ duration: 150, state: "closed" });
+});
+
+appTest("a menu opens at once and fades out on Escape", async ({ app }) => {
+  await quickAdd(app, "menu-a");
+  await watchCssAnimations(app, '[role="menu"]');
+
+  await row(app, "menu-a").click({ button: "right" });
+  await expect(app.getByRole("menu")).toBeVisible();
+  await app.keyboard.press("Escape");
+  await expect(app.getByRole("menu")).toHaveCount(0);
+
+  const seen = await seenCss(app);
+  expect(seen.filter((a) => a.state === "open")).toEqual([]);
+  expect(seen).toEqual([expect.objectContaining({ duration: 150, name: "exit" })]);
+});
+
+appTest("a dialog presents over the slow length and leaves quickly", async ({ app }) => {
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
+  await app.getByRole("button", { exact: true, name: "General" }).click();
+  const reset = app.getByRole("button", { exact: true, name: "Reset" });
+  await centreInView(reset);
+  await watchCssAnimations(app, '[data-slot="alert-dialog-content"]');
+
+  await reset.click();
+  await app.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(app.getByRole("alertdialog")).toHaveCount(0);
+
+  const seen = await seenCss(app);
+  expect(seen.find((a) => a.name === "enter")).toMatchObject({
+    duration: 320,
+    enterScale: GROWN_FROM,
+  });
+  expect(seen.find((a) => a.name === "exit")).toMatchObject({ duration: 150 });
+});
+
+appTest("with Reduce Motion a popover cross-fades rather than cutting", async ({ app }) => {
+  await app.emulateMedia({ reducedMotion: "reduce" });
+  await watchCssAnimations(app, '[data-slot="popover-content"]');
+  await openSchedulePicker(app, "calm-pop");
+
+  const seen = await seenCss(app);
+  const enter = seen.find((a) => a.name === "enter");
+  expect(enter).toMatchObject({ duration: 150 });
+  expect(enter?.enterScale).not.toMatch(/96/);
+});
+
+appTest("the slash menu opens at once, mid-typing", async ({ app }) => {
+  await quickAdd(app, "slash-a");
+  await openEditorForPage(app, "slash-a");
+
+  await app.keyboard.type("/");
+  const box = app.locator('.tippy-box[data-theme="slash-menu"]');
+  await expect(box).toBeVisible();
+  const style = await box.evaluate((el) => {
+    const computed = getComputedStyle(el);
+    return { duration: computed.transitionDuration, opacity: computed.opacity };
+  });
+
+  expect(style).toEqual({ duration: "0s", opacity: "1" });
+});
+
+appTest(
+  "every transition in the window runs on the scale's curve, none cut to 0s",
+  async ({ app }) => {
+    const timings = await app.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("[class*='transition']")].map((el) => {
+        const style = getComputedStyle(el);
+        return {
+          durations: style.transitionDuration,
+          easing: style.transitionTimingFunction,
+          what: el.getAttribute("aria-label") ?? el.className.slice(0, 60),
+        };
+      })
+    );
+
+    expect(timings.length).toBeGreaterThan(0);
+    expect(timings.filter((t) => t.durations.split(", ").every((d) => d === "0s"))).toEqual([]);
+    const isOnTheCurve = (easing: string) =>
+      easing.split(EASE_OUT).join("").replace(/[\s,]/g, "") === "";
+    expect(timings.filter((t) => !isOnTheCurve(t.easing))).toEqual([]);
+  }
+);
