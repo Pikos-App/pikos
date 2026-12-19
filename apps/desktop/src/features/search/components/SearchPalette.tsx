@@ -532,6 +532,11 @@ export function SearchPalette() {
         aria-label="Search pages"
         className={FLOATING_PANEL_CLASS}
         data-command-palette=""
+        onCloseAutoFocus={(e) => {
+          if (!findTakesFocusRef.current) return;
+          findTakesFocusRef.current = false;
+          e.preventDefault();
+        }}
         // Radix's focus scope selects an input's contents when it autofocuses,
         // which makes the first keystroke replace a prefill rather than extend
         // it. Focus it here instead, caret collapsed to the end.
@@ -541,11 +546,6 @@ export function SearchPalette() {
           if (!input) return;
           input.focus();
           input.setSelectionRange(input.value.length, input.value.length);
-        }}
-        onCloseAutoFocus={(e) => {
-          if (!findTakesFocusRef.current) return;
-          findTakesFocusRef.current = false;
-          e.preventDefault();
         }}
         overlayClassName={FLOATING_PANEL_OVERLAY_CLASS}
       >
