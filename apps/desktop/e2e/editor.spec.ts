@@ -468,24 +468,18 @@ appTest(
   }
 );
 
-// The calendar hides the page rather than closing it, so a session runs on beneath it, with the
-// sidebar button in the calendar's toolbar as the way back to the panels.
-
-appTest("a focus session runs on under the calendar", async ({ app }) => {
+appTest("showing the calendar ends a focus session and brings back the panels", async ({ app }) => {
   await quickAdd(app, "Deep work");
   await openEditorForPage(app, "Deep work");
 
   await app.getByRole("button", { name: "Start focus timer" }).click();
   await app.getByRole("button", { name: "Show calendar" }).click();
-  await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
-
-  await app.getByRole("button", { name: "Show page" }).click();
-  await expect(app.getByRole("button", { name: "Stop focus timer" })).toBeVisible();
-
-  await app.getByRole("button", { name: "Show calendar" }).click();
-  await app.getByRole("button", { name: "Show sidebar" }).click();
+  await expect(app.getByRole("status", { name: "Under 30 seconds, not recorded" })).toBeVisible();
   await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
   await expect(app.locator("[data-page-list-item]").getByText("Deep work")).toBeVisible();
+
+  await app.getByRole("button", { name: "Show page" }).click();
+  await expect(app.getByRole("button", { name: "Start focus timer" })).toBeVisible();
 });
 
 /** One second over the 30 s below which a session is discarded unrecorded. */
