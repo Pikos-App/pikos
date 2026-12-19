@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { FolderChip } from "@/shared/components/FolderChip";
 import { InsertionLine } from "@/shared/components/InsertionLine";
 import { LIST_ROW_SLOT } from "@/shared/components/listRow";
+import { PaneResizeHandle } from "@/shared/components/PaneResizeHandle";
 import { RollingCount } from "@/shared/components/RollingCount";
 import { ScrollEdge } from "@/shared/components/ScrollEdge";
 import { ViewTitle } from "@/shared/components/ViewTitle";
@@ -973,14 +974,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         </div>
       )}
 
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- pointer-only resize, kbd control deferred to the post-launch a11y backlog */}
-      <div
-        aria-label="Resize page list"
-        aria-orientation="vertical"
-        className="absolute top-0 right-0 h-full w-px cursor-col-resize border-r border-border-hairline transition-[width,background-color,border-color] duration-[var(--transition-fast)] hover:w-[3px] hover:border-r-0 hover:bg-border/40 data-[dragging]:w-[3px] data-[dragging]:border-r-0 data-[dragging]:bg-border/60"
-        onMouseDown={onResizeStart}
-        role="separator"
-      />
+      <PaneResizeHandle label="Resize page list" onResizeStart={onResizeStart} />
     </div>
   );
 }

@@ -35,6 +35,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { LIST_ROW_BOX, LIST_ROW_PADDING, LIST_ROW_SLOT } from "@/shared/components/listRow";
+import { PaneResizeHandle } from "@/shared/components/PaneResizeHandle";
 import { ICON_BUTTON_CLASS } from "@/shared/components/TooltipIconButton";
 import { ViewTitle } from "@/shared/components/ViewTitle";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
@@ -378,14 +379,7 @@ export function TrashPanel({
         )}
       </div>
 
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- pointer-only resize, kbd control deferred to the post-launch a11y backlog */}
-      <div
-        aria-label="Resize page list"
-        aria-orientation="vertical"
-        className="absolute top-0 right-0 h-full w-px cursor-col-resize border-r border-border-hairline transition-[width,background-color,border-color] duration-[var(--transition-fast)] hover:w-[3px] hover:border-r-0 hover:bg-border/40 data-[dragging]:w-[3px] data-[dragging]:border-r-0 data-[dragging]:bg-border/60"
-        onMouseDown={onResizeStart}
-        role="separator"
-      />
+      <PaneResizeHandle label="Resize page list" onResizeStart={onResizeStart} />
 
       <ConfirmDialog
         action={{
