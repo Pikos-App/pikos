@@ -22,7 +22,7 @@ import {
   writableFolders,
 } from "@pikos/core";
 import { Bell } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,8 @@ import { createLogger } from "@/shared/logger";
 
 import { useQuickAddPlaceholder } from "../hooks/useQuickAddPlaceholder";
 import { type Added, useShowWhereAdded } from "../hooks/useShowWhereAdded";
+import type { QuickAddDraft } from "./quickAddDraft";
+import { forgetQuickAddDraft, keepQuickAddDraft, recentQuickAddDraft } from "./quickAddDraft";
 import { QuickAddInput } from "./QuickAddInput";
 
 const log = createLogger("QuickAddDialog");
@@ -98,6 +100,7 @@ export function QuickAddDialog() {
   const { openDialog, setOpenDialog } = useUI();
   const isOpen = openDialog === "quick-add";
   const { markInCalendar, showWhereAdded } = useShowWhereAdded();
+  const bodyRef = useRef<QuickAddBodyHandle>(null);
 
   // Mod+N opens the dialog from anywhere; idempotent when already open.
   useKeyboardShortcut("Mod+N", () => setOpenDialog("quick-add"), {
@@ -106,7 +109,11 @@ export function QuickAddDialog() {
     label: "New page",
   });
 
+  /** Only a close the person asked for, like Escape or a click away, comes through here: adding a
+   *  page closes through `onClose`, and leaves no draft. */
   function handleOpenChange(next: boolean) {
+    const draft = next ? null : bodyRef.current?.draft();
+    if (draft) keepQuickAddDraft(draft);
     setOpenDialog(next ? "quick-add" : null);
   }
 
@@ -130,11 +137,16 @@ export function QuickAddDialog() {
             onAdded={showWhereAdded}
             onBatchAdded={markInCalendar}
             onClose={() => setOpenDialog(null)}
+            ref={bodyRef}
           />
         )}
       </DialogContent>
     </Dialog>
   );
+}
+
+interface QuickAddBodyHandle {
+  draft: () => QuickAddDraft;
 }
 
 interface QuickAddDialogBodyProps {
@@ -143,9 +155,10 @@ interface QuickAddDialogBodyProps {
   /** Cmd+Enter added a page and the dialog stays open. */
   onBatchAdded: (added: Added) => void;
   onClose: () => void;
+  ref: React.Ref<QuickAddBodyHandle>;
 }
 
-function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBodyProps) {
+function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDialogBodyProps) {
   const { createPage, createRecurrence, folders, scheduleOnce, tags, updatePage } = usePages();
   const allTagNames = tags.map((t) => t.name);
   const { activeViewId, dialogPrefill, openPage, rightPanel } = useUI();
@@ -162,7 +175,9 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
   // Beside the calendar, Today and Upcoming date a page to the day it shows, the one being looked at.
   const viewDay = rightPanel === "calendar" ? calendarDay : localToday();
 
-  const [inputValue, setInputValue] = useState(() => dialogPrefill ?? "");
+  // Words opened with on purpose, like a prefill, win over words closed by accident.
+  const [draft] = useState(() => (dialogPrefill ? null : recentQuickAddDraft()));
+  const [inputValue, setInputValue] = useState(() => dialogPrefill ?? draft?.text ?? "");
   const [shake, setShake] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   // A refused write needs words on screen. The empty-title case explains itself
@@ -176,17 +191,21 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
 
   const [defaultDate] = useState<string | null>(() => (dateActiveToday ? viewDay : null));
   /** Set by hand, from the date chip or Cmd+T, and dropped when a date or time is typed after it. */
-  const [pickedSchedule, setPickedSchedule] = useState<Schedule | null>(null);
-  const [priorityValue, setPriorityValue] = useState<PagePriority>(0);
-  const [folderValue, setFolderValue] = useState<string | null>(initialFolderId);
+  const [pickedSchedule, setPickedSchedule] = useState<Schedule | null>(
+    () => draft?.pickedSchedule ?? null
+  );
+  const [priorityValue, setPriorityValue] = useState<PagePriority>(() => draft?.priority ?? 0);
+  const [folderValue, setFolderValue] = useState<string | null>(() =>
+    draft?.folderId ? draft.folderId.value : initialFolderId
+  );
   const [nlpTags, setNlpTags] = useState<string[]>([]);
-  const [manualTags, setManualTags] = useState<string[]>([]);
+  const [manualTags, setManualTags] = useState<string[]>(() => draft?.manualTags ?? []);
   const tagsValue = [...new Set([...nlpTags, ...manualTags])];
 
-  const [priorityManual, setPriorityManual] = useState(false);
-  const [folderManual, setFolderManual] = useState(false);
-  const [rruleValue, setRruleValue] = useState<string | null>(null);
-  const [rruleManual, setRruleManual] = useState(false);
+  const [priorityManual, setPriorityManual] = useState(() => draft?.priority != null);
+  const [folderManual, setFolderManual] = useState(() => draft?.folderId != null);
+  const [rruleValue, setRruleValue] = useState<string | null>(() => draft?.rrule?.value ?? null);
+  const [rruleManual, setRruleManual] = useState(() => draft?.rrule != null);
   const [finiteLabel, setFiniteLabel] = useState<string | null>(null);
   // Preview only — reminders have no chip to set them from here (the picker
   // needs a page id), so the parse is the single source and submit re-reads it.
@@ -253,6 +272,22 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
     if (addedFeedback !== null) return;
     inputRef.current?.focus();
   }, [addedFeedback]);
+
+  // Selected, so Return adds the words and typing replaces them.
+  useEffect(() => {
+    if (draft) inputRef.current?.select();
+  }, []);
+
+  useImperativeHandle(ref, () => ({
+    draft: () => ({
+      folderId: folderManual ? { value: folderValue } : null,
+      manualTags,
+      pickedSchedule,
+      priority: priorityManual ? priorityValue : null,
+      rrule: rruleManual ? { value: rruleValue } : null,
+      text: inputValue,
+    }),
+  }));
 
   useKeyboardShortcut(
     "Mod+T",
@@ -352,7 +387,9 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
 
     const result = parseInput(trimmed);
     try {
-      return await executeCreate(result);
+      const added = await executeCreate(result);
+      forgetQuickAddDraft();
+      return added;
     } catch (e) {
       log.error("quick add failed", e);
       setSubmitError(storageErrorUserMessage(toStorageError(e), "adding the page"));

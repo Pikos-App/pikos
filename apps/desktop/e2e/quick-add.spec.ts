@@ -532,3 +532,48 @@ appTest(
     await expect(dialog.getByRole("button", { name: "Set schedule" })).toBeVisible();
   }
 );
+
+appTest(
+  "Quick Add closed by Escape opens again with its words selected and its picked chips",
+  async ({ app }) => {
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
+    const input = app.getByRole("textbox", { name: "Quick Add input" });
+    await app.keyboard.press(mod("Mod+n"));
+    await input.fill("Book flights for the conf");
+    await dialog.getByRole("button", { name: "Priority: No priority" }).click();
+    await app.getByRole("menuitemradio", { name: /High/ }).click();
+    await expect(dialog.getByRole("button", { name: "Priority: High" })).toBeVisible();
+    await expect(input).toBeFocused();
+    await app.keyboard.press("Escape");
+    await expect(dialog).not.toBeVisible();
+
+    await app.keyboard.press(mod("Mod+n"));
+
+    await expect(input).toHaveValue("Book flights for the conf");
+    await expect(dialog.getByRole("button", { name: "Priority: High" })).toBeVisible();
+    const selected = await input.evaluate((el: HTMLInputElement) => [
+      el.selectionStart,
+      el.selectionEnd,
+    ]);
+    expect(selected).toEqual([0, "Book flights for the conf".length]);
+
+    await app.keyboard.type("Something else");
+    await expect(input).toHaveValue("Something else");
+  }
+);
+
+appTest("Quick Add opens empty after the page it held was added", async ({ app }) => {
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
+  const input = app.getByRole("textbox", { name: "Quick Add input" });
+  await app.keyboard.press(mod("Mod+n"));
+  await input.fill("Book flights");
+  await app.keyboard.press("Escape");
+  await app.keyboard.press(mod("Mod+n"));
+  await expect(input).toHaveValue("Book flights");
+  await app.keyboard.press("Enter");
+  await expect(dialog).not.toBeVisible();
+
+  await app.keyboard.press(mod("Mod+n"));
+
+  await expect(input).toHaveValue("");
+});
