@@ -345,6 +345,56 @@ export function dayFrom(page: Page, offset: number) {
   }, offset);
 }
 
+/** A day `offset` from today as Quick Add reads it, with its year: "Dec 20, 2026". Read in the
+ *  browser, so it's the lane's zone. With the year spelled out, Quick Add takes the day as typed
+ *  whenever the test runs, where a month-day alone moves to next year once it has passed. */
+export function typedDate(page: Page, offset: number): Promise<string> {
+  return page.evaluate((days) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return d.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+  }, offset);
+}
+
+/** The open week view's last day, spelled as `typedDate` spells one, so a page there sits in the
+ *  rightmost column whatever day the test runs, where a day counted from today, like tomorrow,
+ *  falls off the week at its edge. */
+export async function lastDayOfWeek(page: Page): Promise<string> {
+  const label = await page
+    .getByRole("region", { name: "Week calendar" })
+    .getByLabel(/^All-day events,/)
+    .last()
+    .getAttribute("aria-label");
+  const [month = "", day = ""] = (label ?? "").split(" ").slice(-2);
+  const today = await page.evaluate(() => ({
+    month: new Date().getMonth(),
+    year: new Date().getFullYear(),
+  }));
+  const isNextYear = month === "January" && today.month === 11;
+  const year = isNextYear ? today.year + 1 : today.year;
+
+  return `${month.slice(0, 3)} ${day}, ${year}`;
+}
+
+/** A date `offset` days from today as the app prints it: in a list ("Dec 20", or "Jan 2, 2027"
+ *  in another year) or in a sentence about a run of days ("Sun Dec 20"). The list shape carries
+ *  the year only off this year, so a test that drops it fails on the days its date crosses one. */
+export async function dayLabel(page: Page, offset: number, shape: "list" | "gap"): Promise<string> {
+  return page.evaluate(
+    ([days, kind]) => {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      const month = d.toLocaleDateString("en-US", { month: "short" });
+      const day = d.getDate();
+      const isAnotherYear = d.getFullYear() !== new Date().getFullYear();
+      if (kind === "list")
+        return isAnotherYear ? `${month} ${day}, ${d.getFullYear()}` : `${month} ${day}`;
+      return `${d.toLocaleDateString("en-US", { weekday: "short" })} ${month} ${day}`;
+    },
+    [offset, shape] as const
+  );
+}
+
 /** Create a page via Quick Add and wait for dialog to close. */
 export async function quickAdd(page: Page, input: string) {
   await page.keyboard.press(mod("Mod+n"));

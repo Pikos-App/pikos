@@ -5,6 +5,7 @@ import {
   test as appTest,
   bridgeCall,
   centreInView,
+  dayLabel,
   expect,
   flushWrites,
   mod,
@@ -39,23 +40,6 @@ async function openCalendarFolder(app: Page, name: string) {
     await folder.click();
     await expect(folder).toHaveAttribute("aria-current", "true", { timeout: 500 });
   }).toPass();
-}
-
-/** A date `offset` days from today, as the app prints it in the shape asked for. */
-async function dayLabel(app: Page, offset: number, shape: "list" | "gap"): Promise<string> {
-  return app.evaluate(
-    ([days, kind]) => {
-      const d = new Date();
-      d.setDate(d.getDate() + days);
-      const month = d.toLocaleDateString("en-US", { month: "short" });
-      const day = d.getDate();
-      const isAnotherYear = d.getFullYear() !== new Date().getFullYear();
-      if (kind === "list")
-        return isAnotherYear ? `${month} ${day}, ${d.getFullYear()}` : `${month} ${day}`;
-      return `${d.toLocaleDateString("en-US", { weekday: "short" })} ${month} ${day}`;
-    },
-    [offset, shape] as const
-  );
 }
 
 /** Change what the calendar server holds and run the poll that would notice. The reload
