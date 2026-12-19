@@ -265,12 +265,6 @@ appTest(
         await run("Back to the previous page");
         await expect(title).toHaveText(before ?? "");
       },
-      "Clear the selection, leave the editor, or go to the calendar": async () => {
-        await run("Clear the selection, leave the editor, or go to the calendar");
-        await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
-        await run("Hide calendar");
-        await expect(editor).toBeVisible();
-      },
       "Close page": async () => {
         await run("Close page");
         await expect(title).toHaveCount(0);

@@ -74,6 +74,7 @@ export function EditorPanel() {
     {
       allowInInputs: true,
       group: "Navigation",
+      inPalette: false,
       label: "Clear the selection, leave the editor, or go to the calendar",
       unlessHandled: true,
       when: () =>

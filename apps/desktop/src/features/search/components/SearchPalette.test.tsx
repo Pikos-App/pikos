@@ -324,6 +324,7 @@ describe("SearchPalette — command mode", () => {
     Keyboard.unregister("test-gated");
     Keyboard.unregister("test-scattered");
     Keyboard.unregister("test-word");
+    Keyboard.unregister("test-off-palette");
   });
 
   function registerCommand(handler: () => void) {
@@ -417,6 +418,23 @@ describe("SearchPalette — command mode", () => {
 
     expect(await screen.findByRole("button", { name: /Do the thing/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Gated away/ })).toBeNull();
+  });
+
+  it("leaves out a command kept off the palette", async () => {
+    await setup();
+    registerCommand(() => undefined);
+    Keyboard.register({
+      combo: "Escape",
+      handler: () => undefined,
+      id: "test-off-palette",
+      inPalette: false,
+      label: "Step back",
+    });
+
+    type(">");
+
+    expect(await screen.findByRole("button", { name: /Do the thing/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Step back/ })).toBeNull();
   });
 
   it("never opens on a destructive command, so Enter straight after > can't run one", async () => {
