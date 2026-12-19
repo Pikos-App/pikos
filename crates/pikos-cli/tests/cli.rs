@@ -2652,6 +2652,23 @@ async fn a_db_path_holding_another_apps_database_is_refused_and_left_alone() {
 }
 
 #[tokio::test]
+async fn export_to_a_folder_that_does_not_exist_names_it() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    seed(dbs, vec![base_page("Buy milk")]).await;
+    let folder = db.with_file_name("not-made-yet");
+    let out = folder.join("pages.csv");
+
+    let run = cli(dbs, &["export", "csv", "--out", out.to_str().unwrap()]);
+
+    assert!(!run.status.success());
+    let said = String::from_utf8_lossy(&run.stderr);
+    assert!(said.contains(folder.to_str().unwrap()), "{said}");
+    assert!(said.contains("doesn't exist"), "{said}");
+    assert!(!said.contains("I/O error"), "{said}");
+}
+
+#[tokio::test]
 async fn reminders_add_takes_the_day_before_value_on_an_all_day_page_and_not_a_timed_one() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();

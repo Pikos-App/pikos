@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use pikos_db::error::AppResult;
+use pikos_db::AppError;
 use serde_json::json;
 use sqlx::SqlitePool;
 
@@ -34,9 +35,27 @@ pub async fn export(
         )));
     }
 
+    if let Some(folder) = out.parent().filter(|p| !p.as_os_str().is_empty()) {
+        let problem = if !folder.exists() {
+            Some("doesn't exist")
+        } else if !folder.is_dir() {
+            Some("isn't a folder")
+        } else {
+            None
+        };
+        if let Some(problem) = problem {
+            return Err(CliError::usage(format!(
+                "Can't export to \"{}\": \"{}\" {problem}. Make the folder first, or choose \
+                 another --out.",
+                out.display(),
+                folder.display()
+            )));
+        }
+    }
+
     write(pool, db_path, format, out, include_synced)
         .await
-        .map_err(classify)?;
+        .map_err(|e| export_failed(out, e))?;
 
     if json {
         print_json(&json!({ "path": out }));
@@ -45,6 +64,19 @@ pub async fn export(
     }
 
     Ok(())
+}
+
+/// An I/O failure names the path, which the generic mapping in [`classify`] leaves out.
+fn export_failed(out: &Path, err: AppError) -> CliError {
+    match &err {
+        AppError::Io(io) => CliError::internal(format!(
+            "Couldn't write the export to \"{}\": {}. Check you can write there, or choose \
+             another --out.",
+            out.display(),
+            io.kind()
+        )),
+        _ => classify(err),
+    }
 }
 
 async fn write(
