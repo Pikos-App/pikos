@@ -2719,6 +2719,98 @@ async fn a_section_edit_that_changes_nothing_moves_no_clock() {
     assert!(!user_modified(&pool, "p").await);
 }
 
+async fn page_of_markdown(pool: &sqlx::SqlitePool, id: &str, title: &str, markdown: &str) {
+    insert_test_page(pool, TestPage::new(id, title))
+        .await
+        .unwrap();
+    let body = pikos_core::markdown_to_prosemirror(markdown)
+        .unwrap()
+        .to_string();
+    crate::page_chunks::write_body(pool, id, &body)
+        .await
+        .unwrap();
+}
+
+fn replace(old: &str, new: &str) -> pikos_core::body_edit::BodyEdit {
+    pikos_core::body_edit::BodyEdit::Replace {
+        old: old.into(),
+        new: new.into(),
+    }
+}
+
+fn blocks_of(content: &str) -> Vec<serde_json::Value> {
+    let doc: serde_json::Value = serde_json::from_str(content).unwrap();
+    doc["content"].as_array().unwrap().clone()
+}
+
+#[tokio::test]
+async fn a_text_edit_writes_only_its_block_and_says_what_it_changed() {
+    let pool = test_pool().await;
+    page_of_markdown(
+        &pool,
+        "p",
+        "Plans",
+        "# Plan\n\nCall Sam tomorow.\n\nThen the bank.",
+    )
+    .await;
+    let before = live_body(&pool, "p").await.unwrap().unwrap();
+
+    let edited = edit_page_body_impl(&pool, "p", &[replace("tomorow", "tomorrow")])
+        .await
+        .unwrap();
+
+    let (old, new) = (blocks_of(&before), blocks_of(&edited.page.content));
+    assert_eq!(new[1]["content"][0]["text"], "Call Sam tomorrow.");
+    assert_eq!(
+        (old[0].clone(), old[2].clone()),
+        (new[0].clone(), new[2].clone())
+    );
+    assert_eq!(edited.excerpt, "2\t\n3\tCall Sam tomorrow.\n4\t");
+    assert!(edited.unresolved_links.is_empty());
+}
+
+#[tokio::test]
+async fn a_text_edit_links_the_titles_it_can_and_names_the_rest() {
+    let pool = test_pool().await;
+    page_of_markdown(&pool, "p", "Plans", "Notes.").await;
+    for (id, title) in [("budget", "Budget"), ("dup1", "Dup"), ("dup2", "Dup")] {
+        insert_test_page(&pool, TestPage::new(id, title))
+            .await
+            .unwrap();
+    }
+
+    let edited = edit_page_body_impl(
+        &pool,
+        "p",
+        &[replace(
+            "Notes.",
+            "Notes on [[budget]], [[Dup]] and [[Nowhere]].",
+        )],
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(edited.page.links, vec!["budget".to_string()]);
+    assert_eq!(edited.unresolved_links, vec!["Dup", "Nowhere"]);
+}
+
+#[tokio::test]
+async fn a_text_edit_that_misses_writes_nothing_and_says_why() {
+    let pool = test_pool().await;
+    page_of_markdown(&pool, "p", "Plans", "Notes.").await;
+    let before = live_body(&pool, "p").await.unwrap();
+
+    let err = edit_page_body_impl(&pool, "p", &[replace("Nothing like it", "x")])
+        .await
+        .unwrap_err();
+
+    assert!(
+        matches!(&err, AppError::Invalid(why) if why.contains("isn't on the page")),
+        "{err:?}"
+    );
+    assert_eq!(live_body(&pool, "p").await.unwrap(), before);
+}
+
 #[tokio::test]
 async fn typing_over_a_body_the_cli_changed_since_it_loaded_merges_and_keeps_its_links() {
     let pool = test_pool().await;
