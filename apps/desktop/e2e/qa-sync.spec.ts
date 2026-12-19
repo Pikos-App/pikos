@@ -717,6 +717,24 @@ appTest(
   }
 );
 
+appTest("a mirror in the trash dims Delete forever and says why under it", async ({ app }) => {
+  await seedSynced(app);
+  await openCalendarFolder(app, "Personal");
+  const review = rows(app, "Design review (LA team)");
+  await review.click({ button: "right" });
+  await app.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(review).toHaveCount(0);
+
+  await app.getByRole("button", { exact: true, name: "Trash" }).click();
+  await app.getByRole("button", { name: "More actions for Design review (LA team)" }).click();
+  const reason =
+    "This event comes from a connected calendar. Delete it there, or disconnect the calendar first.";
+  const item = app.getByRole("menuitem", { name: "Delete forever…" });
+  await expect(item).toBeDisabled();
+  await expect(item).toHaveAccessibleDescription(reason);
+  await expect(app.getByRole("menu").getByText(reason)).toBeVisible();
+});
+
 appTest(
   "a synced series' backlog opens the gap dialog, starting at the connect day",
   { tag: ["@SYNC-26"] },

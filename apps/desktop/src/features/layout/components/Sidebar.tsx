@@ -2,6 +2,7 @@ import { Settings } from "lucide-react";
 
 import { FolderList } from "@/features/folders";
 import { SidebarSyncingNote } from "@/features/settings";
+import { TrashEntryMenu } from "@/features/trash";
 import { cn } from "@/lib/utils";
 import { SidebarIconSlot } from "@/shared/components/SidebarListItem";
 import { SIDEBAR_ENTRY_BOX, sidebarRowStyle } from "@/shared/components/sidebarRow";
@@ -37,7 +38,7 @@ export function Sidebar({ onResizeStart, width }: SidebarProps) {
       </div>
 
       <div className="min-h-0 flex-1">
-        <FolderList />
+        <FolderList TrashMenu={TrashEntryMenu} />
       </div>
 
       <div className="shrink-0 px-1 pb-2">

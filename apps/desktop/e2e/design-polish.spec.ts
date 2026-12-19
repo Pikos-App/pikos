@@ -92,7 +92,8 @@ appTest(
     await row.click({ button: "right" });
     await app.getByRole("menuitem", { name: "Delete" }).click();
     await app.getByRole("button", { exact: true, name: "Trash" }).click();
-    await app.getByRole("button", { name: "Delete Float check forever" }).click();
+    await app.getByRole("button", { name: "More actions for Float check" }).click();
+    await app.getByRole("menuitem", { name: "Delete forever…" }).click();
     await expectFloating(app.getByRole("alertdialog"), "12px");
   }
 );
@@ -540,13 +541,18 @@ appTest(
     expect(await computed(title, "font-weight")).toBe("500");
 
     const restore = app.getByRole("button", { name: "Restore Trash row check" });
-    const deleteForever = app.getByRole("button", { name: "Delete Trash row check forever" });
-    const emptyTrash = app.getByRole("button", { name: "Empty trash" });
-    const red = await computed(deleteForever, "color");
-    const bordered = await computed(restore, "background-color");
-    expect(red).not.toBe(await computed(restore, "color"));
-    expect(await computed(emptyTrash, "color")).toBe(red);
-    expect(await computed(emptyTrash, "background-color"), "bordered, not filled").toBe(bordered);
+    const emptyTrash = app.getByRole("button", { name: "Empty trash…" });
+    const red = await computed(emptyTrash, "color");
+    expect(await computed(restore, "color"), "the row's icons rest grey").not.toBe(red);
+    const bordered = await computed(emptyTrash, "background-color");
+
+    await app.getByRole("button", { name: "More actions for Trash row check" }).click();
+    const restoreItem = app.getByRole("menuitem", { name: "Restore" });
+    const deleteForever = app.getByRole("menuitem", { name: "Delete forever…" });
+    expect(await computed(deleteForever, "color"), "the menu's destructive red").not.toBe(
+      await computed(restoreItem, "color")
+    );
+    await app.keyboard.press("Escape");
 
     await emptyTrash.click();
     const confirm = app.getByRole("alertdialog").getByRole("button", { name: "Empty trash" });

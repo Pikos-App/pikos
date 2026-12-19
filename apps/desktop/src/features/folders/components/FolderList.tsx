@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type React from "react";
 
 import {
@@ -47,7 +48,14 @@ import { SmartViewEntry } from "./SmartViewEntry";
 
 const SIDEBAR_SECTION_LABEL = "text-xs font-semibold text-subtle";
 
-export function FolderList() {
+/** The Trash row's right-click menu, which belongs to the trash and so comes in from the shell. */
+type TrashEntryMenu = ComponentType<{ children: ReactNode }>;
+
+function PlainEntry({ children }: { children: ReactNode }) {
+  return children;
+}
+
+export function FolderList({ TrashMenu = PlainEntry }: { TrashMenu?: TrashEntryMenu }) {
   const scrollElementRef = useRef<HTMLDivElement | null>(null);
   const {
     activeViewId,
@@ -337,13 +345,15 @@ export function FolderList() {
       {/* At the foot, beside Settings. It reads as a smart view but isn't somewhere pages live or can
           be dropped, so it stays out of the scrolling list. */}
       <div className="shrink-0 px-1 pt-2">
-        <SmartViewEntry
-          icon={<Trash2 size={16} />}
-          id="nav-trash"
-          isActive={activeViewId === "trash"}
-          label="Trash"
-          onSelect={() => setActiveViewId("trash")}
-        />
+        <TrashMenu>
+          <SmartViewEntry
+            icon={<Trash2 size={16} />}
+            id="nav-trash"
+            isActive={activeViewId === "trash"}
+            label="Trash"
+            onSelect={() => setActiveViewId("trash")}
+          />
+        </TrashMenu>
       </div>
     </div>
   );

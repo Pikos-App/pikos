@@ -142,7 +142,8 @@ appTest(
     await openTrash(app);
 
     await appTest.step("TRASH-06 Delete forever on one page asks, then removes it", async () => {
-      await app.getByRole("button", { name: "Delete first gone forever" }).click();
+      await app.getByRole("button", { name: "More actions for first gone" }).click();
+      await app.getByRole("menuitem", { name: "Delete forever…" }).click();
       const confirm = app.getByRole("alertdialog", { name: "Delete this page forever?" });
       await expect(confirm).toBeVisible();
       await confirm.getByRole("button", { name: "Delete forever" }).click();
@@ -150,7 +151,7 @@ appTest(
     });
 
     await appTest.step("TRASH-06 Empty trash asks once, with no word to type", async () => {
-      await app.getByRole("button", { name: "Empty trash" }).click();
+      await app.getByRole("button", { name: "Empty trash…" }).click();
       const confirm = app.getByRole("alertdialog", { name: "Empty the trash?" });
       await expect(confirm.getByRole("textbox")).toHaveCount(0);
       await confirm.getByRole("button", { name: "Empty trash" }).click();
