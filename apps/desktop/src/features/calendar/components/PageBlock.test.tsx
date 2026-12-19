@@ -143,9 +143,10 @@ describe("PageBlock — past and short blocks", () => {
 
     expect(time.parentElement).toBe(line);
     expect(title.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(line.className).not.toMatch(/\bflex-wrap\b/);
+    expect(line.className).toMatch(/\bflex-wrap\b/);
+    expect(line.className).toMatch(/\boverflow-hidden\b/);
     expect(title.className).toMatch(/\btruncate\b/);
-    expect(time.className).toMatch(/\bshrink-0\b/);
+    expect(time.className).toMatch(/\bml-auto\b/);
   });
 
   it.each([
