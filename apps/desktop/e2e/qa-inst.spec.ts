@@ -1,6 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { test as appTest, bridgeCall, expect, openEditorForPage, sidebarRow } from "./fixtures";
+import {
+  test as appTest,
+  bridgeCall,
+  expect,
+  openEditorForPage,
+  sidebarRow,
+  typedDate,
+} from "./fixtures";
 
 appTest.use({ firstRun: true });
 
@@ -65,7 +72,7 @@ appTest(
 
     await appTest.step("INST-05 the first page added ends it, on whatever day", async () => {
       await tryIt.click();
-      await app.keyboard.type("Water the plants tomorrow");
+      await app.keyboard.type(`Water the plants ${await typedDate(app, 1)}`);
       await app.keyboard.press("Enter");
       await expect(invitation).toBeHidden();
       await expect(app.getByText("Nothing scheduled for today")).toBeVisible();

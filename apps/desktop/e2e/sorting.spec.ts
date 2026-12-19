@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { test as appTest, dayFrom, expect, quickAdd } from "./fixtures";
+import { test as appTest, dayFrom, expect, quickAdd, typedDate } from "./fixtures";
 
 async function setSort(app: Page, mode: "Date" | "Title" | "Priority" | "Manual") {
   await app.getByRole("button", { name: /^Sort (by|manually)/ }).click();
@@ -41,28 +41,28 @@ appTest("sort by Title orders the page list alphabetically", async ({ app }) => 
 });
 
 appTest("sort by Date orders the page list by schedule", async ({ app }) => {
-  // Anchor each page on @<date> markers: bare weekday words and ambiguous nouns confuse chrono before a date.
   await quickAdd(app, "alpha today");
-  await quickAdd(app, "bravo @tomorrow at 9am");
-  await quickAdd(app, "charlie on Dec 28");
+  await quickAdd(app, `bravo ${await typedDate(app, 1)} at 9am`);
+  await quickAdd(app, `charlie on ${await typedDate(app, 7)}`);
 
   // Each page must have a schedule chip, or the date-sort assertion races the no-schedule fallback.
   // An all-day page due today reads "Today"; the others read "MMM d".
   const { monthDay: tomorrow } = await dayFrom(app, 1);
+  const { monthDay: nextWeek } = await dayFrom(app, 7);
   const list = app.locator("[data-page-list-item]");
   await expect(list.filter({ hasText: "alpha" })).toContainText("Today");
   await expect(list.filter({ hasText: "bravo" })).toContainText(tomorrow);
-  await expect(list.filter({ hasText: "charlie" })).toContainText(/Dec 28/);
+  await expect(list.filter({ hasText: "charlie" })).toContainText(nextWeek);
 
   await setSort(app, "Date");
 
   const titles = await visibleTitles(app);
   const todayIdx = titles.findIndex((t) => t.startsWith("alpha"));
   const tomorrowIdx = titles.findIndex((t) => t.startsWith("bravo"));
-  const decemberIdx = titles.findIndex((t) => t.startsWith("charlie"));
+  const nextWeekIdx = titles.findIndex((t) => t.startsWith("charlie"));
   expect(todayIdx).toBeGreaterThanOrEqual(0);
   expect(tomorrowIdx).toBeGreaterThan(todayIdx);
-  expect(decemberIdx).toBeGreaterThan(tomorrowIdx);
+  expect(nextWeekIdx).toBeGreaterThan(tomorrowIdx);
 });
 
 appTest("sort by Priority orders the page list Urgent first", async ({ app }) => {

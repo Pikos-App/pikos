@@ -20,6 +20,7 @@ import {
   sidebarCalendarRow,
   sidebarRow,
   stamp,
+  typedDate,
 } from "./fixtures";
 
 /** Schedule a page by clicking a day in its date picker: Quick Add has no past dates. */
@@ -182,7 +183,7 @@ appTest(
     const inThree = await dayFrom(app, 3);
     const inSeven = await dayFrom(app, 7);
     await quickAdd(app, "late check-in @today at 11:58pm");
-    await quickAdd(app, "design review @tomorrow at 9am");
+    await quickAdd(app, `design review ${await typedDate(app, 1)} at 9am`);
     await quickAdd(app, `quarter retro on ${inThree.monthDay}`);
     await quickAdd(app, `far review on ${inSeven.monthDay}`);
     await quickAdd(app, "missed invoice");
@@ -684,7 +685,7 @@ appTest(
 
     await quickAdd(app, "charlie idea !low");
     await quickAdd(app, "alpha idea !1");
-    await quickAdd(app, "bravo idea @tomorrow");
+    await quickAdd(app, `bravo idea ${await typedDate(app, 1)}`);
     await createFolder(app, "Work");
     await quickAdd(app, "zulu task !low");
     await quickAdd(app, "yankee task !1");
@@ -803,7 +804,7 @@ appTest(
   "a page's menu puts Complete, Today and Tomorrow first, clears a date, and counts a selection",
   { tag: ["@LIST-12:3"] },
   async ({ app }) => {
-    await quickAdd(app, "dated page @tomorrow");
+    await quickAdd(app, `dated page ${await typedDate(app, 1)}`);
     await quickAdd(app, "other page");
     const items = app.locator("[data-page-list-item]");
     const dated = items.filter({ hasText: "dated page" });
@@ -891,7 +892,7 @@ appTest(
     await createFolder(app, "Work");
     await app.getByRole("button", { name: /^Inbox/ }).click();
     await quickAdd(app, "filed page");
-    await quickAdd(app, "dated page @tomorrow");
+    await quickAdd(app, `dated page ${await typedDate(app, 1)}`);
     const list = app.locator("[data-page-list-item]");
     const filed = list.filter({ hasText: "filed page" });
     const dated = list.filter({ hasText: "dated page" });
@@ -1515,8 +1516,8 @@ appTest(
     await quickAdd(app, `lunch walk today at ${quickAddTime(hour + 1, "00")}`);
     await quickAdd(app, `evening call today at ${quickAddTime(hour + 1, "30")}`);
     await quickAdd(app, "renew the permit today");
-    await quickAdd(app, "design review tomorrow");
-    await quickAdd(app, "book the venue in 10 days");
+    await quickAdd(app, `design review ${await typedDate(app, 1)}`);
+    await quickAdd(app, `book the venue ${await typedDate(app, 10)}`);
     const colours = async () =>
       Object.fromEntries(
         await Promise.all(

@@ -1,4 +1,4 @@
-import { test as appTest, expect, mod, quickAdd } from "./fixtures";
+import { test as appTest, expect, mod, quickAdd, typedDate } from "./fixtures";
 
 appTest(
   "Today view with no scheduled pages shows the empty state @smoke",
@@ -31,8 +31,9 @@ appTest(
   async ({ app }) => {
     await quickAdd(app, "call the dentist today");
     await quickAdd(app, "pay the rent today");
-    await quickAdd(app, "standup tomorrow 9:30am");
-    await quickAdd(app, "review the plan tomorrow 11am");
+    const tomorrow = await typedDate(app, 1);
+    await quickAdd(app, `standup ${tomorrow} 9:30am`);
+    await quickAdd(app, `review the plan ${tomorrow} 11am`);
     await app.getByRole("button", { name: /^Today/ }).click();
     await app.getByRole("checkbox", { name: /^Complete call the dentist/ }).click();
     await app.getByRole("checkbox", { name: /^Complete pay the rent/ }).click();
@@ -76,7 +77,7 @@ appTest("an empty Trash states the 30-day rule once", async ({ app }) => {
 });
 
 appTest("Today isn't done when only an earlier day's page is ticked", async ({ app }) => {
-  await quickAdd(app, "water the plants yesterday");
+  await quickAdd(app, `water the plants ${await typedDate(app, -1)}`);
   await app.getByRole("button", { name: /^Today/ }).click();
   await app.getByRole("button", { name: /^Overdue/ }).click();
   await app.getByRole("checkbox", { name: /^Complete water the plants/ }).click();
