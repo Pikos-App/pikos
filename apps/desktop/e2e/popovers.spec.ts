@@ -242,3 +242,34 @@ appTest("the priority and folder pickers mark the current value one way", async 
   const folders = app.getByRole("dialog", { name: "Folder" });
   await expectTrailingCheck(folders.getByRole("button", { name: "Inbox" }), "Inbox");
 });
+
+appTest(
+  "a date typed in the picker rings the day and time it reads, and says it, before Return @mock-only",
+  async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-09-15T11:20:00") });
+    await page.clock.resume();
+    await page.goto("/");
+    await expect(page.getByRole("main", { name: "Workspace" })).toBeVisible();
+    await quickAdd(page, "Pay the rent tomorrow");
+    await page.locator("[data-page-list-item]").filter({ hasText: "Pay the rent" }).click();
+    await page.getByRole("button", { name: "Scheduled: Tomorrow" }).click();
+    const picker = page.getByRole("dialog", { name: "Schedule picker" });
+    await expect(picker).toBeVisible();
+
+    await picker.getByRole("button", { exact: true, name: "Today" }).focus();
+    await page.keyboard.type("fri 4pm");
+
+    const field = picker.getByRole("textbox", { name: "Type a date" });
+    await expect(field).toHaveValue("fri 4pm");
+    await expect(field).toHaveAccessibleDescription("Fri, Sep 18 · 4:00pm");
+    await expect(picker.locator("[data-ringed]")).toHaveAccessibleName("September 18, 2026");
+    await expect(picker.getByRole("option", { name: "4:00pm" })).toHaveClass(/ring-action/);
+    await expect(page.getByRole("button", { name: "Scheduled: Tomorrow" })).toBeVisible();
+
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("button", { name: "Scheduled: Fri, Sep 18 · 4:00pm" })
+    ).toBeVisible();
+    await expect(picker.locator("[data-ringed]")).toHaveCount(0);
+  }
+);

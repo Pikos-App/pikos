@@ -4,14 +4,12 @@ import {
   DAYS_PRESETS,
   DURATION_PRESETS,
   formatClockTime,
+  formatDayAndTime,
   formatDurationLabel,
   formatTriggerLabel,
   isAllDayIso,
   parseCustomDurationStr,
-  parseCustomTimeStr,
-  parseInput,
   parseLocalISO,
-  type ParseResult,
   TIME_SLOTS,
   toISODateOnly,
   toISODateTime,
@@ -30,7 +28,7 @@ import {
   startOfDay,
 } from "date-fns";
 import { Calendar, Pencil } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -41,6 +39,7 @@ import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { POPOVER_COLLISION_PADDING } from "@/shared/hooks/useBesideSide";
 import { useMonthNav } from "@/shared/hooks/useMonthNav";
 import { useNow } from "@/shared/hooks/useNow";
+import { readTypedDate } from "@/shared/utils/readTypedDate";
 import { scrollByWheel } from "@/shared/utils/scrollByWheel";
 
 import { CAL_HEIGHT, MiniCalendar } from "./MiniCalendar";
@@ -65,20 +64,26 @@ const CARD_GAP_CLASS = "mt-[calc(6px*var(--ui-text-scale,1))]";
 const TIME_ROW_CLASS =
   "flex h-[calc(24px*var(--ui-text-scale,1))] w-full shrink-0 items-center rounded-sm px-[calc(8px*var(--ui-text-scale,1))] text-left text-base whitespace-nowrap tabular-nums transition-colors";
 
-/** A chosen time fills as the chosen day does; the keyboard's place in the list takes the hover. */
-function timeRowLook(isSelected: boolean, isFocused: boolean): string {
-  if (isSelected) return "bg-action font-medium text-text-inverse";
-  if (isFocused) return "bg-surface-popover-hover text-foreground";
-  return "text-text-secondary hover:bg-surface-popover-hover hover:text-foreground";
+/** A chosen time fills as the chosen day does; the keyboard's place in the list takes the hover.
+ *  The time the typed line reads is ringed, not filled, until Return sets it. */
+function timeRowLook(isSelected: boolean, isFocused: boolean, isPreviewed: boolean): string {
+  const ring = isPreviewed ? " ring-[1.5px] ring-action ring-inset" : "";
+  if (isSelected) return `bg-action font-medium text-text-inverse${ring}`;
+  if (isFocused) return `bg-surface-popover-hover text-foreground${ring}`;
+  return `text-text-secondary hover:bg-surface-popover-hover hover:text-foreground${ring}`;
+}
+
+/** A key that types a character: it goes to the typed line from anywhere in the picker. Space
+ *  stays with the button it presses. */
+function isTypingKey(event: React.KeyboardEvent): boolean {
+  return (
+    event.key.length === 1 && event.key !== " " && !event.metaKey && !event.ctrlKey && !event.altKey
+  );
 }
 
 /** A custom duration typed in place of its segment. */
 const SEGMENT_FIELD_CLASS =
   "h-[calc(20px*var(--ui-text-scale,1))] w-[calc(64px*var(--ui-text-scale,1))] min-w-0 rounded-md bg-surface-raised px-[calc(6px*var(--ui-text-scale,1))] text-sm text-foreground outline-none placeholder:text-text-tertiary focus:ring-2 focus:ring-ring/40";
-
-function startOf(result: ParseResult): string | undefined {
-  return result.type === "finite" ? result.inputs[0]?.scheduledStart : result.input.scheduledStart;
-}
 
 export interface DateTimePickerProps {
   /** Opened from a row's menu rather than from its own chip. */
@@ -132,12 +137,15 @@ export function DateTimePicker({
   const endMonthNav = useMonthNav();
 
   const timeListRef = useRef<HTMLDivElement>(null);
+  const typedFieldRef = useRef<HTMLInputElement>(null);
+  const typedReadsId = useId();
 
   const selectedDate = parsedValue ? startOfDay(parsedValue) : null;
   const selectedTime =
     value && !isAllDayIso(value) && parsedValue
       ? { hour24: getHours(parsedValue), minute: getMinutes(parsedValue) }
       : null;
+  const typed = readTypedDate(customTimeStr, selectedDate ?? startOfDay(now), now);
 
   function handleOpenChange(next: boolean) {
     if (anchored) {
@@ -181,8 +189,8 @@ export function DateTimePicker({
     }, 0);
   }
 
-  const scrollTargetHour = selectedTime?.hour24 ?? 8;
-  const scrollTargetMinute = selectedTime?.minute ?? 0;
+  const scrollTargetHour = typed?.time?.hour24 ?? selectedTime?.hour24 ?? 8;
+  const scrollTargetMinute = typed?.time?.minute ?? selectedTime?.minute ?? 0;
 
   useEffect(() => {
     if (!open) return;
@@ -244,30 +252,27 @@ export function DateTimePicker({
     if (selectedDate) onChange(toISODateOnly(selectedDate));
   }
 
-  /** A bare time lands on the picked day; anything else is read as Quick Add reads a date, so
-   * "fri 3pm" moves the day and the time together, as the phone's typed line does. */
   function applyTypedInput() {
-    const typed = customTimeStr.trim();
     setCustomTimeStr("");
     if (!typed) return;
 
-    const time = parseCustomTimeStr(typed);
-    if (time) {
-      applyTypedTime(selectedDate ?? startOfDay(new Date()), time.hour24, time.minute);
-      return;
-    }
-
-    const typedStart = startOf(parseInput(typed, now));
-    if (!typedStart) return;
-
-    const start = parseLocalISO(typedStart);
-    monthNav.reset(start);
-    if (isAllDayIso(typedStart)) {
-      setCustomTimeEntry(null);
-      onChange(typedStart);
+    monthNav.reset(typed.day);
+    if (typed.time) {
+      applyTypedTime(typed.day, typed.time.hour24, typed.time.minute);
     } else {
-      applyTypedTime(startOfDay(start), getHours(start), getMinutes(start));
+      setCustomTimeEntry(null);
+      onChange(toISODateOnly(typed.day));
     }
+  }
+
+  function sendTypingToField(event: React.KeyboardEvent) {
+    const field = typedFieldRef.current;
+    const isInField = event.target instanceof HTMLInputElement;
+    if (!field || isInField || !isTypingKey(event)) return;
+
+    event.preventDefault();
+    setCustomTimeStr((current) => current + event.key);
+    field.focus();
   }
 
   function applyTypedTime(date: Date, hour24: number, minute: number) {
@@ -429,6 +434,7 @@ export function DateTimePicker({
           "max-h-(--radix-popover-content-available-height) w-[calc(368px*var(--ui-text-scale,1))] overflow-y-auto"
         )}
         collisionPadding={POPOVER_COLLISION_PADDING}
+        onKeyDown={sendTypingToField}
         ref={measureContent}
         side={contentSide}
         sideOffset={sideOffset}
@@ -476,13 +482,14 @@ export function DateTimePicker({
           <div className="min-w-0 flex-1 pt-[calc(8px*var(--ui-text-scale,1))] pr-[calc(8px*var(--ui-text-scale,1))] pb-[calc(6px*var(--ui-text-scale,1))] pl-[calc(10px*var(--ui-text-scale,1))]">
             <div style={{ height: CAL_HEIGHT }}>
               <MiniCalendar
-                month={monthNav.month}
+                month={typed ? typed.day.getMonth() : monthNav.month}
                 onNext={monthNav.next}
                 onPrev={monthNav.prev}
                 onSelect={selectDate}
+                ringedDate={typed?.day ?? null}
                 selectedDate={selectedDate}
                 weekStartsOn={weekStart}
-                year={monthNav.year}
+                year={typed ? typed.day.getFullYear() : monthNav.year}
               />
             </div>
           </div>
@@ -496,7 +503,7 @@ export function DateTimePicker({
                 className={cn(
                   TIME_ROW_CLASS,
                   "mb-[calc(2px*var(--ui-text-scale,1))]",
-                  timeRowLook(selectedTime === null, false)
+                  timeRowLook(selectedTime === null, false, typed !== null && typed.time === null)
                 )}
                 onClick={clearTime}
               >
@@ -539,7 +546,11 @@ export function DateTimePicker({
                       aria-selected={isSelected}
                       className={cn(
                         TIME_ROW_CLASS,
-                        timeRowLook(isSelected, focusedSlotIdx === displayIdx)
+                        timeRowLook(
+                          isSelected,
+                          focusedSlotIdx === displayIdx,
+                          typed?.time?.hour24 === slot.hour24 && typed.time.minute === slot.minute
+                        )
                       )}
                       data-h={slot.hour24}
                       data-m={slot.minute}
@@ -710,15 +721,19 @@ export function DateTimePicker({
         )}
 
         <SettingsCard
-          className={cn(CARD_GAP_CLASS, "focus-within:ring-2 focus-within:ring-ring/40")}
+          className={cn(
+            CARD_GAP_CLASS,
+            "flex items-center focus-within:ring-2 focus-within:ring-ring/40"
+          )}
           dense
         >
           <input
+            aria-describedby={typedReadsId}
             aria-label="Type a date"
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            className="block h-[calc(28px*var(--ui-text-scale,1))] w-full cursor-text border-0 bg-transparent px-[calc(10px*var(--ui-text-scale,1))] text-base text-foreground outline-none placeholder:text-text-tertiary"
+            className="block h-[calc(28px*var(--ui-text-scale,1))] min-w-0 flex-1 cursor-text border-0 bg-transparent px-[calc(10px*var(--ui-text-scale,1))] text-base text-foreground outline-none placeholder:text-text-tertiary"
             onBlur={applyTypedInput}
             onChange={(event) => setCustomTimeStr(event.target.value)}
             onKeyDown={(event) => {
@@ -729,11 +744,32 @@ export function DateTimePicker({
               if (event.key === "Escape") setCustomTimeStr("");
             }}
             placeholder="Type a date, like Fri 3pm"
+            ref={typedFieldRef}
             type="text"
             value={customTimeStr}
           />
+          <span
+            className="shrink-0 text-sm whitespace-nowrap text-text-secondary tabular-nums"
+            id={typedReadsId}
+          >
+            {typed && (
+              <span className="pr-[calc(10px*var(--ui-text-scale,1))]">
+                {formatDayAndTime(typed.day, typed.time)}
+                <span
+                  aria-hidden
+                  className="ml-[calc(4px*var(--ui-text-scale,1))] text-text-tertiary"
+                >
+                  ↵
+                </span>
+              </span>
+            )}
+          </span>
         </SettingsCard>
       </PopoverContent>
+      {/* Out of the picker: a live region inside it keeps it on screen after it closes. */}
+      <span aria-live="polite" className="sr-only">
+        {open && typed ? formatDayAndTime(typed.day, typed.time) : ""}
+      </span>
     </Popover>
   );
 }

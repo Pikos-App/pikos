@@ -31,6 +31,8 @@ interface MiniCalendarProps {
   year: number;
   month: number;
   selectedDate: Date | null;
+  /** A day shown but not yet chosen, as the typed line reads it. */
+  ringedDate?: Date | null;
   onSelect: (date: Date) => void;
   onPrev: () => void;
   onNext: () => void;
@@ -42,6 +44,7 @@ export function MiniCalendar({
   onNext,
   onPrev,
   onSelect,
+  ringedDate = null,
   selectedDate,
   weekStartsOn = 1,
   year,
@@ -98,12 +101,18 @@ export function MiniCalendar({
             selectedDate.getFullYear() === year &&
             selectedDate.getMonth() === month &&
             selectedDate.getDate() === dayNum;
+          const isRinged =
+            ringedDate !== null &&
+            ringedDate.getFullYear() === year &&
+            ringedDate.getMonth() === month &&
+            ringedDate.getDate() === dayNum;
 
           return (
             <button
               aria-label={`${MONTH_NAMES[month]} ${dayNum}, ${year}`}
               aria-pressed={isSelected}
               className="group flex h-[calc(28px*var(--ui-text-scale,1))] w-full items-center justify-center rounded-md focus-ring"
+              data-ringed={isRinged || undefined}
               data-today={isTodayDate || undefined}
               key={dayNum}
               onClick={() => onSelect(new Date(year, month, dayNum))}
@@ -111,6 +120,7 @@ export function MiniCalendar({
               <span
                 className={cn(
                   "flex size-[calc(24px*var(--ui-text-scale,1))] items-center justify-center rounded-full text-base tabular-nums transition-colors",
+                  isRinged && "ring-[1.5px] ring-action",
                   isSelected
                     ? "bg-action font-semibold text-text-inverse"
                     : isTodayDate
