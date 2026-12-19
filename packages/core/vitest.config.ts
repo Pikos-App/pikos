@@ -1,12 +1,15 @@
 import { defineConfig } from "vitest/config";
 
-// Pinned so wall-clock logic expands identically across machines and CI.
-process.env["TZ"] = "UTC";
+// Pinned so wall-clock logic expands identically across machines and CI. CI's second pass sets
+// PIKOS_TEST_TZ to UTC+14, where a week boundary or a day cutoff computed in UTC lands on the
+// wrong day.
+process.env["TZ"] = process.env["PIKOS_TEST_TZ"] ?? "UTC";
 
 export default defineConfig({
   test: {
+    // date-fns as one bundled module; the desktop's vitest.config.ts says why.
+    deps: { optimizer: { ssr: { enabled: true, include: ["date-fns"] } } },
     ...(process.env["CI"] ? {} : { maxWorkers: "50%" }),
-    environment: "jsdom",
     // The conformance tables are read off disk, outside vitest's module graph, so `--changed`
     // selects nothing when one is edited. `cargo test` runs everything, so the Rust runners catch a
     // break, while this half would stay quiet until CI. Vitest replaces the default list rather

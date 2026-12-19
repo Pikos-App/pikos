@@ -1,25 +1,23 @@
+const LOOPBACK_HOST = /^(localhost|127(\.\d{1,3}){3}|\[::1\])$/;
+
 /**
- * One spelling for a CalDAV server, from whatever the user typed: `Caldav.fastmail.com`,
- * `caldav.fastmail.com` and `https://caldav.fastmail.com/` are one server. Left as typed, each
- * spelling became its own account: events synced twice and the first account's pages stayed
- * detached, since re-link is scoped by account.
- *
- * `URL` lowercases the scheme and host and gives every origin the same trailing slash. It leaves
- * the path's case alone, because a CalDAV path is case-sensitive. An unparseable string comes
- * back trimmed, not rejected: discovery decides whether a server is real.
+ * Whether connecting to `typed` sends the app password unencrypted over a network: the client
+ * sends it as Basic auth on the first request, so plain `http://` to any host but this machine
+ * puts it on the wire in the clear. A bare host connects over https, as the backend reads it.
  */
-export function caldavBaseUrl(typed: string): string {
+export function caldavSendsPasswordInClear(typed: string): boolean {
   const trimmed = typed.trim();
   const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let url: URL;
   try {
-    return new URL(withScheme).href;
+    url = new URL(withScheme);
+    // eslint-disable-next-line pikos/no-silent-catch -- an address that isn't a URL yet can't send a password at all
   } catch {
-    return trimmed;
+    return false;
   }
-}
 
-/** The identity an account is matched by on reconnect: `username · base URL`. Takes the URL from
- * {@link caldavBaseUrl}, so identity and connection agree on one spelling. */
-export function caldavAccountIdentity(username: string, baseUrl: string): string {
-  return `${username.trim()} · ${baseUrl}`;
+  const isPlainHttp = url.protocol === "http:";
+  const isThisMachine = LOOPBACK_HOST.test(url.hostname);
+
+  return isPlainHttp && !isThisMachine;
 }

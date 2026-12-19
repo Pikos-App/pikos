@@ -212,6 +212,7 @@ async fn falls_back_to_base_url_when_well_known_absent() {
     assert_eq!(calendars[0].display_name, "Work");
 }
 
+// qa: SYNC-02:2
 #[tokio::test]
 async fn follows_cross_host_home_set() {
     let calendars = discover(Mode::CrossHostHome).await.unwrap();

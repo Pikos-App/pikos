@@ -97,6 +97,10 @@ fn wire_cases() -> Vec<(&'static str, serde_json::Value)> {
         ("export_markdown", json!({ "includeSynced": false })),
         ("export_page_markdown", json!({ "pageId": "missing" })),
         (
+            "set_view_menu_titles",
+            json!({ "sidebarShown": true, "calendarShown": false }),
+        ),
+        (
             "create_focus_session",
             json!({
                 "pageId": PROBE_PAGE,
@@ -292,6 +296,7 @@ fn build_app(pool: sqlx::SqlitePool) -> tauri::App<tauri::test::MockRuntime> {
             super::sync::get_sync_status,
             super::sync::google_sync_available,
             super::dev::get_usage_stats,
+            crate::menu::set_view_menu_titles,
         ])
         .build(ctx)
         .unwrap();

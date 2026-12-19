@@ -2,13 +2,26 @@ import { fileURLToPath, URL } from "node:url";
 
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+
+import { define } from "./vite.config";
 
 // Pin a deterministic timezone so wall-clock-sensitive logic expands identically
-// across machines and CI.
-process.env["TZ"] = "UTC";
+// across machines and CI. CI's second pass sets PIKOS_TEST_TZ to UTC+14, where a week boundary
+// or a day cutoff computed in UTC lands on the wrong day.
+process.env["TZ"] = process.env["PIKOS_TEST_TZ"] ?? "UTC";
+
+// seeds/ carries two suites of its own — the tutorial seed's unit test and
+// the synced-calendar conformance runner — so it has to be swept too.
+const ALL_TESTS = ["src/**/*.test.{ts,tsx}", "seeds/**/*.test.{ts,tsx}"];
+
+// A simulated browser is slow to start, so only a test named for it gets one: a component's
+// `.test.tsx`, or a `.dom.test.ts` for anything else that touches `window` or `document`.
+const DOM_TESTS = ["{src,seeds}/**/*.test.tsx", "{src,seeds}/**/*.dom.test.ts"];
 
 export default defineConfig({
+  // The build's own flags, so a test sees the features a build made without them has.
+  define,
   // Tests run the compiled components for the same reason production does; the
   // shape of this is explained in vite.config.ts.
   plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
@@ -22,8 +35,17 @@ export default defineConfig({
     },
   },
   test: {
-    // Local runs share the machine with the rest of `pnpm verify`; CI doesn't.
-    ...(process.env["CI"] ? {} : { maxWorkers: "50%" }),
+    // Every test file starts with an empty module cache, and date-fns's index is hundreds of small
+    // modules. Bundled into one, it stops being most of what a file spends loading.
+    deps: {
+      optimizer: {
+        client: { enabled: true, include: ["date-fns"] },
+        ssr: { enabled: true, include: ["date-fns"] },
+      },
+    },
+    // Local runs share the machine with builds and the rest of `pnpm verify`; CI doesn't. Four
+    // workers on a loaded 8-core Mac missed vitest's fixed 60s worker start, which no option raises.
+    ...(process.env["CI"] ? {} : { maxWorkers: 3 }),
     coverage: {
       exclude: [
         "src/**/*.test.{ts,tsx}",
@@ -61,7 +83,6 @@ export default defineConfig({
       // test file gets MockStorageAdapter without stubbing the env per-file.
       VITE_TEST_MODE: "true",
     },
-    environment: "jsdom",
     // Node 26 has a `localStorage` of its own that is undefined without a backing file, and it
     // shadows jsdom's, so every suite failed on `localStorage.clear()`. Node 24 accepts the flag.
     execArgv: ["--no-experimental-webstorage"],
@@ -77,9 +98,25 @@ export default defineConfig({
       "**/crates/pikos-db/tests/fixtures/**",
       "**/crates/pikos-recurrence/tests/fixtures/**",
     ],
-    // seeds/ carries two suites of its own — the tutorial seed's unit test and
-    // the synced-calendar conformance runner — so it has to be swept too.
-    include: ["src/**/*.test.{ts,tsx}", "seeds/**/*.test.{ts,tsx}"],
-    setupFiles: ["./src/test/setup.ts"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          environment: "node",
+          exclude: [...configDefaults.exclude, ...DOM_TESTS],
+          include: ALL_TESTS,
+          name: "node",
+        },
+      },
+      {
+        extends: true,
+        test: {
+          environment: "jsdom",
+          include: DOM_TESTS,
+          name: "dom",
+          setupFiles: ["./src/test/setup.ts"],
+        },
+      },
+    ],
   },
 });

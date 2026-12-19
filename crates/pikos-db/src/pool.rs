@@ -1,5 +1,5 @@
-//! The Tauri-free pool opener and workspace bootstrap: opens with the app's pragmas so
-//! concurrent access is safe, runs the migrations, backfills content_text, and rebuilds
+//! Tauri-free pool opener and workspace bootstrap. Opens with the pragmas the app uses so
+//! concurrent access is safe, runs the sqlx migrations, backfills `content_text`, and rebuilds
 //! the FTS index when its definition or the derived text changes.
 
 use std::path::{Path, PathBuf};
@@ -13,6 +13,99 @@ use sqlx::{SqliteConnection, SqlitePool};
 
 use crate::error::{AppError, AppResult};
 
+/// Names the step of a longer operation an error came from, so "unable to open database file"
+/// reads "opening the workspace file: unable to open database file". The kind survives, and with
+/// it the class and SQLite code `log_summary` reports. A step that names a file uses
+/// [`AppError::io_at`] instead.
+pub(crate) trait AtStep<T> {
+    fn at_step(self, step: &str) -> AppResult<T>;
+}
+
+impl<T, E: Into<AppError>> AtStep<T> for Result<T, E> {
+    fn at_step(self, step: &str) -> AppResult<T> {
+        self.map_err(|e| at_step(e.into(), step))
+    }
+}
+
+pub(crate) fn at_step(err: AppError, step: &str) -> AppError {
+    let named = |message: String| format!("{step}: {message}");
+    match err {
+        AppError::Db(e) => AppError::Db(sqlx_at_step(e, step)),
+        AppError::Io(e) => AppError::Io(std::io::Error::new(e.kind(), named(e.to_string()))),
+        AppError::Corrupt(m) => AppError::Corrupt(named(m)),
+        AppError::NotFound(m) => AppError::NotFound(named(m)),
+        AppError::Conflict(m) => AppError::Conflict(named(m)),
+        AppError::Network(m) => AppError::Network(named(m)),
+        AppError::Internal(m) => AppError::Internal(named(m)),
+        // Invalid is written for the person and TooNew is whole. Serde's error takes no prefix
+        // without losing the position `log_summary` reads.
+        other @ (AppError::Invalid(_) | AppError::Serde(_) | AppError::TooNew { .. }) => other,
+    }
+}
+
+/// [`at_step`] inside a sqlx error. The ones left as they are read whole already: a closed pool,
+/// a missing row, or a migration error, which names its migration.
+fn sqlx_at_step(err: sqlx::Error, step: &str) -> sqlx::Error {
+    match err {
+        sqlx::Error::Database(inner) => sqlx::Error::Database(Box::new(DbErrorAtStep {
+            step: step.to_string(),
+            inner,
+        })),
+        sqlx::Error::Io(e) => {
+            sqlx::Error::Io(std::io::Error::new(e.kind(), format!("{step}: {e}")))
+        }
+        sqlx::Error::Protocol(m) => sqlx::Error::Protocol(format!("{step}: {m}")),
+        other => other,
+    }
+}
+
+/// SQLite's error with the step in front of its text. The code, kind and message pass through,
+/// so sorting a damaged file or a newer build's workspace from it works as on the bare error.
+#[derive(Debug)]
+struct DbErrorAtStep {
+    step: String,
+    inner: Box<dyn sqlx::error::DatabaseError>,
+}
+
+impl std::fmt::Display for DbErrorAtStep {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.step, self.inner)
+    }
+}
+
+impl std::error::Error for DbErrorAtStep {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(self.inner.as_error())
+    }
+}
+
+impl sqlx::error::DatabaseError for DbErrorAtStep {
+    fn message(&self) -> &str {
+        self.inner.message()
+    }
+
+    fn code(&self) -> Option<std::borrow::Cow<'_, str>> {
+        self.inner.code()
+    }
+
+    fn as_error(&self) -> &(dyn std::error::Error + Send + Sync + 'static) {
+        self
+    }
+
+    fn as_error_mut(&mut self) -> &mut (dyn std::error::Error + Send + Sync + 'static) {
+        self
+    }
+
+    fn into_error(self: Box<Self>) -> Box<dyn std::error::Error + Send + Sync + 'static> {
+        self
+    }
+
+    fn kind(&self) -> sqlx::error::ErrorKind {
+        self.inner.kind()
+    }
+}
+
+/// The embedded migration set, run by `open_pool` and read by the pre-migration backup check.
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
 /// Bump when what the app derives from a page's text changes: how `content_text` is derived, or
@@ -21,49 +114,56 @@ static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 /// rebuilds when its definition changes.
 const DERIVED_TEXT_VERSION: i64 = 4;
 
-/// How many pre-migration snapshots to keep; recovery only needs the most recent few.
+/// How many pre-migration snapshots to retain; recovery only needs the most recent few.
 const MAX_MIGRATION_BACKUPS: usize = 3;
 
 /// UTC, millisecond precision, trailing Z: the format for `created_at` and `updated_at`.
 pub fn now_iso() -> String {
-    chrono::Utc::now()
+    crate::fresh::now()
         .format("%Y-%m-%dT%H:%M:%S%.3fZ")
         .to_string()
 }
 
-/// Local wall-clock, no zone suffix: the format for instants date-compared against the
-/// local day (`scheduled_start`, `completed_at`). Mirrors the frontend's `nowLocalISO()`.
-/// A UTC stamp there would fail that comparison whenever the UTC and local dates differ.
+/// Local wall-clock, no timezone suffix: the format for user-facing instants date-compared
+/// against the local day (`scheduled_start`, `completed_at`). Mirrors the frontend's
+/// `nowLocalISO()`. UTC here would fail that comparison whenever the UTC date differs from the
+/// local one, which is much of every day off-UTC.
 pub fn now_local_iso() -> String {
-    WallClock::timed(chrono::Local::now().naive_local()).format()
+    WallClock::timed(local_now()).format()
 }
 
-/// Today's local date, `YYYY-MM-DD`, the day key occurrence dates are compared against.
-/// Local for the reason given on [`now_local_iso`].
+/// Today's local date, `YYYY-MM-DD`, the key occurrence dates are compared against. Local for
+/// the same reason as [`now_local_iso`].
 pub fn today_local() -> String {
-    WallClock::all_day(chrono::Local::now().date_naive()).format()
+    WallClock::all_day(local_now().date()).format()
 }
 
 /// Today's local date and the local moment, from a single reading of the clock.
 ///
-/// The date views need the partition ("has this slipped") and the sort ("where does this
-/// sit relative to now") to agree. Two clock reads a microsecond apart across a second
-/// boundary can leave a page sorted as still ahead yet filed as passed.
+/// The date views need the partition ("has this slipped, as of now") and the sort ("where does
+/// this sit relative to now") to agree. Two clock readings a microsecond apart across a second
+/// boundary can sort a page as still ahead and file it as passed.
 ///
-/// The date half is formatted as [`today_local`] formats it, so a list's membership and its
+/// The date half is formatted as [`today_local`] formats it, so the membership query and the
 /// grouping can't land on different days.
 pub fn now_local_parts() -> (String, chrono::NaiveDateTime) {
-    let now = chrono::Local::now().naive_local();
+    let now = local_now();
     (WallClock::all_day(now.date()).format(), now)
 }
 
-/// The device's IANA zone, resolved once per process: the lookup reads OS config, and a
-/// per-value lookup inside the detach transaction would widen the write lock under a racing
-/// editor write. A zone chrono-tz can't parse falls back to UTC, since an unparseable stamp
-/// is unusable by every layer that reads it.
+fn local_now() -> chrono::NaiveDateTime {
+    crate::fresh::now()
+        .with_timezone(&chrono::Local)
+        .naive_local()
+}
+
+/// The device's IANA zone, resolved once per process: the lookup reads OS config, and one
+/// caller runs inside the detach transaction, where a per-value lookup would widen the write
+/// lock. An OS zone chrono-tz can't parse falls back to UTC, since an unparseable stamp is
+/// unusable by every layer that reads it.
 ///
-/// This crate's tests pin UTC. `cfg(test)` doesn't reach a dependent crate's tests, which
-/// see the real zone and must derive expectations from this function, not a literal.
+/// This crate's tests pin UTC. `cfg(test)` doesn't reach a dependent crate's tests, which see
+/// the real zone and must derive expectations from this function.
 pub fn device_zone() -> chrono_tz::Tz {
     #[cfg(test)]
     {
@@ -82,7 +182,7 @@ pub fn device_zone() -> chrono_tz::Tz {
     }
 }
 
-/// Highest migration version this binary carries, ignoring down-migrations.
+/// Highest migration version this binary carries, down-migrations ignored.
 pub(crate) fn embedded_migration_max() -> i64 {
     MIGRATOR
         .iter()
@@ -97,9 +197,8 @@ pub(crate) fn embedded_migration_max() -> i64 {
 /// `_sqlx_migrations` table yet).
 ///
 /// [`open_pool`] migrates on connect, so a binary that doesn't own the workspace (the CLI
-/// shares one file with the desktop app) would upgrade the schema and leave the app unable
-/// to open it, since the migrator fails closed on an unknown version. Such a caller
-/// compares these two and refuses. Never writes.
+/// shares one file with the desktop app) would upgrade the schema and leave the app unable to
+/// open it. Such a caller compares these two first and refuses. Never writes.
 pub async fn migration_versions(path: &str) -> AppResult<(i64, Option<i64>)> {
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
@@ -131,10 +230,10 @@ pub async fn migration_versions(path: &str) -> AppResult<(i64, Option<i64>)> {
 
 /// Close `pool` and return only once no connection to its file is left open.
 ///
-/// `SqlitePool::close` can return with one still open: a connection handed back while it
-/// runs, as one of [`open_pool`]'s background tasks does, can join the idle queue after
-/// `close` last emptied it. Code that replaces or deletes the file next, a restore or a
-/// wipe, closes with this instead.
+/// `SqlitePool::close` can return with one still open: a connection handed back while it runs,
+/// as one of [`open_pool`]'s background tasks does, can join the idle queue after `close` last
+/// emptied it and stay open while anything holds the pool. Code that replaces or deletes the
+/// file next, a restore or a wipe, closes with this instead.
 pub async fn close_pool(pool: &SqlitePool) {
     pool.close().await;
     while pool.size() > 0 {
@@ -143,7 +242,7 @@ pub async fn close_pool(pool: &SqlitePool) {
     }
 }
 
-/// Opens or creates the workspace at `path`, applies migrations and runs first-launch
+/// Opens or creates the SQLite workspace at `path`, applies migrations, and runs first-launch
 /// housekeeping.
 pub async fn open_pool(path: &str) -> AppResult<SqlitePool> {
     open_pool_checkpointing(path, Checkpoints::Inline).await
@@ -239,7 +338,7 @@ async fn open_pool_reporting_integrity(
     match open_pool_inner(path, checkpoints).await {
         Ok(pool) => Ok(pool),
         Err(err) => Err(match integrity_failure(path).await {
-            Some(detail) => AppError::Corrupt(detail),
+            Some(detail) => AppError::Corrupt(format!("{detail} (the open failed with {err})")),
             None => too_new(path).await.unwrap_or(err),
         }),
     }
@@ -259,11 +358,11 @@ pub(crate) const MIGRATED_PAST_MARK: &str = "pikos: migrated past this build";
 
 /// Refuse every write on `conn` once a newer Pikos has migrated the workspace past this build.
 ///
-/// The open refuses a newer file, but a process that opened it first, a long-lived MCP server or
-/// the app, would go on writing with the old schema in mind. So each connection checks when the
-/// pool hands it out, and on a newer file installs a temp trigger on every table that aborts the
-/// write. Temp triggers belong to this connection alone, cost nothing until a newer build has
-/// migrated, and reach writers that issue raw SQL, which a check in each writer would not.
+/// The open refuses a newer file, but a process that opened it first, a long-lived MCP server
+/// or the app, would keep writing with the old schema. So each connection checks when the pool
+/// hands it out, and on a newer file installs a temp trigger on every table that aborts the
+/// write. Temp triggers are per connection, cost nothing until a newer build has migrated, and
+/// reach raw-SQL writers, which a check in each writer wouldn't.
 ///
 /// A write already waiting on the migration's lock when it commits gets through: the check runs
 /// before the statement, not inside it.
@@ -298,23 +397,24 @@ async fn refuse_writes_once_migrated_past(conn: &mut SqliteConnection) -> Result
                 "CREATE TEMP TRIGGER \"pikos_migrated_past_{quoted}_{op}\" BEFORE {op} ON main.\"{quoted}\" \
                  BEGIN SELECT RAISE(ABORT, '{MIGRATED_PAST_MARK} {applied} {supported}'); END"
             );
-            sqlx::query(&sql).execute(&mut *conn).await?;
+            sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+                .execute(&mut *conn)
+                .await?;
         }
     }
 
     Ok(())
 }
 
-/// `PRAGMA quick_check` on the file, if it can be read at all. `Some` names how the
-/// workspace is damaged; `None` means it is structurally fine and the upstream error is
-/// the real one.
+/// `PRAGMA quick_check` on the file, if it can be read at all. `Some` means the workspace is
+/// damaged and names how; `None` means the file is fine and the upstream error is the real one.
 ///
-/// Every `open_pool` failure arrives as a sqlx error whose `Display` is a SQL fragment,
-/// and the two causes want opposite answers: a damaged file is recovered from the backups
-/// directory, anything else is a bug to report. Only the file can tell them apart, so this
-/// runs on the failure path.
+/// Every way `open_pool` can fail arrives as a sqlx error whose `Display` is a SQL fragment,
+/// and the two causes want opposite answers: a damaged file is recoverable from the backups
+/// directory, anything else is a bug to report. Only the file tells them apart, so this runs
+/// on the failure path.
 ///
-/// `quick_check`, not `integrity_check`, which walks every index of a possibly large
+/// `quick_check` rather than `integrity_check`, which walks every index of a possibly large
 /// workspace while the user stares at a window that won't open.
 async fn integrity_failure(path: &str) -> Option<String> {
     if !std::path::Path::new(path).exists() {
@@ -339,20 +439,18 @@ async fn integrity_failure(path: &str) -> Option<String> {
     match result {
         Ok(row) if row == "ok" => None,
         Ok(row) => Some(row),
-        // The check couldn't run, which on a readable file means the header or page structure is unreadable.
+        // On a readable file, the check failing to run means an unreadable header or page structure.
         Err(e) => Some(e.to_string()),
     }
 }
 
 /// Registers [`crate::sql_functions`] on each connection the pool opens. Any pool that runs the
-/// migrations or writes pages needs it.
-#[cfg(test)]
+/// migrations, writes pages or reads a page body needs it.
 pub fn with_functions(options: sqlx::sqlite::SqlitePoolOptions) -> sqlx::sqlite::SqlitePoolOptions {
     with_functions_on(options, crate::sql_functions::Clock::System)
 }
 
 /// [`with_functions`] reading the time from `clock`.
-#[cfg(any(test, feature = "test-support"))]
 pub fn with_functions_on(
     options: sqlx::sqlite::SqlitePoolOptions,
     clock: crate::sql_functions::Clock,
@@ -368,7 +466,8 @@ pub(crate) async fn open_pool_for_maintenance(path: &str) -> AppResult<SqlitePoo
 
 async fn open_pool_inner(path: &str, checkpoints: Checkpoints) -> AppResult<SqlitePool> {
     if let Some(parent) = std::path::Path::new(path).parent() {
-        std::fs::create_dir_all(parent)?;
+        std::fs::create_dir_all(parent)
+            .map_err(|e| AppError::io_at("creating the workspace folder", parent, e))?;
     }
 
     // Before this open's own migrations have run there may be no `_sqlx_migrations` to read, and a
@@ -422,10 +521,11 @@ async fn open_pool_inner(path: &str, checkpoints: Checkpoints) -> AppResult<Sqli
                 )
                 .foreign_keys(true),
         )
-        .await?;
+        .await
+        .at_step("opening the workspace file")?;
 
-    // Migrations are forward-only and some are lossy, so a bad release is recovered only
-    // from a snapshot taken first.
+    // Migrations are forward-only and some are lossy, so only the pre-migration file recovers a
+    // bad release.
     maybe_backup_before_migrations(&pool, path).await?;
 
     MIGRATOR
@@ -434,47 +534,70 @@ async fn open_pool_inner(path: &str, checkpoints: Checkpoints) -> AppResult<Sqli
         .map_err(|e| AppError::Db(sqlx::Error::Migrate(Box::new(e))))?;
     migrated.store(true, Ordering::Release);
 
-    backfill_content_text(&pool).await?;
-    crate::changes::prune_writers(&pool).await?;
+    backfill_content_text(&pool)
+        .await
+        .at_step("filling in the text of pages missing it")?;
+    crate::changes::prune_writers(&pool)
+        .await
+        .at_step("pruning idle writers from the change counter")?;
 
     let stored: i64 = sqlx::query_scalar("PRAGMA user_version")
         .fetch_one(&pool)
-        .await?;
-    let definition = crate::search::index_definition(&pool).await?;
+        .await
+        .at_step("reading the derived-text version")?;
+    let definition = crate::search::index_definition(&pool)
+        .await
+        .at_step("reading the search index definition")?;
 
     let derived_text_is_stale = stored != DERIVED_TEXT_VERSION;
     let definition_changed = matches!(definition, crate::search::IndexDefinition::Changed(_));
     if derived_text_is_stale || definition_changed {
         if stored < 2 {
-            rederive_line_breaks(&pool).await?;
+            rederive_line_breaks(&pool)
+                .await
+                .at_step("re-deriving the text of pages with line breaks")?;
         }
         if stored < 4 {
-            crate::reconciler::rebuild_seeded_bodies(&pool).await?;
+            crate::reconciler::rebuild_seeded_bodies(&pool)
+                .await
+                .at_step("rebuilding the bodies of pages seeded from a calendar")?;
         }
 
-        sqlx::query("INSERT INTO pages_fts(pages_fts) VALUES('rebuild')")
-            .execute(&pool)
-            .await?;
-        sqlx::query(&format!("PRAGMA user_version = {DERIVED_TEXT_VERSION}")) // sql-ok: compile-time constant
-            .execute(&pool)
-            .await?;
+        crate::search::rebuild_index(&pool)
+            .await
+            .at_step("rebuilding the search index")?;
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "PRAGMA user_version = {DERIVED_TEXT_VERSION}"
+        ))) // sql-ok: compile-time constant
+        .execute(&pool)
+        .await
+        .at_step("recording the derived-text version")?;
     }
 
     if let crate::search::IndexDefinition::Changed(current)
     | crate::search::IndexDefinition::Unrecorded(current) = definition
     {
-        crate::search::record_index_definition(&pool, &current).await?;
+        crate::search::record_index_definition(&pool, &current)
+            .await
+            .at_step("recording the search index definition")?;
     }
 
     Ok(pool)
 }
 
-/// Snapshots the file before pending migrations, so a misbehaving release can be undone by
-/// restoring it. Skips a brand-new, an up-to-date and an empty workspace, where there is
-/// nothing to protect. Lives in `open_pool` so the CLI, which mutates the same file, gets it.
+/// Snapshots the DB file before pending migrations. No-ops where a snapshot would be
+/// pointless: a brand-new workspace, an up-to-date one, or an empty one. Shared by `open_pool`
+/// so the CLI, which mutates the same file, gets the same protection.
 async fn maybe_backup_before_migrations(pool: &SqlitePool, path: &str) -> AppResult<()> {
+    pending_migration_backup(pool, path)
+        .await
+        .at_step("backing up the workspace before migrating it")
+}
+
+async fn pending_migration_backup(pool: &SqlitePool, path: &str) -> AppResult<()> {
     let known_max = embedded_migration_max();
 
+    // No migrations table: the file was just created.
     let migrations_table_exists: bool = sqlx::query_scalar::<_, i64>(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations')",
     )
@@ -507,34 +630,44 @@ async fn maybe_backup_before_migrations(pool: &SqlitePool, path: &str) -> AppRes
     backup_for_migration(pool, path, applied_max, known_max).await
 }
 
-/// `VACUUM INTO` a timestamped snapshot under `<db parent>/backups/`, then prunes to the
-/// newest [`MAX_MIGRATION_BACKUPS`]. Unlike a raw `fs::copy`, it is consistent with the
-/// WAL open.
+/// `VACUUM INTO` a timestamped snapshot under `<db parent>/backups/`, then prune to the newest
+/// [`MAX_MIGRATION_BACKUPS`]. Unlike a raw `fs::copy`, it is consistent with the WAL open.
 async fn backup_for_migration(pool: &SqlitePool, path: &str, from: i64, to: i64) -> AppResult<()> {
     let backup_dir = Path::new(path)
         .parent()
         .unwrap_or_else(|| Path::new("."))
         .join("backups");
-    std::fs::create_dir_all(&backup_dir)?;
+    std::fs::create_dir_all(&backup_dir)
+        .map_err(|e| AppError::io_at("creating the backups folder", &backup_dir, e))?;
 
-    // Timestamp first and colon-free, so a lexical sort is chronological for pruning.
+    // Timestamp first, with no colons, so a lexical sort is chronological for pruning.
     let ts = chrono::Utc::now().format("%Y%m%dT%H%M%S%3fZ");
     let dest = backup_dir.join(format!("pre-migration-{ts}-v{from}-to-v{to}.sqlite"));
 
     // VACUUM INTO's target can't be a bound parameter; escape the literal.
     let dest_str = dest.to_string_lossy();
     let sql = format!("VACUUM INTO '{}'", dest_str.replace('\'', "''"));
-    sqlx::query(&sql).execute(pool).await?;
+    sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .execute(pool)
+        .await
+        .at_step("writing the backup file")?;
 
     prune_migration_backups(&backup_dir, MAX_MIGRATION_BACKUPS);
     Ok(())
 }
 
-/// Deletes all but the newest `keep` `pre-migration-*.sqlite` files in `dir`. Best-effort,
-/// since a stale extra backup is harmless.
+/// Deletes all but the newest `keep` `pre-migration-*.sqlite` files in `dir`. Best-effort, as a
+/// stale extra backup is harmless, but logged: a folder that never prunes keeps growing.
 fn prune_migration_backups(dir: &Path, keep: usize) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) => {
+            log::warn!(
+                "pruning pre-migration backups: reading the folder failed: {:?}",
+                e.kind()
+            );
+            return;
+        }
     };
     let mut snaps: Vec<PathBuf> = entries
         .filter_map(|e| e.ok().map(|e| e.path()))
@@ -547,22 +680,34 @@ fn prune_migration_backups(dir: &Path, keep: usize) {
     if snaps.len() <= keep {
         return;
     }
-    snaps.sort(); // timestamp-first names => ascending == oldest-first
+    snaps.sort();
     for old in &snaps[..snaps.len() - keep] {
-        let _ = std::fs::remove_file(old);
+        if let Err(e) = std::fs::remove_file(old) {
+            // Pikos named the file, so its name carries nothing of the person's.
+            let name = old
+                .file_name()
+                .map(|n| n.to_string_lossy())
+                .unwrap_or_default();
+            log::warn!(
+                "pruning pre-migration backups: removing {name} failed: {:?}",
+                e.kind()
+            );
+        }
     }
 }
 
 /// Table statistics for the query planner, gathered when a table has none or has changed a lot
 /// since, from a sample bounded by `ANALYSIS_LIMIT` rows per index. Without them the planner
 /// guesses every table is the same size and joined 3,500 recurrence rules to half a million
-/// pages by walking the pages: 800 ms to read the rules, against 24 ms with statistics.
-/// Sampling half a million pages takes 4.8 s, so a launch runs it in the background.
+/// pages by walking the pages: 800 ms to read the rules, against 24 ms with statistics. Sampling a
+/// fresh workspace of half a million pages took 4.8 s, so a launch runs it in the background.
 pub async fn gather_statistics(pool: &SqlitePool) -> AppResult<()> {
     let mut conn = pool.acquire().await?;
-    sqlx::query(&format!("PRAGMA analysis_limit = {ANALYSIS_LIMIT}")) // sql-ok: compile-time constant
-        .execute(&mut *conn)
-        .await?;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "PRAGMA analysis_limit = {ANALYSIS_LIMIT}"
+    ))) // sql-ok: compile-time constant
+    .execute(&mut *conn)
+    .await?;
     sqlx::query("PRAGMA optimize = 0x10002")
         .execute(&mut *conn)
         .await?;
@@ -574,14 +719,18 @@ pub async fn gather_statistics(pool: &SqlitePool) -> AppResult<()> {
 /// half a million pages.
 const ANALYSIS_LIMIT: u32 = 400;
 
-/// Re-extracts plain text from Tiptap JSON for any rows missing content_text.
+/// Re-extracts plain text from the body of any page missing `content_text`.
 async fn backfill_content_text(pool: &SqlitePool) -> AppResult<()> {
-    let rows: Vec<(String, String)> = sqlx::query_as(
-        // The terms of `idx_pages_untexted`, exactly, so the planner reads that index.
-        "SELECT id, content FROM pages WHERE content_text = '' AND content != '' AND content != '{}'",
-    )
-    .fetch_all(pool)
-    .await?;
+    let body = crate::page_chunks::body_sql("pages.id");
+    // The terms of `idx_pages_untexted`, so the planner reads that index.
+    // sql-ok: body_sql is built from a compile-time constant
+    let sql = format!(
+        "SELECT id, {body} FROM pages WHERE content_text = '' \
+         AND EXISTS (SELECT 1 FROM page_chunks WHERE page_chunks.page_id = pages.id)"
+    );
+    let rows: Vec<(String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
+        .fetch_all(pool)
+        .await?;
 
     for (id, content) in &rows {
         let text = extract_text_from_tiptap(content);
@@ -601,10 +750,15 @@ async fn backfill_content_text(pool: &SqlitePool) -> AppResult<()> {
 /// finds them, without stamping `updated_at`: nobody edited it, and it mustn't float to the top of
 /// recently edited.
 async fn rederive_line_breaks(pool: &SqlitePool) -> AppResult<()> {
-    let rows: Vec<(String, String)> =
-        sqlx::query_as("SELECT id, content FROM pages WHERE content LIKE '%\"hardBreak\"%'")
-            .fetch_all(pool)
-            .await?;
+    let body = crate::page_chunks::body_sql("pages.id");
+    // sql-ok: body_sql is built from a compile-time constant
+    let sql = format!(
+        "SELECT id, {body} FROM pages WHERE id IN \
+         (SELECT page_id FROM page_chunks WHERE body LIKE '%\"hardBreak\"%')"
+    );
+    let rows: Vec<(String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
+        .fetch_all(pool)
+        .await?;
     let mut tx = pool.begin().await?;
     for (id, content) in &rows {
         sqlx::query("UPDATE pages SET content_text = ? WHERE id = ?")
@@ -617,12 +771,13 @@ async fn rederive_line_breaks(pool: &SqlitePool) -> AppResult<()> {
     Ok(())
 }
 
-/// Plain text as a Tiptap document, one paragraph per line with each web address a link,
-/// as the editor produces for pasted text.
+/// Plain text → a Tiptap JSON document, one paragraph per line, each web address a link — the
+/// doc the editor produces for pasted text.
 ///
-/// Paired with [`extract_text_from_tiptap`]: the reconciler hashes a seeded description
-/// through the extractor to decide whether the body is pristine, so a builder that drifted
-/// from the projection would classify every synced page as user-edited.
+/// Paired with [`extract_text_from_tiptap`] because the round trip has to hold: the reconciler
+/// hashes a seeded description through the extractor to decide whether the body is still
+/// pristine, so a drifting builder would classify every synced page as user-edited. Links are
+/// marks, so they leave the text alone.
 pub fn build_tiptap_doc(text: &str) -> String {
     serde_json::json!({ "type": "doc", "content": text_paragraphs(text) }).to_string()
 }
@@ -648,7 +803,7 @@ fn text_paragraphs(text: &str) -> Vec<serde_json::Value> {
         .collect()
 }
 
-/// Gathers each run of paragraphs starting "- " into a bullet list, without the dash.
+/// Gather each run of paragraphs whose text starts "- " into a bullet list, without the dash.
 /// Returns whether anything changed.
 pub(crate) fn bullet_dashed_paragraphs(blocks: &mut Vec<serde_json::Value>) -> bool {
     let mut changed = false;
@@ -816,8 +971,8 @@ fn addresses(text: &str) -> Vec<(usize, usize)> {
     found
 }
 
-/// Plain text of a Tiptap document. Mirrors the TypeScript `extractText()`, so FTS
-/// content_text stays in sync.
+/// Extracts plain text from a Tiptap JSON document, mirroring the TypeScript `extractText()` so
+/// `content_text` stays in sync.
 pub fn extract_text_from_tiptap(content: &str) -> String {
     if content.is_empty() || content == "{}" {
         return String::new();
@@ -845,6 +1000,10 @@ fn walk_tiptap_node(node: &serde_json::Value, parts: &mut Vec<String>) {
         parts.push("\n".to_string());
         return;
     }
+    if node.get("type").and_then(|t| t.as_str()) == Some("pageLink") {
+        parts.push(pikos_core::page_links::link_text(node).to_string());
+        return;
+    }
 
     let children = match node.get("content").and_then(|c| c.as_array()) {
         Some(arr) => arr,
@@ -869,8 +1028,8 @@ fn walk_tiptap_node(node: &serde_json::Value, parts: &mut Vec<String>) {
     }
 }
 
-/// In-memory pool with migrations applied. One connection, so every query hits the same
-/// `:memory:` database.
+/// In-memory pool with migrations applied, for tests. One connection, so every query hits the
+/// same `:memory:` database.
 #[cfg(any(test, feature = "test-support"))]
 pub async fn test_pool() -> SqlitePool {
     test_pool_on(crate::sql_functions::Clock::System).await
@@ -895,10 +1054,10 @@ pub async fn test_pool_on(clock: crate::sql_functions::Clock) -> SqlitePool {
     pool
 }
 
-/// A real on-disk WAL pool with production pragmas, for concurrency tests: the
-/// single-connection [`test_pool`] has no second writer and no WAL, so it can't reproduce
-/// the `SQLITE_BUSY_SNAPSHOT` a real pool hits. The file and its sidecars are deleted when
-/// the returned guard drops. Not exported via `test-support`.
+/// A real on-disk WAL pool (up to 5 connections, production pragmas) for concurrency tests.
+/// The single-connection [`test_pool`] has no second writer and no WAL, so it can't reproduce
+/// the `SQLITE_BUSY_SNAPSHOT` two racing writers hit. The temp file and its sidecars are deleted
+/// when the returned guard drops. Not exported via `test-support`.
 #[cfg(test)]
 pub struct TempWalDb {
     pub pool: SqlitePool,
@@ -950,7 +1109,8 @@ pub async fn wal_test_pool() -> TempWalDb {
     TempWalDb { pool, path }
 }
 
-/// A minimal `pages` row. `content` is empty JSON; `content_text` drives FTS body matches.
+/// Test fixture for inserting a minimal `pages` row. A `content_text` becomes the body too, one
+/// paragraph a line, since search reads a body from its chunks.
 #[cfg(any(test, feature = "test-support"))]
 #[derive(Clone)]
 pub struct TestPage<'a> {
@@ -987,9 +1147,9 @@ pub async fn insert_test_page(pool: &SqlitePool, p: TestPage<'_>) -> AppResult<(
     let now = now_iso();
     sqlx::query(
         "INSERT INTO pages
-         (id, folder_id, title, subtitle, content, content_text, status, priority, tags,
+         (id, folder_id, title, subtitle, content_text, status, priority, tags,
           sort_order, scheduled_start, scheduled_end, created_at, updated_at)
-         VALUES (?, ?, ?, ?, '{}', ?, ?, 0, ?, 0, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?, ?)",
     )
     .bind(p.id)
     .bind(p.folder_id)
@@ -1004,6 +1164,9 @@ pub async fn insert_test_page(pool: &SqlitePool, p: TestPage<'_>) -> AppResult<(
     .bind(&now)
     .execute(pool)
     .await?;
+    if !p.content_text.is_empty() {
+        crate::page_chunks::write_body(pool, p.id, &build_tiptap_doc(p.content_text)).await?;
+    }
     Ok(())
 }
 
@@ -1022,13 +1185,13 @@ pub async fn insert_test_folder(pool: &SqlitePool, id: &str, name: &str) -> AppR
     Ok(())
 }
 
-/// A connection date old enough that the synced head-floor never binds. Tests of the floor
-/// itself pass their own.
+/// A connection date old enough that the synced head-floor never binds. Tests of the floor pass
+/// their own.
 #[cfg(any(test, feature = "test-support"))]
 pub const TEST_CONNECTED_LONG_AGO: &str = "2000-01-01T00:00:00.000Z";
 
-/// Links a test page to a synced calendar (a `page_sync` row), creating a shared throwaway
-/// `sync_account` on first use. `sync_state` is active, detached or tombstoned.
+/// Links an existing test page to a synced calendar (a `page_sync` row), creating a shared
+/// throwaway `sync_account` on first use. `sync_state` is active, detached or tombstoned.
 #[cfg(any(test, feature = "test-support"))]
 pub async fn insert_test_page_sync(
     pool: &SqlitePool,
@@ -1038,9 +1201,9 @@ pub async fn insert_test_page_sync(
     insert_test_page_sync_connected_at(pool, page_id, sync_state, TEST_CONNECTED_LONG_AGO).await
 }
 
-/// [`insert_test_page_sync`] with an explicit `page_sync.created_at`, the anchor the
-/// head-floor derives from. Pass the [`now_iso`] form (UTC, trailing `Z`): the floor parses
-/// an instant, so a local wall-clock string yields no floor.
+/// [`insert_test_page_sync`] with an explicit `page_sync.created_at`, the anchor the head-floor
+/// derives from. Pass the [`now_iso`] form the reconciler writes: the floor parses it as an
+/// instant, so a local wall-clock string yields no floor.
 #[cfg(any(test, feature = "test-support"))]
 pub async fn insert_test_page_sync_connected_at(
     pool: &SqlitePool,

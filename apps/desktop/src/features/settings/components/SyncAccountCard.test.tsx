@@ -1,6 +1,8 @@
 import type { AccountWithCalendars, SyncCalendar } from "@pikos/core";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { STILL_GOING_AFTER_MS } from "@/shared/hooks/useStillGoing";
 
 import { SyncAccountCard } from "./SyncAccountCard";
 
@@ -63,9 +65,21 @@ describe("SyncAccountCard", () => {
     expect(screen.getByText("Personal")).toBeInTheDocument();
   });
 
+  it("says when its most recently synced calendar that's on last synced", () => {
+    const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+    render_({
+      account: account([
+        cal({ lastSyncedAt: minutesAgo(30) }),
+        cal({ displayName: "Work", id: "c2", lastSyncedAt: minutesAgo(5) }),
+        cal({ displayName: "Old", enabled: false, id: "c3", lastSyncedAt: minutesAgo(1) }),
+      ]),
+    });
+    expect(screen.getByText("CalDAV · Synced 5 minutes ago")).toBeInTheDocument();
+  });
+
   it("shows Reconnect needed when a calendar's last resync failed auth", () => {
     render_({ results: { c1: "reconnectNeeded" } });
-    expect(screen.getByText(/Reconnect needed/)).toBeInTheDocument();
+    expect(screen.getByText(/CalDAV · Reconnect needed/)).toBeInTheDocument();
     expect(screen.queryByText("CalDAV · Connected")).not.toBeInTheDocument();
   });
 
@@ -73,12 +87,12 @@ describe("SyncAccountCard", () => {
   it("shows Reconnect needed from the stored flag, with no resync result in hand", () => {
     render_({ account: account([cal()], { reconnectNeeded: true }) });
     expect(screen.getByText(/Reconnect needed/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reconnect" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reconnect…" })).toBeInTheDocument();
   });
 
   it("opens the reconnect dialog from the status link", () => {
     render_({ account: account([cal()], { reconnectNeeded: true }) });
-    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect…" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Reconnect me@example.com");
   });
 
@@ -88,8 +102,20 @@ describe("SyncAccountCard", () => {
     expect(screen.queryByText("CalDAV · Connected")).not.toBeInTheDocument();
   });
 
+  // qa: SYNC-40
+  it("says the account is still syncing once a sync runs past a few seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      render_({ busy: true });
+      await act(() => vi.advanceTimersByTime(STILL_GOING_AFTER_MS));
+      expect(screen.getByText("CalDAV · Still syncing…")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // qa: SYNC-09:5
-  it("offers a full refresh alongside the incremental resync", async () => {
+  it("offers a full refresh alongside the incremental resync, and asks before running it", async () => {
     const onRefresh = vi.fn();
     const onResync = vi.fn();
     render_({ onRefresh, onResync });
@@ -98,10 +124,33 @@ describe("SyncAccountCard", () => {
       screen.getByRole("button", { name: "Account actions for me@example.com" }),
       { button: 0, ctrlKey: false }
     );
-    fireEvent.click(await screen.findByRole("menuitem", { name: /Refresh from calendar/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Refresh from calendar…" }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Pikos reads every event from the calendar again.");
+    expect(onRefresh).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
 
     expect(onRefresh).toHaveBeenCalledOnce();
     expect(onResync).not.toHaveBeenCalled();
+  });
+
+  it("gives each account action one line, with no explanation under it", async () => {
+    render_();
+
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Account actions for me@example.com" }),
+      { button: 0, ctrlKey: false }
+    );
+
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Sync now",
+      "Refresh from calendar…",
+      "Reconnect…",
+      "Disconnect",
+    ]);
   });
 
   // qa: SYNC-10:4
@@ -124,6 +173,28 @@ describe("SyncAccountCard", () => {
 
   it("handles an account with no discovered calendars", () => {
     render_({ account: account([]) });
-    expect(screen.getByText("No calendars discovered.")).toBeInTheDocument();
+    expect(screen.getByText("No calendars found")).toBeInTheDocument();
+    expect(screen.queryByText(/Every calendar here is off/)).not.toBeInTheDocument();
+  });
+
+  // qa: SYNC-35:2
+  it("says every calendar is off and how to turn one on, with no dot beside an off switch", () => {
+    render_({
+      account: account([
+        cal({ enabled: false }),
+        cal({ displayName: "Work", enabled: false, id: "c2" }),
+      ]),
+    });
+    expect(
+      screen.getByText("Every calendar here is off. Turn one on to bring its events into Pikos.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Personal: Off" })).not.toBeInTheDocument();
+  });
+
+  // qa: SYNC-35:2
+  it("drops the off hint once a calendar is on, and names the on calendar's dot", () => {
+    render_({ account: account([cal(), cal({ displayName: "Work", enabled: false, id: "c2" })]) });
+    expect(screen.queryByText(/Every calendar here is off/)).not.toBeInTheDocument();
+    expect(screen.getByTitle("Personal: Not synced yet")).toBeInTheDocument();
   });
 });

@@ -47,8 +47,8 @@ describe("lineWidth", () => {
 
 describe("stepEditorFontSize", () => {
   it("moves one rung in each direction", () => {
-    expect(stepEditorFontSize(14, 1)).toBe(16);
-    expect(stepEditorFontSize(14, -1)).toBe(12);
+    expect(stepEditorFontSize(15, 1)).toBe(16);
+    expect(stepEditorFontSize(15, -1)).toBe(14);
   });
 
   it("stops at the ends instead of wrapping", () => {
@@ -64,7 +64,13 @@ describe("stepEditorFontSize", () => {
 });
 
 describe("fontSize", () => {
-  it("defaults to 14", () => {
+  it("defaults to 15", () => {
+    const { result } = setup();
+    expect(result.current.fontSize).toBe(15);
+  });
+
+  it("keeps a size stored under the old default", () => {
+    localStorage.setItem("pikos:editorFontSize", JSON.stringify(14));
     const { result } = setup();
     expect(result.current.fontSize).toBe(14);
   });
@@ -80,7 +86,7 @@ describe("fontSize", () => {
     act(() => result.current.stepFontSize(1));
     expect(result.current.fontSize).toBe(16);
     act(() => result.current.stepFontSize(-1));
-    expect(result.current.fontSize).toBe(14);
+    expect(result.current.fontSize).toBe(15);
   });
 
   it("persists a stepped size", () => {

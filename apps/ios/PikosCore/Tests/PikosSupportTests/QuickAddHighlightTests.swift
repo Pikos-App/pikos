@@ -27,6 +27,25 @@ final class QuickAddHighlightTests: XCTestCase {
         XCTAssertEqual(read("call Mom today", title: "Call mom").map(\.0), ["today"])
     }
 
+    func testATitleWordTheParserMovedAnEndMarkOntoIsNotMarked() {
+        let line = "Call the dentist thursday 3pm !"
+        XCTAssertEqual(read(line, title: "Call the dentist!").map(\.0), ["thursday", "3pm"])
+        XCTAssertEqual(read("Lunch tomorrow? with Sam", title: "Lunch? with Sam").map(\.0), ["tomorrow"])
+        XCTAssertEqual(read("Party tomorrow ! !", title: "Party!!").map(\.0), ["tomorrow"])
+    }
+
+    func testAnEndMarkTheParserDroppedStaysWithTheWordItEnds() {
+        let tokens = read("Call mum at 3 p.m. #family.", title: "Call mum")
+        XCTAssertEqual(tokens.map(\.0), ["at", "3", "p.m.", "#family."])
+        XCTAssertEqual(tokens.map(\.1), [.when, .when, .when, .tag])
+    }
+
+    func testRemovingTheDateKeepsATitleWordBeforeABareMark() {
+        XCTAssertEqual(
+            QuickAddHighlight.removingWhen(from: "Call the dentist thursday 3pm !", title: "Call the dentist!"),
+            "Call the dentist !")
+    }
+
     func testEverythingAfterTheNoteMarkerIsTheNote() {
         let tokens = read("Groceries today // eggs, milk", title: "Groceries")
         XCTAssertEqual(tokens.map(\.0), ["today", "// eggs, milk"])
@@ -36,5 +55,21 @@ final class QuickAddHighlightTests: XCTestCase {
     func testALineTheParserLeftAloneHasNothingMarked() {
         XCTAssertTrue(read("Water the plants", title: "Water the plants").isEmpty)
         XCTAssertTrue(read("", title: "").isEmpty)
+    }
+
+    func testRemovingTheDateKeepsEverythingElseAsTyped() {
+        let line = "Call the dentist tomorrow at 3pm #health // ask  about the bill"
+        XCTAssertEqual(
+            QuickAddHighlight.removingWhen(from: line, title: "Call the dentist"),
+            "Call the dentist #health // ask  about the bill")
+    }
+
+    func testALineThatWasOnlyADateBecomesEmpty() {
+        XCTAssertEqual(QuickAddHighlight.removingWhen(from: "today ", title: ""), "")
+        XCTAssertEqual(QuickAddHighlight.removingWhen(from: "today at 3pm #home ", title: ""), "#home ")
+    }
+
+    func testALineWithNoDateIsLeftAlone() {
+        XCTAssertEqual(QuickAddHighlight.removingWhen(from: "Buy milk #home", title: "Buy milk"), "Buy milk #home")
     }
 }

@@ -1,0 +1,28 @@
+{
+  "fill": {
+    "solid": "srgb:0.08627,0.08627,0.07451,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "front.svg",
+          "name": "front"
+        },
+        {
+          "image-name": "middle.svg",
+          "name": "middle"
+        },
+        {
+          "image-name": "back.svg",
+          "name": "back"
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

@@ -1,16 +1,56 @@
 // The destructive Delete-All-Data flow lives in Data settings (data-lifecycle
 // coherence + safety-adjacency to Export).
 
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  SettingsCard,
+  SettingsGroup,
+  SettingsRow,
+  SettingsView,
+} from "@/shared/components/SettingsGroup";
+
+import { resetPreferences } from "../utils/resetPreferences";
 import { GeneralSettingsAbout } from "./GeneralSettingsAbout";
 import { GeneralSettingsFeedback } from "./GeneralSettingsFeedback";
 import { GeneralSettingsPreferences } from "./GeneralSettingsPreferences";
 
 export function GeneralSettings() {
   return (
-    <div className="max-w-settings">
+    <SettingsView title="General">
       <GeneralSettingsAbout />
       <GeneralSettingsPreferences />
       <GeneralSettingsFeedback />
-    </div>
+      <ResetPreferencesGroup />
+    </SettingsView>
+  );
+}
+
+function ResetPreferencesGroup() {
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <SettingsGroup>
+      <SettingsCard>
+        <SettingsRow description="Your pages are not touched." label="Reset settings">
+          <Button
+            className="text-destructive-raised"
+            onClick={() => setConfirming(true)}
+            variant="raised"
+          >
+            Reset
+          </Button>
+        </SettingsRow>
+      </SettingsCard>
+      <ConfirmDialog
+        action={{ label: "Reset", onSelect: resetPreferences }}
+        description="Theme, text sizes, density, the calendar, week start, default folder and reminders go back to their defaults."
+        onOpenChange={setConfirming}
+        open={confirming}
+        title="Reset settings?"
+      />
+    </SettingsGroup>
   );
 }

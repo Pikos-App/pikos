@@ -18,7 +18,7 @@ export type PageSummary = {
   createdAt: string;
   updatedAt: string;
   /**
-   * See `Page::schedule_locked`.
+   * Derived, not a stored column. See `Page::schedule_locked`.
    */
   scheduleLocked: boolean;
   /**

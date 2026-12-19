@@ -4,9 +4,12 @@ import { addDays, addMonths, format, parse } from "date-fns";
 import {
   test as appTest,
   bridgeCall,
+  centreInView,
   clickBlockCheckbox,
+  closeSettings,
   createFolder,
   expect,
+  flushWrites,
   gutterLabel,
   hourLineY,
   mod,
@@ -14,8 +17,9 @@ import {
   openEditorForPage,
   quickAdd,
   seedSynced,
+  sidebarCalendarRow,
+  sidebarRow,
   stamp,
-  WRITE_QUEUE_DEBOUNCE_MS,
 } from "./fixtures";
 
 function calendarOf(app: Page) {
@@ -55,15 +59,25 @@ async function drag(app: Page, from: { x: number; y: number }, to: { x: number; 
 }
 
 async function choose(app: Page, setting: string, option: string) {
-  await app.getByRole("button", { name: "Open settings" }).click();
-  const choice = app
-    .getByRole("region", { name: "Settings" })
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
+  const settings = app.getByRole("region", { name: "Settings" });
+  await settings.getByRole("button", { exact: true, name: "Calendar" }).click();
+  const choice = settings
     .getByRole("group", { name: setting })
     .getByRole("button", { exact: true, name: option });
   await choice.click();
   await expect(choice).toHaveAttribute("aria-pressed", "true");
-  await app.keyboard.press("Escape");
-  await expect(app.getByRole("region", { name: "Settings" })).not.toBeVisible();
+  await closeSettings(app);
+}
+
+async function pickDensity(app: Page, option: string) {
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
+  const settings = app.getByRole("region", { name: "Settings" });
+  await settings.getByRole("button", { exact: true, name: "Calendar" }).click();
+  await settings.getByRole("button", { name: /^Calendar density:/ }).click();
+  await app.getByRole("button", { exact: true, name: option }).click();
+  await expect(settings.getByRole("button", { name: `Calendar density: ${option}` })).toBeVisible();
+  await closeSettings(app);
 }
 
 /** "All-day events, Monday October 5" → "October 5". The year isn't shown, and
@@ -89,8 +103,8 @@ appTest(
 
     await appTest.step("CAL-01 the grid under it runs all 24 hours", async () => {
       await expect(app.getByLabel("Time grid", { exact: true })).toBeVisible();
-      await app.getByRole("button", { name: "Expand 12 AM to 6 AM" }).click();
-      await app.getByRole("button", { name: "Expand 10 PM to 12 AM" }).click();
+      await app.getByRole("button", { name: "Expand 12am to 6am" }).click();
+      await app.getByRole("button", { name: "Expand 10pm to 12am" }).click();
       for (let hour = 1; hour < 24; hour++) await expect(gutterLabel(app, hour)).toBeAttached();
     });
   }
@@ -103,8 +117,9 @@ appTest(
     await openCalendarMode(app);
 
     await appTest.step("CAL-02 a drag from 9 to 11 AM creates a 9 to 11 page", async () => {
-      // The grid opens scrolled to now, so after midday 9 AM starts above the view.
-      await gutterLabel(app, 9).scrollIntoViewIfNeeded();
+      // The grid opens scrolled to now, so after midday 9 AM starts above the view. Centred on
+      // 10 AM, both ends of the drag are on screen.
+      await centreInView(gutterLabel(app, 10));
       const x = await centerX(allDayCells(app).last());
       await drag(
         app,
@@ -126,7 +141,7 @@ appTest(
     await openCalendarMode(app);
 
     await appTest.step("CAL-03 a click at 2 PM opens the popover on a new page", async () => {
-      await gutterLabel(app, 14).scrollIntoViewIfNeeded();
+      await centreInView(gutterLabel(app, 14));
       await app.mouse.click(
         await centerX(allDayCells(app).last()),
         (await hourLineY(app, 14)) + INTO_THE_HOUR
@@ -137,7 +152,7 @@ appTest(
     await appTest.step("CAL-03 the page is at the clicked time", async () => {
       await nameTitle(app, "Call the bank");
       await expect(
-        calendarOf(app).getByRole("button", { name: /^Call the bank, 2(–| PM$)/ })
+        calendarOf(app).getByRole("button", { name: /^Call the bank, 2(–|pm,)/ })
       ).toHaveCount(1);
     });
   }
@@ -152,7 +167,7 @@ appTest(
     const column = allDayCells(app).last();
 
     await appTest.step("CAL-05 dropping on 9 AM schedules the page at 9 AM that day", async () => {
-      await gutterLabel(app, 9).scrollIntoViewIfNeeded();
+      await centreInView(gutterLabel(app, 9));
       const item = app.locator("[data-page-list-item]").filter({ hasText: "Draft the brief" });
       const itemBox = await item.boundingBox();
       if (!itemBox) throw new Error("no list row");
@@ -162,7 +177,7 @@ appTest(
         { x: await centerX(column), y: (await hourLineY(app, 9)) + INTO_THE_HOUR }
       );
 
-      const block = calendarOf(app).getByRole("button", { name: /^Draft the brief, 9(–| AM$)/ });
+      const block = calendarOf(app).getByRole("button", { name: /^Draft the brief, 9(–|am,)/ });
       await expect(block).toHaveCount(1);
       const blockX = await centerX(block);
       const columnBox = await column.boundingBox();
@@ -184,7 +199,9 @@ appTest(
     await openCalendarMode(app);
     const calendar = calendarOf(app);
 
-    await gutterLabel(app, 16).scrollIntoViewIfNeeded();
+    // Centred on 3 PM so both hours the test uses, 2 PM and 4 PM, are on screen: scrolled only
+    // until 4 PM showed, 2 PM could sit under the all-day row, where the click made nothing.
+    await centreInView(gutterLabel(app, 15));
     await app.mouse.click(
       await centerX(allDayCells(app).last()),
       (await hourLineY(app, 14)) + INTO_THE_HOUR
@@ -200,7 +217,7 @@ appTest(
       await app.mouse.down();
       await app.mouse.move(x, (await hourLineY(app, 16)) + 2, { steps: 10 });
       await app.mouse.up();
-      await expect(calendar.getByRole("button", { name: /^Review, 2–4 PM$/ })).toHaveCount(1);
+      await expect(calendar.getByRole("button", { name: /^Review, 2–4pm, / })).toHaveCount(1);
     });
 
     await appTest.step("CAL-06 a title edited in the block's popover renames it", async () => {
@@ -210,16 +227,16 @@ appTest(
       await expect(titleInput).toHaveValue("Review");
       await titleInput.fill("Design review");
       await app.keyboard.press("Enter");
-      await expect(calendar.getByRole("button", { name: /^Design review, 2–4 PM$/ })).toHaveCount(
+      await expect(calendar.getByRole("button", { name: /^Design review, 2–4pm, / })).toHaveCount(
         1
       );
     });
 
     await appTest.step("CAL-06 after a relaunch both the length and the title stick", async () => {
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
       await app.reload();
       await openCalendarMode(app);
-      await expect(calendar.getByRole("button", { name: /^Design review, 2–4 PM$/ })).toHaveCount(
+      await expect(calendar.getByRole("button", { name: /^Design review, 2–4pm, / })).toHaveCount(
         1
       );
     });
@@ -239,9 +256,9 @@ appTest(
     await expect(block).not.toBeInViewport();
 
     await appTest.step("CAL-07 View in calendar brings 8 PM into view", async () => {
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await app.locator("[data-page-list-item]").filter({ hasText: "Budget review" }).click();
-      await app.getByRole("button", { name: "View in calendar" }).click();
+      await app.getByRole("button", { name: "Show in calendar" }).click();
       await expect(calendarOf(app)).toBeVisible();
       await expect(block).toBeInViewport();
     });
@@ -276,22 +293,19 @@ appTest(
       await expect(calendarOf(app).getByRole("button", { name: /^Echo sync, / })).toHaveCount(1);
     });
 
-    await appTest.step(
-      "CAL-09 the toolbar opens month view and a day returns to the grid",
-      async () => {
-        await app.getByRole("button", { name: "Month view" }).click();
-        await expect(month).toBeVisible();
-        await month
-          .getByRole("button", { name: /^Go to / })
-          .first()
-          .click();
-        await expect(calendarOf(app)).toBeVisible();
-        await expect(month).toHaveCount(0);
-      }
-    );
+    await appTest.step("CAL-09 a day in month view returns to the grid", async () => {
+      await app.keyboard.press("m");
+      await expect(month).toBeVisible();
+      await month
+        .getByRole("button", { name: /^Go to / })
+        .first()
+        .click();
+      await expect(calendarOf(app)).toBeVisible();
+      await expect(month).toHaveCount(0);
+    });
 
     await appTest.step("CAL-09 month view never widens the window", async () => {
-      await app.getByRole("button", { name: "Month view" }).click();
+      await app.keyboard.press("m");
       await app.setViewportSize({ height: 800, width: 1000 });
       await expect(month).toBeVisible();
       await expect
@@ -311,12 +325,12 @@ appTest(
   async ({ app }) => {
     await openCalendarMode(app);
     const calendar = calendarOf(app);
-    const expandTop = app.getByRole("button", { name: "Expand 12 AM to 6 AM" });
-    const collapseTop = app.getByRole("button", { name: "Collapse 12 AM to 6 AM" });
+    const expandTop = app.getByRole("button", { name: "Expand 12am to 6am" });
+    const collapseTop = app.getByRole("button", { name: "Collapse 12am to 6am" });
 
     await appTest.step("CAL-11 both bands start folded at 6 AM and 10 PM", async () => {
       await expect(expandTop).toBeVisible();
-      await expect(app.getByRole("button", { name: "Expand 10 PM to 12 AM" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Expand 10pm to 12am" })).toBeVisible();
     });
 
     await appTest.step("CAL-11 a click expands a band and its chevron folds it", async () => {
@@ -338,7 +352,7 @@ appTest(
       await nameTitle(app, "Early bird");
       await collapseTop.click();
       await calendar
-        .getByRole("button", { name: /^\d+ more events?$/ })
+        .getByRole("button", { name: /^\d+ more pages?$/ })
         .first()
         .click();
       await expect(app.getByRole("button", { name: /^Early bird/ }).first()).toBeVisible();
@@ -351,7 +365,7 @@ appTest(
     await appTest.step("CAL-11 dragging the top boundary moves the band's hour", async () => {
       await expandTop.click();
       const handle = app.getByRole("separator", { name: "Adjust top collapse boundary" });
-      await handle.scrollIntoViewIfNeeded();
+      await centreInView(handle);
       const box = await handle.boundingBox();
       if (!box) throw new Error("no top boundary");
       await drag(
@@ -359,15 +373,15 @@ appTest(
         { x: box.x + box.width / 2, y: box.y + box.height / 2 },
         { x: box.x + box.width / 2, y: box.y + 240 }
       );
-      const moved = app.getByRole("button", { name: /^Collapse 12 AM to (?!6 AM)\d/ });
+      const moved = app.getByRole("button", { name: /^Collapse 12am to (?!6am)\d/ });
       await expect(moved).toBeVisible();
       topName = (await moved.getAttribute("aria-label")) ?? "";
     });
 
     await appTest.step("CAL-11 dragging the bottom boundary moves the band's hour", async () => {
-      await app.getByRole("button", { name: "Expand 10 PM to 12 AM" }).click();
+      await app.getByRole("button", { name: "Expand 10pm to 12am" }).click();
       const handle = app.getByRole("separator", { name: "Adjust bottom collapse boundary" });
-      await handle.scrollIntoViewIfNeeded();
+      await centreInView(handle);
       const box = await handle.boundingBox();
       if (!box) throw new Error("no bottom boundary");
       await drag(
@@ -375,7 +389,7 @@ appTest(
         { x: box.x + box.width / 2, y: box.y + box.height / 2 },
         { x: box.x + box.width / 2, y: box.y - 240 }
       );
-      const moved = app.getByRole("button", { name: /^Collapse (?!10 PM)\d+ [AP]M to 12 AM$/ });
+      const moved = app.getByRole("button", { name: /^Collapse (?!10pm)\d+[ap]m to 12am$/ });
       await expect(moved).toBeVisible();
       bottomName = (await moved.getAttribute("aria-label")) ?? "";
     });
@@ -395,7 +409,7 @@ appTest(
   async ({ app }) => {
     await openCalendarMode(app);
     const today = await firstDay(app);
-    const jumpToWeek = app.getByRole("button", { name: "Jump to current week" });
+    const jumpToWeek = app.getByRole("button", { name: "Go to today" });
 
     await appTest.step("CAL-12 Next and Previous page one week", async () => {
       await app.getByRole("button", { exact: true, name: "Next week" }).click();
@@ -442,25 +456,25 @@ appTest(
 
       await app.keyboard.press(mod("Mod+Shift+K"));
       const palette = app.getByRole("dialog", { name: "Search pages" });
-      for (const label of ["Previous month", "Next month", "Switch to time grid"]) {
+      for (const label of ["Previous month", "Next month", "Switch to week view"]) {
         await expect(palette.getByRole("button", { name: new RegExp(`^${label}`) })).toBeVisible();
       }
       await app.keyboard.press("Escape");
       await expect(palette).not.toBeVisible();
     });
 
-    await appTest.step("CAL-12 m returns to the week grid", async () => {
-      await app.keyboard.press("m");
+    await appTest.step("CAL-12 w returns to the week grid", async () => {
+      await app.keyboard.press("w");
       await expect(calendarOf(app)).toBeVisible();
       await expect.poll(() => firstDay(app)).toBe(today);
     });
 
     await appTest.step("CAL-12 the keys leave a hidden calendar alone", async () => {
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await app.getByText("Folders", { exact: true }).click();
       await app.keyboard.press("ArrowRight");
       await app.keyboard.press("m");
-      await app.getByRole("button", { name: "Calendar view" }).click();
+      await app.getByRole("button", { name: "Show calendar" }).click();
       await expect(calendarOf(app)).toBeVisible();
       await expect.poll(() => firstDay(app)).toBe(today);
     });
@@ -481,7 +495,7 @@ appTest(
     await nameTitle(app, "Conference");
     await chip.click();
     await app.getByRole("button", { name: /^Scheduled: / }).click();
-    await app.getByRole("button", { name: "Ends in 3d" }).click();
+    await app.getByRole("button", { name: "Lasts 3d" }).click();
     await app.keyboard.press("Escape");
     await app.keyboard.press("Escape");
 
@@ -527,7 +541,7 @@ appTest(
         new RegExp(`^All-day events, ${day} `)
       );
 
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await app.locator("[data-page-list-item]").filter({ hasText: "Dentist" }).click();
       await app.getByRole("button", { name: "Set schedule" }).click();
       await expect(picker).toBeVisible();
@@ -551,7 +565,7 @@ appTest(
 );
 
 appTest(
-  "every calendar day count renders, and a narrow window demotes 5 and M–F",
+  "every calendar day count renders, and a narrow window or large text demotes 5, 7 and M–F",
   { tag: ["@CAL-17"] },
   async ({ app }) => {
     const cells = allDayCells(app);
@@ -589,6 +603,61 @@ appTest(
       await app.setViewportSize({ height: 720, width: 700 });
       await expect(cells).toHaveCount(3);
     });
+
+    await appTest.step(
+      "CAL-17 at 200% interface text a window wide enough for 7 days shows 5",
+      async () => {
+        await app.setViewportSize({ height: 720, width: 1600 });
+        await choose(app, "Calendar days shown", "7");
+        await openCalendarMode(app);
+        await expect(cells).toHaveCount(7);
+        await app.evaluate(() => localStorage.setItem("pikos:interfaceTextScale", "2"));
+        await app.reload();
+        await openCalendarMode(app);
+        await expect(cells).toHaveCount(5);
+      }
+    );
+  }
+);
+
+appTest(
+  "the calendar header leads with the month, and d, w and m pick the span",
+  { tag: ["@CAL-32:2"] },
+  async ({ app }) => {
+    const cells = allDayCells(app);
+    const now = new Date();
+    const dayHeading = app.getByRole("heading", { name: "Visible day" });
+    const dayTitle = (day: Date) => `${format(day, "MMMM yyyy")} ${format(day, "EEE, MMM d")}`;
+    await openCalendarMode(app);
+
+    await appTest.step("CAL-32 Week leads with the month, then the range of days", async () => {
+      await expect(cells).toHaveCount(7);
+      await expect(app.getByRole("heading", { name: "Visible week" })).toHaveText(
+        /^[A-Z][a-z]+ \d{4} [A-Z][a-z]{2} \d+–([A-Z][a-z]{2} )?\d+$/
+      );
+    });
+
+    await appTest.step("CAL-32 d shows one day, and its arrows step a day", async () => {
+      await app.keyboard.press("d");
+      await expect(cells).toHaveCount(1);
+      await expect(dayHeading).toHaveText(dayTitle(now));
+      await app.getByRole("button", { exact: true, name: "Next day" }).click();
+      await expect(dayHeading).toHaveText(dayTitle(addDays(now, 1)));
+      await app.getByRole("button", { name: "Go to today" }).click();
+      await expect(dayHeading).toHaveText(dayTitle(now));
+    });
+
+    await appTest.step("CAL-32 m shows the month alone", async () => {
+      await app.keyboard.press("m");
+      await expect(app.getByRole("heading", { name: "Visible month" })).toHaveText(
+        format(now, "MMMM yyyy")
+      );
+    });
+
+    await appTest.step("CAL-32 w goes back to the days-shown setting", async () => {
+      await app.keyboard.press("w");
+      await expect(cells).toHaveCount(7);
+    });
   }
 );
 
@@ -598,10 +667,10 @@ appTest("calendar density scales the hour rows", { tag: ["@CAL-18"] }, async ({ 
   const hourPitch = async () => (await hourLineY(app, 10)) - (await hourLineY(app, 9));
   const pitches: number[] = [];
 
-  const steps = ["1", "2", "3", "4", "5", "6"];
+  const steps = ["Tight", "Compact", "Snug", "Normal", "Roomy", "Spacious"];
   for (const step of steps) {
     await appTest.step(`CAL-18 step ${step} sets its own hour height`, async () => {
-      await choose(app, "Calendar density", step);
+      await pickDensity(app, step);
       await openCalendarMode(app);
       pitches.push(await hourPitch());
     });
@@ -625,16 +694,17 @@ appTest(
   { tag: ["@CAL-25"] },
   async ({ app }) => {
     await quickAdd(app, "Planning today at 10am for 2h");
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Calendar" }).click();
     await app.getByRole("button", { name: /^Calendar text size:/ }).click();
     await app.getByRole("button", { exact: true, name: "28" }).click();
     await expect(app.getByRole("button", { name: "Calendar text size: 28" })).toBeVisible();
-    await app.keyboard.press("Escape");
+    await closeSettings(app);
     await openCalendarMode(app);
     await app.setViewportSize({ height: 720, width: 1000 });
     const block = calendarOf(app).getByRole("button", { name: /^Planning, 10/ });
     const time = block.getByText(/^10.*–/);
-    await gutterLabel(app, 10).scrollIntoViewIfNeeded();
+    await centreInView(gutterLabel(app, 10));
     await expect(time).toBeVisible();
 
     const blockBox = await block.boundingBox();
@@ -679,7 +749,7 @@ appTest(
       parked = await scrollTop();
       await expect.poll(saved).not.toBe(opened);
 
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await openCalendarMode(app);
       await expect.poll(async () => Math.abs((await scrollTop()) - parked)).toBeLessThan(2);
     });
@@ -716,7 +786,7 @@ appTest(
     await quickAdd(app, "Shift change tomorrow at 12am");
     await openCalendarMode(app);
     // Both ends of the day fold into bands by default, and a folded block is a pill with no title.
-    for (const band of [/^Expand 12 AM to/, /^Expand .* to 12 AM$/]) {
+    for (const band of [/^Expand 12am to/, /^Expand .* to 12am$/]) {
       await app.getByRole("button", { name: band }).first().click();
     }
     const tomorrow = await app.evaluate(() => {
@@ -737,7 +807,7 @@ appTest(
     );
     if (shown) {
       await expect(
-        calendarOf(app).getByRole("button", { exact: true, name: "Shift change, 12 AM" })
+        calendarOf(app).getByRole("button", { name: /^Shift change, 12am, / })
       ).toBeVisible();
     }
   }
@@ -750,7 +820,7 @@ appTest(
     await createFolder(app, "Team");
     await openCalendarMode(app);
     const wednesday = calendarOf(app).getByLabel(/^All-day events, Wednesday /);
-    await gutterLabel(app, 14).scrollIntoViewIfNeeded();
+    await centreInView(gutterLabel(app, 14));
     await app.mouse.click(await centerX(wednesday), (await hourLineY(app, 14)) + INTO_THE_HOUR);
     await nameTitle(app, "Standup tomorrow #work !high ~Team every weekday");
     const blocks = calendarOf(app).getByRole("button", { name: /^Standup tomorrow, 2/ });
@@ -772,24 +842,21 @@ appTest(
 
     await appTest.step("CAL-27 it takes the tag, priority and folder", async () => {
       await app.waitForTimeout(2 * CLICK_EATEN_AFTER_RELEASE_MS);
-      await app.getByRole("button", { name: "Editor view" }).click();
-      await app
-        .getByRole("group", { name: "Views and folders" })
-        .getByRole("button", { exact: true, name: "Team" })
-        .click();
+      await app.getByRole("button", { name: "Show page" }).click();
+      await sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Team").click();
       await app.locator("[data-page-list-item]").filter({ hasText: "Standup tomorrow" }).click();
       await expect(app.getByLabel("Page title")).toHaveText("Standup tomorrow");
       await expect(app.getByRole("button", { name: "Tags: work" })).toBeVisible();
       await expect(app.getByRole("button", { name: "Priority: High" })).toBeVisible();
       await expect(app.getByRole("button", { name: "Folder: Team" })).toBeVisible();
-      await expect(app.getByRole("button", { name: /^Recurrence: .*weekday/i })).toBeVisible();
+      await expect(app.getByRole("button", { name: /^Repeat: .*weekday/i })).toBeVisible();
     });
   }
 );
 
 appTest(
   "the current-time line sits at the time on the grid, and is current back from the editor",
-  { tag: ["@CAL-14:2", "@CAL-31"] },
+  { tag: ["@CAL-14:3", "@CAL-31"] },
   async ({ app }) => {
     appTest.setTimeout(100_000);
     const startsAt = await app.evaluate(() => {
@@ -799,11 +866,11 @@ appTest(
     appTest.skip(startsAt.hour === 23 && startsAt.minute >= 58, "the line would wrap to tomorrow");
     await quickAdd(app, "Notes for later");
     await openCalendarMode(app);
-    for (const band of [/^Expand 12 AM to/, /^Expand .* to 12 AM$/]) {
+    for (const band of [/^Expand 12am to/, /^Expand .* to 12am$/]) {
       await app.getByRole("button", { name: band }).first().click();
     }
     const line = calendarOf(app).getByRole("separator", { name: "Current time" });
-    await gutterLabel(app, startsAt.hour).scrollIntoViewIfNeeded();
+    await centreInView(gutterLabel(app, startsAt.hour));
     const lineY = async () => {
       const box = await line.boundingBox();
       if (!box) throw new Error("no current-time line");
@@ -827,6 +894,30 @@ appTest(
     });
 
     await appTest.step(
+      "CAL-14 today's line is 2pt with an 8pt dot, and only today's column draws one",
+      async () => {
+        const todayLine = (await line.locator('[data-now-line="today"]').boundingBox())!;
+        const dot = (await line.locator("[data-now-dot]").boundingBox())!;
+        expect(Math.round(todayLine.height)).toBe(2);
+        expect(Math.round(dot.width)).toBe(8);
+        expect(Math.round(dot.height)).toBe(8);
+        expect(Math.abs(dot.x + dot.width / 2 - todayLine.x)).toBeLessThan(1);
+
+        const timeGrid = calendarOf(app).locator('[aria-label="Time grid"]');
+        expect(await timeGrid.getByRole("group").count()).toBeGreaterThan(1);
+        await expect(timeGrid.locator("[data-now-line]")).toHaveCount(1);
+        const today = await app.evaluate(() =>
+          new Date().toLocaleDateString("en-US", { day: "numeric", month: "long", weekday: "long" })
+        );
+        const todayColumn = timeGrid.getByRole("group", {
+          exact: true,
+          name: today.replace(",", ""),
+        });
+        await expect(todayColumn.locator('[data-now-line="today"]')).toHaveCount(1);
+      }
+    );
+
+    await appTest.step(
       "CAL-31 back from the editor after the minute turns, it is at the new time at once",
       async () => {
         const minute = () => app.evaluate(() => new Date().getMinutes());
@@ -842,12 +933,58 @@ appTest(
   }
 );
 
+appTest(
+  "the current-time line passes under a block rather than through its title",
+  { tag: ["@CAL-14:3"] },
+  async ({ app }) => {
+    // The block is centred on the line, so the line crosses its middle at any minute: a block
+    // from the top of the hour left the line under its bottom edge late in the hour.
+    const now = await app.evaluate(() => new Date().getHours() * 60 + new Date().getMinutes());
+    appTest.skip(now >= 23 * 60 + 50, "a block around the line would cross midnight");
+    const start = Math.max(0, now - 30);
+    const length = Math.min(24 * 60 - 1, now + 30) - start;
+    const hour = Math.floor(now / 60);
+    const clock = `${Math.floor(start / 60) % 12 || 12}:${String(start % 60).padStart(2, "0")}${start < 720 ? "am" : "pm"}`;
+    await quickAdd(app, `Deep work today at ${clock} for ${length}m`);
+    await openCalendarMode(app);
+    for (const band of [/^Expand 12am to/, /^Expand .* to 12am$/]) {
+      await app.getByRole("button", { name: band }).first().click();
+    }
+    const block = calendarOf(app).getByRole("button", { name: /^Deep work, / });
+    const line = calendarOf(app).getByRole("separator", { name: "Current time" });
+    await centreInView(gutterLabel(app, hour));
+    await expect(block).toBeVisible();
+    const blockBox = (await block.boundingBox())!;
+    const lineBox = (await line.boundingBox())!;
+
+    // The line ignores the pointer, so it is made hit-testable to ask which of the two paints on
+    // top. Late in the day the block sits low enough for the Quick Add toast to cover both.
+    const blockIsOnTop = await line.evaluate(
+      (el, point) => {
+        const separator = el as HTMLElement;
+        separator.style.pointerEvents = "auto";
+        for (const child of separator.children) (child as HTMLElement).style.pointerEvents = "auto";
+        const stack = document.elementsFromPoint(point.x, point.y);
+        const blockAt = stack.findIndex((hit) => hit.closest("[data-cal-page-id]"));
+        const lineAt = stack.findIndex((hit) => separator.contains(hit));
+        const isBothHit = blockAt !== -1 && lineAt !== -1;
+
+        return isBothHit && blockAt < lineAt;
+      },
+      { x: blockBox.x + blockBox.width / 2, y: lineBox.y + lineBox.height / 2 }
+    );
+
+    expect(blockIsOnTop).toBe(true);
+  }
+);
+
 async function setCalendarTextSize(app: Page, size: number) {
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Calendar" }).click();
   await app.getByRole("button", { name: /^Calendar text size:/ }).click();
   await app.getByRole("button", { exact: true, name: String(size) }).click();
   await expect(app.getByRole("button", { name: `Calendar text size: ${size}` })).toBeVisible();
-  await app.keyboard.press("Escape");
+  await closeSettings(app);
   await openCalendarMode(app);
 }
 
@@ -861,7 +998,7 @@ appTest(
     const strip = calendarOf(app).getByRole("group", { name: "All-day events" });
     const handle = calendarOf(app).getByRole("separator", { name: "Resize all-day section" });
     const bars = ["Alpha day", "Bravo day", "Charlie day"].map((name) =>
-      calendarOf(app).getByRole("button", { exact: true, name })
+      calendarOf(app).getByRole("button", { name: new RegExp(`^${name}, all day, `) })
     );
     const stripHeight = async () => (await strip.boundingBox())!.height;
     async function rowsShown() {
@@ -929,13 +1066,13 @@ appTest(
   { tag: ["@CAL-23"] },
   async ({ app }) => {
     await app.setViewportSize({ height: 480, width: 1280 });
-    await choose(app, "Calendar density", "1");
+    await pickDensity(app, "Tight");
     await quickAdd(app, "Coffee today 9am for 15m");
-    await quickAdd(app, "Sync today 9:15am for 30m");
+    await quickAdd(app, "Sync with the design team today 9:15am for 30m");
     await openCalendarMode(app);
-    await gutterLabel(app, 9).scrollIntoViewIfNeeded();
+    await centreInView(gutterLabel(app, 9));
     const coffee = calendarOf(app).getByRole("button", { name: /^Coffee, / });
-    const sync = calendarOf(app).getByRole("button", { name: /^Sync, / });
+    const sync = calendarOf(app).getByRole("button", { name: /^Sync with the design team, / });
     const pitch = (await hourLineY(app, 10)) - (await hourLineY(app, 9));
     const coffeeBox = (await coffee.boundingBox())!;
     const syncBox = (await sync.boundingBox())!;
@@ -952,14 +1089,22 @@ appTest(
     });
 
     await appTest.step(
-      "CAL-23 a short block drops its time line, then cuts its title",
+      "CAL-23 a short block ends its title's line with its time, then cuts its title",
       async () => {
-        await expect(sync.getByText("Sync", { exact: true })).toBeVisible();
-        await expect(sync.getByText(/–/)).toHaveCount(0);
+        const line = (await coffee.locator("[data-block-line]").boundingBox())!;
         const title = (await coffee.getByText("Coffee", { exact: true }).boundingBox())!;
+        const time = (await coffee.getByText("9am", { exact: true }).boundingBox())!;
+        expect(Math.abs(time.y - title.y)).toBeLessThan(title.height / 2);
+        expect(Math.abs(time.x + time.width - (line.x + line.width))).toBeLessThan(2);
         expect(title.y + title.height).toBeGreaterThan(coffeeBox.y + coffeeBox.height);
       }
     );
+
+    await appTest.step("CAL-23 a title too long to share its line drops the time", async () => {
+      const line = (await sync.locator("[data-block-line]").boundingBox())!;
+      const time = (await sync.getByText("9:15am", { exact: true }).boundingBox())!;
+      expect(time.y + time.height / 2).toBeGreaterThan(line.y + line.height);
+    });
   }
 );
 
@@ -969,13 +1114,11 @@ appTest(
   async ({ app }) => {
     await app.setViewportSize({ height: 480, width: 1280 });
     const hourPitch = async () => (await hourLineY(app, 10)) - (await hourLineY(app, 9));
-    const density = app
-      .getByRole("region", { name: "Settings" })
-      .getByRole("group", { name: "Calendar density" });
+    const settings = app.getByRole("region", { name: "Settings" });
 
     for (const [preset, height, step] of [
-      ["compact", 40, "2"],
-      ["spacious", 88, "6"],
+      ["compact", 40, "Compact"],
+      ["spacious", 88, "Spacious"],
     ] as const) {
       await appTest.step(
         `CAL-24 ${preset} keeps ${height}px an hour and reads as step ${step}`,
@@ -986,12 +1129,12 @@ appTest(
           await app.reload();
           await openCalendarMode(app);
           await expect.poll(async () => Math.round(await hourPitch())).toBe(height);
-          await app.getByRole("button", { name: "Open settings" }).click();
-          await expect(density.getByRole("button", { exact: true, name: step })).toHaveAttribute(
-            "aria-pressed",
-            "true"
-          );
-          await app.keyboard.press("Escape");
+          await app.getByRole("button", { exact: true, name: "Settings" }).click();
+          await settings.getByRole("button", { exact: true, name: "Calendar" }).click();
+          await expect(
+            settings.getByRole("button", { name: `Calendar density: ${step}` })
+          ).toBeVisible();
+          await closeSettings(app);
         }
       );
     }
@@ -1012,7 +1155,8 @@ const opacity = (locator: Locator) => locator.evaluate((el) => getComputedStyle(
 appTest(
   "a page cut off from its calendar is drawn at full strength; a synced one keeps its icon and no handles",
   { tag: ["@CAL-26"] },
-  async ({ app }) => {
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "CAL-26 syncs events through the real writer's server");
     await seedSynced(app);
     await bridgeCall(app, "upstream_discover", {
       calendars: [
@@ -1022,15 +1166,16 @@ appTest(
       ],
     });
     await app.reload();
-    await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Calendar sync" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
     await app.getByRole("switch", { name: "Sync Family" }).click();
     await expect(app.getByRole("switch", { name: "Sync Family" })).toBeChecked();
-    await app.keyboard.press("Escape");
+    await closeSettings(app);
     // Three weeks out, on a Saturday the seed's weekly series miss unless today is one, since they
-    // repeat on today's weekday; then a Thursday, which only the morning standup shares. A week
-    // later when that lands on a month's first or last day, where the seed's monthly pages would
-    // push the synced chips behind "+1 more" in the month view.
+    // repeat on today's weekday; then a Thursday, which only the morning standup shares. The
+    // synced page goes the day before, which shares the week whether it starts Sunday or Monday.
+    // A week later when any of those days lands on a month's first or last day, where the seed's
+    // monthly pages would push the synced chips behind "+1 more" in the month view.
     const out = await app.evaluate(() => {
       const isSaturday = new Date().getDay() === 6;
       const weekday = isSaturday ? 4 : 6;
@@ -1042,10 +1187,9 @@ appTest(
         at.setDate(at.getDate() + offset);
         const next = new Date(at);
         next.setDate(at.getDate() + 1);
-
         return at.getDate() === 1 || next.getDate() === 1;
       };
-      while (edgeOfMonth(days) || edgeOfMonth(days + 1)) days += 7;
+      while (edgeOfMonth(days - 1) || edgeOfMonth(days) || edgeOfMonth(days + 1)) days += 7;
 
       return days;
     });
@@ -1067,8 +1211,8 @@ appTest(
       calendar: "Personal",
       events: [
         {
-          end: await stamp(app, out + 1, "21:00"),
-          start: await stamp(app, out + 1, "20:00"),
+          end: await stamp(app, out - 1, "21:00"),
+          start: await stamp(app, out - 1, "20:00"),
           timezone: "America/New_York",
           title: "Garden club",
         },
@@ -1076,29 +1220,30 @@ appTest(
     });
     await app.reload();
     await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
-    const folder = app
-      .getByRole("group", { name: "Views and folders" })
-      .locator('[aria-label="Family"]:not([aria-roledescription="sortable"])');
+    const folder = sidebarCalendarRow(
+      app.getByRole("group", { name: "Views and folders" }),
+      "Family"
+    );
     await folder.click();
     for (const title of ["Swim meet", "Field day"]) {
       await app.locator("[data-page-list-item]").filter({ hasText: title }).click();
       await app.getByRole("textbox", { name: "Page content" }).click();
       await app.keyboard.type("Ours now.");
-      await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+      await flushWrites(app);
     }
-    await app.getByRole("button", { name: "Open settings" }).click();
-    await app.getByRole("button", { exact: true, name: "Calendar sync" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
     await app.getByRole("switch", { name: "Sync Family" }).click();
     await app
       .getByRole("alertdialog", { name: "Turn Family off?" })
       .getByRole("button", { name: "Turn off" })
       .click();
     await expect(app.getByRole("switch", { name: "Sync Family" })).not.toBeChecked();
-    await app.keyboard.press("Escape");
+    await closeSettings(app);
 
     await openCalendarMode(app);
     const block = calendarOf(app).getByRole("button", { name: /^Swim meet, / });
-    const bar = calendarOf(app).getByRole("button", { exact: true, name: "Field day" });
+    const bar = calendarOf(app).getByRole("button", { name: /^Field day, all day, / });
     const synced = calendarOf(app).getByRole("button", { name: /^Garden club, / });
     for (let i = 0; i < 6 && (await block.count()) === 0; i++) {
       await app.getByRole("button", { exact: true, name: "Next week" }).click();
@@ -1106,9 +1251,8 @@ appTest(
     }
     await app.mouse.move(0, 0);
     // The blocks run 8 to 9 PM and the checks read their bottom edge, so 9 PM has to be in
-    // view. Scrolling 8 PM in left it on the window's edge whenever the grid opened earlier
-    // in the day, as it does at the current time, and the edge fell off screen.
-    await gutterLabel(app, 21).scrollIntoViewIfNeeded();
+    // view, centred.
+    await centreInView(gutterLabel(app, 21));
 
     await appTest.step(
       "CAL-26 on the week grid and as an all-day bar it's at full strength",
@@ -1121,7 +1265,7 @@ appTest(
     );
 
     await appTest.step("CAL-26 a synced page keeps its sync icon and no drag handles", async () => {
-      await synced.scrollIntoViewIfNeeded();
+      await centreInView(synced);
       await expect(
         synced.getByRole("img", { name: "Synced from external calendar" })
       ).toBeVisible();
@@ -1140,5 +1284,231 @@ appTest(
         expect(await opacity(chip)).toBe("1");
       }
     });
+  }
+);
+
+const decoration = (locator: Locator) =>
+  locator.evaluate((el) => getComputedStyle(el).textDecorationLine);
+
+appTest(
+  "a done page fades without a strike through, and a past page not yet done stays at full strength",
+  { tag: ["@CAL-33"] },
+  async ({ app }) => {
+    await openCalendarMode(app);
+    // Every day of last week has passed, so each page made there has ended. One a day, so the
+    // month view has room for each chip.
+    await app.getByLabel("Previous week", { exact: true }).click();
+    await centreInView(gutterLabel(app, 10));
+    for (const [day, hour, title] of [
+      [0, 9, "Retro"],
+      [1, 11, "Planning"],
+    ] as const) {
+      await app.mouse.click(
+        await centerX(allDayCells(app).nth(day)),
+        (await hourLineY(app, hour)) + INTO_THE_HOUR
+      );
+      await nameTitle(app, title);
+    }
+    await allDayCells(app).nth(2).click();
+    await nameTitle(app, "Offsite");
+    const retro = calendarOf(app).getByRole("button", { name: /^Retro, / });
+    const planning = calendarOf(app).getByRole("button", { name: /^Planning, / });
+    const offsite = calendarOf(app).getByRole("button", { name: /^Offsite, all day/ });
+    await clickBlockCheckbox(planning, "Planning");
+    await expect(planning).toHaveAccessibleName(/, done$/);
+    await clickBlockCheckbox(offsite, "Offsite");
+    await expect(offsite).toHaveAccessibleName(/, done$/);
+    await app.mouse.move(0, 0);
+
+    await appTest.step("CAL-33 a past page that isn't done is at full strength", async () => {
+      await expect.poll(() => opacity(retro)).toBe("1");
+      expect(await decoration(retro.getByText("Retro", { exact: true }))).toBe("none");
+    });
+
+    await appTest.step(
+      "CAL-33 a done block and a done all-day bar are faded, not struck through",
+      async () => {
+        await expect.poll(() => opacity(planning)).toBe("0.5");
+        expect(await decoration(planning.getByText("Planning", { exact: true }))).toBe("none");
+        await expect.poll(() => opacity(offsite)).toBe("0.5");
+        expect(await decoration(offsite)).toBe("none");
+      }
+    );
+
+    await appTest.step("CAL-33 the month view's chips read the same", async () => {
+      await app.keyboard.press("m");
+      const month = app.getByRole("region", { name: "Month calendar" });
+      await expect(month).toBeVisible();
+      const chip = (title: string) => month.getByRole("button", { name: new RegExp(`^${title}`) });
+      await expect.poll(() => opacity(chip("Retro"))).toBe("1");
+      for (const title of ["Planning", "Offsite"]) {
+        await expect.poll(() => opacity(chip(title))).toBe("0.5");
+        expect(await decoration(chip(title))).toBe("none");
+      }
+    });
+  }
+);
+
+/** Month view on next month, whose second to fifth rows are wholly its own days and all ahead of
+ *  today, so a quick-added date can't be read as next year's. */
+async function openNextMonth(app: Page) {
+  await openCalendarMode(app);
+  await app.keyboard.press("m");
+  const month = app.getByRole("region", { name: "Month calendar" });
+  const cells = month.getByLabel(/^Events on /);
+  const before = await cells.nth(10).getAttribute("aria-label");
+  await app.getByRole("button", { name: "Next month" }).click();
+  await expect(cells.nth(10)).not.toHaveAttribute("aria-label", before ?? "");
+
+  /** "Mar 10" for the cell at `index`, as Quick Add reads a date. */
+  async function dateOf(index: number) {
+    const label = (await cells.nth(index).getAttribute("aria-label")) ?? "";
+    const day = parse(label.replace("Events on ", ""), "EEEE MMMM d, yyyy", new Date());
+    return format(day, "MMM d");
+  }
+
+  return { cells, dateOf, month };
+}
+
+async function centre(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("nothing to aim at");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+appTest(
+  "a month chip drags to another day, keeping its time, its length, and asking for a repeat",
+  { tag: ["@CAL-34"] },
+  async ({ app }) => {
+    const { cells, dateOf } = await openNextMonth(app);
+    const chipIn = (index: number, name: string) =>
+      cells.nth(index).getByRole("button", { exact: true, name });
+
+    await appTest.step("CAL-34 a 9 AM page lands on the day it's let go, still at 9", async () => {
+      await quickAdd(app, `Dentist ${await dateOf(15)} 9am`);
+      await expect(chipIn(15, "Dentist 9:00am")).toBeVisible();
+      await drag(app, await centre(chipIn(15, "Dentist 9:00am")), await centre(cells.nth(18)));
+      await expect(chipIn(18, "Dentist 9:00am")).toBeVisible();
+      await expect(chipIn(15, "Dentist 9:00am")).toHaveCount(0);
+    });
+
+    await appTest.step("CAL-34 a three-day bar held by its last day moves one day on", async () => {
+      await quickAdd(app, `Offsite ${await dateOf(8)} through ${await dateOf(10)}`);
+      const bar = chipIn(8, "Offsite");
+      await expect(bar).toBeVisible();
+      const barY = (await centre(bar)).y;
+      await drag(
+        app,
+        { x: (await centre(cells.nth(10))).x, y: barY },
+        { x: (await centre(cells.nth(11))).x, y: barY }
+      );
+      await expect(chipIn(9, "Offsite")).toBeVisible();
+      await expect(chipIn(8, "Offsite")).toHaveCount(0);
+      const cellWidth = (await cells.nth(9).boundingBox())?.width ?? 0;
+      const barWidth = (await chipIn(9, "Offsite").boundingBox())?.width ?? 0;
+      expect(barWidth).toBeGreaterThan(2.5 * cellWidth);
+      expect(barWidth).toBeLessThan(3.5 * cellWidth);
+    });
+
+    await appTest.step(
+      "CAL-34 a later date of a repeating page asks which dates move",
+      async () => {
+        await quickAdd(app, "Standup every day 8am");
+        await expect(chipIn(22, "Standup 8:00am, repeats daily")).toBeVisible();
+        await drag(
+          app,
+          await centre(chipIn(22, "Standup 8:00am, repeats daily")),
+          await centre(cells.nth(23))
+        );
+        const ask = app.getByRole("alertdialog", { name: "Move “Standup”?" });
+        await expect(ask).toBeVisible();
+        await expect(ask.getByRole("button", { name: "All dates" })).toBeVisible();
+        await expect(ask.getByRole("button", { name: "This and following dates" })).toBeVisible();
+        await ask.getByRole("button", { name: "This date" }).click();
+        await expect(chipIn(22, "Standup 8:00am, repeats daily")).toHaveCount(0);
+        await expect(chipIn(23, "Standup 8:00am, repeats daily")).toHaveCount(1);
+        await expect(chipIn(23, "Standup 8:00am")).toHaveCount(1);
+      }
+    );
+  }
+);
+
+appTest(
+  "a page dragged from the list onto a month day lands there, keeping its time",
+  { tag: ["@CAL-35"] },
+  async ({ app }) => {
+    await quickAdd(app, "Call the bank today 2pm");
+    await quickAdd(app, "Draft the brief");
+    const { cells } = await openNextMonth(app);
+    const row = (title: string) => app.locator("[data-page-list-item]").filter({ hasText: title });
+
+    await appTest.step("CAL-35 the day under the pointer lights up", async () => {
+      const from = await centre(row("Call the bank"));
+      const to = await centre(cells.nth(16));
+      await app.mouse.move(from.x, from.y);
+      await app.mouse.down();
+      await app.mouse.move(from.x, from.y + 16, { steps: 4 });
+      await app.mouse.move(to.x, to.y, { steps: 10 });
+      await expect(cells.nth(16)).toHaveAttribute("data-drop-target", "true");
+      await expect(cells.nth(17)).not.toHaveAttribute("data-drop-target");
+      await app.mouse.up();
+    });
+
+    await appTest.step("CAL-35 a timed page lands on the day at its own time", async () => {
+      await expect(
+        cells.nth(16).getByRole("button", { exact: true, name: "Call the bank 2:00pm" })
+      ).toBeVisible();
+      await expect(cells.nth(16)).not.toHaveAttribute("data-drop-target");
+    });
+
+    await appTest.step("CAL-35 a page with no date lands all day", async () => {
+      await drag(app, await centre(row("Draft the brief")), await centre(cells.nth(17)));
+      await expect(
+        cells.nth(17).getByRole("button", { exact: true, name: "Draft the brief" })
+      ).toBeVisible();
+    });
+  }
+);
+
+appTest(
+  "a calendar opened after a relaunch draws its completed pages with its first frame",
+  { tag: ["@CAL-08"] },
+  async ({ app, storage }) => {
+    appTest.skip(
+      storage !== "bridge",
+      "CAL-08 reloads, and the mock keeps nothing across a reload"
+    );
+    const titles = ["Ship report", "Water plants", "Pay rent"];
+    await quickAdd(app, "Ship report today 9am");
+    await quickAdd(app, "Water plants today 11am");
+    await quickAdd(app, "Pay rent today");
+    for (const title of titles) {
+      await app.getByRole("checkbox", { name: `Complete ${title}` }).click();
+    }
+    await flushWrites(app);
+    await app.reload();
+    await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
+    // The hidden calendar preloads its week at launch; a click inside that first fetch, which a slow
+    // runner's bridge stretches past a few frames, is no relaunch a person makes.
+    await app.waitForLoadState("networkidle");
+
+    const frames = await app.evaluate(
+      () =>
+        new Promise<number[]>((resolve) => {
+          const seen: number[] = [];
+          const until = performance.now() + 1500;
+          const frame = () => {
+            const grid = document.querySelector('[role="region"][aria-label="Week calendar"]');
+            if (grid) seen.push(grid.querySelectorAll('button[aria-label$=", done"]').length);
+            if (performance.now() < until) requestAnimationFrame(frame);
+            else resolve(seen);
+          };
+          requestAnimationFrame(frame);
+          document.querySelector<HTMLButtonElement>('button[aria-label="Show calendar"]')!.click();
+        })
+    );
+
+    expect(frames.length).toBeGreaterThan(0);
+    expect(frames.filter((count) => count !== titles.length)).toEqual([]);
   }
 );

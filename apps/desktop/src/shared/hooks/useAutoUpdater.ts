@@ -1,10 +1,31 @@
+import { format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
 
+import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
+import { getKeyValueStore } from "@/shared/kv";
 import { createLogger } from "@/shared/logger";
 import { flushPendingWrites } from "@/shared/pendingWrites";
 
 const log = createLogger("AutoUpdater");
+
+/**
+ * How often a running app looks at the clock to see whether today's update check is still owed.
+ * Automatic checks ask GitHub for the manifest at most once per local calendar day, at launch or
+ * on the first tick of a new day, so the manifest's download count reads as days of use without
+ * Pikos collecting anything. A manual check always asks. The day is stored only once a check
+ * gets an answer, so a failed one is tried again on the next tick. WebKit pauses timers while the
+ * Mac sleeps, so after a wake the check can come up to a tick late.
+ */
+const DAY_CHECK_TICK_MS = 60 * 60 * 1000;
+
+function localDay(): string {
+  return format(new Date(), "yyyy-MM-dd");
+}
+
+function checkedToday(): boolean {
+  return getKeyValueStore().getItem(STORAGE_KEYS.lastUpdateCheckDay) === localDay();
+}
 
 interface UpdateInfo {
   version: string;
@@ -38,8 +59,7 @@ export function useAutoUpdater(): AutoUpdater {
     if (import.meta.env.DEV) return;
     // The bench relaunches hundreds of times, and GitHub counts each check as a download of the manifest.
     if (__PIKOS_BENCH__) return;
-    // An update is the production app, and installing it would replace staging with it.
-    if (__PIKOS_STAGING__) return;
+    if (__PIKOS_NO_UPDATER__) return;
 
     log.info("Checking for updates");
     setStatus({ state: "checking" });
@@ -49,6 +69,7 @@ export function useAutoUpdater(): AutoUpdater {
       // check(): the plugin carries it onto the Update and applies it to the download request,
       // which would abort slow, legitimate downloads.
       const update = await check({ timeout: 10_000 });
+      getKeyValueStore().setItem(STORAGE_KEYS.lastUpdateCheckDay, localDay());
 
       if (!update) {
         log.info("Up to date");
@@ -72,10 +93,10 @@ export function useAutoUpdater(): AutoUpdater {
         },
       });
     } catch (e: unknown) {
-      // Updater errors can include URLs from the GitHub Releases response, so only the class is logged.
-      log.error("Update check failed", e instanceof Error ? e.name : "unknown");
+      // Updater errors can include URLs from the GitHub Releases response, which formatError scrubs.
+      log.error("Update check failed", e);
       setStatus({
-        message: "Couldn't check for updates. Check your network connection and try again.",
+        message: "Couldn’t check for updates. Check your network connection and try again.",
         scope: "check",
         state: "error",
       });
@@ -104,9 +125,9 @@ export function useAutoUpdater(): AutoUpdater {
       const { relaunch } = await import("@tauri-apps/plugin-process");
       await relaunch();
     } catch (e: unknown) {
-      log.error("Update install failed", e instanceof Error ? e.name : "unknown");
+      log.error("Update install failed", e);
       setStatus({
-        message: "Couldn't install the update. Try again, or download the latest from pikos.app.",
+        message: "Couldn’t install the update. Try again, or download the latest from pikos.app.",
         scope: "install",
         state: "error",
       });
@@ -118,9 +139,29 @@ export function useAutoUpdater(): AutoUpdater {
   useEffect(() => {
     if (autoChecked.current) return;
     autoChecked.current = true;
-    if (!autoUpdateEnabled) return;
+    if (!autoUpdateEnabled || checkedToday()) return;
+
     void doCheck();
   }, []);
+
+  // Rearmed whenever these change, so each recheck sees the current skipped version, and one never
+  // replaces an offer on screen or an install under way.
+  const isUpdateInFlight =
+    status.state === "checking" ||
+    status.state === "available" ||
+    status.state === "downloading" ||
+    (status.state === "error" && status.scope === "install");
+  useEffect(() => {
+    if (!autoUpdateEnabled || isUpdateInFlight) return;
+
+    const timer = window.setInterval(() => {
+      if (checkedToday()) return;
+
+      void doCheck();
+    }, DAY_CHECK_TICK_MS);
+
+    return () => window.clearInterval(timer);
+  }, [autoUpdateEnabled, isUpdateInFlight, skippedVersion]);
 
   function checkForUpdates() {
     void doCheck({ ignoreSkip: true });

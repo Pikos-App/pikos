@@ -142,7 +142,7 @@ function main() {
     previous && base && git("rev-parse", base) !== git("rev-parse", opts.until)
       ? touches({ automated, graph, range: `${base}..${opts.until}`, sections }).reasons
       : new Map();
-  let carried = 0;
+  const kept = { deferred: 0, driven: 0, untouched: 0 };
   let reset = 0;
 
   const marks = new Map();
@@ -169,7 +169,7 @@ function main() {
         mark = "deferred";
         tail = before.tail;
         ticked = before.ticked;
-        carried++;
+        kept.deferred++;
       } else if (
         mark === "manual" &&
         before?.mark === "untouched" &&
@@ -179,7 +179,7 @@ function main() {
         // A person's untouched judgment, with its reason, holds until a commit reaches the row.
         mark = "untouched";
         tail = before.tail;
-        carried++;
+        kept.untouched++;
       } else if (touched && before && (before.ticked || before.mark === "both")) {
         if (isTouched(since, s, row)) {
           if (before.mark === "manual" || before.mark === "both") reset++;
@@ -187,10 +187,10 @@ function main() {
           mark = "both";
           tail = before.tail;
           ticked = before.ticked;
-          carried++;
+          kept.driven++;
         } else if (before.mark === "manual" && mark === "manual") {
           ticked = true;
-          carried++;
+          kept.driven++;
         }
       }
       marks.set(row.id, mark);
@@ -269,7 +269,9 @@ function main() {
     `${dest}\n${touchedCount} of ${marks.size} rows touched: ${count("automated")} automated, ${count("manual") + count("both") - owed.length} to drive, ${owed.length} owed a test, ${unmapped.length} changed file(s) map to no row.`
   );
   if (previous) {
-    console.log(`Kept ${carried} row(s) a person had driven; ${reset} need driving again.`);
+    console.log(
+      `Kept what a person marked: ${kept.driven} driven, ${kept.deferred} deferred, ${kept.untouched} judged untouched; ${reset} need driving again.`
+    );
   }
 }
 

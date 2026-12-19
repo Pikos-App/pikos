@@ -9,9 +9,9 @@ async fn page(
     end: Option<&str>,
 ) {
     sqlx::query(
-        "INSERT INTO pages (id, folder_id, title, content, content_text, status, priority, tags,
+        "INSERT INTO pages (id, folder_id, title, content_text, status, priority, tags,
            sort_order, scheduled_start, scheduled_end, created_at, updated_at)
-         VALUES (?, ?, ?, '{}', '', 'not_started', 0, '[]', 0, ?, ?, '2026-06-01T09:00:00',
+         VALUES (?, ?, ?, '', 'not_started', 0, '[]', 0, ?, ?, '2026-06-01T09:00:00',
            '2026-06-01T09:00:00')",
     )
     .bind(id)
@@ -25,7 +25,10 @@ async fn page(
 }
 
 async fn exec(pool: &SqlitePool, sql: &str) {
-    sqlx::query(sql).execute(pool).await.unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(sql))
+        .execute(pool)
+        .await
+        .unwrap();
 }
 
 /// Make `id` a synced page whose stored times are wall clocks in `zone`.
@@ -173,6 +176,41 @@ async fn badges_count_a_synced_page_on_the_day_it_falls_in_the_viewers_zone() {
     assert_eq!(tokyo.today, 3, "Paris has moved to the 16th");
 }
 
+#[tokio::test]
+async fn badges_in_a_zone_nothing_knows_are_refused_rather_than_leave_out_synced_pages() {
+    let pool = test_pool().await;
+    page(&pool, "paris", None, Some("2026-06-15T09:00:00"), None).await;
+    synced(&pool, "paris", "Europe/Paris").await;
+
+    let today = NaiveDate::from_ymd_opt(2026, 6, 15).unwrap();
+    let err = count_views(&pool, "Mars/Olympus", today).await.unwrap_err();
+
+    assert!(matches!(err, crate::error::AppError::Invalid(_)), "{err:?}");
+}
+
+#[tokio::test]
+async fn a_range_in_a_zone_nothing_knows_is_refused_rather_than_shown_empty() {
+    let pool = test_pool().await;
+    page(&pool, "monday", None, Some("2026-06-15T09:00:00"), None).await;
+
+    let (start, end) = ("2026-06-15T04:00:00Z", "2026-06-22T04:00:00Z");
+    let unbounded = list_range(&pool, None, end, "Mars/Olympus", false)
+        .await
+        .unwrap_err();
+    let bounded = list_range(&pool, Some(start), end, "Mars/Olympus", false)
+        .await
+        .unwrap_err();
+
+    assert!(
+        matches!(unbounded, crate::error::AppError::Invalid(_)),
+        "{unbounded:?}"
+    );
+    assert!(
+        matches!(bounded, crate::error::AppError::Invalid(_)),
+        "{bounded:?}"
+    );
+}
+
 async fn ids_in(
     pool: &SqlitePool,
     start: Option<&str>,
@@ -211,6 +249,8 @@ async fn a_range_holds_every_page_touching_it_in_the_viewers_zone() {
     .await;
     page(&pool, "before", None, Some("2026-06-14T09:00:00"), None).await;
     page(&pool, "after", None, Some("2026-06-22T00:00:00"), None).await;
+    page(&pool, "last-day-all-day", None, Some("2026-06-21"), None).await;
+    page(&pool, "all-day-after", None, Some("2026-06-22"), None).await;
     page(
         &pool,
         "long-span",
@@ -260,6 +300,7 @@ async fn a_range_holds_every_page_touching_it_in_the_viewers_zone() {
             "done",
             "first-day-timed",
             "la-early",
+            "last-day-all-day",
             "last-day-timed",
             "long-span",
             "overnight",
@@ -269,6 +310,19 @@ async fn a_range_holds_every_page_touching_it_in_the_viewers_zone() {
     assert!(!ids_in(&pool, Some(start), end, "America/New_York", true)
         .await
         .contains(&"done".to_string()));
+    let to_noon_on_the_21st = ids_in(
+        &pool,
+        Some(start),
+        "2026-06-21T16:00:00Z",
+        "America/New_York",
+        false,
+    )
+    .await;
+    assert!(
+        to_noon_on_the_21st.contains(&"last-day-all-day".to_string())
+            && !to_noon_on_the_21st.contains(&"last-day-timed".to_string()),
+        "{to_noon_on_the_21st:?}"
+    );
 
     // The same week in LA: la-late is on the 21st there, la-early on the 14th.
     let la = ids_in(
@@ -572,6 +626,7 @@ async fn linking(pool: &SqlitePool, title: &str, targets: &[&str]) -> String {
     let page = crate::pages::create_page_impl(
         pool,
         crate::pages::NewPage {
+            id: None,
             folder_id: None,
             title: title.to_string(),
             subtitle: None,

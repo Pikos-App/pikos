@@ -10,10 +10,15 @@ use crate::replica::build::{build, pending};
 use crate::replica::two_devices::*;
 use crate::*;
 
-async fn with_images() -> (SqlitePool, PathBuf) {
-    let pool = device().await;
+fn images_dir() -> PathBuf {
     let dir = std::env::temp_dir().join(format!("pkos_sync_images_{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+async fn with_images() -> (SqlitePool, PathBuf) {
+    let pool = device().await;
+    let dir = images_dir();
     set_assets_dir(&pool, &dir).await.unwrap();
     (pool, dir)
 }
@@ -62,6 +67,70 @@ async fn an_image_a_page_shows_reaches_the_other_device_with_the_page() {
         std::fs::read(phone_images.join(&name)).unwrap(),
         b"a photo of the harbour"
     );
+}
+
+// qa: CLOUD-134
+#[tokio::test]
+async fn a_photo_landing_after_its_page_counts_as_a_change_so_an_open_page_redraws() {
+    let (phone, phone_images) = with_images().await;
+    let (mac, mac_images) = with_images().await;
+    let name = saved_image(&phone_images, b"a photo of the tram");
+    page_showing(&phone, "Lisbon", &name).await;
+
+    send(&phone, &mac).await;
+    let before = mac_images.join(&name).exists();
+    let landed = send(&phone, &mac).await;
+
+    assert!(!before);
+    assert_eq!(landed.changed, 1);
+    assert_eq!(
+        std::fs::read(mac_images.join(&name)).unwrap(),
+        b"a photo of the tram"
+    );
+}
+
+// qa: CLOUD-128
+#[tokio::test]
+async fn turning_sync_on_over_pages_that_already_show_photos_sends_every_photo() {
+    let mac = test_pool().await;
+    let mac_images = images_dir();
+    set_assets_dir(&mac, &mac_images).await.unwrap();
+    let harbour = saved_image(&mac_images, b"harbour");
+    let tram = saved_image(&mac_images, b"tram");
+    page_showing(&mac, "Harbour", &harbour).await;
+    page_showing(&mac, "Tram", &tram).await;
+    let (phone, phone_images) = with_images().await;
+
+    crate::replica::start(&mac).await.unwrap();
+    converge(&mac, &phone).await;
+
+    assert_eq!(
+        std::fs::read(phone_images.join(&harbour)).unwrap(),
+        b"harbour"
+    );
+    assert_eq!(std::fs::read(phone_images.join(&tram)).unwrap(), b"tram");
+}
+
+#[tokio::test]
+async fn an_image_whose_clock_is_unreadable_is_refused_rather_than_sent_as_new() {
+    let (mac, mac_images) = with_images().await;
+    let name = saved_image(&mac_images, b"a photo of the harbour");
+    page_showing(&mac, "Lisbon", &name).await;
+    // Building the body is what queues the image it shows.
+    build(&mac, &pending(&mac, 1_000).await.unwrap())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE replica_clocks SET clocks = 'not a clock' WHERE entity = ? AND key = ?")
+        .bind(Entity::Asset.prefix())
+        .bind(&name)
+        .execute(&mac)
+        .await
+        .unwrap();
+
+    let names = pending(&mac, 1_000).await.unwrap();
+    let err = build(&mac, &names).await.err().expect("refused");
+
+    assert!(err.to_string().contains(&name), "{err}");
 }
 
 #[tokio::test]
@@ -178,6 +247,166 @@ async fn a_device_that_moves_into_another_zone_sends_its_images_again() {
     assert!(images_pending(&mac).await.is_empty());
 
     crate::replica::adopt_workspace_id(&mac, "00000000-0000-4000-8000-000000000000")
+        .await
+        .unwrap();
+    build(&mac, &pending(&mac, 100_000).await.unwrap())
+        .await
+        .unwrap();
+
+    assert_eq!(images_pending(&mac).await, vec![name]);
+}
+
+fn image_record(
+    name: &str,
+    download: &std::path::Path,
+) -> (RecordName, pikos_replica::codec::FieldMap) {
+    let record_name = RecordName::live(Entity::Asset, name.to_owned());
+    let mut fields = pikos_replica::codec::encode(
+        &pikos_replica::codec::Record {
+            name: record_name.clone(),
+            row: pikos_replica::merge::RowState {
+                born: pikos_replica::Hlc::new(1, 0),
+                fields: vec![],
+                tomb: None,
+            },
+        },
+        &[],
+    );
+    fields.insert(
+        FILE.into(),
+        Value::Text(download.to_string_lossy().into_owned()),
+    );
+    (record_name, fields)
+}
+
+#[tokio::test]
+async fn an_image_arriving_before_its_folder_is_set_fails_the_apply_so_it_is_fetched_again() {
+    let phone = device().await;
+    let download = std::env::temp_dir().join(format!("pkos_download_{}", uuid::Uuid::new_v4()));
+    std::fs::write(&download, b"photo").unwrap();
+    let name = format!("{}.png", uuid::Uuid::new_v4());
+
+    let applied = crate::replica::apply::apply(&phone, &[image_record(&name, &download)]).await;
+
+    assert!(applied.is_err());
+}
+
+#[tokio::test]
+async fn an_image_whose_download_is_gone_waits_to_be_fetched_again_and_the_rest_still_apply() {
+    let (mac, _) = with_images().await;
+    let (phone, phone_images) = with_images().await;
+    let id = page_showing(&mac, "Harbour", &format!("{}.png", uuid::Uuid::new_v4())).await;
+    let names = pending(&mac, 1_000).await.unwrap();
+    let mut records: Vec<_> = build(&mac, &names)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|b| (b.name, b.fields))
+        .collect();
+    let gone = format!("{}.png", uuid::Uuid::new_v4());
+    let image = image_record(&gone, &std::env::temp_dir().join("pkos_no_such_download"));
+    records.push(image.clone());
+
+    let applied = crate::replica::apply::apply(&phone, &records)
+        .await
+        .unwrap();
+
+    assert!(get_page(&phone, &id).await.unwrap().is_some());
+    assert!(!phone_images.join(&gone).exists());
+    assert_eq!(applied.refetch, vec![image.0]);
+}
+
+#[tokio::test]
+async fn an_image_held_for_a_write_failure_lands_once_fetched_again_after_its_download_is_gone() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (phone, phone_images) = with_images().await;
+    let name = format!("{}.png", uuid::Uuid::new_v4());
+    let download = std::env::temp_dir().join(format!("pkos_download_{}", uuid::Uuid::new_v4()));
+    std::fs::write(&download, b"photo").unwrap();
+    let image = image_record(&name, &download);
+    let set_mode = |mode| {
+        std::fs::set_permissions(&phone_images, std::fs::Permissions::from_mode(mode)).unwrap()
+    };
+    set_mode(0o555);
+    crate::replica::apply::apply(&phone, std::slice::from_ref(&image))
+        .await
+        .unwrap();
+    set_mode(0o755);
+    std::fs::remove_file(&download).unwrap();
+
+    let retried = crate::replica::apply::retry_held(&phone).await.unwrap();
+
+    assert_eq!(retried.held, 1);
+    assert_eq!(retried.refetch, vec![image.0.clone()]);
+
+    let fresh = std::env::temp_dir().join(format!("pkos_download_{}", uuid::Uuid::new_v4()));
+    std::fs::write(&fresh, b"photo").unwrap();
+    crate::replica::apply::apply(&phone, &[image_record(&name, &fresh)])
+        .await
+        .unwrap();
+
+    assert_eq!(std::fs::read(phone_images.join(&name)).unwrap(), b"photo");
+    let still_held: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM replica_pen")
+        .fetch_one(&phone)
+        .await
+        .unwrap();
+    assert_eq!(still_held, 0);
+}
+
+#[tokio::test]
+async fn an_image_that_cannot_be_written_waits_and_the_rest_of_its_batch_still_applies() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (mac, _) = with_images().await;
+    let (phone, phone_images) = with_images().await;
+    let name = format!("{}.png", uuid::Uuid::new_v4());
+    let id = page_showing(&mac, "Harbour", &name).await;
+    let names = pending(&mac, 1_000).await.unwrap();
+    let mut records: Vec<_> = build(&mac, &names)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|b| (b.name, b.fields))
+        .collect();
+    let download = std::env::temp_dir().join(format!("pkos_download_{}", uuid::Uuid::new_v4()));
+    std::fs::write(&download, b"photo").unwrap();
+    let image = image_record(&name, &download);
+    records.push(image.clone());
+    let set_mode = |mode| {
+        std::fs::set_permissions(&phone_images, std::fs::Permissions::from_mode(mode)).unwrap()
+    };
+
+    set_mode(0o555);
+    let applied = crate::replica::apply::apply(&phone, &records).await;
+    set_mode(0o755);
+
+    assert_eq!(applied.unwrap().held, 1);
+    assert!(get_page(&phone, &id).await.unwrap().is_some());
+    let reason: String = sqlx::query_scalar("SELECT reason FROM replica_pen WHERE name = ?")
+        .bind(image.0.to_string())
+        .fetch_one(&phone)
+        .await
+        .unwrap();
+    assert_eq!(reason, "failed");
+
+    crate::replica::apply::retry_held(&phone).await.unwrap();
+
+    assert_eq!(std::fs::read(phone_images.join(&name)).unwrap(), b"photo");
+}
+
+#[tokio::test]
+async fn a_restore_queues_again_the_images_its_backup_had_only_queued() {
+    let (mac, mac_images) = with_images().await;
+    let name = saved_image(&mac_images, b"queued, never sent");
+    page_showing(&mac, "Draft", &name).await;
+    build(&mac, &pending(&mac, 1_000).await.unwrap())
+        .await
+        .unwrap();
+    assert_eq!(images_pending(&mac).await, vec![name.clone()]);
+
+    let displaced = crate::replica::before_restore(&mac).await.unwrap().unwrap();
+    crate::replica::after_restore(&mac, displaced)
         .await
         .unwrap();
     build(&mac, &pending(&mac, 100_000).await.unwrap())

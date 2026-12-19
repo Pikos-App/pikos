@@ -305,6 +305,7 @@ async fn missing_images(pool: &SqlitePool) -> Vec<String> {
 
 fn page(title: String) -> NewPage {
     NewPage {
+        id: None,
         folder_id: None,
         title,
         subtitle: None,
@@ -323,7 +324,10 @@ fn page(title: String) -> NewPage {
 }
 
 async fn ids(pool: &SqlitePool, sql: &str) -> Vec<String> {
-    sqlx::query_scalar(sql).fetch_all(pool).await.unwrap()
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .fetch_all(pool)
+        .await
+        .unwrap()
 }
 
 const TAGS: [&str; 4] = ["errands", "home", "work", "later"];
@@ -661,6 +665,7 @@ async fn run(mut store: Store, seed: u64, devices: usize, steps: usize) {
     eprintln!("seed {seed}");
     let mut rng = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
     let world: &'static AtomicU64 = Box::leak(Box::new(AtomicU64::new(1_800_000_000_000)));
+    let _replay = crate::fresh::replay(seed, world);
     let mut fleet = Vec::new();
     for _ in 0..devices {
         let pool = test_pool_on(Clock::Manual(world)).await;
@@ -935,10 +940,11 @@ impl Phone {
     }
 }
 
-async fn run_cloudkit(seed: u64, devices: usize, steps: usize) {
+async fn run_cloudkit(seed: u64, devices: usize, steps: usize) -> BTreeMap<String, Fields> {
     eprintln!("seed {seed}");
     let mut rng = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
     let world: &'static AtomicU64 = Box::leak(Box::new(AtomicU64::new(1_800_000_000_000)));
+    let _replay = crate::fresh::replay(seed, world);
     let mut cloud = CloudKit::default();
     let mut fleet = Vec::new();
     for _ in 0..devices {
@@ -1043,6 +1049,8 @@ async fn run_cloudkit(seed: u64, devices: usize, steps: usize) {
             "seed {seed}: device {i}'s schedule caches: {stale:#?}"
         );
     }
+
+    first
 }
 
 fn seeds() -> Vec<u64> {
@@ -1074,6 +1082,32 @@ async fn devices_that_start_alone_with_skewed_clocks_settle_in_one_zone_through_
     for seed in seeds() {
         run_cloudkit(seed, 3, 160).await;
     }
+}
+
+#[tokio::test]
+async fn an_image_whose_page_was_copied_by_a_device_without_it_reaches_the_zone_it_moves_to() {
+    run_cloudkit(207640746, 3, 160).await;
+    run_cloudkit(207870783, 3, 160).await;
+}
+
+#[tokio::test]
+async fn a_page_ticked_after_its_trashing_and_then_purged_leaves_no_schedules_behind_on_one_device()
+{
+    run(Store::Cloud(Cloud::default()), 207630869, 3, 120).await;
+}
+
+#[tokio::test]
+async fn a_body_from_before_a_purge_goes_on_the_device_that_kept_the_page_another_device_brought_back(
+) {
+    run(Store::Cloud(Cloud::default()), 207840679, 3, 120).await;
+}
+
+#[tokio::test]
+async fn a_seed_replays_the_same_run_however_many_ran_before_it() {
+    let once = run_cloudkit(207640746, 3, 60).await;
+    let again = run_cloudkit(207640746, 3, 60).await;
+
+    assert_eq!(once, again);
 }
 
 #[tokio::test]

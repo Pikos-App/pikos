@@ -12,6 +12,7 @@ on:
 jobs:
   rebuild:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       # The hook URL is the credential: anyone holding it can start a build.
       - name: Rebuild pikos.app

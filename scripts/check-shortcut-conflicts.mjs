@@ -40,10 +40,7 @@ const ALLOWED_SHADOWING = new Map([
     "An open calendar popover owns delete while it is open, ahead of the page " +
       "list's. Deliberate: the popover is what the user is looking at.",
   ],
-  [
-    "mod+shift+backspace",
-    "Same pair, same reason as mod+backspace.",
-  ],
+  ["mod+shift+backspace", "Same pair, same reason as mod+backspace."],
   [
     "mod+shift+k",
     "The editor's insert-link shadows the palette only while text is selected, " +

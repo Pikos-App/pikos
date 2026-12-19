@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.stubEnv("VITE_TEST_MODE", "false");
   vi.stubEnv("DEV", false);
   vi.stubGlobal("__PIKOS_BENCH__", false);
-  vi.stubGlobal("__PIKOS_STAGING__", false);
+  vi.stubGlobal("__PIKOS_NO_UPDATER__", false);
   localStorage.clear();
   localStorage.setItem("pikos:autoUpdateEnabled", "false");
   check.mockReset();
@@ -57,9 +57,9 @@ describe("bench build", () => {
   });
 });
 
-describe("staging build", () => {
+describe("build with the updater off", () => {
   it("never checks for an update", async () => {
-    vi.stubGlobal("__PIKOS_STAGING__", true);
+    vi.stubGlobal("__PIKOS_NO_UPDATER__", true);
     check.mockResolvedValue(null);
 
     const { result } = renderHook(() => useAutoUpdater(), { wrapper });
@@ -72,6 +72,134 @@ describe("staging build", () => {
 
     expect(check).not.toHaveBeenCalled();
     expect(result.current.status.state).toBe("idle");
+  });
+});
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+describe("an app left running", () => {
+  const release = { body: "notes", date: undefined, version: "1.2.3" };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 28, 9, 0));
+    localStorage.setItem("pikos:autoUpdateEnabled", "true");
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  async function settle() {
+    await act(async () => {
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+    });
+  }
+
+  // An hour at a time, so each tick's check finishes before the next tick, as it does in the app.
+  async function advance(ms: number) {
+    for (let elapsed = 0; elapsed < ms; elapsed += HOUR_MS) {
+      act(() => {
+        vi.advanceTimersByTime(Math.min(HOUR_MS, ms - elapsed));
+      });
+      await settle();
+    }
+  }
+
+  // qa: UPD-06
+  it("offers a version published after launch, without a relaunch", async () => {
+    check.mockResolvedValueOnce(null).mockResolvedValueOnce(release);
+
+    const { result } = renderHook(() => useAutoUpdater(), { wrapper });
+    await settle();
+    expect(result.current.status.state).toBe("up-to-date");
+
+    await advance(DAY_MS);
+
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(result.current.status.state).toBe("available");
+  });
+
+  it("doesn't offer again a version skipped while it was running", async () => {
+    check.mockResolvedValue(release);
+
+    const { result } = renderHook(() => useAutoUpdater(), { wrapper });
+    await settle();
+    expect(result.current.status.state).toBe("available");
+
+    act(() => {
+      result.current.skipVersion();
+    });
+    await advance(DAY_MS);
+
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(result.current.status.state).toBe("idle");
+  });
+
+  it("doesn't check again while an offer is on screen", async () => {
+    check.mockResolvedValue(release);
+
+    const { result } = renderHook(() => useAutoUpdater(), { wrapper });
+    await settle();
+    await advance(2 * DAY_MS);
+
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(result.current.status.state).toBe("available");
+  });
+
+  it("asks once a day while it stays open, however many hours pass", async () => {
+    check.mockResolvedValue(null);
+
+    renderHook(() => useAutoUpdater(), { wrapper });
+    await settle();
+    await advance(12 * HOUR_MS);
+    expect(check).toHaveBeenCalledTimes(1);
+
+    await advance(4 * HOUR_MS);
+    expect(check).toHaveBeenCalledTimes(2);
+
+    await advance(12 * HOUR_MS);
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't ask again on a second launch the same day", async () => {
+    check.mockResolvedValue(null);
+
+    const first = renderHook(() => useAutoUpdater(), { wrapper });
+    await settle();
+    first.unmount();
+    renderHook(() => useAutoUpdater(), { wrapper });
+    await settle();
+
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries again within the hour when the day's check failed", async () => {
+    check.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(null);
+
+    const { result } = renderHook(() => useAutoUpdater(), { wrapper });
+    await settle();
+    expect(result.current.status.state).toBe("error");
+
+    await advance(HOUR_MS);
+
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(result.current.status.state).toBe("up-to-date");
+  });
+
+  it("asks whenever Check for Updates is chosen, even after today's check", async () => {
+    check.mockResolvedValue(null);
+
+    const { result } = renderHook(() => useAutoUpdater(), { wrapper });
+    await settle();
+    await act(async () => {
+      result.current.checkForUpdates();
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+    });
+
+    expect(check).toHaveBeenCalledTimes(2);
   });
 });
 

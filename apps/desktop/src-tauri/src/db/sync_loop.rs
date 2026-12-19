@@ -26,6 +26,28 @@ pub(crate) const SYNC_APPLIED_EVENT: &str = "calendar-sync:applied";
 /// from the applied event, whose `changed` gate exists to stop a reload on every poll.
 const SYNC_PASS_EVENT: &str = "calendar-sync:pass";
 
+/// The pass event's payload. An offline calendar is an outcome rather than a failure, so an
+/// account named here answered with something sync couldn't use, which the not-syncing banner
+/// says apart from not reaching it at all.
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PassSummary<'a> {
+    failed_account_ids: Vec<&'a str>,
+}
+
+impl<'a> PassSummary<'a> {
+    fn of(report: &'a PassReport) -> Self {
+        let mut failed_account_ids: Vec<&str> = report
+            .errors
+            .iter()
+            .map(|f| f.account_id.as_str())
+            .collect();
+        failed_account_ids.sort_unstable();
+        failed_account_ids.dedup();
+        Self { failed_account_ids }
+    }
+}
+
 pub struct SyncTriggerSender(mpsc::Sender<SyncTrigger>);
 
 impl SyncTriggerSender {
@@ -92,19 +114,21 @@ pub async fn run(app: AppHandle, rx: mpsc::Receiver<SyncTrigger>) {
         super::watch::suppress_begin,
         move |report: &PassReport| {
             super::watch::suppress_end(super::watch::TRAILING_COVER);
-            for (account_id, e) in &report.errors {
-                // Variant only — AppError's Display can echo SQL fragments or
-                // user-derived values into the log.
+            for failure in &report.errors {
+                // `log_summary`, not Display, which can echo SQL fragments or user-derived
+                // values. The calendar-sync crate logs the cause beside it.
                 log::warn!(
-                    "calendar_sync_pass_failed account={account_id} kind={}",
-                    e.kind()
+                    "calendar_sync_pass_failed account={} calendar={} error={}",
+                    failure.account_id,
+                    failure.calendar_id.as_deref().unwrap_or("none"),
+                    failure.error.log_summary()
                 );
             }
             if report.changed {
                 log::info!("calendar_sync_applied_changes");
                 let _ = app.emit(SYNC_APPLIED_EVENT, ());
             }
-            let _ = app.emit(SYNC_PASS_EVENT, ());
+            let _ = app.emit(SYNC_PASS_EVENT, PassSummary::of(report));
         },
     )
     .await;

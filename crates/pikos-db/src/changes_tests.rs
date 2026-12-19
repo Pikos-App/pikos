@@ -6,6 +6,8 @@ const UNCOUNTED: &[&str] = &[
     "focus_sessions",
     "folder_counts",
     "notification_log",
+    // Derived from pages.content, whose own triggers count every change.
+    "page_chunks",
     "page_reminders",
     // Sync's own bookkeeping, which no view shows.
     "replica_applying",
@@ -15,6 +17,8 @@ const UNCOUNTED: &[&str] = &[
     "replica_ops",
     "replica_pen",
     "search_index_definition",
+    // The search index's own bookkeeping, kept from pages and page_chunks.
+    "search_rows",
     "tag_counts",
     "title_key_version",
 ];

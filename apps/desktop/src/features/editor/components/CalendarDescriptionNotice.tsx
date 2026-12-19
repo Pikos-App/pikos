@@ -1,6 +1,10 @@
 import { CalendarSync } from "lucide-react";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { NOTICE_TONES } from "@/shared/components/noticeTones";
+
 interface CalendarDescriptionNoticeProps {
   text: string;
   onAppend: () => void;
@@ -23,32 +27,28 @@ export function CalendarDescriptionNotice({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="mt-10 rounded-md bg-sky-500/10 px-3 py-2 text-sky-700/90 dark:text-sky-300/90">
+    <div
+      className={cn("mt-10 rounded-md px-3 py-2 text-text-primary", NOTICE_TONES.info.className)}
+    >
       <div className="flex items-center gap-2">
-        <CalendarSync aria-hidden="true" className="shrink-0" size={14} />
+        <CalendarSync
+          aria-hidden="true"
+          className={cn("shrink-0", NOTICE_TONES.info.iconClassName)}
+          size={14}
+        />
         <span className="type-ui-sm flex-1">The calendar description changed.</span>
-        <button
-          aria-expanded={open}
-          className="type-ui-sm rounded underline-offset-2 hover:underline focus:outline-none"
-          onClick={() => setOpen((v) => !v)}
-        >
-          {open ? "Hide" : "View"}
-        </button>
-        <button
-          className="type-ui-sm rounded underline-offset-2 hover:underline focus:outline-none"
-          onClick={onAppend}
-        >
+        <Button aria-expanded={open} onClick={() => setOpen((v) => !v)} variant="link">
+          {open ? "Hide" : "Show"}
+        </Button>
+        <Button onClick={onAppend} variant="link">
           Append
-        </button>
-        <button
-          className="type-ui-sm rounded underline-offset-2 hover:underline focus:outline-none"
-          onClick={onDismiss}
-        >
+        </Button>
+        <Button onClick={onDismiss} variant="link">
           Dismiss
-        </button>
+        </Button>
       </div>
       {open && (
-        <p className="type-ui-sm mt-2 border-t border-sky-500/20 pt-2 whitespace-pre-wrap text-subtle">
+        <p className="type-ui-sm mt-2 border-t border-border-hairline pt-2 whitespace-pre-wrap text-subtle">
           {text}
         </p>
       )}

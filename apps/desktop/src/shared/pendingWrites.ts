@@ -37,3 +37,8 @@ export async function flushPendingWrites(): Promise<void> {
   await settleAll(producers);
   await settleAll(drains);
 }
+
+/** Hand every editor's unsaved content to the write queue, without draining it. */
+export async function flushPendingProducers(): Promise<void> {
+  await settleAll(producers);
+}

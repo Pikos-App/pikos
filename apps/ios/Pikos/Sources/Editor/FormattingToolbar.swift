@@ -6,25 +6,29 @@ import SwiftUI
 /// Active states come from the editor's `selectionChanged` messages, which it reports on focus as
 /// well as movement so the bar is right the moment the user taps in. Taps go back through
 /// `EditorController`. The bar holds what a phone reaches for while typing and the rest is under
-/// "Aa", as in Notes: all fourteen in a row was 616 points on a 390-point screen. The last
-/// control puts the keyboard away, since a webview's keyboard has no "Done" and the text surface
-/// fills the screen.
+/// "Aa", as in Notes: all fourteen in a row was 616 points on a 390-point screen. Its eight
+/// buttons sit edge to edge so the row fits a 375-point screen. The last control puts the
+/// keyboard away, since a webview's keyboard has no "Done" and the text surface fills the screen.
 struct FormattingToolbar: View {
     let selection: EditorSelection
     let controller: EditorController
     /// Open the photo picker. The editor inserts what the host writes; see
     /// `EditorScreen.insert(photo:)`.
     let onInsertImage: () -> Void
+    /// Ask for a link's address, with `linkPrompt` on a view that outlives the keyboard.
+    let onEditLink: () -> Void
     let onDismissKeyboard: () -> Void
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             markButton(.bold, systemImage: "bold")
             markButton(.italic, systemImage: "italic")
             blockButton(.bulletList, label: "Bulleted list", systemImage: "list.bullet")
             blockButton(.taskList, label: "Task list", systemImage: "checklist")
 
             Divider().frame(height: 22).padding(.horizontal, 2)
+
+            linkButton
 
             Button(action: onInsertImage) {
                 Image(systemName: "photo")
@@ -62,7 +66,9 @@ struct FormattingToolbar: View {
                 markItem(.code, label: "Inline code", systemImage: "curlybraces")
             }
             Section("Block") {
-                blockItem(.heading(level: 1), label: "Heading", systemImage: "textformat.size")
+                blockItem(.heading(level: 1), label: "Heading 1", systemImage: "textformat.size.larger")
+                blockItem(.heading(level: 2), label: "Heading 2", systemImage: "textformat.size")
+                blockItem(.heading(level: 3), label: "Heading 3", systemImage: "textformat.size.smaller")
                 blockItem(.orderedList, label: "Numbered list", systemImage: "list.number")
                 blockItem(.blockquote, label: "Quote", systemImage: "text.quote")
                 blockItem(
@@ -85,12 +91,27 @@ struct FormattingToolbar: View {
         let extraMarks: [EditorController.Mark] = [.underline, .strike, .code]
         if extraMarks.contains(where: { selection.marks.contains($0.rawValue) }) { return true }
         let extraBlocks: [EditorController.Block] = [
-            .heading(level: 1), .orderedList, .blockquote, .codeBlock,
+            .heading(level: 1), .heading(level: 2), .heading(level: 3), .orderedList, .blockquote, .codeBlock,
         ]
-        return extraBlocks.contains { $0.matchingNodeType == selection.nodeType }
+        return extraBlocks.contains { selection.isInside($0) }
     }
 
     // MARK: - Bar buttons
+
+    private var linkButton: some View {
+        let active = selection.marks.contains("link")
+        return Button(action: onEditLink) {
+            Image(systemName: "link")
+                .frame(minWidth: 44, minHeight: 44)
+                .background(
+                    active ? Color.surfaceSelected : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(active ? Color.textAction : Color.textSecondary)
+        .accessibilityLabel("Link")
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
 
     private func markButton(_ mark: EditorController.Mark, systemImage: String) -> some View {
         let active = selection.marks.contains(mark.rawValue)
@@ -112,7 +133,7 @@ struct FormattingToolbar: View {
     private func blockButton(
         _ block: EditorController.Block, label: String, systemImage: String
     ) -> some View {
-        let active = selection.nodeType == block.matchingNodeType
+        let active = selection.isInside(block)
         return Button {
             controller.toggleBlock(block)
         } label: {
@@ -144,7 +165,7 @@ struct FormattingToolbar: View {
     private func blockItem(_ block: EditorController.Block, label: String, systemImage: String)
         -> some View
     {
-        let active = selection.nodeType == block.matchingNodeType
+        let active = selection.isInside(block)
         return Button {
             controller.toggleBlock(block)
         } label: {

@@ -86,15 +86,16 @@ export function usePageWrites({
   async function softDeletePage(id: string) {
     // `apply` runs synchronously, BEFORE the await: if the removal waited on the adapter, a fast Undo
     // could interleave and re-add the page while it's still present, duplicating it in the derived
-    // lists.
+    // lists. Queued on the page, so an edit still in its debounce is written ahead of the delete: a
+    // trashed page comes back from the trash or an Undo as it was last typed, not as it was stored.
     const snapshot = pagesRef.current.find((p) => p.id === id);
     await optimistic({
       apply: () => {
-        cancelPendingWrite(id);
         setPages((prev) => prev.filter((p) => p.id !== id));
       },
       label: `softDeletePage(${id})`,
       notice: "deleting this page",
+      queueOn: id,
       rollback: () => {
         if (snapshot) {
           setPages((prev) => (prev.some((p) => p.id === id) ? prev : [...prev, snapshot]));

@@ -18,6 +18,7 @@ use pikos_core::text::extract_text as core_extract_text;
 
 pub mod replica;
 pub mod rules;
+mod tally;
 pub mod workspace;
 
 pub use workspace::{
@@ -192,6 +193,7 @@ pub struct ScheduleTransition {
 pub enum DeepLink {
     Page { page_id: String, focus: bool },
     View { view_id: SmartView },
+    Folder { folder_id: String },
     Calendar,
     QuickAdd { prefill: String },
     Search { prefill: String },
@@ -228,6 +230,7 @@ pub fn parse_deep_link(url: String) -> Option<DeepLink> {
                 pikos_core::deep_link::SmartView::Inbox => SmartView::Inbox,
             },
         },
+        CoreDeepLink::Folder { folder_id } => DeepLink::Folder { folder_id },
         CoreDeepLink::Calendar => DeepLink::Calendar,
         CoreDeepLink::QuickAdd { prefill } => DeepLink::QuickAdd { prefill },
         CoreDeepLink::Search { prefill } => DeepLink::Search { prefill },

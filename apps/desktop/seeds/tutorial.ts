@@ -1,192 +1,173 @@
-// Tutorial seed — onboarding data seeded on first workspace creation.
-// Teaches Pikos concepts through real pages that showcase key features.
-// Called automatically in selectWorkspace() for new workspaces.
+// The pages a new workspace starts with. Each one teaches a single thing by being it.
+//
+// Titles, order, folder, tags, lessons and dates are shared with the iPhone through
+// packages/core/src/pages/starterPages.json.
+// A page's lesson is its subtitle. The bodies are each app's own, since one says click and the
+// other says tap.
+//
+// Two pages sit on tomorrow morning's calendar, so the week a new person opens on isn't empty.
+// They're set to never remind: a reminder due, or the daily summary counting them, would ask for
+// notification permission before the person has planned anything of their own. None is dated
+// today, which would take the place of Today's first-page invitation.
 
-import { getLocalTimezone } from "@pikos/core";
-import type { StorageAdapter } from "@pikos/core";
-import { addDays, addHours, format, getHours, isSameDay, set, startOfHour } from "date-fns";
+import {
+  formatDateOnly,
+  getLocalTimezone,
+  STARTER_FOLDER,
+  STARTER_PAGES,
+  type StorageAdapter,
+} from "@pikos/core";
+import { addDays } from "date-fns";
 
 import { IS_MACOS } from "@/shared/constants/platform";
+import { formatCombo } from "@/shared/keyboard/formatCombo";
 
-const MARKER = "Welcome to Pikos";
+/** Shown as lines to type into Quick Add, so each must parse to a page with a time. */
+export const TIMED_EXAMPLES = [
+  "book club thursday 7pm",
+  "go for a run tomorrow 7am for 30m #health",
+];
+export const REPEATING_EXAMPLE = "water the plants every sunday 10am";
 
-async function alreadySeeded(adapter: StorageAdapter): Promise<boolean> {
-  const { results } = await adapter.searchPages(MARKER);
-  return results.some((r) => r.title.startsWith(MARKER));
+/** A page reminder of this many minutes means it never reminds. */
+const NEVER_REMIND = -1;
+
+/** Names iCloud sync only in a build whose Settings offers it. */
+function privacyLine(): string {
+  const exception = __PIKOS_ICLOUD_SYNC__ ? " unless you turn on iCloud sync" : "";
+
+  return `Your pages stay on this device${exception}. There is no account, and nothing is tracked.`;
 }
 
-/** "Cmd" on Mac, "Ctrl" elsewhere. Detected at seed time so the copy matches the user's platform. */
-function modKey(): string {
-  return IS_MACOS ? "Cmd" : "Ctrl";
+/** A combo as running text, written the way the app's own shortcut hints write it: "⌘N" on Mac, "Ctrl+N" elsewhere. */
+function shortcut(combo: string): string {
+  return formatCombo(combo).join(IS_MACOS ? "" : "+");
 }
 
-/**
- * Pick the next hour boundary at least ~1h from now. If that lands after 21:00,
- * fall back to 09:00 the next day so the demo block is never crammed into the
- * late evening.
- */
-function pickFutureSlot(now: Date): Date {
-  const buffered = addHours(startOfHour(now), 2);
-  if (!isSameDay(buffered, now) || getHours(buffered) > 21) {
-    return set(addDays(now, 1), { hours: 9, milliseconds: 0, minutes: 0, seconds: 0 });
-  }
-  return buffered;
-}
+/** Returns the folder it planted, or null in a workspace that already has pages, where it plants nothing. */
+export async function seedTutorial(adapter: StorageAdapter): Promise<string | null> {
+  const hasPages = (await adapter.listPages()).length > 0;
+  if (hasPages) return null;
 
-export async function seedTutorial(
-  adapter: StorageAdapter
-): Promise<{ welcomePageId: string; folderId: string } | null> {
-  if (await alreadySeeded(adapter)) return null;
-
-  const now = new Date();
-  const tz = getLocalTimezone();
-  const MOD = modKey();
-
-  // ── Single tutorial folder ──────────────────────────────────────────────
-  // Named "Start here" (not "Tutorial") so it reads as something to work
-  // through and delete, not a folder to keep around.
-
-  const tutorial = await adapter.createFolder({
-    color: "#6366f1",
-    name: "Start here",
+  const folder = await adapter.createFolder({
+    color: STARTER_FOLDER.color,
+    name: STARTER_FOLDER.name,
     parentId: null,
   });
 
-  // ── Welcome page (marker + landing) ─────────────────────────────────────
-  // Scheduled today so the user sees it on the calendar — a small live demo
-  // of the "every page is also a calendar event" idea.
+  const plant = async (title: string, lesson: string, content: string) => {
+    const page = await adapter.createPage({
+      content,
+      folderId: folder.id,
+      priority: 0,
+      status: "not_started",
+      subtitle: lesson,
+      tags: ["tutorial"],
+      title,
+    });
+    const when = STARTER_PAGES.find((shared) => shared.title === title)?.date;
+    if (when) {
+      const day = formatDateOnly(addDays(new Date(), when.day));
+      await adapter.createPageSchedule({
+        pageId: page.id,
+        scheduledEnd: `${day}T${when.end}:00`,
+        scheduledStart: `${day}T${when.start}:00`,
+        timezone: getLocalTimezone(),
+      });
+      await adapter.createPageReminder({ minutesBefore: NEVER_REMIND, pageId: page.id });
+    }
+    return page;
+  };
 
-  const welcomeStart = pickFutureSlot(now);
-  const welcomeEnd = addHours(welcomeStart, 1);
-
-  const welcome = await adapter.createPage({
-    content: doc(
+  const welcome = await plant(
+    "Welcome to Pikos",
+    "Every page is a note you can tick off.",
+    doc(
+      p("Write anything you like here. Then tick its checkbox in the list, and it’s done."),
+      p(privacyLine()),
       p(
-        "Every page is something you can write in, schedule, and check off when it’s done. " +
-          "Everything stays on your device. No account, no cloud, nothing tracked."
-      ),
-      h3("A few things to try"),
-      bullets(
-        `Click + above the page list to add a new page (or press ${MOD}+N)`,
-        `Click the calendar icon in the right pane to flip between editor and calendar (or press ${MOD}+Shift+C)`,
-        "Drag a page from the list onto a time slot to schedule it",
-        `Click the search icon above the page list to search every page by content, not just titles (or press ${MOD}+K)`,
-        "Tick the checkbox beside a page to mark it done"
-      ),
-      h3("When you’re done"),
-      p(
-        "Right-click the “Start here” folder in the sidebar and choose Delete. These pages will go with it. " +
-          "If you delete something by accident, look for the Undo toast at the bottom of the screen."
+        "The other pages in this folder each show you one thing to try. When you’re finished with them, " +
+          "right-click “Start here” in the sidebar and choose Delete. The pages go with it."
       )
-    ),
-    folderId: tutorial.id,
-    priority: 0,
-    status: "not_started",
-    subtitle: "Notes, tasks, and calendar in one app, stored on your device.",
-    tags: ["tutorial"],
-    title: "Welcome to Pikos 👋",
-  });
-  await adapter.createPageSchedule({
-    pageId: welcome.id,
-    scheduledEnd: format(welcomeEnd, "yyyy-MM-dd'T'HH:mm:ss"),
-    scheduledStart: format(welcomeStart, "yyyy-MM-dd'T'HH:mm:ss"),
-    timezone: tz,
-  });
+    )
+  );
 
-  const howStart = set(addDays(now, 1), { hours: 9, milliseconds: 0, minutes: 0, seconds: 0 });
-  const howEnd = addHours(howStart, 1);
-
-  const howItWorks = await adapter.createPage({
-    content: doc(
-      p("Most of Pikos is three steps: add, schedule, complete."),
-      h3("1. Add"),
+  await plant(
+    "Put this page on your calendar",
+    "With a time, it’s an event too.",
+    doc(
       p(
-        `Click + above the page list (or press ${MOD}+N) and type what you want to do. ` +
-          "Pikos picks out the date, time, and duration from plain English:"
+        `Click the calendar button at the top right (or press ${shortcut("Mod+Shift+C")}). ` +
+          "Then drag this page from the list to any time you like."
       ),
+      p("It’s still this page. Click its block and choose Open page to come back here."),
+      p(`You can also say the time when you add a page. Press ${shortcut("Mod+N")} and type:`),
+      bullets(...TIMED_EXAMPLES)
+    )
+  );
+
+  await plant(
+    "Link this page to another",
+    "Keep a plan one step from its notes.",
+    doc(
+      {
+        content: [
+          text("This is a link: "),
+          { attrs: { label: null, pageId: welcome.id, title: welcome.title }, type: "pageLink" },
+          text(". Click it to go to that page."),
+        ],
+        type: "paragraph",
+      },
+      p("To make one of your own, type [[ on the line below and pick a page."),
+      { type: "paragraph" }
+    )
+  );
+
+  await plant(
+    "Make this page repeat",
+    "Every day, week, or month.",
+    doc(
+      p(
+        "Click the repeat button (the two arrows under the title) and pick how often. " +
+          "It starts today, and every date is on your calendar."
+      ),
+      p(
+        "Tick it off and only that date is done. To skip a later date, click it on the calendar and choose Delete this date."
+      ),
+      p(`You can also say it when you add a page. Press ${shortcut("Mod+N")} and type:`),
+      bullets(REPEATING_EXAMPLE)
+    )
+  );
+
+  await plant(
+    "Shortcuts and tips",
+    "Here when you want them.",
+    doc(
+      h3("Anywhere"),
       bullets(
-        "go for a run tomorrow 7am for 30m",
-        "call dentist monday 9am",
-        "book club thursday 7pm"
+        `${shortcut("Mod+N")}: New page`,
+        `${shortcut("Mod+K")}: Search every page by what’s in it`,
+        `${shortcut("Mod+Shift+C")}: Flip between page and calendar`
       ),
-      p("You can also pick a folder, add tags, or set priority from the menus that appear."),
-      h3("2. Schedule"),
-      p(
-        "Put something on the calendar by dragging it from the list, or by clicking an empty slot and typing. For all-day things, use the strip at the top of the calendar instead of a time slot."
-      ),
-      h3("3. Complete"),
-      p("Tick the checkbox in the list, on the page, or on the calendar."),
-      h3("Repeats"),
-      p(
-        "Type something like “team meeting every monday at 9am” when adding, or pick a pattern from the repeat button on any page. " +
-          "Need to skip one? Click it on the calendar and choose “Skip this occurrence” in the popover."
-      ),
-      h3("Reminders"),
-      p(
-        "Pikos nudges you 10 minutes before a scheduled page starts, out of the box. " +
-          "Change the lead time, override it per page, or turn reminders off entirely in Settings → Notifications."
-      )
-    ),
-    folderId: tutorial.id,
-    priority: 0,
-    status: "not_started",
-    subtitle: "Type what you want, drop it on the calendar, tick it off.",
-    tags: ["tutorial"],
-    title: "How it works",
-  });
-  await adapter.createPageSchedule({
-    pageId: howItWorks.id,
-    scheduledEnd: format(howEnd, "yyyy-MM-dd'T'HH:mm:ss"),
-    scheduledStart: format(howStart, "yyyy-MM-dd'T'HH:mm:ss"),
-    timezone: tz,
-  });
-
-  await adapter.createPage({
-    content: doc(
-      p(
-        "You don’t have to memorize any of these. Everything’s reachable with the mouse. " +
-          "But if you like shortcuts, these are the ones worth learning first."
-      ),
-      h3("Moving around"),
-      bullets(
-        `${MOD}+N: New page`,
-        `${MOD}+W: Close the current page`,
-        `${MOD}+K: Search`,
-        `${MOD}+Shift+C: Flip between page and calendar`,
-        `${MOD}+\\: Show or hide the sidebar`,
-        `${MOD}+1–9: Jump to a folder by position`,
-        `${MOD}+,: Open settings`
-      ),
+      h3("Adding a page"),
+      bullets("#word: Add a tag", "!high: Set the priority"),
       h3("Writing"),
-      p(
-        "Markdown works as you type: # for headings, - for bullets, > for quotes, and ``` for code."
-      ),
-      bullets(
-        "/: Open the block menu",
-        `${MOD}+B, ${MOD}+I, ${MOD}+U: Bold, italic, underline`,
-        `${MOD}+Shift+K: Add a link`,
-        `${MOD}+F: Find in the page`,
-        "Tab, Shift+Tab: Indent or outdent a list"
-      ),
+      bullets("/: Headings, lists, tables, and more", `${shortcut("Mod+F")}: Find in the page`),
       h3("Calendar"),
       bullets(
-        "← / →: Previous or next week",
         "T: Jump back to today",
-        "Click an empty slot to create a page (drag across slots to set its duration)",
-        "Drag the bottom edge of a page to change its duration"
+        "Click an empty slot to add a page there",
+        "Drag a block’s bottom edge to change how long it runs"
       ),
-      p("The full list is in Settings → Shortcuts.")
-    ),
-    folderId: tutorial.id,
-    priority: 0,
-    status: "not_started",
-    subtitle: "A reference for when you want one. You don’t need these to use the app.",
-    tags: ["tutorial", "reference"],
-    title: "Shortcuts & tips",
-  });
+      p(
+        "Pikos reminds you 10 minutes before a page starts. Change that in Settings → Reminders. " +
+          "Every shortcut is in Settings → Shortcuts."
+      )
+    )
+  );
 
   await adapter.recordFirstRunSeed();
-  return { folderId: tutorial.id, welcomePageId: welcome.id };
+  return folder.id;
 }
 
 // ── Tiptap JSON helpers (browser-safe, no Node deps) ───────────────────────
@@ -197,18 +178,22 @@ function doc(...nodes: Node[]): string {
   return JSON.stringify({ content: nodes, type: "doc" });
 }
 
-function p(text: string): Node {
-  return { content: [{ text, type: "text" }], type: "paragraph" };
+function text(value: string): Node {
+  return { text: value, type: "text" };
 }
 
-function h3(text: string): Node {
-  return { attrs: { level: 3 }, content: [{ text, type: "text" }], type: "heading" };
+function p(value: string): Node {
+  return { content: [text(value)], type: "paragraph" };
+}
+
+function h3(value: string): Node {
+  return { attrs: { level: 3 }, content: [text(value)], type: "heading" };
 }
 
 function bullets(...items: string[]): Node {
   return {
-    content: items.map((text) => ({
-      content: [p(text)],
+    content: items.map((item) => ({
+      content: [p(item)],
       type: "listItem",
     })),
     type: "bulletList",

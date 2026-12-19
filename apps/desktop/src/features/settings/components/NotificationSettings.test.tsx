@@ -33,7 +33,7 @@ describe("NotificationSettings history", () => {
     renderWithProviders(<NotificationSettings />);
     expect(await screen.findByText(/Nothing yet/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Refresh notification history" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh recent reminders" }));
 
     expect(await screen.findByRole("button", { name: "Standup" })).toBeInTheDocument();
   });
@@ -62,6 +62,26 @@ describe("NotificationSettings permission", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
+  it("asks the system when notifications or the daily summary are turned on, though the check reads allowed", async () => {
+    listNotificationHistory.mockResolvedValue([]);
+    const platform = new NoopPlatformAdapter();
+    vi.spyOn(platform, "checkNotificationPermission").mockResolvedValue(true);
+    const request = vi.spyOn(platform, "requestNotificationPermission").mockResolvedValue(true);
+    setPlatform(platform);
+    renderWithProviders(<NotificationSettings />);
+    await screen.findByText(/Nothing yet/);
+    const enable = screen.getByRole("switch", { name: "Send reminders" });
+    const summary = screen.getByRole("switch", { name: "Daily summary" });
+
+    fireEvent.click(enable);
+    fireEvent.click(enable);
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    fireEvent.click(summary);
+    fireEvent.click(summary);
+
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  });
+
   it("shows the blocked banner when the window comes back after notifications were turned off", async () => {
     listNotificationHistory.mockResolvedValue([]);
     const platform = new NoopPlatformAdapter();
@@ -76,5 +96,19 @@ describe("NotificationSettings permission", () => {
     fireEvent.focus(window);
 
     expect(await screen.findByText("Notifications blocked by your system")).toBeInTheDocument();
+  });
+});
+
+describe("NotificationSettings daily summary", () => {
+  it("offers the time it's sent at only while the summary is on", async () => {
+    listNotificationHistory.mockResolvedValue([]);
+    renderWithProviders(<NotificationSettings />);
+    await screen.findByText(/Nothing yet/);
+    expect(screen.getByText("Send at")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("switch", { name: "Daily summary" }));
+
+    await waitFor(() => expect(screen.queryByText("Send at")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: /^Daily summary time:/ })).toBeNull();
   });
 });

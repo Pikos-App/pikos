@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import {
   test as appTest,
+  centreInView,
   expect,
   gutterLabel,
   hourLineY,
@@ -11,7 +12,7 @@ import {
 
 /** Open a page's schedule picker from its byline. */
 async function openPicker(app: Page, title: string) {
-  await app.getByRole("button", { name: "Editor view" }).click();
+  await app.getByRole("button", { name: "Show page" }).click();
   await app.locator("[data-page-list-item]").filter({ hasText: title }).click();
   await app.getByRole("button", { name: /^Scheduled: / }).click();
   const picker = app.getByRole("dialog", { name: "Schedule picker" });
@@ -23,12 +24,8 @@ appTest("a date-only page sits in the all-day strip", { tag: ["@SCHED-01"] }, as
   await quickAdd(app, "Pay rent today");
 
   await appTest.step("SCHED-01 it sits in today's all-day strip, not the hour grid", async () => {
-    await app.getByRole("button", { name: "Calendar view" }).click();
+    await app.getByRole("button", { name: "Show calendar" }).click();
     const calendar = app.getByRole("region", { name: "Week calendar" });
-
-    // A timed block's name carries its time; an all-day chip's is the title alone.
-    const chip = calendar.getByRole("button", { exact: true, name: "Pay rent" });
-    await expect(chip).toBeVisible();
 
     const today = await app.evaluate(() => {
       const now = new Date();
@@ -36,6 +33,10 @@ appTest("a date-only page sits in the all-day strip", { tag: ["@SCHED-01"] }, as
         now.toLocaleDateString("en-US", options);
       return `${part({ weekday: "long" })} ${part({ month: "long" })} ${part({ day: "numeric" })}`;
     });
+    const chip = calendar.getByRole("button", { exact: true, name: `Pay rent, all day, ${today}` });
+    await expect(chip).toBeVisible();
+    await expect(calendar.getByRole("group", { exact: true, name: today })).toBeVisible();
+
     const strip = await calendar.getByLabel(`All-day events, ${today}`).boundingBox();
     const placed = await chip.boundingBox();
     if (!strip || !placed) throw new Error("today's all-day cell or the chip has no box");
@@ -56,7 +57,8 @@ appTest(
     await quickAdd(app, "workshop today 3pm to 5pm");
     await openCalendarMode(app);
     const calendar = app.getByRole("region", { name: "Week calendar" });
-    await gutterLabel(app, 17).scrollIntoViewIfNeeded();
+    // Centred between the first and last lines the checks read, 2 PM and 5 PM.
+    await centreInView(gutterLabel(app, 16));
     const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(4);
 
     await appTest.step("SCHED-02 a start-only page's block starts at its time", async () => {
@@ -66,7 +68,7 @@ appTest(
     });
 
     await appTest.step("SCHED-02 a start-and-end page's block spans 3 to 5", async () => {
-      const box = await calendar.getByRole("button", { name: "workshop, 3–5 PM" }).boundingBox();
+      const box = await calendar.getByRole("button", { name: "workshop, 3–5pm" }).boundingBox();
       if (!box) throw new Error("no workshop block");
       near(box.y, await hourLineY(app, 15));
       near(box.y + box.height, await hourLineY(app, 17));
@@ -85,7 +87,7 @@ appTest(
       const picker = await openPicker(app, "server shift");
       await picker.getByRole("button", { name: "All day, no specific time" }).click();
       await app.keyboard.press("Escape");
-      await expect(chip).toHaveAccessibleName(/^Scheduled: \w{3} \d+ – (\w{3} )?\d+$/);
+      await expect(chip).toHaveAccessibleName(/^Scheduled: \w{3} \d+–(\w{3} )?\d+$/);
     });
 
     await appTest.step("SCHED-05 an all-day span given a time collapses to one day", async () => {
@@ -127,7 +129,7 @@ appTest(
       if ((await column.count()) === 0) {
         await app.getByRole("button", { exact: true, name: "Next week" }).click();
       }
-      await gutterLabel(app, 15).scrollIntoViewIfNeeded();
+      await centreInView(gutterLabel(app, 15));
       const block = calendar.getByRole("button", { name: /^dentist, 3/ });
       await expect(block).toHaveCount(1);
       const blockBox = await block.boundingBox();

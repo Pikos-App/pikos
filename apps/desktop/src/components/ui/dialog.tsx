@@ -1,9 +1,11 @@
-import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { FLOATING_DIALOG_CLASS, FLOATING_OVERLAY_CLASS } from "@/shared/components/floatingPanel";
+
+import { useReturnFocus } from "./return-focus";
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -28,7 +30,8 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       className={cn(
-        "fixed inset-0 z-50 bg-black/70 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 z-50 ease-out data-[state=closed]:animate-out data-[state=closed]:duration-(--motion-quick) data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--motion-base) data-[state=open]:fade-in-0",
+        FLOATING_OVERLAY_CLASS,
         className
       )}
       data-slot="dialog-overlay"
@@ -37,35 +40,34 @@ function DialogOverlay({
   );
 }
 
+/** Closes with Escape or the dialog's own Cancel, as a Mac sheet does: no × in the corner. */
 function DialogContent({
   children,
   className,
-  showCloseButton = true,
+  onCloseAutoFocus,
+  onOpenAutoFocus,
+  overlayClassName,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
-  showCloseButton?: boolean;
+  overlayClassName?: string;
 }) {
+  const returnFocus = useReturnFocus({ onCloseAutoFocus, onOpenAutoFocus });
+
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
+          // eslint-disable-next-line pikos/no-bare-outline-none -- Radix focuses the dialog itself only until its first control takes focus
+          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 p-6 ease-out outline-none data-[state=closed]:animate-out data-[state=closed]:duration-(--motion-quick) data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--motion-slow) data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-96 sm:max-w-lg",
+          FLOATING_DIALOG_CLASS,
           className
         )}
         data-slot="dialog-content"
         {...props}
+        {...returnFocus}
       >
         {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
-            data-slot="dialog-close"
-          >
-            <XIcon />
-            <span className="sr-only">Close</span>
-          </DialogPrimitive.Close>
-        )}
       </DialogPrimitive.Content>
     </DialogPortal>
   );
@@ -74,7 +76,7 @@ function DialogContent({
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+      className={cn("flex flex-col gap-1.5 text-center sm:text-left", className)}
       data-slot="dialog-header"
       {...props}
     />
@@ -98,7 +100,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button>Close</Button>
         </DialogPrimitive.Close>
       )}
     </div>
@@ -108,7 +110,7 @@ function DialogFooter({
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
-      className={cn("text-lg leading-none font-semibold", className)}
+      className={cn("text-lg font-semibold", className)}
       data-slot="dialog-title"
       {...props}
     />
@@ -121,7 +123,7 @@ function DialogDescription({
 }: React.ComponentProps<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("text-base text-muted-foreground", className)}
       data-slot="dialog-description"
       {...props}
     />

@@ -3,10 +3,15 @@ name: CI
 # Every PR runs, a docs-only one included, so "CI result" always reports and main can require
 # it. Docs-only changes still skip the code gates: the `changes` job decides that per job.
 on:
+  # A release branch runs too: TestFlight builds from it, and before this nothing tested what
+  # reached a phone. So does a hotfix branch cut at the last tag (PKOS-0211), since release.sh
+  # tags only a commit with a green run.
   push:
-    branches: [main]
+    branches: [main, 'feat/**', 'hotfix/**']
+  # A pull request into a release branch as well, since 0.6.0's work merges into one and those
+  # pull requests were otherwise checked only after they landed.
   pull_request:
-    branches: [main]
+    branches: [main, 'feat/**']
   # GitHub drops a cache nobody has read for seven days, and a run with none takes about 30
   # minutes instead of 12. main can go that long without a push, so this runs twice a week to
   # keep main's caches warm for the next push and every branch that reads them. It also catches
@@ -27,18 +32,21 @@ jobs:
   # and most changes never reach the phone: a desktop screen, the site, a script.
   #
   # `code` is false when the whole change is docs, and for a push that changed only docs on top
-  # of a head whose CI passed, since that head's result still holds. `audits` is true only when a
+  # of a head whose CI passed, since that head's result still holds, and for a pull request whose
+  # tree a push run checks, since push-run takes that run's result. `audits` is true only when a
   # lockfile changed, and on the schedule.
   changes:
     name: What changed
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     # A pull request's changed files come from the API, and the last head's result from runs.
     permissions:
       actions: read
       contents: read
       pull-requests: read
     outputs:
-      code: ${{ github.event_name == 'schedule' || (steps.code.outputs.code == 'true' && steps.docs.outputs.code != 'false') }}
+      code: ${{ github.event_name == 'schedule' || (steps.code.outputs.code == 'true' && steps.docs.outputs.code != 'false' && steps.push.outputs.run == '') }}
+      push_run: ${{ steps.push.outputs.run }}
       ios: ${{ github.event_name == 'schedule' || steps.filter.outputs.ios == 'true' }}
       audits: ${{ github.event_name == 'schedule' || steps.filter.outputs.locks == 'true' }}
     steps:
@@ -68,12 +76,62 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # A pull request from a branch CI also runs on push, when the branch already holds its base,
+      # merges to the very tree that branch's push run checks. Building it again here starts from
+      # cold caches, since a pull request can't read the ones its branch saves, so this run takes
+      # the push run's result instead. The branch list is on.push.branches; a branch missing from
+      # it only means the gates run here as before.
+      - name: Push run on the same tree
+        id: push
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          case "$HEAD_REF" in main|feat/*|hotfix/*) ;; *) exit 0 ;; esac
+          git fetch --no-tags --depth=1 origin "$HEAD_SHA" || exit 0
+          if [ "$(git rev-parse 'HEAD^{tree}')" != "$(git rev-parse "$HEAD_SHA^{tree}")" ]; then
+            echo "$HEAD_REF doesn't hold its base, so the merge is a tree no push run checks."
+            exit 0
+          fi
+          # The push run is usually created a second or two before this one.
+          for _ in $(seq 12); do
+            run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$HEAD_SHA" \
+              --event push --limit 1 --json databaseId --jq '.[0].databaseId // ""') || exit 0
+            if [ -n "$run" ]; then
+              echo "Push run $run checks this tree. Skipping the gates here and taking its result."
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "No push run for $HEAD_SHA appeared in two minutes, so this run checks the merge itself."
+
+      # A push to any branch but main is compared with main by default, so every release-branch
+      # push ran the phone job. Compare it with the head of the branch's last green push run
+      # instead: whatever differs from a tree that passed is what needs checking, force-pushes
+      # included. Not the push's `before`, whose run may have been cancelled before it checked.
+      - name: Last green head on this branch
+        id: base
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch "$GITHUB_REF_NAME" \
+            --event push --status success --limit 1 --json headSha --jq '.[0].headSha // ""') || exit 0
+          if [ -z "$sha" ]; then exit 0; fi
+          git fetch --no-tags --depth=1 origin "$sha" || exit 0
+          echo "Comparing with $sha, the last head on $GITHUB_REF_NAME whose CI passed."
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       # Everything the phone app is built from. A path missing here is a phone break CI never
       # sees, so in doubt, add it.
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         if: github.event_name != 'schedule'
         with:
+          base: ${{ steps.base.outputs.sha }}
           filters: |
             ios:
               - 'apps/ios/**'
@@ -100,7 +158,7 @@ jobs:
 
       # A file counts as code unless it is markdown or the licence. Its own step, because
       # `every` would turn the OR lists above into AND lists.
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: code
         if: github.event_name != 'schedule'
         with:
@@ -116,6 +174,8 @@ jobs:
   validate:
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    permissions:
+      contents: read
     uses: ./.github/workflows/_validate.yml
     with:
       audits: ${{ needs.changes.outputs.audits == 'true' }}
@@ -129,6 +189,8 @@ jobs:
   ios:
     needs: changes
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.ios == 'true'
+    permissions:
+      contents: read
     uses: ./.github/workflows/_ios.yml
 
   # ── Build ──────────────────────────────────────────────────────────────────
@@ -137,7 +199,152 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    permissions:
+      contents: read
     uses: ./.github/workflows/_build.yml
+
+  # ── Mac bundle ─────────────────────────────────────────────────────────────
+  # The packaged Mac app, built as a release builds it but unsigned and for this runner's chip
+  # alone. Bundling compiles the macOS 26 icon with Xcode's actool, and until this ran a broken
+  # icon or bundle step was first seen on a release tag, the one build that bundled. On pushes
+  # and the schedule only, not on every pull request: it is the second macOS runner, and the
+  # push that merges a pull request runs it.
+  # The bundle reports an icon failure only as "failed to run actool". This compiles the icon the
+  # way tauri does and prints actool's own reason, in about a minute with no build, so it runs on
+  # pull requests too and the bundle waits on it.
+  mac-icon:
+    name: Mac icon
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-26
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Compile the app icon
+        run: bash scripts/compile-mac-icon.sh
+
+  mac-bundle:
+    name: Mac bundle (unsigned)
+    needs: [changes, mac-icon]
+    if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          key: mac-bundle
+          save-if: ${{ github.event_name == 'push' || github.event_name == 'schedule' }}
+
+      - run: pnpm install --frozen-lockfile
+
+      # Tauri's run of actool fails on the Icon Composer icon unless actool's own standard input
+      # is /dev/null, which the shim gives it; see scripts/actool-shim/actool.
+      - name: Run actool through its shim
+        run: echo "$GITHUB_WORKSPACE/scripts/actool-shim" >> "$GITHUB_PATH"
+
+      # No signing identity or notary key, so Tauri skips both; the updater archive needs the
+      # signing key, so it is turned off here rather than given one. --verbose has Tauri print the
+      # output of the tools it runs, since without it a failed actool reads only "failed to run
+      # actool" while the same icon compiles in the Mac icon job.
+      - name: Bundle the app
+        working-directory: apps/desktop
+        run: pnpm tauri build --verbose --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}' </dev/null
+
+      - name: The bundle holds the app and its compiled icon
+        run: |
+          app=$(find apps/desktop/src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)
+          [ -n "$app" ] || { echo "::error::tauri build finished without a .app"; exit 1; }
+          [ -f "$app/Contents/Resources/Assets.car" ] || {
+            echo "::error::$app has no Assets.car, so the macOS 26 icon wasn't compiled"; exit 1; }
+          echo "✓ $(basename "$app") with its compiled icon"
+
+  # ── Warnings ───────────────────────────────────────────────────────────────
+  # Reads every finished job's log once the gates have passed, and fails on a warning the allowed
+  # list doesn't name, so the run's warnings stay at zero (scripts/ci-warnings.mjs).
+  warnings:
+    name: No new warnings
+    needs: [changes, validate, ios, build, mac-icon, mac-bundle]
+    if: needs.changes.outputs.code == 'true' && !cancelled() && !contains(needs.*.result, 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            scripts/ci-warnings.mjs
+            .github/ci-warnings-allowed.json
+          sparse-checkout-cone-mode: false
+
+      - name: Read the run's logs for warnings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          THIS_JOB: No new warnings
+        run: node scripts/ci-warnings.mjs
+
+  # ── Push run ───────────────────────────────────────────────────────────────
+  push-run:
+    name: Push run on the same tree
+    needs: changes
+    if: needs.changes.outputs.push_run != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for its result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ needs.changes.outputs.push_run }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN"
+          echo "Waiting on $url, which checks this pull request's tree."
+          errors=0
+          while :; do
+            if ! state=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json status,conclusion \
+              --jq '.status + " " + .conclusion'); then
+              errors=$((errors + 1))
+              if [ "$errors" -ge 5 ]; then
+                echo "::error::Couldn't read $url five times running. Re-run this check."
+                exit 1
+              fi
+            else
+              errors=0
+              read -r status conclusion <<<"$state"
+              [ "$status" = completed ] && break
+            fi
+            sleep 30
+          done
+          if [ "$conclusion" != success ]; then
+            echo "::error::$url ended ${conclusion:-without a result}. Fix or re-run it, then re-run this check."
+            exit 1
+          fi
+          echo "$url passed."
 
   # ── Result ─────────────────────────────────────────────────────────────────
   # The one check main requires. A skipped reusable workflow reports under its caller's name
@@ -146,8 +353,11 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, validate, ios, build]
+    needs: [changes, validate, ios, build, mac-icon, mac-bundle, warnings, push-run]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
       - name: Every gate passed or was skipped
         env:
@@ -165,6 +375,7 @@ jobs:
     if: always() && github.event_name == 'schedule' && needs.result.result == 'failure'
     needs: [result]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: read
       issues: write
@@ -177,6 +388,8 @@ jobs:
         run: |
           failed=$(gh run view "$GITHUB_RUN_ID" --json jobs \
             --jq '.jobs[] | select(.conclusion == "failure") | "- " + .name' || true)
+          # The backticks are markdown for the issue, not command substitution.
+          # shellcheck disable=SC2016
           body=$(printf 'The scheduled CI run on `main` failed: %s\n\n%s\n\nA new seed, a new advisory and a flaky test all land here. Triage each into the backlog.\n' "$RUN_URL" "${failed:-- (no job reported failure)}")
           gh label create ci-scheduled --color B60205 --description "A scheduled CI run failed" --force
           open=$(gh issue list --label ci-scheduled --state open --json number --jq '.[0].number // empty')

@@ -1,12 +1,17 @@
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
+import { cn } from "@/lib/utils";
+import { FIELD_CLASS } from "@/shared/components/field";
+import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
+import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 
 import { useFindDecorations } from "../hooks/useFindDecorations";
-import { docMatches } from "../utils/findDecorations";
+import { docMatches, wordsToFind } from "../utils/findDecorations";
+import { registerFindCommands } from "../utils/pageMenu";
 
 interface FindContentPopoverProps {
   editor: Editor;
@@ -21,23 +26,32 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
   const popoverRef = useRef<HTMLDivElement>(null);
   const drawMatches = useFindDecorations(editor, scroller, isOpen);
 
-  useKeyboardShortcut(
-    "Mod+F",
-    () => {
-      setIsOpen(true);
-      const { from, to } = editor.state.selection;
-      if (from !== to) {
-        const selected = editor.state.doc.textBetween(from, to, " ");
-        const MAX_AUTO_POPULATE_LENGTH = 100;
-        if (selected.length <= MAX_AUTO_POPULATE_LENGTH) {
-          setQuery(selected);
-          setActiveIndex(0);
-        }
-      }
-      requestAnimationFrame(() => inputRef.current?.focus());
-    },
-    { allowInInputs: true, group: "Editor", label: "Find in page" }
-  );
+  function selectedText(): string {
+    const { from, to } = editor.state.selection;
+    return editor.state.doc.textBetween(from, to, " ");
+  }
+
+  function show(withQuery?: string) {
+    setIsOpen(true);
+    if (withQuery !== undefined) {
+      setQuery(withQuery);
+      setActiveIndex(0);
+    }
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
+  function handleOpen() {
+    const selected = selectedText();
+    const MAX_AUTO_POPULATE_LENGTH = 100;
+    const fillsQuery = selected !== "" && selected.length <= MAX_AUTO_POPULATE_LENGTH;
+    show(fillsQuery ? selected : undefined);
+  }
+
+  useKeyboardShortcut("Mod+F", handleOpen, {
+    allowInInputs: true,
+    group: "Editor",
+    label: "Find in page",
+  });
 
   // Close when focus leaves the popover (covers click-outside and tab-away).
   // relatedTarget can be null on macOS button clicks — treat that as "still
@@ -61,16 +75,22 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
 
   const clamped = totalMatches > 0 ? activeIndex % totalMatches : 0;
 
-  function syncDecorations(q: string, idx: number) {
+  function syncDecorations(q: string, idx: number, isOpening = false) {
     if (editor.isDestroyed) return;
-    drawMatches(q, idx);
+    drawMatches(q, idx, isOpening);
     if (q) {
       requestAnimationFrame(() => {
         document
           .querySelector(".find-match-active")
-          ?.scrollIntoView({ behavior: "instant", block: "nearest" });
+          ?.scrollIntoView({ behavior: "instant", block: isOpening ? "center" : "nearest" });
       });
     }
+  }
+
+  function openWith(words: string) {
+    const toFind = wordsToFind(editor.state.doc, words);
+    show(toFind);
+    syncDecorations(toFind, 0, true);
   }
 
   function handleQueryChange(newQuery: string) {
@@ -111,11 +131,24 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
     }
   }
 
+  useEffect(() =>
+    registerFindCommands({
+      next: () => (isOpen ? handleNext() : handleOpen()),
+      open: handleOpen,
+      openWith,
+      previous: () => (isOpen ? handlePrev() : handleOpen()),
+      useSelection: () => {
+        const selected = selectedText();
+        if (selected !== "") show(selected);
+      },
+    })
+  );
+
   if (!isOpen) return null;
 
   return (
     <div
-      className="absolute top-0 right-0 z-10 flex items-center gap-1 rounded-bl-lg border border-border/40 bg-surface-secondary px-3 py-1.5 shadow-sm"
+      className={cn("absolute top-2 right-3 z-10 flex items-center gap-1 p-[4px]", FLOATING_CLASS)}
       onBlur={handleFocusOut}
       ref={popoverRef}
     >
@@ -123,7 +156,7 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
         autoCapitalize="off"
         autoComplete="off"
         autoCorrect="off"
-        className="h-7 w-48 rounded border border-border/60 bg-background px-2 text-sm text-foreground outline-none placeholder:text-subtle focus:border-ring/50"
+        className={cn(FIELD_CLASS, "w-[calc(12rem*var(--ui-text-scale,1))]")}
         onChange={(e) => handleQueryChange(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Find…"
@@ -134,29 +167,19 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
       <span className="min-w-[4rem] text-center text-xs text-muted-foreground tabular-nums">
         {query ? `${totalMatches > 0 ? clamped + 1 : 0} of ${totalMatches}` : ""}
       </span>
-      <button
-        aria-label="Previous match"
-        className="rounded p-1 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-30"
+      <TooltipIconButton
         disabled={totalMatches === 0}
+        icon={<ChevronUp size={16} />}
+        label="Previous match"
         onClick={handlePrev}
-      >
-        <ChevronUp size={14} />
-      </button>
-      <button
-        aria-label="Next match"
-        className="rounded p-1 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-30"
+      />
+      <TooltipIconButton
         disabled={totalMatches === 0}
+        icon={<ChevronDown size={16} />}
+        label="Next match"
         onClick={handleNext}
-      >
-        <ChevronDown size={14} />
-      </button>
-      <button
-        aria-label="Close find"
-        className="rounded p-1 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
-        onClick={handleClose}
-      >
-        <X size={14} />
-      </button>
+      />
+      <TooltipIconButton icon={<X size={16} />} label="Close find" onClick={handleClose} />
     </div>
   );
 }

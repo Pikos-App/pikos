@@ -4,12 +4,14 @@
 // verbs do nothing.
 
 import type {
+  FocusMenuItem,
   NativeFileDrop,
   PickFileOptions,
   PlatformAdapter,
   PlatformDirEntry,
   PlatformNotificationSettings,
   PlatformWindowAction,
+  ViewMenuPanes,
 } from "../platform";
 
 export class NoopPlatformAdapter implements PlatformAdapter {
@@ -71,8 +73,8 @@ export class NoopPlatformAdapter implements PlatformAdapter {
     return Promise.resolve();
   }
 
-  replayPendingNotificationClicks(): Promise<void> {
-    this.record("replayPendingNotificationClicks");
+  replayHeldOpens(): Promise<void> {
+    this.record("replayHeldOpens");
     return Promise.resolve();
   }
 
@@ -128,6 +130,26 @@ export class NoopPlatformAdapter implements PlatformAdapter {
 
   windowAction(action: PlatformWindowAction): Promise<void> {
     this.record("windowAction", action);
+    return Promise.resolve();
+  }
+
+  setPageMenuEnabled(enabled: boolean): Promise<void> {
+    this.record("setPageMenuEnabled", enabled);
+    return Promise.resolve();
+  }
+
+  setPageListMenuEnabled(enabled: boolean): Promise<void> {
+    this.record("setPageListMenuEnabled", enabled);
+    return Promise.resolve();
+  }
+
+  setViewMenuTitles(panes: ViewMenuPanes): Promise<void> {
+    this.record("setViewMenuTitles", panes);
+    return Promise.resolve();
+  }
+
+  setFocusMenuItem(item: FocusMenuItem): Promise<void> {
+    this.record("setFocusMenuItem", item);
     return Promise.resolve();
   }
 }

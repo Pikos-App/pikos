@@ -86,6 +86,9 @@ const PILL_MAX_WIDTH_PCT = 50;
  * pill beside some other cluster hours away, so a column narrowing by a pixel emptied whole
  * mornings.
  *
+ * A first event left alone beside its pill takes the column back, unless the pill would sit on its
+ * title. Kept to its half of a split, at a large text size it had room for its checkbox only.
+ *
  * The pill's width floor scales with the text, because its label does.
  */
 export function collapseUnderWidth(
@@ -95,7 +98,9 @@ export function collapseUnderWidth(
   zoom = 1
 ): { visible: CalendarBlock[]; pills: OverflowPill[] } {
   if (columnWidth <= 0) return { pills: [], visible: blocks };
+  const minWidthPx = OVERFLOW_MIN_WIDTH_PX * zoom;
   const collapsedIds = new Set<string>();
+  const widened = new Map<CalendarBlock, CalendarBlock>();
   const pills: OverflowPill[] = [];
   for (const cluster of groupByPixelOverlap(blocks)) {
     const first = cluster.reduce((best, b) =>
@@ -105,14 +110,30 @@ export function collapseUnderWidth(
       (b) =>
         b !== first &&
         (b.cascadeDepth > MAX_VISIBLE_CASCADE_DEPTH ||
-          (b.widthPct / 100) * columnWidth < OVERFLOW_MIN_WIDTH_PX)
+          (b.widthPct / 100) * columnWidth < minWidthPx)
     );
     if (collapsed.length === 0) continue;
+    let pill = pillFor(collapsed, columnWidth, chipHeight, zoom);
+    let covered = coveredTitles(cluster, first, collapsed, pill);
+    while (covered.length > 0) {
+      collapsed.push(...covered);
+      pill = pillFor(sortedLike(cluster, collapsed), columnWidth, chipHeight, zoom);
+      covered = coveredTitles(cluster, first, collapsed, pill);
+    }
     for (const b of collapsed) collapsedIds.add(b.page.id);
-    pills.push(pillFor(collapsed, columnWidth, chipHeight, zoom));
+    pills.push(pill);
+
+    const standsAlone = collapsed.length === cluster.length - 1;
+    const pillClearsTitle = Math.abs(first.top - pill.top) >= pill.height;
+    if (standsAlone && pillClearsTitle) {
+      widened.set(first, { ...first, widthPct: 100 - first.leftPct });
+    }
   }
   if (pills.length === 0) return { pills, visible: blocks };
-  return { pills, visible: blocks.filter((b) => !collapsedIds.has(b.page.id)) };
+  return {
+    pills,
+    visible: blocks.filter((b) => !collapsedIds.has(b.page.id)).map((b) => widened.get(b) ?? b),
+  };
 }
 
 /** Blocks whose pixel spans connect, the relation the layout cascades by. Each cluster keeps the
@@ -129,6 +150,28 @@ function groupByPixelOverlap(blocks: CalendarBlock[]): CalendarBlock[][] {
   const clusters: CalendarBlock[][] = Array.from({ length: cluster + 1 }, () => []);
   for (const b of blocks) clusters[clusterOf.get(b)!]!.push(b);
   return clusters;
+}
+
+/** Blocks still showing whose title row the pill would sit on. Without this, with three pages at
+ *  one time the third's pill landed on the second and read "+1 more" over a page nobody could see. */
+function coveredTitles(
+  cluster: CalendarBlock[],
+  first: CalendarBlock,
+  collapsed: CalendarBlock[],
+  pill: OverflowPill
+): CalendarBlock[] {
+  return cluster.filter((b) => {
+    if (b === first || collapsed.includes(b)) return false;
+    const sharesColumn =
+      b.leftPct < pill.leftPct + pill.widthPct && pill.leftPct < b.leftPct + b.widthPct;
+    const titleUnderPill = Math.abs(b.top - pill.top) < pill.height;
+    return sharesColumn && titleUnderPill;
+  });
+}
+
+/** `blocks` in the order `cluster` holds them, which is the order a pill lists them in. */
+function sortedLike(cluster: CalendarBlock[], blocks: CalendarBlock[]): CalendarBlock[] {
+  return cluster.filter((b) => blocks.includes(b));
 }
 
 function pillFor(
@@ -192,10 +235,8 @@ export function remapBlocksForCollapse(
       continue;
     }
 
-    // A straddling block starts just past the band's pill, so all of them emerge at the same y
-    // whatever their start within the band, yet still reach into the collapsed space. Otherwise
-    // they would cascade by start minute (meaningless on a compressed band) or sit flush at the
-    // boundary with no cue that they extend into it.
+    // A straddling block starts just past the band's pill, so all emerge at the same y whatever
+    // their start within the band, with a cue that they extend into it.
     const rawTop = mapHourToY(startHour, geometry);
     const rawBottom = mapHourToY(endHour, geometry);
     const straddlesTopBand = config.topCollapsed && fallsShortOf(startHour, config.topHour);
@@ -262,7 +303,8 @@ export function timedPagesInRange(
       const start = resolveBlockInstant(page, page.scheduledStart);
       const end = page.scheduledEnd ? resolveBlockInstant(page, page.scheduledEnd) : start;
       return inSpan(start, end, rangeStart, rangeEnd);
-    } catch {
+    } catch (error) {
+      noteUnplaceable(page, error);
       return false;
     }
   });
@@ -292,7 +334,8 @@ export function timedPagesByDay(pages: PageSummary[], days: Date[]): PageSummary
     try {
       start = resolveBlockInstant(page, page.scheduledStart);
       end = page.scheduledEnd ? resolveBlockInstant(page, page.scheduledEnd) : start;
-    } catch {
+    } catch (error) {
+      noteUnplaceable(page, error);
       continue;
     }
     bounds.forEach((day, i) => {
@@ -311,8 +354,8 @@ export function warmBlockInstants(pages: PageSummary[]): void {
     try {
       resolveBlockInstant(page, page.scheduledStart);
       if (page.scheduledEnd) resolveBlockInstant(page, page.scheduledEnd);
-    } catch {
-      // Layout skips a page it can't place; so does this.
+    } catch (error) {
+      noteUnplaceable(page, error);
     }
   }
 }
@@ -358,13 +401,12 @@ export function buildDayBlocks(
       let leftPct: number;
       let widthPct: number;
 
-      // Depth is always the cluster's sweep-line column: a close-top pair only changes the layout
-      // (50/50 split), not the depth. Promoting it would keep a pair at cluster columns 2 and 3
-      // visible past the MAX_VISIBLE_CASCADE_DEPTH cap that applies to the rest of the cluster.
+      // A close-top pair changes the layout, never the depth, or a pair at cluster columns 2 and 3
+      // would stay visible past MAX_VISIBLE_CASCADE_DEPTH.
       const cascadeDepth = assignments[i]!;
 
-      // The 50/50 split applies only when the pair owns the cluster host (depth 0). A mid-cluster
-      // pair would paint at leftPct 0 and collide with the real host, so it cascades normally.
+      // Only a pair that owns the cluster host splits 50/50; a mid-cluster pair would paint at
+      // leftPct 0 over the real host.
       const splitsClusterHost =
         component.length > 1 && component.some((idx) => assignments[idx]! === 0);
 
@@ -499,7 +541,7 @@ function assignColumns(cluster: RawBlock[]): number[] {
     const startMs = raw.visualStart.getTime();
     let assigned = -1;
     for (let col = columnOverlapEnds.length - 1; col >= 0; col--) {
-      if (columnOverlapEnds[col]! > startMs) break; // alive — block fallback
+      if (columnOverlapEnds[col]! > startMs) break;
       assigned = col;
     }
     if (assigned === -1) {
@@ -561,6 +603,28 @@ function checkZone(): void {
   instantsZone = zone;
 }
 
+/** Told about a page the calendar leaves off because its zone can't be resolved. Core has no
+ *  logger, so the app registers one at startup and the page's id reaches its log. */
+export type UnplaceablePageReporter = (pageId: string, zone: string | null, cause: unknown) => void;
+
+let reportUnplaceable: UnplaceablePageReporter = () => {};
+
+/** Pages already reported, by object for the same reason as `instants`: every layout pass skips
+ *  the page again, and one line per page is the useful trace. */
+let reported = new WeakSet<PageSummary>();
+
+export function setUnplaceablePageReporter(report: UnplaceablePageReporter): void {
+  reportUnplaceable = report;
+  reported = new WeakSet();
+}
+
+function noteUnplaceable(page: PageSummary, cause: unknown): void {
+  if (reported.has(page)) return;
+
+  reported.add(page);
+  reportUnplaceable(page.id, page.timezone ?? null, cause);
+}
+
 /**
  * A timed block's wall-clock string as its grid Date. Native pages float and parse as-is. A
  * synced (locked) event is absolute: its source-zone wall clock resolves to an instant that
@@ -605,9 +669,8 @@ function buildRawBlock(
     Math.ceil(Math.max(durationMinutes, 0) / MIN_TIMED_MINUTES) * MIN_TIMED_MINUTES
   );
   const heightFromDuration = (visualDurationMin / 60) * metrics.hourHeight;
-  // Not `metrics.gridHeight`: that is the collapse-remapped total, which is smaller when bands
-  // are collapsed and would clamp end-of-day events above their start, squashing them to the
-  // height floor. `startY` is in these raw coordinates; `remapBlocksForCollapse` projects later.
+  // Not `metrics.gridHeight`: that is the collapse-remapped total, smaller with bands collapsed,
+  // and would squash end-of-day events to the height floor.
   const rawGridHeight = metrics.hourHeight * VISIBLE_HOURS;
   let endY: number;
   if (isContinuationAfter) {

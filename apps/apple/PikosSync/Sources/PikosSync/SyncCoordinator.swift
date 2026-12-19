@@ -12,13 +12,55 @@ public actor SyncCoordinator {
     private var names: [String: String] = [:]
     /// Records built and not yet confirmed, by store name.
     private var inFlight: [String: OutgoingRecord] = [:]
-    /// The server's last copy of each record this device saved or was refused over. Building on it
-    /// keeps the server's change tag, so the next save isn't refused as stale.
+    /// The server's last copy of each record in `zone`, by store name. Building on it keeps the
+    /// server's change tag, so the next save isn't refused as stale. Apple's engine fetches every
+    /// zone in the account, so records also arrive from a zone another device made before the two
+    /// saw each other. Those are merged like any other, but neither their copy nor their metadata
+    /// is kept: a save built on one lands in that zone, and the engine's pending save in this one
+    /// never clears.
     private var serverCopies: [String: CKRecord] = [:]
     /// Fetched records failed to apply. Apple's engine has moved past them anyway, so no state is
     /// saved for the rest of this launch: the next one starts from the last state saved before
     /// them and fetches them again.
     private var fetchUnapplied = false
+    /// Set when iCloud changed under this device in a way only the person settles: another Apple ID
+    /// signed in, or the workspace's zone was deleted. From then on nothing is sent or applied, no
+    /// state is saved, and the status line keeps saying so. Kept in the workspace too, so a relaunch
+    /// before the person chooses doesn't start sync again. Their choice starts sync over with a new
+    /// coordinator.
+    public private(set) var paused: SyncStatus?
+    /// The pauses kept in the workspace, by the name stored there.
+    static let holds: [String: SyncStatus] = [
+        "accountChanged": .accountChanged,
+        "zoneDeleted": .zoneDeleted,
+        "encryptionReset": .encryptionReset,
+    ]
+    /// Records iCloud refused for good or that couldn't be built, by store name. They aren't queued
+    /// again for the rest of this launch, so an edit or update that fixes one goes at the next.
+    private var refusedForGood: Set<String> = []
+    /// Why each of `refusedForGood` was refused, so the status line can say.
+    private var refusedCauses: [String: UnsentCause] = [:]
+    /// Set when a save was refused because the account's iCloud storage is full, and cleared by
+    /// the next save that goes through. Meanwhile only a fetch queues records again, so a full
+    /// account is tried every few minutes rather than after every send.
+    private var storageFull = false
+    /// Records whose last send failed, by store name. A record that keeps failing is left to Apple's
+    /// engine, which backs off, rather than sent again at every check for local changes.
+    private var failing: Set<String> = []
+
+    /// Save failures that sending the same record again can fix, as in Apple's sync-engine sample,
+    /// plus a record held back only because another in its batch failed. Every other code is
+    /// refused for good: listing the permanent ones instead let a code nobody named, such as a
+    /// field the deployed schema rejects, resend every few seconds until the app quit.
+    static let transientFailures: Set<CKError.Code> = [
+        .networkFailure, .networkUnavailable, .zoneBusy, .serviceUnavailable, .requestRateLimited,
+        .notAuthenticated, .operationCancelled, .batchRequestFailed,
+    ]
+
+    static let upkeepEvery: TimeInterval = 24 * 60 * 60
+    private var lastUpkeep: Date?
+
+    private var savesState: Bool { !fetchUnapplied && paused == nil }
 
     public init(store: ReplicaStore, zone: CKRecordZone.ID) {
         self.store = store
@@ -26,26 +68,53 @@ public actor SyncCoordinator {
     }
 
     /// The records waiting to send, as CloudKit ids for the engine's pending list.
-    public func pending(limit: Int = 1_000) async throws -> [CKRecord.ID] {
+    public func pending(limit: Int = 1_000, retryingFull: Bool = false) async throws -> [CKRecord.ID] {
+        let isHeldBack = paused != nil || (storageFull && !retryingFull)
+        guard !isHeldBack else { return [] }
+
         let addresses = try await store.pendingRecords(limit: limit)
+            .filter { !refusedForGood.contains($0.storeName) }
         for address in addresses {
             names[address.storeName] = address.name
         }
         return addresses.map { CKRecord.ID(recordName: $0.storeName, zoneID: zone) }
     }
 
+    /// Whether any of `ids` is worth a send now: one that hasn't failed since it last went.
+    public func hasNewChanges(_ ids: [CKRecord.ID]) -> Bool {
+        ids.contains { !failing.contains($0.recordName) }
+    }
+
+    /// Whether a record is in the zone this device syncs in. The private database's zones all
+    /// belong to the one user, so the zone's name alone tells them apart.
+    private func isInZone(_ id: CKRecord.ID) -> Bool {
+        id.zoneID.zoneName == zone.zoneName
+    }
+
     /// The record to send for a pending id, built now from the live row, or nil when it no longer
-    /// needs sending.
+    /// needs sending. It carries the id asked for, or the engine's pending save never clears, so
+    /// an id in another zone gets nil.
     public func record(for id: CKRecord.ID) async throws -> CKRecord? {
-        guard let name = names[id.recordName],
-            let outgoing = try await store.buildRecords(names: [name]).first
-        else { return nil }
+        let canSend = paused == nil && isInZone(id) && !refusedForGood.contains(id.recordName)
+        guard canSend, let name = names[id.recordName] else { return nil }
+
+        let built: OutgoingRecord?
+        do {
+            built = try await store.buildRecords(names: [name]).first
+        } catch {
+            refusedForGood.insert(id.recordName)
+            refusedCauses[id.recordName] = .unbuildable
+            throw error
+        }
+        guard let outgoing = built else { return nil }
+
         inFlight[outgoing.storeName] = outgoing
         let saved = outgoing.systemFields.flatMap(RecordCodec.record(fromSystemFields:))
-        if let copy = serverCopies[outgoing.storeName] ?? saved {
+        if let copy = serverCopies[outgoing.storeName] ?? saved, isInZone(copy.recordID) {
             RecordCodec.fill(copy, with: outgoing.record)
             return copy
         }
+
         return RecordCodec.encode(outgoing, zone: zone)
     }
 
@@ -53,9 +122,14 @@ public actor SyncCoordinator {
     public func saved(_ records: [CKRecord]) async throws -> [CKRecord.ID] {
         var sent: [(name: String, builtAt: String)] = []
         var metadata: [(name: String, data: Data)] = []
+        if !records.isEmpty {
+            storageFull = false
+        }
+
         for record in records {
             let storeName = record.recordID.recordName
             serverCopies[storeName] = record
+            failing.remove(storeName)
             if let outgoing = inFlight.removeValue(forKey: storeName) {
                 sent.append((outgoing.record.name, outgoing.builtAt))
                 metadata.append((outgoing.record.name, RecordCodec.systemFields(of: record)))
@@ -74,6 +148,7 @@ public actor SyncCoordinator {
         let storeName = server.recordID.recordName
         inFlight[storeName] = nil
         serverCopies[storeName] = server
+        failing.remove(storeName)
         if let record = RecordCodec.decode(server) {
             names[storeName] = record.name
             try await store.applyRecords([record])
@@ -81,9 +156,57 @@ public actor SyncCoordinator {
         return server.recordID
     }
 
-    /// A save that failed for a reason worth trying again later: the record stays pending.
-    public func failed(_ id: CKRecord.ID) {
+    /// A save failed for a reason the transport doesn't handle itself. Returns whether to queue the
+    /// record again now.
+    public func failed(_ id: CKRecord.ID, code: CKError.Code) -> Bool {
         inFlight[id.recordName] = nil
+        failing.insert(id.recordName)
+        let name = id.recordName
+        let type = RecordCodec.recordType(of: name)
+        if code == .quotaExceeded {
+            Self.log.error("send of \(name, privacy: .public) (\(type, privacy: .public)) failed: quotaExceeded, waits for room")
+            storageFull = true
+            return false
+        }
+
+        let isTransient = Self.transientFailures.contains(code)
+        let outcome = isTransient ? "transient, sent again" : "refused for good"
+        Self.log.error(
+            "send of \(name, privacy: .public) (\(type, privacy: .public)) failed: \(SyncFailure.name(code), privacy: .public), \(outcome, privacy: .public)"
+        )
+        if !isTransient {
+            refusedForGood.insert(name)
+            refusedCauses[name] = .refused(code)
+        }
+
+        return isTransient
+    }
+
+    /// What the status line says once a send or fetch finishes.
+    public var settled: SyncStatus {
+        if storageFull { return .storageFull }
+        guard !refusedForGood.isEmpty else { return .upToDate }
+
+        return .unsent(refusedForGood.count, cause: topUnsentCause)
+    }
+
+    /// The cause most refused records share. A tie goes to the lowest code, so the line doesn't
+    /// change between two reads of the same state.
+    private var topUnsentCause: UnsentCause? {
+        let causes = refusedForGood.compactMap { refusedCauses[$0] }
+        let counts = Dictionary(grouping: causes, by: { $0 }).mapValues(\.count)
+        func order(_ cause: UnsentCause) -> Int {
+            if case .refused(let code) = cause { return code.rawValue }
+            return Int.max
+        }
+
+        return counts.max { ($0.value, order($1.key)) < ($1.value, order($0.key)) }?.key
+    }
+
+    /// A send that failed as a whole, such as offline. Records it built may still be confirmed by a
+    /// send already under way, so they stay in flight.
+    public func sendFailed(_ ids: [CKRecord.ID]) {
+        failing.formUnion(ids.map(\.recordName))
     }
 
     /// The server no longer has a record this device built on: the next send starts fresh.
@@ -93,17 +216,32 @@ public actor SyncCoordinator {
     }
 
     public func fetched(_ records: [CKRecord]) async throws {
+        guard paused == nil else { return }
+
         var decoded: [SyncRecord] = []
         var metadata: [(name: String, data: Data)] = []
+        var unreadable: [String] = []
         for record in records {
-            serverCopies[record.recordID.recordName] = record
+            let isInThisZone = isInZone(record.recordID)
+            if isInThisZone {
+                serverCopies[record.recordID.recordName] = record
+            }
+
             if let sync = RecordCodec.decode(record) {
                 names[record.recordID.recordName] = sync.name
                 decoded.append(sync)
-                metadata.append((sync.name, RecordCodec.systemFields(of: record)))
+                if isInThisZone {
+                    metadata.append((sync.name, RecordCodec.systemFields(of: record)))
+                }
+            } else {
+                unreadable.append("\(record.recordID.recordName) (\(record.recordType))")
             }
         }
         Self.log.info("fetched \(records.count) records, \(decoded.count) readable")
+        if !unreadable.isEmpty {
+            let shown = unreadable.prefix(SyncFailure.partialLimit).joined(separator: ", ")
+            Self.log.notice("skipped \(unreadable.count) fetched records with no workspace name: \(shown, privacy: .public)")
+        }
         if !decoded.isEmpty {
             do {
                 try await store.applyRecords(decoded)
@@ -116,9 +254,33 @@ public actor SyncCoordinator {
         }
     }
 
+    /// What the transport does after an upkeep: delete the expired ids from CloudKit, and fetch the
+    /// refetch ids again, held images whose download was gone before they could be kept.
+    public struct Upkeep: Equatable, Sendable {
+        public var expired: [CKRecord.ID] = []
+        public var refetch: [CKRecord.ID] = []
+    }
+
+    /// On the first call of a launch and then a day apart: forgets tombstones past retention, then
+    /// tries held records again, since an update may read them now or the cause of a failed write
+    /// may have cleared. Does nothing when it isn't due. Paused, it waits, so nothing is deleted
+    /// from an account the person hasn't chosen.
+    public func upkeepIfDue(now: Date = Date()) async throws -> Upkeep {
+        let isDue = lastUpkeep.map { now.timeIntervalSince($0) >= Self.upkeepEvery } ?? true
+        guard paused == nil, isDue else { return Upkeep() }
+
+        lastUpkeep = now
+        let gone = try await expired()
+        let refetch = try await store.retryHeld()
+        return Upkeep(
+            expired: gone,
+            refetch: refetch.map { CKRecord.ID(recordName: $0.storeName, zoneID: zone) }
+        )
+    }
+
     /// Tombstones past retention, as ids to delete from CloudKit. Every device deletes them, and a
     /// delete of a record already gone changes nothing.
-    public func expired() async throws -> [CKRecord.ID] {
+    func expired() async throws -> [CKRecord.ID] {
         let gone = try await store.expire()
         for address in gone {
             serverCopies[address.storeName] = nil
@@ -128,8 +290,75 @@ public actor SyncCoordinator {
     }
 
     public func stateUpdated(_ state: Data) async throws {
-        guard !fetchUnapplied else { return }
+        guard savesState else { return }
 
         try await store.setEngineState(state)
+    }
+
+    public func fetchFinished() async throws {
+        guard savesState else { return }
+
+        try await store.fetchFinished()
+    }
+
+    /// What an account change puts on the status line. Another Apple ID signing in pauses sync.
+    public func accountChanged(_ change: CKSyncEngine.Event.AccountChange.ChangeType) async throws
+        -> SyncStatus?
+    {
+        switch change {
+        case .signIn(let user):
+            if let held = try await Self.holdUnlessJoinedAs(user, store: store) {
+                paused = held
+                return held
+            }
+            return .syncing()
+        case .signOut:
+            return .noAccount
+        case .switchAccounts:
+            try await pause(.accountChanged)
+            return .accountChanged
+        @unknown default:
+            return nil
+        }
+    }
+
+    /// Pauses sync when the deleted zone is this workspace's, and says why. Nil for any other zone.
+    public func zoneDeleted(
+        _ id: CKRecordZone.ID,
+        reason: CKDatabase.DatabaseChange.Deletion.Reason
+    ) async throws -> SyncStatus? {
+        guard id == zone else { return nil }
+
+        let status: SyncStatus = reason == .encryptedDataReset ? .encryptionReset : .zoneDeleted
+        try await pause(status)
+        return status
+    }
+
+    /// Keeps the first iCloud user the workspace joins as, and holds sync as an account change for
+    /// any other, returning why. A sign-out then a sign-in as someone else reaches the engine as a
+    /// plain sign-in, and a join lists and adopts whatever zones the account holds, so only this
+    /// check stops one person's pages merging into another's. The person's choice forgets sync,
+    /// which forgets the user too.
+    static func holdUnlessJoinedAs(_ user: CKRecord.ID, store: ReplicaStore) async throws -> SyncStatus? {
+        guard let joined = try await store.accountUser() else {
+            try await store.setAccountUser(user.recordName)
+            return nil
+        }
+        guard joined != user.recordName else { return nil }
+
+        log.notice("iCloud is signed in as another user than the workspace joined as, so sync is held")
+        try await hold(.accountChanged, store: store)
+        return .accountChanged
+    }
+
+    private func pause(_ status: SyncStatus) async throws {
+        paused = status
+        try await Self.hold(status, store: store)
+    }
+
+    private static func hold(_ status: SyncStatus, store: ReplicaStore) async throws {
+        if let name = holds.first(where: { $0.value == status })?.key {
+            try await store.hold(name)
+        }
     }
 }

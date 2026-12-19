@@ -3,7 +3,7 @@ import PikosSupport
 import SwiftUI
 import UIKit
 
-extension WhenChoice: Identifiable {
+extension WhenChoice: @retroactive Identifiable {
     public var id: String { rawValue }
 
     var label: String {
@@ -56,23 +56,30 @@ struct WhenMenuItems: View {
     }
 }
 
-/// A colour a menu row keeps.
+/// A colour a menu row or an inline picker row keeps.
 ///
 /// Menus retint SF Symbols with the accent, which drew every folder dot and every colour choice
-/// in the same teal; an original-rendering image is the one a menu leaves alone.
+/// in the same teal. A tinted symbol kept its colour in a menu but not in a list, where SwiftUI
+/// draws the symbol again in the row's foreground and every folder dot came out black. Drawn
+/// into a bitmap, it is no longer a symbol for either to restyle.
 enum MenuSwatch {
     static func image(_ color: Color, systemName: String = "circle.fill") -> Image {
-        let base = UIImage(systemName: systemName) ?? UIImage()
-        return Image(uiImage: base.withTintColor(UIColor(color), renderingMode: .alwaysOriginal))
+        let base = (UIImage(systemName: systemName) ?? UIImage())
+            .withTintColor(UIColor(color), renderingMode: .alwaysOriginal)
+        let drawn = UIGraphicsImageRenderer(size: base.size).image { _ in base.draw(at: .zero) }
+        return Image(uiImage: drawn.withRenderingMode(.alwaysOriginal))
     }
 }
 
 /// Inbox and every folder a page can be filed in, each with its colour, as picker rows.
 struct FolderChoices: View {
     let folders: [Folder]
+    var showsInbox = true
 
     var body: some View {
-        Label("Inbox", systemImage: "tray").tag(String?.none)
+        if showsInbox {
+            Label("Inbox", systemImage: "tray").tag(String?.none)
+        }
         ForEach(folders, id: \.id) { folder in
             Label {
                 Text(folder.name.isEmpty ? String(localized: "Untitled") : folder.name)
@@ -105,7 +112,7 @@ enum PriorityMark {
 /// No priority and the four levels, each with its mark in its colour, as picker rows tagged by stored value.
 struct PriorityChoices: View {
     var body: some View {
-        Label { Text("None") } icon: { PriorityMark.none }.tag(Int64(0))
+        Label { Text("No priority") } icon: { PriorityMark.none }.tag(Int64(0))
         ForEach(PagePriority.allCases) { option in
             Label {
                 Text(option.name)
@@ -114,30 +121,6 @@ struct PriorityChoices: View {
             }
             .tag(option.stored)
         }
-    }
-}
-
-/// Priority as one row of marks in their colours, so setting it is a tap rather than a submenu.
-///
-/// Not in a menu attached to anything draggable: a palette there stops the view lifting for a drag.
-struct PriorityPalette: View {
-    let stored: Int64
-    let onChoose: (Priority?) -> Void
-
-    var body: some View {
-        Picker(
-            "Priority",
-            selection: Binding(
-                get: { PagePriority(stored: stored)?.stored ?? 0 },
-                set: { onChoose(PagePriority(stored: $0)?.value) })
-        ) {
-            Label { Text("No priority") } icon: { PriorityMark.none }.tag(Int64(0))
-            ForEach(PagePriority.allCases) { option in
-                Label { Text(option.name) } icon: { PriorityMark.image(option) }
-                    .tag(option.stored)
-            }
-        }
-        .pickerStyle(.palette)
     }
 }
 

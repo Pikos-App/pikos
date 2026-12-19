@@ -10,43 +10,14 @@ import SwiftUI
 struct ReminderChip: View {
     let pageId: String
     let isAllDay: Bool
+    /// Held by the editor, whose page menu offers the same choices.
+    @Binding var reminders: PageReminders
 
-    @Environment(WorkspaceStore.self) private var store
     @Environment(SettingsStore.self) private var settings
-    @State private var reminders = PageReminders([])
 
     var body: some View {
         Menu {
-            if !settings.remindersEnabled {
-                Text("Reminders are off in Settings")
-            }
-            Button {
-                Task {
-                    reminders = reminders.isNever
-                        ? await store.clearReminders(pageId: pageId)
-                        : await store.setNeverRemind(pageId: pageId)
-                }
-            } label: {
-                Label("None", systemImage: reminders.isNever ? "checkmark" : "bell.slash")
-            }
-            Divider()
-            ForEach(PageReminders.choices(allDay: isAllDay), id: \.self) { choice in
-                Button {
-                    Task { reminders = await store.toggleReminder(pageId: pageId, minutes: choice) }
-                } label: {
-                    Label(
-                        Self.label(choice),
-                        systemImage: reminders.isOn(
-                            choice, allDay: isAllDay, defaultMinutes: settings.defaultReminderMinutes)
-                            ? "checkmark" : "bell")
-                }
-            }
-            if reminders.hasOwn || reminders.isNever {
-                Divider()
-                Button(isAllDay ? "Clear" : "Reset to Default") {
-                    Task { reminders = await store.clearReminders(pageId: pageId) }
-                }
-            }
+            ReminderMenuItems(pageId: pageId, isAllDay: isAllDay, reminders: $reminders)
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: symbol)
@@ -56,7 +27,6 @@ struct ReminderChip: View {
             .touchTarget()
         }
         .accessibilityLabel("Reminders: \(summary)")
-        .task(id: pageId) { reminders = await store.reminders(pageId: pageId) }
     }
 
     private var effective: [Int64] {
@@ -96,6 +66,49 @@ struct ReminderChip: View {
         case let hours where hours > 0 && hours % 60 == 0:
             return String(localized: "\(hours / 60) hours before")
         default: return String(localized: "\(minutes) min before")
+        }
+    }
+}
+
+/// A scheduled page's reminder choices, as menu rows: the byline's chip and the page menu's Reminder.
+struct ReminderMenuItems: View {
+    let pageId: String
+    let isAllDay: Bool
+    @Binding var reminders: PageReminders
+
+    @Environment(WorkspaceStore.self) private var store
+    @Environment(SettingsStore.self) private var settings
+
+    var body: some View {
+        if !settings.remindersEnabled {
+            Text("Reminders are off in Settings")
+        }
+        Button {
+            Task {
+                reminders = reminders.isNever
+                    ? await store.clearReminders(pageId: pageId)
+                    : await store.setNeverRemind(pageId: pageId)
+            }
+        } label: {
+            Label("None", systemImage: reminders.isNever ? "checkmark" : "bell.slash")
+        }
+        Divider()
+        ForEach(PageReminders.choices(allDay: isAllDay), id: \.self) { choice in
+            Button {
+                Task { reminders = await store.toggleReminder(pageId: pageId, minutes: choice) }
+            } label: {
+                Label(
+                    ReminderChip.label(choice),
+                    systemImage: reminders.isOn(
+                        choice, allDay: isAllDay, defaultMinutes: settings.defaultReminderMinutes)
+                        ? "checkmark" : "bell")
+            }
+        }
+        if reminders.hasOwn || reminders.isNever {
+            Divider()
+            Button(isAllDay ? "Clear" : "Reset to Default") {
+                Task { reminders = await store.clearReminders(pageId: pageId) }
+            }
         }
     }
 }

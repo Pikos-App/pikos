@@ -9,8 +9,9 @@
 // A copy is finished when it was written for this commit (or nothing since reaches a row),
 // holds every row of the master with a mark, no manual row is one a test could take, every row
 // a person drives is ticked, every row marked both or deferred says why, every automated row
-// still has its tests, and the sign-off names who ran the pass. A deferred row needs no tick, so
-// the record names each one. A hotfix signs the copy's hotfix block instead of driving the rows.
+// still has its tests, and the sign-off names who ran the pass and how long it took. A minor or major release also
+// needs a complete mutation run. A deferred row needs no tick, so the record names each one. A
+// hotfix signs the copy's hotfix block instead of driving the rows.
 //
 // `release.sh` runs the check before it bumps the version and writes the record and the ledger
 // after it tags, so an aborted release records nothing.
@@ -34,6 +35,8 @@ import {
 const UNFILLED = /___/;
 /** The sign-off ends with the day the pass ran, which the release's log check starts from. */
 const PASS_DATE = /on (\d{4}-\d{2}-\d{2})\s*$/;
+/** How long the pass took, as hours and minutes, so the record shows whether the pass is growing. */
+const PASS_LENGTH = /^- Took ((?:\d+h)?\s*(?:\d+m)?)\s*$/;
 
 function parseArgs(argv) {
   const opts = {
@@ -119,7 +122,9 @@ function check(opts) {
         problems.push("the hotfix sign-off has to end with the day it ran, as YYYY-MM-DD");
     }
     return {
-      line: "Cut as a hotfix: signed the hotfix block, not the rows (`PKOS-0117`).",
+      line:
+        "Cut as a hotfix: signed the hotfix block before the tag, not the rows; Gatekeeper is " +
+        "owed on the draft and the updater after publishing (`PKOS-0117`, `PKOS-0209`).",
       problems,
     };
   }
@@ -193,14 +198,24 @@ function check(opts) {
   else if (!PASS_DATE.test(runBy))
     problems.push("the sign-off has to end with the day the pass ran, as YYYY-MM-DD");
 
+  const took = PASS_LENGTH.exec(copy.signOff.find((l) => l.startsWith("- Took")) ?? "")?.[1].trim();
+  if (!took) problems.push("the sign-off has to say how long the pass took, as - Took 1h 30m");
+
   const mutants = join(ROOT, ".agent/releases", opts.version, "mutants.json");
   const run = existsSync(mutants) ? JSON.parse(readFileSync(mutants, "utf8")) : null;
+  const kind = opts.kind ?? copy.kind ?? "patch";
+  const isMissingMutationRun = kind !== "patch" && !run?.complete;
+  if (isMissingMutationRun)
+    problems.push(
+      `a ${kind} release needs a complete mutation run; run pnpm qa:mutants ${opts.version} without --limit, --uncommitted or --swift-only`
+    );
+
   const mutation = run?.complete
     ? ` Mutation run: ${run.counts.total} mutants, ${run.counts.survived} survived.`
     : " No complete mutation run.";
   const line =
     `QA at \`${head.slice(0, 8)}\`: ${count.touched} of ${copy.rows.size} rows touched, ` +
-    `${count.automated} automated, ${count.driven} driven by a person` +
+    `${count.automated} automated, ${count.driven} driven by a person in ${took}` +
     `${deferred.length > 0 ? `, ${deferred.length} deferred (${deferred.join(", ")})` : ""}.${mutation}`;
   return { line, problems };
 }

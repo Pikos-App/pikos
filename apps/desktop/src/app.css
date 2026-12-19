@@ -2,6 +2,10 @@
 @import "tw-animate-css";
 @import "./features/editor/editor.css";
 
+/* Tailwind scans only this app's folder, and core hands the app class names too, like a
+   priority's colour; a class only core spells would otherwise never be generated. */
+@source "../../../packages/core/src";
+
 /* Suppress hover styles during keyboard navigation so the hovered item doesn't stay lit */
 [data-keyboard-nav] * {
   pointer-events: none;
@@ -49,31 +53,214 @@ html.dragging-resize * {
   animation: shake 0.3s ease;
 }
 
-/* One-shot ring flash — used to locate a page block after jumping from
-   elsewhere in the app ("View in calendar"). */
-@keyframes highlight-flash {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 0%, transparent);
+/* One-shot ring that points at a page's block: just added, or jumped to from elsewhere. Drawn once
+   on a layer of its own and pulsed twice by its opacity, so the block never repaints. It sits just
+   inside the block's edge, since every block clips its children, and its host must be positioned. */
+@keyframes highlight-ring {
+  0% {
+    opacity: 0;
+    transform: scale(1.06);
   }
-  20%,
+  18% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  40% {
+    opacity: 0.35;
+  }
+  58% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+/* With Reduce Motion the ring holds, then fades: no pulse and no scale. */
+@keyframes highlight-ring-steady {
+  0%,
   60% {
-    box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 65%, transparent);
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 .animate-highlight-flash {
-  animation: highlight-flash 1.6s ease-out;
+  scroll-margin-block: 2rem;
+}
+.animate-highlight-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--primary) 65%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  animation: highlight-ring 900ms var(--ease-out) both;
 }
 
-/* All buttons should use pointer cursor by default */
-button,
-[role="button"] {
-  cursor: pointer;
+/* One ripple out of the now dot (pingNowDot). Under Reduce Motion it is cut to nothing. */
+@keyframes now-ping {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+.animate-now-ping::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  opacity: 0;
+  pointer-events: none;
+  animation: now-ping 900ms var(--ease-out);
+}
+
+/* A pick (markPicked) blinks its item's highlight once, then the menu fades without shrinking. The
+   highlight moves onto a layer under the item's text for the blink, so only opacity animates, and
+   holds there through the fade whatever the item's own highlight does once focus has left it. */
+@keyframes menu-pick-blink {
+  45% {
+    opacity: 0;
+  }
+}
+@keyframes menu-pick-out {
+  to {
+    opacity: 0;
+  }
+}
+/* Radix sets pointer-events: auto inline on an open menu and leaves it while the menu fades, so a
+   quick second click would pick again. */
+[role="menu"][data-state="closed"] {
+  pointer-events: none !important;
+}
+[role="menu"][data-state="closed"]:has([data-picked]) {
+  animation: menu-pick-out var(--motion-quick) var(--ease-out) 100ms both;
+}
+[role="menu"][data-state="closed"] [data-picked] {
+  isolation: isolate;
+  background-color: transparent;
+}
+[role="menu"][data-state="closed"] [data-picked]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: var(--accent);
+  pointer-events: none;
+  animation: menu-pick-blink 100ms linear;
+}
+[role="menu"][data-state="closed"] [data-picked][data-variant="destructive"]::before {
+  background-color: color-mix(in oklch, var(--destructive) 10%, transparent);
+}
+.dark [role="menu"][data-state="closed"] [data-picked][data-variant="destructive"]::before {
+  background-color: color-mix(in oklch, var(--destructive) 20%, transparent);
+}
+/* With Reduce Motion a pick closes the menu at once. */
+@media (prefers-reduced-motion: reduce) {
+  [role="menu"][data-state="closed"]:has([data-picked]) {
+    animation: none;
+  }
+}
+
+/* Starts from the drag ghost's opacity; no `to`, so it ends on the block's own. Opacity alone, so
+   it stays on the compositor: a block clips its children, so its shadow has no layer of its own to
+   fade, and animating the block's box-shadow repaints it every frame. */
+@keyframes block-settle {
+  from {
+    opacity: 0.8;
+  }
+}
+.animate-block-settle {
+  animation: block-settle var(--motion-base) var(--ease-out);
+}
+
+/* The drag pill lifts off the list: a little small, then just past full size, as its shadow fades
+   in on a layer of its own. Keyframes, since html.dragging-grab zeroes every transition. */
+@keyframes lift {
+  from {
+    transform: scale(0.96);
+  }
+  to {
+    transform: scale(1.02);
+  }
+}
+@keyframes shadow-in {
+  from {
+    opacity: 0;
+  }
+}
+.animate-lift {
+  animation: lift var(--motion-base) var(--ease-out) both;
+}
+.animate-shadow-in {
+  animation: shadow-in var(--motion-base) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-lift {
+    animation: none;
+  }
+}
+
+/* A count rolling to its new number (RollingCount): down for one fewer, up for one more. */
+@keyframes count-out-down {
+  to {
+    opacity: 0;
+    transform: translateY(70%);
+  }
+}
+@keyframes count-in-down {
+  from {
+    opacity: 0.4;
+    transform: translateY(-70%);
+  }
+}
+@keyframes count-out-up {
+  to {
+    opacity: 0;
+    transform: translateY(-70%);
+  }
+}
+@keyframes count-in-up {
+  from {
+    opacity: 0.4;
+    transform: translateY(70%);
+  }
+}
+.animate-count-out-down {
+  animation: count-out-down var(--motion-base) var(--ease-out) forwards;
+}
+.animate-count-in-down {
+  animation: count-in-down var(--motion-base) var(--ease-out);
+}
+.animate-count-out-up {
+  animation: count-out-up var(--motion-base) var(--ease-out) forwards;
+}
+.animate-count-in-up {
+  animation: count-in-up var(--motion-base) var(--ease-out);
+}
+
+/* From the 0 a dragged row is hidden at; no `to`, so it ends on the row's own. */
+@keyframes row-settle {
+  from {
+    opacity: 0;
+  }
+}
+.animate-row-settle {
+  animation: row-settle var(--motion-base) var(--ease-out);
 }
 
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant window-inactive (&:is(:root[data-window-inactive] *));
 
 /* GENERATED: design tokens — emitted from packages/ui/src/tokens.ts by scripts/gen-ui-tokens.mjs.
    Edit the tokens, then re-run the generator; scripts/check-ui-tokens.sh fails the build on drift. */
@@ -131,7 +318,7 @@ button,
   --color-warning-500: #c78f3a;
   --color-warning-600: #8f6526;
 
-  /* ─── Danger — red, for urgent / destructive / overdue. ─── */
+  /* ─── Danger — red, for destructive / overdue. ─── */
   --color-danger-400: #f87171;
   --color-danger-500: #ef4444;
   --color-danger-600: #dc2626;
@@ -189,6 +376,8 @@ button,
   --surface-primary: #ffffff;
   --surface-secondary: #fbfbf9;
   --surface-tertiary: #f6f6f4;
+  /* The desktop sidebar, the one pane a shade off the shared content ground. Lighter than that ground in dark, where surfaces lighten as they come forward and hairlines are white at a fixed alpha, so they stay visible on it. */
+  --surface-sidebar: #f3f2ef;
   --surface-elevated: #ffffff;
   --surface-inset: #eae9e6;
   --surface-hover: #f0efed;
@@ -199,13 +388,14 @@ button,
   /* ─── Text ─── */
   --text-primary: #161613;
   --text-secondary: #5a5955;
-  --text-tertiary: #6f6e6a;
+  --text-tertiary: #666561;
   --text-disabled: #8e8d88;
   --text-inverse: #ffffff;
   --text-brand: #14896c;
   --text-link: #1aae8a;
   --text-action: #117a60;
-  --text-due-soon: #a0600a;
+  --text-due-soon: #8f5509;
+  --text-overdue: #b91c1c;
 
   /* ─── Borders ─── */
   --border-primary: #d5d4d0;
@@ -213,6 +403,48 @@ button,
   --border-subtle: #f0efed;
   --border-focus: #2dd4a8;
   --border-control: #d5d4d0;
+
+  /* ─── Desktop — the Mac's grounds, lines and fills. Not a native group, so the phone keeps the
+         shared surfaces and borders above until it takes its own polish. ─── */
+  /* The list and page panes' one ground. */
+  --surface-content: #fbfbf9;
+  /* Settings' window, the ground its cards sit on, as System Settings draws it. In light a shade under the white cards and a shade over the sidebar, so the nav still reads as a sidebar; dark keeps the content ground. */
+  --surface-settings: #f8f7f5;
+  /* A Settings card. Dark is a step over the popover grey, which is only a shade off the sidebar, and still leaves a raised button 1.5:1 off the card. */
+  --surface-settings-card: #ffffff;
+  --surface-popover: #ffffff;
+  /* A popover whose rows sit in cards, as the scheduling pickers' do. In light the sidebar's grey, so the white cards read by their fill as Settings' do; dark keeps the popover's ground, which must stay lighter than the window it floats over. */
+  --surface-popover-grouped: #f3f2ef;
+  --surface-chip: #f3f2ef;
+  /* A control lifted off a chip-filled track or the window. In dark it is a clear step lighter than a track, as the Mac's buttons are: the lightest that keeps a picker's tertiary chevron at 3:1 on it. */
+  --surface-raised: #ffffff;
+  /* A destructive word on a raised control, as Reset and Delete in Settings. Dark's raised fill is light enough that the overdue red falls under 4.5:1 on it. */
+  --text-destructive-raised: #b91c1c;
+  /* A hover in the sidebar. Its ground is a shade off the content's, which leaves no room for a stronger fill before grey text falls below 4.5:1. */
+  --surface-hover-fill: rgba(22, 22, 19, 0.05);
+  /* A hover on a ghost button in the list and the page, where the fill marks a small target. The strongest fill that keeps grey text at 4.5:1 on the content ground. */
+  --surface-content-hover: rgba(22, 22, 19, 0.1);
+  /* A hover on a list row, at the sidebar's weight. Lighter than the selection, so the row that is open leads and the one under the pointer only reads as a target. */
+  --surface-row-hover: rgba(22, 22, 19, 0.045);
+  /* A hover in a menu or picker. Dark's popover is its lightest ground, so the fill that keeps grey text at 4.5:1 there is half the content's; it still shows, where the old solid hover matched the popover. */
+  --surface-popover-hover: rgba(22, 22, 19, 0.1);
+  --surface-row-selected: color-mix(in srgb, #1aae8a 11%, transparent);
+  --surface-sidebar-selected: color-mix(in srgb, #1aae8a 12%, transparent);
+  --border-hairline: rgba(22, 22, 19, 0.08);
+  /* A bordered control's edge, and the ring around a popover. */
+  --border-hairline-strong: rgba(22, 22, 19, 0.14);
+  --border-grid: rgba(22, 22, 19, 0.06);
+  /* A segmented control's track on a card already filled with the chip tint: a step darker than the card. */
+  --surface-track-on-card: rgba(22, 22, 19, 0.06);
+  --surface-find-match: color-mix(in srgb, #d9a514 30%, transparent);
+  --surface-find-match-active: color-mix(in srgb, #d9a514 55%, transparent);
+  --border-find-match-active: color-mix(in srgb, #d9a514 70%, transparent);
+  /* What dims the window behind Quick Add and search, light enough that it still reads. */
+  --overlay-dim: rgba(0, 0, 0, 0.06);
+  --icon-today: #a8741a;
+  /* Terracotta on a row's icon, the one exception to brand-identity's rule: decoration, not a control's colour. */
+  --icon-upcoming: var(--color-brand-400);
+  --icon-inbox: var(--color-primary-600);
 
   /* ─── Interactive ─── */
   --interactive-primary: #1aae8a;
@@ -228,6 +460,9 @@ button,
   --status-open: #3b82f6;
   --status-done: #10b981;
 
+  /* ─── Priority ─── */
+  --priority-urgent: #7c3aed;
+
   /* ─── Code (each at least 4.5:1 on surface-inset, a code block's fill) ─── */
   --code-keyword: #6d28d9;
   --code-string: #166534;
@@ -241,20 +476,28 @@ button,
   --shadow-app-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-app-md: 0 2px 8px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-app-lg: 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
-  --shadow-app-popover: 0 4px 16px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--border-primary);
+  --shadow-app-popover:
+    0 0 0 0.5px var(--border-hairline-strong), 0 2px 6px rgba(0, 0, 0, 0.06),
+    0 18px 48px rgba(0, 0, 0, 0.18);
+  /* A switch's white thumb, the same in both themes so it reads on the teal track. */
+  --shadow-switch-thumb: 0 1px 2px rgba(0, 0, 0, 0.25);
 
-  /* ─── Transitions (used via var()) ─── */
-  --transition-fast: 120ms ease;
-  --transition-normal: 200ms ease;
-  --transition-slow: 300ms ease;
+  /* ─── Motion (used via var()) ─── */
+  /* Tailwind's own `ease-out` reads this name too, so that utility takes the one curve. */
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --motion-quick: 150ms;
+  --motion-base: 240ms;
+  --motion-slow: 320ms;
 
   /* ─── Letter spacing ─── */
   --tracking-tight: -0.02em;
   --tracking-normal: 0em;
   --tracking-wide: 0.03em;
 
-  /* ─── Type scale (CSS font shorthand — use via font: var(--text-*)) ─── */
-  --text-display: 500 24px/1.3 var(--font-display);
+  /* ─── Type scale (CSS font shorthand — use via font: var(--text-*))
+         Every size is one of 11, 12, 13, 14, 15, 18, 22 and 28, at weight 400, 500 or 600. ─── */
+  --text-page-title: 600 28px/1.2 var(--font-display);
+  --text-title: 600 22px/1.25 var(--font-display);
   --text-heading-lg: 500 18px/1.4 var(--font-sans);
   --text-heading-sm: 500 15px/1.4 var(--font-sans);
   --text-body: 400 14px/1.6 var(--font-sans);
@@ -264,11 +507,11 @@ button,
   --text-mono: 400 12px/1.5 var(--font-mono);
 
   /* ─── shadcn/ui backward-compatible aliases ─── */
-  --background: var(--surface-primary);
+  --background: var(--surface-content);
   --foreground: var(--text-primary);
-  --card: var(--surface-elevated);
+  --card: var(--surface-popover);
   --card-foreground: var(--text-primary);
-  --popover: var(--surface-elevated);
+  --popover: var(--surface-popover);
   --popover-foreground: var(--text-primary);
   --primary: var(--interactive-primary);
   --primary-foreground: var(--text-inverse);
@@ -276,27 +519,27 @@ button,
   --secondary-foreground: var(--text-primary);
   --muted: var(--surface-inset);
   --muted-foreground: var(--text-secondary);
-  --accent: var(--surface-hover);
+  --accent: var(--surface-popover-hover);
   --accent-foreground: var(--text-primary);
   --destructive: var(--status-overdue);
-  --border: var(--border-primary);
-  --input: var(--border-primary);
+  --border: var(--border-hairline-strong);
+  --input: var(--border-hairline-strong);
   --ring: var(--border-focus);
   --chart-1: #e5534b;
   --chart-2: #1aae8a;
   --chart-3: #539bf5;
   --chart-4: #d4850f;
   --chart-5: #9b8ae8;
-  --sidebar: var(--surface-tertiary);
+  --sidebar: var(--surface-sidebar);
   --sidebar-foreground: var(--text-primary);
   --sidebar-primary: var(--interactive-primary);
   --sidebar-primary-foreground: var(--text-inverse);
-  --sidebar-accent: var(--surface-hover);
+  --sidebar-accent: var(--surface-hover-fill);
   --sidebar-accent-foreground: var(--text-primary);
-  --sidebar-border: var(--border-secondary);
+  --sidebar-border: var(--border-hairline);
   --sidebar-ring: var(--border-focus);
   --titlebar: #f6f6f4;
-  --titlebar-border: rgba(0, 0, 0, 0.1);
+  --titlebar-border: var(--border-hairline);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════
@@ -311,6 +554,7 @@ button,
   --surface-primary: #161613;
   --surface-secondary: #141412;
   --surface-tertiary: #121210;
+  --surface-sidebar: #232321;
   --surface-elevated: #1c1c19;
   --surface-inset: #0f0f0d;
   --surface-hover: #272724;
@@ -328,6 +572,7 @@ button,
   --text-link: #2dd4a8;
   --text-action: #2dd4a8;
   --text-due-soon: #f59e42;
+  --text-overdue: #f87171;
 
   /* ─── Borders ─── */
   --border-primary: #3a3a37;
@@ -335,6 +580,34 @@ button,
   --border-subtle: #1e1e1b;
   --border-focus: #2dd4a8;
   --border-control: #7a7975;
+
+  /* ─── Desktop — the Mac's grounds, lines and fills. Not a native group, so the phone keeps the
+         shared surfaces and borders above until it takes its own polish. ─── */
+  --surface-content: #1b1b19;
+  --surface-settings: #1b1b19;
+  --surface-settings-card: #2c2c2a;
+  --surface-popover: #262624;
+  --surface-popover-grouped: #262624;
+  --surface-chip: rgba(255, 255, 255, 0.07);
+  --surface-raised: #4a4a47;
+  --text-destructive-raised: #fca5a5;
+  --surface-hover-fill: rgba(255, 255, 255, 0.06);
+  --surface-content-hover: rgba(255, 255, 255, 0.09);
+  --surface-row-hover: rgba(255, 255, 255, 0.05);
+  --surface-popover-hover: rgba(255, 255, 255, 0.045);
+  --surface-row-selected: color-mix(in srgb, #2dd4a8 14%, transparent);
+  --surface-sidebar-selected: color-mix(in srgb, #2dd4a8 9%, transparent);
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-hairline-strong: rgba(255, 255, 255, 0.14);
+  --border-grid: rgba(255, 255, 255, 0.06);
+  --surface-track-on-card: rgba(0, 0, 0, 0.22);
+  --surface-find-match: color-mix(in srgb, #d9a514 30%, transparent);
+  --surface-find-match-active: color-mix(in srgb, #d9a514 55%, transparent);
+  --border-find-match-active: color-mix(in srgb, #d9a514 70%, transparent);
+  --overlay-dim: rgba(0, 0, 0, 0.25);
+  --icon-today: #d99a2b;
+  --icon-upcoming: var(--color-brand-300);
+  --icon-inbox: var(--color-primary-400);
 
   /* ─── Interactive ─── */
   --interactive-primary: #2dd4a8;
@@ -350,6 +623,9 @@ button,
   --status-open: #60a5fa;
   --status-done: #34d399;
 
+  /* ─── Priority ─── */
+  --priority-urgent: #a78bfa;
+
   /* ─── Code ─── */
   --code-keyword: #c4b5fd;
   --code-string: #86efac;
@@ -363,7 +639,10 @@ button,
   --shadow-app-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
   --shadow-app-md: 0 2px 8px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
   --shadow-app-lg: 0 8px 24px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.2);
-  --shadow-app-popover: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--border-primary);
+  --shadow-app-popover:
+    0 0 0 0.5px var(--border-hairline-strong), 0 2px 6px rgba(0, 0, 0, 0.06),
+    0 18px 48px rgba(0, 0, 0, 0.18);
+  --shadow-switch-thumb: 0 1px 2px rgba(0, 0, 0, 0.25);
 
   /* ─── Chart colors ─── */
   --chart-1: #f87171;
@@ -374,7 +653,37 @@ button,
 
   /* ─── Titlebar ─── */
   --titlebar: #121210;
-  --titlebar-border: rgba(255, 255, 255, 0.07);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   SEMANTIC TOKENS — Increase Contrast
+   The faint text and every line darken in light and lighten in dark.
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+@media (prefers-contrast: more) {
+  :root {
+    --text-tertiary: #53524f;
+    --text-disabled: #62615d;
+    --border-primary: #908f8a;
+    --border-secondary: #b5b4af;
+    --border-subtle: #d5d4d0;
+    --border-control: #7a7975;
+    --border-hairline: rgba(22, 22, 19, 0.22);
+    --border-hairline-strong: rgba(22, 22, 19, 0.45);
+    --border-grid: rgba(22, 22, 19, 0.16);
+  }
+
+  .dark {
+    --text-tertiary: #bcbbb6;
+    --text-disabled: #a3a29d;
+    --border-primary: #6e6d69;
+    --border-secondary: #53524f;
+    --border-subtle: #3a3a37;
+    --border-control: #a3a29d;
+    --border-hairline: rgba(255, 255, 255, 0.22);
+    --border-hairline-strong: rgba(255, 255, 255, 0.4);
+    --border-grid: rgba(255, 255, 255, 0.18);
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════
@@ -393,6 +702,21 @@ button,
   --color-surface-active: var(--surface-active);
   --color-surface-selected: var(--surface-selected);
   --color-surface-nav-selected: var(--surface-nav-selected);
+  --color-surface-content: var(--surface-content);
+  --color-surface-settings: var(--surface-settings);
+  --color-surface-settings-card: var(--surface-settings-card);
+  --color-surface-popover: var(--surface-popover);
+  --color-surface-popover-grouped: var(--surface-popover-grouped);
+  --color-surface-chip: var(--surface-chip);
+  --color-surface-track-on-card: var(--surface-track-on-card);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-hover-fill: var(--surface-hover-fill);
+  --color-surface-content-hover: var(--surface-content-hover);
+  --color-surface-row-hover: var(--surface-row-hover);
+  --color-surface-popover-hover: var(--surface-popover-hover);
+  --color-surface-row-selected: var(--surface-row-selected);
+  --color-surface-sidebar-selected: var(--surface-sidebar-selected);
+  --color-overlay-dim: var(--overlay-dim);
 
   /* ── Semantic text tokens ── */
   --color-text-primary: var(--text-primary);
@@ -403,12 +727,20 @@ button,
   --color-text-brand: var(--text-brand);
   --color-text-link: var(--text-link);
 
+  /* ── Smart-list icons ── */
+  --color-icon-today: var(--icon-today);
+  --color-icon-upcoming: var(--icon-upcoming);
+  --color-icon-inbox: var(--icon-inbox);
+
   /* ── Semantic border tokens ── */
   --color-border-primary: var(--border-primary);
   --color-border-secondary: var(--border-secondary);
   --color-border-subtle: var(--border-subtle);
   --color-border-focus: var(--border-focus);
   --color-border-control: var(--border-control);
+  --color-border-hairline: var(--border-hairline);
+  --color-border-hairline-strong: var(--border-hairline-strong);
+  --color-border-grid: var(--border-grid);
 
   /* ── Semantic interactive tokens ── */
   --color-interactive-primary: var(--interactive-primary);
@@ -423,11 +755,16 @@ button,
   --color-status-open: var(--status-open);
   --color-status-done: var(--status-done);
 
+  /* ── Semantic priority tokens ── */
+  --color-priority-urgent: var(--priority-urgent);
+
   /* ── Short aliases (avoid double text- prefix) ── */
   --color-subtle: var(--text-tertiary);
   --color-faint: var(--text-disabled);
   --color-due-soon: var(--text-due-soon);
+  --color-overdue: var(--text-overdue);
   --color-action: var(--text-action);
+  --color-destructive-raised: var(--text-destructive-raised);
 
   /* ── shadcn/ui backward-compatible aliases ── */
   --color-background: var(--background);
@@ -463,9 +800,22 @@ button,
   --color-sidebar-ring: var(--sidebar-ring);
   --color-titlebar: var(--titlebar);
   --color-titlebar-border: var(--titlebar-border);
+
+  /* ── Motion defaults ── */
+  --default-transition-duration: var(--motion-quick);
+  --default-transition-timing-function: var(--ease-out);
 }
 
 /* GENERATED: end design tokens */
+
+/* A window in the background draws its selections in a neutral grey, as a Mac app's non-key
+   window does. Each is the theme's text colour at about the strength of the tint it replaces, so
+   one rule reads on either theme. */
+:root[data-window-inactive] {
+  --surface-row-selected: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  --surface-sidebar-selected: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  --surface-nav-selected: color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════════
    TEXT SIZE — one multiplier the whole type scale rides on
@@ -477,36 +827,40 @@ button,
 
    Multiplying only the `--text-*` scale moves type without moving anything else,
    and it reaches every `text-xs`/`text-sm` in the app rather than the handful of
-   call sites that adopted the `.type-*` classes. At scale 1 every value below is
-   byte-identical to the Tailwind default it replaces, so this is inert until a
-   setting moves it.
+   call sites that adopted the `.type-*` classes.
 
-   The calendar overrides `--ui-text-scale` on its own subtree, which is how one
-   variable serves two independent settings. */
-@theme {
-  /* Below Tailwind's scale. These existed as `text-[10px]` and `text-[11px]`
-     literals, which no theme value can reach; named here so they scale too. */
-  --text-3xs: calc(10px * var(--ui-text-scale, 1));
+   The calendar and the editor each override `--ui-text-scale` on their own
+   subtree, which is how one variable serves three independent settings. That
+   needs `inline`: without it a utility reads `var(--text-sm)`, which resolved
+   once at the root, so a subtree's override never reached a `text-sm`.
+
+   Each utility is the step of the type scale in tokens.ts nearest the size it
+   had at the 13px root, so a name says less about its size than Tailwind's
+   does: `text-xs` was 9.75px and is 11. Line heights keep their old values, so
+   nothing moves vertically. */
+@theme inline {
+  --text-3xs: calc(11px * var(--ui-text-scale, 1));
   --text-3xs--line-height: calc(14px * var(--ui-text-scale, 1));
   --text-2xs: calc(11px * var(--ui-text-scale, 1));
   --text-2xs--line-height: calc(15px * var(--ui-text-scale, 1));
-  --text-xs: calc(0.75rem * var(--ui-text-scale, 1));
+  --text-xs: calc(11px * var(--ui-text-scale, 1));
   --text-xs--line-height: calc(1rem * var(--ui-text-scale, 1));
-  --text-sm: calc(0.875rem * var(--ui-text-scale, 1));
+  --text-sm: calc(12px * var(--ui-text-scale, 1));
   --text-sm--line-height: calc(1.25rem * var(--ui-text-scale, 1));
-  --text-base: calc(1rem * var(--ui-text-scale, 1));
+  --text-base: calc(13px * var(--ui-text-scale, 1));
   --text-base--line-height: calc(1.5rem * var(--ui-text-scale, 1));
-  --text-lg: calc(1.125rem * var(--ui-text-scale, 1));
+  --text-lg: calc(15px * var(--ui-text-scale, 1));
   --text-lg--line-height: calc(1.75rem * var(--ui-text-scale, 1));
-  --text-xl: calc(1.25rem * var(--ui-text-scale, 1));
+  --text-xl: calc(15px * var(--ui-text-scale, 1));
   --text-xl--line-height: calc(1.75rem * var(--ui-text-scale, 1));
-  --text-2xl: calc(1.5rem * var(--ui-text-scale, 1));
+  --text-2xl: calc(18px * var(--ui-text-scale, 1));
   --text-2xl--line-height: calc(2rem * var(--ui-text-scale, 1));
 
   /* Settings is a reading column beside a nav, and both are measured in text.
      Fixed rem widths here are what make a doubled label wrap every row into a
-     ragged two-line stack, so both widths ride the scale like the type does. */
-  --container-settings: calc(32rem * var(--ui-text-scale, 1));
+     ragged two-line stack, so both widths ride the scale like the type does.
+     The column is centred in its pane, as the editor's is. */
+  --container-settings: calc(600px * var(--ui-text-scale, 1));
   --container-settings-nav: calc(14rem * var(--ui-text-scale, 1));
 
   /* How wide a chip's label may run before it truncates. Same reason as the two
@@ -564,13 +918,38 @@ button,
     zoom: var(--ui-text-scale, 1);
   }
 
-  /* Prevent text selection on UI chrome (not editor content) */
-  button,
-  [role="button"],
-  [role="tab"],
-  [role="menuitem"],
-  label {
+  /* WebKit zooms an SVG's stroke-width attribute as a length on top of
+     zooming the drawing, so at 200% every icon drew with twice its stroke
+     and closed into a blob. Restated as a CSS property the width is in
+     the icon's own units and grows once, with the icon. Each strokeWidth an
+     icon is given needs its line here; strokeWidths.test.ts holds that. */
+  .lucide {
+    stroke-width: 2;
+  }
+  .lucide[stroke-width="1"] {
+    stroke-width: 1;
+  }
+  .lucide[stroke-width="1.25"] {
+    stroke-width: 1.25;
+  }
+  .lucide[stroke-width="1.5"] {
+    stroke-width: 1.5;
+  }
+  .lucide[stroke-width="2.5"] {
+    stroke-width: 2.5;
+  }
+
+  /* Chrome is never selectable, as in a native Mac app; only the page and fields opt back in. */
+  body {
+    -webkit-user-select: none;
     user-select: none;
+  }
+  input,
+  textarea,
+  [contenteditable="true"],
+  .ProseMirror {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   /* Headings use tighter tracking */
@@ -582,12 +961,23 @@ button,
     font-weight: 600;
   }
 
-  /* Hide scrollbars — rely on macOS/iOS overlay scrollbars */
-  * {
-    scrollbar-width: none; /* Firefox */
-  }
+  /* The system's bars are hidden; scrollIndicator.ts draws a thin one while a pane scrolls. */
   ::-webkit-scrollbar {
-    display: none; /* Chrome / Safari / Tauri */
+    display: none;
+  }
+  [data-scroll-indicator] {
+    position: fixed;
+    z-index: 100;
+    width: 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--foreground) 35%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--motion-slow) var(--ease-out);
+  }
+  [data-scroll-indicator][data-scrolling] {
+    opacity: 1;
+    transition-duration: 0s;
   }
 
   /* Primary-tinted text selection */
@@ -610,6 +1000,37 @@ button,
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+
+    /* The landing ring's reduced form is a fade, not motion, so it keeps its length. */
+    .animate-highlight-flash::after {
+      animation-name: highlight-ring-steady;
+      animation-duration: 900ms !important;
+      animation-timing-function: linear;
+    }
+
+    /* Popovers, dialogs and tooltips dissolve rather than cut: their scale is motion-safe only,
+       so all that's left to play is the fade. Menus still open and close at once. */
+    [data-slot="popover-content"],
+    [data-slot="dialog-content"],
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="alert-dialog-overlay"],
+    [data-slot="tooltip-content"],
+    .link-popover {
+      animation-duration: var(--motion-quick) !important;
+    }
+
+    /* Progress isn't decoration, so a spinner keeps turning. */
+    .animate-spin,
+    .animate-pulse {
+      animation-iteration-count: infinite !important;
+    }
+    .animate-spin {
+      animation-duration: 1s !important;
+    }
+    .animate-pulse {
+      animation-duration: 2s !important;
+    }
   }
 }
 
@@ -619,14 +1040,42 @@ button,
    (not font shorthand) so they compose with Tailwind overrides.
    ═══════════════════════════════════════════════════════════════════════════════ */
 
+/* An 11pt label boxed in a control. WebKit rounds the system font's ascent up and its descent
+   down at that size, so the line box puts the letters about half a point below its centre (Alex,
+   2026-12-09). Wrap the label's text, never the control, which would move its border too. */
+@utility label-lift {
+  position: relative;
+  top: -0.5px;
+}
+
+/* The one keyboard focus mark for a button or other control: a 2pt teal outline, shown for
+   :focus-visible only, so a click never draws it. An outline rather than a box-shadow ring, so it
+   sits over a control's own hairline and shadow instead of replacing them. A text field draws its
+   own softer ring whenever it has focus (FIELD_CLASS). */
+@utility focus-ring {
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 0;
+  }
+}
+
 @layer utilities {
   /* Display & headings — used in editor, always include line-height */
-  .type-display {
+  .type-page-title {
     font-family: var(--font-display);
-    font-size: calc(24px * var(--ui-text-scale, 1));
-    font-weight: 500;
-    line-height: 1.3;
+    font-size: calc(28px * var(--ui-text-scale, 1));
+    font-weight: 600;
+    line-height: 1.2;
     letter-spacing: var(--tracking-tight);
+  }
+  .type-title {
+    font-family: var(--font-display);
+    font-size: calc(22px * var(--ui-text-scale, 1));
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
   }
   .type-heading-lg {
     font-size: calc(18px * var(--ui-text-scale, 1));
@@ -652,21 +1101,13 @@ button,
     font-weight: 400;
   }
 
-  /* Controls — a square icon button and the icon inside it, both tracking the
-     interface scale.
-
-     Text tokens scale and control boxes did not, so at 200% an icon button stayed
-     28px while everything around it doubled: the calendar's view switcher collapsed
-     into a row of dense, touching squares with no gap to aim at. A control the user
-     turned the text up to reach is the last thing that should stay small.
-
-     Only the box. The icon inside already rides `--ui-text-scale` through the
-     `zoom` rule on `.lucide` further down, so sizing it here would scale it
-     twice. What was missing is the square it sits in, which stayed 28px while
-     the icon grew — hence a row of controls that touched and overlapped. */
+  /* The icon button's box: 24pt, holding a 16pt glyph, the sidebar's icon slot, so the icon
+     buttons in the title-bar row line up across the three panes. Only the box rides the scale
+     here; the icon already does, through the `zoom` rule on `.lucide`, and sizing it here too
+     would scale it twice. */
   .ui-control {
-    height: calc(1.75rem * var(--ui-text-scale, 1));
-    width: calc(1.75rem * var(--ui-text-scale, 1));
+    height: calc(24px * var(--ui-text-scale, 1));
+    width: calc(24px * var(--ui-text-scale, 1));
     font-size: calc(14px * var(--ui-text-scale, 1));
   }
 
@@ -688,25 +1129,23 @@ button,
   }
 }
 
-/* Event block — mode-aware folder-color backgrounds for calendar chips.
-   --event-color is set inline via chipFolderStyle(). Higher opacity than a
-   typical chip so cascaded events fully cover their host underneath, leaving
-   only the left-edge indent of the host visible (Google-Calendar-style).
-   The left-edge border is full saturation (folder accent); only the left
-   side has a border so stacked blocks stay clean — no surround frame. */
+/* Calendar blocks and chips take the theme's opaque fill and ink from chipFolderStyle(), so a
+   cascaded block covers its host. The bar, where a block draws one, is the full folder colour. */
 [style*="--event-color"] {
-  background: color-mix(in srgb, var(--event-color) 20%, var(--background));
+  --event-fill: var(--event-fill-light);
+  --event-ink: var(--event-ink-light);
+  background: var(--event-fill);
   border-left-color: var(--event-color);
 }
 .dark [style*="--event-color"] {
-  background: color-mix(in srgb, var(--event-color) 24%, var(--background));
+  --event-fill: var(--event-fill-dark);
+  --event-ink: var(--event-ink-dark);
 }
 
 /* Cross-segment hover linkage — when one half of a split cross-midnight
-   event is hovered, both segments share the dimmed look. PageBlock toggles
+   event is hovered, both segments share the hover shadow. PageBlock toggles
    this class via document.querySelectorAll on every [data-cal-page-id]. */
 .cal-segment-hover {
-  opacity: 0.8;
   box-shadow: var(--shadow-sm);
 }
 
@@ -723,7 +1162,22 @@ button,
 html.theme-transitioning,
 html.theme-transitioning * {
   transition:
-    background-color 200ms ease,
-    color 200ms ease,
-    border-color 200ms ease !important;
+    background-color var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out) !important;
+}
+
+/* Settings: a hairline above each row of a card but its first, inset to the row's text as System
+   Settings draws it. A row is its card's first when it, and every wrapper between it and the card,
+   is a first child; anything else in the card, as a status line, draws no line of its own. A dense
+   card, as a popover's, sets its rows' tighter inset on `--settings-row-inset`. */
+[data-settings-card] [data-settings-row]:not(:first-child)::before,
+[data-settings-card] :not(:first-child) [data-settings-row]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: var(--settings-row-inset, calc(14px * var(--ui-text-scale, 1)));
+  height: 1px;
+  background: var(--border-hairline);
+  pointer-events: none;
 }

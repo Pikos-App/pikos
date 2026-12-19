@@ -2,14 +2,20 @@
 // when something has gone wrong.
 
 import type { BackupEntry, BackupKind, StorageAdapter } from "@pikos/core";
-import { storageErrorUserMessage, toStorageError } from "@pikos/core";
-import { RotateCcw } from "lucide-react";
+import { formatClockTime, storageErrorUserMessage, toStorageError } from "@pikos/core";
+import { format } from "date-fns";
+import { CircleAlert, RotateCcw } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  SettingsCard,
+  SettingsGroup,
+  SettingsRow,
+  SettingsRowStatus,
+} from "@/shared/components/SettingsGroup";
 import { createLogger } from "@/shared/logger";
-
-import { SettingsSection } from "./SettingsSection";
 
 const log = createLogger("RestoreSection");
 
@@ -29,12 +35,7 @@ function formatSize(bytes: number): string {
 function formatWhen(iso: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
-  return at.toLocaleString(undefined, {
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    month: "short",
-  });
+  return `${format(at, "MMM d")}, ${formatClockTime(at.getHours(), at.getMinutes())}`;
 }
 
 type Load =
@@ -99,53 +100,51 @@ export function RestoreSection({ storage }: { storage: StorageAdapter | null }) 
   if (load.status === "error") {
     return (
       <RestorePanel>
-        <p className="px-4 py-3 text-xs text-destructive">{load.message}</p>
+        <SettingsCard className="pt-[10px]">
+          <SettingsRowStatus icon={<CircleAlert className="size-3.5" />}>
+            {load.message}
+          </SettingsRowStatus>
+        </SettingsCard>
       </RestorePanel>
     );
   }
 
   return (
     <RestorePanel>
-      {failure && (
-        <p className="mb-3 text-xs text-destructive" role="alert">
-          {failure}
-        </p>
-      )}
-      <div className="rounded-lg border border-border bg-card px-4">
+      <SettingsCard>
         {load.backups.map((backup) => (
-          <div
-            className="flex items-center justify-between gap-6 border-b border-border py-3 last:border-0"
+          <SettingsRow
+            description={`${formatWhen(backup.createdAt)} · ${formatSize(backup.bytes)}`}
             key={backup.fileName}
+            label={REASON[backup.kind]}
           >
-            <div className="min-w-0">
-              <p className="text-sm font-medium">{REASON[backup.kind]}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {formatWhen(backup.createdAt)} · {formatSize(backup.bytes)}
-              </p>
-            </div>
-            <button
+            <Button
               aria-label={`Restore the backup from ${formatWhen(backup.createdAt)}`}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
               disabled={restoring}
               onClick={() => setChosen(backup)}
+              variant="raised"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="size-3.5 text-text-secondary" />
               Restore
-            </button>
-          </div>
+            </Button>
+          </SettingsRow>
         ))}
-      </div>
+        {failure && (
+          <SettingsRowStatus icon={<CircleAlert className="size-3.5" />} role="alert">
+            {failure}
+          </SettingsRowStatus>
+        )}
+      </SettingsCard>
 
       <ConfirmDialog
+        action={{ label: "Restore and restart", onSelect: () => void confirmRestore() }}
         busy={restoring}
-        cancelLabel="Keep what I have"
-        confirmLabel="Restore and restart"
+        cancelLabel="Keep current data"
         description={
           chosen
-            ? `Pikos will close, put this backup in place, and open again. Everything you have now is kept as a backup of its own, so you can come straight back.`
+            ? `Pikos will close, put this backup in place, and open again. If this workspace syncs with iCloud, the backup replaces it on every device that syncs it, not just this Mac. Everything you have now is kept as a backup of its own, so you can come straight back.`
             : ""
         }
-        onConfirm={() => void confirmRestore()}
         onOpenChange={(open) => {
           if (!open && !restoring) setChosen(null);
         }}
@@ -159,11 +158,11 @@ export function RestoreSection({ storage }: { storage: StorageAdapter | null }) 
 /** The heading travels with the contents, so hiding one hides the other. */
 function RestorePanel({ children }: { children: ReactNode }) {
   return (
-    <SettingsSection
+    <SettingsGroup
       description="Pikos snapshots your workspace before anything that rewrites it. Put one back if something has gone wrong."
       title="Restore"
     >
       {children}
-    </SettingsSection>
+    </SettingsGroup>
   );
 }

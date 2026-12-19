@@ -33,7 +33,7 @@ use tokio::sync::Mutex;
 use crate::db::DbState;
 
 /// The hold is short and self-clearing: the shell calls
-/// [`replay_pending_notification_clicks`] on mount, and from then on every click routes straight through.
+/// [`crate::deep_link::replay_held_opens`] on mount, and from then on every click routes straight through.
 #[derive(Default)]
 pub struct PendingClicks {
     inner: Mutex<PendingClicksInner>,

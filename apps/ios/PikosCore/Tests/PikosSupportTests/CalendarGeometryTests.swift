@@ -2,8 +2,9 @@ import XCTest
 
 @testable import PikosSupport
 
-/// The failures here are quiet: a block an hour out, or a multi-day event drawn
-/// as a sliver at midnight, both look like plausible calendars.
+/// The arithmetic between a stored wall clock and a position on screen. The failure mode is
+/// quiet: a block an hour out, or a multi-day event as a sliver at midnight, both look like
+/// plausible calendars.
 final class CalendarGeometryTests: XCTestCase {
     private let metrics = CalendarGeometry.Metrics()
 
@@ -22,7 +23,7 @@ final class CalendarGeometryTests: XCTestCase {
         XCTAssertNil(CalendarGeometry.minutesIntoDay("2026-03-23"))
     }
 
-    /// `Array(iso)[11...12]` on a ten-character string would trap.
+    /// A short or mangled string must not crash a calendar: `Array(iso)[11...12]` would trap.
     func testMalformedValuesAreRefusedRatherThanTrapped() {
         for bad in ["", "2026", "2026-03-23T", "2026-03-23X09:30:00", "2026-03-23T09-30:00"] {
             XCTAssertNil(CalendarGeometry.minutesIntoDay(bad), "should refuse \(bad)")
@@ -91,16 +92,52 @@ final class CalendarGeometryTests: XCTestCase {
                 on: "2026-03-23", metrics: metrics))
     }
 
-    func testCascadeInsetGrowsWithDepthAndThenStops() {
-        let width: CGFloat = 300
-        XCTAssertEqual(CalendarGeometry.cascadeInset(depth: 0, columnWidth: width), 0)
-        XCTAssertLessThan(
-            CalendarGeometry.cascadeInset(depth: 1, columnWidth: width),
-            CalendarGeometry.cascadeInset(depth: 2, columnWidth: width))
+    func testThreePagesWithinHalfAnHourSitInThreeLanesWithNoneOverAnother() {
+        let slots = CalendarGeometry.slots(
+            for: [
+                .init(depth: 0, top: 540, height: 60),
+                .init(depth: 1, top: 555, height: 45),
+                .init(depth: 2, top: 570, height: 24),
+            ],
+            columnWidth: 300)
+
         XCTAssertEqual(
-            CalendarGeometry.cascadeInset(depth: 4, columnWidth: width),
-            CalendarGeometry.cascadeInset(depth: 3, columnWidth: width))
-        XCTAssertLessThan(CalendarGeometry.cascadeInset(depth: 9, columnWidth: width), width / 2)
+            slots, [.init(x: 0, width: 100), .init(x: 100, width: 100), .init(x: 200, width: 100)])
+    }
+
+    func testABlockStartingWellBelowItsHostTakesALaneBesideItRatherThanCascading() {
+        let slots = CalendarGeometry.slots(
+            for: [
+                .init(depth: 0, top: 512, height: 128),
+                .init(depth: 1, top: 576, height: 64),
+            ],
+            columnWidth: 300)
+
+        XCTAssertEqual(slots, [.init(x: 0, width: 150), .init(x: 150, width: 150)])
+    }
+
+    func testAClusterSplitsOnlyItsOwnBlocksAndOnlyByTheDepthsItUses() {
+        let slots = CalendarGeometry.slots(
+            for: [
+                .init(depth: 0, top: 0, height: 60),
+                .init(depth: 1, top: 30, height: 60),
+                .init(depth: 2, top: 200, height: 60),
+            ],
+            columnWidth: 300)
+
+        XCTAssertEqual(
+            slots, [.init(x: 0, width: 150), .init(x: 150, width: 150), .init(x: 0, width: 300)])
+    }
+
+    func testBlocksThatDoNotOverlapKeepTheWholeColumnHoweverCloseTheirTops() {
+        let slots = CalendarGeometry.slots(
+            for: [
+                .init(depth: 0, top: 0, height: 22),
+                .init(depth: 0, top: 30, height: 22),
+            ],
+            columnWidth: 300)
+
+        XCTAssertEqual(slots, [.init(x: 0, width: 300), .init(x: 0, width: 300)])
     }
 
     func testTheNowIndicatorOnlyAppearsOnToday() {
@@ -121,6 +158,7 @@ final class CalendarGeometryTests: XCTestCase {
     }
 
     func testSlotsFollowTheHourHeight() {
+        // At 88 points an hour, 3pm is 1320 points down.
         let metrics = CalendarGeometry.Metrics(hourHeight: 88)
         XCTAssertEqual(CalendarGeometry.slotMinute(atY: 1320, metrics: metrics), 15 * 60)
         XCTAssertEqual(CalendarGeometry.slotMinute(atY: 1320 + 44, metrics: metrics), 15 * 60 + 30)
@@ -254,5 +292,53 @@ final class CalendarGeometryTests: XCTestCase {
     func testAStretchStaysInsideTheDay() {
         XCTAssertEqual(stretch(23 * 60, toMinute: 25 * 60), [23 * 60, 24 * 60])
         XCTAssertEqual(stretch(30, toMinute: -60), [0, 45])
+    }
+
+    private let folded = CalendarGeometry.Metrics(
+        hourHeight: 60,
+        collapse: CalendarGeometry.Collapse(topHour: 6, bottomHour: 22, topCollapsed: true, bottomCollapsed: true))
+
+    func testFoldedBandsPressTheirHoursIntoTheBandHeight() {
+        XCTAssertEqual(folded.topBandHeight, 40)
+        XCTAssertEqual(folded.y(atMinute: 6 * 60), 40)
+        XCTAssertEqual(folded.y(atMinute: 7 * 60), 100)
+        XCTAssertEqual(folded.y(atMinute: 22 * 60), 40 + 16 * 60)
+        XCTAssertEqual(folded.dayHeight, 40 + 16 * 60 + 40)
+    }
+
+    func testAPointMapsBackToTheMinuteItCameFrom() {
+        for minute in [0.0, 180, 360, 615, 1320, 1400, 1440] {
+            XCTAssertEqual(folded.minute(atY: folded.y(atMinute: minute)), minute, accuracy: 0.001)
+        }
+    }
+
+    func testNothingFoldedIsTheGridAsItWas() {
+        let plain = CalendarGeometry.Metrics(hourHeight: 60)
+        XCTAssertEqual(plain.y(atMinute: 615), 615)
+        XCTAssertEqual(plain.dayHeight, 24 * 60)
+    }
+
+    func testABlockInsideAFoldedBandIsCountedByTheBandRatherThanDrawn() {
+        XCTAssertEqual(
+            CalendarGeometry.foldedBand(
+                start: "2026-09-14T05:00:00", end: "2026-09-14T05:30:00", on: "2026-09-14", metrics: folded), .top)
+        XCTAssertEqual(
+            CalendarGeometry.foldedBand(
+                start: "2026-09-14T22:30:00", end: nil, on: "2026-09-14", metrics: folded), .bottom)
+        XCTAssertNil(
+            CalendarGeometry.foldedBand(
+                start: "2026-09-14T05:30:00", end: "2026-09-14T07:00:00", on: "2026-09-14", metrics: folded))
+    }
+
+    func testABlockRunningOutOfTheEarlyBandStartsAtItsEdge() {
+        let placed = CalendarGeometry.placement(
+            start: "2026-09-14T05:00:00", end: "2026-09-14T07:00:00", on: "2026-09-14", metrics: folded)
+        XCTAssertEqual(placed?.top, 36)
+        XCTAssertEqual(placed?.height, 100 - 36)
+    }
+
+    func testAPressOnTheFoldedGridLandsOnTheHourUnderIt() {
+        XCTAssertEqual(CalendarGeometry.slotMinute(atY: 100, metrics: folded, slotMinutes: 15), 7 * 60)
+        XCTAssertEqual(CalendarGeometry.dropMinute(atY: 100 + 37, metrics: folded), 7 * 60 + 30)
     }
 }

@@ -65,6 +65,8 @@ pub struct SyncApplied {
     pub changed: u32,
     /// Records waiting for a parent or a newer Pikos.
     pub held: u32,
+    /// Held images to fetch again, since only a fresh download can land them.
+    pub refetch: Vec<RecordAddress>,
 }
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
@@ -89,6 +91,8 @@ pub struct SyncSummary {
     /// A newer Pikos wrote some of what arrived: the status line says to update.
     pub needs_update: bool,
     pub last_fetch_at: Option<String>,
+    pub last_sent_at: Option<String>,
+    pub last_received_at: Option<String>,
 }
 
 /// What turning sync on does when the account already holds a workspace.
@@ -128,6 +132,21 @@ fn parse_name(name: &str) -> Result<RecordName, WorkspaceError> {
     })
 }
 
+fn address(name: &RecordName) -> RecordAddress {
+    RecordAddress {
+        store_name: name.store_name(),
+        name: name.to_string(),
+    }
+}
+
+fn applied(applied: pikos_db::replica::apply::Applied) -> SyncApplied {
+    SyncApplied {
+        changed: applied.changed as u32,
+        held: applied.held as u32,
+        refetch: applied.refetch.iter().map(address).collect(),
+    }
+}
+
 fn parse_clock(clock: &str) -> Result<Hlc, WorkspaceError> {
     clock.parse().map_err(|e| WorkspaceError::InvalidInput {
         message: format!("{e}"),
@@ -158,6 +177,22 @@ impl Workspace {
 
     pub async fn set_sync_paused(&self, paused: bool) -> Result<(), WorkspaceError> {
         Ok(pikos_db::replica::set_paused(&self.pool, paused).await?)
+    }
+
+    pub async fn sync_held_for(&self) -> Result<Option<String>, WorkspaceError> {
+        Ok(pikos_db::replica::held_for(&self.pool).await?)
+    }
+
+    pub async fn hold_sync(&self, reason: String) -> Result<(), WorkspaceError> {
+        Ok(pikos_db::replica::hold(&self.pool, &reason).await?)
+    }
+
+    pub async fn sync_account_user(&self) -> Result<Option<String>, WorkspaceError> {
+        Ok(pikos_db::replica::account_user(&self.pool).await?)
+    }
+
+    pub async fn set_sync_account_user(&self, user: String) -> Result<(), WorkspaceError> {
+        Ok(pikos_db::replica::set_account_user(&self.pool, &user).await?)
     }
 
     /// Forget sync on this device: it joins again as a new one.
@@ -207,13 +242,7 @@ impl Workspace {
     /// The records waiting to send, oldest change first.
     pub async fn pending_records(&self, limit: u32) -> Result<Vec<RecordAddress>, WorkspaceError> {
         let names = pikos_db::replica::build::pending(&self.pool, i64::from(limit)).await?;
-        Ok(names
-            .into_iter()
-            .map(|name| RecordAddress {
-                store_name: name.store_name(),
-                name: name.to_string(),
-            })
-            .collect())
+        Ok(names.iter().map(address).collect())
     }
 
     pub async fn build_records(
@@ -255,22 +284,20 @@ impl Workspace {
         &self,
         records: Vec<SyncRecord>,
     ) -> Result<SyncApplied, WorkspaceError> {
-        let records = records
-            .iter()
+        let records: Vec<(String, FieldMap)> = records
+            .into_iter()
             .map(|r| {
-                let map: FieldMap = r
+                let map = r
                     .fields
                     .iter()
                     .map(|(k, v)| (k.clone(), to_value(v)))
                     .collect();
-                Ok((parse_name(&r.name)?, map))
+                (r.name, map)
             })
-            .collect::<Result<Vec<_>, WorkspaceError>>()?;
-        let applied = pikos_db::replica::apply::apply(&self.pool, &records).await?;
-        Ok(SyncApplied {
-            changed: applied.changed as u32,
-            held: applied.held as u32,
-        })
+            .collect();
+        Ok(applied(
+            pikos_db::replica::apply::apply_fetched(&self.pool, &records).await?,
+        ))
     }
 
     /// Keeps CloudKit's metadata for records it saved or fetched.
@@ -293,6 +320,10 @@ impl Workspace {
         Ok(pikos_db::replica::set_engine_state(&self.pool, &state).await?)
     }
 
+    pub async fn fetch_finished(&self) -> Result<(), WorkspaceError> {
+        Ok(pikos_db::replica::fetch_finished(&self.pool).await?)
+    }
+
     pub async fn sync_summary(&self) -> Result<SyncSummary, WorkspaceError> {
         let summary = pikos_db::replica::summary(&self.pool).await?;
         Ok(SyncSummary {
@@ -302,30 +333,24 @@ impl Workspace {
             held: summary.held,
             needs_update: summary.needs_update,
             last_fetch_at: summary.last_fetch_at,
+            last_sent_at: summary.last_sent_at,
+            last_received_at: summary.last_received_at,
         })
     }
 
     /// Tries every held record again. Call after an update, which may read a format the old build
     /// couldn't.
     pub async fn retry_held_records(&self) -> Result<SyncApplied, WorkspaceError> {
-        let applied = pikos_db::replica::apply::retry_held(&self.pool).await?;
-        Ok(SyncApplied {
-            changed: applied.changed as u32,
-            held: applied.held as u32,
-        })
+        Ok(applied(
+            pikos_db::replica::apply::retry_held(&self.pool).await?,
+        ))
     }
 
     /// Forgets tombstones and holds past retention. Run now and then, such as on launch. Returns the
     /// records whose tombstones went, to delete from CloudKit as well.
     pub async fn expire_sync(&self) -> Result<Vec<RecordAddress>, WorkspaceError> {
         let forgotten = pikos_db::replica::expire(&self.pool).await?;
-        Ok(forgotten
-            .into_iter()
-            .map(|name| RecordAddress {
-                store_name: name.store_name(),
-                name: name.to_string(),
-            })
-            .collect())
+        Ok(forgotten.iter().map(address).collect())
     }
 }
 

@@ -24,7 +24,9 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { NOTICE_TONES } from "@/shared/components/noticeTones";
 function sortPagesCompletedLast(pages: ImportPage[]): ImportPage[] {
   return [...pages].sort((a, b) => {
     if (isDone(a) && isOpen(b)) return 1;
@@ -85,15 +87,11 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <div className="flex shrink-0 items-center gap-3 border-b border-border px-8 py-4">
-        <button
-          aria-label="Cancel import"
-          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          onClick={onCancel}
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
+        <Button aria-label="Cancel import" autoFocus onClick={onCancel} size="icon" variant="ghost">
+          <ArrowLeft size={16} />
+        </Button>
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold">Import Preview</h2>
+          <h2 className="text-lg font-semibold">Import preview</h2>
           <p className="text-sm text-muted-foreground">
             {sourceLabel}: {plan.pages.length} pages in {plan.folders.length} folder
             {plan.folders.length !== 1 ? "s" : ""}
@@ -131,10 +129,10 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
         </div>
 
         {completedCount > 0 && (
-          <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm text-muted-foreground select-none">
+          <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground select-none">
             <input
               checked={skipCompleted}
-              className="h-3.5 w-3.5 cursor-pointer rounded border-border accent-primary"
+              className="h-3.5 w-3.5 rounded border-border accent-primary"
               onChange={(e) => setSkipCompleted(e.target.checked)}
               type="checkbox"
             />
@@ -146,9 +144,9 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
 
       {(plan.warnings.length > 0 || totalSkipped > 0 || plan.meta.transformations.length > 0) && (
         <div className="shrink-0 border-b border-border px-8 py-3">
-          <div className="rounded-md border border-yellow-500/20 bg-yellow-500/5 px-3 py-2">
-            <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-yellow-600 dark:text-yellow-400">
-              <AlertTriangle className="h-3.5 w-3.5" />
+          <div className={cn("rounded-md px-3 py-2", NOTICE_TONES.warning.className)}>
+            <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-text-primary">
+              <AlertTriangle className={cn("h-3.5 w-3.5", NOTICE_TONES.warning.iconClassName)} />
               Import notes
             </p>
             <ul className="max-h-40 space-y-0.5 overflow-y-auto">
@@ -199,19 +197,14 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
       </div>
 
       <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border px-8 py-4">
-        <button
-          className="rounded-md px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          onClick={onCancel}
-        >
-          Cancel
-        </button>
-        <button
-          className="rounded-md bg-interactive-fill px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-interactive-fill/90 disabled:pointer-events-none disabled:opacity-50"
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button
           disabled={importCount === 0}
           onClick={() => onConfirm(skipCompleted)}
+          variant="primary"
         >
           Import {importCount} page{importCount !== 1 ? "s" : ""}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -237,9 +230,9 @@ function FolderGroup({
         onClick={onToggle}
       >
         {expanded ? (
-          <ChevronDown className="h-3 w-3 text-muted-foreground" />
+          <ChevronDown className="size-3.5 text-muted-foreground" />
         ) : (
-          <ChevronRight className="h-3 w-3 text-muted-foreground" />
+          <ChevronRight className="size-3.5 text-muted-foreground" />
         )}
         {icon}
         <span className="min-w-0 truncate font-medium">{folderName}</span>
@@ -253,7 +246,7 @@ function FolderGroup({
               key={`${page.title}-${i}`}
             >
               {isDone(page) ? (
-                <CheckCircle2 className="h-3 w-3 shrink-0 text-green-500" />
+                <CheckCircle2 className="h-3 w-3 shrink-0 text-status-done" />
               ) : (
                 <FileText className="h-3 w-3 shrink-0 text-muted-foreground" />
               )}

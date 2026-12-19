@@ -63,19 +63,15 @@ if (scenariosToRun.length === 0) {
 // ── Vite dev server ─────────────────────────────────────────────────────────
 
 console.log(`Starting Vite on :${PORT} with VITE_TEST_MODE=true VITE_SEED=calendar…`);
-const vite = spawn(
-  "pnpm",
-  ["vite", "--port", String(PORT), "--strictPort"],
-  {
-    cwd: DESKTOP_DIR,
-    env: {
-      ...process.env,
-      VITE_TEST_MODE: "true",
-      VITE_SEED: "calendar",
-    },
-    stdio: ["ignore", "pipe", "pipe"],
-  }
-);
+const vite = spawn("pnpm", ["vite", "--port", String(PORT), "--strictPort"], {
+  cwd: DESKTOP_DIR,
+  env: {
+    ...process.env,
+    VITE_TEST_MODE: "true",
+    VITE_SEED: "calendar",
+  },
+  stdio: ["ignore", "pipe", "pipe"],
+});
 
 let viteExited = false;
 vite.on("exit", (code) => {

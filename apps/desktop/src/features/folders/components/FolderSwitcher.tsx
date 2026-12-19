@@ -1,10 +1,19 @@
 // View picker shown only at md/sm, where the folder sidebar is hidden.
 
-import { CalendarDays, CalendarRange, ChevronDown, FolderPlus, Inbox } from "lucide-react";
+import { CalendarRange, ChevronDown, FolderPlus, Inbox, Sun } from "lucide-react";
 import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { FIELD_CLASS } from "@/shared/components/field";
+import {
+  MENU_ITEM_CLASS,
+  MENU_ITEM_SLOT_CLASS,
+  MENU_SEPARATOR_CLASS,
+} from "@/shared/components/floatingPanel";
+import { FolderSwatch } from "@/shared/components/FolderSwatch";
+import { MenuItemCheck } from "@/shared/components/MenuItemCheck";
+import { sidebarCountLabel } from "@/shared/components/sidebarRow";
 import { usePages } from "@/shared/context/PagesContext";
 
 import { useFolderList } from "../hooks/useFolderList";
@@ -66,51 +75,55 @@ export function FolderSwitcher() {
       <PopoverTrigger asChild>
         <button
           aria-label="Switch view"
-          className="type-ui flex max-w-full min-w-0 items-center gap-1 rounded px-1 py-0.5 text-foreground transition-[background-color] duration-[var(--transition-fast)] hover:bg-surface-hover"
+          className="type-ui flex max-w-full min-w-0 items-center gap-1 rounded px-1 py-0.5 text-foreground transition-[background-color] hover:bg-surface-content-hover"
         >
           <span className="min-w-0 truncate">{activeLabel}</span>
           <ChevronDown className="shrink-0 text-text-tertiary" size={14} />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-56 p-1" sideOffset={6}>
+      <PopoverContent align="start" className="w-56 p-[4px]" sideOffset={6}>
         <Row
           badge={todayCount}
-          icon={<CalendarDays size={14} />}
+          icon={<Sun className="text-icon-today" />}
           isActive={activeViewId === "today"}
           label="Today"
           onSelect={() => handleSelect("today")}
         />
         <Row
           badge={upcomingCount}
-          icon={<CalendarRange size={14} />}
+          icon={<CalendarRange className="text-icon-upcoming" />}
           isActive={activeViewId === "upcoming"}
           label="Upcoming"
           onSelect={() => handleSelect("upcoming")}
         />
         <Row
           badge={inboxCount}
-          icon={<Inbox size={14} />}
+          icon={<Inbox className="text-icon-inbox" />}
           isActive={activeViewId === "inbox"}
           label="Inbox"
           onSelect={() => handleSelect("inbox")}
         />
-        {folders.length > 0 && <div className="my-1 border-t border-border/50" role="separator" />}
+        {folders.length > 0 && <div className={MENU_SEPARATOR_CLASS} role="separator" />}
         {folders.map((folder) => (
           <Row
             badge={pageCountByFolder[folder.id] ?? 0}
-            dot={folder.color ?? undefined}
+            icon={
+              <span className={MENU_ITEM_SLOT_CLASS}>
+                <FolderSwatch color={folder.color} />
+              </span>
+            }
             isActive={activeViewId === folder.id}
             key={folder.id}
             label={folder.name || "Untitled"}
             onSelect={() => handleSelect(folder.id)}
           />
         ))}
-        <div className="my-1 border-t border-border/50" role="separator" />
+        <div className={MENU_SEPARATOR_CLASS} role="separator" />
         {creating ? (
           <div className="px-2 py-1.5">
             <input
               autoFocus
-              className="type-ui-sm w-full rounded border border-border bg-background px-2 py-1 text-foreground placeholder:text-text-tertiary focus-visible:border-ring focus-visible:outline-none"
+              className={cn(FIELD_CLASS, "w-full")}
               onBlur={() => void commitNewFolder()}
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => {
@@ -128,7 +141,7 @@ export function FolderSwitcher() {
           </div>
         ) : (
           <Row
-            icon={<FolderPlus size={14} />}
+            icon={<FolderPlus />}
             isActive={false}
             label="New folder"
             onSelect={() => setCreating(true)}
@@ -141,35 +154,24 @@ export function FolderSwitcher() {
 
 interface RowProps {
   badge?: number;
-  dot?: string | undefined;
   icon?: React.ReactNode;
   isActive: boolean;
   label: string;
   onSelect: () => void;
 }
 
-function Row({ badge, dot, icon, isActive, label, onSelect }: RowProps) {
+function Row({ badge, icon, isActive, label, onSelect }: RowProps) {
   return (
     <button
       aria-current={isActive ? "true" : undefined}
-      className={cn(
-        "type-ui-sm flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-[background-color,color] duration-[var(--transition-fast)]",
-        isActive
-          ? "bg-surface-nav-selected text-foreground"
-          : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
-      )}
+      className={cn(MENU_ITEM_CLASS, "hover:bg-accent")}
       onClick={onSelect}
     >
-      {icon && <span className="shrink-0">{icon}</span>}
-      {dot !== undefined && (
-        <span
-          className="color-dot h-2 w-2 shrink-0 rounded-full"
-          style={{ backgroundColor: dot || "hsl(var(--muted-foreground) / 0.4)" }}
-        />
-      )}
+      <MenuItemCheck checked={isActive} />
+      {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {badge !== undefined && badge > 0 && (
-        <span className="type-ui-sm text-subtle tabular-nums">{badge > 99 ? "99+" : badge}</span>
+        <span className="type-ui-sm text-subtle tabular-nums">{sidebarCountLabel(badge)}</span>
       )}
     </button>
   );

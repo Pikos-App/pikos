@@ -43,21 +43,21 @@ export function SaveStatus({
   return (
     <>
       <div aria-atomic="true" aria-live="assertive" className="sr-only">
-        {errorMessage ? "Failed to save. Please try again." : isSaving ? "Saving…" : ""}
+        {errorMessage ? "Couldn’t save. Try again." : isSaving ? "Saving…" : ""}
       </div>
       {errorMessage && (
         <Tooltip>
           <TooltipTrigger asChild>
             <button
-              aria-label="Save failed. Click to retry"
-              className="type-ui-sm inline-flex items-center gap-1 rounded-md px-2 py-1 text-amber-500/70 transition-colors hover:text-amber-500 focus:outline-none"
+              aria-label="Not saved. Try saving again"
+              className="type-ui-sm inline-flex items-center gap-1 rounded-md px-2 py-1 text-due-soon/70 focus-ring transition-colors hover:text-due-soon"
               onClick={handleRetry}
             >
               <AlertTriangle size={12} strokeWidth={2} />
               <span>Not saved</span>
             </button>
           </TooltipTrigger>
-          <TooltipContent className="max-w-[260px]" side="top">
+          <TooltipContent className="max-w-[calc(260px*var(--ui-text-scale,1))]" side="top">
             {errorMessage}
           </TooltipContent>
         </Tooltip>

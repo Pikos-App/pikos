@@ -18,15 +18,19 @@ pub mod scheduler;
 #[path = "test_support.rs"]
 mod test_support;
 
-#[cfg(test)]
-#[path = "replay.rs"]
-mod replay;
+#[cfg(any(test, feature = "test-support"))]
+pub mod memory_store;
+
+#[cfg(any(test, feature = "test-support"))]
+pub mod replay;
 
 #[cfg(test)]
 #[path = "replay_tests.rs"]
 mod replay_tests;
 
-pub use caldav::{CaldavCredentials, CaldavError, CaldavProvider};
+pub use caldav::{
+    caldav_account_identity, caldav_base_url, CaldavCredentials, CaldavError, CaldavProvider,
+};
 pub use commands::{
     connect_caldav, connect_google, disconnect_account, disconnect_all_accounts, reconnect_caldav,
     refresh_account, refresh_account_auto, release_all_credentials, resync_account,
@@ -36,4 +40,6 @@ pub use engine::{sync_calendar, SyncOutcome};
 pub use google::{GoogleCredentials, GoogleError, GoogleProvider};
 pub use keychain::{Keychain, KeychainError};
 pub use provider::AnyProvider;
-pub use scheduler::{run_sync_loop, PassReport, SchedulerConfig, SyncTrigger, TriggerSource};
+pub use scheduler::{
+    run_sync_loop, PassError, PassReport, SchedulerConfig, SyncTrigger, TriggerSource,
+};

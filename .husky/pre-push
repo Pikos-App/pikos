@@ -1,17 +1,18 @@
 # The same turbo cache miss pre-commit documents.
 unset GIT_DIR
+. scripts/lib/turbo-cache.sh
 
-# A markdown-only push has nothing here that can fail: no test, clippy run or
-# e2e spec reads a committed .md. Without this, fixing a typo in a doc costs the
-# full Rust workspace and a tier-1 e2e run.
-#
-# @{u}..HEAD is what is about to leave the machine. A branch with no upstream
-# has no range to compute, so it runs everything rather than guessing.
-if git rev-parse --verify -q '@{u}' >/dev/null 2>&1; then
-  pushing=$(git diff --name-only '@{u}..HEAD')
-  if [ -n "$pushing" ] && ! printf '%s\n' "$pushing" | grep -qvE '(\.md|\.txt|LICENSE)$'; then
-    DIFF_BASE='@{u}..HEAD' ./scripts/verify.sh || exit 1
-    printf '\033[0;32m✓\033[0m Docs-only push — code gates skipped\n'
+# A push of only docs and CI files has nothing here that can fail, so it runs verify.sh alone.
+# Without this, fixing a typo in a doc or a step in a workflow costs the full Rust workspace and a
+# tier-1 e2e run. With no range to read, everything runs rather than guessing.
+. scripts/lib/push-range.sh
+push_range=$(push_range)
+
+if [ -n "$push_range" ]; then
+  pushing=$(git diff --name-only "$push_range")
+  if printf '%s\n' "$pushing" | only_docs_and_ci; then
+    DIFF_BASE="$push_range" ./scripts/verify.sh || exit 1
+    printf '\033[0;32m✓\033[0m Docs and CI only — unit, Rust and e2e gates skipped\n'
     exit 0
   fi
 fi
@@ -24,12 +25,12 @@ fi
 # crate boundaries. A change to pikos-cli tests pikos-cli; one to pikos-db still tests everything
 # built on it. CI runs every crate on every pull request, which is what makes a local slice safe.
 # The mock e2e lane runs the web app on the mock adapter, so it reads nothing Rust builds. With no
-# upstream, `pushing` is empty and everything runs.
+# range, `pushing` is empty and everything runs.
 rust_crates=all
 rust_desktop=1
 rust_swift=1
-rust_bridge=1
-rust_summary="Rust gates: every crate, because the branch has no upstream to compare with"
+rust_wasm=1
+rust_summary="Rust gates: every crate, because the branch has neither an upstream nor origin/main to compare with"
 smoke_needed=1
 if [ -n "$pushing" ]; then
   slice=$(printf '%s\n' "$pushing" | node scripts/rust-affected.mjs) || {
@@ -41,7 +42,7 @@ if [ -n "$pushing" ]; then
       crates) rust_crates=$value ;;
       desktop) rust_desktop=$value ;;
       swift) rust_swift=$value ;;
-      bridge) rust_bridge=$value ;;
+      wasm) rust_wasm=$value ;;
       summary) rust_summary=$value ;;
     esac
   done <<EOF_SLICE
@@ -51,64 +52,24 @@ EOF_SLICE
   printf '%s\n' "$pushing" | grep -vE '(\.md|\.txt|LICENSE)$' | grep -qvE "$rust_only" || smoke_needed=0
 fi
 
-# Full unit suite. Pre-commit runs it too, through turbo's cache, so this usually
-# replays it for free; it is here for a push whose commits skipped the hook.
+. scripts/lib/gate-timer.sh
+gate_begin pre-push
+
+# Full unit suite. Pre-commit leaves it out, so this is the first place a commit's tests all run.
 echo "Running unit tests (full suite)..."
-pnpm exec turbo test || exit 1
+gate_step "unit suite" pnpm exec turbo test || { gate_end 1; exit 1; }
 printf '\033[0;32m✓\033[0m Unit tests — full suite\n'
 
 # Rust lint + tests — too slow for pre-commit, fine for pre-push.
-#
-# Two Cargo trees, and both need covering: the root workspace is `crates/*` and it *excludes*
-# the Tauri crate, so `--all` inside apps/desktop/src-tauri covers that one crate alone.
 if [ -z "$rust_crates" ] && [ "$rust_desktop" = 0 ] && [ "$rust_swift" = 0 ]; then
   printf '\033[0;32m✓\033[0m %s\n' "$rust_summary"
 elif command -v cargo &>/dev/null; then
-  # CI installs the newest stable Rust, so these gates have to run on it too: an older compiler's
-  # clippy passes code that CI's fails on a lint it doesn't know yet. Offline, it says so and goes on.
-  # rustup check exits non-zero when an update exists, so its lines are read rather than its status.
-  stable=$(rustup check 2>/dev/null | grep '^stable-')
-  case "$stable" in
-    *"update available"*)
-      printf '\033[0;31m✗\033[0m Rust is older than the stable CI runs: %s\n' "${stable#*available: }"
-      echo "  Run: rustup update stable"
-      exit 1
-      ;;
-    "") echo "Couldn't ask rustup for the newest stable Rust, so this may not be CI's clippy." ;;
-  esac
   printf '\033[0;32m✓\033[0m %s\n' "$rust_summary"
 
-  echo "Checking Rust formatting..."
-  cargo fmt --all --check || exit 1
-  if [ -f apps/desktop/src-tauri/Cargo.toml ]; then
-    cargo fmt --check --manifest-path apps/desktop/src-tauri/Cargo.toml || exit 1
-  fi
-  printf '\033[0;32m✓\033[0m Rust formatting\n'
-
-  if [ -n "$rust_crates" ]; then
-    # Husky runs this with sh, so a word list rather than an array. Crate names hold no spaces.
-    if [ "$rust_crates" = all ]; then
-      packages=--workspace
-      label=workspace
-    else
-      packages=""
-      for crate in $rust_crates; do packages="$packages -p $crate"; done
-      label=$rust_crates
-    fi
-
-    echo "Running cargo clippy ($label)..."
-    cargo clippy $packages --all-targets --quiet -- -D warnings || exit 1
-    printf '\033[0;32m✓\033[0m Rust clippy — crates\n'
-
-    # pikos-cli's parser tests skip themselves when the bridge bundle is missing,
-    # and read a stale one when it is out of date — build it so they mean something.
-    if [ "$rust_bridge" = 1 ]; then
-      pnpm --filter @pikos/bridge build >/dev/null || exit 1
-    fi
-
-    echo "Running cargo test ($label)..."
-    cargo test $packages --quiet || exit 1
-    printf '\033[0;32m✓\033[0m Rust tests — crates\n'
+  if [ "$rust_desktop" = 1 ]; then
+    gate_step "rust gate" bash scripts/rust-gate.sh --crates "$rust_crates" || { gate_end 1; exit 1; }
+  else
+    gate_step "rust gate" bash scripts/rust-gate.sh --crates "$rust_crates" --no-desktop || { gate_end 1; exit 1; }
   fi
 
   # CI runs the same check, but only on a push to main or a PR into it, and a
@@ -116,21 +77,21 @@ elif command -v cargo &>/dev/null; then
   # stale Swift traps at launch.
   if [ "$rust_swift" = 1 ]; then
     echo "Checking Swift bindings..."
-    bash scripts/gen-swift-bindings.sh >/dev/null || exit 1
+    gate_step "swift bindings" sh -c 'bash scripts/gen-swift-bindings.sh >/dev/null' || { gate_end 1; exit 1; }
     git diff --exit-code --quiet -- apps/ios/PikosCore/Sources apps/ios/PikosCore/generated \
       || { echo "Swift bindings are stale; commit the regenerated files"; exit 1; }
     printf '\033[0;32m✓\033[0m Swift bindings\n'
   fi
+fi
 
-  if [ "$rust_desktop" = 1 ] && [ -f apps/desktop/src-tauri/Cargo.toml ]; then
-    echo "Running cargo clippy (desktop)..."
-    (cd apps/desktop/src-tauri && cargo clippy --all-targets --quiet -- -D warnings) || exit 1
-    printf '\033[0;32m✓\033[0m Rust clippy — desktop\n'
-
-    echo "Running cargo test (desktop)..."
-    (cd apps/desktop/src-tauri && cargo test --quiet) || exit 1
-    printf '\033[0;32m✓\033[0m Rust tests — desktop\n'
-  fi
+# CI's Wasm Freshness rebuilds the committed package and fails on any difference, and a dependency
+# bump the engine reaches changes it with no recurrence file touched. Docker, not cargo, builds it.
+if [ "$rust_wasm" = 1 ]; then
+  echo "Checking the recurrence wasm package..."
+  gate_step "wasm package" sh -c 'bash scripts/build-recurrence-wasm.sh >/dev/null' || { gate_end 1; exit 1; }
+  git diff --exit-code --quiet -- packages/recurrence-wasm/pkg \
+    || { echo "The recurrence wasm package is stale; commit the rebuilt packages/recurrence-wasm/pkg"; gate_end 1; exit 1; }
+  printf '\033[0;32m✓\033[0m Recurrence wasm package\n'
 fi
 
 # The @smoke e2e tests, on the mock so no Rust build stands in the way — skip when
@@ -138,5 +99,7 @@ fi
 if [ "$smoke_needed" = 0 ]; then
   printf '\033[0;32m✓\033[0m E2E smoke skipped — the push is Rust only, and the mock lane runs none\n'
 elif [ -z "$SKIP_E2E" ]; then
-  pnpm --filter @pikos/desktop test:e2e --project e2e --grep @smoke -x
+  gate_step "e2e smoke" pnpm --filter @pikos/desktop test:e2e --project e2e --grep @smoke -x || { gate_end 1; exit 1; }
 fi
+
+gate_end 0

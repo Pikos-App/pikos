@@ -19,8 +19,13 @@ export function useFindDecorations(
   editor: Editor,
   scroller: RefObject<HTMLElement | null>,
   isOpen: boolean
-): (query: string, activeIndex: number) => void {
-  const paramsRef = useRef<FindParams>({ activeIndex: 0, query: "", range: WHOLE_DOC });
+): (query: string, activeIndex: number, flash?: boolean) => void {
+  const paramsRef = useRef<FindParams>({
+    activeIndex: 0,
+    flash: false,
+    query: "",
+    range: WHOLE_DOC,
+  });
 
   useEffect(() => {
     editor.registerPlugin(createFindPlugin(paramsRef));
@@ -59,11 +64,12 @@ export function useFindDecorations(
     };
   }, [editor, isOpen, scroller]);
 
-  return (query, activeIndex) => {
+  return (query, activeIndex, flash = false) => {
     const starts = docMatches(editor.state.doc, query);
     const active = starts.length > 0 ? starts[activeIndex % starts.length] : undefined;
     paramsRef.current = {
       activeIndex,
+      flash,
       query,
       range: decoratedRange(editor.view, scroller.current, active),
     };

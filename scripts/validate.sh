@@ -48,27 +48,8 @@ if [ -n "$(git -C "$ROOT" status --porcelain packages/recurrence-wasm/pkg)" ]; t
   exit 1
 fi
 
-# The root workspace is `crates/*` and excludes apps/desktop/src-tauri, so `--all` inside
-# src-tauri covers that crate alone and would leave the others unchecked.
-step "cargo fmt --check" "workspace + desktop"
-(cd "$ROOT" && cargo fmt --all --check)
-(cd "$SRC_TAURI" && cargo fmt --check)
-
-step "cargo clippy (workspace)" "zero warnings"
-(cd "$ROOT" && cargo clippy --workspace --all-targets -- -D warnings)
-
-step "cargo test (workspace)" "parser bridge rebuilt first"
-(cd "$ROOT" && pnpm --filter @pikos/bridge build >/dev/null)
-(cd "$ROOT" && cargo test --workspace --quiet)
-
-step "cargo check (desktop)" "zero warnings"
-(cd "$SRC_TAURI" && RUSTFLAGS="-D warnings" cargo check)
-
-step "cargo clippy (desktop)" "zero warnings"
-(cd "$SRC_TAURI" && cargo clippy --all-targets -- -D warnings)
-
-step "cargo test (desktop)" ""
-(cd "$SRC_TAURI" && cargo test --all --quiet)
+step "rust gate" "fmt, clippy at zero warnings and tests, workspace + desktop"
+"$ROOT/scripts/rust-gate.sh"
 
 # Skipped rather than failed when cargo-audit is absent: a missing tool is not a finding, and this
 # is also the pre-release gate on machines that may never have installed it.

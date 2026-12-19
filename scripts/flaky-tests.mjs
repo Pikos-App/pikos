@@ -36,9 +36,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
     ? ["### E2E tests that passed only on a retry", "", ...flaky.map((name) => `- ${name}`)]
     : ["No e2e test needed a retry."];
   console.log(lines.join("\n"));
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+  if (process.env.GITHUB_STEP_SUMMARY)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
   if (flaky.length && process.env.FAIL_ON_FLAKY === "true") {
-    console.error(`${flaky.length} flaky test(s); give each one a backlog item and fix it rather than lean on the retry.`);
+    console.error(
+      `${flaky.length} flaky test(s); give each one a backlog item and fix it rather than lean on the retry.`
+    );
     process.exit(1);
   }
 }

@@ -76,12 +76,8 @@ function payloadStruct(prefix: string, type: string, spec: MessageSpec): string 
   const properties = fields
     .map(([field, fieldType]) => `        public let ${field}: ${swiftType(fieldType)}`)
     .join("\n");
-  const params = fields
-    .map(([field, fieldType]) => `${field}: ${swiftType(fieldType)}`)
-    .join(", ");
-  const assignments = fields
-    .map(([field]) => `            self.${field} = ${field}`)
-    .join("\n");
+  const params = fields.map(([field, fieldType]) => `${field}: ${swiftType(fieldType)}`).join(", ");
+  const assignments = fields.map(([field]) => `            self.${field} = ${field}`).join("\n");
   return [
     header,
     properties,

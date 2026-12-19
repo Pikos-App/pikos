@@ -27,6 +27,8 @@ import type {
   RescheduleVirtualResult,
   SearchResponse,
   SkipOccurrenceInput,
+  SplitSeriesInput,
+  SplitSeriesResult,
   SyncCalendar,
   TagCount,
   TrashedPage,
@@ -55,9 +57,10 @@ import type {
   WorkspaceExportOptions,
   WorkspaceUsageStats,
 } from "@pikos/core";
-import { type StorageError, toStorageError } from "@pikos/core";
+import type { StorageError } from "@pikos/core";
 import { invoke as rawInvoke } from "@tauri-apps/api/core";
 
+import { commandFailed } from "@/shared/adapters/command";
 import { markLocalWrite } from "@/shared/lib/externalChange";
 import { createLogger } from "@/shared/logger";
 
@@ -125,6 +128,7 @@ export const WRITE_COMMANDS = new Set([
   "skip_occurrence",
   "undo_skip_occurrence",
   "reschedule_virtual_occurrence",
+  "split_series",
   "recompute_recurring_schedules",
   "create_folder",
   "update_folder",
@@ -254,7 +258,7 @@ function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> 
   if (import.meta.env.DEV) watchdog(command);
   if (WRITE_COMMANDS.has(command)) markLocalWrite();
   return transport<T>(command, args).catch((err: unknown) => {
-    const error = toStorageError(err);
+    const error = commandFailed(command, err);
     const isWorkspaceDamage = error.kind === "Corrupt" && !READS_ANOTHER_FILE.has(command);
     if (isWorkspaceDamage) reportDamage(error);
     throw error;
@@ -525,6 +529,10 @@ export class TauriSQLiteAdapter implements StorageAdapter {
 
   rescheduleVirtualOccurrence(data: RescheduleVirtualInput): Promise<RescheduleVirtualResult> {
     return invoke<RescheduleVirtualResult>("reschedule_virtual_occurrence", { data });
+  }
+
+  splitSeries(data: SplitSeriesInput): Promise<SplitSeriesResult> {
+    return invoke<SplitSeriesResult>("split_series", { data });
   }
 
   /** Flattened, not wrapped in `{ data }`: the command takes four scalars, which

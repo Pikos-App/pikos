@@ -1,5 +1,5 @@
-//! The networked half of the Calendar Sync panel's commands: `pikos-db`'s pure
-//! account/calendar writers paired with the keychain, autodiscovery and the poll engine.
+//! The networked half of the Calendar Sync panel's commands: `pikos-db`'s account and calendar
+//! writers paired with the keychain, autodiscovery and the poll engine. Desktop-only.
 
 use serde::Serialize;
 use sqlx::SqlitePool;
@@ -15,11 +15,12 @@ use pikos_db::sync_commands::{
 };
 use pikos_db::sync_delta::CalendarProvider;
 
-use crate::caldav::{CaldavCredentials, CaldavProvider};
+use crate::caldav::{caldav_account_identity, caldav_base_url, CaldavCredentials, CaldavProvider};
 use crate::engine::{sync_calendar, SyncOutcome};
 use crate::keychain::Keychain;
 use crate::provider::AnyProvider;
 
+/// One calendar's resync result, for the frontend status display.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarSyncResult {
@@ -27,7 +28,7 @@ pub struct CalendarSyncResult {
     /// `synced` | `offline` | `reconnectNeeded`.
     pub status: String,
     pub full_resync: bool,
-    /// Mirrors `SyncOutcome::Synced`'s `changed` — the scheduler's page-data-changed signal.
+    /// `SyncOutcome::Synced`'s `changed`: the scheduler's page-data-changed signal.
     #[serde(skip)]
     pub changed: bool,
 }
@@ -51,23 +52,27 @@ impl CalendarSyncResult {
     }
 }
 
-/// Discovery runs first, so a bad URL or password fails before anything is persisted.
+/// Connect a CalDAV account from the server and username as typed. Discovery runs first, so a
+/// bad URL or password fails before anything is persisted; then the account and its (disabled)
+/// calendars are saved and the credentials go in the keychain.
 ///
-/// Reconnecting an account already known by (provider, display_name), dormant or
-/// active, reuses its row: dormant re-links detached pages, active avoids syncing
-/// every event twice. The calendar upsert leaves each calendar's
-/// enabled/folder/cursor untouched.
+/// The server is reduced by [`caldav_base_url`] and the account named by
+/// [`caldav_account_identity`] here, so every app connecting through this agrees on one spelling.
+/// An account already known by (provider, display_name), dormant or active, reuses its row:
+/// dormant re-links detached pages, active avoids syncing every event twice. Each calendar's
+/// enabled/folder/cursor is left untouched.
 pub async fn connect_caldav(
     pool: &SqlitePool,
     keychain: Keychain,
-    base_url: String,
-    username: String,
+    typed_base_url: String,
+    typed_username: String,
     password: String,
-    display_name: String,
 ) -> AppResult<AccountWithCalendars> {
+    let base_url = caldav_base_url(&typed_base_url);
+    let display_name = caldav_account_identity(&typed_username, &base_url);
     let creds = CaldavCredentials {
         base_url,
-        username,
+        username: typed_username.trim().to_string(),
         password,
     };
     let remote = CaldavProvider::discover_with(&creds).await?;
@@ -97,13 +102,12 @@ async fn save_caldav(
     Ok(AccountWithCalendars { account, calendars })
 }
 
-/// Swap the stored password, prove it by discovery, then clear the flag that has the
-/// scheduler skipping this account.
+/// Repair a CalDAV account whose password stopped working: swap the stored password, prove it
+/// by discovery, then clear the flag that has the scheduler skipping the account.
 ///
-/// Takes the password alone because the base URL and username already live in the
-/// keychain blob; re-collecting them would let a typo land a *second* account
-/// (identity is `provider + display_name`). A wrong password leaves the existing
-/// credential in place.
+/// Takes the password alone because the base URL and username already live in the keychain
+/// blob; re-collecting them would let a typo land a second account, and identity is
+/// `provider + display_name`. A wrong password leaves the existing credential in place.
 pub async fn reconnect_caldav(
     pool: &SqlitePool,
     keychain: Keychain,
@@ -134,10 +138,12 @@ pub async fn reconnect_caldav(
     Ok(AccountWithCalendars { account, calendars })
 }
 
-/// The account is labelled with the primary calendar's id (the signed-in email).
-/// `open_browser` is handed the consent URL between binding the loopback listener
-/// and waiting on it; Google's Desktop client type requires a real browser.
-/// Reconnecting reuses the row as [`connect_caldav`] does.
+/// Connect a Google account: run the OAuth grant, label the account with the primary
+/// calendar's id (the signed-in email), then persist it and its (disabled) calendars.
+/// `open_browser` gets the consent URL between binding the loopback listener and waiting on
+/// it, because Google's Desktop client type requires a real browser.
+///
+/// Reuses a known account's row like [`connect_caldav`].
 pub async fn connect_google<F>(
     pool: &SqlitePool,
     keychain: Keychain,
@@ -150,7 +156,7 @@ where
     open_browser(pending.authorize_url())?;
     let credentials = pending.complete().await?;
 
-    // Proves the grant reads calendars before anything is persisted.
+    // Prove the grant reads calendars before persisting anything.
     let (remote, display_name) = crate::google::GoogleProvider::list_with(&credentials).await?;
     save_google(pool, &keychain, &credentials, &display_name, &remote).await
 }
@@ -172,27 +178,28 @@ pub(crate) async fn save_google(
     Ok(AccountWithCalendars { account, calendars })
 }
 
+/// An account row a connect has taken, and whether this connect is what created it.
 struct Claimed {
     account: pikos_db::sync_commands::SyncAccount,
-    /// Only a row this connect created may be taken back out when the credential cannot be
-    /// stored. An account that already existed still has its own working credential.
+    /// Only a row this connect created may be taken back out when the credential can't be
+    /// stored; an existing account still has its own working one.
     created: bool,
 }
 
 /// The spelling an existing CalDAV account is stored under, when this identity is
 /// the same user and server written a different way.
 ///
-/// Identity is matched as a string, and the lookup's `COLLATE NOCASE` already absorbs
-/// a difference in case but not a trailing slash. An account stored from an unreduced
-/// typed URL carries `https://caldav.fastmail.com` where a fresh connect builds
-/// `https://caldav.fastmail.com/`. Missing that row adds a second account for one
-/// server and leaves the first one's pages detached.
+/// Identity is matched as a string, and the lookup's `COLLATE NOCASE` absorbs a difference in
+/// case but not a trailing slash. Accounts stored before the connect dialog reduced the typed
+/// URL carry `https://caldav.fastmail.com` where a fresh connect builds
+/// `https://caldav.fastmail.com/`. Missing that row adds a second account for one server and
+/// leaves the first one's pages detached.
 ///
-/// Resolved on connect rather than by rewriting stored identities, so no migration is
-/// owed and a workspace stays readable by the build that wrote it. The narrower
-/// reductions `URL` also applies (a default port, a dot segment) are deliberately
-/// not matched: reaching them would mean splitting an identity into a username and a
-/// URL and agreeing with the frontend on where the seam is.
+/// Resolved on connect rather than by rewriting stored identities, so no migration is owed
+/// and a workspace stays readable by the build that wrote it. The narrower reductions `URL`
+/// also applies (a default port, a dot segment) are deliberately not matched: reaching them
+/// would mean splitting an identity into username and URL and agreeing with the frontend on
+/// where the seam is.
 async fn caldav_stored_identity(pool: &SqlitePool, identity: &str) -> AppResult<String> {
     if find_account_by_identity_impl(pool, PROVIDER_CALDAV, identity)
         .await?
@@ -211,8 +218,8 @@ async fn caldav_stored_identity(pool: &SqlitePool, identity: &str) -> AppResult<
     )
 }
 
-/// Reuse an existing account row on (re)connect, else create one. Shared by both
-/// connect paths so reconnect semantics can't drift between providers.
+/// Reuses an existing account row on (re)connect, else creates one, so both connect paths
+/// share reconnect semantics.
 async fn claim_account(
     pool: &SqlitePool,
     provider: &str,
@@ -279,24 +286,28 @@ pub async fn upsert_calendars(
     Ok(calendars)
 }
 
-/// The row, its calendars, and detached `page_sync` identities stay: a reconnect
-/// reuses them and re-links by `ical_uid`.
+/// Disconnect an account: unsync its calendars, mark it dormant, release its credential. The
+/// row, its calendars and detached `page_sync` identities stay, so a reconnect re-links by
+/// `ical_uid`.
 pub async fn disconnect_account(
     pool: &SqlitePool,
     keychain: Keychain,
     account_id: &str,
 ) -> AppResult<()> {
     go_dormant(pool, account_id).await?;
-    let provider = account_provider_impl(pool, account_id)
-        .await?
-        .unwrap_or_default();
-    release_credential(&keychain, account_id, &provider).await;
+    let provider = account_provider_impl(pool, account_id).await?;
+    if provider.is_none() {
+        // Without the row there is no telling a Google account from a CalDAV one, so a grant
+        // it held stays in the user's connected apps.
+        log::warn!("sync: account {account_id} has no row, so no Google grant was revoked");
+    }
+    release_credential(&keychain, account_id, &provider.unwrap_or_default()).await;
     Ok(())
 }
 
-/// For a caller about to wipe the workspace. Active accounts go dormant first, since
-/// clearing `enabled` is what keeps a poll from writing pages back over the wipe;
-/// then every credential is released, dormant rows included.
+/// Disconnect every account, for a caller about to wipe the workspace. Active accounts go
+/// dormant first, because clearing `enabled` keeps a poll from writing pages back over the
+/// wipe; then every credential is released, dormant rows included.
 pub async fn disconnect_all_accounts(pool: &SqlitePool, keychain: Keychain) -> AppResult<()> {
     for (id, _, disconnected) in all_account_identities_impl(pool).await? {
         // Best-effort: a calendar that won't tear down must not block the wipe.
@@ -309,6 +320,7 @@ pub async fn disconnect_all_accounts(pool: &SqlitePool, keychain: Keychain) -> A
     release_all_credentials(pool, keychain).await
 }
 
+/// The local half of a disconnect: unsync each calendar, then hide the account from the panel.
 async fn go_dormant(pool: &SqlitePool, account_id: &str) -> AppResult<()> {
     for cal in list_sync_calendars_impl(pool, account_id).await? {
         if cal.enabled {
@@ -318,30 +330,39 @@ async fn go_dormant(pool: &SqlitePool, account_id: &str) -> AppResult<()> {
     mark_account_disconnected_impl(pool, account_id).await
 }
 
-/// Revokes every OAuth grant and clears every keychain entry, with no DB writes. The
-/// keychain lives outside `app_data_dir`, so a wipe alone would strand a usable
-/// refresh token keyed to an account id nothing references.
+/// Revoke every OAuth grant and clear every keychain entry, for a caller about to delete the
+/// workspace wholesale. Writes nothing to the database.
+///
+/// The keychain lives outside `app_data_dir`, so a wipe alone would strand a usable refresh
+/// token. The rows are walked for the Google revokes, then the whole service is swept,
+/// because a database replaced outside a disconnect leaves credentials no row names.
 pub async fn release_all_credentials(pool: &SqlitePool, keychain: Keychain) -> AppResult<()> {
     for (id, provider, _) in all_account_identities_impl(pool).await? {
         release_credential(&keychain, &id, &provider).await;
     }
+
+    if let Err(e) = keychain.delete_all() {
+        log::warn!("sync: could not sweep the keychain: {e}");
+    }
+
     Ok(())
 }
 
-/// The OAuth grant is revoked first so the account also drops off the user's
-/// connected-apps list. Both steps are best-effort and idempotent: neither may
-/// block a disconnect the user asked for.
+/// Drop one account's stored secret. The OAuth grant is revoked first so the account leaves
+/// the user's connected-apps list. Both steps are best-effort: neither may block a disconnect.
 async fn release_credential(keychain: &Keychain, account_id: &str, provider: &str) {
     if provider == PROVIDER_GOOGLE {
         if let Err(e) = crate::google::revoke(keychain, account_id).await {
             log::warn!("sync: could not revoke the Google grant for {account_id}: {e}");
         }
     }
-    let _ = keychain.delete(account_id);
+    if let Err(e) = keychain.delete(account_id) {
+        log::warn!("sync: could not delete the stored credential for {account_id}: {e}");
+    }
 }
 
-/// The manual-resync entry point; the scheduler resolves the provider itself so it
-/// can reuse one per pass.
+/// Resync an account through the provider its `provider` column names. The scheduler resolves
+/// the provider itself so it can reuse one per pass.
 pub async fn resync_account_auto(
     pool: &SqlitePool,
     keychain: Keychain,
@@ -352,24 +373,68 @@ pub async fn resync_account_auto(
     resync_account(pool, &provider, account_id).await
 }
 
-/// Per-calendar transport/credential failures surface as `offline`/`reconnectNeeded`
-/// results rather than aborting the whole account.
+/// Resync every enabled calendar on an account through the poll engine. A calendar's
+/// transport or credential failure surfaces as an `offline`/`reconnectNeeded` result and
+/// doesn't abort the account.
+///
+/// Any other calendar failure doesn't stop the calendars after it either. Once they have all
+/// run, the first such failure is returned, so the panel still says the resync went wrong.
 pub async fn resync_account<P: CalendarProvider>(
     pool: &SqlitePool,
     provider: &P,
     account_id: &str,
 ) -> AppResult<Vec<CalendarSyncResult>> {
+    let pass = sync_account_calendars(pool, provider, account_id).await?;
+    match pass.failures.into_iter().next() {
+        Some(failure) => Err(failure.error),
+        None => Ok(pass.results),
+    }
+}
+
+/// One account's pass: a result per calendar that reached an outcome, and the calendars that
+/// failed outright, each kept apart so one can't hide the others.
+pub(crate) struct AccountPass {
+    pub results: Vec<CalendarSyncResult>,
+    pub failures: Vec<CalendarFailure>,
+}
+
+pub(crate) struct CalendarFailure {
+    /// The `sync_calendar` row id, as the engine's log lines name it.
+    pub calendar_id: String,
+    pub error: AppError,
+}
+
+pub(crate) async fn sync_account_calendars<P: CalendarProvider>(
+    pool: &SqlitePool,
+    provider: &P,
+    account_id: &str,
+) -> AppResult<AccountPass> {
     let account = sync_account_row_impl(pool, account_id).await?;
     let calendars = enabled_calendar_rows_impl(pool, account_id).await?;
 
     let mut results = Vec::with_capacity(calendars.len());
+    let mut failures = Vec::new();
     let mut any_reconnect = false;
     let mut any_synced = false;
     for cal in &calendars {
         let Some(folder_id) = cal.folder_id.clone() else {
             continue;
         };
-        let outcome = sync_calendar(pool, provider, &account, cal, &folder_id).await?;
+        let outcome = match sync_calendar(pool, provider, &account, cal, &folder_id).await {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                log::warn!(
+                    "calendar_sync_calendar_failed account={account_id} calendar={} cause={}",
+                    cal.id,
+                    crate::engine::log_cause(&error)
+                );
+                failures.push(CalendarFailure {
+                    calendar_id: cal.id.clone(),
+                    error,
+                });
+                continue;
+            }
+        };
         match outcome {
             SyncOutcome::ReconnectNeeded => any_reconnect = true,
             SyncOutcome::Synced { .. } => any_synced = true,
@@ -378,8 +443,7 @@ pub async fn resync_account<P: CalendarProvider>(
         results.push(CalendarSyncResult::new(&cal.calendar_id, outcome));
     }
 
-    // The flag is account-wide (credentials are), so any rejection sets it and any
-    // clean sync clears it. Write only on a transition to avoid churning updated_at.
+    // Account-wide like the credentials: any rejection sets it, any clean sync clears it.
     let next = if any_reconnect {
         true
     } else if any_synced {
@@ -389,17 +453,18 @@ pub async fn resync_account<P: CalendarProvider>(
     };
     if next != account.reconnect_needed {
         set_reconnect_needed_impl(pool, account_id, next).await?;
-        // The background pass stops polling a flagged account, so without this line
-        // the log shows sync simply going quiet.
+        // A flagged account stops polling, so without this line sync just goes quiet in the log.
         if next {
             log::info!("calendar_sync_reconnect_needed account={account_id}");
         } else {
             log::info!("calendar_sync_reconnected account={account_id}");
         }
     }
-    Ok(results)
+    Ok(AccountPass { results, failures })
 }
 
+/// Refresh an account through the provider its `provider` column names. Pairs with
+/// [`resync_account_auto`].
 pub async fn refresh_account_auto(
     pool: &SqlitePool,
     keychain: Keychain,
@@ -410,15 +475,18 @@ pub async fn refresh_account_auto(
     refresh_account(pool, &provider, account_id).await
 }
 
-/// Discards every enabled calendar's cursor so the next poll enumerates the whole
-/// backfill window: the repair for a mirror that drifted (a change the cursor
-/// advanced past, or an upstream deletion made while nothing was polling).
+/// Re-read an account's calendars in full: discard every enabled calendar's
+/// cursor so the poll that follows enumerates the whole backfill window.
 ///
+/// The repair path for a mirror that has drifted: a change the cursor advanced past (see the
+/// engine's backfill/bootstrap race), or an upstream deletion made while nothing was polling.
 /// Not a teardown: the reconciler no-ops on an unchanged etag, so pages, folders and
-/// `updated_at` stay put, unlike disable then enable.
+/// `updated_at` stay put. The disable and enable toggle would also force a re-read, but it
+/// deletes un-actioned mirrors and detaches owned pages first.
 ///
-/// Only a full enumerate is authoritative, so for CalDAV this also re-arms the
-/// deletion sweep. A Google backfill leaves the sweep disarmed by design.
+/// Only a full enumerate marks its upserts authoritative, so for CalDAV this also re-arms the
+/// deletion sweep, which catches a deletion no incremental delta reported. A Google backfill
+/// leaves the sweep disarmed by design, so a refresh there re-reads without sweeping.
 pub async fn refresh_account<P: CalendarProvider>(
     pool: &SqlitePool,
     provider: &P,

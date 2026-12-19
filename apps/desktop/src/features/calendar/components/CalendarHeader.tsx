@@ -1,11 +1,13 @@
 import type { CalendarDayCount, CalendarViewMode } from "@pikos/core";
 import { buildCalendarDays } from "@pikos/core";
-import { format, isSameMonth, isWithinInterval, startOfDay } from "date-fns";
-import { CalendarRange, ChevronLeft, ChevronRight, Grid3x3 } from "lucide-react";
+import { format, isSameDay, isSameMonth, isWithinInterval, startOfDay } from "date-fns";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
+import { useAppSettings } from "@/shared/context/AppSettingsContext";
+import { useNow } from "@/shared/hooks/useNow";
 
 interface CalendarHeaderProps {
   dayCount: CalendarDayCount;
@@ -14,7 +16,6 @@ interface CalendarHeaderProps {
   onToday: () => void;
   referenceDate: Date;
   viewMode: CalendarViewMode;
-  onViewModeChange: (v: CalendarViewMode) => void;
 }
 
 export function CalendarHeader({
@@ -22,131 +23,100 @@ export function CalendarHeader({
   onNextWeek,
   onPrevWeek,
   onToday,
-  onViewModeChange,
   referenceDate,
   viewMode,
 }: CalendarHeaderProps) {
   const isMonth = viewMode === "month";
-  const visibleDays = buildCalendarDays(referenceDate, dayCount);
+  const isDay = viewMode === "day";
+  const { weekStart } = useAppSettings();
+  const visibleDays = buildCalendarDays(referenceDate, dayCount, weekStart);
   const first = visibleDays[0]!;
   const last = visibleDays[visibleDays.length - 1]!;
-  const today = startOfDay(new Date());
-  // Month view's Today button disables on the visible MONTH, not the visible
-  // week — otherwise it stays live all month long while today is already on screen.
+  const today = startOfDay(useNow());
+  // Month view's Today button tracks the visible month, not the week, or it stays live all month.
   const isCurrentPeriod = isMonth
     ? isSameMonth(today, referenceDate)
     : isWithinInterval(today, { end: last, start: first });
-  const unit = isMonth ? "month" : "week";
+  const unit = isMonth ? "month" : isDay ? "day" : "week";
 
-  const rangeLabel = isMonth
-    ? format(referenceDate, "MMMM yyyy")
-    : isSameMonth(first, last)
-      ? `${format(first, "MMM d")} – ${format(last, "d, yyyy")}`
-      : `${format(first, "MMM d")} – ${format(last, "MMM d, yyyy")}`;
+  const monthTitle = format(isMonth ? referenceDate : first, "MMMM yyyy");
+  const rangeLabel = isMonth ? null : formatVisibleRange(first, last);
 
   return (
     <>
       <h2
-        aria-label={isMonth ? "Visible month" : "Visible week"}
+        aria-label={`Visible ${unit}`}
         aria-live="polite"
-        className="type-ui flex-1 pl-1 text-foreground"
+        className="flex min-w-0 flex-1 items-baseline gap-2 truncate pl-1"
+        title={rangeLabel ? `${monthTitle}, ${rangeLabel}` : monthTitle}
       >
-        {rangeLabel}
+        <span className="type-heading-sm font-semibold! text-foreground">{monthTitle}</span>
+        {rangeLabel && " "}
+        {rangeLabel && (
+          <span className="type-heading-sm font-normal! text-text-tertiary tabular-nums">
+            {rangeLabel}
+          </span>
+        )}
       </h2>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
-            aria-label={`Previous ${unit}`}
-            className="ui-control"
-            onClick={onPrevWeek}
-            size="icon"
-            variant="ghost"
-          >
-            <ChevronLeft size={14} />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          <span className="inline-flex items-center gap-1.5">
-            Previous {unit} <KeyboardShortcut shortcut="ArrowLeft" />
-          </span>
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            aria-label={`Next ${unit}`}
-            className="ui-control"
-            onClick={onNextWeek}
-            size="icon"
-            variant="ghost"
-          >
-            <ChevronRight size={14} />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          <span className="inline-flex items-center gap-1.5">
-            Next {unit} <KeyboardShortcut shortcut="ArrowRight" />
-          </span>
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            aria-label={isMonth ? "Jump to current month" : "Jump to current week"}
-            className="type-ui h-[calc(1.75rem*var(--ui-text-scale,1))] px-2"
+            aria-label="Go to today"
+            className="type-ui"
             disabled={isCurrentPeriod}
             onClick={onToday}
-            size="sm"
-            variant="ghost"
           >
             Today
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">
           <span className="inline-flex items-center gap-1.5">
-            Today <KeyboardShortcut shortcut="t" />
+            Go to today <KeyboardShortcut shortcut="t" />
           </span>
         </TooltipContent>
       </Tooltip>
-      {/* The day count stays a preference (Settings → Calendar days shown); this only picks the shape. */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            aria-label="Time grid view"
-            aria-pressed={!isMonth}
-            className="ui-control"
-            onClick={() => onViewModeChange("time")}
-            size="icon"
-            variant={isMonth ? "ghost" : "secondary"}
-          >
-            <CalendarRange size={14} />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          <span className="inline-flex items-center gap-1.5">
-            Time grid <KeyboardShortcut shortcut="m" />
-          </span>
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            aria-label="Month view"
-            aria-pressed={isMonth}
-            className="ui-control"
-            onClick={() => onViewModeChange("month")}
-            size="icon"
-            variant={isMonth ? "secondary" : "ghost"}
-          >
-            <Grid3x3 size={14} />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          <span className="inline-flex items-center gap-1.5">
-            Month <KeyboardShortcut shortcut="m" />
-          </span>
-        </TooltipContent>
-      </Tooltip>
+      <div className="flex items-center">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              aria-label={`Previous ${unit}`}
+              onClick={onPrevWeek}
+              size="icon"
+              variant="ghost"
+            >
+              <ChevronLeft size={16} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            <span className="inline-flex items-center gap-1.5">
+              Previous {unit} <KeyboardShortcut shortcut="ArrowLeft" />
+            </span>
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button aria-label={`Next ${unit}`} onClick={onNextWeek} size="icon" variant="ghost">
+              <ChevronRight size={16} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            <span className="inline-flex items-center gap-1.5">
+              Next {unit} <KeyboardShortcut shortcut="ArrowRight" />
+            </span>
+          </TooltipContent>
+        </Tooltip>
+      </div>
     </>
   );
+}
+
+/** "Sep 14–20", "Sep 28–Oct 4" or, for one day, "Tue, Sep 15". The title beside it holds the
+ * year, so the range drops it. */
+function formatVisibleRange(first: Date, last: Date): string {
+  const isOneDay = isSameDay(first, last);
+  if (isOneDay) return format(first, "EEE, MMM d");
+
+  const lastFormat = isSameMonth(first, last) ? "d" : "MMM d";
+
+  return `${format(first, "MMM d")}–${format(last, lastFormat)}`;
 }

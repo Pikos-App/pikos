@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 
-import { test as appTest, createFolder, expect, mod, quickAdd } from "./fixtures";
+import {
+  answerMove,
+  test as appTest,
+  createFolder,
+  expect,
+  mod,
+  quickAdd,
+  sidebarRow,
+} from "./fixtures";
 
 appTest(
   "a deleted page leaves every list and search, and comes back from the trash",
@@ -70,10 +78,10 @@ appTest(
     await listRow(app, "open page").click();
 
     await appTest.step(
-      "TRASH-03 it opens in the page-list column under Kept for 30 days",
+      "TRASH-03 it opens in the page-list column under Deleted pages go after 30 days.",
       async () => {
         await openTrash(app);
-        await expect(app.getByText("Kept for 30 days")).toBeVisible();
+        await expect(app.getByText("Deleted pages go after 30 days.")).toBeVisible();
         await expect(app.getByRole("group", { name: "Work" })).toHaveCount(0);
       }
     );
@@ -94,10 +102,7 @@ appTest(
     );
 
     await appTest.step("TRASH-03 leaving it brings the normal list back", async () => {
-      await app
-        .getByRole("group", { name: "Views and folders" })
-        .getByRole("button", { exact: true, name: "Work" })
-        .click();
+      await sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Work").click();
       await expect(app.getByRole("heading", { name: "Trash" })).toHaveCount(0);
       await expect(app.getByRole("group", { name: "Work" })).toBeVisible();
     });
@@ -110,9 +115,7 @@ appTest(
   async ({ app }) => {
     await createFolder(app, "Garden");
     await quickAdd(app, "plant bulbs");
-    const garden = app
-      .getByRole("group", { name: "Views and folders" })
-      .getByRole("button", { exact: true, name: "Garden" });
+    const garden = sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Garden");
     await garden.click({ button: "right" });
     await app.getByRole("menuitem", { name: "Delete" }).click();
     await expect(garden).toHaveCount(0);
@@ -129,7 +132,7 @@ appTest(
 );
 
 appTest(
-  "Empty trash and Delete Forever each ask once, and both are for good",
+  "Empty trash and Delete forever each ask once, and both are for good",
   { tag: ["@TRASH-06"] },
   async ({ app }) => {
     for (const title of ["first gone", "second gone", "third gone"]) {
@@ -138,8 +141,9 @@ appTest(
     }
     await openTrash(app);
 
-    await appTest.step("TRASH-06 Delete Forever on one page asks, then removes it", async () => {
-      await app.getByRole("button", { name: "Delete first gone forever" }).click();
+    await appTest.step("TRASH-06 Delete forever on one page asks, then removes it", async () => {
+      await app.getByRole("button", { name: "More actions for first gone" }).click();
+      await app.getByRole("menuitem", { name: "Delete forever…" }).click();
       const confirm = app.getByRole("alertdialog", { name: "Delete this page forever?" });
       await expect(confirm).toBeVisible();
       await confirm.getByRole("button", { name: "Delete forever" }).click();
@@ -147,11 +151,11 @@ appTest(
     });
 
     await appTest.step("TRASH-06 Empty trash asks once, with no word to type", async () => {
-      await app.getByRole("button", { name: "Empty trash" }).click();
+      await app.getByRole("button", { name: "Empty trash…" }).click();
       const confirm = app.getByRole("alertdialog", { name: "Empty the trash?" });
       await expect(confirm.getByRole("textbox")).toHaveCount(0);
       await confirm.getByRole("button", { name: "Empty trash" }).click();
-      await expect(app.getByText("The trash is empty.")).toBeVisible();
+      await expect(app.getByText("Nothing deleted")).toBeVisible();
     });
 
     await appTest.step("TRASH-06 none of them is found anywhere afterwards", async () => {
@@ -172,7 +176,7 @@ appTest(
     const untouched = async () => {
       await expect(listRow(app, "keep me")).toHaveCount(1);
       await expect(
-        listRow(app, "keep me").getByRole("checkbox", { name: "Mark done" })
+        listRow(app, "keep me").getByRole("checkbox", { name: /^Complete / })
       ).toBeVisible();
     };
     async function pressAll() {
@@ -184,7 +188,7 @@ appTest(
     const dialogs: [string, () => Promise<void>][] = [
       ["Quick Add", () => app.keyboard.press(mod("Mod+n"))],
       ["Search", () => app.keyboard.press(mod("Mod+k"))],
-      ["Settings", () => app.getByRole("button", { name: "Open settings" }).click()],
+      ["Settings", () => app.getByRole("button", { exact: true, name: "Settings" }).click()],
     ];
     for (const [name, open] of dialogs) {
       await appTest.step(`TRASH-07 ${name} open: nothing is deleted or completed`, async () => {
@@ -209,17 +213,18 @@ appTest(
       if (!(await cell.isVisible()))
         await picker.getByRole("button", { name: "Previous month" }).click();
       await cell.click();
-      await app.keyboard.press("Escape");
-      await app.getByRole("button", { name: "Mark done" }).click();
+      await answerMove(app, "All dates");
+      if (await picker.isVisible()) await app.keyboard.press("Escape");
+      await app.getByRole("button", { exact: true, name: "Complete" }).click();
       await expect(
-        app.getByRole("dialog").filter({ hasText: /other days are still open/ })
+        app.getByRole("dialog").filter({ hasText: /days before today are still open/ })
       ).toBeVisible();
       await app.keyboard.press(mod("Mod+Backspace"));
       await app.keyboard.press(mod("Mod+Shift+Backspace"));
       await app.keyboard.press("Escape");
       await expect(listRow(app, "stretch")).toHaveCount(1);
       await expect(
-        listRow(app, "stretch").getByRole("checkbox", { name: "Mark done" })
+        listRow(app, "stretch").getByRole("checkbox", { name: /^Complete / })
       ).toBeVisible();
       await untouched();
     });
@@ -232,7 +237,7 @@ appTest(
   async ({ app }) => {
     const titles = ["sweep one", "sweep two", "sweep three"];
     for (const title of titles) await quickAdd(app, title);
-    const banner = app.getByRole("alert", { name: "3 pages moved to Trash" });
+    const banner = app.getByRole("alert", { name: "Deleted 3 pages" });
     async function deleteAll() {
       for (const title of titles) {
         await listRow(app, title).click({ modifiers: ["ControlOrMeta"] });
@@ -260,7 +265,7 @@ appTest(
 
     await appTest.step("TRASH-11 none of them is left in the trash", async () => {
       await openTrash(app);
-      await expect(app.getByText("The trash is empty.")).toBeVisible();
+      await expect(app.getByText("Nothing deleted")).toBeVisible();
     });
   }
 );

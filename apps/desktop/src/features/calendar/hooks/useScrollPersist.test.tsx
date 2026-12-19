@@ -1,5 +1,5 @@
-// jsdom has no ResizeObserver, so each test installs a mock; a Harness attaches the hook's
-// scrollRef to a div whose clientHeight we control.
+// The hook reads container height via ResizeObserver, which jsdom lacks, so each test installs a manual
+// mock. Harness attaches the hook's scrollRef to a real div whose clientHeight we control.
 
 import type { CollapseGeometry } from "@pikos/core";
 import { buildCollapseGeometry } from "@pikos/core";
@@ -7,10 +7,11 @@ import { act, render } from "@testing-library/react";
 import { type ReactNode, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useScrollPersist } from "./useScrollPersist";
+import { HOUR_LABEL_CLEARANCE_PX, openingScrollTop, useScrollPersist } from "./useScrollPersist";
 
 const STORAGE_KEY = "pikos:test:scrollHour";
 
+// Both bands expanded, so mapHourToY(h, geometry) === h * hourHeight.
 function makeGeometry(): CollapseGeometry {
   return buildCollapseGeometry(
     { bottomCollapsed: false, bottomHour: 22, topCollapsed: false, topHour: 6 },
@@ -25,20 +26,26 @@ interface ProbeRef {
 
 function Harness({
   calendarScrollRequest = null,
+  firstOpenHour = null,
   geometry,
+  isDayLoaded = true,
   onProbe,
   rightPanel = "calendar",
   storageKey = STORAGE_KEY,
 }: {
   calendarScrollRequest?: { hour: number; token: number } | null;
+  firstOpenHour?: number | null;
   geometry: CollapseGeometry;
+  isDayLoaded?: boolean;
   onProbe: (snapshot: ProbeRef) => void;
   rightPanel?: string;
   storageKey?: string;
 }): ReactNode {
   const { containerHeight, scrollRef } = useScrollPersist({
     calendarScrollRequest,
+    firstOpenHour,
     geometry,
+    isDayLoaded,
     rightPanel,
     storageKey,
   });
@@ -59,7 +66,8 @@ function makeProbe() {
   return { probe, update };
 }
 
-/** The clientHeight stub covers elements rendered after `install` and reverts on `restore`. */
+/** Install a mock ResizeObserver + clientHeight stub. The clientHeight stub is
+ * scoped to elements rendered AFTER `install` and reverts on `restore`. */
 function installResizeObserver(initialHeight: number) {
   const observers: Array<{
     target: Element;
@@ -127,7 +135,7 @@ describe("useScrollPersist — initial restore", () => {
     const ro = installResizeObserver(800);
     const { probe, update } = makeProbe();
     render(<Harness geometry={makeGeometry()} onProbe={update} />);
-    expect(probe.scrollEl?.scrollTop).toBe(9 * 64);
+    expect(probe.scrollEl?.scrollTop).toBe(9 * 64 - HOUR_LABEL_CLEARANCE_PX);
     ro.restore();
   });
 
@@ -136,7 +144,33 @@ describe("useScrollPersist — initial restore", () => {
     vi.setSystemTime(new Date(2026, 0, 1, 10, 0, 0));
     const { probe, update } = makeProbe();
     render(<Harness geometry={makeGeometry()} onProbe={update} />);
-    expect(probe.scrollEl?.scrollTop).toBe(9 * 64);
+    // 10am → currentHour−1 = 9 > 7 → expect 9.
+    expect(probe.scrollEl?.scrollTop).toBe(9 * 64 - HOUR_LABEL_CLEARANCE_PX);
+    ro.restore();
+  });
+
+  it("with no saved value, waits for the day's pages and opens on its first open block", () => {
+    const ro = installResizeObserver(800);
+    vi.setSystemTime(new Date(2026, 0, 1, 11, 20, 0));
+    const { probe, update } = makeProbe();
+    const geometry = makeGeometry();
+    const { rerender } = render(
+      <Harness firstOpenHour={null} geometry={geometry} isDayLoaded={false} onProbe={update} />
+    );
+    expect(probe.scrollEl?.scrollTop).toBe(0);
+
+    rerender(<Harness firstOpenHour={7} geometry={geometry} isDayLoaded onProbe={update} />);
+
+    expect(probe.scrollEl?.scrollTop).toBe(7 * 64 - HOUR_LABEL_CLEARANCE_PX);
+    ro.restore();
+  });
+
+  it("a saved value doesn't wait for the day's pages", () => {
+    localStorage.setItem(STORAGE_KEY, "9");
+    const ro = installResizeObserver(800);
+    const { probe, update } = makeProbe();
+    render(<Harness geometry={makeGeometry()} isDayLoaded={false} onProbe={update} />);
+    expect(probe.scrollEl?.scrollTop).toBe(9 * 64 - HOUR_LABEL_CLEARANCE_PX);
     ro.restore();
   });
 
@@ -146,7 +180,8 @@ describe("useScrollPersist — initial restore", () => {
     vi.setSystemTime(new Date(2026, 0, 1, 8, 0, 0));
     const { probe, update } = makeProbe();
     render(<Harness geometry={makeGeometry()} onProbe={update} />);
-    expect(probe.scrollEl?.scrollTop).toBe(7 * 64);
+    // 8am → currentHour−1 = 7, floor 7 → expect 7.
+    expect(probe.scrollEl?.scrollTop).toBe(7 * 64 - HOUR_LABEL_CLEARANCE_PX);
     ro.restore();
   });
 
@@ -167,11 +202,11 @@ describe("useScrollPersist — re-render semantics", () => {
     const { probe, update } = makeProbe();
     const initialGeom = makeGeometry();
     const { rerender } = render(<Harness geometry={initialGeom} onProbe={update} />);
-    expect(probe.scrollEl?.scrollTop).toBe(576);
+    expect(probe.scrollEl?.scrollTop).toBe(576 - HOUR_LABEL_CLEARANCE_PX);
 
     if (probe.scrollEl) probe.scrollEl.scrollTop = 1200;
     rerender(<Harness geometry={makeGeometry()} onProbe={update} />);
-    // Restore must NOT re-fire — the in-session scroll position is preserved.
+    // Restore must not re-fire: the in-session scroll position is preserved.
     expect(probe.scrollEl?.scrollTop).toBe(1200);
     ro.restore();
   });
@@ -185,7 +220,7 @@ describe("useScrollPersist — persistence on scroll", () => {
     render(<Harness geometry={makeGeometry()} onProbe={update} />);
 
     const el = probe.scrollEl!;
-    el.scrollTop = 11 * 64; // 11am
+    el.scrollTop = 11 * 64 - HOUR_LABEL_CLEARANCE_PX; // 11am
     el.dispatchEvent(new Event("scroll"));
 
     act(() => {
@@ -193,6 +228,22 @@ describe("useScrollPersist — persistence on scroll", () => {
     });
 
     expect(Number(localStorage.getItem(STORAGE_KEY))).toBeCloseTo(11);
+    ro.restore();
+  });
+
+  it("saves the same hour a restore scrolled to, so reopening never drifts upward", () => {
+    vi.useFakeTimers();
+    localStorage.setItem(STORAGE_KEY, "9");
+    const ro = installResizeObserver(800);
+    const { probe, update } = makeProbe();
+    render(<Harness geometry={makeGeometry()} onProbe={update} />);
+
+    probe.scrollEl!.dispatchEvent(new Event("scroll"));
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+
+    expect(Number(localStorage.getItem(STORAGE_KEY))).toBeCloseTo(9);
     ro.restore();
   });
 
@@ -232,5 +283,31 @@ describe("useScrollPersist — container height tracking", () => {
     });
     expect(probe.containerHeight).toBe(1024);
     ro2.restore();
+  });
+});
+
+describe("openingScrollTop", () => {
+  const geometry = makeGeometry();
+  const top = (hour: number) => hour * 64 - HOUR_LABEL_CLEARANCE_PX;
+
+  it("opens on the hour of the day's first open block when now stays in view", () => {
+    expect(openingScrollTop(7.5, new Date(2026, 8, 15, 11, 20), geometry, 600)).toBe(top(7));
+  });
+
+  it("stops short of the first block where going further would push now off the foot", () => {
+    const now = new Date(2026, 8, 15, 16, 0);
+
+    expect(openingScrollTop(7, now, geometry, 400)).toBe(16 * 64 - 400 + 48);
+  });
+
+  it("keeps the hour before now when the first block is later than that", () => {
+    const now = new Date(2026, 8, 15, 10, 0);
+
+    expect(openingScrollTop(14, now, geometry, 600)).toBe(top(9));
+    expect(openingScrollTop(null, now, geometry, 600)).toBe(top(9));
+  });
+
+  it("never opens above 7am with nothing earlier on the day", () => {
+    expect(openingScrollTop(null, new Date(2026, 8, 15, 5, 0), geometry, 600)).toBe(top(7));
   });
 });

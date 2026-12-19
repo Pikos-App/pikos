@@ -9,7 +9,7 @@ import { renderHookWithProviders } from "@/test/renderWithProviders";
 import { useCalendarDate } from "./CalendarDateContext";
 import { usePages } from "./PagesContext";
 import { useUI } from "./UIContext";
-import { useWorkspace } from "./WorkspaceContext";
+import { useWorkspace, useWorkspaceInternal } from "./WorkspaceContext";
 
 function setup() {
   return renderHookWithProviders(() => useUI());
@@ -198,6 +198,7 @@ describe("openPage", () => {
 describe("stepHistory", () => {
   async function openThree() {
     const hook = renderHookWithProviders(() => ({
+      internal: useWorkspaceInternal(),
       pages: usePages(),
       ui: useUI(),
       workspace: useWorkspace(),
@@ -223,6 +224,33 @@ describe("stepHistory", () => {
 
     await act(() => hook.result.current.ui.stepHistory(1));
     expect(hook.result.current.ui.activePageId).toBe(ids[2]);
+  });
+
+  it("steps back from a page that replaced the open one to the page before it", async () => {
+    const { hook, ids } = await openThree();
+    let copy!: string;
+    await act(async () => {
+      copy = (await hook.result.current.pages.createPage({ title: "Three" })).id;
+    });
+    act(() =>
+      hook.result.current.internal.eventBus.emit("page:replaced", { from: ids[2]!, to: copy })
+    );
+    expect(hook.result.current.ui.activePageId).toBe(copy);
+
+    await act(() => hook.result.current.ui.stepHistory(-1));
+    expect(hook.result.current.ui.activePageId).toBe(ids[1]);
+  });
+
+  it("returns from the calendar to the page that replaced the one left open", async () => {
+    const { hook, ids } = await openThree();
+    act(() => hook.result.current.ui.setRightPanel("calendar"));
+
+    act(() =>
+      hook.result.current.internal.eventBus.emit("page:replaced", { from: ids[2]!, to: "copy" })
+    );
+    act(() => hook.result.current.ui.setRightPanel("editor"));
+
+    expect(hook.result.current.ui.activePageId).toBe("copy");
   });
 
   it("passes over a page deleted since it was opened", async () => {

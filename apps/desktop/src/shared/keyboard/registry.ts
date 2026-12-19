@@ -14,9 +14,10 @@ export type Binding = {
    */
   label?: string;
   group?: string;
-  /** False for a command that opens the command palette: run from inside it, it
-   *  only closes the palette it was chosen in. Static rather than a `when` gate,
-   *  which the palette's snapshot reads a render stale. */
+  /** False for a command that means nothing chosen from the palette: one that opens
+   *  the palette, which would only close it, or a step back that depends on where
+   *  focus was. Static rather than a `when` gate, which the palette's snapshot reads
+   *  a render stale. */
   inPalette?: boolean;
   /** Lists after every command that matches the palette's filter as well, so the
    *  palette never opens with it highlighted for a stray Enter. */
@@ -281,6 +282,22 @@ export const Keyboard = {
     }
 
     store.set(binding.id, { ...binding, parsed, scope });
+  },
+
+  /** Runs the active command of this label as its key would, for a menu bar item that stands for
+   *  it, so the item can't drift from the key. Stands down under a dialog as the key does. */
+  runCommand(label: string): void {
+    const isDialogOpen = isBlockingDialogOpen();
+    const binding = Keyboard.listActiveBindings().find(
+      (b) => b.label === label && !(isDialogOpen && !b.allowInInputs) && (b.when?.() ?? true)
+    );
+    if (!binding) return;
+
+    try {
+      binding.handler(new KeyboardEvent("keydown"));
+    } catch (err) {
+      log.error(`Handler failed for ${binding.id}`, err);
+    }
   },
 
   setActiveScopes(scopes: string[]): void {

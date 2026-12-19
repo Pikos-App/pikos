@@ -22,8 +22,8 @@ export interface SeedContext {
   /** Which path is planting the seed. A scenario may want to do more on one
    *  than the other — see `synced`. */
   phase: "launch" | "reset";
-  /** Tutorial hands the first page back so the shell can navigate to it. */
-  setPendingNavigation: (nav: { pageId: string; folderId: string }) => void;
+  /** Tutorial opens the app the way a first launch does. */
+  markFirstLaunch: () => void;
 }
 
 export type SeedLoader = (ctx: SeedContext) => Promise<void>;
@@ -88,12 +88,10 @@ export const SEED_LOADERS: Record<SeedName, SeedLoader> = {
     const { plantSyncedLayer } = await import("./plant");
     await plantSyncedLayer(adapter);
   },
-  tutorial: async ({ adapter, setPendingNavigation }) => {
+  tutorial: async ({ adapter, markFirstLaunch }) => {
     const { seedTutorial } = await import("./tutorial");
-    const result = await seedTutorial(adapter);
-    if (result) {
-      setPendingNavigation({ folderId: result.folderId, pageId: result.welcomePageId });
-    }
+    const folderId = await seedTutorial(adapter);
+    if (folderId !== null) markFirstLaunch();
   },
   wide: DEV_LOADERS?.wide ?? unavailable,
 };

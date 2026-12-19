@@ -33,7 +33,7 @@ appTest("page list renders under 16ms on folder switch @perf-prod", async ({ app
 
   await app
     .getByRole("toolbar", { name: "Folder actions" })
-    .getByRole("button", { name: "New Folder" })
+    .getByRole("button", { name: "New folder" })
     .click();
   await app.keyboard.press("Enter");
 
@@ -143,7 +143,7 @@ appTest("quick add has no long tasks during NLP input @perf-prod", async ({ app 
   await observeLongTasks(app, "__perfQA");
 
   await app.keyboard.press(mod("Mod+n"));
-  await expect(app.getByRole("dialog", { name: "Quick add" })).toBeVisible();
+  await expect(app.getByRole("dialog", { name: "Quick Add" })).toBeVisible();
   await app.keyboard.type("weekly team standup @tomorrow at 9am !high #work #meetings", {
     delay: 15,
   });

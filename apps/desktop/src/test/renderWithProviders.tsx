@@ -10,14 +10,17 @@ import {
 } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { setMockStorageFactory } from "@/shared/adapters/mockStorageChunk";
 import { AppSettingsProvider } from "@/shared/context/AppSettingsContext";
 import { CalendarDnDProvider } from "@/shared/context/CalendarDnDContext";
+import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { ImportProvider } from "@/shared/context/ImportContext";
 import { InterfaceSettingsProvider } from "@/shared/context/InterfaceSettingsContext";
 import { PagesProvider } from "@/shared/context/PagesContext";
 import { RecurringGapDialogProvider } from "@/shared/context/RecurringGapDialogContext";
 import { SelectionProvider } from "@/shared/context/SelectionContext";
+import { SeriesMoveProvider } from "@/shared/context/SeriesMoveContext";
 import { UIProvider } from "@/shared/context/UIContext";
 import { UndoDeleteProvider } from "@/shared/context/UndoDeleteContext";
 import { WorkspaceProvider } from "@/shared/context/WorkspaceContext";
@@ -41,7 +44,13 @@ function TestProviders({ children }: { children: ReactNode }) {
                 <CalendarDnDProvider>
                   <UndoDeleteProvider>
                     <RecurringGapDialogProvider>
-                      <InterfaceSettingsProvider>{children}</InterfaceSettingsProvider>
+                      <SeriesMoveProvider>
+                        <CalendarSettingsProvider>
+                          <InterfaceSettingsProvider>
+                            <TooltipProvider>{children}</TooltipProvider>
+                          </InterfaceSettingsProvider>
+                        </CalendarSettingsProvider>
+                      </SeriesMoveProvider>
                     </RecurringGapDialogProvider>
                   </UndoDeleteProvider>
                 </CalendarDnDProvider>

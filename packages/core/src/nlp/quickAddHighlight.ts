@@ -42,16 +42,40 @@ export function quickAddHighlightTokens(line: string, title: string): QuickAddHi
   const lineWords = considered.map((word) => normalised(line.slice(word.start, word.end)));
   const kept = commonSubsequence(lineWords, titleWords);
 
+  let previousWhen: QuickAddHighlightToken | undefined;
   considered.forEach((word, index) => {
-    if (kept.has(index)) return;
-    tokens.push({ ...word, kind: kindOf(line.slice(word.start, word.end)) });
+    if (kept.has(index)) {
+      previousWhen = undefined;
+      return;
+    }
+
+    const previous = tokens[tokens.length - 1];
+    const endsPreviousToken = previous?.end === word.start;
+    if (previous && endsPreviousToken) {
+      previous.end = word.end;
+      return;
+    }
+
+    const kind = kindOf(line.slice(word.start, word.end));
+    // A run of when-words, like "tomorrow at 3pm", is one phrase, so it reads as one pill.
+    if (kind === "when" && previousWhen) {
+      previousWhen.end = word.end;
+      return;
+    }
+    const token = { ...word, kind };
+    tokens.push(token);
+    previousWhen = kind === "when" ? token : undefined;
   });
 
   return tokens.sort((a, b) => a.start - b.start);
 }
 
+/**
+ * Each end mark is a word of its own, because the parser moves one left behind by a token onto the
+ * word before it: "dentist thursday !" is titled "dentist!".
+ */
 function splitWords(text: string): Word[] {
-  return [...text.matchAll(/\S+/g)].map((match) => ({
+  return [...text.matchAll(/[.!?](?=[.!?]*(?:\s|$))|\S+?(?=[.!?]*(?:\s|$))/g)].map((match) => ({
     end: match.index + match[0].length,
     start: match.index,
   }));

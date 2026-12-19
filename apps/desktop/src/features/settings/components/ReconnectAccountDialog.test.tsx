@@ -1,4 +1,4 @@
-import type { SyncAccount } from "@pikos/core";
+import { StorageError, type SyncAccount } from "@pikos/core";
 import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -58,7 +58,7 @@ describe("ReconnectAccountDialog", () => {
     const onOpenChange = vi.fn();
     render({
       onOpenChange,
-      onReconnect: () => Promise.reject(new Error("Bad credentials")),
+      onReconnect: () => Promise.reject(new StorageError("Invalid", "Bad credentials")),
     });
 
     fireEvent.change(screen.getByLabelText("App password"), { target: { value: "wrong" } });
@@ -78,5 +78,41 @@ describe("ReconnectAccountDialog", () => {
     expect(screen.queryByLabelText("App password")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Sign in with Google" }));
     expect(onReconnectGoogle).toHaveBeenCalled();
+  });
+
+  it("reconnects on Return in the password field, once a password is in", async () => {
+    const onReconnect = vi.fn(() => Promise.resolve());
+    render({ onReconnect });
+    const field = screen.getByLabelText("App password");
+    const form = field.closest("form");
+    if (!form) throw new Error("the password field isn't in a form, so Return does nothing");
+
+    fireEvent.submit(form);
+    expect(onReconnect).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: "new-pw" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(onReconnect).toHaveBeenCalledWith("new-pw"));
+  });
+
+  it("draws Cancel bordered beside the one filled button", () => {
+    render();
+
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveAttribute(
+      "data-variant",
+      "default"
+    );
+  });
+
+  it("offers a Google account a Cancel too, with Return on Sign in", () => {
+    const onOpenChange = vi.fn();
+    render({
+      account: { ...CALDAV, displayName: "you@gmail.com", provider: "google" },
+      onOpenChange,
+    });
+
+    expect(screen.getByRole("button", { name: "Sign in with Google" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

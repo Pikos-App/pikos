@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DATA = join(ROOT, "apps/marketing/src/data/app.json");
@@ -22,6 +22,12 @@ const RATIO = 1.5;
 const TWO_FRAMES_MS = 2 * (1000 / 60);
 /** What /speed shows, by its key in the data. */
 const INTERACTIONS = ["openDirect", "search", "switchView", "complete", "rename", "weekCold"];
+/** A long page at its longest has bars of its own, in milliseconds, on every shape measured: first
+ *  paint, a letter mid-page and Find's first letter. First paint's bar catches a regression, a
+ *  second read or a lost first screen, with room over today's 135 to 141. Find's is the instant
+ *  bar, 100 ms (PKOS-0251). Enter is measured and not held. */
+const LONG_PAGE_WORDS = 500_000;
+const LONG_PAGE_BARS = { open: 160, key: 90, findFirst: 100 };
 /** Code that runs in the app. A test file can't move a timing, so it doesn't stale the numbers. */
 const PRODUCT_CODE = [
   "apps/desktop/src",
@@ -40,6 +46,28 @@ const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8"
 function allowed(reference, instant) {
   const ratioLimit = Math.max(reference * RATIO, reference + TWO_FRAMES_MS);
   return instant ? Math.max(INSTANT_MS, ratioLimit) : ratioLimit;
+}
+
+/** What keeps the longest page off its bars, one line each; none when every shape is under them. */
+export function longPageProblems(data) {
+  const problems = [];
+  const longest = (data.longPage ?? []).filter((p) => p.words === LONG_PAGE_WORDS);
+  if (longest.length === 0) {
+    problems.push(`no long page of ${LONG_PAGE_WORDS.toLocaleString("en-US")} words`);
+  }
+  for (const page of longest) {
+    for (const [key, bar] of Object.entries(LONG_PAGE_BARS)) {
+      const ms = page[key]?.ms;
+      if (ms == null) {
+        problems.push(`no ${key} on the ${page.shape} page`);
+      } else if (ms >= bar) {
+        problems.push(
+          `${key} on a ${LONG_PAGE_WORDS.toLocaleString("en-US")}-word ${page.shape} page: ${Math.round(ms)} ms, not under ${bar} ms`
+        );
+      }
+    }
+  }
+  return problems;
 }
 
 function main() {
@@ -82,6 +110,8 @@ function main() {
     }
   }
 
+  problems.push(...longPageProblems(data));
+
   if (problems.length > 0) {
     console.error("Speed gate (PKOS-0133) fails:");
     for (const p of problems) console.error(`  - ${p}`);
@@ -92,8 +122,8 @@ function main() {
   }
   const largest = Math.max(...data.sizes.map((s) => s.seeded));
   console.log(
-    `Speed gate passed: every action within PKOS-0133 from ${data.sizes[0].seeded} to ${largest.toLocaleString("en-US")} pages, measured ${data.measured} at ${data.build.commit}.`
+    `Speed gate passed: every action within PKOS-0133 from ${data.sizes[0].seeded} to ${largest.toLocaleString("en-US")} pages, and a ${LONG_PAGE_WORDS.toLocaleString("en-US")}-word page under its bars, measured ${data.measured} at ${data.build.commit}.`
   );
 }
 
-main();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();

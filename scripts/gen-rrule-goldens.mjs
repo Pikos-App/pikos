@@ -89,17 +89,12 @@ for (const rrule of RULES) {
       ...RRule.parseString(rrule),
       dtstart: toFakeUtc(dtstart),
     });
-    const occurrences = rule
-      .all((_, i) => i < OCCURRENCE_LIMIT)
-      .map(fromFakeUtc);
+    const occurrences = rule.all((_, i) => i < OCCURRENCE_LIMIT).map(fromFakeUtc);
     cases.push({ rrule, dtstart, occurrences });
   }
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const out = path.join(
-  here,
-  "../crates/pikos-recurrence/tests/fixtures/rrule_js_goldens.json"
-);
+const out = path.join(here, "../crates/pikos-recurrence/tests/fixtures/rrule_js_goldens.json");
 writeFileSync(out, JSON.stringify({ limit: OCCURRENCE_LIMIT, cases }, null, 1) + "\n");
 console.log(`wrote ${cases.length} cases to ${out}`);

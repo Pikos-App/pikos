@@ -1,8 +1,9 @@
 /** The px ladder the editor and the calendar both offer: one list so the two rows render the same
- *  options. The top is 2× the editor default because that is the size the accessibility guidance
- *  asks text to reach; the bottom is for the calendar, where a narrow day column makes fitting
- *  another event title beat reading comfort. */
-export const TEXT_SIZES = [10, 12, 14, 16, 18, 20, 22, 24, 28] as const;
+ *  options. The top is about 2× the editor default because that is the size the accessibility
+ *  guidance asks text to reach; the bottom is for the calendar, where a narrow day column makes
+ *  fitting another event title beat reading comfort. 15 is the editor default, kept beside the
+ *  even steps so every size stored before it was the default stays on the ladder. */
+export const TEXT_SIZES = [10, 12, 14, 15, 16, 18, 20, 22, 24, 28] as const;
 
 export type TextSize = (typeof TEXT_SIZES)[number];
 

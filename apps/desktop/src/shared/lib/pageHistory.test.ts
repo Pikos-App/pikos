@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { EMPTY_PAGE_HISTORY, type PageHistory, stepPageHistory, visitPage } from "./pageHistory";
+import {
+  EMPTY_PAGE_HISTORY,
+  type PageHistory,
+  replaceCurrentPage,
+  stepPageHistory,
+  visitPage,
+} from "./pageHistory";
 
 const allOpen = () => true;
 
@@ -83,5 +89,20 @@ describe("stepPageHistory", () => {
     const back = stepPageHistory(visitAll(["a", "b"]), null, -1, allOpen);
 
     expect(back?.id).toBe("b");
+  });
+});
+
+describe("replaceCurrentPage", () => {
+  it("puts the new page where history stands, leaving earlier visits to the old one", () => {
+    const history = replaceCurrentPage(visitAll(["a", "b", "a"]), "a", "c");
+
+    expect(history.entries.map((e) => e.id)).toEqual(["a", "b", "c"]);
+    expect(landsOn(history)).toBe("c");
+  });
+
+  it("leaves history alone when it stands on another page", () => {
+    const history = visitAll(["a", "b"]);
+
+    expect(replaceCurrentPage(history, "a", "c")).toBe(history);
   });
 });

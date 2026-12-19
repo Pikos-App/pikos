@@ -4,17 +4,18 @@
 // A thin shell plus a body that unmounts on close, so reopening resets all state via useState
 // initializers with no reset effect.
 
-import type { PagePriority, ParsedInput, ParseResult } from "@pikos/core";
+import type { Page, PagePriority, ParsedInput, ParseResult } from "@pikos/core";
 import {
+  computeScheduleTransition,
   datesNewPageToday,
   DAY_BEFORE_MINUTES,
   folderIdForNewPage,
   fuzzyMatchFolder,
   getLocalTimezone,
+  isAllDayIso,
   localToday,
   NLP_PRIORITY_MAP,
   parseInput,
-  PRIORITY_COLORS,
   quickAddHighlightTokens,
   snapScheduleToRule,
   storageErrorUserMessage,
@@ -22,22 +23,36 @@ import {
   writableFolders,
 } from "@pikos/core";
 import { Bell } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type React from "react";
 
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import {
+  FLOATING_PANEL_CLASS,
+  FLOATING_PANEL_OVERLAY_CLASS,
+} from "@/shared/components/floatingPanel";
+import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
+import { Keycap } from "@/shared/components/Keycap";
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
+import { propertyChipClass } from "@/shared/components/propertyChip";
 import { MOD_KEY_SPOKEN } from "@/shared/constants/platform";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 import type { NewPageFields } from "@/shared/context/usePageWrites";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { useCalendarDayInView } from "@/shared/hooks/useCalendarDays";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { createLogger } from "@/shared/logger";
+import { showQuickAddLanding } from "@/shared/quickAddGhost";
 
 import { useQuickAddPlaceholder } from "../hooks/useQuickAddPlaceholder";
+import { type Added, useShowWhereAdded } from "../hooks/useShowWhereAdded";
+import type { QuickAddDraft } from "./quickAddDraft";
+import { forgetQuickAddDraft, keepQuickAddDraft, recentQuickAddDraft } from "./quickAddDraft";
 import { QuickAddInput } from "./QuickAddInput";
 
 const log = createLogger("QuickAddDialog");
@@ -59,9 +74,21 @@ function firstParsed(result: ParseResult): ParsedInput | undefined {
   return result.type === "finite" ? result.inputs[0] : result.input;
 }
 
+interface Schedule {
+  start: string | null;
+  end: string | null;
+}
+
+const NO_SCHEDULE: Schedule = { end: null, start: null };
+
+function typedSchedule(result: ParseResult | undefined): Schedule {
+  const parsed = result && firstParsed(result);
+  return { end: parsed?.scheduledEnd ?? null, start: parsed?.scheduledStart ?? null };
+}
+
 function reminderChipLabel(minutes: number): string {
   if (minutes === DAY_BEFORE_MINUTES) return "Day before";
-  if (minutes === 0) return "At time";
+  if (minutes === 0) return "At the time";
   if (minutes < 60) return `${minutes} min before`;
   if (minutes % 1440 === 0) {
     const days = minutes / 1440;
@@ -74,47 +101,70 @@ function reminderChipLabel(minutes: number): string {
 export function QuickAddDialog() {
   const { openDialog, setOpenDialog } = useUI();
   const isOpen = openDialog === "quick-add";
+  const { markInCalendar, showWhereAdded } = useShowWhereAdded();
+  const bodyRef = useRef<QuickAddBodyHandle>(null);
 
   // Mod+N opens the dialog from anywhere; idempotent when already open.
   useKeyboardShortcut("Mod+N", () => setOpenDialog("quick-add"), {
     allowInInputs: true,
-    group: "Navigation",
+    group: "Pages",
     label: "New page",
   });
 
+  /** Only a close the person asked for, like Escape or a click away, comes through here: adding a
+   *  page closes through `onClose`, and leaves no draft. */
   function handleOpenChange(next: boolean) {
+    const draft = next ? null : bodyRef.current?.draft();
+    if (draft) keepQuickAddDraft(draft);
     setOpenDialog(next ? "quick-add" : null);
   }
 
   return (
     <Dialog onOpenChange={handleOpenChange} open={isOpen}>
       <DialogContent
-        aria-label="Quick add"
-        className="top-[22%] translate-y-0 gap-0 border-border/60 bg-card p-0 shadow-2xl sm:max-w-[540px]"
-        showCloseButton={false}
+        aria-label="Quick Add"
+        className={FLOATING_PANEL_CLASS}
+        overlayClassName={FLOATING_PANEL_OVERLAY_CLASS}
       >
         {/* Radix requires a title + description for screen readers; sr-only
             keeps the input-first surface visually clean. */}
-        <DialogTitle className="sr-only">Quick add</DialogTitle>
+        <DialogTitle className="sr-only">Quick Add</DialogTitle>
         <DialogDescription className="sr-only">
           Type a title with optional date, time, tags, folder, and recurrence shortcuts. Enter
           commits, {MOD_KEY_SPOKEN}+Enter commits and stays open for the next page, Shift+Enter
           commits and opens the new page.
         </DialogDescription>
-        {isOpen && <QuickAddDialogBody onClose={() => setOpenDialog(null)} />}
+        {isOpen && (
+          <QuickAddDialogBody
+            onAdded={showWhereAdded}
+            onBatchAdded={markInCalendar}
+            onClose={() => setOpenDialog(null)}
+            ref={bodyRef}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-interface QuickAddDialogBodyProps {
-  onClose: () => void;
+interface QuickAddBodyHandle {
+  draft: () => QuickAddDraft;
 }
 
-function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
+interface QuickAddDialogBodyProps {
+  /** Enter added a page and the dialog has closed. */
+  onAdded: (added: Added) => void;
+  /** Cmd+Enter added a page and the dialog stays open. */
+  onBatchAdded: (added: Added) => void;
+  onClose: () => void;
+  ref: React.Ref<QuickAddBodyHandle>;
+}
+
+function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDialogBodyProps) {
   const { createPage, createRecurrence, folders, scheduleOnce, tags, updatePage } = usePages();
   const allTagNames = tags.map((t) => t.name);
-  const { activeViewId, dialogPrefill, openPage } = useUI();
+  const { activeViewId, dialogPrefill, openPage, rightPanel } = useUI();
+  const calendarDay = useCalendarDayInView();
   const { defaultFolderId: settingsDefaultFolder } = useAppSettings();
   // Reminder rows are raw CRUD — PagesContext doesn't carry them, so the new
   // page's leads go straight to the adapter, the same call the reminder
@@ -124,8 +174,12 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
   const creatableFolders = writableFolders(folders);
   const initialFolderId = folderIdForNewPage(activeViewId, folders, settingsDefaultFolder);
   const dateActiveToday = datesNewPageToday(activeViewId);
+  // Beside the calendar, Today and Upcoming date a page to the day it shows, the one being looked at.
+  const viewDay = rightPanel === "calendar" ? calendarDay : localToday();
 
-  const [inputValue, setInputValue] = useState(() => dialogPrefill ?? "");
+  // Words opened with on purpose, like a prefill, win over words closed by accident.
+  const [draft] = useState(() => (dialogPrefill ? null : recentQuickAddDraft()));
+  const [inputValue, setInputValue] = useState(() => dialogPrefill ?? draft?.text ?? "");
   const [shake, setShake] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   // A refused write needs words on screen. The empty-title case explains itself
@@ -137,21 +191,23 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
   // Each field has an NLP-set value and a "manually set" flag; runPreview updates only fields the user
   // hasn't touched. Tags split into nlpTags and manualTags (union displayed).
 
-  const [dateValue, setDateValue] = useState<string | null>(() =>
-    dateActiveToday ? localToday() : null
+  const [defaultDate] = useState<string | null>(() => (dateActiveToday ? viewDay : null));
+  /** Set by hand, from the date chip or Cmd+T, and dropped when a date or time is typed after it. */
+  const [pickedSchedule, setPickedSchedule] = useState<Schedule | null>(
+    () => draft?.pickedSchedule ?? null
   );
-  const [endDateValue, setEndDateValue] = useState<string | null>(null);
-  const [priorityValue, setPriorityValue] = useState<PagePriority>(0);
-  const [folderValue, setFolderValue] = useState<string | null>(initialFolderId);
+  const [priorityValue, setPriorityValue] = useState<PagePriority>(() => draft?.priority ?? 0);
+  const [folderValue, setFolderValue] = useState<string | null>(() =>
+    draft?.folderId ? draft.folderId.value : initialFolderId
+  );
   const [nlpTags, setNlpTags] = useState<string[]>([]);
-  const [manualTags, setManualTags] = useState<string[]>([]);
+  const [manualTags, setManualTags] = useState<string[]>(() => draft?.manualTags ?? []);
   const tagsValue = [...new Set([...nlpTags, ...manualTags])];
 
-  const [dateManual, setDateManual] = useState(dateActiveToday);
-  const [priorityManual, setPriorityManual] = useState(false);
-  const [folderManual, setFolderManual] = useState(false);
-  const [rruleValue, setRruleValue] = useState<string | null>(null);
-  const [rruleManual, setRruleManual] = useState(false);
+  const [priorityManual, setPriorityManual] = useState(() => draft?.priority != null);
+  const [folderManual, setFolderManual] = useState(() => draft?.folderId != null);
+  const [rruleValue, setRruleValue] = useState<string | null>(() => draft?.rrule?.value ?? null);
+  const [rruleManual, setRruleManual] = useState(() => draft?.rrule != null);
   const [finiteLabel, setFiniteLabel] = useState<string | null>(null);
   // Preview only — reminders have no chip to set them from here (the picker
   // needs a page id), so the parse is the single source and submit re-reads it.
@@ -161,10 +217,66 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
   const placeholder = useQuickAddPlaceholder(true);
 
   // Parsed every keystroke rather than on the chips' debounce, so a colour never trails its word.
-  const liveParse = inputValue.trim() ? firstParsed(parseInput(inputValue)) : undefined;
+  const liveResult = inputValue.trim() ? parseInput(inputValue) : undefined;
+  const liveParse = liveResult && firstParsed(liveResult);
   const highlightTokens = liveParse ? quickAddHighlightTokens(inputValue, liveParse.title) : [];
-  const highlightPriorityClass =
-    PRIORITY_COLORS[liveParse?.priority ? (NLP_PRIORITY_MAP[liveParse.priority] ?? 0) : 0];
+  const typedFolder = liveParse?.folderQuery
+    ? fuzzyMatchFolder(liveParse.folderQuery, creatableFolders)
+    : undefined;
+
+  /** Read from a parse rather than from `rruleValue`, whose debounce an Enter typed straight after the
+   *  words can beat. */
+  function ruleFor(result: ParseResult | undefined): string | null {
+    if (rruleManual) return rruleValue;
+    return result?.type === "recurring" ? result.rrule : null;
+  }
+
+  /** What the date chip shows and what's saved, so the two can't differ. */
+  function scheduleFor(result: ParseResult | undefined): Schedule {
+    const rule = ruleFor(result);
+    const typed = typedSchedule(result);
+
+    // A line that makes several pages dates each one itself, so there's no one day to pick.
+    const isSeveralPages = !rule && result?.type === "finite";
+    if (isSeveralPages) return typed;
+
+    const schedule = pickedSchedule ?? (typed.start ? typed : { end: null, start: defaultDate });
+    if (!rule) return schedule;
+
+    // A rule starts on the first day it allows: Mon/Wed/Fri picked on a Sunday starts Monday.
+    const { end, start } = snapScheduleToRule(
+      rule,
+      schedule.start ?? localToday(),
+      schedule.end ?? undefined
+    );
+    return { end: end ?? null, start };
+  }
+
+  const schedule = scheduleFor(liveResult);
+  const landingStart =
+    schedule.start !== null && !isAllDayIso(schedule.start) ? schedule.start : null;
+  const landingColor =
+    typedFolder?.color ?? folders.find((folder) => folder.id === folderValue)?.color ?? undefined;
+
+  useEffect(() => {
+    showQuickAddLanding(
+      landingStart ? { end: schedule.end, folderColor: landingColor, start: landingStart } : null
+    );
+  }, [landingStart, schedule.end, landingColor]);
+
+  useEffect(() => () => showQuickAddLanding(null), []);
+
+  function handleInputChange(next: string) {
+    const before = typedSchedule(liveResult);
+    const typed = typedSchedule(next.trim() ? parseInput(next) : undefined);
+    const isNewlyTyped =
+      typed.start !== null && (typed.start !== before.start || typed.end !== before.end);
+
+    if (isNewlyTyped) setPickedSchedule(null);
+    setInputValue(next);
+    if (validationError !== null) setValidationError(null);
+    if (submitError !== null) setSubmitError(null);
+  }
 
   function refocusInput() {
     inputRef.current?.focus();
@@ -175,26 +287,34 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     inputRef.current?.focus();
   }, [addedFeedback]);
 
-  // Cmd+T — schedule the new page for today (all-day). Acts as a sticky default;
-  // an NLP-parsed date in the input still wins at submit (see resolvedDate below).
+  // Selected, so Return adds the words and typing replaces them.
+  useEffect(() => {
+    if (draft) inputRef.current?.select();
+  }, []);
+
+  useImperativeHandle(ref, () => ({
+    draft: () => ({
+      folderId: folderManual ? { value: folderValue } : null,
+      manualTags,
+      pickedSchedule,
+      priority: priorityManual ? priorityValue : null,
+      rrule: rruleManual ? { value: rruleValue } : null,
+      text: inputValue,
+    }),
+  }));
+
   useKeyboardShortcut(
     "Mod+T",
     () => {
-      setDateValue(localToday());
-      setEndDateValue(null);
-      setDateManual(true);
+      setPickedSchedule({ end: null, start: localToday() });
       inputRef.current?.focus();
     },
-    { allowInInputs: true, group: "Quick add", label: "Schedule for today", preventDefault: true }
+    { allowInInputs: true, group: "Quick Add", label: "Schedule for today", preventDefault: true }
   );
 
   useEffect(() => {
     const timer = setTimeout(() => {
       if (!inputValue.trim()) {
-        if (!dateManual) {
-          setDateValue(null);
-          setEndDateValue(null);
-        }
         if (!priorityManual) setPriorityValue(0);
         if (!folderManual) setFolderValue(initialFolderId);
         setNlpTags([]);
@@ -218,15 +338,6 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
       } else {
         if (!rruleManual) setRruleValue(null);
         setFiniteLabel(null);
-      }
-
-      if (!dateManual) {
-        // Recurring results without an explicit date anchor to today so the
-        // chip matches what submit will do (resolvedDate ?? localToday()).
-        const effectiveStart =
-          parsed.scheduledStart ?? (result.type === "recurring" ? localToday() : null);
-        setDateValue(effectiveStart);
-        setEndDateValue(parsed.scheduledEnd ?? null);
       }
 
       if (!priorityManual) {
@@ -258,7 +369,6 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     folders,
     initialFolderId,
     folderValue,
-    dateManual,
     priorityManual,
     folderManual,
     rruleManual,
@@ -277,14 +387,12 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     }
   }
 
-  /** Shared submission logic. Returns the created page's id + title, or null on validation fail.
-   *  For finite-recurrence input, `id` is the first created page. */
-  async function submitPage(): Promise<{ id: string; title: string } | null> {
+  /** Shared submission logic. Null when the line was empty or the write was refused. */
+  async function submitPage(): Promise<Added | null> {
     const trimmed = inputValue.trim();
     if (!trimmed) {
       setShake(true);
       setValidationError("Enter a title before adding.");
-      setTimeout(() => setShake(false), 300);
       inputRef.current?.focus();
       return null;
     }
@@ -293,7 +401,9 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
 
     const result = parseInput(trimmed);
     try {
-      return await executeCreate(result);
+      const added = await executeCreate(result);
+      forgetQuickAddDraft();
+      return added;
     } catch (e) {
       log.error("quick add failed", e);
       setSubmitError(storageErrorUserMessage(toStorageError(e), "adding the page"));
@@ -302,7 +412,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     }
   }
 
-  async function executeCreate(result: ParseResult): Promise<{ id: string; title: string } | null> {
+  async function executeCreate(result: ParseResult): Promise<Added | null> {
     const parsed = firstParsed(result);
 
     let resolvedFolderId = folderValue;
@@ -315,7 +425,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
       }
     }
 
-    const resolvedDate = parsed?.scheduledStart ?? dateValue;
+    const saved = scheduleFor(result);
     const resolvedPriority =
       parsed?.priority !== undefined
         ? parsed.priority === null
@@ -343,44 +453,26 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
       }
     }
 
-    // Chip-set rrule takes precedence. Otherwise take the rule from *this*
-    // submit's parse rather than the chip's debounced preview: an Enter inside
-    // the 200ms window would otherwise read a preview that never ran and commit
-    // a plain page. Every other field below already reads the fresh parse.
-    const resolvedRrule = rruleManual
-      ? rruleValue
-      : result.type === "recurring"
-        ? result.rrule
-        : null;
+    const resolvedRrule = ruleFor(result);
 
     if (resolvedRrule) {
       const page = await createPage({ folderId: resolvedFolderId, title, ...patch });
 
-      const tz = getLocalTimezone();
-      // Snap onto the first date the rule permits: a chip-set M/W/F rule on a Sunday must start Monday. An
-      // NLP rrule can land off-pattern too ("on wednesday every monday"); the end travels with the start.
-      const { end: ruleEnd, start: ruleStart } = snapScheduleToRule(
-        resolvedRrule,
-        resolvedDate ?? localToday(),
-        parsed?.scheduledEnd
-      );
+      const start = saved.start ?? localToday();
+      const times = { scheduledStart: start, ...(saved.end ? { scheduledEnd: saved.end } : {}) };
       await createRecurrence({
         pageId: page.id,
         rrule: resolvedRrule,
-        scheduledStart: ruleStart,
-        ...(ruleEnd ? { scheduledEnd: ruleEnd } : {}),
-        timezone: tz,
+        ...times,
+        timezone: getLocalTimezone(),
       });
-      updatePage(page.id, {
-        scheduledStart: ruleStart,
-        ...(ruleEnd ? { scheduledEnd: ruleEnd } : {}),
-      });
+      updatePage(page.id, times);
       await writeReminders(page.id, parsed);
-      return { id: page.id, title };
+      return { count: 1, page: { ...page, scheduledStart: start } };
     }
 
     if (result.type === "finite") {
-      let firstId: string | null = null;
+      let first: Page | null = null;
       for (const inp of result.inputs) {
         const finPatch: NewPageFields = {};
         if (resolvedPriority !== 0) finPatch.priority = resolvedPriority;
@@ -394,35 +486,35 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
           title: inp.title || title,
           ...finPatch,
         });
-        if (firstId === null) firstId = pg.id;
+        first ??= { ...pg, scheduledStart: inp.scheduledStart ?? null };
         if (inp.scheduledStart) {
           await scheduleOnce(pg.id, inp.scheduledStart, inp.scheduledEnd);
         }
         await writeReminders(pg.id, inp);
       }
-      return firstId ? { id: firstId, title } : null;
+      return first ? { count: result.inputs.length, page: first } : null;
     }
 
     const page = await createPage({ folderId: resolvedFolderId, title, ...patch });
 
-    if (resolvedDate) {
-      const resolvedEnd = parsed?.scheduledEnd ?? endDateValue ?? undefined;
-      await scheduleOnce(page.id, resolvedDate, resolvedEnd);
-    }
+    if (saved.start) await scheduleOnce(page.id, saved.start, saved.end ?? undefined);
     await writeReminders(page.id, parsed);
 
-    return { id: page.id, title };
+    return { count: 1, page: { ...page, scheduledStart: saved.start } };
   }
 
   async function handleSubmit() {
-    const result = await submitPage();
-    if (result !== null) onClose();
+    const added = await submitPage();
+    if (added === null) return;
+
+    onClose();
+    onAdded(added);
   }
 
   async function handleSubmitAndOpen() {
     const result = await submitPage();
     if (result === null) return;
-    openPage(result.id, { focusBody: true });
+    openPage(result.page.id, { focusBody: true });
     onClose();
   }
 
@@ -431,10 +523,10 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     const result = await submitPage();
     if (result === null) return;
 
-    setAddedFeedback(result.title);
+    onBatchAdded(result);
+    setAddedFeedback(result.page.title);
     setInputValue("");
-    setDateValue(null);
-    setEndDateValue(null);
+    setPickedSchedule(null);
     setPriorityValue(0);
     setNlpTags([]);
     setManualTags([]);
@@ -442,7 +534,6 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
     setRruleManual(false);
     setFiniteLabel(null);
     setReminderPreview([]);
-    setDateManual(false);
     setPriorityManual(false);
     setTimeout(() => {
       setAddedFeedback(null);
@@ -451,9 +542,9 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
 
   return (
     <>
-      <div className="px-4 pt-4 pb-3">
+      <div className="px-5 pt-4 pb-3">
         {addedFeedback !== null ? (
-          <p className="animate-in truncate text-base text-muted-foreground fade-in-0">
+          <p className="truncate text-2xl text-muted-foreground">
             <span className="mr-1.5 text-action">✓</span>
             {addedFeedback}
           </p>
@@ -461,19 +552,16 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
           <QuickAddInput
             aria-describedby="quick-add-error"
             aria-invalid={validationError !== null || submitError !== null}
-            aria-label="Quick add input"
+            aria-label="Quick Add input"
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
             className={cn("placeholder:text-subtle", shake && "animate-shake")}
-            onChange={(event) => {
-              setInputValue(event.target.value);
-              if (validationError !== null) setValidationError(null);
-              if (submitError !== null) setSubmitError(null);
-            }}
+            folderColor={typedFolder?.color ?? null}
+            onAnimationEnd={() => setShake(false)}
+            onChange={(event) => handleInputChange(event.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            priorityClass={highlightPriorityClass}
             ref={inputRef}
             tokens={highlightTokens}
             value={inputValue}
@@ -491,7 +579,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
         </div>
       </div>
 
-      <div className="flex items-center gap-2 border-t border-border/40 px-4 py-2.5 text-sm text-subtle">
+      <div className="flex items-center gap-ui-xs px-5 pb-3">
         <PageMetadataChips
           groups={[
             {
@@ -519,30 +607,28 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
                 {
                   kind: "date",
                   props: {
-                    endValue: endDateValue,
+                    endValue: schedule.end,
                     onChange: (d) => {
-                      setDateValue(d);
-                      setDateManual(true);
+                      if (!d) {
+                        setPickedSchedule(NO_SCHEDULE);
+                        return;
+                      }
+
+                      const { end, start } = computeScheduleTransition(schedule, d);
+                      setPickedSchedule({ end: end ?? null, start });
                     },
                     onClose: refocusInput,
-                    onEndChange: (d) => {
-                      setEndDateValue(d);
-                      setDateManual(true);
-                    },
-                    value: dateValue,
+                    onEndChange: (d) => setPickedSchedule({ end: d, start: schedule.start }),
+                    value: schedule.start,
                   },
                 },
                 {
                   kind: "recurrence",
                   props: {
-                    anchorDate: dateValue,
+                    anchorDate: schedule.start,
                     onChange: (rrule) => {
                       setRruleValue(rrule);
                       setRruleManual(true);
-                      if (rrule && !dateValue) {
-                        setDateValue(localToday());
-                        setDateManual(true);
-                      }
                       refocusInput();
                     },
                     onClose: refocusInput,
@@ -558,7 +644,7 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
                   kind: "node" as const,
                   node: (
                     <span
-                      className="inline-flex shrink-0 items-center gap-1.5"
+                      className={cn(propertyChipClass(true), "cursor-default")}
                       title="Reminder from the text you typed"
                     >
                       <Bell className="h-3.5 w-3.5 shrink-0" />
@@ -608,15 +694,34 @@ function QuickAddDialogBody({ onClose }: QuickAddDialogBodyProps) {
               key: "tags",
             },
           ]}
-          layout="byline"
+          layout="chips"
         />
 
-        <button
-          className="ml-auto shrink-0 rounded bg-interactive-fill px-3 py-1 text-sm font-medium text-white transition-colors hover:bg-interactive-fill/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() => void handleSubmit()}
-        >
-          Add
-        </button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              className="ml-auto"
+              onClick={() => void handleSubmit()}
+              type="button"
+              variant="primary"
+            >
+              Add
+              <Keycap aria-hidden combo="Enter" tone="onFill" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            <span className="flex flex-col gap-0.5">
+              <span className="inline-flex items-center gap-1.5">
+                Add
+                <KeyboardShortcut shortcut="Enter" />
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                Add and open
+                <KeyboardShortcut shortcut="Shift+Enter" />
+              </span>
+            </span>
+          </TooltipContent>
+        </Tooltip>
       </div>
     </>
   );

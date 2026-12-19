@@ -7,11 +7,42 @@
 //! recorded one. The recorded origin is swapped for this
 //! server's wherever a response names it, so redirects and absolute hrefs land back here.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test double: a panic is how a test fails"
+)]
+
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
+use chrono::NaiveDate;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
+
+/// Past this a recording fails rather than passes, since a stale exchange would go on proving
+/// behaviour a provider no longer has. Re-record with `scripts/record-sync.sh`.
+const FRESH_FOR_DAYS: i64 = 180;
+
+/// The JSON of a recording in this crate's `tests/fixtures/sync-replay/`.
+pub fn recording(name: &str) -> String {
+    let path = format!(
+        "{}/tests/fixtures/sync-replay/{name}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"))
+}
+
+pub fn fixture(json: &str) -> Fixture {
+    let fixture: Fixture = serde_json::from_str(json).expect("parse the fixture");
+    let recorded = NaiveDate::parse_from_str(&fixture.recorded, "%Y-%m-%d").expect("recorded date");
+    let age = (chrono::Local::now().date_naive() - recorded).num_days();
+    assert!(
+        age <= FRESH_FOR_DAYS,
+        "this recording is {age} days old; re-record it with scripts/record-sync.sh"
+    );
+    fixture
+}
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Fixture {

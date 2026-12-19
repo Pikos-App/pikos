@@ -6,6 +6,13 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { cn } from "@/lib/utils";
+import {
+  SettingsCard,
+  SettingsGroup,
+  SettingsRow,
+  SettingsView,
+} from "@/shared/components/SettingsGroup";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { createLogger } from "@/shared/logger";
@@ -27,7 +34,7 @@ const SEED_SCENARIOS: { id: SeedScenario; label: string; description: string }[]
   },
   {
     description:
-      "This week's overlap ramp, four weeks of layout fixtures, repeating pages in every rule shape with done, skipped and moved occurrences, and reminders that fire over the next few minutes.",
+      "This week’s overlap ramp, four weeks of layout fixtures, repeating pages in every rule shape with done, skipped and moved occurrences, and reminders that fire over the next few minutes.",
     id: "calendar",
     label: "Calendar",
   },
@@ -90,66 +97,62 @@ export function DeveloperSettings() {
   }
 
   return (
-    <div className="max-w-settings">
-      <h2 className="mb-1 text-base font-semibold">Developer Tools</h2>
-      <p className="mb-6 text-sm text-muted-foreground">
-        Seed scripts for development. For destructive actions affecting all data, see Data → Danger
-        Zone.
-      </p>
+    <SettingsView
+      intro="Seed scripts for development. For destructive actions affecting all data, see Your data → Danger zone."
+      title="Developer tools"
+    >
+      <SettingsGroup>
+        <SettingsCard>
+          {SEED_SCENARIOS.map((s) => (
+            <SettingsRow description={s.description} key={s.id} label={s.label}>
+              <Button
+                aria-label={`Seed ${s.label}`}
+                disabled={running || !workspace}
+                onClick={() => setPending(s.id)}
+                variant="raised"
+              >
+                Seed
+              </Button>
+            </SettingsRow>
+          ))}
+        </SettingsCard>
+        {running && <p className="animate-pulse px-[14px] text-sm text-text-secondary">Running…</p>}
+        {log && !running && (
+          <pre
+            className={cn(
+              "rounded-lg p-[12px] font-mono text-sm whitespace-pre-wrap",
+              logError
+                ? "bg-[color-mix(in_srgb,var(--status-overdue)_9%,transparent)] text-overdue"
+                : "bg-surface-chip text-text-secondary"
+            )}
+          >
+            {log}
+          </pre>
+        )}
+      </SettingsGroup>
 
-      <div className="divide-y divide-border rounded-lg border border-border bg-card">
-        {SEED_SCENARIOS.map((s) => (
-          <div className="flex items-start justify-between gap-4 p-4" key={s.id}>
-            <div>
-              <p className="text-sm font-medium">{s.label}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{s.description}</p>
-            </div>
-            <Button
-              aria-label={`Seed ${s.label}`}
-              disabled={running || !workspace}
-              onClick={() => setPending(s.id)}
-              size="sm"
-              variant="outline"
-            >
-              Seed
+      <SettingsGroup>
+        <SettingsCard>
+          <SettingsRow description="Useful for filing bug reports." label="Logs">
+            <Button onClick={() => void handleOpenLogs()} variant="raised">
+              <FileText className="size-3.5 text-text-secondary" />
+              View
             </Button>
-          </div>
-        ))}
-      </div>
-
-      {running && <p className="mt-4 animate-pulse text-xs text-muted-foreground">Running…</p>}
-      {log && !running && (
-        <pre
-          className={`mt-4 rounded-md p-3 font-mono text-xs whitespace-pre-wrap ${
-            logError ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"
-          }`}
-        >
-          {log}
-        </pre>
-      )}
-
-      <div className="mt-8 rounded-lg border border-border bg-card">
-        <div className="flex items-center justify-between gap-4 p-4">
-          <div>
-            <p className="text-sm font-medium">Logs</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">Useful for filing bug reports.</p>
-          </div>
-          <Button onClick={() => void handleOpenLogs()} size="sm" variant="outline">
-            <FileText className="h-3.5 w-3.5" />
-            View
-          </Button>
-        </div>
-      </div>
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsGroup>
 
       <ConfirmDialog
-        confirmLabel="Confirm"
-        description={`The current database will be wiped and replaced with the “${pending ?? ""}” seed data. This cannot be undone.`}
-        onConfirm={() => void handleConfirm()}
+        action={{
+          label: "Replace data",
+          onSelect: () => void handleConfirm(),
+          tone: "destructive",
+        }}
+        description={`The current database will be wiped and replaced with the “${pending ?? ""}” seed data. You can’t undo this action.`}
         onOpenChange={(o) => !o && setPending(null)}
         open={pending !== null}
         title={`Seed with “${pending ?? ""}” data?`}
-        variant="destructive"
       />
-    </div>
+    </SettingsView>
   );
 }

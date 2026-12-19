@@ -1,11 +1,19 @@
-import type { NotificationHistoryEntry } from "@pikos/core";
-import { AlertTriangle, RefreshCw, X } from "lucide-react";
+import { formatClockTime, type NotificationHistoryEntry } from "@pikos/core";
+import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/shared/components/Notice";
+import { LEAD_TIME_OPTIONS } from "@/shared/components/ReminderDropdown";
+import {
+  SettingsCard,
+  SettingsGroup,
+  SettingsRow,
+  SettingsView,
+} from "@/shared/components/SettingsGroup";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
-import type { ReminderLeadTime } from "@/shared/context/AppSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { createLogger } from "@/shared/logger";
@@ -16,34 +24,16 @@ import { SettingPicker } from "./SettingPicker";
 
 const log = createLogger("NotificationSettings");
 
-const LEAD_TIME_OPTIONS: { id: ReminderLeadTime; label: string }[] = [
-  { id: 0, label: "At time of event" },
-  { id: 5, label: "5 min before" },
-  { id: 10, label: "10 min before" },
-  { id: 15, label: "15 min before" },
-  { id: 30, label: "30 min before" },
-  { id: 60, label: "1 hour before" },
-  { id: 120, label: "2 hours before" },
-  { id: 1440, label: "1 day before" },
-];
-
 /** Enough to cover the log's 30-day retention for a normal week of reminders
  *  without turning the settings panel into an unbounded list. */
 const HISTORY_LIMIT = 50;
 
-function formatTime24to12(time: string): string {
-  const parts = time.split(":").map(Number);
-  const h = parts[0] ?? 0;
-  const m = parts[1] ?? 0;
-  const period = h >= 12 ? "PM" : "AM";
-  const hour12 = h % 12 || 12;
-  return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
-}
-
-const HOUR_PICKER_OPTIONS = Array.from({ length: 24 }, (_, i) => {
-  const id = `${String(i).padStart(2, "0")}:00`;
-  return { id, label: formatTime24to12(id) };
-});
+const HOUR_PICKER_OPTIONS = Array.from({ length: 24 }, (_, hour) => ({
+  id: `${String(hour).padStart(2, "0")}:00`,
+  get label() {
+    return formatClockTime(hour, 0);
+  },
+}));
 
 export function NotificationSettings() {
   const {
@@ -83,7 +73,7 @@ export function NotificationSettings() {
       .catch((e: unknown) => {
         // Nothing here is load-bearing for the settings the user came for, so a
         // failed read leaves the section empty rather than taking the panel down.
-        log.warn("loadHistory failed", e instanceof Error ? e.name : "unknown");
+        log.warn("loadHistory failed", e);
       });
   }
 
@@ -123,7 +113,7 @@ export function NotificationSettings() {
     getPlatform()
       .openNotificationSettings()
       .catch((e: unknown) => {
-        log.warn("openNotificationSettings failed", e instanceof Error ? e.name : "unknown");
+        log.warn("openNotificationSettings failed", e);
       });
   }
 
@@ -134,225 +124,176 @@ export function NotificationSettings() {
       setPermissionGranted(granted);
       setPermissionError(false);
     } catch (e) {
-      log.error("requestPermission failed", e instanceof Error ? e.name : "unknown");
+      log.error("requestPermission failed", e);
       setPermissionError(true);
     }
   }
 
+  /** Always asks rather than checking first: an unanswered macOS prompt reads as allowed to
+   *  the check, and the request itself is a no-op for someone who has already answered. */
   async function handleToggleEnabled(enabled: boolean) {
     setNotificationsEnabled(enabled);
-    if (enabled) {
-      const alreadyGranted = await checkPermission();
-      if (!alreadyGranted) {
-        await handleRequestPermission();
-      }
-    }
+    if (enabled) await handleRequestPermission();
+  }
+
+  async function handleToggleDailySummary(enabled: boolean) {
+    setOverdueAlerts(enabled);
+    if (enabled) await handleRequestPermission();
   }
 
   const disabled = !notificationsEnabled;
 
   return (
-    <div className="max-w-settings">
-      <section className="mb-8">
-        <h2 className="mb-1 text-base font-semibold">Notifications</h2>
-        <p className="mb-4 text-sm text-muted-foreground">
-          Desktop reminders for scheduled pages. Notifications are fully local. Nothing leaves your
-          device.
-        </p>
+    <SettingsView
+      intro="Desktop reminders for scheduled pages. Notifications are fully local. Nothing leaves your device."
+      title="Reminders"
+    >
+      {permissionError && (
+        <Notice
+          actions={
+            <Button onClick={() => void handleRequestPermission()} variant="raised">
+              Try again
+            </Button>
+          }
+          onDismiss={() => setPermissionError(false)}
+          title="Couldn’t request notification permission"
+          tone="error"
+        >
+          Pikos asked your system for permission and the request failed. Try again, or grant
+          permission manually in System Settings → Notifications → Pikos.
+        </Notice>
+      )}
 
-        {permissionError && (
-          <div className="mb-4 flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-foreground">
-                Couldn't request notification permission
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Pikos asked your system for permission and the request failed. Try again, or grant
-                permission manually in System Settings → Notifications → Pikos.
-              </p>
-              <button
-                className="mt-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium transition-colors hover:bg-accent"
-                onClick={() => void handleRequestPermission()}
-              >
-                Try again
-              </button>
-            </div>
-            <button
-              aria-label="Dismiss"
-              className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              onClick={() => setPermissionError(false)}
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
+      {permissionGranted === false && (
+        <Notice
+          actions={
+            <Button onClick={() => void handleRequestPermission()} variant="raised">
+              Open System Settings
+            </Button>
+          }
+          title="Notifications blocked by your system"
+          tone="warning"
+        >
+          Pikos can’t send desktop notifications until you allow them in your system settings.
+        </Notice>
+      )}
 
-        {permissionGranted === false && (
-          <div className="mb-4 flex items-start gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                Notifications blocked by your system
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Pikos can't send desktop notifications until you allow them in your system settings.
-              </p>
-              <button
-                className="mt-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium transition-colors hover:bg-accent"
-                onClick={() => void handleRequestPermission()}
-              >
-                Open System Settings
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="rounded-lg border border-border bg-card px-4">
-          <div className="flex items-center justify-between border-b border-border py-3">
-            <div>
-              <label className="text-sm font-medium" htmlFor="notifications-enabled">
-                Enable notifications
-              </label>
-              <p className="text-xs text-muted-foreground">
-                Send desktop reminders for upcoming scheduled pages.
-              </p>
-            </div>
+      <SettingsGroup>
+        <SettingsCard>
+          <SettingsRow
+            description="Sends a desktop reminder before each scheduled page."
+            htmlFor="notifications-enabled"
+            label="Send reminders"
+          >
             <Switch
               checked={notificationsEnabled}
               id="notifications-enabled"
               onCheckedChange={(v) => void handleToggleEnabled(v)}
             />
-          </div>
+          </SettingsRow>
 
-          <div
-            className={cn(
-              "border-b border-border py-3 transition-opacity",
-              disabled && "pointer-events-none opacity-40"
-            )}
-          >
-            <div className="mb-3">
-              <p className="text-sm font-medium">Default reminder time</p>
-              <p className="text-xs text-muted-foreground">
-                Applied to all scheduled pages unless overridden per-page.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {LEAD_TIME_OPTIONS.map((opt) => (
-                <button
-                  className={cn(
-                    "rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors",
-                    defaultReminderMinutes === opt.id
-                      ? "border-foreground/20 bg-accent text-accent-foreground"
-                      : "border-border text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-                  )}
-                  key={opt.id}
-                  onClick={() => setDefaultReminderMinutes(opt.id)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <div className={cn("transition-opacity", disabled && "pointer-events-none opacity-40")}>
+            <SettingsRow
+              description="Applies to every scheduled page that doesn’t set its own."
+              label="Default reminder"
+            >
+              <SettingPicker
+                label="Default reminder"
+                listClassName="min-w-40"
+                onChange={setDefaultReminderMinutes}
+                options={LEAD_TIME_OPTIONS}
+                value={defaultReminderMinutes}
+              />
+            </SettingsRow>
 
-          <div
-            className={cn(
-              "border-b border-border py-3 transition-opacity",
-              disabled && "pointer-events-none opacity-40"
-            )}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <label className="text-sm font-medium" htmlFor="notifications-daily-summary">
-                  Daily summary
-                </label>
-                <p className="text-xs text-muted-foreground">
-                  One notification per day with today's schedule and overdue items. Deferred if
-                  inside quiet hours.
-                </p>
-              </div>
+            <SettingsRow
+              className={cn(overdueAlerts && "pb-[4px]")}
+              description="Sends one notification a day with today’s schedule and overdue pages. Held until quiet hours end."
+              htmlFor="notifications-daily-summary"
+              label="Daily summary"
+            >
               <Switch
                 checked={overdueAlerts}
                 id="notifications-daily-summary"
-                onCheckedChange={setOverdueAlerts}
+                onCheckedChange={(v) => void handleToggleDailySummary(v)}
               />
-            </div>
-
+            </SettingsRow>
             {overdueAlerts && (
-              <div className="mt-3 flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">Fire at</span>
+              <SubRow>
+                <span className="text-sm text-text-secondary">Send at</span>
                 <SettingPicker
                   label="Daily summary time"
                   onChange={setSummaryTime}
                   options={HOUR_PICKER_OPTIONS}
                   value={summaryTime}
                 />
-              </div>
+              </SubRow>
             )}
-          </div>
 
-          <div
-            className={cn("py-3 transition-opacity", disabled && "pointer-events-none opacity-40")}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <label className="text-sm font-medium" htmlFor="notifications-quiet-hours">
-                  Quiet hours
-                </label>
-                <p className="text-xs text-muted-foreground">
-                  Suppress notifications during a time window.
-                </p>
-              </div>
+            <SettingsRow
+              className={cn(quietHoursEnabled && "pb-[4px]")}
+              description="Holds notifications back during a time window."
+              htmlFor="notifications-quiet-hours"
+              label="Quiet hours"
+            >
               <Switch
                 checked={quietHoursEnabled}
                 id="notifications-quiet-hours"
                 onCheckedChange={setQuietHoursEnabled}
               />
-            </div>
-
+            </SettingsRow>
             {quietHoursEnabled && (
-              <div className="mt-3 flex items-center gap-2">
+              <SubRow>
                 <SettingPicker
                   label="Quiet hours start"
                   onChange={setQuietHoursStart}
                   options={HOUR_PICKER_OPTIONS}
                   value={quietHoursStart}
                 />
-                <span className="text-xs text-muted-foreground">to</span>
+                <span className="text-sm text-text-secondary">to</span>
                 <SettingPicker
                   label="Quiet hours end"
                   onChange={setQuietHoursEnd}
                   options={HOUR_PICKER_OPTIONS}
                   value={quietHoursEnd}
                 />
-              </div>
+              </SubRow>
             )}
           </div>
-        </div>
-      </section>
+        </SettingsCard>
+      </SettingsGroup>
 
-      <section className="mb-8">
-        <div className="mb-1 flex items-center justify-between">
-          <h2 className="text-base font-semibold">Recent notifications</h2>
-          <button
-            aria-label="Refresh notification history"
-            className="rounded-md border border-border bg-background p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      <SettingsGroup
+        action={
+          <Button
+            aria-label="Refresh recent reminders"
             onClick={() => void loadHistory()}
+            size="icon"
+            variant="ghost"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-          </button>
-        </div>
-        <p className="mb-4 text-sm text-muted-foreground">
-          What Pikos sent you over the last 30 days, including anything that wasn't shown.
-        </p>
-        <div className="rounded-lg border border-border bg-card px-4">
+            <RefreshCw className="size-3.5" />
+          </Button>
+        }
+        description="What Pikos sent you over the last 30 days, including anything that wasn’t shown."
+        title="Recent reminders"
+      >
+        <SettingsCard>
           <NotificationHistory
             entries={history}
             onOpenNotificationSettings={handleOpenNotificationSettings}
             onOpenPage={handleOpenPage}
           />
-        </div>
-      </section>
+        </SettingsCard>
+      </SettingsGroup>
+    </SettingsView>
+  );
+}
+
+/** A setting's second line, under the row it belongs to: Daily summary's time, quiet hours' window. */
+function SubRow({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-[8px] px-[calc(14px*var(--ui-text-scale,1))] pt-[2px] pb-[10px]">
+      {children}
     </div>
   );
 }

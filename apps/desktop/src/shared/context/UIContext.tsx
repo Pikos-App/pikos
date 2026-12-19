@@ -13,6 +13,7 @@ import {
   EMPTY_PAGE_HISTORY,
   type PageHistory,
   pageHistoryIds,
+  replaceCurrentPage,
   stepPageHistory,
   visitPage,
 } from "@/shared/lib/pageHistory";
@@ -25,6 +26,7 @@ export type DialogId = "quick-add" | "search" | null;
 /** Settings overlay sections. Kept here so external triggers (menu / shortcuts) can deep-link. */
 export type SettingsSection =
   | "general"
+  | "calendar"
   | "notifications"
   | "calendar-sync"
   | "icloud"
@@ -70,6 +72,8 @@ export interface UIContextValue {
   setSettingsOpen: (open: boolean) => void;
   settingsSection: SettingsSection;
   setSettingsSection: (section: SettingsSection) => void;
+  /** A first launch on which no page has been added yet. */
+  invitesFirstPage: boolean;
   openSortMenu: string | null;
   setOpenSortMenu: (id: string | null) => void;
   openDialog: string | null;
@@ -86,16 +90,18 @@ export interface UIContextValue {
    */
   openPage: (
     page: PageSummary | string,
-    options?: { browsed?: boolean; focusBody?: boolean }
+    options?: { browsed?: boolean; findWords?: string; focusBody?: boolean }
   ) => void;
   stepHistory: (direction: -1 | 1) => Promise<void>;
   takeBodyFocus: (pageId: string) => boolean;
+  /** The words a search found in the page's body, once, as the page opens. */
+  takeFindWords: (pageId: string) => string | null;
 }
 
 const UIContext = createContext<UIContextValue | null>(null);
 
 export function UIProvider({ children }: { children: ReactNode }) {
-  const { consumePendingNavigation, workspace } = useWorkspace();
+  const { consumeFirstLaunch, on, workspace } = useWorkspace();
   const { folders } = usePages();
   const viewCache = useViewCacheController();
   const [activePageId, setActivePageId] = useLocalStorage<string | null>(
@@ -122,6 +128,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [pageListDrawerOpen, setPageListDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
+  const [invitesFirstPage, setInvitesFirstPage] = useState(false);
   const [openSortMenu, setOpenSortMenu] = useState<string | null>(null);
   const [openDialog, setOpenDialogRaw] = useState<string | null>(null);
   const [dialogPrefill, setDialogPrefill] = useState<string | null>(null);
@@ -204,8 +211,18 @@ export function UIProvider({ children }: { children: ReactNode }) {
     };
   }, [viewCache, workspace?.id]);
 
+  useEffect(() => {
+    if (!invitesFirstPage) return;
+
+    return on("page:created", () => {
+      setInvitesFirstPage(false);
+      setPageListDrawerOpen(false);
+    });
+  }, [invitesFirstPage]);
+
   // A ref, not state: the editor reads it once, as the page's content lands, and nothing renders it.
   const bodyFocusRef = useRef<string | null>(null);
+  const findWordsRef = useRef<{ pageId: string; words: string } | null>(null);
 
   /** `openPage` without the focus request, so render can call it: render may not write a ref. */
   function showPage(id: string) {
@@ -217,12 +234,22 @@ export function UIProvider({ children }: { children: ReactNode }) {
   // A ref, not state: nothing renders it, and a step reads it after awaiting the database.
   const historyRef = useRef<PageHistory>(EMPTY_PAGE_HISTORY);
 
+  useEffect(() => {
+    return on("page:replaced", ({ from, to }) => {
+      const follow = (id: string | null) => (id === from ? to : id);
+      historyRef.current = replaceCurrentPage(historyRef.current, from, to);
+      setActivePageId(follow);
+      setLastEditorPageId(follow);
+    });
+  }, []);
+
   function openPage(
     page: PageSummary | string,
-    options?: { browsed?: boolean; focusBody?: boolean }
+    options?: { browsed?: boolean; findWords?: string; focusBody?: boolean }
   ) {
     const id = typeof page === "string" ? page : page.id;
     bodyFocusRef.current = options?.focusBody ? id : null;
+    findWordsRef.current = options?.findWords ? { pageId: id, words: options.findWords } : null;
     historyRef.current = visitPage(historyRef.current, id, {
       browsed: options?.browsed ?? false,
       showing: activePageId,
@@ -243,6 +270,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
     historyRef.current = stepped.history;
     bodyFocusRef.current = null;
+    findWordsRef.current = null;
     showPage(stepped.id);
   }
 
@@ -252,8 +280,15 @@ export function UIProvider({ children }: { children: ReactNode }) {
     return true;
   }
 
+  function takeFindWords(pageId: string): string | null {
+    const request = findWordsRef.current;
+    if (request?.pageId !== pageId) return null;
+    findWordsRef.current = null;
+    return request.words;
+  }
+
   // The remembered view and page are checked against the workspace once it has loaded, and a
-  // first launch's tutorial navigation applied. Done here, during render, because this provider
+  // first launch opened on today beside the calendar. Done here, during render, because this provider
   // owns the state it corrects: from a child it would be an update to another component
   // mid-render, which React rejects. Whether the remembered pages still exist is the database's
   // answer, in the effect above.
@@ -264,10 +299,12 @@ export function UIProvider({ children }: { children: ReactNode }) {
     if (!isSmartViewId(activeViewId) && !folders.some((f) => f.id === activeViewId)) {
       setActiveViewId("inbox");
     }
-    const nav = consumePendingNavigation();
-    if (nav) {
-      setActiveViewId(nav.folderId);
-      showPage(nav.pageId);
+    if (consumeFirstLaunch()) {
+      setActiveViewId("today");
+      setRightPanelRaw("calendar");
+      setInvitesFirstPage(true);
+      // In a window too narrow for the list, the drawer is the only place the invitation shows.
+      setPageListDrawerOpen(true);
     }
   }
 
@@ -290,6 +327,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
     focusZen,
     getSortMode,
     highlightedPageId,
+    invitesFirstPage,
     lastEditorPageId,
     openDialog,
     openPage,
@@ -314,6 +352,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
     sidebarCollapsed,
     stepHistory,
     takeBodyFocus,
+    takeFindWords,
   };
 
   return (

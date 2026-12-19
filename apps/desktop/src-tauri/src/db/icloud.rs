@@ -19,18 +19,29 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::icloud_settings::ICloudSyncState;
 use crate::error::{AppError, AppResult};
 
-const CONTAINER: &str = "iCloud.app.pikos.staging";
+const CONTAINER: &str = env!("PIKOS_ICLOUD_CONTAINER");
 
 const STATUS_EVENT: &str = "icloud-sync:status";
 
 static WORKSPACE: OnceLock<(SqlitePool, AppHandle)> = OnceLock::new();
 
-/// The line the Swift transport last worked out, with the action it offers, while sync is on.
-static LINE: Mutex<Option<(String, String)>> = Mutex::new(None);
+/// What the Swift transport last reported, while sync is on.
+static LINE: Mutex<Option<Line>> = Mutex::new(None);
+
+#[derive(Clone)]
+struct Line {
+    text: String,
+    action: String,
+    syncing: bool,
+    progress: String,
+    stopped: bool,
+}
 
 extern "C" {
     fn pikos_sync_start(container: *const c_char, zone: *const c_char);
     fn pikos_sync_stop();
+    fn pikos_sync_report(state: *const c_char) -> *mut c_char;
+    fn pikos_sync_report_free(report: *mut c_char);
 }
 
 /// Holds on to the workspace just opened, and syncs again if sync was on when the app last ran.
@@ -48,9 +59,16 @@ pub fn attach(app: AppHandle, pool: SqlitePool) {
                 log::error!("icloud: setting the images folder failed: {e}");
             }
         }
-        let resuming = pikos_db::replica::meta(&pool)
-            .await
-            .is_ok_and(|meta| meta.started && !meta.paused);
+        let resuming = match pikos_db::replica::meta(&pool).await {
+            Ok(meta) => meta.started && !meta.paused,
+            Err(e) => {
+                log::error!(
+                    "icloud: reading whether sync was on failed, so it isn't resumed: {}",
+                    e.log_summary()
+                );
+                false
+            }
+        };
         if resuming {
             if let Err(e) = hand_over(&pool).await {
                 log::error!("icloud: resuming sync failed: {e}");
@@ -87,12 +105,62 @@ pub async fn state(pool: &SqlitePool) -> AppResult<ICloudSyncState> {
     let meta = pikos_db::replica::meta(pool).await?;
     let on = meta.started && !meta.paused;
     let line = LINE.lock().unwrap().clone();
-    let (text, action) = match (on, line) {
-        (false, _) => ("Off".to_owned(), "none".to_owned()),
+    let line = match (on, line) {
+        (false, _) => Line {
+            text: "Off".to_owned(),
+            action: "none".to_owned(),
+            syncing: false,
+            progress: String::new(),
+            stopped: false,
+        },
         (true, Some(line)) => line,
-        (true, None) => ("Starting…".to_owned(), "none".to_owned()),
+        (true, None) => Line {
+            text: "Starting…".to_owned(),
+            action: "none".to_owned(),
+            syncing: false,
+            progress: String::new(),
+            stopped: false,
+        },
     };
-    Ok(ICloudSyncState { on, text, action })
+    Ok(ICloudSyncState {
+        on,
+        text: line.text,
+        action: line.action,
+        syncing: line.syncing,
+        progress: line.progress,
+        stopped: line.stopped,
+    })
+}
+
+/// The sync report a tester pastes into a message; the transport adds its log and strips what pages hold.
+pub async fn report(pool: &SqlitePool) -> AppResult<String> {
+    let sync = state(pool).await?;
+    let meta = pikos_db::replica::meta(pool).await?;
+    let zone = pikos_replica::zone::zone_name(&meta.workspace_id);
+    let header = format!(
+        "Pikos {} on the Mac\nSync {} in {zone}\n{}",
+        env!("CARGO_PKG_VERSION"),
+        if sync.on { "on" } else { "off" },
+        sync.text
+    );
+    let header = CString::new(header)
+        .map_err(|_nul| AppError::Internal("the sync state held a NUL".into()))?;
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let reply = unsafe { pikos_sync_report(header.as_ptr()) }; // SAFETY: NUL-terminated for the call, and Swift copies it
+        if reply.is_null() {
+            return Err(AppError::Internal(
+                "the sync report couldn't be made".into(),
+            ));
+        }
+        let text = unsafe { CStr::from_ptr(reply) }
+            .to_string_lossy()
+            .into_owned(); // SAFETY: Swift returns a NUL-terminated copy
+        unsafe { pikos_sync_report_free(reply) }; // SAFETY: freed once, by the side that allocated it
+        Ok(text)
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
 }
 
 /// Pausing keeps recording changes, so turning sync back on sends what was made meanwhile.
@@ -209,25 +277,55 @@ struct NamedData {
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Request {
-    Pending { limit: i64 },
-    Build { names: Vec<String> },
-    Sent { sent: Vec<Sent> },
-    Apply { records: Vec<WireRecord> },
+    Pending {
+        limit: i64,
+    },
+    Build {
+        names: Vec<String>,
+    },
+    Sent {
+        sent: Vec<Sent>,
+    },
+    Apply {
+        records: Vec<WireRecord>,
+    },
     EngineState {},
-    SetEngineState { state: Vec<u8> },
+    SetEngineState {
+        state: Vec<u8>,
+    },
+    FetchFinished {},
+    HeldFor {},
+    Hold {
+        reason: String,
+    },
+    AccountUser {},
+    SetAccountUser {
+        user: String,
+    },
     Expire {},
-    SaveSystemFields { records: Vec<NamedData> },
-    Join { zones: Vec<String> },
-    Status { text: String, action: String },
+    RetryHeld {},
+    SaveSystemFields {
+        records: Vec<NamedData>,
+    },
+    Join {
+        zones: Vec<String>,
+    },
+    Status {
+        text: String,
+        action: String,
+        syncing: bool,
+        progress: String,
+        stopped: bool,
+    },
     Summary {},
 }
 
 async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, String> {
     let (pool, app) = WORKSPACE.get().ok_or("sync hasn't started")?;
-    let body: serde_json::Value = serde_json::from_slice(input).map_err(|e| e.to_string())?;
-    let request: Request = serde_json::from_value(serde_json::json!({ op: body }))
-        .map_err(|e| format!("{op}: {e}"))?;
-    let failed = |e: pikos_db::error::AppError| e.to_string();
+    let body: serde_json::Value = serde_json::from_slice(input).map_err(|e| unreadable(op, &e))?;
+    let request: Request =
+        serde_json::from_value(serde_json::json!({ op: body })).map_err(|e| unreadable(op, &e))?;
+    let failed = |e: pikos_db::error::AppError| format!("{}: {e}", e.log_summary());
 
     match request {
         Request::Pending { limit } => {
@@ -269,17 +367,17 @@ async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, String> {
             json(&still.iter().map(ToString::to_string).collect::<Vec<_>>())
         }
         Request::Apply { records } => {
-            let records = records
+            let records: Vec<_> = records
                 .into_iter()
-                .map(|r| Ok((parse_name(&r.name)?, from_wire(r.fields))))
-                .collect::<Result<Vec<_>, String>>()?;
-            let applied = pikos_db::replica::apply::apply(pool, &records)
+                .map(|r| (r.name, from_wire(r.fields)))
+                .collect();
+            let applied = pikos_db::replica::apply::apply_fetched(pool, &records)
                 .await
                 .map_err(failed)?;
             if applied.changed > 0 {
                 let _ = app.emit(super::sync_loop::SYNC_APPLIED_EVENT, ());
             }
-            Ok(serde_json::json!({ "changed": applied.changed, "held": applied.held }))
+            Ok(applied_reply(&applied))
         }
         Request::EngineState {} => {
             let state = pikos_db::replica::engine_state(pool)
@@ -293,9 +391,46 @@ async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, String> {
                 .map_err(failed)?;
             Ok(serde_json::Value::Null)
         }
+        Request::FetchFinished {} => {
+            pikos_db::replica::fetch_finished(pool)
+                .await
+                .map_err(failed)?;
+            Ok(serde_json::Value::Null)
+        }
+        Request::HeldFor {} => {
+            let reason = pikos_db::replica::held_for(pool).await.map_err(failed)?;
+            json(&reason)
+        }
+        Request::Hold { reason } => {
+            pikos_db::replica::hold(pool, &reason)
+                .await
+                .map_err(failed)?;
+            Ok(serde_json::Value::Null)
+        }
+        Request::AccountUser {} => {
+            let user = pikos_db::replica::account_user(pool)
+                .await
+                .map_err(failed)?;
+            json(&user)
+        }
+        Request::SetAccountUser { user } => {
+            pikos_db::replica::set_account_user(pool, &user)
+                .await
+                .map_err(failed)?;
+            Ok(serde_json::Value::Null)
+        }
         Request::Expire {} => {
             let forgotten = pikos_db::replica::expire(pool).await.map_err(failed)?;
             json(&forgotten.iter().map(address).collect::<Vec<_>>())
+        }
+        Request::RetryHeld {} => {
+            let applied = pikos_db::replica::apply::retry_held(pool)
+                .await
+                .map_err(failed)?;
+            if applied.changed > 0 {
+                let _ = app.emit(super::sync_loop::SYNC_APPLIED_EVENT, ());
+            }
+            Ok(applied_reply(&applied))
         }
         Request::SaveSystemFields { records } => {
             let records = records
@@ -313,8 +448,20 @@ async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, String> {
                 .map_err(failed)?;
             json(&zone)
         }
-        Request::Status { text, action } => {
-            *LINE.lock().unwrap() = Some((text, action));
+        Request::Status {
+            text,
+            action,
+            syncing,
+            progress,
+            stopped,
+        } => {
+            *LINE.lock().unwrap() = Some(Line {
+                text,
+                action,
+                syncing,
+                progress,
+                stopped,
+            });
             let _ = app.emit(STATUS_EVENT, ());
             Ok(serde_json::Value::Null)
         }
@@ -324,9 +471,22 @@ async fn dispatch(op: &str, input: &[u8]) -> Result<serde_json::Value, String> {
                 "pending": summary.pending,
                 "needs_update": summary.needs_update,
                 "last_fetch_at": summary.last_fetch_at,
+                "last_sent_at": summary.last_sent_at,
+                "last_received_at": summary.last_received_at,
             }))
         }
     }
+}
+
+/// serde's own text can quote the request, which carries record fields, so only its category
+/// and position go back to Swift and into the log.
+fn unreadable(op: &str, e: &serde_json::Error) -> String {
+    format!(
+        "{op}: unreadable request (Serde/{:?} at {}:{})",
+        e.classify(),
+        e.line(),
+        e.column()
+    )
 }
 
 fn json<T: Serialize>(value: &T) -> Result<serde_json::Value, String> {
@@ -338,6 +498,14 @@ fn address(name: &RecordName) -> Address {
         name: name.to_string(),
         store_name: name.store_name(),
     }
+}
+
+fn applied_reply(applied: &pikos_db::replica::apply::Applied) -> serde_json::Value {
+    serde_json::json!({
+        "changed": applied.changed,
+        "held": applied.held,
+        "refetch": applied.refetch.iter().map(address).collect::<Vec<_>>(),
+    })
 }
 
 fn parse_name(name: &str) -> Result<RecordName, String> {
@@ -374,4 +542,31 @@ fn from_wire(fields: BTreeMap<String, Wire>) -> FieldMap {
             (key, value)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unreadable_request_names_the_op_without_quoting_the_records() {
+        let body = serde_json::json!({
+            "records": [{ "name": "page:1", "fields": { "title": { "i": "Buy milk" } } }]
+        });
+        let err = serde_json::from_value::<Request>(serde_json::json!({ "apply": body }))
+            .err()
+            .unwrap();
+        assert!(
+            err.to_string().contains("Buy milk"),
+            "serde quotes the value: {err}"
+        );
+
+        let message = unreadable("apply", &err);
+
+        assert!(
+            message.starts_with("apply: unreadable request (Serde/Data"),
+            "{message}"
+        );
+        assert!(!message.contains("Buy milk"), "{message}");
+    }
 }

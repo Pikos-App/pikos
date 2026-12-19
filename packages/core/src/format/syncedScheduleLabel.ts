@@ -13,7 +13,7 @@ import { formatTriggerLabel } from "./dateTimePicker";
  * Gated on `scheduleLocked`, like `viewerStart` and `resolveBlockInstant`, so the three paths
  * can't disagree about what "absolute" means.
  */
-export function syncedScheduleLabel(page: PageSummary): string | null {
+export function syncedScheduleLabel(page: PageSummary, now: Date): string | null {
   const start = page.scheduledStart;
   if (!start) return null;
   const done = isDone(page);
@@ -24,7 +24,7 @@ export function syncedScheduleLabel(page: PageSummary): string | null {
       page.scheduledEnd && isTimedIso(page.scheduledEnd)
         ? formatLocalISO(resolveSyncedInstant(page.scheduledEnd, tz))
         : null;
-    return formatTriggerLabel(startIso, endIso, done).label;
+    return formatTriggerLabel(startIso, endIso, done, now).label;
   }
-  return formatTriggerLabel(start, page.scheduledEnd ?? null, done).label;
+  return formatTriggerLabel(start, page.scheduledEnd ?? null, done, now).label;
 }

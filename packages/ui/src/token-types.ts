@@ -7,6 +7,9 @@
 /** The two schemes the app renders in. `light` is also the base for anything unthemed. */
 export type ColorScheme = "dark" | "light";
 
+/** The system's contrast setting, as `prefers-contrast` reads it; `more` is Increase Contrast. */
+export type Contrast = "more" | "standard";
+
 export interface HexColor {
   readonly kind: "hex";
   /** Lowercase `#rrggbb`. */
@@ -84,18 +87,24 @@ export interface LengthValue {
   readonly unit: "em" | "px";
 }
 
-export interface TransitionValue {
-  readonly kind: "transition";
-  readonly durationMs: number;
-  readonly easing: string;
+export interface DurationValue {
+  readonly kind: "duration";
+  readonly ms: number;
+}
+
+/** A CSS `<easing-function>`, written as CSS spells it. */
+export interface EasingValue {
+  readonly kind: "easing";
+  readonly curve: string;
 }
 
 export type TokenValue =
   | ColorValue
+  | DurationValue
+  | EasingValue
   | FontStackValue
   | LengthValue
   | ShadowValue
-  | TransitionValue
   | TypeStyleValue;
 
 export interface TokenDefinition {
@@ -105,6 +114,11 @@ export interface TokenDefinition {
   readonly value: TokenValue;
   /** Present only when the dark scheme overrides the token. */
   readonly dark?: TokenValue;
+  /**
+   * Present only when Increase Contrast overrides the token. It names both schemes, since the
+   * contrast block's `:root` sits after `.dark` at the same specificity and would win in dark too.
+   */
+  readonly contrast?: { readonly light: TokenValue; readonly dark: TokenValue };
   /** Note rendered above the declaration in the light block. */
   readonly doc?: string;
 }
@@ -183,11 +197,9 @@ export const px = (value: number): LengthValue => ({ kind: "length", unit: "px",
 
 export const em = (value: number): LengthValue => ({ kind: "length", unit: "em", value });
 
-export const transition = (durationMs: number, easing: string): TransitionValue => ({
-  durationMs,
-  easing,
-  kind: "transition",
-});
+export const duration = (ms: number): DurationValue => ({ kind: "duration", ms });
+
+export const easing = (curve: string): EasingValue => ({ curve, kind: "easing" });
 
 export function isColorValue(value: TokenValue): value is ColorValue {
   return (

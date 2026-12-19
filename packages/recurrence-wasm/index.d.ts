@@ -1,4 +1,3 @@
-
 export {
   alignWeeklyRuleToAnchor,
   buildRrule,

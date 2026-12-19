@@ -1,0 +1,96 @@
+name: Rust coverage
+
+# How much of the Rust the tests reach, nightly. Rust holds sync, the migrations and recurrence,
+# and until this ran nothing measured it. Report only: no threshold fails it yet, since a bar
+# set before a first reading would be a guess. The numbers go on the run's summary, and the
+# lcov file is kept a week for a closer look.
+#
+# The root workspace only. The desktop crate links GTK and WebKit and holds little logic of its
+# own; sync, the store and recurrence are all in crates/.
+on:
+  schedule:
+    - cron: '47 10 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: rust-coverage
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    name: Coverage (${{ github.event_name == 'schedule' && 'newest release branch' || github.ref_name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      # The newest release branch is where work lands first, and main lacks it until the release
+      # merges. A manual run measures the branch it was started on.
+      - name: Pick the branch
+        id: pick
+        if: github.event_name == 'schedule'
+        run: |
+          git fetch --no-tags --filter=blob:none --depth=1 origin '+refs/heads/feat/*:refs/remotes/origin/feat/*' || true
+          release=$(git for-each-ref --sort=-committerdate --count=1 --format='%(refname:lstrip=3)' 'refs/remotes/origin/feat/*')
+          echo "ref=${release:-main}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v5
+        if: steps.pick.outputs.ref != ''
+        with:
+          ref: ${{ steps.pick.outputs.ref }}
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libdbus-1-dev pkg-config
+
+      # The compiler comes from rust-toolchain.toml; coverage needs its llvm tools as well.
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup toolchain install
+          rustup component add llvm-tools-preview
+
+      # The release binary, pinned by version and checksum like gitleaks and cargo-audit.
+      - name: Install cargo-llvm-cov
+        env:
+          LLVM_COV_VERSION: 0.9.2
+          LLVM_COV_SHA256: 1e0ed5c64f11e9217f7b9d7c776b3125eab26f27d49313919c909881a2fc7cff
+        run: |
+          tarball=cargo-llvm-cov-x86_64-unknown-linux-gnu.tar.gz
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/taiki-e/cargo-llvm-cov/releases/download/v${LLVM_COV_VERSION}/$tarball"
+          echo "$LLVM_COV_SHA256  $RUNNER_TEMP/$tarball" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$tarball" -C ~/.cargo/bin cargo-llvm-cov
+
+      # Instrumented builds share nothing with CI's, so this keeps a cache of its own, saved here
+      # since nothing else writes it.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: llvm-cov
+
+      - name: Measure
+        run: cargo llvm-cov --workspace --quiet --lcov --output-path lcov.info
+
+      - name: Write the summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "### Rust coverage on \`$(git rev-parse --abbrev-ref HEAD)\` at $(git rev-parse --short HEAD)"
+            echo
+            echo "Report only: nothing fails on these numbers yet."
+            echo
+            echo '```text'
+            cargo llvm-cov report --summary-only
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: rust-lcov
+          path: lcov.info
+          retention-days: 7

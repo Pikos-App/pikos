@@ -179,7 +179,7 @@ impl Stream {
     }
 }
 
-fn push_scope(builder: &mut QueryBuilder<'_, Sqlite>, scope: &ViewScope) {
+fn push_scope(builder: &mut QueryBuilder<Sqlite>, scope: &ViewScope) {
     match scope {
         ViewScope::Inbox => {
             builder.push(" AND folder_id IS NULL");
@@ -195,26 +195,27 @@ fn push_scope(builder: &mut QueryBuilder<'_, Sqlite>, scope: &ViewScope) {
 /// Keep a stream to `bounds`, in its own key's terms: wall clocks for floating pages, instants for
 /// synced ones.
 fn push_dates(
-    builder: &mut QueryBuilder<'_, Sqlite>,
+    builder: &mut QueryBuilder<Sqlite>,
     column: &str,
     absolute: bool,
     bounds: &DateBounds,
     zone: &str,
-) {
+) -> AppResult<()> {
     let edge = |day: chrono::NaiveDate| {
         let wall = format!("{day}T00:00:00");
         if absolute {
-            utc_of(&wall, zone).unwrap_or_default()
+            bound_of(&wall, zone)
         } else {
-            wall
+            Ok(wall)
         }
     };
     if let Some(from) = bounds.from {
         builder.push(format!(" AND {column} >= "));
-        builder.push_bind(edge(from));
+        builder.push_bind(edge(from)?);
     }
     builder.push(format!(" AND {column} < "));
-    builder.push_bind(edge(bounds.until));
+    builder.push_bind(edge(bounds.until)?);
+    Ok(())
 }
 
 const UTC_FORMAT: &str = "%Y-%m-%dT%H:%M:%SZ";
@@ -223,8 +224,22 @@ pub(crate) const WALL_FORMAT: &str = "%Y-%m-%dT%H:%M:%S";
 /// Upcoming's days, counting today: `UPCOMING_WINDOW_DAYS` in packages/core.
 pub(crate) const UPCOMING_DAYS: u64 = 7;
 
-/// A stored start as a full wall clock, as `order_start` computes it: an all-day date at the start
-/// of its day, a time without seconds given them.
+/// The time `order_start` gives an all-day date, so it sorts as text after every time on its day
+/// and before the next day's midnight.
+const ALL_DAY_TIME: &str = "T24:00:00";
+
+/// Where an instant stream resumes after a floating all-day cursor: the next day's midnight, since
+/// every time on the cursor's day sorts before it and none sorts equal. None for any other key.
+fn after_all_day(key: &str) -> Option<String> {
+    let day = key.strip_suffix(ALL_DAY_TIME)?;
+    let next = chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d")
+        .ok()?
+        .succ_opt()?;
+    Some(format!("{next}T00:00:00"))
+}
+
+/// A stored start as a full wall clock: an all-day date at the start of its day, a time without
+/// seconds given them.
 pub(crate) fn wall_clock(start: &str) -> String {
     match start.len() {
         10 => format!("{start}T00:00:00"),
@@ -243,6 +258,12 @@ pub(crate) fn utc_of(wall: &str, zone: &str) -> Option<String> {
     let wall = NaiveDateTime::parse_from_str(wall, WALL_FORMAT).ok()?;
     let utc = pikos_recurrence::zoned::wall_clock_to_utc(zone, wall)?;
     Some(utc.format(UTC_FORMAT).to_string())
+}
+
+/// [`utc_of`] for a bound a query binds, refused rather than bound as `""`, which sorts before
+/// every instant and so quietly drops every synced page from the answer.
+pub(crate) fn bound_of(wall: &str, zone: &str) -> AppResult<String> {
+    utc_of(wall, zone).ok_or_else(|| AppError::Invalid(format!("no instant for {wall} in {zone}")))
 }
 
 #[derive(sqlx::FromRow)]
@@ -293,13 +314,20 @@ async fn read_stream(
             matches!(stream, Stream::Absolute),
             bounds,
             &key.zone,
-        );
+        )?;
     }
     if let Section::Scheduled(Some(tier)) | Section::Unscheduled(Some(tier)) = section {
         builder.push(" AND priority = ");
         builder.push_bind(tier);
     }
-    if let Some(cursor) = after {
+    let resume_at = match (stream, after) {
+        (Stream::Absolute, Some(cursor)) => cursor.key.as_deref().and_then(after_all_day),
+        _ => None,
+    };
+    if let Some(midnight) = resume_at {
+        builder.push(" AND abs_start_utc >= ");
+        builder.push_bind(bound_of(&midnight, &key.zone)?);
+    } else if let Some(cursor) = after {
         match (key_column, &cursor.key) {
             (Some((column, _)), Some(cursor_key)) => {
                 builder.push(format!(" AND ({column}, sort_order, created_at, id) > ("));
@@ -310,10 +338,7 @@ async fn read_stream(
                         builder.push_bind(bytes);
                     }
                     Stream::Absolute => {
-                        let utc = utc_of(cursor_key, &key.zone).ok_or_else(|| {
-                            AppError::Invalid(format!("no instant for {cursor_key}"))
-                        })?;
-                        builder.push_bind(utc);
+                        builder.push_bind(bound_of(cursor_key, &key.zone)?);
                     }
                     _ => {
                         builder.push_bind(cursor_key.clone());
@@ -519,7 +544,7 @@ pub async fn list_completed(
     after: Option<&CompletedCursor>,
     limit: usize,
 ) -> AppResult<CompletedWindow> {
-    let filter = |builder: &mut QueryBuilder<'_, Sqlite>| {
+    let filter = |builder: &mut QueryBuilder<Sqlite>| {
         if let Some(scope) = scope {
             push_scope(builder, scope);
         }

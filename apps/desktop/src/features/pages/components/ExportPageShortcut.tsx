@@ -1,10 +1,10 @@
 // Renders nothing; owns the export-page command. Mounted beside the delete shortcuts
 // for the same reason: it acts on the active page, whichever panel has the column.
 
+import { useExportPage } from "@/shared/hooks/useExportPage";
 import { Keyboard } from "@/shared/keyboard/registry";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 
-import { useExportPage } from "../hooks/useExportPage";
 import { usePageListContext } from "../PageListContext";
 
 export function ExportPageShortcut() {
@@ -18,7 +18,7 @@ export function ExportPageShortcut() {
     },
     {
       allowInInputs: true,
-      group: "Navigation",
+      group: "Pages",
       label: "Export page as Markdown",
       preventDefault: true,
       when: () => Boolean(activePage) && !Keyboard.isModalOpen(),

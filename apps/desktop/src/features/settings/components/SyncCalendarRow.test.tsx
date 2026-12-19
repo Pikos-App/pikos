@@ -74,4 +74,24 @@ describe("SyncCalendarRow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onToggle).not.toHaveBeenCalled();
   });
+
+  it("says in words why a calendar's dot isn't green", () => {
+    render_({ enabled: true });
+    expect(screen.getByText("Not synced yet")).toBeInTheDocument();
+    cleanup();
+
+    render_({ enabled: true, lastSyncedAt: new Date(Date.now() - 2 * 3_600_000).toISOString() });
+    expect(screen.getByText("Out of date · synced about 2 hours ago")).toBeInTheDocument();
+  });
+
+  it("says nothing of a healthy calendar's sync, which its account's row says once", () => {
+    render_({ enabled: true, lastSyncedAt: new Date(Date.now() - 5 * 60_000).toISOString() });
+    expect(screen.queryByText(/synced/i)).toBeNull();
+    expect(screen.queryByTitle(/Personal:/)).toBeNull();
+  });
+
+  it("shows no status for a calendar that's off", () => {
+    render_({ lastSyncedAt: new Date(Date.now() - 2 * 3_600_000).toISOString() });
+    expect(screen.queryByText(/synced/i)).toBeNull();
+  });
 });

@@ -41,11 +41,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import type { PageSummary } from "@pikos/core";
-import {
-  assignStableAllDayRows,
-  buildAllDayBars,
-  crossingMidnightsCount,
-} from "@pikos/core";
+import { assignStableAllDayRows, buildAllDayBars, crossingMidnightsCount } from "@pikos/core";
 import { computeCalendarMetrics, shortestBlockMinutes } from "@pikos/core";
 import { buildDayBlocks } from "@pikos/core";
 import { LEGACY_CALENDAR_DENSITIES } from "@pikos/core";
@@ -171,11 +167,7 @@ const TIMED_SCENARIOS: TimedScenario[] = [
     day: D,
     id: "point_events",
     note: "no scheduledEnd — the 15-minute minimum decides whether they overlap",
-    pages: [
-      page("p1", `${D}T09:00:00`),
-      page("p2", `${D}T09:10:00`),
-      page("p3", `${D}T09:30:00`),
-    ],
+    pages: [page("p1", `${D}T09:00:00`), page("p2", `${D}T09:10:00`), page("p3", `${D}T09:30:00`)],
   },
   {
     day: D,
@@ -270,20 +262,13 @@ const ALL_DAY_SCENARIOS: AllDayScenario[] = [
     days: WEEK,
     id: "single_day_stack",
     note: "three single-day events on the same day stack into three rows",
-    pages: [
-      page("a", "2026-03-16"),
-      page("b", "2026-03-16"),
-      page("c", "2026-03-16"),
-    ],
+    pages: [page("a", "2026-03-16"), page("b", "2026-03-16"), page("c", "2026-03-16")],
   },
   {
     days: WEEK,
     id: "multi_day_anchors_top",
     note: "longer spans sort to the top rows regardless of declaration order",
-    pages: [
-      page("short", "2026-03-18"),
-      page("long", "2026-03-16", "2026-03-20"),
-    ],
+    pages: [page("short", "2026-03-18"), page("long", "2026-03-16", "2026-03-20")],
   },
   {
     days: WEEK,
@@ -379,6 +364,11 @@ const DEEP_LINKS: string[] = [
   "pikos://page/",
   "pikos://page",
   "pikos://page/3f2504e0-4f89-41d3-9a0c-0305e82c3301/extra",
+  "pikos://folder/3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+  "pikos://folder/3f2504e0-4f89-41d3-9a0c-0305e82c3301/",
+  "pikos://folder/3f2504e0-4f89-41d3-9a0c-0305e82c3301/extra",
+  "pikos://folder/not-a-uuid",
+  "pikos://folder",
   "pikos://today",
   "pikos://today/",
   "pikos://today/extra",
@@ -449,9 +439,19 @@ const SCHEDULE_CASES: {
     start: "2026-03-16T22:00:00",
   },
   { end: "2026-03-20", id: "all_day_to_all_day_end_after", iso: "2026-03-17", start: "2026-03-16" },
-  { end: "2026-03-17", id: "all_day_to_all_day_end_before", iso: "2026-03-20", start: "2026-03-16" },
+  {
+    end: "2026-03-17",
+    id: "all_day_to_all_day_end_before",
+    iso: "2026-03-20",
+    start: "2026-03-16",
+  },
   { end: "2026-03-17", id: "all_day_to_all_day_end_equal", iso: "2026-03-17", start: "2026-03-16" },
-  { end: null, id: "timed_no_end_to_timed", iso: "2026-03-20T14:00:00", start: "2026-03-16T09:00:00" },
+  {
+    end: null,
+    id: "timed_no_end_to_timed",
+    iso: "2026-03-20T14:00:00",
+    start: "2026-03-16T09:00:00",
+  },
 ];
 
 const NORMALIZE_END_CASES: { id: string; start: string; end: string | null }[] = [

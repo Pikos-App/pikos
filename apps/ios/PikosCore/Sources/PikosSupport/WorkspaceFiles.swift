@@ -39,6 +39,66 @@ public enum WorkspaceFiles {
             parts.year ?? 0, parts.month ?? 0, parts.day ?? 0, parts.hour ?? 0, parts.minute ?? 0)
     }
 
+    /// A folder under `directory` that nothing is in yet, named for `date`. A second backup in the
+    /// same minute gets a number after the name rather than failing on the first one's database.
+    public static func newBackupFolder(in directory: URL, at date: Date = Date()) -> URL {
+        let name = backupName(at: date)
+        var folder = directory.appendingPathComponent(name, isDirectory: true)
+        var number = 2
+        while FileManager.default.fileExists(atPath: folder.path) {
+            folder = directory.appendingPathComponent("\(name) (\(number))", isDirectory: true)
+            number += 1
+        }
+        return folder
+    }
+
+    /// A backup folder that can be put back: its database, and its images when it has any.
+    public struct Backup: Identifiable, Equatable {
+        public let name: String
+        public let database: URL
+        public let assets: URL?
+        public let created: Date
+
+        public var id: String { name }
+    }
+
+    /// The backups under `directory` that can be restored, newest first. A folder without a
+    /// database in it is something the person put there, not a backup.
+    public static func backups(in directory: URL) -> [Backup] {
+        guard
+            let entries = try? FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: [.creationDateKey],
+                options: [.skipsHiddenFiles])
+        else { return [] }
+
+        let found = entries.compactMap { folder -> Backup? in
+            let database = folder.appendingPathComponent(backupDatabaseName)
+            guard FileManager.default.fileExists(atPath: database.path) else { return nil }
+
+            let assets = folder.appendingPathComponent(backupAssetsName, isDirectory: true)
+            let created = (try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
+            return Backup(
+                name: folder.lastPathComponent, database: database,
+                assets: hasContents(assets) ? assets : nil, created: created)
+        }
+        return found.sorted { $0.created > $1.created }
+    }
+
+    /// Copies a backup's images into the workspace's, replacing any of the same name. Images the
+    /// backup lacks stay: a restored page can only point at what the backup holds, and a file
+    /// left over costs space, where one deleted wrongly breaks a page for good.
+    public static func restoreAssets(from backup: URL, into assets: URL) throws {
+        let files = try FileManager.default.contentsOfDirectory(
+            at: backup, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+        for file in files {
+            let destination = assets.appendingPathComponent(file.lastPathComponent)
+            if FileManager.default.fileExists(atPath: destination.path) {
+                try FileManager.default.removeItem(at: destination)
+            }
+            try FileManager.default.copyItem(at: file, to: destination)
+        }
+    }
+
     /// When the newest backup under `directory` was taken, or nil for none.
     ///
     /// Read from creation dates, not names: a renamed backup is still a backup.

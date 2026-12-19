@@ -8,6 +8,12 @@
 //! `NaiveDateTime` cannot. The label is graded too, since it is the only place the user is told
 //! something stayed behind.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test code: a panic is how a test fails"
+)]
+
 use std::fs;
 use std::path::PathBuf;
 
@@ -36,13 +42,13 @@ struct CorpusMove {
     previous_start: String,
     #[serde(default)]
     previous_end: Option<String>,
+    is_recurring: bool,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CorpusPlan {
     moves: Vec<CorpusMove>,
-    recurring_kept: u32,
     synced_kept: u32,
 }
 
@@ -138,11 +144,12 @@ fn the_plan_matches_the_reference_at_every_hour_it_was_taken() {
                 "{context}: {} previous end",
                 want.page_id
             );
+            assert_eq!(
+                got.is_recurring, want.is_recurring,
+                "{context}: {} is recurring — it decides which write moves it",
+                want.page_id
+            );
         }
-        assert_eq!(
-            plan.recurring_kept, case.plan.recurring_kept,
-            "{context}: recurring kept"
-        );
         assert_eq!(
             plan.synced_kept, case.plan.synced_kept,
             "{context}: synced kept"
@@ -176,10 +183,16 @@ fn the_corpus_exercises_each_reason_a_page_is_left_behind() {
         "a page dated ahead of today is not overdue"
     );
 
-    // All three label shapes (clean, mixed, nothing to move) must be reachable.
+    assert!(
+        late.moves
+            .iter()
+            .any(|m| m.page_id == "o_recurring" && m.is_recurring),
+        "a repeating page's overdue date moves too"
+    );
+
     let labels: Vec<String> = corpus.cases.iter().map(|c| c.label.clone()).collect();
     assert!(
-        labels.iter().any(|l| l.contains("recurring")),
+        labels.iter().any(|l| l.contains("Left")),
         "no reference time produces the 'left behind' sentence: {labels:?}"
     );
 }

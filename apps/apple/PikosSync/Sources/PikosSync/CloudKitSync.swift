@@ -3,10 +3,17 @@ import os
 
 /// What the person sees on the one status line.
 public enum SyncStatus: Equatable, Sendable {
-    case syncing
+    /// A fetch or send under way, with how many changes this fetch has brought in so far. iCloud
+    /// doesn't say how many more are coming, so a fetch counts up rather than toward a total.
+    case syncing(received: Int = 0)
     case upToDate
     /// No iCloud account, or iCloud Drive turned off.
     case noAccount
+    /// Signed in, but iCloud isn't ready yet, such as new terms to accept or an account still
+    /// being verified.
+    case accountSettingUp
+    /// Screen Time or a device management profile keeps this app from iCloud.
+    case accountRestricted
     /// Signed in to a different Apple ID than before: the person confirms before a fresh join.
     case accountChanged
     /// The person deleted the workspace's data from iCloud settings: they choose whether to upload
@@ -15,11 +22,38 @@ public enum SyncStatus: Equatable, Sendable {
     /// The iCloud Keychain was reset, so the encrypted fields can't be read: the zone is deleted and
     /// everything uploaded again from this device.
     case encryptionReset
+    /// The account's iCloud storage is full: changes wait on this device until there's room.
+    case storageFull
+    /// iCloud is busy or asked this device to slow down. Sync tries again by itself, after this
+    /// many seconds when CloudKit said.
+    case retrying(after: TimeInterval?)
+    /// Settled, except for this many records iCloud refused or this device couldn't build, and
+    /// the reason most of them share.
+    case unsent(Int, cause: UnsentCause?)
     case failed(String)
+
+    /// Whether to warn where the person is working, not only in Settings. A busy iCloud retries by
+    /// itself and records it refused are counted on the Settings line, so neither warns.
+    public var isStopped: Bool {
+        switch self {
+        case .noAccount, .accountSettingUp, .accountRestricted, .accountChanged, .zoneDeleted, .encryptionReset, .storageFull, .failed:
+            true
+        case .syncing, .upToDate, .retrying, .unsent:
+            false
+        }
+    }
 }
 
-/// The CloudKit transport, over Apple's sync engine. It owns scheduling, batching, retries, change
-/// tokens and push; the workspace's engine owns every record and every merge.
+/// Why records weren't sent.
+public enum UnsentCause: Hashable, Sendable {
+    /// iCloud refused them with this code.
+    case refused(CKError.Code)
+    /// This device couldn't build them from the workspace.
+    case unbuildable
+}
+
+/// The CloudKit transport, over Apple's sync engine. It owns batching, retries, change tokens and
+/// push; the workspace's engine owns every record and every merge.
 @available(iOS 17.0, macOS 14.0, *)
 public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
     private let coordinator: SyncCoordinator
@@ -27,6 +61,8 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
     private let database: CKDatabase
     private let onStatus: @Sendable (SyncStatus) -> Void
     private var engine: CKSyncEngine?
+    /// Changes the fetch under way has written, reported after each batch so a long one shows progress.
+    private var received = 0
     private static let log = Logger(subsystem: "app.pikos", category: "sync")
 
     public init(
@@ -51,7 +87,9 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
         async throws -> String
     {
         let database = container.privateCloudDatabase
-        let zones = try await database.allRecordZones().map(\.zoneID.zoneName)
+        let zones = try await accountZones(store: store) {
+            try await database.allRecordZones().map(\.zoneID.zoneName)
+        }
         let zone = try await store.join(zones: zones)
         log.info("account zones \(zones, privacy: .public), syncing in \(zone, privacy: .public)")
 
@@ -65,10 +103,60 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
         return zone
     }
 
+    /// Why sync waits on the person, kept from an earlier launch, or nil. Checked before `join`,
+    /// which would otherwise list and settle zones in an account the person hasn't chosen.
+    public static func held(store: ReplicaStore) async throws -> SyncStatus? {
+        try await store.heldFor().flatMap { SyncCoordinator.holds[$0] }
+    }
+
+    /// As `held(store:)`, and also holds sync when iCloud is signed in as another user than the
+    /// workspace joined as. Unreachable, the user can't be read, so the check waits for Apple's
+    /// engine, which reports a switch against the user its saved state names.
+    public static func held(store: ReplicaStore, container: CKContainer) async throws -> SyncStatus? {
+        if let kept = try await held(store: store) { return kept }
+
+        let user: CKRecord.ID
+        do {
+            user = try await container.userRecordID()
+        } catch let error as CKError where unreachable.contains(error.code) {
+            log.info("iCloud unreachable, so the account isn't checked before joining")
+            return nil
+        }
+        return try await SyncCoordinator.holdUnlessJoinedAs(user, store: store)
+    }
+
+    private static let unreachable: Set<CKError.Code> = [
+        .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited,
+    ]
+
+    /// The account's zones, or none when iCloud can't be reached and this device has synced before:
+    /// joining with none keeps the zone it already has, so sync starts offline and Apple's engine
+    /// sends and fetches once the network is back. A device that has never synced has no zone to
+    /// keep, so it still fails. Zones made elsewhere meanwhile are settled at the next launch.
+    static func accountZones(
+        store: ReplicaStore,
+        list: () async throws -> [String]
+    ) async throws -> [String] {
+        do {
+            return try await list()
+        } catch let error as CKError where unreachable.contains(error.code) {
+            guard try await store.engineState() != nil else { throw error }
+
+            log.info("iCloud unreachable, starting in the zone already joined")
+            return []
+        }
+    }
+
     public func start() async throws {
-        let saved = try await store.engineState()
-        let state = saved.flatMap {
-            try? JSONDecoder().decode(CKSyncEngine.State.Serialization.self, from: $0)
+        var state: CKSyncEngine.State.Serialization?
+        if let saved = try await store.engineState() {
+            do {
+                state = try JSONDecoder().decode(CKSyncEngine.State.Serialization.self, from: saved)
+            } catch {
+                Self.log.error(
+                    "saved sync state (\(saved.count) bytes) didn't read, so this device fetches everything again: \(error.localizedDescription, privacy: .public)"
+                )
+            }
         }
         let configuration = CKSyncEngine.Configuration(
             database: database,
@@ -88,42 +176,67 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
     }
 
     /// Call after any local write, the app's own or one another process made: queues what's waiting
-    /// to send, and Apple's engine sends it when it next can.
+    /// to send and sends it now. Left to Apple's engine, a send waits on the system's schedule, which
+    /// can hold a phone's edits for a day. A send that fails stays queued for the engine's own retry.
     public func localChangesHappened() async {
-        guard let engine else { return }
+        let asked = ContinuousClock.now
+        guard let engine, let ids = await queuePending(retryingFull: false) else { return }
+        guard await coordinator.hasNewChanges(ids) else { return }
+
         do {
-            let ids = try await coordinator.pending()
-            engine.state.add(pendingRecordZoneChanges: ids.map { .saveRecord($0) })
+            try await engine.sendChanges()
+            Self.log.info("sent \(ids.count) records \(Self.elapsed(since: asked), privacy: .public) after asked")
         } catch {
-            Self.log.error("queueing changes failed: \(error.localizedDescription, privacy: .public)")
+            await coordinator.sendFailed(ids)
+            Self.log.error("\(SyncFailure.logLine("send", error), privacy: .public)")
+            onStatus(SyncFailure.status(for: error))
         }
     }
 
-    /// Deletes tombstones past retention from CloudKit and from the workspace. Run now and then,
-    /// such as on launch.
-    public func expireTombstones() async {
-        guard let engine else { return }
+    /// Hands what's waiting to the engine without asking it to send. Inside one of the engine's own
+    /// callbacks this is all that's safe: `sendChanges` there traps in CloudKit and takes the app down.
+    @discardableResult
+    private func queuePending(retryingFull: Bool) async -> [CKRecord.ID]? {
+        guard let engine else { return nil }
+
         do {
-            let ids = try await coordinator.expired()
-            engine.state.add(pendingRecordZoneChanges: ids.map { .deleteRecord($0) })
+            let ids = try await coordinator.pending(retryingFull: retryingFull)
+            engine.state.add(pendingRecordZoneChanges: ids.map { .saveRecord($0) })
+            return ids
         } catch {
-            Self.log.error("expiring tombstones failed: \(error.localizedDescription, privacy: .public)")
+            Self.log.error("\(SyncFailure.logLine("queueing changes", error), privacy: .public)")
+            onStatus(SyncFailure.status(for: error))
+            return nil
         }
     }
 
     /// Fetches now rather than waiting for a push: on launch, on foreground and focus, and every few
-    /// minutes while focused, since push to an app outside the App Store is unproven.
+    /// minutes while focused, since push to an app outside the App Store is unproven. Runs the
+    /// daily upkeep first when it's due, and tries a full iCloud again.
     public func fetchNow() async {
+        let asked = ContinuousClock.now
+        guard await coordinator.paused == nil else { return }
+
+        await upkeep()
+        let upkeepTook = Self.elapsed(since: asked)
+        await queuePending(retryingFull: true)
+        let started = ContinuousClock.now
         do {
             try await engine?.fetchChanges()
+            Self.log.info(
+                "fetch started \(Self.elapsed(since: asked), privacy: .public) after asked (upkeep \(upkeepTook, privacy: .public)), done \(Self.elapsed(since: started), privacy: .public) later"
+            )
         } catch {
-            onStatus(.failed(error.localizedDescription))
+            Self.log.error("\(SyncFailure.logLine("fetch", error), privacy: .public)")
+            onStatus(SyncFailure.status(for: error))
         }
     }
 
     public func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
-        Self.log.info("event: \(String(describing: event), privacy: .public)")
+        Self.log.info("event: \(Self.summary(of: event), privacy: .public)")
         defer { Self.log.info("event handled") }
+        guard await coordinator.paused == nil else { return }
+
         do {
             switch event {
             case .stateUpdate(let update):
@@ -131,24 +244,122 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
                 let data = try JSONEncoder().encode(update.stateSerialization)
                 try await coordinator.stateUpdated(data)
             case .fetchedRecordZoneChanges(let changes):
+                let writing = ContinuousClock.now
                 try await coordinator.fetched(changes.modifications.map(\.record))
+                Self.log.info("written in \(Self.elapsed(since: writing), privacy: .public)")
+                received += changes.modifications.count + changes.deletions.count
+                onStatus(.syncing(received: received))
             case .sentRecordZoneChanges(let sent):
                 try await handleSent(sent, engine: syncEngine)
+                // A batch that paused sync has already said why, which this would cover up.
+                if await coordinator.paused == nil {
+                    onStatus(.syncing(received: received))
+                }
+            case .sentDatabaseChanges(let sent):
+                // A zone that couldn't be saved means nothing in it can be sent either.
+                for failure in sent.failedZoneSaves {
+                    let phase = "saving zone \(failure.zone.zoneID.zoneName)"
+                    Self.log.error("\(SyncFailure.logLine(phase, failure.error), privacy: .public)")
+                    onStatus(SyncFailure.status(for: failure.error))
+                }
+                for (id, error) in sent.failedZoneDeletes {
+                    Self.log.error("\(SyncFailure.logLine("deleting zone \(id.zoneName)", error), privacy: .public)")
+                }
             case .fetchedDatabaseChanges(let changes):
-                handleZoneDeletions(changes.deletions)
+                for deletion in changes.deletions {
+                    if let status = try await coordinator.zoneDeleted(deletion.zoneID, reason: deletion.reason) {
+                        onStatus(status)
+                    }
+                }
             case .accountChange(let change):
-                handleAccountChange(change)
-            case .willFetchChanges, .willSendChanges:
-                onStatus(.syncing)
-            case .didFetchChanges, .didSendChanges:
-                onStatus(.upToDate)
+                if let status = try await coordinator.accountChanged(change.changeType) {
+                    onStatus(status)
+                }
+            case .willFetchChanges:
+                received = 0
+                onStatus(.syncing())
+            case .willSendChanges:
+                onStatus(.syncing(received: received))
+            case .didFetchChanges:
+                received = 0
+                try await coordinator.fetchFinished()
+                onStatus(await coordinator.settled)
+            case .didSendChanges:
+                onStatus(await coordinator.settled)
             default:
                 break
             }
         } catch {
-            Self.log.error("sync event failed: \(error.localizedDescription, privacy: .public)")
-            onStatus(.failed(error.localizedDescription))
+            Self.log.error("\(SyncFailure.logLine("handling \(Self.kind(of: event))", error), privacy: .public)")
+            onStatus(SyncFailure.status(for: error))
         }
+    }
+
+    /// An event's name without its payload, whose description prints the records it carries.
+    static func kind(of event: CKSyncEngine.Event) -> String {
+        switch event {
+        case .stateUpdate: "stateUpdate"
+        case .accountChange: "accountChange"
+        case .fetchedDatabaseChanges: "fetchedDatabaseChanges"
+        case .fetchedRecordZoneChanges: "fetchedRecordZoneChanges"
+        case .sentDatabaseChanges: "sentDatabaseChanges"
+        case .sentRecordZoneChanges: "sentRecordZoneChanges"
+        case .willFetchChanges: "willFetchChanges"
+        case .willFetchRecordZoneChanges: "willFetchRecordZoneChanges"
+        case .didFetchRecordZoneChanges: "didFetchRecordZoneChanges"
+        case .didFetchChanges: "didFetchChanges"
+        case .willSendChanges: "willSendChanges"
+        case .didSendChanges: "didSendChanges"
+        @unknown default: "unknownEvent"
+        }
+    }
+
+    /// What the log says about an event: its kind, how many records or zones it carried and the
+    /// records' names. An event's own description prints every value its records hold, and an
+    /// account change's prints the iCloud user's record ID.
+    static func summary(of event: CKSyncEngine.Event) -> String {
+        let kind = kind(of: event)
+        switch event {
+        case .fetchedRecordZoneChanges(let changes):
+            let ids = changes.modifications.map(\.record.recordID) + changes.deletions.map(\.recordID)
+            return "\(kind) \(changes.modifications.count) modified, \(changes.deletions.count) deleted\(names(ids))"
+        case .sentRecordZoneChanges(let sent):
+            let ids =
+                sent.savedRecords.map(\.recordID) + sent.failedRecordSaves.map(\.record.recordID)
+                + sent.deletedRecordIDs + Array(sent.failedRecordDeletes.keys)
+            return
+                "\(kind) \(sent.savedRecords.count) saved, \(sent.failedRecordSaves.count) failed, \(sent.deletedRecordIDs.count) deleted, \(sent.failedRecordDeletes.count) failed to delete\(names(ids))"
+        case .fetchedDatabaseChanges(let changes):
+            return "\(kind) \(changes.modifications.count) zones changed, \(changes.deletions.count) deleted"
+        case .sentDatabaseChanges(let sent):
+            return
+                "\(kind) \(sent.savedZones.count) zones saved, \(sent.failedZoneSaves.count) failed, \(sent.deletedZoneIDs.count) deleted, \(sent.failedZoneDeletes.count) failed to delete"
+        case .accountChange(let change):
+            switch change.changeType {
+            case .signIn: return "\(kind) signIn"
+            case .signOut: return "\(kind) signOut"
+            case .switchAccounts: return "\(kind) switchAccounts"
+            @unknown default: return "\(kind) unknown"
+            }
+        default:
+            return kind
+        }
+    }
+
+    /// Milliseconds, as each leg's line in the sync report shows them, so a slow change can be
+    /// traced to the leg that held it.
+    static func elapsed(since start: ContinuousClock.Instant) -> String {
+        let duration = ContinuousClock.now - start
+        let ms = duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000
+        return "\(ms) ms"
+    }
+
+    private static func names(_ ids: [CKRecord.ID]) -> String {
+        guard !ids.isEmpty else { return "" }
+
+        let shown = ids.prefix(SyncFailure.partialLimit).map(\.recordName).joined(separator: ", ")
+        let more = ids.count > SyncFailure.partialLimit ? " and \(ids.count - SyncFailure.partialLimit) more" : ""
+        return ": \(shown)\(more)"
     }
 
     public func nextRecordZoneChangeBatch(
@@ -170,6 +381,38 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
         }
     }
 
+    private func upkeep() async {
+        guard let engine else { return }
+
+        do {
+            let upkeep = try await coordinator.upkeepIfDue()
+            engine.state.add(pendingRecordZoneChanges: upkeep.expired.map { .deleteRecord($0) })
+            if !upkeep.refetch.isEmpty {
+                try await refetch(upkeep.refetch)
+            }
+        } catch {
+            Self.log.error("\(SyncFailure.logLine("upkeep", error), privacy: .public)")
+            onStatus(SyncFailure.status(for: error))
+        }
+    }
+
+    /// Apple's engine hands back a record only when it changes, and an image never does, so a held
+    /// one is asked for by id. One that doesn't come stays held until the next upkeep.
+    private func refetch(_ ids: [CKRecord.ID]) async throws {
+        let results = try await database.records(for: ids)
+        var records: [CKRecord] = []
+        for (id, result) in results {
+            switch result {
+            case .success(let record):
+                records.append(record)
+            case .failure(let error):
+                Self.log.error("\(SyncFailure.logLine("refetching \(id.recordName)", error), privacy: .public)")
+            }
+        }
+        Self.log.info("fetched \(records.count) of \(ids.count) held images again")
+        try await coordinator.fetched(records)
+    }
+
     private func handleSent(
         _ sent: CKSyncEngine.Event.SentRecordZoneChanges,
         engine: CKSyncEngine
@@ -182,7 +425,11 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
                 if let server = failure.error.serverRecord {
                     again.append(try await coordinator.refused(over: server))
                 }
-            case .zoneNotFound, .userDeletedZone:
+            case .userDeletedZone:
+                if let status = try await coordinator.zoneDeleted(id.zoneID, reason: .purged) {
+                    onStatus(status)
+                }
+            case .zoneNotFound:
                 engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: id.zoneID))])
                 await coordinator.forgetServerCopy(id)
                 again.append(id)
@@ -190,38 +437,20 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
                 await coordinator.forgetServerCopy(id)
                 again.append(id)
             default:
-                await coordinator.failed(id)
-                again.append(id)
+                if await coordinator.failed(id, code: failure.error.code) {
+                    again.append(id)
+                }
             }
+        }
+        // Deletes are only of tombstones past retention, which every device deletes too, so one
+        // that fails here is logged and left to the others.
+        for (id, error) in sent.failedRecordDeletes where error.code != .unknownItem {
+            Self.log.error("\(SyncFailure.logLine("deleting \(id.recordName)", error), privacy: .public)")
         }
         if !again.isEmpty {
             engine.state.add(pendingRecordZoneChanges: again.map { .saveRecord($0) })
         }
-    }
-
-    private func handleZoneDeletions(
-        _ deletions: [CKDatabase.DatabaseChange.Deletion]
-    ) {
-        for deletion in deletions where deletion.zoneID == coordinator.zone {
-            switch deletion.reason {
-            case .encryptedDataReset:
-                onStatus(.encryptionReset)
-            default:
-                onStatus(.zoneDeleted)
-            }
-        }
-    }
-
-    private func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange) {
-        switch change.changeType {
-        case .signIn:
-            onStatus(.syncing)
-        case .signOut:
-            onStatus(.noAccount)
-        case .switchAccounts:
-            onStatus(.accountChanged)
-        @unknown default:
-            break
-        }
+        // Building a page's body queues the images it shows, which no local write announces.
+        await queuePending(retryingFull: false)
     }
 }

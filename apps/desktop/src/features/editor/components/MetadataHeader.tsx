@@ -1,33 +1,27 @@
 // key={page.id} in parent resets all state on page switch.
 
 import type { Page, PagePriority, PageStatus } from "@pikos/core";
-import {
-  getLocalTimezone,
-  isTimedIso,
-  localToday,
-  parseLocalISO,
-  snapAnchorToRule,
-  viewerStart,
-} from "@pikos/core";
+import { viewerStart } from "@pikos/core";
 import type { JSONContent } from "@tiptap/core";
 import { CalendarOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { cn } from "@/lib/utils";
+import { NOTICE_TONES } from "@/shared/components/noticeTones";
 import { SyncedEventDetails } from "@/shared/components/SyncedEventDetails";
 import { SyncedLockHint } from "@/shared/components/SyncedLockHint";
 import { LINE_WIDTH_CLASS } from "@/shared/constants/editor";
-import { useCalendarDate } from "@/shared/context/CalendarDateContext";
 import { useEditorSettings } from "@/shared/context/EditorSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
-import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { usePageMetadataWrites } from "@/shared/hooks/usePageMetadataWrites";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
+import { useShowInCalendar } from "@/shared/hooks/useShowInCalendar";
 import { tryParseTiptapJson } from "@/shared/utils/jsonContent";
 
 import { useCaretAtEndOnFocus } from "../hooks/useCaretAtEndOnFocus";
 import { Byline } from "./Byline";
 import { CalendarDescriptionNotice } from "./CalendarDescriptionNotice";
-import { FocusTimer } from "./FocusTimer";
 
 interface MetadataHeaderProps {
   page: Page;
@@ -38,22 +32,11 @@ interface MetadataHeaderProps {
 }
 
 export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: MetadataHeaderProps) {
-  const {
-    clearPendingDescription,
-    createRecurrence,
-    deleteRecurrence,
-    flushPage,
-    folders,
-    recurrenceRules,
-    scheduleOnce,
-    tags,
-    updatePage,
-    updateRecurrence,
-  } = usePages();
+  const { clearPendingDescription, flushPage, folders, tags, updatePage } = usePages();
+  const { changeRecurrence, toggleTag } = usePageMetadataWrites();
   const togglePageStatus = useRecurringStatusToggle();
   const { lineWidth } = useEditorSettings();
-  const { flashPageBlock, requestCalendarScroll, setRightPanel } = useUI();
-  const { setReferenceDate } = useCalendarDate();
+  const showInCalendar = useShowInCalendar();
   const { storage } = useWorkspace();
   const allTagNames = tags.map((t) => t.name);
 
@@ -81,58 +64,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
   }
 
   function handleOpenInCalendar() {
-    // The grid draws a synced event in the viewer's zone, so the day to jump to
-    // and the hour to scroll are read the same way or the jump misses the block.
-    const start = viewerStart(page)!;
-    setReferenceDate(parseLocalISO(start));
-    if (isTimedIso(start)) {
-      const startDate = parseLocalISO(start);
-      const pageHour = startDate.getHours() + startDate.getMinutes() / 60;
-      requestCalendarScroll(Math.max(0, pageHour - 1));
-    }
-    setRightPanel("calendar");
-    flashPageBlock(page.id);
-  }
-
-  function handleTagToggle(name: string) {
-    const next = page.tags.includes(name)
-      ? page.tags.filter((t) => t !== name)
-      : [...page.tags, name];
-    updatePage(page.id, { tags: next });
-  }
-
-  async function handleRecurrenceChange(rrule: string | null) {
-    const existing = recurrenceRules.find((r) => r.pageId === page.id);
-    if (!rrule) {
-      if (existing) await deleteRecurrence(existing.id);
-      return;
-    }
-    if (existing) {
-      await updateRecurrence(existing.id, { rrule });
-      // Changing BYDAY can leave the head on a weekday the rule now excludes;
-      // snap it (and the rule anchor, via scheduleOnce) onto the first allowed
-      // occurrence so no stray "first run" lingers on the old day.
-      const snapped = snapAnchorToRule(rrule, existing.scheduledStart);
-      if (snapped !== existing.scheduledStart) {
-        await scheduleOnce(page.id, snapped, page.scheduledEnd ?? undefined);
-      }
-      return;
-    }
-    // No existing rule. With no date yet, anchor to today, snapped onto the first date the rule permits
-    // (a Sunday under M/W/F moves to Monday). scheduleOnce is awaited so the rule's anchor and the head's
-    // scheduledStart commit together; a failure would leave a rule referencing a date the head lacks.
-    const anchorStart = snapAnchorToRule(rrule, page.scheduledStart ?? localToday());
-    if (anchorStart !== page.scheduledStart) {
-      await scheduleOnce(page.id, anchorStart, page.scheduledEnd ?? undefined);
-    }
-    const tz = getLocalTimezone();
-    await createRecurrence({
-      pageId: page.id,
-      rrule,
-      scheduledStart: anchorStart,
-      ...(page.scheduledEnd ? { scheduledEnd: page.scheduledEnd } : {}),
-      timezone: tz,
-    });
+    showInCalendar(page.id, viewerStart(page)!);
   }
 
   const [titleValue, setTitleValue] = useState(page.title ?? "");
@@ -143,11 +75,14 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
 
   const [prevTitle, setPrevTitle] = useState(page.title ?? "");
   if ((page.title ?? "") !== prevTitle) {
+    // An open field takes a title changed elsewhere unless it holds typing the store hasn't shown.
+    const isTypingAhead = titleFocused && titleValue !== prevTitle;
     setPrevTitle(page.title ?? "");
-    if (!titleFocused) setTitleValue(page.title ?? "");
+    if (!isTypingAhead) setTitleValue(page.title ?? "");
   }
 
   function handleTitleFocus() {
+    // Measure div height before swapping so textarea starts at exactly the same size.
     if (titleDivRef.current) {
       titleHeightRef.current = titleDivRef.current.offsetHeight;
     }
@@ -157,8 +92,8 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
   useEffect(() => {
     const el = titleRef.current;
     if (!el) return;
-    // Shrink to 0 to measure the true scrollHeight; on first mount start from the div's measured height
-    // so the initial frame doesn't shift.
+    // Shrink to 0 to measure true scrollHeight. On first mount after focus, start from the div's
+    // measured height so the first frame doesn't shift.
     el.style.height = titleHeightRef.current !== undefined ? `${titleHeightRef.current}px` : "0";
     titleHeightRef.current = undefined;
     el.style.height = `${el.scrollHeight}px`;
@@ -180,8 +115,9 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
 
   const [prevSubtitle, setPrevSubtitle] = useState(page.subtitle ?? "");
   if ((page.subtitle ?? "") !== prevSubtitle) {
+    const isTypingAhead = subtitleFocused && subtitleValue !== prevSubtitle;
     setPrevSubtitle(page.subtitle ?? "");
-    if (!subtitleFocused) setSubtitleValue(page.subtitle ?? "");
+    if (!isTypingAhead) setSubtitleValue(page.subtitle ?? "");
   }
 
   function handleSubtitleFocus() {
@@ -208,9 +144,9 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
     updatePage(page.id, { subtitle: next });
   }
 
-  /** Leaving a metadata field writes it now, not on the debounce. The window listener below fires when
-   *  the whole app loses focus, never between elements inside it, so clicking from title to body left
-   *  the edit unwritten for 800ms and a quit inside it dropped it. */
+  /** Leaving a metadata field writes it out now, not on the debounce. The window blur listener below
+   *  fires only when the whole app loses focus, so without this a click from the title into the body
+   *  left the edit unwritten for 800ms, and a quit in that window dropped it. */
   function commitField() {
     void flushPage(page.id);
   }
@@ -233,10 +169,19 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
 
   return (
     <div className="shrink-0">
-      <div className={`mx-auto ${LINE_WIDTH_CLASS[lineWidth] ?? "max-w-[720px]"} px-8`}>
+      <div className={`mx-auto ${LINE_WIDTH_CLASS[lineWidth] ?? "max-w-[640px]"} px-8`}>
         {detached && (
-          <div className="mt-10 flex items-center gap-2 rounded-md bg-amber-500/10 px-3 py-2 text-amber-600/90 dark:text-amber-400/90">
-            <CalendarOff aria-hidden="true" className="shrink-0" size={14} />
+          <div
+            className={cn(
+              "mt-10 flex items-center gap-2 rounded-md px-3 py-2 text-text-primary",
+              NOTICE_TONES.warning.className
+            )}
+          >
+            <CalendarOff
+              aria-hidden="true"
+              className={cn("shrink-0", NOTICE_TONES.warning.iconClassName)}
+              size={14}
+            />
             <span className="type-ui-sm">
               {page.detachIsReversible
                 ? `The ${calendarName} calendar is turned off. Turn it back on and this page rejoins.`
@@ -261,7 +206,7 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
                 autoCapitalize="off"
                 autoComplete="off"
                 autoCorrect="off"
-                className="type-display [margin:0] block w-full resize-none overflow-hidden bg-transparent [padding:0] outline-none [border:none] placeholder:text-faint"
+                className="type-page-title [margin:0] block w-full resize-none overflow-hidden bg-transparent [padding:0] outline-none [border:none] placeholder:text-faint"
                 onBlur={() => {
                   setTitleFocused(false);
                   commitField();
@@ -288,7 +233,8 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
               <div className="flex items-center gap-2">
                 <div
                   aria-label="Page title"
-                  className="type-display line-clamp-2 min-w-0 cursor-default bg-transparent outline-none"
+                  // eslint-disable-next-line pikos/no-bare-outline-none -- a locked title is read-only text, reached only to be read aloud
+                  className="type-page-title line-clamp-2 min-w-0 cursor-default bg-transparent outline-none"
                   ref={titleDivRef}
                 >
                   {titleValue || <span className="text-faint">Untitled</span>}
@@ -298,7 +244,8 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
             ) : (
               <div
                 aria-label="Page title"
-                className="type-display line-clamp-2 w-full cursor-text bg-transparent outline-none"
+                // eslint-disable-next-line pikos/no-bare-outline-none -- focus swaps this for the title field, where the caret shows it
+                className="type-page-title line-clamp-2 w-full cursor-text bg-transparent outline-none"
                 onClick={handleTitleFocus}
                 onFocus={handleTitleFocus}
                 onKeyDown={(e) => {
@@ -319,11 +266,11 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
 
         {subtitleFocused ? (
           <textarea
-            aria-label="Page description"
+            aria-label="Page subtitle"
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            className="type-body [margin-inline:0] mt-1 [margin-bottom:0] block min-h-[1.643em] w-full resize-none overflow-hidden bg-transparent [padding:0] leading-[1.643] text-muted-foreground outline-none [border:none] placeholder:text-subtle"
+            className="[margin-inline:0] mt-0.5 [margin-bottom:0] block min-h-[1.6em] w-full resize-none overflow-hidden bg-transparent [padding:0] text-lg leading-[1.6] font-normal text-muted-foreground outline-none [border:none] placeholder:text-subtle"
             onBlur={() => {
               setSubtitleFocused(false);
               commitField();
@@ -343,15 +290,16 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
                 onFocusEditor();
               }
             }}
-            placeholder="Add a description…"
+            placeholder="Add a subtitle…"
             ref={subtitleRef}
             rows={1}
             value={subtitleValue}
           />
         ) : (
           <div
-            aria-label="Page description"
-            className="type-body mt-1 min-h-[1.643em] w-full cursor-text leading-[1.643] text-muted-foreground outline-none"
+            aria-label="Page subtitle"
+            // eslint-disable-next-line pikos/no-bare-outline-none -- focus swaps this for the description field, where the caret shows it
+            className="mt-0.5 min-h-[1.6em] w-full cursor-text text-lg leading-[1.6] font-normal text-muted-foreground outline-none"
             onClick={handleSubtitleFocus}
             onFocus={handleSubtitleFocus}
             onKeyDown={(e) => {
@@ -367,39 +315,35 @@ export function MetadataHeader({ onAppendToBody, onFocusEditor, page }: Metadata
             {subtitleValue ? (
               <span className="line-clamp-3">{subtitleValue}</span>
             ) : (
-              <span className="text-subtle">Add a description…</span>
+              <span className="text-subtle">Add a subtitle…</span>
             )}
           </div>
         )}
 
-        {/* Repeats the byline's `pt-2 pb-4` so both boxes share vertical padding: `items-center` aligns boxes,
-            not text. `min-w-0` lets the byline keep truncating its chips instead of pushing the timer off. */}
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
+        {/* The body's own top padding makes up the rest of the 20pt under the hairline. */}
+        <div className="mb-2 border-b border-border-hairline">
+          <div className="min-w-0">
             <Byline
               allTags={allTagNames}
               folders={folders}
               onFolderChange={handleFolderChange}
               {...(page.scheduledStart ? { onOpenInCalendar: handleOpenInCalendar } : {})}
               onPriorityChange={handlePriorityChange}
-              onRecurrenceChange={(rrule) => void handleRecurrenceChange(rrule)}
+              onRecurrenceChange={(rrule) => void changeRecurrence(page, rrule)}
               onStatusChange={handleStatusChange}
-              onTagToggle={handleTagToggle}
+              onTagToggle={(name) => toggleTag(page, name)}
               page={page}
             />
           </div>
-          <div className="pt-2 pb-4">
-            <FocusTimer pageId={page.id} />
-          </div>
-        </div>
 
-        {titleLocked && (
-          <SyncedEventDetails
-            attendees={page.mirrorAttendees}
-            className="pb-4"
-            location={page.mirrorLocation}
-          />
-        )}
+          {titleLocked && (
+            <SyncedEventDetails
+              attendees={page.mirrorAttendees}
+              className="pb-4"
+              location={page.mirrorLocation}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

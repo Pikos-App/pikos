@@ -169,7 +169,7 @@ export function buildPageListRows(input: BuildPageListRowsInput): BuildPageListR
           collapsible: false,
           count: today.length,
           key: "today-header",
-          label: "Today",
+          label: "Scheduled",
           type: "section-header",
         });
       }
@@ -184,6 +184,13 @@ export function buildPageListRows(input: BuildPageListRowsInput): BuildPageListR
       rows.push({ key: p.id, page: p, type: "page" });
     }
   }
+
+  // A view with no open pages offers Completed only once a completed page is known, so an empty
+  // folder doesn't offer a row that opens onto nothing.
+  const isEmptyView = rows[0]?.type === "empty-state";
+  const hasNoCompleted = completedPages.length === 0 && !completedHasMore;
+
+  if (isEmptyView && hasNoCompleted) return { pageToRowIndex, rows };
 
   rows.push({ key: "completed-toggle", type: "completed-toggle" });
   if (!completedCollapsed) {

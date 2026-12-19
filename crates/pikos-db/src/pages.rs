@@ -3,13 +3,17 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::error::{AppError, AppResult};
 use crate::{now_iso, now_local_iso};
 
-/// Tells a missing field (`None`, via `#[serde(default)]`) from an explicit `null`
-/// (`Some(Value::Null)`).
+/// Deserializes a field that may be missing OR explicitly null.
+/// - Missing field → `None` (via `#[serde(default)]` on the struct)
+/// - Explicit `null` → `Some(Value::Null)`
+/// - Any other value → `Some(value)`
 ///
 /// ts-rs can't read `deserialize_with`, so each field using this carries an explicit
-/// `#[ts(type = "…", optional)]`; the `serde_json::Value` it would export says nothing
-/// about the wire.
-fn deserialize_nullable<'de, D>(deserializer: D) -> Result<Option<serde_json::Value>, D::Error>
+/// `#[ts(type = "…", optional)]`; the `serde_json::Value` it would export says nothing about
+/// the wire.
+pub(crate) fn deserialize_nullable<'de, D>(
+    deserializer: D,
+) -> Result<Option<serde_json::Value>, D::Error>
 where
     D: Deserializer<'de>,
 {
@@ -22,6 +26,7 @@ struct PageRow {
     folder_id: Option<String>,
     title: String,
     subtitle: Option<String>,
+    #[sqlx(rename = "body")]
     content: String,
     content_text: Option<String>,
     status: String,
@@ -94,9 +99,8 @@ pub struct Page {
     pub created_at: String,
     pub updated_at: String,
     #[ts(type = "number")]
-    /// Which Tiptap document schema produced `content`. A client finding a version
-    /// above its own must not save over the document, or it drops node types it
-    /// cannot represent.
+    /// Which Tiptap document schema produced `content`. A client finding a version above its own
+    /// must not save over the document, or it drops node types it can't represent.
     pub content_schema_version: i64,
     /// True while a calendar owns this page's schedule. Its title, dates and
     /// recurrence are read-only, and the calendar block can't be dragged or resized.
@@ -106,14 +110,13 @@ pub struct Page {
     /// was deleted locally. `null` for a page created in Pikos.
     #[ts(type = "'active' | 'detached' | 'tombstoned' | null", optional)]
     pub sync_state: Option<String>,
-    /// Whether a detached page could rejoin its calendar. True when the calendar is
-    /// switched off or its account disconnected, both of which the user can reverse.
-    /// False when the event is gone from the provider. Meaningless unless
-    /// `sync_state` is `detached`.
+    /// Whether a detached page could rejoin its calendar. True when the calendar is switched
+    /// off or its account disconnected, which the user can reverse; false when the event is
+    /// gone from the provider. Meaningless unless `sync_state` is `detached`.
     pub detach_is_reversible: bool,
-    /// IANA zone the schedule was authored in. Only read for a page a calendar owns,
-    /// which renders at its true instant — 3pm in Berlin shows as 2pm in London. A
-    /// page created in Pikos floats: it shows at its wall-clock time everywhere.
+    /// IANA zone the schedule was authored in. Only read for a page a calendar owns, which
+    /// renders at its true instant (3pm in Berlin shows as 2pm in London). A page created in
+    /// Pikos floats at its wall-clock time everywhere.
     pub timezone: Option<String>,
     /// For a repeating page: each completed occurrence's date (`YYYY-MM-DD`) mapped
     /// to the page that records it. Completed occurrences stop rendering, and
@@ -130,9 +133,9 @@ pub struct Page {
     /// A description change from the calendar that wasn't applied, because the body
     /// had been edited here. Offered to the user rather than overwriting their work.
     pub pending_description: Option<String>,
-    /// The day this page first synced. Occurrences of a repeating event from before
-    /// it are not rendered, because the calendar was never asked about that period.
-    /// (Why this day and not the backfill window: `synced_head_floor`.)
+    /// The day this page first synced. Occurrences of a repeating event from before it aren't
+    /// rendered, because the calendar was never asked about that period. (See
+    /// `synced_head_floor` for why this day and not the backfill window.)
     pub synced_since: Option<String>,
     /// Whether this page repeats, without having to load its rule.
     pub is_recurring: bool,
@@ -147,12 +150,20 @@ pub struct Page {
 
 impl From<PageRow> for Page {
     fn from(row: PageRow) -> Self {
-        let tags: Vec<String> = serde_json::from_str(&row.tags).unwrap_or_default();
-        let links: Vec<String> = row
-            .links
-            .as_deref()
-            .and_then(|s| serde_json::from_str(s).ok())
-            .unwrap_or_default();
+        let id = &row.id;
+        let tags = stored_json(id, "tags", Some(&row.tags)).unwrap_or_default();
+        let links = stored_json(id, "links", row.links.as_deref()).unwrap_or_default();
+        let completed_occurrences = stored_json(
+            id,
+            "completed_occurrences",
+            row.completed_occurrences.as_deref(),
+        );
+        let skipped_occurrences = stored_json(
+            id,
+            "skipped_occurrences",
+            row.skipped_occurrences.as_deref(),
+        );
+        let mirror_attendees = stored_json(id, "mirror_attendees", row.mirror_attendees.as_deref());
         Page {
             detach_is_reversible: row.detach_is_reversible,
             id: row.id,
@@ -177,10 +188,10 @@ impl From<PageRow> for Page {
             schedule_locked: row.schedule_locked,
             sync_state: row.sync_state,
             timezone: row.timezone,
-            completed_occurrences: parse_completed_occurrences(row.completed_occurrences),
-            skipped_occurrences: parse_skipped_occurrences(row.skipped_occurrences),
+            completed_occurrences,
+            skipped_occurrences,
             mirror_location: row.mirror_location,
-            mirror_attendees: parse_attendees(row.mirror_attendees),
+            mirror_attendees,
             pending_description: row.pending_description,
             synced_since: row
                 .sync_created_at
@@ -193,21 +204,21 @@ impl From<PageRow> for Page {
     }
 }
 
-/// Malformed JSON yields `None`, as no attendees does.
-fn parse_attendees(raw: Option<String>) -> Option<Vec<String>> {
-    raw.as_deref().and_then(|s| serde_json::from_str(s).ok())
-}
-
-/// `SYNC_DERIVED_SELECT` already maps an empty set to `None`.
-fn parse_completed_occurrences(
-    raw: Option<String>,
-) -> Option<std::collections::HashMap<String, String>> {
-    raw.as_deref().and_then(|s| serde_json::from_str(s).ok())
-}
-
-/// `SYNC_DERIVED_SELECT` already maps an empty set to `None`.
-fn parse_skipped_occurrences(raw: Option<String>) -> Option<Vec<String>> {
-    raw.as_deref().and_then(|s| serde_json::from_str(s).ok())
+/// A JSON column of a page row as shown: `None` when the column is NULL or doesn't parse, and
+/// one that doesn't parse is logged with the page and column, never the value.
+pub(crate) fn stored_json<T: serde::de::DeserializeOwned>(
+    page_id: &str,
+    column: &str,
+    raw: Option<&str>,
+) -> Option<T> {
+    match serde_json::from_str(raw?) {
+        Ok(value) => Some(value),
+        Err(e) => {
+            let summary = AppError::from(e).log_summary();
+            log::warn!("page {page_id}: {column} is unreadable ({summary}), shown as empty");
+            None
+        }
+    }
 }
 
 #[derive(sqlx::FromRow)]
@@ -269,7 +280,7 @@ pub struct PageSummary {
     pub last_opened_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
-    /// See `Page::schedule_locked`.
+    /// Derived, not a stored column. See `Page::schedule_locked`.
     pub schedule_locked: bool,
     /// See `Page::sync_state`.
     #[ts(type = "'active' | 'detached' | 'tombstoned' | null", optional)]
@@ -301,12 +312,20 @@ pub struct PageSummary {
 
 impl From<PageSummaryRow> for PageSummary {
     fn from(row: PageSummaryRow) -> Self {
-        let tags: Vec<String> = serde_json::from_str(&row.tags).unwrap_or_default();
-        let links: Vec<String> = row
-            .links
-            .as_deref()
-            .and_then(|s| serde_json::from_str(s).ok())
-            .unwrap_or_default();
+        let id = &row.id;
+        let tags = stored_json(id, "tags", Some(&row.tags)).unwrap_or_default();
+        let links = stored_json(id, "links", row.links.as_deref()).unwrap_or_default();
+        let completed_occurrences = stored_json(
+            id,
+            "completed_occurrences",
+            row.completed_occurrences.as_deref(),
+        );
+        let skipped_occurrences = stored_json(
+            id,
+            "skipped_occurrences",
+            row.skipped_occurrences.as_deref(),
+        );
+        let mirror_attendees = stored_json(id, "mirror_attendees", row.mirror_attendees.as_deref());
         PageSummary {
             detach_is_reversible: row.detach_is_reversible,
             id: row.id,
@@ -328,10 +347,10 @@ impl From<PageSummaryRow> for PageSummary {
             schedule_locked: row.schedule_locked,
             sync_state: row.sync_state,
             timezone: row.timezone,
-            completed_occurrences: parse_completed_occurrences(row.completed_occurrences),
-            skipped_occurrences: parse_skipped_occurrences(row.skipped_occurrences),
+            completed_occurrences,
+            skipped_occurrences,
             mirror_location: row.mirror_location,
-            mirror_attendees: parse_attendees(row.mirror_attendees),
+            mirror_attendees,
             pending_description: row.pending_description,
             synced_since: row
                 .sync_created_at
@@ -349,9 +368,8 @@ pub(crate) const SUMMARY_COLUMNS: &str =
      scheduled_start, scheduled_end, completed_at, links, \
      parent_id, last_opened_at, created_at, updated_at, row_seq";
 
-/// Appended to every page-hydrating SELECT to populate the derived sync columns.
-/// Correlated on the unqualified `pages.id`, so it works whether or not the query
-/// aliases the table.
+/// Appended to every page-hydrating SELECT to populate the derived sync columns. Correlated on
+/// the unqualified `pages.id`, so it works whether or not the query aliases the table.
 pub(crate) const SYNC_DERIVED_SELECT: &str = ", EXISTS(SELECT 1 FROM page_sync \
      WHERE page_sync.page_id = pages.id AND page_sync.sync_state = 'active') \
      AS schedule_locked\
@@ -383,6 +401,10 @@ pub(crate) const SYNC_DERIVED_SELECT: &str = ", EXISTS(SELECT 1 FROM page_sync \
 #[serde(rename_all = "camelCase")]
 #[ts(export, optional_fields = nullable)]
 pub struct NewPage {
+    /// The id to create the page under, else a new one. An import names its pages' ids before
+    /// writing any, so a page can link to one written after it in a single write.
+    #[serde(default)]
+    pub id: Option<String>,
     pub folder_id: Option<String>,
     pub title: String,
     pub subtitle: Option<String>,
@@ -401,7 +423,7 @@ pub struct NewPage {
     pub updated_at: Option<String>,
 }
 
-/// A `serde_json::Value` field set to `null` clears the column; an omitted one is unchanged.
+/// `serde_json::Value` fields can be explicitly set to null (vs. omitted = unchanged).
 #[derive(Debug, Deserialize, Default, ts_rs::TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export, optional_fields = nullable)]
@@ -414,9 +436,10 @@ pub struct PageUpdate {
     #[ts(type = "string | null", optional)]
     pub subtitle: Option<serde_json::Value>,
     pub content: Option<String>,
-    /// The body an editor's `content` was typed over. Content lands only over that body;
-    /// over any other it is merged first, so an edit made elsewhere is never overwritten.
-    /// A body, not the sync clock, because a CLI write with sync off moves no clock.
+    /// The body an editor's `content` was typed over. Given, the content lands only over that
+    /// body; over any other it is merged against it first, so an edit made elsewhere since the
+    /// editor loaded is never overwritten. A body rather than the sync clock, because a write from
+    /// the CLI with sync off moves no clock.
     pub base_content: Option<String>,
     #[ts(type = "'not_started' | 'done'", optional)]
     pub status: Option<String>,
@@ -446,7 +469,8 @@ pub struct PageUpdate {
 #[serde(rename_all = "camelCase", default)]
 #[ts(export, optional_fields = nullable)]
 pub struct PageFilter {
-    /// `None` is no folder filter, `Null` is the Inbox, a string is that folder.
+    /// None = no folder filter; Value::Null = inbox (folder_id IS NULL); Value::String = specific folder
+    #[serde(default, deserialize_with = "deserialize_nullable")]
     #[ts(type = "string | null", optional)]
     pub folder_id: Option<serde_json::Value>,
     #[ts(type = "'not_started' | 'done'", optional)]
@@ -457,24 +481,27 @@ pub struct PageFilter {
     pub query: Option<String>,
     pub scheduled_after: Option<String>,
     pub scheduled_before: Option<String>,
-    /// When `Some(true)`, only pages with a `scheduled_start`.
+    /// When Some(true), restrict to rows where scheduled_start IS NOT NULL, so the calendar
+    /// can pull completed scheduled pages without the unscheduled ones.
     pub has_schedule: Option<bool>,
-    /// When `Some(true)`, only pages that are not finished: the SQL form of `isOpen`.
+    /// When Some(true), restrict to pages that are not finished — the SQL form
+    /// of `isOpen`.
     ///
-    /// A negation rather than `status = 'not_started'`, so a status added later
-    /// joins the open list instead of silently dropping every page carrying it.
+    /// A negation rather than `status = 'not_started'`, so a new status widens the list of open
+    /// work instead of silently dropping every page carrying it.
     pub open_only: Option<bool>,
 }
 
-/// Syncs the normalised tag tables for one page inside the caller's transaction.
-/// `pages.tags` JSON and `page_tags` must change together: FTS indexes the JSON,
-/// queries hit the join table.
+/// Synchronises the normalised tag tables for a page, on a transaction executor so the caller
+/// can bundle it with the `pages` row write: `pages.tags` (FTS indexes it) and `page_tags`
+/// (queries hit it) must stay in sync.
 async fn upsert_page_tags_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_id: &str,
     tags: &[String],
 ) -> AppResult<()> {
-    // Tags are stored lowercase, deduped in input order.
+    // Tags are stored trimmed and lowercase, deduped in input order; the result also rewrites
+    // `pages.tags` so it can't drift from the join.
     let mut seen = std::collections::HashSet::new();
     let mut normalized: Vec<String> = Vec::new();
 
@@ -499,7 +526,7 @@ async fn upsert_page_tags_tx(
     .await?;
 
     for tag in &normalized {
-        let tag_id = uuid::Uuid::new_v4().to_string();
+        let tag_id = crate::fresh::id();
         sqlx::query("INSERT OR IGNORE INTO tags (id, name) VALUES (?, ?)")
             .bind(&tag_id)
             .bind(tag)
@@ -516,7 +543,6 @@ async fn upsert_page_tags_tx(
         .await?;
     }
 
-    // The UI renders pages.tags, not the join, so it must not hold case duplicates.
     sqlx::query("UPDATE pages SET tags = ? WHERE id = ?")
         .bind(&tags_json)
         .bind(page_id)
@@ -526,16 +552,36 @@ async fn upsert_page_tags_tx(
     Ok(())
 }
 
+/// Every column of a page, the sync-derived ones, and its body as `body`, for a [`PageRow`].
+fn page_row_select() -> String {
+    let body = crate::page_chunks::body_sql("pages.id");
+    format!("SELECT *{SYNC_DERIVED_SELECT}, {body} AS body FROM pages")
+}
+
 async fn fetch_page(pool: &sqlx::SqlitePool, id: &str) -> AppResult<Page> {
-    // sql-ok: SYNC_DERIVED_SELECT is a compile-time constant
-    sqlx::query_as::<_, PageRow>(&format!(
-        "SELECT *{SYNC_DERIVED_SELECT} FROM pages WHERE id = ?"
-    ))
+    // sql-ok: page_row_select is built from compile-time constants
+    sqlx::query_as::<_, PageRow>(sqlx::AssertSqlSafe(format!(
+        "{} WHERE id = ?",
+        page_row_select()
+    )))
     .bind(id)
     .fetch_optional(pool)
     .await?
     .ok_or_else(|| AppError::NotFound(format!("Page not found: {id}")))
     .map(Page::from)
+}
+
+/// [`fetch_page`] with its body already known, so a long page isn't rejoined from its chunks.
+async fn fetch_page_with_body(pool: &sqlx::SqlitePool, id: &str, body: String) -> AppResult<Page> {
+    // sql-ok: SYNC_DERIVED_SELECT is a compile-time constant
+    let sql = format!("SELECT *{SYNC_DERIVED_SELECT}, ? AS body FROM pages WHERE id = ?");
+    sqlx::query_as::<_, PageRow>(sqlx::AssertSqlSafe(sql.as_str()))
+        .bind(body)
+        .bind(id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("Page not found: {id}")))
+        .map(Page::from)
 }
 
 async fn next_sort_order(pool: &sqlx::SqlitePool, folder_id: Option<&str>) -> AppResult<i64> {
@@ -548,8 +594,8 @@ async fn next_sort_order(pool: &sqlx::SqlitePool, folder_id: Option<&str>) -> Ap
     .await?)
 }
 
-/// Every status a page can hold. Migration 026's triggers refuse anything else, so widening the
-/// set takes a migration as well as this list.
+/// Every status a page can hold. Database triggers refuse anything else, so widening the set
+/// takes a migration as well as this list.
 pub const PAGE_STATUSES: &[&str] = &["not_started", "done"];
 
 /// Refuses a status the app doesn't know, as an input error naming the field rather than the
@@ -570,7 +616,7 @@ fn ensure_known_status(status: &str) -> AppResult<()> {
 ///
 /// Derived here, in the one writer, rather than sent by each client, so the app, the CLI and
 /// the phone can't disagree about what a page links to.
-fn links_of(content: &str) -> String {
+pub(crate) fn links_of(content: &str) -> String {
     let has_no_links = !content.contains("\"pageLink\"");
     if has_no_links {
         return "[]".to_string();
@@ -585,8 +631,8 @@ fn links_of(content: &str) -> String {
 pub async fn create_page_impl(pool: &sqlx::SqlitePool, data: NewPage) -> AppResult<Page> {
     ensure_known_status(&data.status)?;
 
-    // Only the reconciler seeds external-calendar folders; a page created there
-    // would be trapped by the placement lock in update_page_impl.
+    // Only the reconciler seeds a calendar folder; a page created there would be trapped by
+    // the placement lock in `update_page_impl`.
     if let Some(folder_id) = data.folder_id.as_deref() {
         let target_external: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM folders WHERE id = ? AND is_external_calendar = 1)",
@@ -601,7 +647,7 @@ pub async fn create_page_impl(pool: &sqlx::SqlitePool, data: NewPage) -> AppResu
         }
     }
 
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = data.id.clone().unwrap_or_else(crate::fresh::id);
     let now = now_iso();
     let created_at = data.created_at.as_deref().unwrap_or(&now);
     let updated_at = data.updated_at.as_deref().unwrap_or(&now);
@@ -609,22 +655,22 @@ pub async fn create_page_impl(pool: &sqlx::SqlitePool, data: NewPage) -> AppResu
     let tags_json = serde_json::to_string(&data.tags).unwrap_or_else(|_| "[]".to_string());
     let links_json = links_of(&data.content);
 
-    // One transaction: a crash between the two writes would leave FTS and the join table apart.
+    // One transaction, so a crash can't leave search (driven by `pages.tags`) disagreeing
+    // with the join table.
     crate::tx::retry_on_busy(|| async {
         let mut tx = pool.begin().await?;
 
         sqlx::query(
-            "INSERT INTO pages (id, folder_id, title, subtitle, content, content_text, status,
+            "INSERT INTO pages (id, folder_id, title, subtitle, content_text, status,
              priority, tags, sort_order, scheduled_start, scheduled_end, completed_at,
              links, parent_id, last_opened_at, created_at, updated_at,
              content_schema_version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&id)
         .bind(&data.folder_id)
         .bind(&data.title)
         .bind(&data.subtitle)
-        .bind(&data.content)
         .bind(crate::pool::extract_text_from_tiptap(&data.content))
         .bind(&data.status)
         .bind(data.priority)
@@ -638,10 +684,11 @@ pub async fn create_page_impl(pool: &sqlx::SqlitePool, data: NewPage) -> AppResu
         .bind(&data.last_opened_at)
         .bind(created_at)
         .bind(updated_at)
-        // Not the column default: the version travels with the writer that produced the content.
+        // Stamped explicitly so the version follows the writer that produced the content.
         .bind(crate::CONTENT_SCHEMA_VERSION)
         .execute(&mut *tx)
         .await?;
+        crate::page_chunks::write_body(&mut *tx, &id, &data.content).await?;
 
         upsert_page_tags_tx(&mut tx, &id, &data.tags).await?;
 
@@ -657,6 +704,9 @@ pub async fn create_page_impl(pool: &sqlx::SqlitePool, data: NewPage) -> AppResu
 /// another write landed between the merge and the save, so even a second is rare.
 const BODY_MERGE_ATTEMPTS: usize = 5;
 
+/// Writes `updates` to page `id`. A body the page already has is dropped from the write, because
+/// writing it back would re-stamp the schema version, which stamps the body's sync clock and lets
+/// the no-op beat a real edit from another device, and would claim a calendar page for the person.
 pub async fn update_page_impl(
     pool: &sqlx::SqlitePool,
     id: String,
@@ -667,20 +717,39 @@ pub async fn update_page_impl(
     }
 
     for _ in 0..BODY_MERGE_ATTEMPTS {
+        let mut stored = None;
+        let mut typed_over_rev = None;
+        let mut is_typed_over_older = false;
         if let Some(content) = &updates.content {
-            let is_unchanged = is_stored_body(pool, &id, content).await?;
+            stored = crate::page_chunks::stored_body(pool, &id).await?;
+            let is_unchanged = stored.as_ref().is_some_and(|stored| stored.holds(content));
             if is_unchanged {
                 updates.content = None;
             } else {
                 ensure_body_from_this_build(pool, &id).await?;
             }
+
+            if let (Some(base), Some(stored), Some(_)) =
+                (&updates.base_content, &stored, &updates.content)
+            {
+                is_typed_over_older = !stored.holds(base);
+                typed_over_rev = Some(stored.rev);
+            }
         }
 
-        let is_written = write_page_update(pool, &id, &updates).await?;
+        let is_written =
+            !is_typed_over_older && write_page_update(pool, &id, &updates, typed_over_rev).await?;
         let has_merged = !is_written && merge_over_stored_body(pool, &id, &mut updates).await?;
-        if !has_merged {
-            return fetch_page(pool, &id).await;
+        if has_merged {
+            continue;
         }
+
+        let body = match (is_written, &updates.content, &stored) {
+            (true, Some(content), _) => crate::page_chunks::stored_form(content),
+            (true, None, Some(stored)) => stored.joined(),
+            _ => return fetch_page(pool, &id).await,
+        };
+        return fetch_page_with_body(pool, &id, body).await;
     }
 
     Err(AppError::Conflict(format!(
@@ -731,11 +800,22 @@ async fn merge_over_stored_body(
         return Ok(false);
     };
 
-    let not_a_document = |_| AppError::Invalid(format!("page {id}'s body is not a document"));
-    let stored_doc = serde_json::from_str(&stored).map_err(not_a_document)?;
-    let my_doc = serde_json::from_str(mine).map_err(not_a_document)?;
+    let not_a_document = |side: &str, e: serde_json::Error| {
+        AppError::Invalid(format!(
+            "page {id}'s {side} body is not a document ({})",
+            AppError::from(e).log_summary()
+        ))
+    };
+    let stored_doc = serde_json::from_str(&stored).map_err(|e| not_a_document("stored", e))?;
+    let my_doc = serde_json::from_str(mine).map_err(|e| not_a_document("edited", e))?;
     // An unreadable base reads as an empty page, so both sides are kept whole.
-    let base_doc = serde_json::from_str(base).unwrap_or(serde_json::Value::Null);
+    let base_doc = serde_json::from_str(base).unwrap_or_else(|e| {
+        log::warn!(
+            "page {id}: the base body is not a document ({}), merged as empty",
+            AppError::from(e).log_summary()
+        );
+        serde_json::Value::Null
+    });
 
     let merged = pikos_core::body_merge::merge_bodies(&base_doc, &stored_doc, &my_doc).to_string();
     updates.content = Some(merged);
@@ -743,16 +823,16 @@ async fn merge_over_stored_body(
     Ok(true)
 }
 
-/// Writes `updates`, true unless a body typed over an older one found a newer one stored, or the
-/// page is gone or in the trash.
+/// Writes `updates`, true unless the page is gone or in the trash, or `typed_over_rev` is given and
+/// the body has changed since it was read at that revision.
 async fn write_page_update(
     pool: &sqlx::SqlitePool,
     id: &str,
     updates: &PageUpdate,
+    typed_over_rev: Option<i64>,
 ) -> AppResult<bool> {
-    // Authoring claims ownership, which decides whether an upstream delete removes the
-    // page or detaches it. `last_opened_at` and `sort_order` are excluded: reading and
-    // arranging don't author.
+    // Editing an authored field claims ownership, which decides whether an upstream delete
+    // removes the page or detaches it. `last_opened_at` and `sort_order` don't author.
     let marks_ownership = updates.title.is_some()
         || updates.content.is_some()
         || updates.status.is_some()
@@ -765,8 +845,8 @@ async fn write_page_update(
         || updates.completed_at.is_some()
         || updates.parent_id.is_some();
 
-    // Placement lock, keyed on the live sync link: nothing moves into a calendar folder,
-    // and an actively-synced page can't leave; once detached it files anywhere.
+    // Placement lock, keyed on the live sync link: nothing moves into a calendar folder and an
+    // actively synced page can't leave; once detached it files anywhere.
     if let Some(ref folder_val) = updates.folder_id {
         let target_external: bool = match folder_val {
             serde_json::Value::String(target) => sqlx::query_scalar(
@@ -803,7 +883,10 @@ async fn write_page_update(
         return Ok(true);
     }
 
-    crate::tx::retry_on_busy(|| apply_page_update(pool, id, updates, marks_ownership)).await
+    crate::tx::retry_on_busy(|| {
+        apply_page_update(pool, id, updates, typed_over_rev, marks_ownership)
+    })
+    .await
 }
 
 /// Refuses to write over a body a newer Pikos wrote. This build's editor may not know its nodes,
@@ -829,48 +912,30 @@ async fn ensure_body_from_this_build(pool: &sqlx::SqlitePool, id: &str) -> AppRe
     Ok(())
 }
 
-/// The body of a page not in the trash.
+/// The body of a page not in the trash, as every reader gets it.
 async fn live_body(pool: &sqlx::SqlitePool, id: &str) -> AppResult<Option<String>> {
-    Ok(
-        sqlx::query_scalar("SELECT content FROM pages WHERE id = ? AND deleted_at IS NULL")
-            .bind(id)
-            .fetch_optional(pool)
-            .await?,
-    )
+    let body = crate::page_chunks::body_sql("pages.id");
+    // sql-ok: body_sql is built from a compile-time constant
+    let sql = format!("SELECT {body} FROM pages WHERE id = ? AND deleted_at IS NULL");
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
+        .bind(id)
+        .fetch_optional(pool)
+        .await?)
 }
 
-/// Whether `incoming` is the body the page already has. Writing it back must change
-/// nothing: a content write re-stamps the schema version, which stamps the body's sync
-/// clock and lets the no-op beat a real edit from another device, and it claims a
-/// calendar page for the person. Compared as parsed JSON because a body round-tripped
-/// through markdown by the CLI or MCP comes back with its keys reordered.
-async fn is_stored_body(pool: &sqlx::SqlitePool, id: &str, incoming: &str) -> AppResult<bool> {
-    let Some(stored) = live_body(pool, id).await? else {
-        return Ok(false);
-    };
-
-    if stored == incoming {
-        return Ok(true);
-    }
-
-    let parsed = (
-        serde_json::from_str::<serde_json::Value>(&stored),
-        serde_json::from_str::<serde_json::Value>(incoming),
-    );
-    Ok(matches!(parsed, (Ok(a), Ok(b)) if a == b))
-}
-
-/// The write half of [`write_page_update`], retried as a unit because it can lose
-/// the WAL write race to a concurrent writer (a sync poll, a calendar teardown).
+/// The write half of [`write_page_update`], retried as a unit because it can lose the WAL
+/// write race to a concurrent writer (a sync poll, a calendar teardown).
 ///
-/// Being write-first doesn't exempt it: SQLite starts the read snapshot and takes the
-/// write lock inside the one UPDATE, so a loser gets BUSY or BUSY_SNAPSHOT in
-/// microseconds without the busy handler running, and `busy_timeout` can't cover it.
-/// The statement is rebuilt each attempt because a `QueryBuilder` is spent once built.
+/// Being write-first doesn't exempt it: SQLite starts the read snapshot and takes the write
+/// lock inside the one UPDATE, so a loser gets BUSY or BUSY_SNAPSHOT within microseconds with
+/// the busy handler never invoked, and `busy_timeout` can't cover it.
+///
+/// The statement is rebuilt on each attempt because a `QueryBuilder` is spent once built.
 async fn apply_page_update(
     pool: &sqlx::SqlitePool,
     id: &str,
     updates: &PageUpdate,
+    typed_over_rev: Option<i64>,
     marks_ownership: bool,
 ) -> AppResult<bool> {
     let mut builder = sqlx::QueryBuilder::<sqlx::Sqlite>::new("UPDATE pages SET ");
@@ -881,9 +946,7 @@ async fn apply_page_update(
         fields.push_bind_unseparated(v.clone());
     }
     if let Some(v) = &updates.content {
-        fields.push("content = ");
-        fields.push_bind_unseparated(v.clone());
-        // The stored version must follow the content, not the build that first wrote the row.
+        // Re-stamp on every content write: the stored version follows the content.
         fields.push("content_schema_version = ");
         fields.push_bind_unseparated(crate::CONTENT_SCHEMA_VERSION);
         fields.push("links = ");
@@ -933,7 +996,7 @@ async fn apply_page_update(
     fields.push_bind_unseparated(now_iso());
     drop(fields);
 
-    // A stale view or queued edit must not rewrite a row the user has deleted.
+    // A stale view or queued edit must not rewrite a trashed row.
     builder.push(" WHERE id = ");
     builder.push_bind(id);
     builder.push(" AND deleted_at IS NULL");
@@ -942,15 +1005,20 @@ async fn apply_page_update(
         builder.push(" AND content_schema_version <= ");
         builder.push_bind(crate::CONTENT_SCHEMA_VERSION);
     }
-    if let (Some(_), Some(base)) = (&updates.content, &updates.base_content) {
-        builder.push(" AND content = ");
-        builder.push_bind(base.clone());
+    if let (Some(_), Some(rev)) = (&updates.content, typed_over_rev) {
+        builder.push(" AND body_rev = ");
+        builder.push_bind(rev);
     }
 
+    // One transaction, so `pages.tags` and the join table can't diverge.
     let mut tx = pool.begin().await?;
     let is_written = builder.build().execute(&mut *tx).await?.rows_affected() > 0;
     if !is_written {
         return Ok(false);
+    }
+
+    if let Some(content) = &updates.content {
+        crate::page_chunks::write_body(&mut *tx, id, content).await?;
     }
 
     if marks_ownership {
@@ -971,22 +1039,18 @@ async fn apply_page_update(
 }
 
 pub async fn delete_page_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResult<()> {
-    // A synced page still exists upstream, so a hard delete would be resurrected by the
-    // next poll. It is soft-deleted and tombstoned instead.
-    let synced: bool =
-        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM page_sync WHERE page_id = ?)")
-            .bind(id)
-            .fetch_one(pool)
-            .await?;
-    if synced {
+    // Soft-delete + tombstone instead: recoverable from trash, sync suppressed.
+    // (Sync's own hard-deletes use raw SQL, not this path.)
+    if crate::sync::hard_delete_would_resurrect(pool, id).await? {
         return soft_delete_page_impl(pool, id).await;
     }
 
     hard_delete_page_impl(pool, id).await
 }
 
-/// Destroys a page outright, whatever its origin. Callers reaching it directly own the
-/// sync question: see [`crate::sync::hard_delete_would_resurrect`].
+/// Destroys a page outright, whatever its origin: the only unconditional `DELETE FROM pages` in
+/// the writer. A caller reaching it directly owns the sync question; see
+/// [`crate::sync::hard_delete_would_resurrect`].
 pub async fn hard_delete_page_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResult<()> {
     crate::tx::retry_on_busy(|| async {
         sqlx::query("DELETE FROM pages WHERE id = ?")
@@ -1002,7 +1066,7 @@ pub async fn soft_delete_page_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResu
     crate::tx::retry_on_busy(|| async {
         let now = now_iso();
         let mut tx = pool.begin().await?;
-        // The guard keeps a second delete from resetting the auto-purge clock.
+        // Guarded on `deleted_at IS NULL` so a second delete can't reset the auto-purge clock.
         sqlx::query(
             "UPDATE pages SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
         )
@@ -1011,7 +1075,8 @@ pub async fn soft_delete_page_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResu
         .bind(id)
         .execute(&mut *tx)
         .await?;
-        // A detached link is skipped so it stays detached through trash and restore.
+        // Tombstone the active link so the next poll doesn't resurrect the page. A detached
+        // link is skipped so it stays detached through trash and restore.
         sqlx::query("UPDATE page_sync SET sync_state = 'tombstoned' WHERE page_id = ? AND sync_state = 'active'")
             .bind(id)
             .execute(&mut *tx)
@@ -1031,6 +1096,7 @@ pub async fn restore_page_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResult<(
             .bind(id)
             .execute(&mut *tx)
             .await?;
+        // Resume syncing; only flips the tombstone this delete set.
         let resumed = sqlx::query(
             "UPDATE page_sync SET sync_state = 'active' WHERE page_id = ? AND sync_state = 'tombstoned'",
         )
@@ -1039,7 +1105,8 @@ pub async fn restore_page_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResult<(
         .await?
         .rows_affected()
             > 0;
-        // The cursor moved past any change sent while the page was trashed, so the calendar re-reads in full.
+        // The cursor moved on past any change the calendar sent while the page was trashed,
+        // so its calendar re-reads in full on the next pass rather than leaving it stale.
         if resumed {
             sqlx::query(
                 "UPDATE sync_calendar SET sync_token = NULL, ctag = NULL, updated_at = ? \
@@ -1051,9 +1118,10 @@ pub async fn restore_page_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResult<(
             .execute(&mut *tx)
             .await?;
         }
-        // A page restored alone from a trashed folder would come back invisible, in
-        // neither the Inbox nor a listed folder; it goes to the Inbox, as the trash view
-        // shows. Active mirrors stay: the reconciler owns their placement.
+        // Restoring one page of a trashed folder alone would return it to a folder still in the
+        // trash, invisible in the Inbox and in every listed folder. The Inbox is also the
+        // destination the trash view shows for these rows. Active mirrors are left alone: the
+        // reconciler owns their placement.
         let synced = is_active_synced(&mut tx, id).await?;
         if !synced {
             sqlx::query(
@@ -1066,7 +1134,8 @@ pub async fn restore_page_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResult<(
             .await?;
         }
         // Sets survive soft-delete, so a restored recurring head must re-derive. Active-synced
-        // heads are skipped: recomputing would clobber a pinned provider head.
+        // heads are skipped: the reconciler owns them, and recomputing would clobber a pinned
+        // provider head.
         if !synced {
             crate::recurrence_derive::recompute_recurring_schedule(&mut tx, id).await?;
         }
@@ -1076,8 +1145,11 @@ pub async fn restore_page_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResult<(
     .await
 }
 
-/// How long a trashed page is kept before the auto-sweep destroys it. The number is
-/// shown to the user, so it matches the span they already expect from a trash.
+/// How long a trashed page is kept before the auto-sweep destroys it.
+///
+/// 30 days matches the notification log's retention and the span every mainstream trash uses.
+/// The number is shown to the user ("kept for 30 days"), so it should be the one they already
+/// expect.
 pub const TRASH_RETENTION_DAYS: i64 = 30;
 
 /// One row of the trash: enough to decide whether to bring a page back.
@@ -1087,27 +1159,29 @@ pub const TRASH_RETENTION_DAYS: i64 = 30;
 pub struct TrashedPage {
     pub id: String,
     pub title: String,
-    /// The folder the page would return to. `null` when it was in the Inbox, and
-    /// when its folder was trashed with it.
+    /// The folder the page would return to. `null` when it was in the Inbox, and when its folder
+    /// was trashed with it, since restoring the page alone wouldn't bring the folder back.
     pub folder_name: Option<String>,
-    /// When it was trashed, in UTC ISO. Drives the auto-purge clock.
+    /// When it was trashed (UTC ISO, as [`soft_delete_page_impl`] writes it). Drives the
+    /// "deleted N days ago" label and the auto-purge clock.
     pub deleted_at: String,
-    /// True while a `page_sync` row exists, the predicate [`delete_page_impl`] diverts
-    /// on. The trash can't destroy such a row: it carries the tombstone suppressing the
-    /// upstream event. Restoring one gives it back to its calendar.
+    /// [`crate::sync::hard_delete_would_resurrect`], the predicate
+    /// [`delete_page_impl`] diverts on: a row flagged here is one the trash cannot
+    /// destroy. Restoring one gives it back to its calendar.
     pub is_synced: bool,
 }
 
-/// The trash, newest deletion first.
+/// The trash, newest deletion first: every soft-deleted page still on disk.
 ///
-/// The folder name comes from a subquery, not a JOIN, so a page whose folder was
-/// trashed with it still lists.
+/// Reads the folder name through a correlated subquery, not a JOIN, so a page whose folder was
+/// trashed with it still lists, with no folder name.
 pub async fn list_trashed_pages_impl(pool: &sqlx::SqlitePool) -> AppResult<Vec<TrashedPage>> {
     let rows = sqlx::query_as::<_, TrashedPage>(
         "SELECT p.id, p.title, p.deleted_at,
                 (SELECT f.name FROM folders f
                   WHERE f.id = p.folder_id AND f.deleted_at IS NULL) AS folder_name,
-                EXISTS(SELECT 1 FROM page_sync ps WHERE ps.page_id = p.id) AS is_synced
+                EXISTS(SELECT 1 FROM page_sync ps
+                        WHERE ps.page_id = p.id AND ps.sync_state <> 'detached') AS is_synced
            FROM pages p
           WHERE p.deleted_at IS NOT NULL
           ORDER BY p.deleted_at DESC, p.id ASC",
@@ -1117,13 +1191,15 @@ pub async fn list_trashed_pages_impl(pool: &sqlx::SqlitePool) -> AppResult<Vec<T
     Ok(rows)
 }
 
-/// Destroys trashed pages deleted more than `days` ago, returning how many went.
-/// `days = 0` empties the trash.
+/// Destroy trashed pages deleted more than `days` ago. Returns how many rows
+/// actually went.
 ///
-/// Each row goes through [`delete_page_impl`], so a mirror stays soft-deleted and
-/// tombstoned in the trash: destroying it would cascade away its `page_sync` row and
-/// the tombstone with it, and the next poll would re-create the page (see
+/// Each eligible row goes through [`delete_page_impl`], which knows the sync question, so a
+/// mirror stays soft-deleted and tombstoned in the trash. Destroying it would cascade away the
+/// tombstone and the next poll would re-create the page (see
 /// [`crate::sync::hard_delete_would_resurrect`]).
+///
+/// `days = 0` empties the trash now, through the same sweep.
 pub async fn purge_trashed_pages_older_than(pool: &sqlx::SqlitePool, days: i64) -> AppResult<i64> {
     let cutoff = (chrono::Utc::now() - chrono::Duration::days(days.max(0)))
         .format("%Y-%m-%dT%H:%M:%S%.3fZ")
@@ -1140,7 +1216,8 @@ pub async fn purge_trashed_pages_older_than(pool: &sqlx::SqlitePool, days: i64) 
         delete_page_impl(pool, id).await?;
     }
 
-    // The divert leaves `deleted_at` untouched, so re-running the selection counts the mirrors declined.
+    // `deleted_at` is untouched by the divert, so re-running the selection counts exactly the
+    // mirrors this sweep declined to destroy.
     let kept: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM pages WHERE deleted_at IS NOT NULL AND deleted_at <= ?",
     )
@@ -1151,10 +1228,11 @@ pub async fn purge_trashed_pages_older_than(pool: &sqlx::SqlitePool, days: i64) 
     Ok(eligible - kept)
 }
 
-/// Lists pages matching an optional filter.
+/// List pages with an optional filter.
 ///
-/// `filter.query` is an unindexed `LIKE` scan, for the mock adapter's tests only.
-/// Production search goes through `search_pages` (FTS5); route any new caller there.
+/// `filter.query` is an unindexed `LIKE` over title and `content_text`, a full table scan.
+/// Only mock-adapter tests pass it; production search goes through `search_pages` (FTS5), and
+/// a production caller needing it here should route through FTS5.
 pub async fn list_pages_impl(
     pool: &sqlx::SqlitePool,
     filter: Option<PageFilter>,
@@ -1180,8 +1258,10 @@ pub enum PageOrder {
     Created,
 }
 
-/// Filters only the CLI and MCP server ask for. Kept off [`PageFilter`], which is
-/// generated into the app's TypeScript types, so the app doesn't grow filters it never sets.
+/// Filters only the CLI and MCP server ask for.
+///
+/// Kept off [`PageFilter`], which is generated into the app's TypeScript types, so the app's
+/// list query and its mock adapter don't grow filters nothing in the app sets.
 #[derive(Debug, Default, Clone)]
 pub struct ListExtras {
     /// UTC bounds, inclusive and exclusive, in `created_at`'s own format: a caller turns the
@@ -1317,9 +1397,11 @@ pub async fn list_pages_window(
 
 /// Pages whose schedule overlaps `[start, end]` (both `YYYY-MM-DD`, inclusive).
 ///
-/// `scheduled_after`/`scheduled_before` bound `scheduled_start` alone and miss a
-/// multi-day event that began before the range and is still running through it.
-/// Reads the `pages` denorm, so each page is one block at its nearest schedule.
+/// Unlike `scheduled_after`/`scheduled_before`, which bound `scheduled_start` alone and so
+/// miss a multi-day event that began before the range and is still running through it.
+///
+/// Reads the denormalised columns on `pages`, as the desktop calendar draws: one block per
+/// page, at its nearest schedule.
 pub async fn list_pages_overlapping_impl(
     pool: &sqlx::SqlitePool,
     start: &str,
@@ -1333,7 +1415,7 @@ pub async fn list_pages_overlapping_impl(
            AND date(COALESCE(scheduled_end, scheduled_start)) >= ?
          ORDER BY sort_order ASC"
     );
-    let rows = sqlx::query_as::<_, PageSummaryRow>(&query)
+    let rows = sqlx::query_as::<_, PageSummaryRow>(sqlx::AssertSqlSafe(query.as_str()))
         .bind(end)
         .bind(start)
         .fetch_all(pool)
@@ -1342,30 +1424,31 @@ pub async fn list_pages_overlapping_impl(
 }
 /// Open pages due or scheduled on or before today, for the Today surface.
 ///
-/// Reads the `pages.scheduled_start` denorm, not `page_schedules`: a recurring page's
-/// anchor row never advances (see `refresh_schedule_denorm_at`), so a join would list a
-/// series whose next occurrence is weeks away. The day is computed in Rust because
-/// SQLite's `date('now')` is UTC and `scheduled_start` is local wall-clock.
+/// Reads the `pages.scheduled_start` denorm, not `page_schedules`: a recurring page's non-rule
+/// anchor row lingers at its original date (see `refresh_schedule_denorm_at`), so the join
+/// would list a series whose next occurrence is weeks away. The day boundary is computed in
+/// Rust because SQLite's `date('now')` is UTC while `scheduled_start` is local wall-clock.
 pub async fn list_pages_today_impl(pool: &sqlx::SqlitePool) -> AppResult<Vec<PageSummary>> {
     list_pages_today_at(pool, &crate::today_local()).await
 }
 
-/// Takes the local day explicitly so tests don't depend on the clock or timezone.
+/// Inner form taking an explicit local day (`YYYY-MM-DD`), so tests don't depend on the clock.
 async fn list_pages_today_at(pool: &sqlx::SqlitePool, today: &str) -> AppResult<Vec<PageSummary>> {
-    // A synced row's stored date is in the source zone, and the viewer's zone can move it a
-    // day either way. SQL can't convert, so the window reaches a day past today and
-    // `viewer_day_of` decides.
+    // A synced row's stored date is in the source zone, and the viewer's zone can move it
+    // either side of midnight. SQL can't convert, so the window reaches a day past today and
+    // `viewer_day_of` decides; no zone offset moves a date by more than one day.
     let window_end = chrono::NaiveDate::parse_from_str(today, "%Y-%m-%d")
         .ok()
         .and_then(|d| d.checked_add_days(chrono::Days::new(1)))
         .map_or_else(|| today.to_string(), |d| d.format("%Y-%m-%d").to_string());
 
-    // Moving an occurrence excludes its original date, so the head derives past today and a
-    // head-only read misses the day the series is due.
+    // Moving an occurrence puts its original date in the exclusion set, so the head derives
+    // past today and a head-only read misses the day the series is due.
+    // `today_scheduled_count` reads these rows too.
     let moved = moved_occurrences_through(pool, &window_end).await?;
 
     // sql-ok: SUMMARY_COLUMNS and SYNC_DERIVED_SELECT are compile-time constants
-    let rows = sqlx::query_as::<_, PageSummaryRow>(&format!(
+    let rows = sqlx::query_as::<_, PageSummaryRow>(sqlx::AssertSqlSafe(format!(
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages
          WHERE deleted_at IS NULL
            AND status != 'done'
@@ -1376,7 +1459,7 @@ async fn list_pages_today_at(pool: &sqlx::SqlitePool, today: &str) -> AppResult<
                                AND ps.status != 'done'
                                AND substr(ps.scheduled_start, 1, 10) <= ?1))
          ORDER BY sort_order ASC"
-    ))
+    )))
     .bind(&window_end)
     .fetch_all(pool)
     .await?;
@@ -1385,8 +1468,7 @@ async fn list_pages_today_at(pool: &sqlx::SqlitePool, today: &str) -> AppResult<
         .into_iter()
         .map(PageSummary::from)
         .map(|mut p| {
-            // Only when the head is on a later day. A head already at or before
-            // today is the row to show, moved instance or not.
+            // A head already at or before today is the row to show, moved instance or not.
             let head_ahead = p.scheduled_start.as_deref().is_none_or(|start| {
                 crate::sync::viewer_day_of(start, p.timezone.as_deref()).as_str() > today
             });
@@ -1408,9 +1490,7 @@ async fn list_pages_today_at(pool: &sqlx::SqlitePool, today: &str) -> AppResult<
 
 /// The earliest open moved occurrence per page, at or before `through`.
 ///
-/// Earliest because the head it stands in for is the oldest open occurrence, so a
-/// series with two moved instances behind it reads the same way a series with two
-/// un-moved ones does.
+/// Earliest because the head it stands in for is the oldest open occurrence.
 async fn moved_occurrences_through(
     pool: &sqlx::SqlitePool,
     through: &str,
@@ -1476,12 +1556,14 @@ pub async fn reorder_pages_impl(
     .await
 }
 
-/// Sets `status` and `completed_at` for many pages in one transaction, skipping trashed
-/// rows. One transaction rather than a write per id: concurrent writes racing the WAL
-/// pool hit SQLITE_BUSY and silently drop some completions.
+/// Bulk-sets `status` and `completed_at` for many pages in one transaction, skipping trashed
+/// rows.
+///
+/// One transaction rather than an `update_page_impl` call per id: it is atomic, and concurrent
+/// writes racing the WAL pool hit SQLITE_BUSY and silently drop completions.
 ///
 /// Recurring heads must not be passed: completing one clones and advances it (see
-/// `complete_recurring_page_impl`), and a plain flip would corrupt the series.
+/// `complete_recurring_page_impl`), and a plain status flip would corrupt the series.
 pub async fn set_pages_status_impl(
     pool: &sqlx::SqlitePool,
     ids: &[String],
@@ -1493,7 +1575,7 @@ pub async fn set_pages_status_impl(
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    // Retried for the reason given on `apply_page_update`.
+    // Retried like `apply_page_update`, for the WAL write race.
     crate::tx::retry_on_busy(|| async {
         let now = now_iso();
         let mut tx = pool.begin().await?;
@@ -1514,6 +1596,7 @@ pub async fn set_pages_status_impl(
     })
     .await?;
 
+    // Post-commit, so FTS triggers have fired.
     let mut builder = sqlx::QueryBuilder::<sqlx::Sqlite>::new(format!(
         // sql-ok: SUMMARY_COLUMNS is a compile-time constant
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages WHERE deleted_at IS NULL AND id IN ("
@@ -1535,6 +1618,7 @@ pub async fn set_pages_status_impl(
 #[serde(rename_all = "camelCase")]
 #[ts(export, optional_fields = nullable)]
 pub struct CompletedPagesFilter {
+    #[serde(default, deserialize_with = "deserialize_nullable")]
     #[ts(type = "string | null", optional)]
     pub folder_id: Option<serde_json::Value>, // null = inbox, missing = all
     pub completed_since: Option<String>, // ISO date for "today" filter
@@ -1603,7 +1687,8 @@ pub async fn list_completed_pages_impl(
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages WHERE {where_clause} \
          ORDER BY completed_at DESC LIMIT ? OFFSET ?"
     );
-    let mut data_query = sqlx::query_as::<_, PageSummaryRow>(&data_sql);
+    let mut data_query =
+        sqlx::query_as::<_, PageSummaryRow>(sqlx::AssertSqlSafe(data_sql.as_str()));
     for v in &bind_values {
         data_query = data_query.bind(v);
     }
@@ -1622,19 +1707,19 @@ pub async fn list_completed_pages_impl(
 #[ts(export, optional_fields = nullable)]
 pub struct CompleteRecurringInput {
     pub page_id: String,
-    /// Which occurrence is being completed, for a page a calendar owns: its own date
-    /// stays pinned to where the series began. Omit for a page created in Pikos, which
-    /// uses its next-due date.
+    /// Which occurrence is being completed, for a page a calendar owns, whose own date stays
+    /// pinned to where the series began. Omit for a page created in Pikos: its next-due date is
+    /// used.
     #[serde(default)]
     pub occurrence_date: Option<String>,
     #[serde(default)]
     pub scheduled_start: Option<String>,
     #[serde(default)]
     pub scheduled_end: Option<String>,
-    /// The occurrence the caller meant to complete. Supplied, the completion applies to
-    /// that occurrence or to nothing: already done returns its record unchanged, and a
-    /// series that moved on for any other reason is refused. Omitted, whichever
-    /// occurrence is open is completed.
+    /// The occurrence you meant to complete, as you last saw it. Supplied, the completion
+    /// applies to that occurrence or to nothing: if it is already done its record comes back
+    /// unchanged, and if the series has moved on otherwise the call is refused. Omit it to
+    /// complete whichever occurrence is open now.
     #[serde(default)]
     pub expected_occurrence_date: Option<String>,
 }
@@ -1645,34 +1730,38 @@ pub struct CompleteRecurringInput {
 pub struct CompleteRecurringResult {
     /// The newly created completed clone page.
     pub clone: PageSummary,
-    /// The head after recompute: advanced to the next open occurrence, or `done` when
-    /// the series is exhausted.
+    /// The head after recompute — advanced to the next open occurrence, or `done`
+    /// when the series is exhausted.
     pub head: PageSummary,
 }
 
-/// Completes one occurrence of a recurring page, native or synced, in one transaction:
-/// 1. Clones the head as a done page at that occurrence. A native series uses its own
-///    oldest-open occurrence; a synced one uses the client-supplied virtual, validated
-///    against the rule, since the reconciler pins the head at the base.
-/// 2. Records `(page_id, occurrence_date) → clone_id` in `completed_set`.
-/// 3. Recomputes the head, advancing it to the next open occurrence or marking it `done`.
-///    The reconciler recomputes off the same sets, so a synced head converges (a rule the
-///    engine can't advance stays put, suppressed on the frontend by `headCompleted`).
+/// Atomically completes one occurrence of a recurring page, native or synced:
+/// 1. Clones the head as a done page at the occurrence being completed: a native series' own
+///    oldest-open occurrence, or for a synced series the client-supplied virtual, validated
+///    against the rule because the reconciler pins the head at the base.
+/// 2. Records `(page_id, occurrence_date) → clone_id` in `completed_set`, with no EXDATE merge.
+///    Dismissals are `skip_occurrence`'s.
+/// 3. Recomputes `pages.scheduled_start` (`recompute_recurring_schedule`), which advances the
+///    head to the next open occurrence or marks it `done`. The reconciler recomputes off the
+///    same sets on the next sync, so the two converge; an out-of-envelope rule the engine
+///    can't advance stays put, suppressed on the frontend by `headCompleted`.
 ///
-/// One transaction, so a crash can't leave a clone without its set entry (lost history)
-/// or a set entry without a recompute (stale head). The head's denorm is owned by the
-/// recompute, not `refresh_schedule_denorm`, which skips rrule-backed pages.
+/// One transaction, so a crash can't leave a clone without its set entry (lost history) or a
+/// set entry without a recompute (stale head), and concurrent completions can't allocate the
+/// same sort_order. The recompute owns the head's denorm, not `refresh_schedule_denorm`, which
+/// skips rrule-backed pages.
 pub async fn complete_recurring_page_impl(
     pool: &sqlx::SqlitePool,
     data: CompleteRecurringInput,
 ) -> AppResult<CompleteRecurringResult> {
-    // Read-then-write: a commit by another connection in between stales the snapshot and
-    // fails with SQLITE_BUSY_SNAPSHOT, which busy_timeout can't wait out. See crate::tx.
+    // Read-then-write: a commit from another connection in between (e.g. the notification
+    // scheduler) fails the write with SQLITE_BUSY_SNAPSHOT, which `busy_timeout` can't wait
+    // out. Retry the whole attempt (see crate::tx).
     crate::tx::retry_on_busy(|| complete_recurring_page_once(pool, &data)).await
 }
 
-/// What differs between a completion clone ('done' at the occurrence) and a reschedule
-/// clone ('not_started' at the new time).
+/// What differs between the clone flavors: a completion clone is 'done' at the completed
+/// occurrence, a reschedule clone 'not_started' at the new time.
 struct CloneSpec<'a> {
     clone_id: &'a str,
     status: &'a str,
@@ -1682,7 +1771,8 @@ struct CloneSpec<'a> {
     timezone: Option<&'a str>,
 }
 
-/// Clones `head` as a new page inside the caller's transaction.
+/// Snapshot-clones `head` as a new page inside the caller's transaction. Shared by recurring
+/// completion and virtual-occurrence reschedule.
 ///
 /// A scheduled clone gets a schedule row, not just the cached time on the page: the cache is
 /// rebuilt from rows, by any later schedule edit and by every sync on other devices, and a
@@ -1714,17 +1804,16 @@ async fn insert_head_clone_tx(
     let tags_json = serde_json::to_string(&head.tags).unwrap_or_else(|_| "[]".to_string());
 
     sqlx::query(
-        "INSERT INTO pages (id, folder_id, title, subtitle, content, content_text, status,
+        "INSERT INTO pages (id, folder_id, title, subtitle, content_text, status,
          priority, tags, sort_order, scheduled_start, scheduled_end, completed_at,
          links, parent_id, last_opened_at, created_at, updated_at,
          content_schema_version)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', NULL, NULL, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', NULL, NULL, ?, ?, ?)",
     )
     .bind(spec.clone_id)
     .bind(&head.folder_id)
     .bind(&head.title)
     .bind(&head.subtitle)
-    .bind(&head.content)
     .bind(head.content_text.as_deref().unwrap_or(""))
     .bind(spec.status)
     .bind(head.priority)
@@ -1733,8 +1822,8 @@ async fn insert_head_clone_tx(
     .bind(spec.scheduled_start)
     .bind(spec.scheduled_end)
     .bind(spec.completed_at)
-    .bind(now) // created_at
-    .bind(now) // updated_at
+    .bind(now)
+    .bind(now)
     // The clone copies head.content verbatim: an older head's body reads fine in this build, so it
     // comes forward, and a newer one's keeps its version so no editor here writes over it.
     .bind(
@@ -1743,6 +1832,7 @@ async fn insert_head_clone_tx(
     )
     .execute(&mut **tx)
     .await?;
+    crate::page_chunks::write_body(&mut **tx, spec.clone_id, &head.content).await?;
 
     upsert_page_tags_tx(tx, spec.clone_id, &head.tags).await?;
 
@@ -1752,7 +1842,7 @@ async fn insert_head_clone_tx(
              (id, page_id, scheduled_start, scheduled_end, timezone, rule_id, original_date, status, created_at)
              VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?)",
         )
-        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(crate::fresh::id())
         .bind(spec.clone_id)
         .bind(start)
         .bind(spec.scheduled_end)
@@ -1770,25 +1860,27 @@ async fn complete_recurring_page_once(
     data: &CompleteRecurringInput,
 ) -> AppResult<CompleteRecurringResult> {
     let now = now_iso();
-    // `completed_at` is local wall-clock, not UTC: the Completed view compares its date
-    // against the local day, so a UTC stamp would hide a fresh clone when the dates differ.
+    // `completed_at` is local wall-clock, not UTC like created_at: the Completed view compares
+    // its date to the local day, so a UTC stamp would hide a just-completed clone whenever the
+    // two dates differ.
     let completed = now_local_iso();
-    let clone_id = uuid::Uuid::new_v4().to_string();
+    let clone_id = crate::fresh::id();
 
     let mut tx = pool.begin().await?;
 
-    // A trashed series must not resurrect as a visible done clone.
-    // sql-ok: SYNC_DERIVED_SELECT is a compile-time constant
-    let head = sqlx::query_as::<_, PageRow>(&format!(
-        "SELECT *{SYNC_DERIVED_SELECT} FROM pages WHERE id = ? AND deleted_at IS NULL"
-    ))
+    // Completing a trashed series must not resurrect it as a visible "done" clone.
+    // sql-ok: page_row_select is built from compile-time constants
+    let head = sqlx::query_as::<_, PageRow>(sqlx::AssertSqlSafe(format!(
+        "{} WHERE id = ? AND deleted_at IS NULL",
+        page_row_select()
+    )))
     .bind(&data.page_id)
     .fetch_optional(&mut *tx)
     .await?
     .map(Page::from)
     .ok_or_else(|| AppError::NotFound(format!("Page not found: {}", data.page_id)))?;
 
-    // A clone of a non-recurring page would be one no series can ever suppress.
+    // A misroute to a non-recurring page would mint a clone no series can suppress.
     let is_recurring: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM page_recurrence_rules WHERE page_id = ?)")
             .bind(&data.page_id)
@@ -1800,10 +1892,11 @@ async fn complete_recurring_page_once(
         ));
     }
 
-    // A native head sits on its own oldest-open date. A synced head is pinned at the
-    // base, so the client supplies the virtual (see synced_occurrence_is_valid). A detached
-    // series may supply one too: its moved override's original_date is in the head's
-    // exclusion union, so the head path could never complete it.
+    // A native head sits on its own oldest-open date. A synced head is pinned at the base, so
+    // the client supplies the rendered virtual, validated against the rule (see
+    // `synced_occurrence_is_valid`). A detached series may supply one too: its moved override
+    // is a completable block whose `original_date` is in the head's exclusion union, so the
+    // head path could never complete it.
     let (occurrence_date, occurrence_start, occurrence_end) =
         if head.schedule_locked || data.occurrence_date.is_some() {
             let occurrence_date = data.occurrence_date.clone().ok_or_else(|| {
@@ -1836,10 +1929,11 @@ async fn complete_recurring_page_once(
             )
         };
 
-    // A native head carries no occurrence key, so two writers that both saw occurrence D
-    // would complete D and D+1 for one gesture; the desktop's in-flight guard can't see
-    // the CLI. An already-complete D means the race was lost, so return the winner's
-    // clone; any other move is a conflict.
+    // A native head carries no occurrence key, so the date is read off
+    // `pages.scheduled_start` in this transaction. Two writers that both saw occurrence D would
+    // complete D and D+1 for one gesture, and the desktop's in-flight guard can't see the CLI.
+    // Already complete means the race was lost, so return the winner's clone; any other move is
+    // a conflict.
     if let Some(expected) = data.expected_occurrence_date.as_deref() {
         if expected != occurrence_date {
             return match existing_completed_clone(&mut tx, &data.page_id, expected).await? {
@@ -1854,8 +1948,8 @@ async fn complete_recurring_page_once(
         }
     }
 
-    // A double-click or busy retry must not mint a second clone. A trashed clone falls
-    // through so the OR REPLACE below re-points the set row.
+    // A double-click or retry must not mint a second clone. A live clone is returned as is; a
+    // trashed one falls through so the OR REPLACE below re-points the set row.
     if let Some(clone) = existing_completed_clone(&mut tx, &data.page_id, &occurrence_date).await? {
         let head = page_summary_tx(&mut tx, &data.page_id).await?;
         return Ok(CompleteRecurringResult { clone, head });
@@ -1890,18 +1984,19 @@ async fn complete_recurring_page_once(
 
     tx.commit().await?;
 
-    let clone_row = sqlx::query_as::<_, PageSummaryRow>(&format!(
+    // Post-commit, so FTS triggers have fired.
+    let clone_row = sqlx::query_as::<_, PageSummaryRow>(sqlx::AssertSqlSafe(format!(
         // sql-ok: SUMMARY_COLUMNS is a compile-time constant
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages WHERE id = ?"
-    ))
+    )))
     .bind(&clone_id)
     .fetch_one(pool)
     .await?;
 
-    let head_row = sqlx::query_as::<_, PageSummaryRow>(&format!(
+    let head_row = sqlx::query_as::<_, PageSummaryRow>(sqlx::AssertSqlSafe(format!(
         // sql-ok: SUMMARY_COLUMNS is a compile-time constant
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages WHERE id = ?"
-    ))
+    )))
     .bind(&data.page_id)
     .fetch_one(pool)
     .await?;
@@ -1917,18 +2012,18 @@ async fn page_summary_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_id: &str,
 ) -> AppResult<PageSummary> {
-    let row = sqlx::query_as::<_, PageSummaryRow>(&format!(
+    let row = sqlx::query_as::<_, PageSummaryRow>(sqlx::AssertSqlSafe(format!(
         // sql-ok: SUMMARY_COLUMNS is a compile-time constant
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages WHERE id = ?"
-    ))
+    )))
     .bind(page_id)
     .fetch_one(&mut **tx)
     .await?;
     Ok(PageSummary::from(row))
 }
 
-/// The live done clone recorded for `(page_id, occurrence_date)`. `None` when unrecorded
-/// or trashed out of band.
+/// The live done clone recorded for `(page_id, occurrence_date)`. `None` when unrecorded or
+/// trashed out of band, and the caller re-points the set row to a fresh clone.
 async fn existing_completed_clone(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_id: &str,
@@ -1944,17 +2039,18 @@ async fn existing_completed_clone(
     let Some(clone_id) = clone_id else {
         return Ok(None);
     };
-    let row = sqlx::query_as::<_, PageSummaryRow>(&format!(
+    let row = sqlx::query_as::<_, PageSummaryRow>(sqlx::AssertSqlSafe(format!(
         // sql-ok: SUMMARY_COLUMNS is a compile-time constant
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages WHERE id = ? AND deleted_at IS NULL"
-    ))
+    )))
     .bind(&clone_id)
     .fetch_optional(&mut **tx)
     .await?;
     Ok(row.map(PageSummary::from))
 }
 
-/// Whether an active `page_sync` row owns this page.
+/// Whether an active `page_sync` row owns this page, forking a write between native and synced
+/// treatment.
 async fn is_active_synced(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_id: &str,
@@ -1967,10 +2063,10 @@ async fn is_active_synced(
     .await?)
 }
 
-/// Whether `occurrence_date` (YYYY-MM-DD) is a real occurrence of the page's rule, so a
-/// client-supplied virtual can't key a `completed_set` entry that matches nothing.
-/// Enumerates the raw rule without exclusions, so a moved override's `original_date`
-/// still counts; an unparseable rule passes.
+/// Whether `occurrence_date` (YYYY-MM-DD) is a real occurrence of the page's rule. Guards a
+/// synced completion, whose client-supplied virtual could otherwise key a `completed_set` entry
+/// that matches nothing. Enumerates the raw rule with no exclusions, so a moved override's
+/// `original_date` still counts; an unparseable rule skips the check.
 pub(crate) async fn synced_occurrence_is_valid(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_id: &str,
@@ -2000,8 +2096,8 @@ pub(crate) async fn synced_occurrence_is_valid(
     }
 }
 
-/// Drops the `completed_set` row and hard-deletes the done clone. Returns `false` when
-/// the date wasn't completed.
+/// Drops the `completed_set` row and hard-deletes the done clone via the back-link. Returns
+/// `false` when the date wasn't completed.
 async fn drop_completed_occurrence_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     page_id: &str,
@@ -2037,9 +2133,9 @@ pub struct UncompleteRecurringInput {
     pub occurrence_date: String,
 }
 
-/// Reverses a recurring completion, native or synced: drops the completed-set entry and
-/// the done clone, then recomputes the head. No-op if the date wasn't completed.
-/// Completions without a back-link are not uncompletable.
+/// Reverses a recurring completion, native or synced: drops the completed-set entry and the
+/// done clone, then recomputes the head, which un-marks `done` or rewinds. No-op if the date
+/// wasn't completed. Completions with no back-link to the clone aren't uncompletable.
 pub async fn uncomplete_recurring_occurrence_impl(
     pool: &sqlx::SqlitePool,
     data: UncompleteRecurringInput,
@@ -2063,9 +2159,10 @@ pub struct SkipOccurrenceInput {
     pub occurrence_date: String,
 }
 
-/// Dismisses one occurrence to the skip-set, then recomputes. The reconciler never
-/// writes the skip-set, so a synced skip survives sync. Mutually exclusive with a
-/// moved occurrence (a `page_schedules` override). Undo is [`undo_skip_occurrence_impl`].
+/// Dismisses one occurrence, native or synced, to the skip-set, then recomputes. The
+/// reconciler never writes the skip-set, so a synced skip survives sync. Mutually exclusive
+/// with a moved occurrence (a `page_schedules` override). Undo is
+/// [`undo_skip_occurrence_impl`].
 pub async fn skip_occurrence_impl(
     pool: &sqlx::SqlitePool,
     data: SkipOccurrenceInput,
@@ -2103,12 +2200,13 @@ pub async fn undo_skip_occurrence_impl(
     .await
 }
 
-/// Heals the display cache for every recurring series, returning the summaries whose
-/// head changed (`scheduled_start` or `status`). Covers a cache left stale by an
-/// out-of-process writer; in steady state the result is empty.
+/// Heals the display cache for every recurring series on foreground load, returning only the
+/// summaries whose head changed (`scheduled_start` or `status`). Guards against a cache left
+/// stale by an out-of-process writer (CLI, mobile); in-session writes keep it fresh, so the
+/// steady-state result is empty.
 ///
-/// Active-synced series are healed too: the reconciler no-ops on an unchanged etag, so
-/// nothing else revisits a stale head. Their head floors at the connect day
+/// Active-synced series are healed too: the reconciler no-ops on an unchanged etag, so nothing
+/// else revisits a stale head. Their head floors at the connect day
 /// (`recurrence_derive::synced_head_floor`), so it never moves with the clock.
 pub async fn recompute_recurring_schedules_impl(
     pool: &sqlx::SqlitePool,
@@ -2143,7 +2241,7 @@ pub async fn recompute_recurring_schedules_impl(
         return Ok(Vec::new());
     }
 
-    let mut builder = sqlx::QueryBuilder::<sqlx::Sqlite>::new(&format!(
+    let mut builder = sqlx::QueryBuilder::<sqlx::Sqlite>::new(format!(
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages WHERE id IN ("
     ));
     let mut sep = builder.separated(", ");
@@ -2163,7 +2261,8 @@ pub async fn recompute_recurring_schedules_impl(
 #[ts(export, optional_fields = nullable)]
 pub struct RescheduleVirtualInput {
     pub rule_id: String,
-    /// The rule-generated date being detached (YYYY-MM-DD), merged into the rule's exdates.
+    /// The rule-generated date being detached (YYYY-MM-DD), merged into the rule's exdates so
+    /// the virtual occurrence stops rendering.
     pub original_date: String,
     pub scheduled_start: String,
     #[serde(default)]
@@ -2175,41 +2274,47 @@ pub struct RescheduleVirtualInput {
 #[serde(rename_all = "camelCase")]
 #[ts(export, optional_fields = nullable)]
 pub struct RescheduleVirtualResult {
-    /// The new standalone page this occurrence became. `null` when it was already
-    /// pinned to its own time and simply moved.
+    /// The new standalone page this occurrence became. `null` when it was already pinned to its
+    /// own time and simply moved.
     pub clone: Option<PageSummary>,
     /// The repeat's excluded dates after the move, for the caller to store.
     pub rule_exdates: Vec<String>,
 }
 
-/// Re-times one occurrence of a series in one transaction, so a failure can't leave both
-/// a clone and the unexcluded virtual on the calendar.
+/// Atomically re-times one occurrence of a series (drag or popover date pick).
 ///
-/// A synced series keeps the occurrence in-series as a `page_schedules` override row,
-/// moved in place when the provider already materialized it, minted otherwise.
-/// `original_date` lets a later re-link overwrite the row with the provider's value;
-/// cloning instead would leave one occurrence as two blocks. An override needs no
-/// exdate, since the head derivation excludes every materialized `original_date`. Only
-/// a detached series gets here; an active mirror is rejected before the transaction.
+/// Two arms, chosen by sync origin. A synced series keeps the occurrence in-series as a
+/// `page_schedules` override row, moved in place when the provider already materialized it and
+/// minted otherwise, because `original_date` lets a later re-link overwrite the row with the
+/// provider's value. Cloning would leave the row to be re-mirrored and strand the clone beside
+/// it: one occurrence, two blocks. Only an unlocked (detached) series gets here; an active
+/// mirror is rejected before the transaction.
 ///
 /// A native series has no upstream to reclaim the date, so the occurrence becomes an
-/// independent clone scheduled at the new time, and its original date joins the rule's
-/// exdates.
+/// independent page:
+/// 1. Clones the head as an independent 'not_started' page
+/// 2. Schedules the clone at the new time (page_schedules row + denorm)
+/// 3. Merges the original date into the rule's exdates so the virtual disappears
+///
+/// One transaction, so a failure after the clone insert can't leave both the clone and the
+/// unexcluded virtual on the calendar. An override row needs no exdate, since the head
+/// derivation already excludes every materialized `original_date`.
 pub async fn reschedule_virtual_occurrence_impl(
     pool: &sqlx::SqlitePool,
     data: RescheduleVirtualInput,
 ) -> AppResult<RescheduleVirtualResult> {
-    // Rejected before the retry loop: a synced series' schedule and exdates are locked.
+    // Locked on a synced series: rejected before the retry loop.
     crate::schedules::ensure_rule_row_unlocked(pool, &data.rule_id).await?;
-    // Read-then-write, retried on BUSY_SNAPSHOT like completion.
+    // Retried on BUSY_SNAPSHOT like completion.
     crate::tx::retry_on_busy(|| reschedule_virtual_occurrence_once(pool, &data)).await
 }
 
-/// The occurrence's start in the basis the reconciler stores `original_date` in:
+/// The occurrence's own start, in the basis the reconciler stores `original_date` in:
 /// source-zone wall-clock for a timed series, the bare date for an all-day one, as the
-/// provider's `RECURRENCE-ID` carries it. A user-authored override must agree, because
-/// the reconciler replaces an override by exact `original_date`; a day-only value on a
-/// timed series would let a provider move write a second row for the occurrence.
+/// provider's `RECURRENCE-ID` carries. A user-authored override must agree, because the
+/// reconciler replaces an override by exact `original_date` match; a day-only value against a
+/// timed series would leave a provider move writing a second row. Only the render and
+/// derivation layers day-key.
 fn original_date_in_rule_basis(occurrence_date: &str, rule_start: &str) -> String {
     let day = occurrence_date.get(..10).unwrap_or(occurrence_date);
     match rule_start.split_once('T') {
@@ -2223,8 +2328,8 @@ async fn reschedule_virtual_occurrence_once(
     data: &RescheduleVirtualInput,
 ) -> AppResult<RescheduleVirtualResult> {
     let now = now_iso();
-    let clone_id = uuid::Uuid::new_v4().to_string();
-    let schedule_id = uuid::Uuid::new_v4().to_string();
+    let clone_id = crate::fresh::id();
+    let schedule_id = crate::fresh::id();
 
     let mut tx = pool.begin().await?;
 
@@ -2237,11 +2342,12 @@ async fn reschedule_virtual_occurrence_once(
                 AppError::NotFound(format!("Recurrence rule not found: {}", data.rule_id))
             })?;
 
-    // A trashed series must not resurrect as a visible page.
-    // sql-ok: SYNC_DERIVED_SELECT is a compile-time constant
-    let head = sqlx::query_as::<_, PageRow>(&format!(
-        "SELECT *{SYNC_DERIVED_SELECT} FROM pages WHERE id = ? AND deleted_at IS NULL"
-    ))
+    // Rescheduling a trashed series must not resurrect its content as a visible page.
+    // sql-ok: page_row_select is built from compile-time constants
+    let head = sqlx::query_as::<_, PageRow>(sqlx::AssertSqlSafe(format!(
+        "{} WHERE id = ? AND deleted_at IS NULL",
+        page_row_select()
+    )))
     .bind(&page_id)
     .fetch_optional(&mut *tx)
     .await?
@@ -2249,7 +2355,7 @@ async fn reschedule_virtual_occurrence_once(
     .ok_or_else(|| AppError::NotFound(format!("Page not found: {page_id}")))?;
 
     if head.sync_state.is_some() {
-        // Day-keyed: a synced timed override stores `original_date` as full wall-clock.
+        // Day-keyed: a synced timed override stores a full wall-clock, the caller sends the day.
         let override_id: Option<String> = sqlx::query_scalar(
             "SELECT id FROM page_schedules
              WHERE rule_id = ?1 AND substr(original_date, 1, 10) = substr(?2, 1, 10)",
@@ -2259,9 +2365,9 @@ async fn reschedule_virtual_occurrence_once(
         .fetch_optional(&mut *tx)
         .await?;
 
-        // The zone is cleared because the user just asserted a device-local time; keeping the
-        // source zone would resolve its reminder against the wrong offset. A moved row keeps
-        // the provider's `original_date`, which its re-link matches on.
+        // The user just asserted a device-local time, so the row must stop claiming the source
+        // zone or its reminder would resolve against the wrong offset. The provider's
+        // `original_date` stays, which its re-link matches on.
         if let Some(override_id) = override_id {
             sqlx::query(
                 "UPDATE page_schedules
@@ -2291,7 +2397,7 @@ async fn reschedule_virtual_occurrence_once(
             .await?;
         }
 
-        // Merges nothing; reads the rule's current exdates for the caller.
+        // No exdate to merge; read the rule's current set for the caller.
         let rule_exdates =
             crate::schedules::merge_rule_exdates_tx(&mut tx, &data.rule_id, &[]).await?;
         crate::recurrence_derive::recompute_recurring_schedule(&mut tx, &page_id).await?;
@@ -2324,16 +2430,17 @@ async fn reschedule_virtual_occurrence_once(
     )
     .await?;
 
-    // The exclusion set grew, so re-derive the head, even when a future virtual leaves it
-    // unaffected: the shadow invariant test is the backstop for a missed trigger.
+    // The exclusion set grew, so re-derive the head, even when the moved occurrence is a
+    // future virtual and the head is unaffected: the trigger surface must be exhaustive.
     crate::recurrence_derive::recompute_recurring_schedule(&mut tx, &page_id).await?;
 
     tx.commit().await?;
 
-    let clone_row = sqlx::query_as::<_, PageSummaryRow>(&format!(
+    // Post-commit, so FTS triggers have fired.
+    let clone_row = sqlx::query_as::<_, PageSummaryRow>(sqlx::AssertSqlSafe(format!(
         // sql-ok: SUMMARY_COLUMNS is a compile-time constant
         "SELECT {SUMMARY_COLUMNS}{SYNC_DERIVED_SELECT} FROM pages WHERE id = ?"
-    ))
+    )))
     .bind(&clone_id)
     .fetch_one(pool)
     .await?;
@@ -2344,7 +2451,7 @@ async fn reschedule_virtual_occurrence_once(
     })
 }
 
-/// One page by id, trashed or not.
+/// Fetches a page by id, trashed or not.
 pub async fn get_page(pool: &sqlx::SqlitePool, id: &str) -> AppResult<Option<Page>> {
     let mut conn = pool.acquire().await?;
     get_page_in(&mut conn, id).await
@@ -2355,15 +2462,20 @@ pub(crate) async fn get_page_in(
     conn: &mut sqlx::SqliteConnection,
     id: &str,
 ) -> AppResult<Option<Page>> {
-    // sql-ok: SYNC_DERIVED_SELECT is a compile-time constant
-    let row = sqlx::query_as::<_, PageRow>(&format!(
-        "SELECT *{SYNC_DERIVED_SELECT} FROM pages WHERE id = ?"
-    ))
+    // sql-ok: page_row_select is built from compile-time constants
+    let row = sqlx::query_as::<_, PageRow>(sqlx::AssertSqlSafe(format!(
+        "{} WHERE id = ?",
+        page_row_select()
+    )))
     .bind(id)
     .fetch_optional(conn)
     .await?;
     Ok(row.map(Page::from))
 }
+
+#[path = "series_split.rs"]
+mod series_split;
+pub use series_split::*;
 
 #[cfg(test)]
 #[path = "pages_tests.rs"]

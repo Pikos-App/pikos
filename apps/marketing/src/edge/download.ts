@@ -16,7 +16,7 @@ export function downloadResponse(
   request: Request,
   installer: string,
   now: Date,
-  record: (installer: string) => void,
+  record: (installer: string) => void
 ): Response {
   if (!Object.hasOwn(INSTALLERS, installer)) return new Response("Not found", { status: 404 });
   if (request.method === "GET" && isPerson(request, now)) record(installer);

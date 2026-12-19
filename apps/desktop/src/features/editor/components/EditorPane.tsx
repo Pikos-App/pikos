@@ -1,26 +1,31 @@
 // Reuses a single ProseMirror instance across page switches
 // (setContent instead of destroy/recreate) for instant switching.
 
-import { isBodyFromNewerBuild } from "@pikos/core";
+import { isBodyFromNewerBuild, storageErrorUserMessage } from "@pikos/core";
 import { createDocumentExtensions } from "@pikos/editor-schema";
 import type { JSONContent } from "@tiptap/core";
 import Placeholder from "@tiptap/extension-placeholder";
 import Typography from "@tiptap/extension-typography";
 import type { Editor } from "@tiptap/react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { TriangleAlert } from "lucide-react";
+import { FileText, TriangleAlert } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { EmptyState } from "@/shared/components/EmptyState";
+import { Keycap } from "@/shared/components/Keycap";
+import { NOTICE_TONES } from "@/shared/components/noticeTones";
+import { ScrollEdge } from "@/shared/components/ScrollEdge";
 import { EDITOR_ATTRIBUTES, LINE_WIDTH_CLASS } from "@/shared/constants/editor";
-import { MOD_KEY_LABEL } from "@/shared/constants/platform";
-import { useEditorSettings } from "@/shared/context/EditorSettingsContext";
+import { editorTextScale, useEditorSettings } from "@/shared/context/EditorSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useSelection } from "@/shared/context/SelectionContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useViewCacheController, useWorkspace } from "@/shared/context/WorkspaceContext";
 import { Keyboard } from "@/shared/keyboard/registry";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
+import { createLogger } from "@/shared/logger";
 import { onFlushPending } from "@/shared/pendingWrites";
 import { assetUrl } from "@/shared/utils/assetUrl";
 import { EMPTY_TIPTAP_DOC, tryParseTiptapJson } from "@/shared/utils/jsonContent";
@@ -34,6 +39,7 @@ import { usePageLinkTargets } from "../hooks/usePageLinkTargets";
 import { registerActiveEditor } from "../utils/imageDropBridge";
 import { looksLikeMarkdown } from "../utils/markdownPaste";
 import { loadPageContent, openPageContent, type RestOfPage } from "../utils/pageLoad";
+import { attachPageMenu, findInPage } from "../utils/pageMenu";
 import { saveDelayFor } from "../utils/saveDelay";
 import { FindContentPopover } from "./FindContentPopover";
 import { FormatToolbar } from "./FormatToolbar";
@@ -45,11 +51,10 @@ import { SaveStatus } from "./SaveStatus";
 import { SlashMenuExtension } from "./SlashMenu";
 import { TableToolbar } from "./TableToolbar";
 
-// Schema first, then behaviour. The schema half comes from @pikos/editor-schema, shared with the iOS
-// webview: it decides what `getJSON()` produces, so both platforms must agree exactly or documents
-// stop round-tripping. PikosImage layers the desktop's Tauri node view and drop handling on the shared
-// node. The behaviour half below is desktop's own: a slash menu, placeholder, smart-quote rules,
-// markdown paste and a tab keymap can't change a stored document.
+// The schema half comes from @pikos/editor-schema and is shared with the iOS webview: it decides what
+// `getJSON()` produces, so both platforms must agree or documents stop round-tripping. PikosImage layers
+// the desktop's Tauri node view and drop handling on the shared node. The behaviour half below is
+// desktop's own and can't change a stored document.
 export const editorExtensions = [
   ...createDocumentExtensions({
     codeBlock: PikosCodeBlock,
@@ -67,11 +72,13 @@ export const editorExtensions = [
   PageLinkPicker,
 ];
 
-// tiptap-markdown converts pasted markdown only when the clipboard has no text/html, which VS Code,
-// browsers and ChatGPT all attach. Intercept paste and force conversion when the text looks like
-// markdown (see utils/markdownPaste).
+// tiptap-markdown converts pasted markdown only when the clipboard has no text/html, but VS Code,
+// browsers and ChatGPT all attach HTML. Force conversion when the plain text looks like markdown.
+const log = createLogger("EditorPane");
+
 function handleMarkdownPaste(editor: Editor | null, event: ClipboardEvent): boolean {
   if (!editor) return false;
+  // Inside a code block, raw text is intended.
   if (editor.state.selection.$from.parent.type.spec.code) return false;
   const text = event.clipboardData?.getData("text/plain");
   if (!text || !looksLikeMarkdown(text)) return false;
@@ -79,6 +86,7 @@ function handleMarkdownPaste(editor: Editor | null, event: ClipboardEvent): bool
   return editor.chain().setMeta("paste", true).insertContent(text).run();
 }
 
+/** Load a newer body into the page already open, keeping the caret and the scroll where they were. */
 function reloadInPlace(editor: Editor, doc: JSONContent, scroller: HTMLElement | null): void {
   const { from, to } = editor.state.selection;
   const scrollTop = scroller?.scrollTop ?? 0;
@@ -90,10 +98,9 @@ function reloadInPlace(editor: Editor, doc: JSONContent, scroller: HTMLElement |
   });
 }
 
-/** Typing not yet handed to the write queue, and the page it was typed into. Only this is ever
- *  saved: writing back a body nobody edited would put it over a newer one from outside.
- *  Holds the immutable document rather than its JSON, so a keystroke copies nothing on a long
- *  page; it is serialised once, when the save fires. */
+/** Typing not yet handed to the write queue, and its page. Only this is ever saved: writing back an
+ *  unedited body would overwrite a newer one from outside. Holds the immutable document, not its JSON,
+ *  so a keystroke copies nothing on a long page. */
 interface PendingEdit {
   doc: Editor["state"]["doc"];
   pageId: string;
@@ -108,19 +115,19 @@ function appendDocument(editor: Editor | null, doc: JSONContent): boolean {
 }
 
 export function EditorPane() {
-  const { isLoading, page } = useEditorPage();
+  const { error: loadError, isLoading, page, retry } = useEditorPage();
   const { getPageAfterWrites, updatePage } = usePages();
   const viewCache = useViewCacheController();
   const { on } = useWorkspace();
   const { fontSize, lineWidth } = useEditorSettings();
   const { clearSelection, selectedPageIds } = useSelection();
-  const { takeBodyFocus } = useUI();
+  const { takeBodyFocus, takeFindWords } = useUI();
 
   const currentPageIdRef = useRef<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
 
-  // The editor instance, captured for use inside editorProps callbacks (which
-  // are created before useEditor returns). Assigned in an effect below.
+  // Captured for editorProps callbacks, which are created before useEditor returns.
   const editorRef = useRef<Editor | null>(null);
 
   const pendingEditRef = useRef<PendingEdit | null>(null);
@@ -131,6 +138,7 @@ export function EditorPane() {
 
   const restOfPageRef = useRef<RestOfPage | null>(null);
 
+  /** Draw what a long page has left before anything that edits it or moves to its end. */
   function finishOpening(): void {
     restOfPageRef.current?.finish();
     restOfPageRef.current = null;
@@ -141,6 +149,7 @@ export function EditorPane() {
     restOfPageRef.current = null;
   }
 
+  /** An input handler that lets ProseMirror handle the event, on the whole page. */
   function finishOpeningFirst(): boolean {
     finishOpening();
     return false;
@@ -175,10 +184,13 @@ export function EditorPane() {
     updatePage(sent.pageId, { baseContent: sent.baseContent, content: sent.content });
   }
 
-  const { flush, isSaving, saveError, schedule } = useAutosave(() => {
-    savePendingEdit();
-    return Promise.resolve();
-  });
+  const { flush, isSaving, saveError, schedule } = useAutosave(
+    () => {
+      savePendingEdit();
+      return Promise.resolve();
+    },
+    { what: () => `page ${currentPageIdRef.current ?? "(none)"}` }
+  );
 
   const editor = useEditor({
     editorProps: {
@@ -203,6 +215,7 @@ export function EditorPane() {
       const pageId = currentPageIdRef.current;
       if (pageId === null) return;
 
+      // An edit from a command rather than input, such as the toolbar, still saves the whole page.
       finishOpening();
       pendingEditRef.current = { doc: e.state.doc, pageId };
       schedule(saveDelayFor(e.state.doc.content.size));
@@ -213,6 +226,7 @@ export function EditorPane() {
     editorRef.current = editor;
   }, [editor]);
 
+  /** Show a body newer than the one on screen, if this page is still open with nothing typed. */
   function showNewerBody(pageId: string, content: string): void {
     const isClean = currentPageIdRef.current === pageId && pendingEditRef.current === null;
     if (!editor || editor.isDestroyed || !isClean) return;
@@ -223,8 +237,7 @@ export function EditorPane() {
     shownContentRef.current = content;
   }
 
-  // Links are rendered as <a> by Tiptap but clicking should only place the cursor
-  // (the LinkPopover handles opening links explicitly via its Open button).
+  // Clicking a link only places the cursor; the LinkPopover opens links through its Open button.
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     const dom = editor.view.dom;
@@ -243,6 +256,13 @@ export function EditorPane() {
     return registerActiveEditor(editor);
   }, [editor]);
 
+  const hasPage = page !== null;
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !hasPage) return;
+    return attachPageMenu(editor);
+  }, [editor, hasPage]);
+
+  // Page switch: only refs and Tiptap calls mutate here, never setState.
   useEffect(() => {
     if (!editor || editor.isDestroyed || isLoading) return;
 
@@ -262,21 +282,35 @@ export function EditorPane() {
     currentPageIdRef.current = page.id;
 
     const doc = tryParseTiptapJson(page.content, `EditorPane page=${page.id}`);
+    const openingId = page.id;
 
-    if (!editor.isDestroyed) {
+    // A page link is a React node view, which Tiptap draws with flushSync, and React drops a
+    // flushSync called while it is still committing this effect.
+    queueMicrotask(() => {
+      const isStillOpening = currentPageIdRef.current === openingId && !editor.isDestroyed;
+      if (!isStillOpening) return;
+
+      cancelOpening();
       restOfPageRef.current = openPageContent(editor, doc ?? EMPTY_TIPTAP_DOC);
       // Which page the editor holds, for tests and the in-app benchmark to wait on.
-      editor.view.dom.setAttribute("data-page-id", page.id);
-    }
+      editor.view.dom.setAttribute("data-page-id", openingId);
+    });
     shownContentRef.current = page.content;
 
     const focusBody = takeBodyFocus(page.id);
-    // Scroll after content is rendered — rAF defers until after Tiptap's DOM update
+    const findWords = takeFindWords(page.id);
+    // rAF defers the scroll until after Tiptap's DOM update.
     requestAnimationFrame(() => {
       scrollContainerRef.current?.scrollTo({ top: 0 });
-      if (focusBody && !editor.isDestroyed) {
+      if (editor.isDestroyed) return;
+
+      if (focusBody) {
         finishOpening();
         editor.commands.focus("end");
+      }
+      if (findWords) {
+        finishOpening();
+        findInPage(findWords);
       }
     });
   }, [editor, page, isLoading]);
@@ -290,10 +324,15 @@ export function EditorPane() {
       const pageId = currentPageIdRef.current;
       if (pageId === null || pendingEditRef.current !== null) return;
 
-      void getPageAfterWrites(pageId).then((newer) => {
-        const isNewer = newer !== null && newer.content !== shownContentRef.current;
-        if (isNewer) showNewerBody(pageId, newer.content);
-      });
+      getPageAfterWrites(pageId)
+        .then((newer) => {
+          const isNewer = newer !== null && newer.content !== shownContentRef.current;
+          if (isNewer) showNewerBody(pageId, newer.content);
+        })
+        .catch((e: unknown) => {
+          // The open body stays as it is; the next outside change reads again.
+          log.warn(`reading page ${pageId} after an outside change failed`, e);
+        });
     });
   }, [viewCache, editor]);
 
@@ -329,9 +368,9 @@ export function EditorPane() {
 
   const [isAddingLink, setIsAddingLink] = useState(false);
 
-  // Only with a selection, which is what a link is made from. Without one the registry falls through
-  // to the global binding and the command palette opens (as Notion, Linear and Docs do for Cmd+K). The
-  // gate reads `editor.state` at key-press time, since a selection changes without re-rendering.
+  // Only with a selection, which is what a link is made out of. Without one the registry falls through
+  // to the global binding and the command palette opens, as in Notion, Linear and Docs. The gate reads
+  // `editor.state` at key-press time because a selection changes without re-rendering this component.
   useKeyboardShortcut(
     "Mod+Shift+K",
     () => {
@@ -342,27 +381,34 @@ export function EditorPane() {
     {
       allowInInputs: true,
       group: "Editor",
-      label: "Insert / edit link",
+      label: "Link selected text",
       scope: "editor",
       when: () => !!editor && !editor.state.selection.empty,
     }
   );
 
   if (!page) {
-    // While a new page loads (debounce + getPage round-trip), render a blank surface so the "Select a
-    // page" empty state doesn't flash.
+    if (loadError) {
+      return (
+        <div className="flex flex-1 items-center justify-center">
+          <EmptyState icon={TriangleAlert} message="Couldn’t open this page">
+            <p>{storageErrorUserMessage(loadError, "opening the page")}</p>
+            <Button className="mt-1" onClick={retry}>
+              Try again
+            </Button>
+          </EmptyState>
+        </div>
+      );
+    }
+    // While a new page loads, render a blank surface; the empty state would flash.
     if (isLoading) {
-      return <div className="flex flex-1 flex-col bg-surface-primary" />;
+      return <div className="flex flex-1 flex-col bg-surface-content" />;
     }
     return (
       <div className="flex flex-1 items-center justify-center">
-        <EmptyState message="Select a page to start editing">
-          <p className="type-ui-sm mt-1 text-subtle">
-            or press{" "}
-            <kbd className="rounded border border-border px-1 py-0.5 text-3xs">
-              {MOD_KEY_LABEL}N
-            </kbd>{" "}
-            to create a new page
+        <EmptyState icon={FileText} message="Select a page to start editing">
+          <p>
+            or press <Keycap combo="Mod+N" /> to create a new page
           </p>
         </EmptyState>
       </div>
@@ -370,7 +416,10 @@ export function EditorPane() {
   }
 
   return (
-    <div className="group/editor relative flex flex-1 flex-col overflow-hidden bg-surface-primary">
+    <div
+      className="group/editor relative flex flex-1 flex-col overflow-hidden bg-surface-content"
+      style={{ "--ui-text-scale": editorTextScale(fontSize) } as CSSProperties}
+    >
       {page && (
         <MetadataHeader
           key={page.id}
@@ -386,8 +435,12 @@ export function EditorPane() {
         />
       )}
       {editor && <FindContentPopover editor={editor} scroller={scrollContainerRef} />}
-      {editor && !isAddingLink && (
-        <FormatToolbar editor={editor} onAddLink={() => setIsAddingLink(true)} />
+      {editor && scroller && !isAddingLink && (
+        <FormatToolbar
+          editor={editor}
+          onAddLink={() => setIsAddingLink(true)}
+          scroller={scroller}
+        />
       )}
       {editor && <TableToolbar editor={editor} />}
       {editor && (
@@ -397,14 +450,23 @@ export function EditorPane() {
           onAddingLinkChange={setIsAddingLink}
         />
       )}
-      <div className="relative flex-1 overflow-y-auto" ref={scrollContainerRef}>
+      <div
+        className="relative isolate flex flex-1 flex-col overflow-y-auto"
+        ref={(node) => {
+          scrollContainerRef.current = node;
+          setScroller(node);
+        }}
+      >
+        <ScrollEdge />
+        {/* flex-1 fills the rest of the scroll container so clicks below the text focus the editor */}
         {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- padding around the editor; clicks delegate focus to the ProseMirror surface which is the real keyboard target */}
         <div
-          className={`mx-auto min-h-full w-full ${LINE_WIDTH_CLASS[lineWidth]} cursor-text px-8 pt-3 pb-8`}
+          className={`mx-auto w-full flex-1 ${LINE_WIDTH_CLASS[lineWidth]} cursor-text px-8 pt-3 pb-8`}
           onMouseDown={(e) => {
             // Only focus editor on direct clicks on the empty padding area,
             // not after drag-selections that end outside text bounds.
             if (e.target === e.currentTarget && !editor?.isFocused) {
+              // Defer so the mousedown doesn't interfere with ProseMirror's own handling
               requestAnimationFrame(() => {
                 if (!editor || editor.isDestroyed) return;
 
@@ -417,10 +479,17 @@ export function EditorPane() {
         >
           {isReadOnly && (
             <p
-              className="mb-3 flex items-center gap-2 rounded-md bg-amber-500/10 px-3 py-2 text-amber-600/90 dark:text-amber-400/90"
+              className={cn(
+                "mb-3 flex items-center gap-2 rounded-md px-3 py-2 text-text-primary",
+                NOTICE_TONES.warning.className
+              )}
               role="status"
             >
-              <TriangleAlert aria-hidden="true" className="shrink-0" size={14} />
+              <TriangleAlert
+                aria-hidden="true"
+                className={cn("shrink-0", NOTICE_TONES.warning.iconClassName)}
+                size={14}
+              />
               <span className="type-ui-sm">
                 This page was edited in a newer version of Pikos. Update to edit it.
               </span>

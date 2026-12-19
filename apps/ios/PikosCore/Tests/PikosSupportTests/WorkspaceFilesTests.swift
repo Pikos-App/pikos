@@ -63,6 +63,60 @@ final class WorkspaceFilesTests: XCTestCase {
         XCTAssertNil(WorkspaceFiles.latestBackup(in: root.appendingPathComponent("nowhere")))
     }
 
+    func testRestorableBackupsAreNewestFirstAndSkipFoldersWithNoDatabase() throws {
+        let backups = root.appendingPathComponent("Backups", isDirectory: true)
+        let older = try backupFolder("Pikos 2026-09-01 09-00", in: backups, created: 1_000_000)
+        let newer = try backupFolder("Pikos 2026-09-14 22-04", in: backups, created: 2_000_000)
+        let images = older.appendingPathComponent(WorkspaceFiles.backupAssetsName, isDirectory: true)
+        try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
+        try Data(count: 1).write(to: images.appendingPathComponent("a.jpg"))
+        try FileManager.default.createDirectory(
+            at: backups.appendingPathComponent("Holiday photos", isDirectory: true),
+            withIntermediateDirectories: true)
+
+        let found = WorkspaceFiles.backups(in: backups)
+
+        XCTAssertEqual(found.map(\.name), [newer.lastPathComponent, older.lastPathComponent])
+        XCTAssertNil(found[0].assets)
+        XCTAssertEqual(found[1].assets?.lastPathComponent, WorkspaceFiles.backupAssetsName)
+    }
+
+    func testASecondBackupInTheSameMinuteGetsAFolderOfItsOwn() throws {
+        let date = Date(timeIntervalSince1970: 1_000_000)
+        let first = WorkspaceFiles.newBackupFolder(in: root, at: date)
+        try FileManager.default.createDirectory(at: first, withIntermediateDirectories: true)
+
+        let second = WorkspaceFiles.newBackupFolder(in: root, at: date)
+
+        XCTAssertEqual(second.lastPathComponent, "\(first.lastPathComponent) (2)")
+    }
+
+    func testRestoringImagesReplacesThoseOfTheSameNameAndKeepsTheRest() throws {
+        let backup = root.appendingPathComponent("backup-assets", isDirectory: true)
+        let assets = root.appendingPathComponent("assets", isDirectory: true)
+        try FileManager.default.createDirectory(at: backup, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        try Data(count: 3).write(to: backup.appendingPathComponent("shared.jpg"))
+        try Data(count: 1).write(to: assets.appendingPathComponent("shared.jpg"))
+        try Data(count: 2).write(to: assets.appendingPathComponent("newer.jpg"))
+
+        try WorkspaceFiles.restoreAssets(from: backup, into: assets)
+
+        let restored = try Data(contentsOf: assets.appendingPathComponent("shared.jpg"))
+        XCTAssertEqual(restored.count, 3)
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: assets.appendingPathComponent("newer.jpg").path))
+    }
+
+    private func backupFolder(_ name: String, in directory: URL, created: TimeInterval) throws -> URL {
+        let folder = directory.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(count: 1).write(to: folder.appendingPathComponent(WorkspaceFiles.backupDatabaseName))
+        try FileManager.default.setAttributes(
+            [.creationDate: Date(timeIntervalSince1970: created)], ofItemAtPath: folder.path)
+        return folder
+    }
+
     func testHasContentsSeesThroughAnEmptyDirectory() throws {
         let empty = root.appendingPathComponent("empty", isDirectory: true)
         try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)

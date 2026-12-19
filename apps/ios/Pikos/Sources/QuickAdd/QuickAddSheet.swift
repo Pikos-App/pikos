@@ -1,21 +1,27 @@
+import PhotosUI
 import PikosCore
+import PikosEditorBridge
 import PikosSupport
 import SwiftUI
 import UIKit
+import os
 
 /// Create a page without leaving the list.
 ///
-/// The line is parsed as it is typed by the same Rust parser the desktop's is graded against, so
-/// a line means the same on both. The native controls stay: a date picker beats typing "tomorrow
-/// at 3pm" with a thumb, so the parse fills in the controls rather than replacing them, and
-/// touching a control wins over a later keystroke.
+/// The line is parsed as it is typed, by the same Rust parser the desktop's is graded against, so
+/// a line means the same thing on both. The parse fills in the native controls rather than
+/// replacing them, and touching a control wins: once a date is picked by hand, a later keystroke
+/// will not move it.
 ///
-/// The words the parser read are coloured where they were typed, so whatever is left in the
-/// ordinary colour is the title that will be saved. A parser that quietly takes half a sentence
-/// for a date is worse than one that misses it.
+/// The words the parser read are coloured where they were typed, so whatever stays in the ordinary
+/// colour is the title that will be saved. A parser that quietly takes half a sentence for a date
+/// is worse than one that misses it.
 ///
-/// It opens on the view it was opened from, so a page typed into a view lands in it. Anything
+/// It opens on the view it was opened from (a folder, the day the calendar shows), and anything
 /// typed in the line still overrules the view.
+///
+/// Under the line are the page's subtitle and the page editor itself, so a page is written here as
+/// it would be once open, and nothing is stored until Add (`PKOS-0224`).
 struct QuickAddSheet: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(SettingsStore.self) private var settings
@@ -23,12 +29,26 @@ struct QuickAddSheet: View {
     @Environment(Route.self) private var route
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openURL) private var openURL
 
-    /// Added or cancelled. A sheet swiped away without either keeps its line as a draft for the next
-    /// open, so a sentence is never lost to a stray swipe.
+    /// Added or cancelled. A sheet swiped away without either keeps what was written as a draft for
+    /// the next open, so a sentence is never lost to a stray swipe.
     @State private var isFinished = false
 
     @State private var line: String
+    @State private var subtitle: String
+    /// The editor's body, nil while it is blank.
+    @State private var document: String?
+    @State private var controller = EditorController()
+    @State private var assetsURL: URL?
+    @State private var selection = EditorSelection()
+    @State private var isKeyboardVisible = false
+    @State private var isLineFocused = false
+    @FocusState private var isSubtitleFocused: Bool
+    @State private var isPickingPhoto = false
+    @State private var isEditingLink = false
+    @State private var pickedPhoto: PhotosPickerItem?
     @State private var folderId: String?
     @State private var schedule: Schedule = .none
     @State private var date = Date()
@@ -38,25 +58,36 @@ struct QuickAddSheet: View {
     /// Set once the user touches a control, after which the parse stops steering it.
     @State private var scheduleIsManual = false
     @State private var folderIsManual = false
-    /// What the parse last wrote into each control. `onChange` cannot tell the parse's writes from
-    /// the user's: it fires on the next update pass, when a flag raised around the write is already
-    /// lowered. Comparing against these does not depend on when the handler runs.
+    /// What the parse last wrote into each control. The parse writes to the same controls the user
+    /// does and `onChange` cannot tell the two apart: it fires on the next update pass, so a flag
+    /// raised around the write is already lowered. Comparing the new value against what the parse
+    /// put there does not depend on when the handler runs.
     @State private var appliedSchedule: Schedule = .none
     @State private var appliedDate: Date?
     @State private var appliedFolderId: String?
     @State private var parsed: ParsedLine?
-    /// The priority, from the line or the chip; manual once the chip has been used.
+    /// The priority, from the line or from the chip. Manual once the chip has been used.
     @State private var priority: Priority?
     @State private var priorityIsManual = false
+    /// A repeat picked from the chip, which overrules one the line asked for, as on the desktop.
+    @State private var repeatRule: Repeat?
+    @State private var repeatIsManual = false
+    /// Tags from the chip, on top of the line's, and the line's tags the chip took off.
+    @State private var manualTags: [String] = []
+    @State private var droppedTags: Set<String> = []
+    @State private var knownTags: [String] = []
 
-    /// `prefill` arrives from a `pikos://quick-add` link and is parsed on appearance. `prefillDate`
-    /// is a choice already made, by a long press on a calendar slot: the picker opens on it, and a
-    /// date the line mentions does not move it.
+    /// `draft`'s line, from a `pikos://quick-add` link or a sheet swiped away, is parsed on
+    /// appearance, as if typed. `prefillDate` arrives from a long press on a calendar slot and
+    /// counts as a choice already made: a date the line happens to mention does not move it.
     init(
-        prefill: String = "", prefillDate: Date? = nil, prefillMinutes: Int? = nil,
+        draft: Route.QuickAddDraft = .init(), prefillDate: Date? = nil, prefillMinutes: Int? = nil,
         context: Route.QuickAddContext = .init()
     ) {
-        _line = State(initialValue: prefill)
+        _line = State(initialValue: draft.line)
+        _subtitle = State(initialValue: draft.subtitle)
+        _document = State(initialValue: draft.document)
+        self.initialDocument = draft.document ?? plainTextToDocument(text: "")
         self.context = context
         if let prefillDate {
             _date = State(initialValue: prefillDate)
@@ -72,6 +103,13 @@ struct QuickAddSheet: View {
     }
 
     private let context: Route.QuickAddContext
+    /// What the editor loads. The editor owns its body once loaded, so this is read once.
+    private let initialDocument: String
+
+    /// The editor has no page id until Add, and needs one to load a body.
+    private static let draftPageId = "quick-add-draft"
+
+    private static let log = Logger(subsystem: "app.pikos", category: "quick-add")
 
     private var preferredFolderId: String? {
         switch context.filing {
@@ -125,18 +163,147 @@ struct QuickAddSheet: View {
                 parsedTitle: parsed?.hasAnything == true ? parsed?.title : nil,
                 priority: parsed?.priority,
                 focusOnAppear: true,
-                onSubmit: { Task { await save() } }
+                onSubmit: { Task { await save() } },
+                onFocusChange: { isLineFocused = $0 }
             )
             .onChange(of: line) { _, _ in reparse() }
             .padding(.horizontal, 20)
             .padding(.top, 4)
-            .padding(.bottom, 12)
+            .padding(.bottom, 8)
 
             if let parsed, parsed.hasAnything {
                 ExtrasRow(parsed: parsed, unmatchedFolder: unmatchedFolder)
                     .padding(.horizontal, 20)
-                    .padding(.bottom, parsed.hasExtras || unmatchedFolder != nil ? 12 : 0)
+                    .padding(.bottom, parsed.hasExtras || unmatchedFolder != nil ? 8 : 0)
                     .transition(.opacity)
+            }
+
+            TextField("Add a subtitle", text: $subtitle, axis: .vertical)
+                .font(.pkBody)
+                .foregroundStyle(.textSecondary)
+                .lineLimit(1...3)
+                .focused($isSubtitleFocused)
+                .submitLabel(.next)
+                .onSubmit { controller.focus() }
+                .accessibilityLabel("Subtitle")
+                .padding(.horizontal, 20)
+                .padding(.bottom, 4)
+
+            if let assetsURL {
+                editor(assetsURL: assetsURL)
+            } else {
+                Spacer(minLength: 0)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .background(.surfaceElevated)
+        .animation(reduceMotion ? nil : .pkQuick, value: parsed?.hasAnything)
+        .animation(reduceMotion ? nil : .pkQuick, value: isPickingDate)
+        .animation(reduceMotion ? nil : .snappy, value: isDocumentFocused)
+        .linkPrompt(isPresented: $isEditingLink, selection: selection, controller: controller)
+        .photosPicker(isPresented: $isPickingPhoto, selection: $pickedPhoto, matching: .images)
+        .onChange(of: pickedPhoto) { _, item in
+            guard let item, let assetsURL else { return }
+            pickedPhoto = nil
+            Task {
+                await PhotoInsert.insert(
+                    item, into: assetsURL, pageId: Self.draftPageId, controller: controller,
+                    store: store)
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)
+        ) { _ in isKeyboardVisible = true }
+        .onReceive(
+            NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)
+        ) { _ in isKeyboardVisible = false }
+        .onChange(of: schedule) { _, new in
+            if new != appliedSchedule { takeScheduleByHand() }
+        }
+        .onChange(of: date) { _, new in
+            if new != appliedDate { takeScheduleByHand() }
+        }
+        .onChange(of: folderId) { _, new in
+            if new != appliedFolderId { folderIsManual = true }
+        }
+        .onAppear {
+            do {
+                assetsURL = try WorkspaceLocation.assetsURL()
+            } catch {
+                Self.log.error(
+                    "quick add has no editor, the images folder is unreachable: \(FailureText.kind(error), privacy: .public)"
+                )
+                store.failure = FailureNotice(doing: "open the page editor", error: error)
+            }
+            // Applied through `appliedFolderId` so "~work" in the line still wins over the view's folder.
+            if !folderIsManual, let preferred = preferredFolderId,
+                store.fileableFolders.contains(where: { $0.id == preferred })
+            {
+                folderId = preferred
+                appliedFolderId = preferred
+            }
+            // A prefill never fired `onChange`, so it has not been read yet.
+            if !line.isEmpty { reparse() }
+        }
+        .task { knownTags = await store.allTags() }
+        .onDisappear {
+            route.quickAddDraft =
+                isFinished
+                ? .init() : .init(line: line, subtitle: subtitle, document: document)
+        }
+    }
+
+    private func editor(assetsURL: URL) -> some View {
+        EditorWebView(
+            pageId: Self.draftPageId,
+            documentJSON: initialDocument,
+            assetRoot: assetsURL,
+            controller: controller,
+            colorScheme: colorScheme,
+            accentColor: Brand.linkHex(dark: colorScheme == .dark),
+            // In place rather than through a Task, so the body is current once a flush returns.
+            onDocumentChanged: { _, json, _ in
+                MainActor.assumeIsolated { document = PageDocument.isBlank(json) ? nil : json }
+            },
+            onSelectionChanged: { report in
+                Task { @MainActor in selection = EditorSelection(report) }
+            },
+            onLinkTapped: { url in Task { @MainActor in openURL(url) } },
+            onImageRequested: { Task { @MainActor in isPickingPhoto = true } }
+        )
+        .padding(.horizontal, 4)
+    }
+
+    /// The formatting bar while the body has the keyboard, as on an open page; the chips otherwise.
+    @ViewBuilder
+    private var footer: some View {
+        if isDocumentFocused {
+            FormattingToolbar(
+                selection: selection,
+                controller: controller,
+                onInsertImage: { isPickingPhoto = true },
+                onEditLink: { isEditingLink = true },
+                onDismissKeyboard: { controller.blur() }
+            )
+            .background(.surfaceSecondary)
+            .overlay(alignment: .top) {
+                Rectangle().fill(.borderSecondary).frame(height: 1)
+            }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else {
+            chipFooter
+        }
+    }
+
+    private var chipFooter: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Only before the first word: once there is a sentence, its lines need the room more.
+            if line.isEmpty {
+                Text("Type a date, !priority, #tag or ~folder, or set them with the buttons below.")
+                    .font(.pkUISm)
+                    .foregroundStyle(.textTertiary)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
             }
 
             Rectangle().fill(.borderSecondary).frame(height: 1)
@@ -162,44 +329,35 @@ struct QuickAddSheet: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
             }
-
-            Spacer(minLength: 0)
-
-            // Only before the first word: once there is a sentence, its lines need the room more.
-            if line.isEmpty {
-                Text("Type a date, !priority, #tag or ~folder, or set them with the buttons above.")
-                    .font(.pkUISm)
-                    .foregroundStyle(.textTertiary)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 12)
-            }
         }
         .background(.surfaceElevated)
-        .animation(reduceMotion ? nil : .pkQuick, value: parsed?.hasAnything)
-        .animation(reduceMotion ? nil : .pkQuick, value: isPickingDate)
-        .onChange(of: schedule) { _, new in
-            if new != appliedSchedule { scheduleIsManual = true }
-        }
-        .onChange(of: date) { _, new in
-            if new != appliedDate { scheduleIsManual = true }
-        }
-        .onChange(of: folderId) { _, new in
-            if new != appliedFolderId { folderIsManual = true }
-        }
-        .onAppear {
-            // Applied through `appliedFolderId` so "~work" in the line still wins over the view's folder.
-            if !folderIsManual, let preferred = preferredFolderId,
-                store.fileableFolders.contains(where: { $0.id == preferred })
-            {
-                folderId = preferred
-                appliedFolderId = preferred
-            }
-            // A prefill never fired `onChange`, so it has not been read yet.
-            if !line.isEmpty { reparse() }
-        }
-        .onDisappear {
-            route.quickAddDraft = isFinished ? "" : line
-        }
+    }
+
+    private var isDocumentFocused: Bool {
+        isKeyboardVisible && !isLineFocused && !isSubtitleFocused
+    }
+
+    /// A date picked by hand takes the typed one out of the line, so the line never names a day
+    /// the page won't be on.
+    private func takeScheduleByHand() {
+        scheduleIsManual = true
+        if let rest = parsed?.removingWhen(from: line) { line = rest }
+    }
+
+    private var typedSubtitle: String? {
+        let trimmed = subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// The editor's body after `base`, the body a `//` in the line gave the page, so neither is
+    /// lost. Only a body that fails to parse can't be joined; the editor's is kept then.
+    private func body(after base: String?) -> String? {
+        guard let document else { return base }
+        guard let base else { return document }
+
+        if let joined = PageDocument.appending(document, to: base) { return joined }
+        Self.log.fault("quick add couldn't join the line's note to the body, so the note was left off")
+        return document
     }
 
     private var canSave: Bool { !savedTitle.isEmpty && !isSaving }
@@ -229,13 +387,16 @@ struct QuickAddSheet: View {
         }
     }
 
+    /// The desktop's order, so a page is described the same way on both.
     @ViewBuilder
     private var chips: some View {
-        whenMenu
-        priorityMenu
         if !store.fileableFolders.isEmpty {
             folderMenu
         }
+        whenMenu
+        repeatMenu
+        priorityMenu
+        tagsMenu
     }
 
     /// Priority is the one thing about a task usually decided after the words are typed.
@@ -266,7 +427,7 @@ struct QuickAddSheet: View {
     }
 
     private var priorityLabel: String {
-        priorityLevel?.name ?? String(localized: "Priority")
+        priorityLevel?.name ?? String(localized: "No priority")
     }
 
     /// The label is the current answer, so the closed row reads as a summary.
@@ -285,6 +446,8 @@ struct QuickAddSheet: View {
                     : {
                         schedule = .none
                         isPickingDate = false
+                        // A repeat needs a day to start from.
+                        repeatRule = nil
                     })
         } label: {
             ControlChip(
@@ -326,6 +489,103 @@ struct QuickAddSheet: View {
         return date.addingTimeInterval(TimeInterval(minutes * 60))
     }
 
+    /// Icon alone until it repeats, as the desktop's chip.
+    private var repeatMenu: some View {
+        Menu {
+            ForEach(repeatPresets, id: \.title) { preset in
+                Button {
+                    choose(repeat: preset)
+                } label: {
+                    if isChosen(preset) {
+                        Label(preset.title, systemImage: "checkmark")
+                    } else {
+                        Text(preset.title)
+                    }
+                }
+            }
+        } label: {
+            ControlChip(
+                title: repeatTitle, systemImage: "repeat",
+                tint: repeatTitle == nil ? nil : .textAction)
+        }
+        .accessibilityLabel("Repeat: \(repeatTitle ?? String(localized: "Does not repeat"))")
+    }
+
+    private var repeatPresets: [RepeatPreset] {
+        RepeatPreset.all(from: RepeatAnchor(schedule == .none ? Date() : date))
+    }
+
+    /// What the page will repeat as, nil when it won't: the chip's pick, else the line's.
+    private var repeatTitle: String? {
+        guard repeatIsManual else { return parsed?.repeats }
+        guard let repeatRule else { return nil }
+        // A weekly pick is named from the day it was picked on, which a later date can move off.
+        return repeatPresets.first { $0.rule == repeatRule }?.title ?? String(localized: "Repeats")
+    }
+
+    private func isChosen(_ preset: RepeatPreset) -> Bool {
+        repeatIsManual ? preset.rule == repeatRule : preset.rule == nil && parsed?.repeats == nil
+    }
+
+    /// A repeat starts from the page's day, so an undated page takes today, as on the desktop.
+    private func choose(repeat preset: RepeatPreset) {
+        repeatRule = preset.rule
+        repeatIsManual = true
+        let needsADay = preset.rule != nil && schedule == .none
+        if needsADay { choose(day: Date()) }
+    }
+
+    /// A tag can't be typed in a menu, so a new one is typed in the line, which the hint says.
+    private var tagsMenu: some View {
+        Menu {
+            if tagChoices.isEmpty {
+                Text("Type #tag in the line to add one")
+            }
+            ForEach(tagChoices, id: \.self) { tag in
+                Button {
+                    toggle(tag: tag)
+                } label: {
+                    if tags.contains(tag) {
+                        Label("#\(tag)", systemImage: "checkmark")
+                    } else {
+                        Text("#\(tag)")
+                    }
+                }
+            }
+        } label: {
+            ControlChip(
+                title: tagsLabel, systemImage: "number",
+                tint: tags.isEmpty ? nil : .textAction)
+        }
+        .accessibilityLabel("Tags: \(tagsLabel)")
+    }
+
+    /// The tags the page will be saved with.
+    private var tags: [String] {
+        Self.unique((parsed?.tags ?? []).filter { !droppedTags.contains($0) } + manualTags)
+    }
+
+    private var tagChoices: [String] { Self.unique(tags + knownTags) }
+
+    private var tagsLabel: String {
+        tags.isEmpty ? String(localized: "No tags") : tags.map { "#\($0)" }.joined(separator: " ")
+    }
+
+    private func toggle(tag: String) {
+        if tags.contains(tag) {
+            manualTags.removeAll { $0 == tag }
+            droppedTags.insert(tag)
+        } else {
+            droppedTags.remove(tag)
+            manualTags.append(tag)
+        }
+    }
+
+    private static func unique(_ tags: [String]) -> [String] {
+        var seen = Set<String>()
+        return tags.filter { seen.insert($0).inserted }
+    }
+
     private var folderMenu: some View {
         Menu {
             Picker("Folder", selection: $folderId) {
@@ -344,22 +604,23 @@ struct QuickAddSheet: View {
         store.fileableFolders.first { $0.id == folderId }?.name ?? String(localized: "Inbox")
     }
 
-    /// The title as it will be saved: always the parsed title once there is a parse, even when the
-    /// date came from the picker, because the raw line would file a page called "#work buy milk"
-    /// that was also tagged `work`. A line of only markers parses to an empty title, which leaves
-    /// Add disabled.
+    /// The title as it will actually be saved: always the parsed title once there is a parse, even
+    /// when the date came from the picker, since taking the raw line would file a page called
+    /// "#work buy milk" that was also tagged `work`. A line of nothing but markers parses to an
+    /// empty title, which leaves Add disabled.
     private var savedTitle: String {
         if let parsed { return parsed.title }
         return line.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Whether saving goes through quick add, the only path that can produce a recurrence or a
-    /// series. A hand-picked date overrules a parsed one, except on a line that also asked for a
-    /// recurrence: there is no way to express "this rule but that start", and dropping the rule is
-    /// the larger loss. A line naming no date in a view that has one is saved from the picker too,
+    /// Whether saving goes through the quick-add path, the only one that can produce a recurrence
+    /// from the line or a series. A repeat picked from the chip is set after the page is built
+    /// instead. A hand-picked date overrules a parsed one, except on a line that also asked for
+    /// a recurrence: there is no way to express "this rule but that start", and dropping the rule
+    /// is the larger loss. A line naming no date in a view that has one is saved from the picker,
     /// or its silence would undate a page the view had dated.
     private var usesParse: Bool {
-        guard let parsed else { return false }
+        guard let parsed, !repeatIsManual else { return false }
         if parsed.repeats != nil { return true }
         let takesTheViewsDay = contextDay != nil && parsed.scheduledStart == nil && schedule != .none
         return !scheduleIsManual && !takesTheViewsDay
@@ -376,7 +637,6 @@ struct QuickAddSheet: View {
         applyToControls()
     }
 
-    /// Move the pickers to match the parse, for as long as the user has left them alone.
     private func applyToControls() {
         guard let parsed else { return }
 
@@ -409,58 +669,88 @@ struct QuickAddSheet: View {
         }
     }
 
+    private func sayNothingWasSaved() {
+        if store.errorMessage == nil {
+            store.errorMessage = String(localized: "Pikos couldn't save that page. Try again in a moment.")
+        }
+    }
+
     private func save() async {
         guard !savedTitle.isEmpty, !isSaving else { return }
         isSaving = true
         isFinished = true
         defer { isSaving = false }
-        // Felt before the sheet goes, since the page may land in a list the user isn't looking at.
-        // A generator call, because `.sensoryFeedback` would trigger on a view that is dismissing.
+        await controller.flush()
+        // Felt before the sheet goes, since the page lands in a list the user may not be looking at.
+        // A generator call rather than `.sensoryFeedback`, whose trigger would be on a dismissing view.
         UINotificationFeedbackGenerator().notificationOccurred(.success)
 
         if usesParse {
-            // A folder picked by hand is still honoured: the parser reports only a folder name.
-            // The reference is the one the summary used (`ParsedLine.reference`).
+            // A folder picked by hand is still honoured: the parser only reports a folder name, and
+            // matching it to one is this side's job.
+            // The same reference the summary was computed from, not the clock when Add was tapped,
+            // or a line typed at 23:59 could land on a different day than the one shown.
             let created = await store.createFromQuickAdd(
                 line, reference: parsed?.reference ?? Date(), folderId: folderId)
-            // The chip overrules the line, as a picked date does; "None" chosen by hand is a decision too.
+            // The chip overrules the line, as a picked date does: a priority chosen by hand after
+            // typing "!high" is the later decision, and "None" is a real one.
             if priorityIsManual, let first = created.first, priority != parsed?.priority {
                 await store.setPriority(pageId: first.id, priority: priority)
             }
+            let tagsChangedByHand = !manualTags.isEmpty || !droppedTags.isEmpty
+            if tagsChangedByHand {
+                for page in created {
+                    await store.setTags(
+                        pageId: page.id,
+                        to: Self.unique(page.tags.filter { !droppedTags.contains($0) } + manualTags))
+                }
+            }
+            // Every page of a series, as a `//` note reaches every one.
+            if typedSubtitle != nil || document != nil {
+                for page in created {
+                    await store.fillInAdded(
+                        page: page, subtitle: typedSubtitle,
+                        body: document == nil ? nil : body(after: page.content))
+                }
+            }
+            if created.isEmpty { sayNothingWasSaved() }
             dismiss()
             return
         }
 
-        // The date came from the picker, so the page is built here. The rest of the line still
-        // applies, the body after "//" through the workspace's document builder.
+        // The date came from the picker, so the page is built here; the body after "//" becomes the
+        // document through the builder the workspace uses.
         let created = await store.createPage(
             NewPage(
                 title: savedTitle,
+                subtitle: typedSubtitle,
                 folderId: folderId,
-                content: parsed?.content.map { plainTextToDocument(text: $0) },
-                tags: parsed?.tags,
+                content: body(after: parsed?.content.map { plainTextToDocument(text: $0) }),
+                tags: tags,
                 scheduledStart: manualScheduledStart,
                 scheduledEnd: manualEnd.map(Self.storedWallClock)
             ))
         guard let created else {
+            sayNothingWasSaved()
             dismiss()
             return
         }
         // Priority is not a field on a new page, so it takes a second write, or "!urgent" is
-        // silently dropped on any line whose date was picked by hand.
+        // dropped on any line whose date was picked by hand.
         if let priority {
             await store.setPriority(pageId: created.id, priority: priority)
         }
-        // Reminders are rows of their own, resolved by the parser against the line's shape, and the
-        // picker may have chosen the other: an all-day page carries the day-before anchor only, a
-        // timed one carries minutes.
+        if let repeatRule {
+            await store.setRepeat(pageId: created.id, to: repeatRule)
+        }
+        // Reminders were resolved against the shape the line had, and the picker may have chosen
+        // the other: an all-day page carries the day-before anchor alone, a timed one carries minutes.
         for minutes in manualReminders {
             await store.addReminder(pageId: created.id, minutesBefore: minutes)
         }
         dismiss()
     }
 
-    /// The parsed reminders, re-shaped for the schedule the picker chose.
     private var manualReminders: [Int64] {
         guard let leads = parsed?.reminders, !leads.isEmpty, schedule != .none else { return [] }
         if schedule == .allDay { return [ParsedLine.dayBeforeMinutes] }
@@ -468,7 +758,6 @@ struct QuickAddSheet: View {
         return Array(Set(minutes)).sorted()
     }
 
-    /// The picked date as the wall-clock string the workspace stores.
     private var manualScheduledStart: String? {
         guard schedule != .none else { return nil }
         guard schedule == .timed else {
@@ -488,7 +777,8 @@ struct QuickAddSheet: View {
     }
 
     /// Read a stored wall-clock string back into a `Date` for the picker, with no timezone
-    /// conversion. `nonisolated` so the parse helper, which is not main-actor bound, can use it.
+    /// conversion either way. `nonisolated` so the parse helper, which is not main-actor bound,
+    /// can use it.
     nonisolated static func wallClock(_ iso: String) -> Date? {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -497,28 +787,27 @@ struct QuickAddSheet: View {
     }
 }
 
-/// What the parser made of one line, flattened to what the sheet shows: the first of one page,
-/// several or a recurring one, since the summary tells the user what their words did.
+/// What the parser made of one line, flattened to what the sheet shows: the first page only,
+/// since the summary tells the user what their words did.
 struct ParsedLine {
     var title: String = ""
     var scheduledStart: String?
     var tags: [String] = []
     var folderQuery: String?
     var priority: Priority?
-    /// Set when the line produced a rule or a series, as a phrase ("every weekday", "3 pages").
+    /// Set when the line produced a rule or a series, with a phrase for it ("every weekday").
     var repeats: String?
     /// Reminder leads in minutes before the start, or the day-before anchor. Empty when none were
-    /// asked for or there was no date to anchor them to, in which case the words stay in the title.
+    /// asked for or there was no date to anchor them to; the words stay in the title then.
     var reminders: [Int64] = []
-    /// The body typed after "//", kept exactly as typed.
     var content: String?
 
-    /// The `minutes_before` sentinel for "the day before" on an all-day page, which the parser
-    /// hands over for any lead on one.
+    /// The `minutes_before` value that means "the day before" on an all-day page: the data layer's
+    /// sentinel, which the parser hands over for any lead on an all-day page.
     static let dayBeforeMinutes: Int64 = -2
 
-    /// The clock this line was read against, kept so saving resolves against the instant the
-    /// summary was computed from: "tomorrow" typed at 23:59:58 must not mean two days.
+    /// The clock this line was read against, so saving resolves against the same instant as the
+    /// summary: "tomorrow" typed at 23:59:58 must not mean two days.
     let reference: Date
 
     init(line: String, reference: Date) {
@@ -551,6 +840,13 @@ struct ParsedLine {
         content = input.content
     }
 
+    /// `line` with its date and time taken out, for a date the controls hold instead. Nil with no
+    /// date, or with a repeat or a reminder, whose words would go with it.
+    func removingWhen(from line: String) -> String? {
+        guard scheduledStart != nil, repeats == nil, reminders.isEmpty else { return nil }
+        return QuickAddHighlight.removingWhen(from: line, title: title)
+    }
+
     var hasAnything: Bool {
         scheduledStart != nil || !tags.isEmpty || folderQuery != nil || priority != nil
             || repeats != nil || !reminders.isEmpty || content != nil
@@ -558,10 +854,9 @@ struct ParsedLine {
 
     /// What the line said that neither the colouring nor a chip below shows.
     var hasExtras: Bool {
-        repeats != nil || !reminders.isEmpty || content != nil
+        !reminders.isEmpty || content != nil
     }
 
-    /// The reminders in words: "30 min before", "the day before".
     var reminderLabel: String? {
         guard !reminders.isEmpty else { return nil }
         let parts = reminders.map { minutes -> String in
@@ -609,8 +904,8 @@ struct ParsedLine {
     }
 }
 
-/// What the line said that has no control and no colour of its own: a repeat, a reminder, a note, a
-/// folder name that matches none. Also where VoiceOver hears the whole reading, since colour is
+/// What the line said that has no control and no colour of its own: a reminder, a note, a folder
+/// name that matches none. Also where VoiceOver hears the whole reading, since colour is
 /// not read aloud.
 private struct ExtrasRow: View {
     let parsed: ParsedLine
@@ -618,9 +913,6 @@ private struct ExtrasRow: View {
 
     var body: some View {
         FlowLayout(spacing: 6, lineSpacing: 6) {
-            if let repeats = parsed.repeats {
-                Chip(text: repeats, icon: "repeat", tint: .textAction)
-            }
             if let unmatchedFolder {
                 Chip(text: String(localized: "No folder called \(unmatchedFolder)"), icon: "folder", tint: .textSecondary)
             }
@@ -671,7 +963,7 @@ private struct ExtrasRow: View {
     }
 }
 
-/// A parsed fact, in the desktop's chip: a small rounded tag on the inset surface.
+/// A parsed fact, in the desktop's chip.
 private struct Chip: View {
     let text: String
     let icon: String?
@@ -694,7 +986,7 @@ private struct Chip: View {
 
 /// An override control under the divider: outlined until it holds an answer.
 private struct ControlChip: View {
-    let title: String
+    let title: String?
     var systemImage: String? = nil
     var mark: String? = nil
     var tint: Color? = nil
@@ -709,7 +1001,9 @@ private struct ControlChip: View {
             } else if let systemImage {
                 Image(systemName: systemImage).font(.system(size: 13, weight: .medium))
             }
-            Text(title).lineLimit(1)
+            if let title {
+                Text(title).lineLimit(1)
+            }
         }
         .font(.pkUI)
         .foregroundStyle(tint ?? .textSecondary)

@@ -1,37 +1,46 @@
+// UIKit-only, and gated so it says so: `UIViewRepresentable`, `UIScrollView` and `UIColor` exist only
+// where UIKit does, and without the guard `swift test` could not build this package for the host.
 #if canImport(UIKit)
 
 import SwiftUI
 import WebKit
+import os
 
-/// The editor, as a SwiftUI view.
+private let log = Logger(subsystem: "app.pikos", category: "editor")
+
+/// The editor, as a SwiftUI view: a WKWebView hosting the shared Tiptap editor, the one
+/// non-native surface in an otherwise native app.
 public struct EditorWebView: UIViewRepresentable {
     /// Document to show. Changing the page id loads it; changing the JSON alone
-    /// does not, since re-pushing it would fight the user's cursor.
+    /// does not, since the editor is the authority on its own content once
+    /// loaded and re-pushing it would fight the user's cursor. A newer body goes
+    /// in through `EditorController.reload`, which the editor can refuse.
     public let pageId: String
     public let documentJSON: String
 
     public let assetRoot: URL
 
-    /// Handle for sending commands in; a read-only editor needs none.
+    /// Handle for sending commands in. Optional because a read-only editor needs none.
     public var controller: EditorController?
     public var colorScheme: ColorScheme = .light
     public var accentColor: String = "#d1603d"
 
-    /// Whether the surface takes input. False for a page written by a newer
-    /// schema than this build can save: a surface that accepts keystrokes and
-    /// drops them reads as the app losing work.
+    /// Whether the surface takes input. False for a page written by a newer schema than this build
+    /// can save: a surface that accepts keystrokes and drops them reads as the app losing work.
     public var isEditable: Bool = true
 
     /// Fired when the document changes, already debounced in the webview.
     public var onDocumentChanged: (_ pageId: String, _ json: String, _ plainText: String) -> Void
 
     /// Fired when the selection moves; drives a native formatting toolbar.
-    public var onSelectionChanged: (_ marks: [String], _ nodeType: String, _ isEmpty: Bool) -> Void
+    public var onSelectionChanged: (EditorBridge.IncomingSelectionChangedPayload) -> Void
 
-    /// Fired when a link is tapped. The webview never navigates; the host decides.
+    /// Fired with the open page's word count when it loads and as it is typed in.
+    public var onWordCount: (_ words: Int) -> Void
+
+    /// Fired when a link is tapped. The webview does not navigate; the host decides.
     public var onLinkTapped: (URL) -> Void
 
-    /// Fired when the user asks to insert an image.
     public var onImageRequested: () -> Void
 
     /// Fired once the editor reports ready, with how long the cold load took.
@@ -39,6 +48,10 @@ public struct EditorWebView: UIViewRepresentable {
 
     /// How long the keystrokes since the last report took to reach the screen, in milliseconds.
     public var onInputTiming: (_ count: Int, _ medianMs: Double, _ worstMs: Double) -> Void
+
+    /// Fired once for every `EditorController.reload` delivered, in order: whether the editor
+    /// showed that body.
+    public var onReloadAnswered: (_ pageId: String, _ applied: Bool) -> Void
 
     public init(
         pageId: String,
@@ -49,11 +62,13 @@ public struct EditorWebView: UIViewRepresentable {
         accentColor: String = "#d1603d",
         isEditable: Bool = true,
         onDocumentChanged: @escaping (String, String, String) -> Void,
-        onSelectionChanged: @escaping ([String], String, Bool) -> Void = { _, _, _ in },
+        onSelectionChanged: @escaping (EditorBridge.IncomingSelectionChangedPayload) -> Void = { _ in },
+        onWordCount: @escaping (Int) -> Void = { _ in },
         onLinkTapped: @escaping (URL) -> Void = { _ in },
         onImageRequested: @escaping () -> Void = {},
         onReady: @escaping (TimeInterval) -> Void = { _ in },
-        onInputTiming: @escaping (Int, Double, Double) -> Void = { _, _, _ in }
+        onInputTiming: @escaping (Int, Double, Double) -> Void = { _, _, _ in },
+        onReloadAnswered: @escaping (String, Bool) -> Void = { _, _ in }
     ) {
         self.pageId = pageId
         self.documentJSON = documentJSON
@@ -64,10 +79,12 @@ public struct EditorWebView: UIViewRepresentable {
         self.isEditable = isEditable
         self.onDocumentChanged = onDocumentChanged
         self.onSelectionChanged = onSelectionChanged
+        self.onWordCount = onWordCount
         self.onLinkTapped = onLinkTapped
         self.onImageRequested = onImageRequested
         self.onReady = onReady
         self.onInputTiming = onInputTiming
+        self.onReloadAnswered = onReloadAnswered
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -89,15 +106,17 @@ public struct EditorWebView: UIViewRepresentable {
         webView.isOpaque = false
         webView.backgroundColor = .clear
 
-        // The webview scrolls itself, so the host must not wrap it in a
-        // ScrollView; bounce reads as a bug on a text surface.
+        // The editor is a text surface, not a web page. Bounce and zoom read as bugs, and a nested
+        // scroll view inside a SwiftUI ScrollView fights itself, so the webview scrolls itself and
+        // the host must not wrap it.
         webView.scrollView.bounces = false
         webView.scrollView.alwaysBounceVertical = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.keyboardDismissMode = .interactive
 
         #if DEBUG
-        // Lets Safari's Web Inspector attach on a debug build.
+        // Safari's Web Inspector can attach on a debug build, the only practical way to diagnose
+        // layout inside the webview on a device. No availability check: the floor is iOS 17.
         webView.isInspectable = true
         #endif
 
@@ -107,14 +126,14 @@ public struct EditorWebView: UIViewRepresentable {
         controller?.attach(context.coordinator)
 
         context.coordinator.loadStartedAt = Date()
-        // Through the scheme handler, not loadFileURL, so the document and its images share one origin.
+        // Loaded through the scheme handler rather than loadFileURL so the
+        // document and its images share one origin.
         webView.load(URLRequest(url: EditorAssetSchemeHandler.editorURL))
         return webView
     }
 
-    /// `WKUserContentController` holds its handlers strongly, so without this the
-    /// coordinator and webview outlive the view, and each pushed editor screen
-    /// leaks a webview until a jetsam kill.
+    /// Unregister the message handler when the view goes away. `WKUserContentController` holds its
+    /// handlers strongly, so without this each pushed editor screen would leak a webview.
     public static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: messageHandlerName)
         webView.navigationDelegate = nil
@@ -145,12 +164,13 @@ public struct EditorWebView: UIViewRepresentable {
         }
     }
 
-    /// Shared by registration and teardown; a mismatch would silently leak.
+    /// Name the webview posts messages under. Declared once so registration
+    /// and teardown cannot drift — a mismatch there would silently leak.
     static let messageHandlerName = "pikos"
 
     static func bundleURL() -> URL {
         guard let url = Bundle.module.url(forResource: "editor", withExtension: "html") else {
-            // A fresh checkout lacks the bundle; fail clearly rather than show a blank screen.
+            // A clear failure beats a blank screen: a fresh checkout lacks the bundle until the script runs.
             fatalError(
                 "editor.html is missing from the bundle. Run scripts/build-editor-bundle.sh."
             )
@@ -158,19 +178,24 @@ public struct EditorWebView: UIViewRepresentable {
         return url
     }
 
+    // MARK: - Coordinator
+
     public final class Coordinator: NSObject, EditorMessageSink, WKScriptMessageHandler,
         WKNavigationDelegate
     {
         var parent: EditorWebView
-        /// Weak because the webview owns its configuration, which owns this through the message handler.
+        /// The webview this coordinator drives. Weak because the webview owns
+        /// its configuration, which owns this through the message handler.
         weak var webView: WKWebView?
         var isReady = false
         var loadedPageId: String?
         var appliedTheme: String?
-        /// The editor starts editable, so `nil` agrees with `true` without a message.
+        /// The editor starts editable, so `nil` here and `true` in the view
+        /// agree without a message; only a locked page costs one.
         var appliedEditable: Bool?
         var loadStartedAt: Date?
-        /// Held so `dismantleUIView` can detach it: the view is a value type.
+        /// Held so `dismantleUIView` can detach it — the view itself is a value
+        /// type and will not be the same instance by then.
         var controller: EditorController?
 
         init(_ parent: EditorWebView) {
@@ -178,19 +203,39 @@ public struct EditorWebView: UIViewRepresentable {
             self.controller = parent.controller
         }
 
+        /// `EditorMessageSink`. The controller has no webview of its own, so
+        /// the one attached in `makeUIView` is the one commands go to.
         func deliver(_ message: EditorBridge.Outgoing) {
             guard let webView else { return }
             send(message, on: webView)
         }
 
+        func deliverAndWait(_ message: EditorBridge.Outgoing) async {
+            guard let webView, let script = Self.script(for: message) else { return }
+            do {
+                // `true` after the call: the async form throws on the undefined `receive` returns.
+                _ = try await webView.evaluateJavaScript("\(script); true")
+            } catch {
+                log.error("the editor failed to run a \(message.messageType, privacy: .public) message: \(String(describing: type(of: error)), privacy: .public)")
+            }
+        }
+
         func send(_ message: EditorBridge.Outgoing, on webView: WKWebView) {
+            guard let script = Self.script(for: message) else { return }
+            webView.evaluateJavaScript(script)
+        }
+
+        private static func script(for message: EditorBridge.Outgoing) -> String? {
             do {
                 let json = try message.encoded()
-                // Passed as a literal argument so document content with quotes or
-                // newlines cannot break out of the expression.
-                webView.evaluateJavaScript("window.pikosEditor.receive(\(json))")
+                // Passed as a literal argument rather than interpolated into a
+                // statement, so document content containing quotes or newlines
+                // cannot break out of the expression.
+                return "window.pikosEditor.receive(\(json))"
             } catch {
+                log.fault("a bridge message didn't encode, so the editor never got it: \(String(describing: type(of: error)), privacy: .public)")
                 assertionFailure("could not encode a bridge message: \(error)")
+                return nil
             }
         }
 
@@ -200,17 +245,23 @@ public struct EditorWebView: UIViewRepresentable {
         ) {
             guard let body = message.body as? [String: Any],
                 let data = try? JSONSerialization.data(withJSONObject: body)
-            else { return }
+            else {
+                log.fault("the editor sent a message that isn't a JSON object, so it was dropped")
+                return
+            }
 
             let incoming: EditorBridge.Incoming
             do {
                 incoming = try JSONDecoder().decode(EditorBridge.Incoming.self, from: data)
             } catch let failure as EditorBridge.Incoming.DecodingFailure {
-                // A mismatch is a build problem: loud in debug, and in release
-                // dropping a message beats acting on a guess.
+                // A version or type mismatch is a build problem. Loud in debug, logged in release:
+                // dropping a message the host cannot understand beats acting on a guess.
+                log.fault("the editor sent a message this build rejects: \(String(describing: failure), privacy: .public)")
                 assertionFailure("editor bridge rejected a message: \(failure)")
                 return
             } catch {
+                // Private: a decoding error can quote the value it choked on, which may be text.
+                log.fault("an editor message didn't decode: \(String(describing: error), privacy: .private)")
                 assertionFailure("editor bridge could not decode a message: \(error)")
                 return
             }
@@ -218,6 +269,9 @@ public struct EditorWebView: UIViewRepresentable {
             switch incoming {
             case .ready(let payload):
                 guard payload.protocolVersion == EditorBridge.protocolVersion else {
+                    log.fault(
+                        "the editor speaks protocol \(payload.protocolVersion), this build \(EditorBridge.protocolVersion), so it never becomes ready"
+                    )
                     assertionFailure(
                         "editor speaks protocol \(payload.protocolVersion), host speaks "
                             + "\(EditorBridge.protocolVersion)")
@@ -234,7 +288,8 @@ public struct EditorWebView: UIViewRepresentable {
                     send(
                         .setTheme(.init(accent: parent.accentColor, scheme: appliedTheme ?? "light")),
                         on: webView)
-                    // Sent now so a locked page is never editable before the first update pass.
+                    // Sent before the document can take a keystroke, so a locked page is never editable
+                    // between ready and the first update pass.
                     if !parent.isEditable {
                         appliedEditable = false
                         send(.setEditable(.init(editable: false)), on: webView)
@@ -245,7 +300,10 @@ public struct EditorWebView: UIViewRepresentable {
                 parent.onDocumentChanged(payload.pageId, payload.doc, payload.plainText)
 
             case .selectionChanged(let payload):
-                parent.onSelectionChanged(payload.marks, payload.nodeType, payload.isEmpty)
+                parent.onSelectionChanged(payload)
+
+            case .wordCount(let payload):
+                parent.onWordCount(payload.words)
 
             case .linkTapped(let payload):
                 if let url = URL(string: payload.url) {
@@ -258,8 +316,11 @@ public struct EditorWebView: UIViewRepresentable {
             case .inputTiming(let payload):
                 parent.onInputTiming(payload.count, payload.medianMs, payload.worstMs)
 
+            case .reloadResult(let payload):
+                parent.onReloadAnswered(payload.pageId, payload.applied)
+
             case .heightChanged:
-                // Only a host that sizes the webview inline needs it; this one lets it scroll itself.
+                // Ignored: this host lets the webview scroll itself rather than sizing it inline.
                 break
             }
         }
@@ -269,8 +330,10 @@ public struct EditorWebView: UIViewRepresentable {
             decidePolicyFor navigationAction: WKNavigationAction,
             decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
         ) {
-            // Allowlist: only the editor's own URL. A tapped link is refused and
-            // reported to the host. Not a denylist, since page content is user-controlled.
+            // The editor is a local document and must never navigate away. Exactly one URL is
+            // permitted, the editor's own; anything else is refused, and a tapped link is reported to
+            // the host to decide. An allowlist, because enumerating the ways user content could try
+            // to navigate is a losing game.
             guard let url = navigationAction.request.url else {
                 decisionHandler(.cancel)
                 return
@@ -290,14 +353,13 @@ public struct EditorWebView: UIViewRepresentable {
 }
 
 extension WKWebView {
-    /// Replace WebKit's form bar (previous, next, done) with an empty one: a document has no
-    /// fields, so it was a second bar under the host's formatting row.
-    ///
-    /// WebKit offers no switch, and the view owning the keyboard is a private content view, so
-    /// that instance gets a subclass whose `inputAccessoryView` is an empty view. Empty rather
-    /// than nil: with a hardware keyboard the accessory is all iOS shows, and with none the
-    /// keyboard notifications the formatting row waits for never arrive. If a future WebKit
-    /// renames the view, nothing matches and the bar comes back.
+    /// Replace WebKit's form bar, the previous, next and done row over the keyboard, with an empty
+    /// one: a document has no form fields, and it was a second bar under the host's formatting row.
+    /// WebKit offers no switch, so the private content view that owns the keyboard gets a subclass
+    /// whose `inputAccessoryView` is an empty view. Empty rather than nil: with a hardware keyboard
+    /// the accessory is all iOS shows, and with none the keyboard notifications the host's
+    /// formatting row waits for never arrive. If WebKit renames the view, nothing matches and the
+    /// bar comes back.
     func hidesFormAccessory() {
         guard
             let content = scrollView.subviews.first(where: {

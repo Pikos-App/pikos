@@ -16,7 +16,10 @@ import {
   Timer,
 } from "lucide-react";
 
+import { RAISED_CLASS } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { SettingsBlock, SettingsCard } from "@/shared/components/SettingsGroup";
+import { useNow } from "@/shared/hooks/useNow";
 
 import { weekLabel } from "../utils/weekLabel";
 import { FocusSummary } from "./FocusSummary";
@@ -36,9 +39,8 @@ function formatMinutes(mins: number): string {
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
 
-function daysSince(dateStr: string): number {
+function daysSince(dateStr: string, now: Date): number {
   const d = new Date(dateStr);
-  const now = new Date();
   return Math.floor((now.getTime() - d.getTime()) / 86_400_000);
 }
 
@@ -47,7 +49,7 @@ function formatDate(dateStr: string): string {
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-function StatCard({
+function Stat({
   icon: Icon,
   label,
   sub,
@@ -61,16 +63,26 @@ function StatCard({
   return (
     <div
       aria-label={label}
-      className="flex flex-col gap-1 rounded-lg border border-border bg-card p-3"
+      className="px-[calc(14px*var(--ui-text-scale,1))] py-[8px]"
       role="group"
     >
-      <div className="flex items-center gap-1.5 text-muted-foreground">
-        <Icon className="h-3.5 w-3.5" />
-        <span className="text-xs">{label}</span>
-      </div>
-      <span className="text-xl font-semibold tracking-tight tabular-nums">{value}</span>
-      {sub && <span className="text-2xs text-muted-foreground">{sub}</span>}
+      <p className="flex items-center gap-[6px] text-sm text-text-secondary">
+        <Icon className="size-3.5 text-text-tertiary" />
+        {label}
+      </p>
+      <p className="type-title mt-[2px] tabular-nums">{value}</p>
+      {sub && <p className="text-sm text-text-tertiary">{sub}</p>}
     </div>
+  );
+}
+
+/** A card's own heading, as the stats' labels are: 12pt secondary with a tertiary icon. */
+function CardLabel({ children, icon: Icon }: { children: string; icon: React.ElementType }) {
+  return (
+    <p className="flex items-center gap-[6px] text-sm text-text-secondary">
+      <Icon className="size-3.5 text-text-tertiary" />
+      {children}
+    </p>
   );
 }
 
@@ -91,17 +103,17 @@ function ActivityChart({ weeks }: { weeks: WorkspaceWeekActivity[] }) {
               key={w.week}
             >
               <div
-                className="w-full max-w-[7px] rounded-t-sm bg-blue-500/60 transition-colors group-hover:bg-blue-500"
+                className="w-full max-w-[7px] rounded-t-sm bg-chart-3/60 transition-colors group-hover:bg-chart-3"
                 style={{ height: Math.max(createdH, w.created > 0 ? 2 : 0) }}
                 title={`${label}: ${w.created} created`}
               />
               <div
-                className="w-full max-w-[7px] rounded-t-sm bg-violet-500/60 transition-colors group-hover:bg-violet-500"
+                className="w-full max-w-[7px] rounded-t-sm bg-chart-5/60 transition-colors group-hover:bg-chart-5"
                 style={{ height: Math.max(editedH, w.edited > 0 ? 2 : 0) }}
                 title={`${label}: ${w.edited} edited`}
               />
               <div
-                className="w-full max-w-[7px] rounded-t-sm bg-emerald-500/60 transition-colors group-hover:bg-emerald-500"
+                className="w-full max-w-[7px] rounded-t-sm bg-chart-2/60 transition-colors group-hover:bg-chart-2"
                 style={{ height: Math.max(completedH, w.completed > 0 ? 2 : 0) }}
                 title={`${label}: ${w.completed} completed`}
               />
@@ -109,22 +121,22 @@ function ActivityChart({ weeks }: { weeks: WorkspaceWeekActivity[] }) {
           );
         })}
       </div>
-      <div className="flex justify-between text-3xs text-muted-foreground">
+      <div className="flex justify-between text-sm text-text-tertiary">
         <span>{weekLabel(weeks, 0)}</span>
         <span>{weekLabel(weeks, weeks.length - 1)}</span>
       </div>
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-1.5">
-          <div className="h-2 w-2 rounded-full bg-blue-500/60" />
-          <span className="text-xs text-muted-foreground">Created</span>
+          <div className="h-2 w-2 rounded-full bg-chart-3/60" />
+          <span className="text-sm text-text-secondary">Created</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <div className="h-2 w-2 rounded-full bg-violet-500/60" />
-          <span className="text-xs text-muted-foreground">Edited</span>
+          <div className="h-2 w-2 rounded-full bg-chart-5/60" />
+          <span className="text-sm text-text-secondary">Edited</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <div className="h-2 w-2 rounded-full bg-emerald-500/60" />
-          <span className="text-xs text-muted-foreground">Completed</span>
+          <div className="h-2 w-2 rounded-full bg-chart-2/60" />
+          <span className="text-sm text-text-secondary">Completed</span>
         </div>
       </div>
     </div>
@@ -146,14 +158,12 @@ function FeatureBadge({
     <div
       aria-label={`${label}: ${active ? "in use" : "not used"}`}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors",
-        active
-          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-          : "border-border bg-muted/50 text-subtle"
+        "inline-flex h-[calc(24px*var(--ui-text-scale,1))] items-center gap-[5px] rounded-md px-[8px] text-sm",
+        active ? cn(RAISED_CLASS, "text-foreground") : "text-text-tertiary"
       )}
       role="group"
     >
-      <Icon className="h-3 w-3" />
+      <Icon className={cn("size-3.5", active && "text-interactive-primary")} />
       {label}
     </div>
   );
@@ -166,71 +176,68 @@ export function UsageStats({
   notificationsEnabled: boolean;
   stats: UsageStatsData | null;
 }) {
+  const now = useNow();
+
   if (!stats) return null;
 
-  const memberDays = stats.first_page_date ? daysSince(stats.first_page_date) : 0;
+  const memberDays = stats.first_page_date ? daysSince(stats.first_page_date, now) : 0;
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-2">
-        <StatCard icon={FileText} label="Pages" value={formatNumber(stats.total_pages)} />
-        <StatCard icon={BookOpen} label="Words" value={formatNumber(stats.total_words)} />
-        <StatCard
-          icon={CheckCircle2}
-          label="Completed"
-          value={formatNumber(stats.total_completed)}
-        />
-        <StatCard icon={FolderOpen} label="Folders" value={formatNumber(stats.total_folders)} />
-        <StatCard icon={Calendar} label="Scheduled" value={formatNumber(stats.total_schedules)} />
-        <StatCard
-          icon={Timer}
-          label="Focus time"
-          sub={
-            stats.total_focus_sessions > 0 ? `${stats.total_focus_sessions} sessions` : undefined
-          }
-          value={formatMinutes(stats.total_focus_minutes)}
-        />
-      </div>
-
-      {stats.first_page_date && (
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
-          <Clock className="h-4 w-4 text-muted-foreground" />
-          <div className="text-xs text-muted-foreground">
-            Oldest page:{" "}
-            <span className="font-medium text-foreground">{formatDate(stats.first_page_date)}</span>
-            {memberDays > 0 && <span className="ml-1">({memberDays} days ago)</span>}
-          </div>
+    <SettingsCard>
+      <SettingsBlock className="p-0">
+        <div className="grid grid-cols-3 py-[4px]">
+          <Stat icon={FileText} label="Pages" value={formatNumber(stats.total_pages)} />
+          <Stat icon={BookOpen} label="Words" value={formatNumber(stats.total_words)} />
+          <Stat icon={CheckCircle2} label="Completed" value={formatNumber(stats.total_completed)} />
+          <Stat icon={FolderOpen} label="Folders" value={formatNumber(stats.total_folders)} />
+          <Stat icon={Calendar} label="Scheduled" value={formatNumber(stats.total_schedules)} />
+          <Stat
+            icon={Timer}
+            label="Focus time"
+            sub={
+              stats.total_focus_sessions > 0 ? `${stats.total_focus_sessions} sessions` : undefined
+            }
+            value={formatMinutes(stats.total_focus_minutes)}
+          />
         </div>
-      )}
+        {stats.first_page_date && (
+          <p className="flex items-center gap-[6px] px-[calc(14px*var(--ui-text-scale,1))] pt-[6px] pb-[10px] text-sm text-text-secondary">
+            <Clock className="size-3.5 text-text-tertiary" />
+            <span>
+              Oldest page:{" "}
+              <span className="font-medium text-foreground">
+                {formatDate(stats.first_page_date)}
+              </span>
+              {memberDays > 0 && <span className="ml-1">({memberDays} days ago)</span>}
+            </span>
+          </p>
+        )}
+      </SettingsBlock>
 
       {stats.weekly_activity.length > 0 && (
-        <div className="rounded-lg border border-border bg-card p-4">
-          <div className="mb-3 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <BarChart3 className="h-3.5 w-3.5" />
-            Last 12 weeks
+        <SettingsBlock>
+          <div className="mb-[10px]">
+            <CardLabel icon={BarChart3}>Last 12 weeks</CardLabel>
           </div>
           <ActivityChart weeks={stats.weekly_activity} />
-        </div>
+        </SettingsBlock>
       )}
 
       <FocusSummary stats={stats} />
 
-      <div className="rounded-lg border border-border bg-card p-4">
-        <div className="mb-3 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Layers className="h-3.5 w-3.5" />
-          Features used
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <SettingsBlock>
+        <CardLabel icon={Layers}>Features used</CardLabel>
+        <div className="mt-[10px] flex flex-wrap gap-[6px]">
           <FeatureBadge active={stats.total_words > 0} icon={BookOpen} label="Notes" />
-          <FeatureBadge active={stats.total_completed > 0} icon={CheckCircle2} label="Tasks" />
+          <FeatureBadge active={stats.total_completed > 0} icon={CheckCircle2} label="Completed" />
           <FeatureBadge active={stats.has_schedules} icon={Calendar} label="Scheduling" />
           <FeatureBadge active={stats.has_priorities} icon={Flag} label="Priorities" />
           <FeatureBadge active={stats.has_tags} icon={Hash} label="Tags" />
-          <FeatureBadge active={stats.has_recurring} icon={Repeat} label="Recurring" />
+          <FeatureBadge active={stats.has_recurring} icon={Repeat} label="Repeat" />
           <FeatureBadge
             active={notificationsEnabled && (stats.has_schedules || stats.has_reminders)}
             icon={BellRing}
-            label="Notifications"
+            label="Reminders"
           />
           <FeatureBadge active={stats.has_focus_sessions} icon={Timer} label="Focus" />
           <FeatureBadge
@@ -239,7 +246,7 @@ export function UsageStats({
             label="Calendar sync"
           />
         </div>
-      </div>
-    </div>
+      </SettingsBlock>
+    </SettingsCard>
   );
 }

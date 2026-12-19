@@ -1,8 +1,14 @@
 //! End-to-end test of `pikos mcp`: spawn the real binary, speak newline-delimited
 //! JSON-RPC at it over stdio, and check the round trip.
 //!
-//! Deliberately not a unit test of the handler: a client that knows nothing about this
-//! crate must be able to initialize, discover the tools, and drive a workspace.
+//! Not a unit test of the handler: a client that knows nothing about this crate must be able to
+//! initialize, discover the tools, and drive a temp workspace through them.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test code: a panic is how a test fails"
+)]
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
@@ -26,6 +32,7 @@ fn unique_db() -> PathBuf {
 
 fn base_page(title: &str) -> NewPage {
     NewPage {
+        id: None,
         folder_id: None,
         title: title.into(),
         subtitle: None,
@@ -43,6 +50,7 @@ fn base_page(title: &str) -> NewPage {
     }
 }
 
+/// Creates and migrates the workspace file, seeds it, and returns the page ids.
 async fn seed(db: &str, pages: Vec<NewPage>) -> Vec<String> {
     let pool = open_pool(db).await.unwrap();
     let mut ids = Vec::new();
@@ -52,14 +60,7 @@ async fn seed(db: &str, pages: Vec<NewPage>) -> Vec<String> {
     ids
 }
 
-fn bridge_js() -> Option<String> {
-    let p = PathBuf::from(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/pikos-bridge/dist/bridge.mjs"
-    ));
-    p.exists().then(|| p.to_string_lossy().into_owned())
-}
-
+/// A live `pikos mcp` process and its pipes.
 struct Server {
     child: Child,
     stdin: ChildStdin,
@@ -70,9 +71,6 @@ impl Server {
     fn start(db: &str) -> Self {
         let mut cmd = Command::new(BIN);
         cmd.arg("mcp").arg("--db").arg(db);
-        if let Some(js) = bridge_js() {
-            cmd.env("PIKOS_BRIDGE_JS", js);
-        }
         let mut child = cmd
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -93,6 +91,7 @@ impl Server {
         self.stdin.flush().unwrap();
     }
 
+    /// Sends a request and reads the frame that answers it.
     fn request(&mut self, id: u64, method: &str, params: Value) -> Value {
         self.send(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
         let mut line = String::new();
@@ -104,6 +103,7 @@ impl Server {
         frame
     }
 
+    /// Calls a tool and parses the JSON payload out of its text content.
     fn call(&mut self, id: u64, name: &str, arguments: Value) -> Value {
         let frame = self.request(
             id,
@@ -182,11 +182,7 @@ async fn initialize_lists_tools_and_round_trips_a_page() {
         assert!(names.contains(&expected), "missing {expected} in {names:?}");
     }
 
-    let Some(_) = bridge_js() else {
-        eprintln!("skipped the write half: @pikos/bridge not built");
-        server.shutdown();
-        return;
-    };
+    // Create through the tool, then read the same page back through another.
     let created = server.call(3, "create_page", json!({ "text": "Water the plants" }));
     let id = created["created"][0]["id"]
         .as_str()
@@ -250,6 +246,7 @@ async fn tools_drive_the_page_through_its_whole_life() {
         "done"
     );
 
+    // Trash is the only removal the protocol offers.
     assert_eq!(
         server.call(10, "delete_page", json!({ "id": id }))["trashed"],
         true
@@ -272,7 +269,56 @@ async fn tools_drive_the_page_through_its_whole_life() {
     server.shutdown();
 }
 
-/// A failing tool must not end the session: the agent reads the error and keeps going.
+// qa: CLOUD-94
+#[tokio::test]
+async fn a_page_created_edited_and_completed_through_the_tools_reaches_the_other_device() {
+    let (mac, phone) = (unique_db(), unique_db());
+    let (mac, phone) = (mac.to_str().unwrap(), phone.to_str().unwrap());
+    for db in [mac, phone] {
+        pikos_db::replica::start(&open_pool(db).await.unwrap())
+            .await
+            .unwrap();
+    }
+
+    let mut server = Server::start(mac);
+    handshake(&mut server);
+    let created = server.call(2, "create_page", json!({ "text": "Water the plants" }));
+    let id = created["created"][0]["id"].as_str().unwrap().to_string();
+    server.call(
+        3,
+        "update_page",
+        json!({ "id": id, "title": "Water the ferns", "priority": 2 }),
+    );
+    server.call(4, "complete_page", json!({ "id": id }));
+    server.shutdown();
+
+    let (mac, phone) = (
+        open_pool(mac).await.unwrap(),
+        open_pool(phone).await.unwrap(),
+    );
+    let names = pikos_db::replica::build::pending(&mac, 1000).await.unwrap();
+    let built = pikos_db::replica::build::build(&mac, &names).await.unwrap();
+    let records: Vec<_> = built
+        .iter()
+        .map(|b| (b.name.clone(), b.fields.clone()))
+        .collect();
+    pikos_db::replica::apply::apply(&phone, &records)
+        .await
+        .unwrap();
+
+    let arrived = pikos_db::get_page(&phone, &id).await.unwrap().unwrap();
+    assert_eq!(
+        (
+            arrived.title.as_str(),
+            arrived.priority,
+            arrived.status.as_str()
+        ),
+        ("Water the ferns", 2, "done")
+    );
+}
+
+/// A failing tool must not end the session: the agent reads the error and keeps
+/// going, so the same connection has to answer the next call.
 // qa: CLI-04:2
 #[tokio::test]
 async fn a_tool_error_is_reported_in_the_result_and_the_session_survives() {
@@ -298,6 +344,7 @@ async fn a_tool_error_is_reported_in_the_result_and_the_session_survives() {
     server.shutdown();
 }
 
+/// The one-way schema upgrade stays a decision a person makes at a prompt.
 #[tokio::test]
 async fn the_server_refuses_to_migrate() {
     let db = unique_db();
@@ -398,7 +445,8 @@ fn listening_tcp(pid: u32) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// `mcp` is a stdio server and must hold no socket at all.
+/// Pikos reaches the network only for a calendar the user connected; `mcp` is a
+/// stdio server and must hold no socket at all, which is otherwise a manual QA row.
 // qa: CLI-05
 #[tokio::test]
 async fn the_server_opens_no_listening_socket() {
@@ -444,10 +492,6 @@ async fn create_page_dry_run_returns_the_parse_and_writes_nothing() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
     seed(dbs, vec![]).await;
-    if bridge_js().is_none() {
-        eprintln!("skipped: @pikos/bridge not built");
-        return;
-    }
 
     let mut server = Server::start(dbs);
     handshake(&mut server);
@@ -901,7 +945,8 @@ async fn update_page_with_the_body_read_page_gave_leaves_it_unedited() {
     );
     server.shutdown();
 
-    assert_eq!(updated["content"], doc.as_str());
+    let updated_doc: Value = serde_json::from_str(updated["content"].as_str().unwrap()).unwrap();
+    assert_eq!(updated_doc, serde_json::from_str::<Value>(&doc).unwrap());
     let version: i64 = sqlx::query_scalar("SELECT content_schema_version FROM pages")
         .fetch_one(&pool)
         .await

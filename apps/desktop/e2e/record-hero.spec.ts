@@ -1,14 +1,17 @@
 /**
- * Records the marketing hero videos (dark + light). Data is seeded via VITE_SEED=marketing, and the browser
- * clock is mocked to Monday 11am so the calendar's "now" line sits at the end of the Roadmap planning block.
+ * Records the home page's video: one sentence typed, landing on the calendar, then opened and written
+ * in, a page from the list dragged onto a day, and a page that's already happened ticked off. Seeded by `marketing`. Each theme is taken at a small window, so its words
+ * can be read at the size the page shows it, and again at the narrowest window for phones.
  *
- * Looping: the first and last frames are the calendar view with the cursor parked off-screen. The seed data
- * resets at the seam, and the long final hold absorbs the state snap so the loop reads as a clean restart.
+ * The landing is the moment a viewer has to catch, muted and within a few seconds, so it comes by
+ * about three seconds and holds with nothing else moving.
+ *
+ * Every take ends on the calendar it opened on, and scripts/record.sh fades the last frame into the first.
  *
  * Usage: pnpm record:hero
  */
 
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { mod } from "./fixtures";
@@ -23,141 +26,186 @@ import {
   typeSlowly,
   weekRegion,
 } from "./recording";
+import type { TakeCuts } from "./recording";
 
-/** Returns the wall-clock moment the finished video should start from. */
-async function recordHero(page: Page): Promise<number> {
-  // The loop-anchor frame: the recording returns here at the end.
-  const calRegion = weekRegion(page);
-  const cutAt = await openFramedWeek(page);
-  await page.waitForTimeout(900);
+const SENTENCE = "Call the dentist tomorrow 3pm";
+const NOTES = ["Schedule a cleaning", "Ask about Saturday hours"];
 
-  // The hover-revealed `.task-checkbox` flips status directly, with no popover needed.
+/**
+ * Just after Monday's swim, so the tick lands on something that's over, and today and tomorrow both
+ * fit the narrowest window's three days.
+ */
+const NOW = new Date("2026-03-16T13:45:00");
+const DONE_TITLE = "Swim";
 
-  const roadmapBlock = calRegion.getByRole("button", { name: /Roadmap planning/ }).first();
-  // Hover first so the revealed checkbox has a real bounding box to click.
-  await moveToLocator(page, roadmapBlock);
+/** Dragged from the list onto Thursday at 2, an hour nothing else is in. */
+const DRAGGED_TITLE = "Order the cake";
+
+/** With hours this tall, opening at 11 puts tomorrow at 3 pm below the middle and clear of the edge. */
+const TOP_HOUR = 11;
+const HOUR_HEIGHT = 76;
+
+/** Wall-clock moments of the story, in ms. */
+interface StoryBeats {
+  /** The whole sentence is typed and lit: the one still that explains Pikos alone. */
+  sentenceLitAt: number;
+}
+
+async function recordWide(page: Page): Promise<TakeCuts> {
+  await openFramedWeek(page, { hourHeight: HOUR_HEIGHT, topHour: TOP_HOUR });
+  await narrowPanel(page, "Resize sidebar", 30);
+  await narrowPanel(page, "Resize page list", 100);
+
+  const opensAt = Date.now();
+  const { sentenceLitAt } = await playStory(page, { dragFromList: true });
+
+  return { opensAt, posterAt: sentenceLitAt };
+}
+
+/**
+ * Narrows the folder sidebar and the page list before the take opens, so all three panels show and
+ * a weekday's column still fits a whole title.
+ */
+async function narrowPanel(page: Page, divider: string, by: number) {
+  const box = await page.getByRole("separator", { name: divider }).boundingBox();
+  if (!box) throw new Error(`no divider labelled ${divider} to drag`);
+
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, 300);
+  await page.mouse.down();
+  await page.mouse.move(x - by, 300, { steps: 5 });
+  await page.mouse.up();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(600);
+}
+
+/**
+ * The whole window throughout, with no move in: at the narrowest window a block reads at a phone's
+ * size. Scaled to the size the site serves.
+ */
+async function recordNarrow(page: Page): Promise<TakeCuts> {
+  await openFramedWeek(page, { hourHeight: HOUR_HEIGHT, topHour: TOP_HOUR });
+
+  const opensAt = Date.now();
+  const { sentenceLitAt } = await playStory(page);
+
+  return { camera: "scale=800:1000:flags=lanczos", opensAt, posterAt: sentenceLitAt };
+}
+
+/** The phone cut has no page list on screen, so only the wide one drags from it. */
+async function playStory(page: Page, { dragFromList = false } = {}): Promise<StoryBeats> {
+  await page.waitForTimeout(200);
+
+  await page.keyboard.press(mod("Mod+n"));
+  await page.waitForTimeout(250);
+  await typeSlowly(page, SENTENCE);
+  await page.waitForTimeout(400);
+  const sentenceLitAt = Date.now();
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Enter");
+
+  const block = weekRegion(page).getByRole("button", { name: /^Call the dentist, 3/ });
+  await expect(block).toBeInViewport();
+  await page.waitForTimeout(2000);
+
+  await moveToLocator(page, block);
+  await page.evaluate(() => window.__clickCursor());
+  await block.dblclick();
+  const editor = page.getByRole("textbox", { name: "Page content" });
+  await editor.waitFor();
   await page.waitForTimeout(300);
 
-  const roadmapCheckbox = roadmapBlock.locator(".task-checkbox").first();
-  await clickLocator(page, roadmapCheckbox);
-  await page.waitForTimeout(900);
+  await clickLocator(page, editor);
+  await typeNotes(page);
+  await page.waitForTimeout(800);
 
-  // X from Tuesday's all-day column (aligned with timed columns); Y from the "10 AM" hour label, bypassing
-  // TimeGutter and scroll math.
+  await page.keyboard.press(mod("Mod+Shift+c"));
+  await expect(block).toBeInViewport();
+  await page.waitForTimeout(500);
 
-  const tueAllDay = calRegion.locator('[aria-label^="All-day events, Tue"]').first();
-  const tueBox = await tueAllDay.boundingBox();
-  const tenAmLabel = calRegion.getByText("10 AM", { exact: true }).first();
-  const tenAmBox = await tenAmLabel.boundingBox();
-
-  if (tueBox && tenAmBox) {
-    const clickX = tueBox.x + tueBox.width / 2;
-    const clickY = tenAmBox.y + tenAmBox.height / 2 + 16;
-
-    await moveTo(page, clickX, clickY);
-    await page.evaluate(() => window.__clickCursor());
-    await page.mouse.click(clickX, clickY);
-    await page.waitForTimeout(500);
-
-    await typeSlowly(page, "Send recap");
-    await page.waitForTimeout(400);
-    await page.keyboard.press("Enter");
-    await page.waitForTimeout(1000);
-  }
-
-  // dnd-kit's PointerSensor activates at 8px; dragLocatorTo's step interpolation crosses that on the first move.
-
-  const thuAllDay = calRegion.locator('[aria-label^="All-day events, Thu"]').first();
-  const thuBox = await thuAllDay.boundingBox();
-  const nineAmLabel = calRegion.getByText("9 AM", { exact: true }).first();
-  const nineAmBox = await nineAmLabel.boundingBox();
-
-  if (thuBox && nineAmBox) {
-    const dropX = thuBox.x + thuBox.width / 2;
-    const dropY = nineAmBox.y + nineAmBox.height / 2 + 4;
-
-    const draftRfc = page
-      .locator("[data-page-list-item]")
-      .filter({ hasText: "Write proposal" })
-      .first();
-    await dragLocatorTo(page, draftRfc, dropX, dropY);
-    await page.waitForTimeout(700);
-
-    // The drop creates a chip with no end (compact height). Pull the bottom-edge handle down 48px so the block
-    // is 64px = HOUR_HEIGHT, snapping to the 10am grid line.
-
-    const rfcBlock = calRegion.getByRole("button", { name: /Write proposal/ }).first();
-    const rfcBox = await rfcBlock.boundingBox();
-    if (rfcBox) {
-      const handleX = rfcBox.x + rfcBox.width / 2;
-      const handleY = rfcBox.y + rfcBox.height - 1;
-      const targetY = rfcBox.y + 64; // 1 hour from block top
-
-      await moveTo(page, handleX, handleY);
-      await page.waitForTimeout(150);
-      await page.mouse.move(handleX, handleY);
-      await page.mouse.down();
-      const steps = 10;
-      for (let i = 1; i <= steps; i++) {
-        const progress = i / steps;
-        const cy = handleY + (targetY - handleY) * progress;
-        await page.evaluate(([tx, ty]) => window.__moveCursor(tx, ty), [handleX, cy] as const);
-        await page.mouse.move(handleX, cy);
-        await page.waitForTimeout(25);
-      }
-      await page.waitForTimeout(150);
-      await page.mouse.up();
-      await page.waitForTimeout(700);
-    }
-
-    // The resize-handle mousedown sets draggingRef=true to swallow the browser's residual post-drag click, which
-    // Playwright's mouse down/up doesn't generate, so the first click after resize is swallowed instead. A paired
-    // click works: the first drains draggingRef, the second triggers handleClick's CLICK_DELAY timer and opens the popover.
-
-    const freshRfcBox = await rfcBlock.boundingBox();
-    if (freshRfcBox) {
-      const cx = freshRfcBox.x + freshRfcBox.width / 2;
-      const cy = freshRfcBox.y + freshRfcBox.height / 2;
-      await moveTo(page, cx, cy);
-      await page.evaluate(() => window.__clickCursor());
-      await page.mouse.click(cx, cy); // drain post-drag flag
-      await page.waitForTimeout(120);
-      await page.mouse.click(cx, cy); // real click → starts popover timer
-      await page.waitForTimeout(400); // CLICK_DELAY (150) + render margin
-    }
-
-    const openPageBtn = page.getByRole("button", { name: "Open page" });
-    await clickLocator(page, openPageBtn);
-    await page.waitForTimeout(1000);
-
-    // Cmd+A then ArrowRight collapses to the end of the document; `End` alone reaches only end-of-visual-line and
-    // splits the paragraph mid-sentence. The first "- " triggers Tiptap's bullet-list rule; later Enters add bullets.
-    const editor = page.getByRole("textbox", { name: "Page content" });
-    await clickLocator(page, editor);
-    await page.keyboard.press(mod("Mod+a"));
-    await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(200);
-    await page.keyboard.press("Enter");
-    await typeSlowly(page, "- Problem statement", 40);
-    await page.keyboard.press("Enter");
-    await typeSlowly(page, "Options considered", 40);
-    await page.keyboard.press("Enter");
-    await typeSlowly(page, "Migration risk", 40);
+  if (dragFromList) {
+    await dragOntoThursday(page, DRAGGED_TITLE);
     await page.waitForTimeout(900);
   }
 
-  // Park the cursor off-screen so the loop seam matches the opening frame.
+  await tickBlock(page, DONE_TITLE);
+  await page.waitForTimeout(700);
 
-  await page.keyboard.press(mod("Mod+Shift+c"));
   await parkCursor(page);
+  await page.waitForTimeout(1600);
 
-  await page.waitForTimeout(3500);
+  return { sentenceLitAt };
+}
 
-  return cutAt;
+/** Bullets, not a checklist: the page is already the task, and a second tier of boxes reads as noise. */
+async function typeNotes(page: Page) {
+  const editor = page.getByRole("textbox", { name: "Page content" });
+
+  await typeSlowly(page, "- ");
+  for (const [i, line] of NOTES.entries()) {
+    if (i > 0) await page.keyboard.press("Enter");
+    await typeSlowly(page, line, 45);
+  }
+
+  await expect(editor.getByRole("listitem")).toHaveCount(NOTES.length);
+}
+
+async function dragOntoThursday(page: Page, title: string) {
+  const week = weekRegion(page);
+  const thursday = await week
+    .getByRole("button", { name: /^Team meeting/ })
+    .nth(1)
+    .boundingBox();
+  const twoPm = await week.getByText("2 PM", { exact: true }).boundingBox();
+  if (!thursday || !twoPm) throw new Error("Thursday's meeting or the 2 PM label isn't on screen");
+
+  const source = page.getByRole("group", { name: "Inbox" }).getByText(title, { exact: true });
+  await dragLocatorTo(
+    page,
+    source,
+    thursday.x + thursday.width / 2,
+    twoPm.y + twoPm.height / 2 + 2
+  );
+
+  await expect(week.getByRole("button", { name: new RegExp(`^${title}, 2`) })).toBeInViewport();
+}
+
+async function tickBlock(page: Page, title: string) {
+  const titleBox = await weekRegion(page).getByText(title).boundingBox();
+  if (!titleBox) throw new Error(`no calendar block titled ${title}`);
+
+  const checkbox = { x: titleBox.x - 10, y: titleBox.y + titleBox.height / 2 };
+  await moveTo(page, checkbox.x, checkbox.y);
+  await page.evaluate(() => window.__clickCursor());
+  await page.mouse.click(checkbox.x, checkbox.y);
 }
 
 for (const theme of ["dark", "light"] as const) {
-  test(`record hero — ${theme} mode @recording`, async ({ browser }) => {
-    await recordTake(browser, "hero", theme, recordHero);
+  test(`record hero, ${theme} mode @recording`, async ({ browser }) => {
+    await recordTake(
+      browser,
+      {
+        hourHeight: HOUR_HEIGHT,
+        name: `hero-${theme}`,
+        now: NOW,
+        theme,
+        viewport: { height: 750, width: 1200 },
+      },
+      recordWide
+    );
+  });
+
+  test(`record hero, ${theme} mode, narrow @recording`, async ({ browser }) => {
+    await recordTake(
+      browser,
+      {
+        hourHeight: HOUR_HEIGHT,
+        name: `hero-narrow-${theme}`,
+        now: NOW,
+        theme,
+        viewport: { height: 700, width: 560 },
+      },
+      recordNarrow
+    );
   });
 }

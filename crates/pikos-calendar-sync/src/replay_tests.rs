@@ -4,20 +4,9 @@
 use chrono::NaiveDate;
 
 use crate::keychain::Keychain;
-use crate::replay::{Fixture, Replay};
+use crate::replay::{fixture, recording, Fixture, Replay};
 use crate::test_support::MemoryStore;
 use crate::{connect_caldav, resync_account_auto};
-
-fn recording(name: &str) -> String {
-    let path = format!(
-        "{}/tests/fixtures/sync-replay/{name}.json",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"))
-}
-/// Past this a recording fails rather than passes, since a stale exchange would go on proving
-/// behaviour a provider no longer has. Re-record with `scripts/record-sync.sh`.
-const FRESH_FOR_DAYS: i64 = 180;
 
 async fn connect_and_sync(
     pool: &sqlx::SqlitePool,
@@ -40,7 +29,6 @@ async fn connect_and_sync_as(
         base_url.to_string(),
         username.to_string(),
         password.to_string(),
-        "Replay".to_string(),
     )
     .await
     .expect("connect");
@@ -72,24 +60,17 @@ async fn sync(pool: &sqlx::SqlitePool, account_id: &str, store: &MemoryStore) {
     );
 }
 
-fn fixture(json: &str) -> Fixture {
-    let fixture: Fixture = serde_json::from_str(json).expect("parse the fixture");
-    let recorded = NaiveDate::parse_from_str(&fixture.recorded, "%Y-%m-%d").expect("recorded date");
-    let age = (chrono::Local::now().date_naive() - recorded).num_days();
-    assert!(
-        age <= FRESH_FOR_DAYS,
-        "this recording is {age} days old; re-record it with scripts/record-sync.sh"
-    );
-    fixture
-}
-
 async fn scalar<T>(pool: &sqlx::SqlitePool, sql: &str) -> T
 where
     T: for<'r> sqlx::Decode<'r, sqlx::Sqlite> + sqlx::Type<sqlx::Sqlite> + Send + Unpin,
 {
-    sqlx::query_scalar(sql).fetch_one(pool).await.expect(sql)
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .fetch_one(pool)
+        .await
+        .expect(sql)
 }
 
+// qa: SYNC-43:4
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_recorded_radicale_calendar_syncs_to_its_three_shapes() {
     let replay = Replay::start(&fixture(&recording("radicale"))).await;
@@ -104,6 +85,18 @@ async fn a_recorded_radicale_calendar_syncs_to_its_three_shapes() {
             .await
             .unwrap();
     assert_eq!(titles, ["Company offsite", "Design review", "Team standup"]);
+
+    let (folder_id, last_synced_at): (String, Option<String>) =
+        sqlx::query_as("SELECT folder_id, last_synced_at FROM sync_calendar WHERE enabled = 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let today = NaiveDate::from_ymd_opt(2026, 10, 7).unwrap();
+    let counts = pikos_db::reads::count_views(&pool, "America/Los_Angeles", today)
+        .await
+        .unwrap();
+    assert!(last_synced_at.is_some());
+    assert_eq!(counts.folders.get(&folder_id), Some(&3));
 
     let review: (String, String) = sqlx::query_as(
         "SELECT s.scheduled_start, s.timezone FROM page_schedules s
@@ -141,6 +134,37 @@ async fn a_recorded_radicale_calendar_syncs_to_its_three_shapes() {
     )
     .await;
     assert_eq!(moved, "2026-10-19T11:00:00");
+}
+
+/// Hand-written rather than recorded, so it skips the freshness check: its events are dated
+/// years back and an unbounded series, which no amount of time moves into the window.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn events_from_years_back_stay_out_on_a_first_connect_and_a_catch_up() {
+    let fixture: Fixture =
+        serde_json::from_str(&recording("made-up-old-events")).expect("parse the fixture");
+    let replay = Replay::start(&fixture).await;
+    let pool = pikos_db::test_pool().await;
+    let window = pikos_db::reconciler::backfill_window_start().to_string();
+
+    let (account_id, store) = connect_and_sync(&pool, &replay.url, &["Home"]).await;
+    sync(&pool, &account_id, &store).await;
+
+    assert!(replay.spent(), "the catch-up wasn't asked for");
+    assert_eq!(replay.unanswered(), Vec::<String>::new());
+    let pages: Vec<(String, String)> = sqlx::query_as(
+        "SELECT title, scheduled_start FROM pages WHERE deleted_at IS NULL ORDER BY title",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let [(title, head)] = pages.as_slice() else {
+        panic!("only the running series should have a page: {pages:?}");
+    };
+    assert_eq!(title, "Weekly review");
+    assert!(
+        head[..10] >= *window,
+        "a series begun in 2019 heads at {head}, before the window {window}"
+    );
 }
 
 // qa: SYNC-08:4
@@ -603,6 +627,7 @@ async fn fastmail_polls_that_report_no_change_leave_every_page_untouched() {
     assert_eq!(state().await, before);
 }
 
+// qa: SYNC-01:2
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn connecting_fastmail_lists_its_calendars_with_every_one_off() {
     let replay = Replay::start(&fixture(&recording("fastmail"))).await;
@@ -614,7 +639,6 @@ async fn connecting_fastmail_lists_its_calendars_with_every_one_off() {
         replay.url.clone(),
         "pikos".to_string(),
         "replay-password".to_string(),
-        "Replay".to_string(),
     )
     .await
     .expect("connect");
@@ -665,6 +689,7 @@ async fn changes_made_on_fastmail_reach_pikos() {
     assert_eq!(text, TRIP_NOTES.repeat(12) + "Updated upstream.");
 }
 
+// qa: SYNC-01:2
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_wrong_fastmail_password_fails_and_keeps_nothing() {
     let replay = Replay::start(&fixture(&recording("fastmail-wrong-password"))).await;
@@ -677,14 +702,13 @@ async fn a_wrong_fastmail_password_fails_and_keeps_nothing() {
         replay.url.clone(),
         "pikos".to_string(),
         "wrong-password".to_string(),
-        "Replay".to_string(),
     )
     .await
     .expect_err("a wrong password doesn't connect");
 
     assert!(
         err.to_string()
-            .contains("check the username and app password"),
+            .contains("Check the username and app password"),
         "{err}"
     );
     assert_eq!(
@@ -756,6 +780,7 @@ fn seeded_google() -> Vec<Synced> {
     rows
 }
 
+// qa: SYNC-04:3
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_recorded_google_account_syncs_every_seeded_shape() {
     let replay = Replay::start(&fixture(&recording("google"))).await;
@@ -800,17 +825,22 @@ async fn changes_made_in_google_calendar_reach_pikos() {
     // dropped it, so this is the text Google itself shows, blank lines included.
     let body: String = scalar(
         &pool,
-        "SELECT content FROM pages WHERE title = 'Trip notes: Tom & Jerry''s <draft>'",
+        &format!(
+            "SELECT {} FROM pages WHERE title = 'Trip notes: Tom & Jerry''s <draft>'",
+            pikos_db::page_chunks::body_sql("pages.id")
+        ),
     )
     .await;
+    let expected = pikos_db::build_tiptap_doc(
+        &(TRIP_NOTES.replace("<passport>", "").repeat(12) + "\n\nUpdated upstream"),
+    );
     assert_eq!(
-        body,
-        pikos_db::build_tiptap_doc(
-            &(TRIP_NOTES.replace("<passport>", "").repeat(12) + "\n\nUpdated upstream")
-        )
+        serde_json::from_str::<serde_json::Value>(&body).unwrap(),
+        serde_json::from_str::<serde_json::Value>(&expected).unwrap()
     );
 }
 
+// qa: SYNC-02:2
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_recorded_icloud_account_syncs_every_seeded_shape() {
     let replay = Replay::start(&fixture(&recording("icloud"))).await;

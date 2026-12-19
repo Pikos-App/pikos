@@ -29,6 +29,7 @@ function item(overrides: Partial<ImportBatchItem> = {}): ImportBatchItem {
     content: "<p>body</p>",
     createdAt: null,
     folderKey: null,
+    id: crypto.randomUUID(),
     priority: 0,
     reminderMinutes: [],
     rrule: null,
@@ -127,7 +128,7 @@ describe("importBatch", () => {
     const { hook } = await setup();
     const adapter = hook.result.current.storage!;
     const account = await act(async () =>
-      adapter.connectCaldavAccount({ baseUrl: "", displayName: "Mock", password: "", username: "" })
+      adapter.connectCaldavAccount({ baseUrl: "", password: "", username: "Mock" })
     );
     const calendar = account.calendars.find((c) => c.displayName === "Personal")!;
     const enabled = await act(async () => adapter.toggleSyncCalendar(calendar.id, true, null));
@@ -205,12 +206,16 @@ describe("last import result", () => {
 
     await act(async () => {
       await hook.result.current.importBatch(
-        batch({ folders: [{ key: "f1", name: "Work" }], pages: [item(), item()] })
+        batch({
+          folders: [{ key: "f1", name: "Work" }],
+          pages: [item({ folderKey: "f1" }), item()],
+        })
       );
     });
 
     expect(hook.result.current.lastImportResult).toMatchObject({
       folderCount: 1,
+      hasInboxPages: true,
       pageCount: 2,
       source: "ticktick",
     });
@@ -219,6 +224,56 @@ describe("last import result", () => {
       hook.result.current.clearLastImport();
     });
     expect(hook.result.current.lastImportResult).toBeNull();
+  });
+
+  it("counts a folder that was already there, and leads to the one most pages went into", async () => {
+    const { hook } = await setup();
+    let work!: { id: string };
+    await act(async () => {
+      work = await hook.result.current.createFolder({ name: "Work" });
+    });
+
+    await act(async () => {
+      await hook.result.current.importBatch(
+        batch({
+          folders: [
+            { key: "home", name: "Home" },
+            { key: "work", name: "Work" },
+            { key: "empty", name: "Empty" },
+          ],
+          pages: [
+            item({ folderKey: "home" }),
+            item({ folderKey: "work" }),
+            item({ folderKey: "work" }),
+          ],
+        })
+      );
+    });
+
+    expect(hook.result.current.lastImportResult).toMatchObject({
+      destination: { kind: "view", name: "Work", viewId: work.id },
+      folderCount: 2,
+      hasInboxPages: false,
+    });
+  });
+
+  it("leads to this week when any page has a date, and to Inbox when nothing has a folder", async () => {
+    const { hook } = await setup();
+    const destinationOf = async (pages: ImportBatchItem[]) => {
+      await act(async () => {
+        await hook.result.current.importBatch(batch({ pages }));
+      });
+      return hook.result.current.lastImportResult?.destination;
+    };
+
+    expect(await destinationOf([item(), item({ scheduledStart: "2026-06-10" })])).toEqual({
+      kind: "week",
+    });
+    expect(await destinationOf([item()])).toEqual({
+      kind: "view",
+      name: "Inbox",
+      viewId: "inbox",
+    });
   });
 
   it("soft-deletes every imported page and folder on undo", async () => {

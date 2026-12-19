@@ -95,6 +95,45 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "033",
         include_str!("../migrations/033_notification_refused.sql"),
     ),
+    ("034", include_str!("../migrations/034_page_chunks.sql")),
+    ("035", include_str!("../migrations/035_page_body_rev.sql")),
+    (
+        "036",
+        include_str!("../migrations/036_replica_capture_body_chunks.sql"),
+    ),
+    (
+        "037",
+        include_str!("../migrations/037_page_body_only_in_chunks.sql"),
+    ),
+    ("038", include_str!("../migrations/038_replica_tomb_at.sql")),
+    (
+        "039",
+        include_str!("../migrations/039_replica_tomb_at_triggers.sql"),
+    ),
+    (
+        "040",
+        include_str!("../migrations/040_replica_held_for.sql"),
+    ),
+    (
+        "041",
+        include_str!("../migrations/041_replica_pen_failed.sql"),
+    ),
+    (
+        "042",
+        include_str!("../migrations/042_all_day_after_timed.sql"),
+    ),
+    (
+        "043",
+        include_str!("../migrations/043_replica_last_sent_received.sql"),
+    ),
+    (
+        "044",
+        include_str!("../migrations/044_search_index_per_chunk.sql"),
+    ),
+    (
+        "045",
+        include_str!("../migrations/045_replica_account_user.sql"),
+    ),
 ];
 
 /// `include_str!` needs a literal path, so the list above is hand-written while the migrator
@@ -147,10 +186,12 @@ async fn table_names(pool: &SqlitePool) -> Vec<String> {
 
 async fn column_names(pool: &SqlitePool, table: &str) -> Vec<String> {
     // sql-ok: table name is a test-local literal, never user input.
-    sqlx::query_scalar::<_, String>(&format!("SELECT name FROM pragma_table_info('{table}')"))
-        .fetch_all(pool)
-        .await
-        .unwrap()
+    sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(format!(
+        "SELECT name FROM pragma_table_info('{table}')"
+    )))
+    .fetch_all(pool)
+    .await
+    .unwrap()
 }
 
 #[tokio::test]
@@ -214,7 +255,7 @@ async fn stepwise_preserves_seeded_data() {
     .unwrap();
 
     for (name, sql) in &MIGRATIONS[1..] {
-        sqlx::raw_sql(sql)
+        sqlx::raw_sql(*sql)
             .execute(&pool)
             .await
             .unwrap_or_else(|e| panic!("migration {name} failed: {e}"));
@@ -294,7 +335,7 @@ async fn stepwise_preserves_seeded_data() {
 async fn the_calendar_sync_migration_lands_on_a_populated_workspace() {
     let pool = single_conn_memory_pool().await;
     for (name, sql) in &MIGRATIONS[..9] {
-        sqlx::raw_sql(sql)
+        sqlx::raw_sql(*sql)
             .execute(&pool)
             .await
             .unwrap_or_else(|e| panic!("migration {name} failed: {e}"));
@@ -333,7 +374,7 @@ async fn the_calendar_sync_migration_lands_on_a_populated_workspace() {
     ] {
         let found: i64 =
             // sql-ok: table and id come from this test's own literal list
-            sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table} WHERE id = '{id}'"))
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table} WHERE id = '{id}'")))
                 .fetch_one(&pool)
                 .await
                 .unwrap();
@@ -371,7 +412,7 @@ async fn the_calendar_sync_migration_lands_on_a_populated_workspace() {
 async fn the_search_migration_backfills_mirrors_synced_before_it() {
     let pool = single_conn_memory_pool().await;
     for (name, sql) in &MIGRATIONS[..10] {
-        sqlx::raw_sql(sql)
+        sqlx::raw_sql(*sql)
             .execute(&pool)
             .await
             .unwrap_or_else(|e| panic!("migration {name} failed: {e}"));
@@ -434,6 +475,92 @@ async fn the_search_migration_backfills_mirrors_synced_before_it() {
     }
 }
 
+/// 044 moves the search index to a row per chunk. A workspace written before it has a page-wide
+/// index and chunks the old index never saw, so its backfill has to build every chunk's row itself.
+#[tokio::test]
+async fn the_chunk_index_migration_indexes_every_chunk_written_before_it() {
+    let pool = single_conn_memory_pool().await;
+    let (before_044, from_044) = MIGRATIONS.split_at(43);
+    assert_eq!(from_044[0].0, "044");
+    for (name, sql) in before_044 {
+        sqlx::raw_sql(*sql)
+            .execute(&pool)
+            .await
+            .unwrap_or_else(|e| panic!("migration {name} failed: {e}"));
+    }
+    insert_test_page(
+        &pool,
+        TestPage {
+            content_text: "a short body",
+            tags_json: r#"["errands"]"#,
+            ..TestPage::new("short", "Groceries")
+        },
+    )
+    .await
+    .unwrap();
+    insert_test_page(&pool, TestPage::new("long", "Field notes"))
+        .await
+        .unwrap();
+    let filler = "lorem ".repeat(3_000);
+    let blocks: Vec<serde_json::Value> = ["alpha", "middle", "omega"]
+        .iter()
+        .map(|word| {
+            serde_json::json!({
+                "type": "paragraph",
+                "content": [{ "type": "text", "text": format!("{word} {filler}") }]
+            })
+        })
+        .collect();
+    let body = serde_json::json!({ "type": "doc", "content": blocks }).to_string();
+    crate::page_chunks::write_body(&pool, "long", &body)
+        .await
+        .unwrap();
+
+    sqlx::raw_sql(from_044[0].1).execute(&pool).await.unwrap();
+
+    let rows: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT s.page_id, s.row & 1048575 FROM search_rows AS s
+         LEFT JOIN page_chunks AS c ON c.page_id = s.page_id AND c.chunk_id = s.chunk_id
+         ORDER BY s.page_id, c.ord",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let rows: Vec<(&str, i64)> = rows.iter().map(|(id, slot)| (id.as_str(), *slot)).collect();
+    assert_eq!(
+        rows,
+        [
+            ("long", 0),
+            ("long", 1),
+            ("long", 2),
+            ("long", 3),
+            ("short", 0),
+            ("short", 1)
+        ]
+    );
+    for (query, expected) in [
+        ("alpha omega", vec!["long"]),
+        ("field middle", vec!["long"]),
+        ("errands short", vec!["short"]),
+        ("groceries", vec!["short"]),
+    ] {
+        let found = crate::search::search_pages_impl(&pool, query.into(), None)
+            .await
+            .unwrap();
+        let ids: Vec<&str> = found.results.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, expected, "{query}");
+    }
+    let definition: Option<String> =
+        sqlx::query_scalar("SELECT definition FROM search_index_definition")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        definition, None,
+        "the next open records the new definition rather than building the index twice"
+    );
+}
+
 /// 012 recreates both notification tables to widen their CHECK constraints, a shape that loses
 /// data when a column list drifts. Dropping either row would re-fire every delivered reminder
 /// and forget every per-page lead.
@@ -441,7 +568,7 @@ async fn the_search_migration_backfills_mirrors_synced_before_it() {
 async fn the_reach_migration_keeps_reminders_and_the_fired_log() {
     let pool = single_conn_memory_pool().await;
     for (name, sql) in &MIGRATIONS[..11] {
-        sqlx::raw_sql(sql)
+        sqlx::raw_sql(*sql)
             .execute(&pool)
             .await
             .unwrap_or_else(|e| panic!("migration {name} failed: {e}"));
@@ -512,7 +639,7 @@ async fn the_reach_migration_keeps_reminders_and_the_fired_log() {
 async fn the_status_migration_brings_every_page_back_on_screen() {
     let pool = single_conn_memory_pool().await;
     for (name, sql) in &MIGRATIONS[..25] {
-        sqlx::raw_sql(sql)
+        sqlx::raw_sql(*sql)
             .execute(&pool)
             .await
             .unwrap_or_else(|e| panic!("migration {name} failed: {e}"));
@@ -634,7 +761,10 @@ async fn needle_hits_after_reopening(change: &str) -> i64 {
             .execute(&pool)
             .await
             .unwrap();
-        sqlx::raw_sql(change).execute(&pool).await.unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(change))
+            .execute(&pool)
+            .await
+            .unwrap();
         pool.close().await;
     }
 
@@ -716,10 +846,12 @@ async fn a_page_saved_before_line_breaks_counted_is_found_by_the_word_after_one(
         insert_test_page_sync_connected_at(&pool, "p1", "active", stamped)
             .await
             .unwrap();
-        sqlx::query("UPDATE pages SET content = ?, updated_at = ? WHERE id = 'p1'")
-            .bind(body)
+        sqlx::query("UPDATE pages SET updated_at = ? WHERE id = 'p1'")
             .bind(stamped)
             .execute(&pool)
+            .await
+            .unwrap();
+        crate::page_chunks::write_body(&pool, "p1", body)
             .await
             .unwrap();
         sqlx::query("PRAGMA user_version = 1")
@@ -1070,10 +1202,12 @@ async fn a_shipped_workspace_migrates_forward_without_losing_anything() {
             let pool = pool.clone();
             async move {
                 // sql-ok: table name is a test-local literal, never user input.
-                sqlx::query_scalar::<_, i64>(&format!("SELECT COUNT(*) FROM {table}"))
-                    .fetch_one(&pool)
-                    .await
-                    .unwrap()
+                sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+                    "SELECT COUNT(*) FROM {table}"
+                )))
+                .fetch_one(&pool)
+                .await
+                .unwrap()
             }
         };
 
@@ -1622,4 +1756,150 @@ async fn gathering_statistics_never_changes_the_schema_of_an_open_workspace() {
         let _ = std::fs::remove_file(format!("{path_str}{suffix}"));
     }
     assert_eq!(before, after);
+}
+
+#[tokio::test]
+async fn upgrading_chunks_every_page_body_once() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
+    let staged = std::env::temp_dir().join(format!("pkos_mig_{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&staged).unwrap();
+    for entry in std::fs::read_dir(&source).unwrap() {
+        let name = entry.unwrap().file_name();
+        if name.to_string_lossy().as_ref() < "034" {
+            std::fs::copy(source.join(&name), staged.join(&name)).unwrap();
+        }
+    }
+    let pool = single_conn_memory_pool().await;
+    Migrator::new(staged.as_path())
+        .await
+        .unwrap()
+        .run(&pool)
+        .await
+        .unwrap();
+
+    let blocks: Vec<String> = (0..100)
+        .map(|i| {
+            format!(
+                r#"{{"type":"paragraph","content":[{{"type":"text","text":"{i} {}"}}]}}"#,
+                "word ".repeat(200)
+            )
+        })
+        .collect();
+    let long = format!(r#"{{"type":"doc","content":[{}]}}"#, blocks.join(","));
+    insert_test_page(&pool, TestPage::new("long", "Long"))
+        .await
+        .unwrap();
+    insert_test_page(&pool, TestPage::new("empty", "Empty"))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE pages SET content = ? WHERE id = 'long'")
+        .bind(&long)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    MIGRATOR.run(&pool).await.unwrap();
+
+    let bodies: Vec<String> =
+        sqlx::query_scalar("SELECT body FROM page_chunks WHERE page_id = 'long' ORDER BY ord")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    let empty: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM page_chunks WHERE page_id = 'empty'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(bodies.len() > 1);
+    assert_eq!(
+        pikos_core::chunks::join_chunks(bodies.iter().map(String::as_str)),
+        long
+    );
+    assert_eq!(empty, 0);
+    let columns = column_names(&pool, "pages").await;
+    assert!(!columns.iter().any(|c| c == "content"));
+    let _ = std::fs::remove_dir_all(&staged);
+}
+
+// A failed open says which of its steps stopped it, since the log and the message are all there is.
+
+#[tokio::test]
+async fn a_workspace_folder_that_cannot_be_made_names_the_step_and_the_folder() {
+    let dir = unique_tmp_dir();
+    let blocker = dir.join("not-a-folder");
+    std::fs::write(&blocker, b"a file where the folder should be").unwrap();
+    let path = blocker.join("workspace.sqlite");
+
+    let err = open_pool(path.to_str().unwrap()).await.unwrap_err();
+
+    assert_eq!(err.kind(), "Io", "{err}");
+    let message = err.to_string();
+    assert!(
+        message.contains("creating the workspace folder"),
+        "{message}"
+    );
+    assert!(message.contains("not-a-folder"), "{message}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_damaged_workspace_keeps_the_error_its_open_failed_with() {
+    let dir = unique_tmp_dir();
+    let path = dir.join("workspace.sqlite");
+    std::fs::write(&path, vec![0x5A; 8192]).unwrap();
+
+    let err = open_pool(path.to_str().unwrap()).await.unwrap_err();
+
+    assert_eq!(err.kind(), "Corrupt", "{err}");
+    assert!(
+        err.to_string().contains("opening the workspace file"),
+        "the probe's finding replaced the open's own error: {err}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_pre_migration_backup_that_fails_says_the_open_stopped_there() {
+    let dir = unique_tmp_dir();
+    let path = dir.join("workspace.sqlite");
+    let path_str = path.to_str().unwrap().to_string();
+    let pool = open_pool(&path_str).await.unwrap();
+    insert_test_page(&pool, TestPage::new("p1", "Keep me"))
+        .await
+        .unwrap();
+    simulate_pending_migration(&pool).await;
+    std::fs::write(dir.join("backups"), b"a file where the folder should be").unwrap();
+
+    let err = maybe_backup_before_migrations(&pool, &path_str)
+        .await
+        .unwrap_err();
+    pool.close().await;
+
+    assert_eq!(err.kind(), "Io", "{err}");
+    let message = err.to_string();
+    assert!(
+        message.contains("backing up the workspace before migrating it"),
+        "{message}"
+    );
+    assert!(message.contains("creating the backups folder"), "{message}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_step_name_keeps_a_database_errors_kind_and_code() {
+    let pool = test_pool().await;
+    let failed = sqlx::query("INSERT INTO folders (id) VALUES (NULL)")
+        .execute(&pool)
+        .await
+        .unwrap_err();
+    let bare = AppError::from(failed);
+    let summary = bare.log_summary();
+
+    let named = at_step(bare, "moving the furniture");
+
+    assert_eq!(named.kind(), "Db");
+    assert_eq!(named.log_summary(), summary);
+    assert!(
+        named.to_string().contains("moving the furniture: "),
+        "{named}"
+    );
 }

@@ -1,11 +1,14 @@
 import type { Folder, Page, PagePriority, PageStatus } from "@pikos/core";
 import { isDone, isTimedIso, rruleToLabel, syncedScheduleLabel } from "@pikos/core";
-import { CalendarDays, CalendarSync } from "lucide-react";
+import { Calendar, CalendarDays, CalendarSync, Repeat2 } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 import { type MetadataChip, PageMetadataChips } from "@/shared/components/PageMetadataChips";
+import { propertyChipClass } from "@/shared/components/propertyChip";
 import { usePages } from "@/shared/context/PagesContext";
+import { useNow } from "@/shared/hooks/useNow";
 
 import { useBacklinks } from "../hooks/useBacklinks";
 import { BacklinksButton } from "./BacklinksButton";
@@ -40,11 +43,11 @@ export function Byline({
   const backlinks = useBacklinks(page.id);
   const hasBacklinks = backlinks.length > 0;
 
-  // Synced events lock title, folder placement, schedule, and recurrence to the
-  // mirror; body, status, reminders, priority, and tags stay user-editable.
+  // Synced events lock title, folder, schedule and recurrence to the mirror; the rest stays editable.
   const locked = page.scheduleLocked;
   const calendarName = folders.find((f) => f.id === page.folderId)?.name ?? "Calendar";
-  const lockedSchedule = locked ? syncedScheduleLabel(page) : null;
+  const now = useNow();
+  const lockedSchedule = locked ? syncedScheduleLabel(page, now) : null;
   const lockedRecurrenceLabel =
     locked && recurrenceRule ? rruleToLabel(recurrenceRule.rrule) : null;
 
@@ -53,7 +56,7 @@ export function Byline({
         id: "calendar",
         kind: "node",
         node: (
-          <span className="inline-flex min-w-0 cursor-default items-center gap-1 text-subtle">
+          <span className={cn(propertyChipClass(true), "cursor-default")}>
             <CalendarSync aria-hidden="true" className="shrink-0" size={13} />
             <span className="max-w-[calc(140px*var(--ui-text-scale,1))] truncate">
               {calendarName}
@@ -69,7 +72,11 @@ export function Byline({
           id: "schedule",
           kind: "node",
           node: (
-            <span aria-label={`Scheduled: ${lockedSchedule}`} className="cursor-default">
+            <span
+              aria-label={`Scheduled: ${lockedSchedule}`}
+              className={cn(propertyChipClass(true), "cursor-default")}
+            >
+              <Calendar aria-hidden="true" className="shrink-0" size={13} />
               {lockedSchedule}
             </span>
           ),
@@ -83,7 +90,10 @@ export function Byline({
           id: "recurrence",
           kind: "node",
           node: (
-            <span className="cursor-default truncate text-subtle">{lockedRecurrenceLabel}</span>
+            <span className={cn(propertyChipClass(true), "cursor-default")}>
+              <Repeat2 aria-hidden="true" className="shrink-0" size={13} />
+              <span className="truncate">{lockedRecurrenceLabel}</span>
+            </span>
           ),
         }
       : null
@@ -98,10 +108,13 @@ export function Byline({
       };
 
   return (
-    // Wraps rather than clips: with every chip shrinking inside an overflow-hidden row, a large
-    // interface size dropped the folder first. Source order is the ranking: status, folder and date
-    // hold the first line, tags move down.
-    <div className="type-ui-sm flex flex-wrap items-center gap-ui-md pt-2 pb-4 text-subtle">
+    // Wraps rather than clips, so a large interface size can't push the folder off first. Source
+    // order is the ranking: status, folder and date hold the first line, tags move down.
+    <div
+      aria-label="Page properties"
+      className="flex flex-wrap items-center gap-ui-xs pt-2 pb-4"
+      role="group"
+    >
       <PageMetadataChips
         groups={[
           {
@@ -121,9 +134,9 @@ export function Byline({
             boxed: true,
             chips: [
               scheduleChip,
-              // A timed page reminds on a lead time; an all-day page offers the day-before anchor (see
-              // notifications/scheduler's day-before arm). Reminders stay editable on every synced event, since
-              // synced occurrences fire per occurrence.
+              // A timed page reminds on a lead time; an all-day page has no start to count back
+              // from, so it offers the day-before anchor. Reminders stay editable on every synced
+              // event because occurrences fire per-occurrence.
               !!page.scheduledStart && {
                 kind: "reminder",
                 props: { allDay: !isTimedIso(page.scheduledStart), pageId: page.id },
@@ -136,8 +149,8 @@ export function Byline({
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button
-                        aria-label="View in calendar"
-                        className="inline-flex items-center rounded transition-colors hover:text-muted-foreground focus:outline-none"
+                        aria-label="Show in calendar"
+                        className={propertyChipClass(false)}
                         onClick={onOpenInCalendar}
                       >
                         <CalendarDays size={13} />
@@ -145,7 +158,7 @@ export function Byline({
                     </TooltipTrigger>
                     <TooltipContent side="bottom">
                       <span className="inline-flex items-center gap-1.5">
-                        View in calendar <KeyboardShortcut shortcut="mod+shift+c" />
+                        Show in calendar <KeyboardShortcut shortcut="mod+shift+c" />
                       </span>
                     </TooltipContent>
                   </Tooltip>
@@ -180,7 +193,7 @@ export function Byline({
             key: "backlinks",
           },
         ]}
-        layout="byline"
+        layout="chips"
       />
     </div>
   );

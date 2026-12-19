@@ -3,7 +3,7 @@
 // the component file exports nothing but a component.
 
 import type { NotificationHistoryEntry } from "@pikos/core";
-import { parseLocalISO } from "@pikos/core";
+import { formatClockTime, parseLocalISO } from "@pikos/core";
 import { format, isToday, isYesterday } from "date-fns";
 
 /** `fired_at` is written as SQLite's local `YYYY-MM-DD HH:MM:SS`, not ISO. */
@@ -16,7 +16,7 @@ function parseFiredAt(firedAt: string): Date {
 export function formatFiredAt(firedAt: string): string {
   const at = parseFiredAt(firedAt);
   if (Number.isNaN(at.getTime())) return firedAt;
-  const time = format(at, "h:mmaaa");
+  const time = formatClockTime(at.getHours(), at.getMinutes());
   if (isToday(at)) return time;
   if (isYesterday(at)) return `Yesterday ${time}`;
   return `${format(at, "EEE d MMM")} ${time}`;

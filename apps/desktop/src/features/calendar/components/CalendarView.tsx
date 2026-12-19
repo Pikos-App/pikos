@@ -9,10 +9,13 @@ import {
   useCalendarSettings,
 } from "@/shared/context/CalendarSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
+import { useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useCalendarExpansionHold, useWorkspace } from "@/shared/context/WorkspaceContext";
+import { useNow } from "@/shared/hooks/useNow";
 import { useRecurrenceExpansion } from "@/shared/hooks/useRecurrenceExpansion";
+import { createLogger } from "@/shared/logger";
 import { useCachedRange } from "@/shared/viewCache/useCachedRange";
 
 import { useCalendarPageCreate } from "../hooks/useCalendarPageCreate";
@@ -20,6 +23,8 @@ import { useCalendarRange } from "../hooks/useCalendarRange";
 import { CALENDAR_GUTTER_VAR, CALENDAR_ZOOM_VAR, calendarGutterPx } from "../utils/gutterWidth";
 import { MonthGrid } from "./MonthGrid";
 import { WeekGrid } from "./WeekGrid";
+
+const log = createLogger("CalendarView");
 
 const NO_PAGES: PageSummary[] = [];
 
@@ -33,9 +38,8 @@ export function CalendarView() {
     listOverridesForRules,
     overridesVersion,
     recurrenceRules,
-    rescheduleVirtualOccurrence,
-    scheduleOnce,
   } = usePages();
+  const { dropDates, moveOccurrence } = useSeriesMove();
   const { on } = useWorkspace();
   const { openPage } = useUI();
   const { setReferenceDate } = useCalendarDate();
@@ -45,8 +49,7 @@ export function CalendarView() {
   const [autoOpenPageId, setAutoOpenPageId] = useState<string | null>(null);
   const { createAllDayPage, createTimedPage } = useCalendarPageCreate(setAutoOpenPageId);
 
-  // A deleted page gives up its claim on the auto-open. The block clears it by reporting its
-  // popover closed, but deleting from that popover unmounts the block first, and restoring the
+  // A page deleted from outside its popover unmounts the block without a close, and restoring the
   // page would then match again and reopen the naming popover.
   useEffect(() => {
     return on("page:deleted", (id) => {
@@ -59,7 +62,7 @@ export function CalendarView() {
   }, []);
 
   const { days, isMonth, monthWeeks, neighbours, shown, stepDays } = useCalendarRange();
-  const today = new Date();
+  const today = useNow();
   const isCurrentWeek = days.some((d) => isSameDay(d, today));
 
   const cachedRange = useCachedRange(shown?.[0] ?? null, shown?.[1] ?? null, neighbours);
@@ -89,28 +92,26 @@ export function CalendarView() {
 
   /**
    * Drag-to-reschedule or resize. With `originalDate` the block is a virtual rrule occurrence
-   * sharing the head's id, so scheduleOnce would corrupt the head's denorm: materialise a clone
-   * at the new time and exdate the original date instead.
+   * sharing the head's id, so a write to the page would corrupt the head's denorm.
    */
   function handleReschedule(pageId: string, start: string, end?: string, originalDate?: string) {
     if (originalDate) {
       const rule = recurrenceRules.find((r) => r.pageId === pageId);
       if (!rule) return;
-      void rescheduleVirtualOccurrence(rule.id, originalDate, start, end);
+      moveOccurrence({ end, originalDate, pageId, ruleId: rule.id, start });
       return;
     }
-    void scheduleOnce(pageId, start, end);
+
+    dropDates([{ end, pageId, start }]);
   }
 
   /**
-   * Called after the auto-opened popover closes by any path. A page never given a title is
-   * deleted so blank pages don't pile up; an explicit title, or Enter (which commits "Untitled"),
-   * keeps it. Flushes the pending title write, then reads the persisted page from the adapter to
+   * A page dismissed before it's given a title is deleted, so blank pages don't pile up. Only a
+   * dismissal asks: a blank block that was dragged, opened or right-clicked is in use. Flushes the pending title write, then reads the persisted page from the adapter to
    * avoid racing React's effect scheduler.
    */
-  function handleAutoOpenConsumed() {
+  function handleAutoOpenDismissed() {
     const id = autoOpenPageId;
-    setAutoOpenPageId(null);
     if (!id) return;
     void (async () => {
       await flushPage(id);
@@ -118,7 +119,10 @@ export function CalendarView() {
       if (latest && !latest.title.trim()) {
         void deletePage(id);
       }
-    })();
+    })().catch((e: unknown) => {
+      // The page is kept untitled rather than deleted on a read that may be wrong.
+      log.warn(`checking page ${id} for a title failed`, e);
+    });
   }
 
   return (
@@ -137,6 +141,7 @@ export function CalendarView() {
         <MonthGrid
           onOpenDay={handleOpenDay}
           onPageDoubleClick={handlePageDoubleClick}
+          onReschedule={handleReschedule}
           pages={expandedPages}
           weeks={monthWeeks}
         />
@@ -145,8 +150,10 @@ export function CalendarView() {
           autoOpenPageId={autoOpenPageId}
           days={days}
           isCurrentWeek={isCurrentWeek}
+          isRangeCurrent={cachedRange?.current ?? true}
           loading={cachedRange?.loading ?? false}
-          onAutoOpenConsumed={handleAutoOpenConsumed}
+          onAutoOpenConsumed={() => setAutoOpenPageId(null)}
+          onAutoOpenDismissed={handleAutoOpenDismissed}
           onCreateAllDay={createAllDayPage}
           onCreatePage={(_day, start, end) => createTimedPage(start, end)}
           onPageDoubleClick={handlePageDoubleClick}

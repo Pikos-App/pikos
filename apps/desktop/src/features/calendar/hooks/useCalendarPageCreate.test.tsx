@@ -54,7 +54,6 @@ async function enableSyncedCalendar(hook: Hook): Promise<string> {
     const storage = hook.result.current.workspace.storage!;
     const account = await storage.connectCaldavAccount({
       baseUrl: "https://caldav.example.com",
-      displayName: "you@example.com",
       password: "app-password",
       username: "you",
     });
@@ -129,7 +128,7 @@ describe("useCalendarPageCreate", () => {
 
     expect(created).toEqual([]);
     expect(hook.result.current.undo.toastItems.map((t) => t.label)).toEqual([
-      "Something went wrong while creating the page.",
+      "Something went wrong while creating the page. Try again, and restart Pikos if it keeps happening.",
     ]);
   });
 
