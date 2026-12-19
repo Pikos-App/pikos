@@ -347,14 +347,14 @@ describe("PageListItem menu", () => {
 
     fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "Repeat" }));
-    await screen.findByRole("menuitem", { name: "Custom…" });
+    await screen.findByRole("menuitemradio", { name: "Custom…" });
 
     const submenu = screen
-      .getByRole("menuitem", { name: "Custom…" })
+      .getByRole("menuitemradio", { name: "Custom…" })
       .closest<HTMLElement>("[role=menu]")!;
     expect(
       within(submenu)
-        .getAllByRole("menuitem")
+        .getAllByRole("menuitemradio")
         .map((item) => item.textContent)
     ).toEqual([
       "Does not repeat",
@@ -367,6 +367,11 @@ describe("PageListItem menu", () => {
       "Every year on Aug 10",
       "Custom…",
     ]);
+    expect(
+      within(submenu)
+        .getAllByRole("menuitemradio", { checked: true })
+        .map((item) => item.textContent)
+    ).toEqual(["Does not repeat"]);
   });
 
   it("opens the repeat picker beside the row from Repeat › Custom…", async () => {
@@ -374,7 +379,7 @@ describe("PageListItem menu", () => {
 
     fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "Repeat" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Custom…" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Custom…" }));
 
     expect(await screen.findByRole("button", { name: /^Every week on / })).toBeInTheDocument();
   });

@@ -280,7 +280,7 @@ appTest("Arrow keys drive a focused dropdown, not the page list", async ({ app }
     .focus();
   await app.keyboard.press("ArrowDown");
 
-  const alphabetical = app.getByRole("menuitem", { name: /Alphabetical/ });
+  const alphabetical = app.getByRole("menuitemradio", { name: /Alphabetical/ });
   await expect(alphabetical).toBeVisible();
   await expect(active).toHaveAttribute("data-page-id", activeIdBefore!);
 

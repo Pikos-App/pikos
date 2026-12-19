@@ -577,7 +577,7 @@ describe("SearchPalette — moving a result", () => {
 
     fireEvent.contextMenu(await findRow("alpha report"));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Move to folder" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Work" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Work" }));
 
     await waitFor(async () =>
       expect((await pageNamed("alpha report")).folderId).toBe(folders["Work"])

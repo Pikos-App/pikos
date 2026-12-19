@@ -162,7 +162,7 @@ appTest("move page to folder via context menu @smoke", { tag: ["@LIST-05:2"] }, 
 
   await pageItem.click({ button: "right" });
   await app.getByRole("menuitem", { name: "Move to folder" }).click();
-  await app.getByRole("menuitem", { name: /Work/ }).click();
+  await app.getByRole("menuitemradio", { name: /Work/ }).click();
 
   await expect(pageItem).not.toBeVisible();
 

@@ -986,7 +986,7 @@ appTest(
     const list = app.locator("[data-page-list-item]");
     const open = list.filter({ hasText: "open page" });
     const second = list.filter({ hasText: "second page" });
-    const search = app.getByPlaceholder("Search or create…");
+    const search = app.getByPlaceholder("Search or add a folder…");
     const menu = (id: string) =>
       app.evaluate((item) => {
         const shell = window as unknown as { __onMenuEvent?: (menuId: string) => void };

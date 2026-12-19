@@ -136,7 +136,7 @@ appTest(
 
     await row("Post the letter").click({ button: "right" });
     await app.getByRole("menuitem", { name: "Move to folder" }).click();
-    await app.getByRole("menuitem", { name: /Errands/ }).click();
+    await app.getByRole("menuitemradio", { name: /Errands/ }).click();
     await badge("Inbox", 1);
     await badge("Errands", 1);
     await expect(sidebarRow(sidebar, "Errands")).toHaveAccessibleName("Errands 1");

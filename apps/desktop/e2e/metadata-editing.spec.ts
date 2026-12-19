@@ -18,13 +18,13 @@ appTest("priority edit via byline reflects in the chip aria-label", async ({ app
   await expect(priorityChip).toBeVisible();
 
   await priorityChip.click();
-  await app.getByRole("menuitem", { name: /High/ }).click();
+  await app.getByRole("menuitemradio", { name: /High/ }).click();
 
   await expect(app.getByRole("button", { name: "Priority: High" })).toBeVisible();
   await expect(priorityChip).not.toBeVisible();
 
   await app.getByRole("button", { name: "Priority: High" }).click();
-  await app.getByRole("menuitem", { name: /Low/ }).click();
+  await app.getByRole("menuitemradio", { name: /Low/ }).click();
   await expect(app.getByRole("button", { name: "Priority: Low" })).toBeVisible();
 });
 

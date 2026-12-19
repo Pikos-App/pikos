@@ -410,7 +410,7 @@ appTest(
       await app.getByRole("menuitem", { name: "Move to folder" }).click();
       // This submenu opens to the menu's left, and a pointer that jumps there from the trigger in
       // one move closes it before the click lands, so the pointer travels there as a person's does.
-      const inbox = app.getByRole("menuitem", { name: "Inbox" });
+      const inbox = app.getByRole("menuitemradio", { name: "Inbox" });
       const box = (await inbox.boundingBox())!;
       await app.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
       await inbox.click();

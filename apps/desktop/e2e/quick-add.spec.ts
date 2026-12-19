@@ -255,7 +255,7 @@ appTest(
     });
 
     await dialog.getByRole("button", { name: "Priority: Low" }).click();
-    await app.getByRole("menuitem", { name: /High/ }).click();
+    await app.getByRole("menuitemradio", { name: /High/ }).click();
     await expect(dialog.getByRole("button", { name: "Priority: High" })).toBeVisible();
 
     // Keep typing: NLP would normally set priority=low from !low; the manual flag must prevent it.
@@ -425,7 +425,7 @@ appTest("priority dropdown close restores focus to Quick Add input", async ({ ap
 
   // Radix sets aria-hidden on the rest of the page while the menu is open, so input focus can only be asserted after close.
   await dialog.getByRole("button", { name: "Priority: No priority" }).click();
-  await app.getByRole("menuitem", { name: /High/ }).click();
+  await app.getByRole("menuitemradio", { name: /High/ }).click();
   await expect(dialog.getByRole("button", { name: "Priority: High" })).toBeVisible();
   await expect(input).toBeFocused();
 });

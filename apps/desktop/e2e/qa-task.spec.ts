@@ -98,7 +98,7 @@ appTest(
     for (const level of ["Urgent", "High", "Medium", "Low"] as const) {
       await appTest.step(`TASK-02 ${level} shows in the header, list and calendar`, async () => {
         await app.getByRole("button", { name: /^Priority: / }).click();
-        await app.getByRole("menuitem", { name: new RegExp(level) }).click();
+        await app.getByRole("menuitemradio", { name: new RegExp(level) }).click();
         const chip = app.getByRole("button", { name: `Priority: ${level}` });
         await expect(chip).toBeVisible();
         borders[level] = await border();

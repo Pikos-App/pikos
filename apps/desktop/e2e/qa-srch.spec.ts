@@ -195,7 +195,7 @@ appTest(
       await search(app, "glaze");
       await result(app, "glaze order").click({ button: "right" });
       await app.getByRole("menuitem", { name: "Move to folder" }).click();
-      await app.getByRole("menuitem", { name: "Kilns" }).click();
+      await app.getByRole("menuitemradio", { name: "Kilns" }).click();
       await app.getByRole("button", { name: /^Kilns/ }).click();
       await expect(app.getByRole("link", { name: /^glaze order,/ })).toBeVisible();
     });
