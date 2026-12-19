@@ -71,14 +71,25 @@ async function expectFocusHeldIn(app: Page, surface: Locator) {
 }
 
 /** Opens `surface` from `trigger` with `openKey`, holds focus inside it, closes it with Escape
- *  and expects focus back on `returnTo`. */
+ *  and expects focus back on `returnTo`. `steppedTo` lands on the trigger by stepping off it and
+ *  back, as a keyboard user arrives, for a surface that focuses a control from script: WebKit
+ *  rings that only when the trigger was reached from the keyboard. */
 async function expectDialogFocus(
   app: Page,
   trigger: Locator,
   surface: Locator,
-  { openKey = "Enter", returnTo = trigger }: { openKey?: string; returnTo?: Locator } = {}
+  {
+    openKey = "Enter",
+    returnTo = trigger,
+    steppedTo = false,
+  }: { openKey?: string; returnTo?: Locator; steppedTo?: boolean } = {}
 ) {
   await trigger.focus();
+  if (steppedTo) {
+    await app.keyboard.press(`Shift+${NEXT_CONTROL}`);
+    await app.keyboard.press(NEXT_CONTROL);
+    await expect(trigger).toBeFocused();
+  }
   await app.keyboard.press(openKey);
   await expect(surface).toBeVisible();
   await expectFocusHeldIn(app, surface);
@@ -195,7 +206,8 @@ appTest(
       await expectDialogFocus(
         app,
         app.getByRole("button", { name: "Restore Design review (LA team)" }),
-        app.getByRole("alertdialog", { name: "Restore “Design review (LA team)”?" })
+        app.getByRole("alertdialog", { name: "Restore “Design review (LA team)”?" }),
+        { steppedTo: true }
       );
     });
   }

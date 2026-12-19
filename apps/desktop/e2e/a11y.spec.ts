@@ -6,7 +6,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { test as base, expect, mod, quickAdd } from "./fixtures";
+import { test as base, expect, mod, openCalendarMode, quickAdd } from "./fixtures";
 
 const SUPPRESSED_RULES = ["scrollable-region-focusable", "aria-required-children"];
 
@@ -21,7 +21,31 @@ const appTest = base.extend<{ theme: Theme }>({
   theme: ["dark", { option: true }],
 });
 
-async function scan(app: Page, label: string, knownRules: string[] = []) {
+/** The Mac's alert rule, which no prop can hold for a dialog built from Button directly: at most
+ *  one filled button, teal or red, and every other answer bordered. */
+async function expectOneFilledButton(app: Page, label: string) {
+  const fills = await app
+    .locator("[role=dialog], [role=alertdialog]")
+    .evaluateAll((dialogs) =>
+      dialogs.map(
+        (d) => d.querySelectorAll("[data-variant=primary], [data-variant=destructive]").length
+      )
+    );
+
+  for (const count of fills) {
+    expect(count, `${label} draws ${count} filled buttons`).toBeLessThanOrEqual(1);
+  }
+}
+
+/** `only` limits axe to one surface, for one drawn over a view whose own scan is elsewhere. */
+async function scan(
+  app: Page,
+  label: string,
+  knownRules: string[] = [],
+  only: string | undefined = undefined
+) {
+  await expectOneFilledButton(app, label);
+
   // axe reads composited colors, so scanning mid-fade (Radix fade-ins, slow CI) reports
   // transient color-contrast violations. finish() snaps animations to their end state, all but a
   // toast's countdown, whose end dismisses the toast and fades it out under the scan.
@@ -38,7 +62,10 @@ async function scan(app: Page, label: string, knownRules: string[] = []) {
     }
   });
 
-  const results = await new AxeBuilder({ page: app })
+  const builder = new AxeBuilder({ page: app });
+  if (only) builder.include(only);
+
+  const results = await builder
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
     .disableRules([...SUPPRESSED_RULES, ...knownRules])
     // Tailwind's `sr-only` lacks the `clip` axe looks for, so axe flags screen-reader-only text for contrast.
@@ -170,12 +197,51 @@ for (const theme of ["dark", "light"] as const) {
       await scan(app, "undo notice");
     });
 
+    appTest("a11y: deleting a repeating page", async ({ app }) => {
+      await quickAdd(app, "water plants every day");
+      await listRow(app, "water plants").click({ button: "right" });
+      await app.getByRole("menuitem", { exact: true, name: "Delete" }).click();
+      await expect(app.getByRole("alertdialog", { name: "Delete “water plants”?" })).toBeVisible();
+      await scan(app, "repeating delete question");
+    });
+
+    appTest("a11y: moving a later date of a repeating page", async ({ app }) => {
+      await openCalendarMode(app);
+      await app.keyboard.press("m");
+      const cells = app.getByRole("region", { name: "Month calendar" }).getByLabel(/^Events on /);
+      const before = await cells.nth(10).getAttribute("aria-label");
+      await app.getByRole("button", { name: "Next month" }).click();
+      await expect(cells.nth(10)).not.toHaveAttribute("aria-label", before ?? "");
+      await quickAdd(app, "Standup every day 8am");
+      const chip = cells.nth(22).getByRole("button", { name: "Standup 8:00am, repeats daily" });
+      await expect(chip).toBeVisible();
+
+      const from = await chip.boundingBox();
+      const to = await cells.nth(23).boundingBox();
+      if (!from || !to) throw new Error("no chip or day to drag between");
+      await app.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await app.mouse.down();
+      await app.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 16, { steps: 4 });
+      await app.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+      await app.mouse.up();
+
+      const ask = app.getByRole("alertdialog", { name: "Move “Standup”?" });
+      await expect(ask.getByRole("button", { name: /^This and following/ })).toBeVisible();
+      // The month grid's dimmed day numbers fall under contrast once the scrim is over them.
+      await scan(app, "repeating move question", [], "[role=alertdialog]");
+    });
+
     appTest("a11y: trash", async ({ app }) => {
       await quickAdd(app, "trash scan");
       await deletePage(app, "trash scan");
       await app.getByRole("button", { exact: true, name: "Trash" }).click();
       await expect(app.getByRole("list", { name: "Deleted pages" })).toContainText("trash scan");
       await scan(app, "trash");
+
+      await app.getByRole("button", { name: "More actions for trash scan" }).click();
+      await expect(app.getByRole("menuitem", { name: "Delete forever…" })).toBeVisible();
+      // As for the right-click menu: a menu, unlike a dialog, leaves the window behind it tabbable.
+      await scan(app, "trash row menu", ["aria-hidden-focus"]);
     });
   });
 }
