@@ -64,7 +64,7 @@ impl PendingClicks {
 
 /// Reuses the `pikos://` deep-link channel (`shared/deep-link/useDeepLinkRouter.ts`), so one
 /// routing path serves clicks and OS-level opens. A notification with no page (the daily
-/// summary, or a pruned row) falls back to the calendar.
+/// summary, or a pruned row) opens Today beside today's calendar.
 pub(crate) fn deep_link_for(page_id: Option<&str>) -> String {
     match page_id {
         Some(page_id) => format!("pikos://page/{page_id}"),

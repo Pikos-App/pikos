@@ -46,8 +46,11 @@ describe("useDeepLinkRouter", () => {
     expect(hook.result.current.activePageId).toBe(UUID);
 
     act(() => hook.result.current.setSettingsOpen(true));
+    open("pikos://inbox");
     open("pikos://calendar");
     expect(hook.result.current.rightPanel).toBe("calendar");
+    expect(hook.result.current.activeViewId).toBe("today");
+    expect(hook.result.current.lastEditorPageId).toBe(UUID);
     expect(hook.result.current.settingsOpen).toBe(false);
 
     open("pikos://search?q=meeting%20notes");

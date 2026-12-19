@@ -4,7 +4,7 @@
 //   pikos://today                  → smart view "Today"
 //   pikos://upcoming               → smart view "Upcoming"
 //   pikos://inbox                  → smart view "Inbox"
-//   pikos://calendar               → calendar at the current time (notification click)
+//   pikos://calendar               → Today beside today's calendar (notification click)
 //   pikos://quick-add?text=...     → open quick-add prefilled
 //   pikos://search?q=...           → open search prefilled
 //
