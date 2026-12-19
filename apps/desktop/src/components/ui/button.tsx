@@ -9,6 +9,11 @@ import { cn } from "@/lib/utils";
 export const RAISED_CLASS =
   "bg-surface-raised shadow-[0_0_0_0.5px_var(--border-hairline-strong),var(--shadow-app-sm)]";
 
+/** A filled button, disabled, draws as a dimmed bordered one, as the Mac draws a disabled default
+ *  button: its fill at half opacity read as a pale live button with an unreadable label. */
+const DISABLED_FILLED_CLASS =
+  "disabled:bg-surface-popover disabled:text-foreground disabled:shadow-[0_0_0_0.5px_var(--border-hairline-strong),inset_0_0_0_1px_var(--border-hairline),var(--shadow-app-sm)] dark:disabled:bg-white/6";
+
 /** The app's one button: 24pt, a 6pt corner, 12/500 text. Every box and inset is a calc against
  *  the interface text scale, because a plain rem resolves against the root font size, which that
  *  setting never touches, and the label would outgrow its box. */
@@ -28,21 +33,18 @@ const buttonVariants = cva(
         "icon-xs":
           "size-[calc(1.5rem*var(--ui-text-scale,1))] [&_svg:not([class*='size-'])]:size-3",
       },
-      // As on the Mac, only a ghost button changes on hover. Disabled, a filled one turns grey: at
-      // half opacity it read as a pale live button with an unreadable label.
+      // As on the Mac, only a ghost button changes on hover.
       variant: {
         /** Bordered: every button that isn't one of the others. Its inner hairline keeps it visible
          *  on the content ground, which is nearly the popover's white. */
         default:
           "bg-surface-popover text-foreground shadow-[0_0_0_0.5px_var(--border-hairline-strong),inset_0_0_0_1px_var(--border-hairline),var(--shadow-app-sm)] dark:bg-white/6",
         /** Filled red, only to confirm a delete. */
-        destructive:
-          "bg-destructive text-white disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100 dark:bg-destructive/60 dark:disabled:bg-secondary",
+        destructive: `bg-destructive text-white dark:bg-destructive/60 ${DISABLED_FILLED_CLASS}`,
         /** For toolbars and the quieter of two actions. */
         ghost: "text-text-secondary hover:bg-accent hover:text-foreground dark:hover:bg-accent/50",
         /** Filled teal, for a view's one primary action. */
-        primary:
-          "bg-interactive-fill text-white disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100",
+        primary: `bg-interactive-fill text-white ${DISABLED_FILLED_CLASS}`,
         /** On a tinted card, where the bordered button's inner hairline would read as a box. */
         raised: `${RAISED_CLASS} text-foreground`,
       },
