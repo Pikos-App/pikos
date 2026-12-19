@@ -105,6 +105,15 @@ function sharedFolderId(pages: PageSummary[]): string | null | undefined {
 const canMoveToFolder = (page: PageSummary) =>
   pageActions(page).some((a) => a.id === "move-to-folder" && a.offered);
 
+/** Whether the list's own keys may run. A focused row is the list's own item, which Space and the
+ *  arrows don't press, so they act on it; any other control holding focus keeps the key. */
+function isListKeyFocus(): boolean {
+  const focused = document.activeElement;
+  const isRowFocused = focused instanceof HTMLElement && focused.matches("[data-page-list-item]");
+
+  return isRowFocused || !isInteractiveTarget(focused);
+}
+
 export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const {
     activePage,
@@ -533,9 +542,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       label: "Complete or reopen",
       preventDefault: true,
       when: () =>
-        !renamingId &&
-        !isInteractiveTarget(document.activeElement) &&
-        (selectedPageIds.size > 0 || activePage !== null),
+        !renamingId && isListKeyFocus() && (selectedPageIds.size > 0 || activePage !== null),
     }
   );
 
@@ -578,7 +585,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   /** The keys move the open page, and stand down while a selection is up, since the menu's Move Up
    *  moves one page and the keys would otherwise pick which one. */
   function canStepOpenPage(step: Step) {
-    const isListFocused = !renamingId && !isInteractiveTarget(document.activeElement);
+    const isListFocused = !renamingId && isListKeyFocus();
 
     return (
       isListFocused &&

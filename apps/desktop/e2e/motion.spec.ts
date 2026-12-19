@@ -80,7 +80,7 @@ appTest("a tick by Space leaves and glides as a tick by click does", async ({ ap
   expect(glidesAfterClick).toBeGreaterThan(0);
 
   await row(app, "tick-b").click();
-  await app.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect(row(app, "tick-b")).toBeFocused();
   await app.keyboard.press("Space");
   await expect(row(app, "tick-b")).toHaveCount(0);
   await expect.poll(() => count(app, "copy")).toBe(2);
