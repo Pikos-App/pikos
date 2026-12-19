@@ -10,7 +10,6 @@ import {
   GRID_HEIGHT,
   GRID_START_HOUR,
   HOUR_HEIGHT,
-  MAX_VISIBLE_CASCADE_DEPTH,
   OVERFLOW_MIN_WIDTH_PX,
   TITLE_MIN_WIDTH_PX,
 } from "./calendarConstants";
@@ -22,6 +21,7 @@ import {
 } from "./calendarGeometry";
 import {
   buildDayBlocks,
+  type CalendarBlock,
   collapseUnderWidth,
   remapBlocksForCollapse,
   setUnplaceablePageReporter,
@@ -31,194 +31,252 @@ import {
 } from "./calendarLayout";
 import { CALENDAR_DENSITY_STEPS, type CalendarDensity } from "./dayCount";
 
+const idsOf = (blocks: CalendarBlock[]) => blocks.map((b) => b.page.id);
+
 describe("collapseUnderWidth", () => {
-  function makeBlock(
-    pageId: string,
-    leftPct: number,
-    widthPct: number,
-    top = 0,
-    height = 60,
-    cascadeDepth = 0
-  ): import("./calendarLayout").CalendarBlock {
-    return {
-      cascadeDepth,
-      endDate: new Date(),
-      height,
-      isCompact: false,
-      leftPct,
-      page: makePage({ id: pageId }),
-      startDate: new Date(),
-      top,
-      widthPct,
-    };
+  const day = new Date(2026, 2, 15);
+  /** A week column at 1440 with the sidebar and list open, and at 1024, where the week shows
+   *  five days. */
+  const WEEK_COLUMN_1440 = 125;
+  const WEEK_COLUMN_1024 = 100;
+  /** The title and time rows of a stacked block, which a pill must leave clear. */
+  const TITLE_ROWS_PX = 40;
+
+  function page(title: string, from: string, to?: string) {
+    return makePage({
+      id: title.toLowerCase().replace(/\W+/g, "-"),
+      scheduledStart: `2026-03-15T${from}:00`,
+      title,
+      ...(to ? { scheduledEnd: `2026-03-15T${to}:00` } : {}),
+    });
   }
 
-  it("no measurement (columnWidth=0) → unchanged, no pill", () => {
-    const blocks = [makeBlock("a", 0, 50), makeBlock("b", 50, 50)];
+  function layout(pages: PageSummary[], columnWidth: number, zoom = 1) {
+    const metrics = computeCalendarMetrics(64, zoom);
+    return collapseUnderWidth(
+      buildDayBlocks(pages, day, metrics),
+      columnWidth,
+      metrics.compactBlockHeight,
+      zoom
+    );
+  }
+
+  const titles = (blocks: CalendarBlock[]) => blocks.map((b) => b.page.title);
+  const px = (pct: number, columnWidth: number) => (pct / 100) * columnWidth;
+  const byTitle = (blocks: CalendarBlock[], title: string) =>
+    blocks.find((b) => b.page.title === title)!;
+
+  /** Every page is drawn or in exactly one pill; nothing drawn is under the floor unless it
+   *  starts the column; no pill sits on a drawn title or another pill. */
+  function expectSound(
+    pages: PageSummary[],
+    { pills, visible }: ReturnType<typeof layout>,
+    columnWidth: number,
+    zoom = 1
+  ) {
+    const shown = [...visible, ...pills.flatMap((p) => p.blocks)].map((b) => b.page.id);
+    expect(shown.sort()).toEqual(pages.map((p) => p.id).sort());
+    for (const b of visible) {
+      if (b.leftPct > 0) {
+        expect(px(b.widthPct, columnWidth)).toBeGreaterThanOrEqual(
+          OVERFLOW_MIN_WIDTH_PX * zoom - 0.01
+        );
+      }
+    }
+    const span = (leftPct: number, widthPct: number) =>
+      [px(leftPct, columnWidth), px(leftPct + widthPct, columnWidth)] as const;
+    pills.forEach((pill, i) => {
+      const [x0, x1] = span(pill.leftPct, pill.widthPct);
+      const crosses = (left: number, right: number, top: number, bottom: number) =>
+        left < x1 - 0.5 && x0 + 0.5 < right && top < pill.top + pill.height && pill.top < bottom;
+      for (const b of visible) {
+        const titleBottom =
+          b.top + (b.isCompact ? b.height : Math.min(b.height, TITLE_ROWS_PX * zoom));
+        expect(crosses(...span(b.leftPct, b.widthPct), b.top, titleBottom), b.page.title).toBe(
+          false
+        );
+      }
+      for (const other of pills.slice(i + 1)) {
+        expect(
+          crosses(...span(other.leftPct, other.widthPct), other.top, other.top + other.height)
+        ).toBe(false);
+      }
+      expect(pill.top).toBeGreaterThanOrEqual(Math.min(...pill.blocks.map((b) => b.top)));
+    });
+  }
+
+  it("leaves blocks as they are until the column is measured", () => {
+    const blocks = buildDayBlocks([page("A", "09:00", "10:00"), page("B", "09:00", "10:00")], day);
     const { pills, visible } = collapseUnderWidth(blocks, 0);
     expect(visible).toBe(blocks);
     expect(pills).toEqual([]);
   });
 
-  it("all blocks above threshold → no pill", () => {
-    const blocks = [makeBlock("a", 0, 50), makeBlock("b", 50, 50)];
-    const result = collapseUnderWidth(blocks, 200);
-    expect(result.visible).toHaveLength(2);
+  it("draws every page of a chain where no more than three run at once", () => {
+    const pages = [
+      page("Page 1", "17:00", "19:00"),
+      page("Page 2", "17:45", "19:15"),
+      page("Page 4", "18:30", "19:00"),
+      page("Page 3", "19:30", "21:00"),
+    ];
+    const result = layout(pages, WEEK_COLUMN_1440);
+
     expect(result.pills).toEqual([]);
+    expect(titles(result.visible)).toEqual(["Page 1", "Page 2", "Page 4", "Page 3"]);
+    const page4 = byTitle(result.visible, "Page 4");
+    expect(page4.leftPct).toBe(2 * CASCADE_OFFSET_PCT);
+    expect(px(page4.widthPct, WEEK_COLUMN_1440)).toBeCloseTo(95);
+    expect(byTitle(result.visible, "Page 3").leftPct).toBe(0);
   });
 
-  it("pill anchors at rightmost collapsed slot, expanded to PILL_MIN_WIDTH_PX", () => {
-    const blocks = [
-      makeBlock("wide", 0, 60, 0, 300),
-      makeBlock("n1", 60, 13, 100),
-      makeBlock("n2", 73, 13, 200),
-      makeBlock("n3", 86, 14, 150),
+  it("indents a staircase past what's running and folds the shorter of a colliding pair", () => {
+    // Plan and Review start too close for two title rows, so they share the column side by side.
+    const pages = [
+      page("Plan", "09:00", "10:00"),
+      page("Review", "09:30", "11:00"),
+      page("Call Sam", "10:15", "10:45"),
+      page("Write up", "10:30", "12:00"),
     ];
-    const [pill] = collapseUnderWidth(blocks, 200).pills;
-    expect(collapseUnderWidth(blocks, 200).visible.map((b) => b.page.id)).toEqual(["wide"]);
-    expect(pill?.pageIds).toEqual(["n1", "n2", "n3"]);
-    expect(pill?.widthPct).toBe(32);
-    expect(pill?.leftPct).toBe(68);
-    expect(pill?.top).toBe(150);
+    const result = layout(pages, WEEK_COLUMN_1440);
+
+    expect(titles(result.visible)).toEqual(["Plan", "Review", "Write up"]);
+    const writeUp = byTitle(result.visible, "Write up");
+    expect(writeUp.leftPct).toBe(CASCADE_OFFSET_PCT);
+    expect(result.pills).toHaveLength(1);
+    expect(titles(result.pills[0]!.blocks)).toEqual(["Call Sam"]);
+    expect(result.pills[0]!.when).toBe("at 10:15am");
+    // Nothing is free near it, so it sits at its own time on the body of a page drawn there.
+    expect(result.pills[0]!.top).toBe(10.25 * HOUR_HEIGHT);
+    expectSound(pages, result, WEEK_COLUMN_1440);
   });
 
-  it("pill widthPct caps at 50% on extremely narrow columns", () => {
-    const blocks = [makeBlock("a", 0, 30), makeBlock("b", 30, 30), makeBlock("c", 60, 40)];
-    const [pill] = collapseUnderWidth(blocks, 80).pills;
-    expect(pill?.widthPct).toBe(50);
-    expect(pill?.leftPct).toBe(50);
-  });
-
-  it("pill height tracks the chipHeight argument so it scales with density", () => {
-    const blocks = [
-      makeBlock("h", 0, 50, 0, 300),
-      makeBlock("n1", 50, 20, 100, 40),
-      makeBlock("n2", 70, 20, 200, 60),
+  it("splits same-start pages longest first and folds the shortest into free space after them", () => {
+    const pages = [
+      page("Call dentist", "13:00", "13:15"),
+      page("Deep work", "13:00", "16:00"),
+      page("Review", "13:00", "14:00"),
+      page("Standup", "13:00", "13:30"),
     ];
-    expect(collapseUnderWidth(blocks, 100, 10).pills[0]?.height).toBe(14);
-    expect(collapseUnderWidth(blocks, 100, 16).pills[0]?.height).toBe(16);
-    expect(collapseUnderWidth(blocks, 100, 22).pills[0]?.height).toBe(22);
-  });
+    const result = layout(pages, WEEK_COLUMN_1440);
 
-  it("pill height defaults to COMPACT_BLOCK_HEIGHT when no chipHeight is passed", () => {
-    const blocks = [makeBlock("h", 0, 50, 0, 300), makeBlock("n1", 50, 20, 100, 40)];
-    expect(collapseUnderWidth(blocks, 100).pills[0]?.height).toBe(COMPACT_BLOCK_HEIGHT);
-  });
-
-  it("uses OVERFLOW_MIN_WIDTH_PX as the threshold", () => {
-    const ok = makeBlock("ok", 0, OVERFLOW_MIN_WIDTH_PX);
-    const bad = makeBlock("bad", 50, OVERFLOW_MIN_WIDTH_PX - 1);
-    const { pills, visible } = collapseUnderWidth([ok, bad], 100);
-    expect(visible.map((b) => b.page.id)).toEqual(["ok"]);
-    expect(pills.map((p) => p.pageIds)).toEqual([["bad"]]);
-  });
-
-  it("conservation: every input block ends up either visible or in the pill", () => {
-    const blocks = [
-      makeBlock("a", 0, 60, 0, 400),
-      makeBlock("b", 60, 12, 100),
-      makeBlock("c", 72, 14, 200),
-      makeBlock("d", 86, 14, 300),
-    ];
-    const { pills, visible } = collapseUnderWidth(blocks, 200);
-    const seen = new Set<string>([
-      ...visible.map((b) => b.page.id),
-      ...pills.flatMap((p) => p.pageIds),
+    expect(titles(result.visible)).toEqual(["Deep work", "Review"]);
+    expect(result.visible.map((b) => [b.leftPct, b.widthPct])).toEqual([
+      [0, 50],
+      [50, 50],
     ]);
-    expect(seen.size).toBe(blocks.length);
-    for (const b of blocks) expect(seen.has(b.page.id)).toBe(true);
+    const [pill] = result.pills;
+    expect(titles(pill!.blocks)).toEqual(["Standup", "Call dentist"]);
+    expect(pill!.when).toBe("at 1pm");
+    const review = byTitle(result.visible, "Review");
+    expect(pill!.top).toBe(review.top + review.height);
+    expectSound(pages, result, WEEK_COLUMN_1440);
   });
 
-  it("depth past MAX_VISIBLE_CASCADE_DEPTH collapses even on wide columns", () => {
-    const blocks = [
-      makeBlock("h", 0, 30, 0, 600, 0),
-      ...Array.from({ length: MAX_VISIBLE_CASCADE_DEPTH }, (_, i) =>
-        makeBlock(`v${i + 1}`, (i + 1) * 12, 30, (i + 1) * 50, 60, i + 1)
-      ),
-      makeBlock("over1", 60, 30, 400, 60, MAX_VISIBLE_CASCADE_DEPTH + 1),
-      makeBlock("over2", 72, 30, 450, 60, MAX_VISIBLE_CASCADE_DEPTH + 2),
+  it("gives every same-start page its share of a column wide enough for them", () => {
+    const pages = [
+      page("Call dentist", "13:00", "13:15"),
+      page("Deep work", "13:00", "16:00"),
+      page("Review", "13:00", "14:00"),
+      page("Standup", "13:00", "13:30"),
     ];
-    const { pills, visible } = collapseUnderWidth(blocks, 300);
-    const expectedVisible = [
-      "h",
-      ...Array.from({ length: MAX_VISIBLE_CASCADE_DEPTH }, (_, i) => `v${i + 1}`),
-    ];
-    expect(visible.map((b) => b.page.id)).toEqual(expectedVisible);
-    expect(pills.map((p) => p.pageIds)).toEqual([["over1", "over2"]]);
+    const result = layout(pages, 880);
+
+    expect(result.pills).toEqual([]);
+    expect(titles(result.visible)).toEqual(["Deep work", "Review", "Standup", "Call dentist"]);
+    expect(result.visible.map((b) => b.widthPct)).toEqual([25, 25, 25, 25]);
   });
 
-  it("depth ≤ MAX_VISIBLE_CASCADE_DEPTH stays visible regardless of column width", () => {
-    const blocks = [
-      makeBlock("h", 0, 50, 0, 60, 0),
-      ...Array.from({ length: MAX_VISIBLE_CASCADE_DEPTH }, (_, i) =>
-        makeBlock(`v${i + 1}`, 50, 50, (i + 1) * 50, 60, i + 1)
-      ),
+  it("draws short pages over a long one, indented so the long one's title shows", () => {
+    const pages = [
+      page("Offsite", "08:00", "18:00"),
+      page("Coffee", "10:00", "10:30"),
+      page("Lunch", "13:00", "14:00"),
+      page("Retro", "15:15", "16:00"),
     ];
-    const { pills, visible } = collapseUnderWidth(blocks, 100);
-    expect(visible.length + pills.flatMap((p) => p.pageIds).length).toBe(blocks.length);
+    const result = layout(pages, WEEK_COLUMN_1440);
+
+    expect(result.pills).toEqual([]);
+    expect(byTitle(result.visible, "Offsite").widthPct).toBe(100);
+    for (const title of ["Coffee", "Lunch", "Retro"]) {
+      expect(byTitle(result.visible, title).leftPct).toBe(CASCADE_OFFSET_PCT);
+    }
   });
 
-  it("gives each overlap cluster its own pill, in that cluster", () => {
-    const blocks = [
-      makeBlock("morning", 0, 50, 100, 90),
-      makeBlock("morning-guest", 50, 50, 120, 60),
-      makeBlock("noon", 0, 50, 500, 90),
-      makeBlock("noon-guest", 50, 50, 520, 60),
+  it("keeps a pill by the pages it folds, not where the overlap began", () => {
+    const pages = [
+      page("Offsite", "08:00", "18:00"),
+      page("Standup", "09:00", "09:30"),
+      page("Sync", "09:00", "10:00"),
+      page("Retro", "15:00", "16:00"),
+      page("Notes", "15:00", "15:30"),
     ];
-    const { pills, visible } = collapseUnderWidth(blocks, 110);
-    expect(visible.map((b) => b.page.id)).toEqual(["morning", "noon"]);
-    expect(pills.map((p) => [p.pageIds, p.top])).toEqual([
-      [["morning-guest"], 120],
-      [["noon-guest"], 520],
+    const result = layout(pages, WEEK_COLUMN_1440);
+
+    expect(result.pills.map((p) => [titles(p.blocks), p.when])).toEqual([
+      [["Standup"], "at 9am"],
+      [["Notes"], "at 3pm"],
     ]);
+    const [morning, afternoon] = result.pills;
+    expect(morning!.top).toBeGreaterThanOrEqual(9 * HOUR_HEIGHT);
+    expect(morning!.top).toBeLessThan(11 * HOUR_HEIGHT);
+    expect(afternoon!.top).toBeGreaterThanOrEqual(15 * HOUR_HEIGHT);
+    expect(afternoon!.top).toBeLessThan(17 * HOUR_HEIGHT);
+    expectSound(pages, result, WEEK_COLUMN_1440);
+  });
+
+  it("folds a deep page only when the column is too narrow for it", () => {
+    const pages = ["09:00", "09:45", "10:30", "11:15", "12:00"].map((from, i) =>
+      page(`Step ${i}`, from, "13:00")
+    );
+
+    const wide = layout(pages, WEEK_COLUMN_1440);
+    expect(wide.pills).toEqual([]);
+    expect(px(byTitle(wide.visible, "Step 4").widthPct, WEEK_COLUMN_1440)).toBeCloseTo(65);
+
+    const narrow = layout(pages, WEEK_COLUMN_1024);
+    expect(titles(narrow.visible)).toEqual(["Step 0", "Step 1", "Step 2", "Step 3"]);
+    expect(narrow.pills.map((p) => [titles(p.blocks), p.when])).toEqual([[["Step 4"], "at 12pm"]]);
+    expectSound(pages, narrow, WEEK_COLUMN_1024);
+  });
+
+  it("keeps a page moved onto its own repeat ahead of the repeat, whatever order they arrive in", () => {
+    const moved = makePage({
+      id: "series",
+      isRecurring: true,
+      scheduledEnd: "2026-03-15T09:30:00",
+      scheduledStart: "2026-03-15T09:00:00",
+      title: "Standup",
+    });
+    const occurrence = { ...moved, originalDate: "2026-03-15" } as PageSummary;
+
+    for (const pages of [
+      [moved, occurrence],
+      [occurrence, moved],
+    ]) {
+      const { pills, visible } = layout(pages, WEEK_COLUMN_1024);
+      expect(visible).toHaveLength(1);
+      expect("originalDate" in visible[0]!.page).toBe(false);
+      expect(pills[0]!.blocks.map((b) => "originalDate" in b.page)).toEqual([true]);
+    }
   });
 
   // qa: CAL-29
-  it("counts a block whose title the pill would cover into the pill", () => {
-    // Three pages at one time: the second and third share the right half, and the third, past the
-    // depth cap, folds into a pill drawn over the second's title.
-    const blocks = [
-      makeBlock("first", 0, 50, 100, 60, 0),
-      makeBlock("second", 50, 50, 100, 60, 1),
-      makeBlock("third", 50, 50, 100, 60, 2),
+  it("draws two of three same-time pages and folds the third, with nothing under the pill", () => {
+    const pages = [
+      page("First", "10:00", "11:00"),
+      page("Second", "10:00", "11:00"),
+      page("Third", "10:00", "11:00"),
     ];
-    const { pills, visible } = collapseUnderWidth(blocks, 200);
-    expect(visible.map((b) => b.page.id)).toEqual(["first"]);
-    expect(pills.map((p) => p.pageIds)).toEqual([["second", "third"]]);
-  });
+    const result = layout(pages, WEEK_COLUMN_1440);
 
-  it("leaves a cascaded block whose title stays clear of the pill", () => {
-    const blocks = [
-      makeBlock("host", 0, 100, 0, 300, 0),
-      makeBlock("guest", 12, 88, 50, 200, 1),
-      makeBlock("deep", 24, 76, 150, 60, 2),
-    ];
-    const { pills, visible } = collapseUnderWidth(blocks, 300);
-    expect(visible.map((b) => b.page.id)).toEqual(["host", "guest"]);
-    expect(pills.map((p) => p.pageIds)).toEqual([["deep"]]);
-  });
-
-  it("keeps a cluster's first event when every block in it is too narrow", () => {
-    const blocks = [makeBlock("left", 0, 50, 100), makeBlock("right", 50, 50, 100)];
-    const { pills, visible } = collapseUnderWidth(blocks, 110);
-    expect(visible.map((b) => b.page.id)).toEqual(["left"]);
-    expect(pills.map((p) => p.pageIds)).toEqual([["right"]]);
+    expect(titles(result.visible)).toEqual(["First", "Second"]);
+    expect(result.pills.map((p) => [titles(p.blocks), p.when])).toEqual([[["Third"], "at 10am"]]);
+    expectSound(pages, result, WEEK_COLUMN_1440);
   });
 
   // qa: CAL-30
   it("keeps the title of a page overlapped half an hour in at a large text size", () => {
-    const pages = [
-      makePage({
-        id: "tax",
-        scheduledEnd: "2026-03-15T10:00:00",
-        scheduledStart: "2026-03-15T09:00:00",
-      }),
-      makePage({
-        id: "standup",
-        scheduledEnd: "2026-03-15T10:00:00",
-        scheduledStart: "2026-03-15T09:30:00",
-      }),
-    ];
+    const pages = [page("Tax", "09:00", "10:00"), page("Standup", "09:30", "10:00")];
     const textSizeAndColumn = [
       [20, 120],
       [28, 140],
@@ -226,32 +284,59 @@ describe("collapseUnderWidth", () => {
 
     for (const [textSize, column] of textSizeAndColumn) {
       const zoom = textSize / 14;
-      const metrics = computeCalendarMetrics(64, zoom);
-      const blocks = buildDayBlocks(pages, new Date(2026, 2, 15), metrics);
+      const result = layout(pages, column, zoom);
 
-      const { pills, visible } = collapseUnderWidth(
-        blocks,
-        column,
-        metrics.compactBlockHeight,
-        zoom
-      );
-
-      expect(visible.map((b) => b.page.id)).toEqual(["tax"]);
-      expect((visible[0]!.widthPct / 100) * column).toBeGreaterThanOrEqual(
+      expect(titles(result.visible)).toEqual(["Tax"]);
+      expect(px(result.visible[0]!.widthPct, column)).toBeGreaterThanOrEqual(
         TITLE_MIN_WIDTH_PX * zoom
       );
-      expect(pills.map((p) => p.pageIds)).toEqual([["standup"]]);
+      expect(result.pills.map((p) => titles(p.blocks))).toEqual([["Standup"]]);
+      expectSound(pages, result, column, zoom);
     }
   });
 
-  it('widens the pill with the text, and drops the "more" past half the column', () => {
-    const blocks = [makeBlock("h", 0, 80, 0, 300), makeBlock("n", 80, 20, 100)];
-    const atDefault = collapseUnderWidth(blocks, 200, 16, 1).pills[0];
-    expect([atDefault?.widthPct, atDefault?.countOnly]).toEqual([32, false]);
-    const zoomed = collapseUnderWidth(blocks, 200, 16, 1.5).pills[0];
-    expect([zoomed?.widthPct, zoomed?.countOnly]).toEqual([48, false]);
-    const capped = collapseUnderWidth(blocks, 200, 16, 2).pills[0];
-    expect([capped?.widthPct, capped?.countOnly]).toEqual([50, true]);
+  it("names the span of starts when folded pages start apart, and drops the time when it can't fit", () => {
+    const pages = [
+      page("Plan", "09:00", "12:00"),
+      page("Big", "09:00", "11:00"),
+      page("A", "09:15", "10:00"),
+      page("B", "09:30", "10:00"),
+    ];
+    const wide = layout(pages, WEEK_COLUMN_1440).pills;
+    expect(wide.map((p) => [titles(p.blocks), p.when, p.countOnly])).toEqual([
+      [["A", "B"], "9:15–9:30am", false],
+    ]);
+
+    const tight = layout(pages, 70).pills;
+    expect(tight.map((p) => p.countOnly)).toEqual([true]);
+    expect(px(tight[0]!.widthPct, 70)).toBeLessThanOrEqual(70);
+  });
+
+  it("holds its invariants over many random days at week and day widths", () => {
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return seed / 2_147_483_647;
+    };
+    const clock = (minutes: number) =>
+      `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+    for (let run = 0; run < 300; run++) {
+      const count = 2 + Math.floor(random() * 9);
+      const pages = Array.from({ length: count }, (_, i) => {
+        const start = 8 * 60 + Math.floor(random() * 32) * 15;
+        const length = [0, 15, 30, 45, 60, 90, 180][Math.floor(random() * 7)]!;
+        return makePage({
+          id: `p${i}`,
+          scheduledStart: `2026-03-15T${clock(start)}:00`,
+          title: `P${i}`,
+          ...(length ? { scheduledEnd: `2026-03-15T${clock(start + length)}:00` } : {}),
+        });
+      });
+      for (const width of [WEEK_COLUMN_1024, WEEK_COLUMN_1440, 880]) {
+        expectSound(pages, layout(pages, width), width);
+      }
+    }
   });
 });
 
@@ -365,7 +450,7 @@ describe("buildDayBlocks", () => {
     expect(lefts).toEqual([0, 50]);
   });
 
-  it("three close-top events → host 50%, second guest 50%, third folds via cascadeDepth", () => {
+  it("three close-top events → three side by side, longest first, at the depths the phone shares", () => {
     const pages = [
       makePage({
         id: "a",
@@ -388,11 +473,8 @@ describe("buildDayBlocks", () => {
     ];
     const blocks = buildDayBlocks(pages, day);
     const byId = Object.fromEntries(blocks.map((b) => [b.page.id, b]));
-    expect(byId["a"]!.leftPct).toBe(0);
-    expect(byId["a"]!.widthPct).toBe(50);
-    expect(byId["b"]!.leftPct).toBe(50);
-    expect(byId["b"]!.widthPct).toBe(50);
-    expect(byId["c"]!.cascadeDepth).toBeGreaterThan(MAX_VISIBLE_CASCADE_DEPTH);
+    expect(["a", "b", "c"].map((id) => byId[id]!.leftPct)).toEqual([0, 100 / 3, 200 / 3]);
+    expect(["a", "b", "c"].map((id) => byId[id]!.cascadeDepth)).toEqual([0, 1, 2]);
   });
 
   it("three overlapping events with spread-out tops → cascade depth 0/1/2", () => {
@@ -428,7 +510,7 @@ describe("buildDayBlocks", () => {
     expect(c.widthPct).toBe(100 - 2 * CASCADE_OFFSET_PCT);
   });
 
-  it("very deep pile of close-top events → host 50%, second 50%, rest fold via cascadeDepth", () => {
+  it("very deep pile of close-top events → one slot shared six ways, folded later by width", () => {
     const pages = Array.from({ length: 6 }, (_, i) =>
       makePage({
         id: `p${i}`,
@@ -439,18 +521,14 @@ describe("buildDayBlocks", () => {
     );
     const blocks = buildDayBlocks(pages, day);
     const byId = Object.fromEntries(blocks.map((b) => [b.page.id, b]));
-    expect(byId["p0"]!.leftPct).toBe(0);
-    expect(byId["p0"]!.widthPct).toBe(50);
-    expect(byId["p0"]!.cascadeDepth).toBe(0);
-    expect(byId["p1"]!.leftPct).toBe(50);
-    expect(byId["p1"]!.widthPct).toBe(50);
-    expect(byId["p1"]!.cascadeDepth).toBe(1);
-    for (let i = 2; i < 6; i++) {
-      expect(byId[`p${i}`]!.cascadeDepth).toBeGreaterThan(MAX_VISIBLE_CASCADE_DEPTH);
+    for (let i = 0; i < 6; i++) {
+      expect(byId[`p${i}`]!.leftPct).toBeCloseTo((i * 100) / 6);
+      expect(byId[`p${i}`]!.widthPct).toBeCloseTo(100 / 6);
+      expect(byId[`p${i}`]!.cascadeDepth).toBe(i);
     }
   });
 
-  it("cascade is capped (depth ≥ 4 events all sit at CASCADE_MAX_LEFT_PCT)", () => {
+  it("cascade has no depth cap: each page indents one step past what's running", () => {
     const pages = Array.from({ length: 5 }, (_, i) =>
       makePage({
         id: `p${i}`,
@@ -465,8 +543,8 @@ describe("buildDayBlocks", () => {
     expect(byId["p1"]!.leftPct).toBe(CASCADE_OFFSET_PCT);
     expect(byId["p2"]!.leftPct).toBe(2 * CASCADE_OFFSET_PCT);
     expect(byId["p3"]!.leftPct).toBe(3 * CASCADE_OFFSET_PCT);
-    expect(byId["p4"]!.leftPct).toBeLessThanOrEqual(60);
-    expect(byId["p4"]!.widthPct).toBeGreaterThanOrEqual(40);
+    expect(byId["p4"]!.leftPct).toBe(4 * CASCADE_OFFSET_PCT);
+    expect(byId["p4"]!.cascadeDepth).toBe(4);
   });
 
   it("mixed cluster: close-top pair splits, unrelated events still cascade", () => {
@@ -672,11 +750,7 @@ describe("buildDayBlocks", () => {
     const byId = Object.fromEntries(buildDayBlocks(pages, day).map((b) => [b.page.id, b]));
     expect(byId["solo"]!.leftPct).toBe(0);
     expect(byId["solo"]!.widthPct).toBe(100);
-    expect(byId["p1"]!.leftPct).toBe(0);
-    expect(byId["p1"]!.widthPct).toBe(50);
-    expect(byId["p2"]!.leftPct).toBe(50);
-    expect(byId["p2"]!.widthPct).toBe(50);
-    expect(byId["p3"]!.cascadeDepth).toBeGreaterThan(MAX_VISIBLE_CASCADE_DEPTH);
+    expect(["p1", "p2", "p3"].map((id) => byId[id]!.leftPct)).toEqual([0, 100 / 3, 200 / 3]);
   });
 
   it("third event doesn't fall back to col 0 when col 1 is still alive (cascade visibility)", () => {
@@ -1075,15 +1149,15 @@ describe("remapBlocksForCollapse", () => {
     };
   }
 
-  it("blocks fully in top collapsed range → topCollapsedPageIds", () => {
+  it("blocks fully in top collapsed range → topCollapsed", () => {
     const r = remapBlocksForCollapse([block(0, 64, "a"), block(64 * 4, 64, "b")], g);
-    expect(r.topCollapsedPageIds).toEqual(["a", "b"]);
+    expect(idsOf(r.topCollapsed)).toEqual(["a", "b"]);
     expect(r.visible).toHaveLength(0);
   });
 
-  it("blocks fully in bottom collapsed range → bottomCollapsedPageIds", () => {
+  it("blocks fully in bottom collapsed range → bottomCollapsed", () => {
     const r = remapBlocksForCollapse([block(64 * 22, 64, "x"), block(64 * 23, 64, "y")], g);
-    expect(r.bottomCollapsedPageIds).toEqual(["x", "y"]);
+    expect(idsOf(r.bottomCollapsed)).toEqual(["x", "y"]);
     expect(r.visible).toHaveLength(0);
   });
 
@@ -1117,7 +1191,7 @@ describe("remapBlocksForCollapse — boundary cases", () => {
     const expectedTop = g.topBandHeight - collapsedBandInnerOffset(g.topBandHeight) + 1;
     const r = remapBlocksForCollapse([block(64 * 5, 64 * 4, "boundary")], g);
     expect(r.visible).toHaveLength(1);
-    expect(r.topCollapsedPageIds).toEqual([]);
+    expect(idsOf(r.topCollapsed)).toEqual([]);
     const v = r.visible[0]!;
     expect(v.top).toBe(expectedTop);
     expect(v.top + v.height).toBeCloseTo(g.middleStart + 3 * 64, 5);
@@ -1144,7 +1218,7 @@ describe("remapBlocksForCollapse — boundary cases", () => {
     const expectedBottom = g.middleEnd + collapsedBandInnerOffset(g.bottomBandHeight) - 1;
     const r = remapBlocksForCollapse([block(64 * 21, 64 * 3, "late")], g);
     expect(r.visible).toHaveLength(1);
-    expect(r.bottomCollapsedPageIds).toEqual([]);
+    expect(idsOf(r.bottomCollapsed)).toEqual([]);
     const v = r.visible[0]!;
     expect(v.top).toBe(g.middleStart + 15 * 64);
     expect(v.top + v.height).toBe(expectedBottom);
@@ -1153,19 +1227,19 @@ describe("remapBlocksForCollapse — boundary cases", () => {
   it("block straddling bottom boundary stays visible", () => {
     const r = remapBlocksForCollapse([block(64 * 21, 64 * 2, "evening")], g);
     expect(r.visible).toHaveLength(1);
-    expect(r.bottomCollapsedPageIds).toEqual([]);
+    expect(idsOf(r.bottomCollapsed)).toEqual([]);
     expect(r.visible[0]!.top).toBe(g.middleStart + 15 * 64);
   });
 
   it("block ending exactly at topHour boundary → top-collapsed", () => {
     const r = remapBlocksForCollapse([block(64 * 4, 64 * 2, "early")], g);
-    expect(r.topCollapsedPageIds).toEqual(["early"]);
+    expect(idsOf(r.topCollapsed)).toEqual(["early"]);
     expect(r.visible).toHaveLength(0);
   });
 
   it("block starting exactly at bottomHour → bottom-collapsed", () => {
     const r = remapBlocksForCollapse([block(64 * 22, 64 * 2, "late")], g);
-    expect(r.bottomCollapsedPageIds).toEqual(["late"]);
+    expect(idsOf(r.bottomCollapsed)).toEqual(["late"]);
     expect(r.visible).toHaveLength(0);
   });
 
@@ -1178,8 +1252,8 @@ describe("remapBlocksForCollapse — boundary cases", () => {
       [block(64 * 2, 64, "early"), block(64 * 23, 64, "late")],
       noCollapse
     );
-    expect(r.topCollapsedPageIds).toEqual([]);
-    expect(r.bottomCollapsedPageIds).toEqual([]);
+    expect(idsOf(r.topCollapsed)).toEqual([]);
+    expect(idsOf(r.bottomCollapsed)).toEqual([]);
     expect(r.visible).toHaveLength(2);
   });
 
@@ -1188,7 +1262,7 @@ describe("remapBlocksForCollapse — boundary cases", () => {
       [block(0, 32, "first"), block(32, 32, "second"), block(64, 32, "third")],
       g
     );
-    expect(r.topCollapsedPageIds).toEqual(["first", "second", "third"]);
+    expect(idsOf(r.topCollapsed)).toEqual(["first", "second", "third"]);
   });
 
   it("tags top-straddling blocks with straddlesTopBand", () => {

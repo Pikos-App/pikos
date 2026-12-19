@@ -549,6 +549,64 @@ appTest("events in a collapsed band render as a clickable +N more pill", async (
   await expect(app.getByRole("button", { name: /Early bird/ }).first()).toBeVisible();
 });
 
+/** A block by the title it leads its accessible name with. */
+function blockNamed(app: Page, title: string) {
+  return calendarRegion(app).getByRole("button", { name: new RegExp(`^${title}, `) });
+}
+
+async function boxOf(target: Locator) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("no box: the target isn't drawn");
+  return box;
+}
+
+appTest("a chain of overlapping pages shows every page in a week column", async ({ app }) => {
+  await app.setViewportSize({ height: 900, width: 1440 });
+  await quickAdd(app, "Planning today 5pm to 7pm");
+  await quickAdd(app, "Design today 5:45pm to 7:15pm");
+  await quickAdd(app, "Recap today 6:30pm to 7pm");
+  await quickAdd(app, "Dinner today 7:30pm to 9pm");
+  await openCalendarMode(app);
+
+  for (const title of ["Planning", "Design", "Recap", "Dinner"]) {
+    await expect(blockNamed(app, title)).toBeVisible();
+  }
+  await expect(calendarRegion(app).getByRole("button", { name: /^\d+ more pages?: / })).toHaveCount(
+    0
+  );
+  // Each indents one step past what's running when it starts; Dinner starts a clear column.
+  const [planning, design, recap, dinner] = await Promise.all(
+    ["Planning", "Design", "Recap", "Dinner"].map((title) => boxOf(blockNamed(app, title)))
+  );
+  expect(design!.x).toBeGreaterThan(planning!.x);
+  expect(recap!.x).toBeGreaterThan(design!.x);
+  expect(dinner!.x).toBe(planning!.x);
+});
+
+appTest(
+  "same-time pages split longest first, and a pill clear of their titles says when the rest are",
+  async ({ app }) => {
+    await app.setViewportSize({ height: 900, width: 1440 });
+    await quickAdd(app, "Call dentist today 1pm to 1:15pm");
+    await quickAdd(app, "Deep work today 1pm to 4pm");
+    await quickAdd(app, "Review today 1pm to 2pm");
+    await quickAdd(app, "Standup today 1pm to 1:30pm");
+    await openCalendarMode(app);
+
+    const deepWork = await boxOf(blockNamed(app, "Deep work"));
+    const review = await boxOf(blockNamed(app, "Review"));
+    expect(deepWork.x).toBeLessThan(review.x);
+    expect(deepWork.y).toBe(review.y);
+
+    const pill = calendarRegion(app).getByRole("button", {
+      name: "2 more pages at 1pm: Standup, Call dentist",
+    });
+    await expect(pill).toHaveText("+2 at 1pm");
+    // In the free space under Review, off both titles.
+    expect((await boxOf(pill)).y).toBeGreaterThanOrEqual(review.y + review.height - 1);
+  }
+);
+
 appTest("Jump to current week button returns to today's week", async ({ app }) => {
   await openCalendarMode(app);
   const heading = app.getByRole("heading", { name: "Visible week" });

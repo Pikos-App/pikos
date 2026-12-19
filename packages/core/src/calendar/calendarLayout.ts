@@ -1,5 +1,6 @@
 import { addDays, parseISO, startOfDay } from "date-fns";
 
+import { formatTimeRange } from "../format/formatTime";
 import type { PageSummary } from "../types";
 import { formatDateOnly, getLocalTimezone } from "../utils/dates";
 import { resolveSyncedInstant } from "../utils/syncedTime";
@@ -7,7 +8,6 @@ import { isAllDayPage } from "./allDayLayout";
 import {
   CASCADE_OFFSET_PCT,
   COMPACT_BLOCK_HEIGHT,
-  MAX_VISIBLE_CASCADE_DEPTH,
   MIN_TIMED_MINUTES,
   OVERFLOW_MIN_WIDTH_PX,
   VISIBLE_HOURS,
@@ -36,9 +36,12 @@ export interface CalendarBlock {
   /** Percent of the day column's width (0..100). */
   leftPct: number;
   widthPct: number;
-  /** Cascade column index (0 = host, 1 = first cascade, ...). Beyond `MAX_VISIBLE_CASCADE_DEPTH`
-   * a block folds into the "+N more" pill whatever its width. */
+  /** One past the deepest page still running when this one starts, 0 for none: the depth the
+   *  phone's port computes. The block's indent can be shallower, where close-top pages share one
+   *  indent side by side (`split`). */
   cascadeDepth: number;
+  /** Set on pages whose titles would collide, which share one slot side by side. */
+  split?: BlockSplit;
   /** The event started before this day. */
   isContinuationBefore?: boolean;
   /** The event extends past the end of this day's grid. */
@@ -49,47 +52,60 @@ export interface CalendarBlock {
   straddlesBottomBand?: boolean;
 }
 
+/** A side-by-side slot shared by pages whose titles would collide. */
+export interface BlockSplit {
+  /** Unique within a day. */
+  group: number;
+  /** Place in the slot, 0 leftmost: longest first, then earliest, then `compareRawOrder`. */
+  rank: number;
+  slotLeftPct: number;
+  slotWidthPct: number;
+}
+
 /**
- * What an overflow pill needs, kept apart from CalendarBlock so the pill isn't a synthetic
- * page. It takes the slot of its cluster's rightmost collapsed event, widened to a floor so
- * "+N more" stays legible on narrow columns, and renders as one chip at the slot's top.
+ * The "+N" that stands for pages folded out of a column, kept apart from CalendarBlock so the pill
+ * isn't a synthetic page.
  */
 export interface OverflowPill {
-  /** Top of the topmost collapsed event, in pixels from the grid top. */
   top: number;
   height: number;
   leftPct: number;
   widthPct: number;
-  pageIds: string[];
-  /** Too narrow for "+N more", so the pill reads "+N". */
+  /** In time order, longer first. */
+  blocks: CalendarBlock[];
+  /** When the folded pages start, "at 1pm" or "9–10:30am"; absent for a collapsed band's pill. */
+  when?: string;
+  /** Too narrow for the label, so the pill reads "+N". */
   countOnly: boolean;
 }
 
-/** Below this, "+N more" wraps or clips. */
+/** Below this, the pill's label wraps or clips. */
 const MIN_PILL_HEIGHT_PX = 14;
 
-/** Pill width floor at the default zoom, so "+N more" stays legible in a very narrow slot. */
-const PILL_MIN_WIDTH_PX = 64;
+/** A pill's label is sized by count of characters at this width each (px at zoom 1), plus
+ *  `PILL_PADDING_PX`. The calendar's small UI text averages under it. */
+const PILL_CHAR_PX = 5.5;
+const PILL_PADDING_PX = 8;
 
-/** Share of the column the pill may take, so it doesn't cover the event beside it. Where that
- * is less than the label needs, the pill drops the "more" rather than clipping to "+3 mor". */
-const PILL_MAX_WIDTH_PCT = 50;
+/** Gap kept between a pill and the column's right edge. */
+const PILL_EDGE_PX = 2;
+
+/** How far past its pages a pill looks for free space before settling for a page's body: an
+ *  hour of grid, in quarter-hour chip heights. */
+const PILL_FREE_REACH_CHIPS = 4;
 
 /**
- * Collapses blocks that would render narrower than OVERFLOW_MIN_WIDTH_PX, or deeper than
- * MAX_VISIBLE_CASCADE_DEPTH, into one "+N more" pill per overlap cluster. Returns the surviving
- * blocks and the pills; with `columnWidth <= 0` (not measured yet) the input comes back
- * unchanged.
+ * Folds the blocks a column is too narrow to draw into "+N" pills, and returns what survives. With
+ * `columnWidth <= 0` (not measured yet) the input comes back unchanged.
  *
- * A cluster's first event never collapses, and each cluster gets its own pill. One pill per day
- * with no survivor let a 50/50 split whose halves both fell under the width floor vanish into a
- * pill beside some other cluster hours away, so a column narrowing by a pixel emptied whole
- * mornings.
+ * A block folds when it would be narrower than OVERFLOW_MIN_WIDTH_PX (scaled by the zoom). Pages
+ * sharing a split slot keep as many as fit, longest first, and the survivors take the slot back
+ * between them. A block at the column's left edge never folds, so a narrowing column can't empty a
+ * stretch of the day.
  *
- * A first event left alone beside its pill takes the column back, unless the pill would sit on its
- * title. Kept to its half of a split, at a large text size it had room for its checkbox only.
- *
- * The pill's width floor scales with the text, because its label does.
+ * Each run of folded pages that overlap gets one pill. It goes in free space at or soon after
+ * their time, else in the body of a page drawn over that time, and never on a drawn title or
+ * another pill: a pill over a title hid it and took clicks aimed at that page.
  */
 export function collapseUnderWidth(
   blocks: CalendarBlock[],
@@ -98,118 +114,173 @@ export function collapseUnderWidth(
   zoom = 1
 ): { visible: CalendarBlock[]; pills: OverflowPill[] } {
   if (columnWidth <= 0) return { pills: [], visible: blocks };
+
   const minWidthPx = OVERFLOW_MIN_WIDTH_PX * zoom;
-  const collapsedIds = new Set<string>();
-  const widened = new Map<CalendarBlock, CalendarBlock>();
+  const folded = new Set<CalendarBlock>();
+  const resplit = new Map<CalendarBlock, CalendarBlock>();
+
+  for (const members of splitGroups(blocks)) {
+    const { slotLeftPct, slotWidthPct } = members[0]!.split!;
+    const slotPx = (slotWidthPct / 100) * columnWidth;
+    const fits = Math.floor(slotPx / minWidthPx + ROUNDING_SLACK);
+    const keep = Math.min(members.length, Math.max(fits, slotLeftPct === 0 ? 1 : 0));
+    const fillsSlot = members.every((b) => Math.abs(b.widthPct * keep - slotWidthPct) < 0.01);
+    if (keep === members.length && fillsSlot) continue;
+
+    const widthPct = keep > 0 ? slotWidthPct / keep : 0;
+    members.forEach((b, i) => {
+      if (i < keep) resplit.set(b, { ...b, leftPct: slotLeftPct + i * widthPct, widthPct });
+      else folded.add(b);
+    });
+  }
+
+  for (const b of blocks) {
+    const isTooNarrow = fallsShortOf((b.widthPct / 100) * columnWidth, minWidthPx);
+    if (!b.split && b.leftPct > 0 && isTooNarrow) folded.add(b);
+  }
+
+  if (folded.size === 0 && resplit.size === 0) return { pills: [], visible: blocks };
+
+  const visible = blocks.filter((b) => !folded.has(b)).map((b) => resplit.get(b) ?? b);
   const pills: OverflowPill[] = [];
-  for (const cluster of groupByPixelOverlap(blocks)) {
-    const first = cluster.reduce((best, b) =>
-      b.leftPct < best.leftPct || (b.leftPct === best.leftPct && b.top < best.top) ? b : best
-    );
-    const collapsed = cluster.filter(
-      (b) =>
-        b !== first &&
-        (b.cascadeDepth > MAX_VISIBLE_CASCADE_DEPTH ||
-          (b.widthPct / 100) * columnWidth < minWidthPx)
-    );
-    if (collapsed.length === 0) continue;
-    let pill = pillFor(collapsed, columnWidth, chipHeight, zoom);
-    let covered = coveredTitles(cluster, first, collapsed, pill);
-    while (covered.length > 0) {
-      collapsed.push(...covered);
-      pill = pillFor(sortedLike(cluster, collapsed), columnWidth, chipHeight, zoom);
-      covered = coveredTitles(cluster, first, collapsed, pill);
-    }
-    for (const b of collapsed) collapsedIds.add(b.page.id);
-    pills.push(pill);
-
-    const standsAlone = collapsed.length === cluster.length - 1;
-    const pillClearsTitle = Math.abs(first.top - pill.top) >= pill.height;
-    if (standsAlone && pillClearsTitle) {
-      widened.set(first, { ...first, widthPct: 100 - first.leftPct });
-    }
+  const foldedRuns = groupByPixelOverlap(blocks.filter((b) => folded.has(b)));
+  for (const run of foldedRuns) {
+    pills.push(placePill(run, visible, pills, { chipHeight, columnWidth, zoom }));
   }
-  if (pills.length === 0) return { pills, visible: blocks };
-  return {
-    pills,
-    visible: blocks.filter((b) => !collapsedIds.has(b.page.id)).map((b) => widened.get(b) ?? b),
-  };
+
+  return { pills, visible };
 }
 
-/** Blocks whose pixel spans connect, the relation the layout cascades by. Each cluster keeps the
- *  input order, which is the order a pill lists them in. */
-function groupByPixelOverlap(blocks: CalendarBlock[]): CalendarBlock[][] {
-  const clusterOf = new Map<CalendarBlock, number>();
-  let cluster = -1;
-  let clusterEnd = Number.NEGATIVE_INFINITY;
-  for (const b of [...blocks].sort((x, y) => x.top - y.top)) {
-    if (b.top >= clusterEnd) cluster++;
-    clusterEnd = Math.max(clusterEnd, b.top + b.height);
-    clusterOf.set(b, cluster);
+/** Absorbs float error in a width ratio, so a slot exactly two floors wide holds two. */
+const ROUNDING_SLACK = 1e-6;
+
+/** Members of each split slot, by rank. */
+function splitGroups(blocks: CalendarBlock[]): CalendarBlock[][] {
+  const groups = new Map<number, CalendarBlock[]>();
+  for (const b of blocks) {
+    if (!b.split) continue;
+    const members = groups.get(b.split.group) ?? [];
+    members.push(b);
+    groups.set(b.split.group, members);
   }
-  const clusters: CalendarBlock[][] = Array.from({ length: cluster + 1 }, () => []);
-  for (const b of blocks) clusters[clusterOf.get(b)!]!.push(b);
-  return clusters;
-}
 
-/** Blocks still showing whose title row the pill would sit on. Without this, with three pages at
- *  one time the third's pill landed on the second and read "+1 more" over a page nobody could see. */
-function coveredTitles(
-  cluster: CalendarBlock[],
-  first: CalendarBlock,
-  collapsed: CalendarBlock[],
-  pill: OverflowPill
-): CalendarBlock[] {
-  return cluster.filter((b) => {
-    if (b === first || collapsed.includes(b)) return false;
-    const sharesColumn =
-      b.leftPct < pill.leftPct + pill.widthPct && pill.leftPct < b.leftPct + b.widthPct;
-    const titleUnderPill = Math.abs(b.top - pill.top) < pill.height;
-    return sharesColumn && titleUnderPill;
-  });
-}
-
-/** `blocks` in the order `cluster` holds them, which is the order a pill lists them in. */
-function sortedLike(cluster: CalendarBlock[], blocks: CalendarBlock[]): CalendarBlock[] {
-  return cluster.filter((b) => blocks.includes(b));
-}
-
-function pillFor(
-  collapsed: CalendarBlock[],
-  columnWidth: number,
-  chipHeight: number,
-  zoom: number
-): OverflowPill {
-  const slotHost = collapsed.reduce(
-    (best, b) => (b.leftPct > best.leftPct ? b : best),
-    collapsed[0]!
+  return [...groups.values()].map((members) =>
+    members.sort((a, b) => a.split!.rank - b.split!.rank)
   );
-  const labelPx = PILL_MIN_WIDTH_PX * zoom;
-  const minPillPct = Math.min(PILL_MAX_WIDTH_PCT, (labelPx / columnWidth) * 100);
-  const widthPct = Math.max(slotHost.widthPct, minPillPct);
-  const leftPct = Math.min(slotHost.leftPct, 100 - widthPct);
+}
 
+/** Blocks whose pixel spans connect. */
+function groupByPixelOverlap(blocks: CalendarBlock[]): CalendarBlock[][] {
+  const runs: CalendarBlock[][] = [];
+  let runEnd = Number.NEGATIVE_INFINITY;
+  for (const b of [...blocks].sort((x, y) => x.top - y.top)) {
+    if (b.top >= runEnd || runs.length === 0) runs.push([]);
+    runs[runs.length - 1]!.push(b);
+    runEnd = Math.max(runEnd, b.top + b.height);
+  }
+
+  return runs;
+}
+
+/** How much of a drawn block is its title and time rows, which nothing may cover. */
+function titleZoneHeight(block: CalendarBlock, zoom: number): number {
+  return block.isCompact ? block.height : Math.min(block.height, CASCADE_MIN_TOP_GAP_PX * zoom);
+}
+
+interface PillMetrics {
+  columnWidth: number;
+  chipHeight: number;
+  zoom: number;
+}
+
+function placePill(
+  run: CalendarBlock[],
+  visible: CalendarBlock[],
+  placed: OverflowPill[],
+  { chipHeight, columnWidth, zoom }: PillMetrics
+): OverflowPill {
+  const ordered = [...run].sort(
+    (a, b) =>
+      a.startDate.getTime() - b.startDate.getTime() ||
+      b.endDate.getTime() - a.endDate.getTime() ||
+      compareStable(a.page, b.page)
+  );
+  const when = foldedWhen(ordered);
   const height = Math.max(chipHeight, MIN_PILL_HEIGHT_PX);
+  const roomPx = columnWidth - 2 * PILL_EDGE_PX;
+  const fullPx = pillLabelPx(`+${ordered.length} ${when ?? "more"}`, zoom);
+  const countOnly = fallsShortOf(roomPx, fullPx);
+  const widthPx = Math.min(roomPx, countOnly ? pillLabelPx(`+${ordered.length}`, zoom) : fullPx);
+  const x0 = columnWidth - PILL_EDGE_PX - widthPx;
+  const x1 = columnWidth - PILL_EDGE_PX;
+
+  const sharesX = (left: number, right: number) => left < x1 - 0.5 && x0 + 0.5 < right;
+  const crosses = (top: number, bottom: number, y: number) => top < y + height && y < bottom;
+  const blocksInX = visible.filter((b) =>
+    sharesX((b.leftPct / 100) * columnWidth, ((b.leftPct + b.widthPct) / 100) * columnWidth)
+  );
+  const pillsInX = placed.filter((p) =>
+    sharesX((p.leftPct / 100) * columnWidth, ((p.leftPct + p.widthPct) / 100) * columnWidth)
+  );
+
+  function spotAt(y: number): "taken" | "body" | "free" {
+    const onPill = pillsInX.some((p) => crosses(p.top, p.top + p.height, y));
+    const onTitle = blocksInX.some((b) => crosses(b.top, b.top + titleZoneHeight(b, zoom), y));
+    if (onPill || onTitle) return "taken";
+
+    return blocksInX.some((b) => crosses(b.top, b.top + b.height, y)) ? "body" : "free";
+  }
+
+  const foldTop = Math.min(...ordered.map((b) => b.top));
+  const foldBottom = Math.max(...ordered.map((b) => b.top + b.height));
+  const edges = [
+    foldTop,
+    ...blocksInX.flatMap((b) => [b.top + titleZoneHeight(b, zoom), b.top + b.height]),
+    ...pillsInX.map((p) => p.top + p.height),
+  ];
+  const candidates = [...new Set(edges.filter((y) => y >= foldTop))].sort((a, b) => a - b);
+  const freeReach = foldBottom + PILL_FREE_REACH_CHIPS * chipHeight;
+  const top =
+    candidates.find((y) => y <= freeReach && spotAt(y) === "free") ??
+    candidates.find((y) => spotAt(y) !== "taken") ??
+    foldTop;
 
   return {
-    countOnly: fallsShortOf((widthPct / 100) * columnWidth, labelPx),
+    blocks: ordered,
+    countOnly,
     height,
-    leftPct,
-    pageIds: collapsed.map((b) => b.page.id),
-    top: slotHost.top,
-    widthPct,
+    leftPct: (x0 / columnWidth) * 100,
+    top,
+    widthPct: (widthPx / columnWidth) * 100,
+    ...(when ? { when } : {}),
   };
+}
+
+function pillLabelPx(label: string, zoom: number): number {
+  return (label.length * PILL_CHAR_PX + PILL_PADDING_PX) * zoom;
+}
+
+/** "at 1pm" when the folded pages start together, else the span of their starts. A page carried
+ *  over from the day before has no start on this day, so the pill names no time. */
+function foldedWhen(ordered: CalendarBlock[]): string | undefined {
+  if (ordered.some((b) => b.isContinuationBefore)) return undefined;
+
+  const first = ordered[0]!.startDate;
+  const last = ordered[ordered.length - 1]!.startDate;
+  const startTogether = first.getTime() === last.getTime();
+
+  return startTogether ? `at ${formatTimeRange(first, first)}` : formatTimeRange(first, last);
 }
 
 /**
  * A day's blocks remapped against a collapse geometry. Blocks fully inside a collapsed band
- * leave `visible` and their ids go to that band's list, for one `+N more` chip. Blocks
+ * leave `visible` for that band's list, for one `+N more` chip. Blocks
  * straddling a boundary stay, with `top` and `height` rewritten through the geometry.
  */
 export interface RemappedBlocks {
   visible: CalendarBlock[];
-  topCollapsedPageIds: string[];
-  bottomCollapsedPageIds: string[];
+  topCollapsed: CalendarBlock[];
+  bottomCollapsed: CalendarBlock[];
 }
 
 export function remapBlocksForCollapse(
@@ -219,19 +290,19 @@ export function remapBlocksForCollapse(
 ): RemappedBlocks {
   const { config, hourHeight } = geometry;
   const visible: CalendarBlock[] = [];
-  const topCollapsedPageIds: string[] = [];
-  const bottomCollapsedPageIds: string[] = [];
+  const topCollapsed: CalendarBlock[] = [];
+  const bottomCollapsed: CalendarBlock[] = [];
 
   for (const b of blocks) {
     const startHour = b.top / hourHeight;
     const endHour = (b.top + b.height) / hourHeight;
 
     if (config.topCollapsed && !fallsShortOf(config.topHour, endHour)) {
-      topCollapsedPageIds.push(b.page.id);
+      topCollapsed.push(b);
       continue;
     }
     if (config.bottomCollapsed && !fallsShortOf(startHour, config.bottomHour)) {
-      bottomCollapsedPageIds.push(b.page.id);
+      bottomCollapsed.push(b);
       continue;
     }
 
@@ -261,12 +332,8 @@ export function remapBlocksForCollapse(
     });
   }
 
-  return { bottomCollapsedPageIds, topCollapsedPageIds, visible };
+  return { bottomCollapsed, topCollapsed, visible };
 }
-
-/** Deeper events all land at this indent and keep stacking in DOM order, so each still shows a
- * left edge from the host underneath. */
-const CASCADE_MAX_LEFT_PCT = 60;
 
 /** Overlapping events with tops closer than this (px, about a two-line title and time row) are
  * split into equal sub-columns, because cascading them would put both titles in the same band. */
@@ -363,9 +430,10 @@ export function warmBlockInstants(pages: PageSummary[]): void {
 /**
  * Positioned blocks for `day`; all-day events are excluded (see `buildAllDayItems`).
  *
- * Overlaps nest as a cascade: each deeper overlap indents right by CASCADE_OFFSET_PCT and paints
- * over its host, so the host's title stays visible. Events whose tops are within
- * CASCADE_MIN_TOP_GAP_PX can't cascade legibly, so they split into equal side-by-side columns.
+ * A page indents CASCADE_OFFSET_PCT past the pages still running when it starts and paints over
+ * them, so every title stays in sight. Pages whose tops are within CASCADE_MIN_TOP_GAP_PX would
+ * put their titles in one band, so they share one indent side by side instead (`split`).
+ * `collapseUnderWidth` then folds what the measured column can't hold.
  *
  * An event spanning midnight appears on each day it touches, with `isContinuationBefore` and
  * `isContinuationAfter` marking the cut edges.
@@ -388,74 +456,52 @@ export function buildDayBlocks(
 
   raws.sort(compareRawOrder);
 
-  const clusters = groupIntoClusters(raws);
   const blocks: CalendarBlock[] = [];
+  let splitGroup = 0;
 
-  for (const cluster of clusters) {
-    const assignments = assignColumns(cluster);
+  for (const cluster of groupIntoClusters(raws)) {
+    const depths = cascadeDepths(cluster);
     const components = findTextCollisionComponents(cluster, metrics.zoom);
+    const indents = componentIndents(cluster, components);
 
-    for (let i = 0; i < cluster.length; i++) {
-      const raw = cluster[i]!;
-      const component = components[i]!;
-      let leftPct: number;
-      let widthPct: number;
+    components.forEach((component, c) => {
+      const slotLeftPct = Math.min(indents[c]! * CASCADE_OFFSET_PCT, 100);
+      const slotWidthPct = 100 - slotLeftPct;
+      const isSplit = component.length > 1;
+      const group = isSplit ? splitGroup++ : -1;
+      const widthPct = slotWidthPct / component.length;
 
-      // A close-top pair changes the layout, never the depth, or a pair at cluster columns 2 and 3
-      // would stay visible past MAX_VISIBLE_CASCADE_DEPTH.
-      const cascadeDepth = assignments[i]!;
-
-      // Only a pair that owns the cluster host splits 50/50; a mid-cluster pair would paint at
-      // leftPct 0 over the real host.
-      const splitsClusterHost =
-        component.length > 1 && component.some((idx) => assignments[idx]! === 0);
-
-      if (splitsClusterHost) {
-        const subCol = component.indexOf(i);
-        if (subCol === 0) {
-          leftPct = 0;
-          widthPct = 50;
-        } else {
-          leftPct = 50;
-          widthPct = 50;
-        }
-      } else {
-        leftPct = Math.min(cascadeDepth * CASCADE_OFFSET_PCT, CASCADE_MAX_LEFT_PCT);
-        widthPct = 100 - leftPct;
-      }
-
-      // Defensive: no block may render past its day column's edge.
-      if (leftPct < 0) leftPct = 0;
-      if (leftPct > 100) leftPct = 100;
-      if (widthPct < 0) widthPct = 0;
-      if (leftPct + widthPct > 100) widthPct = 100 - leftPct;
-
-      blocks.push({
-        cascadeDepth,
-        endDate: raw.endDate,
-        height: raw.height,
-        isCompact: raw.isCompact,
-        leftPct,
-        page: raw.page,
-        startDate: raw.startDate,
-        top: raw.top,
-        widthPct,
-        ...(raw.isContinuationAfter ? { isContinuationAfter: true as const } : {}),
-        ...(raw.isContinuationBefore ? { isContinuationBefore: true as const } : {}),
-      });
-    }
+      [...component]
+        .sort((x, y) => compareSplitOrder(cluster[x]!, cluster[y]!))
+        .forEach((i, rank) => {
+          const raw = cluster[i]!;
+          blocks.push({
+            cascadeDepth: depths[i]!,
+            endDate: raw.endDate,
+            height: raw.height,
+            isCompact: raw.isCompact,
+            leftPct: slotLeftPct + rank * widthPct,
+            page: raw.page,
+            startDate: raw.startDate,
+            top: raw.top,
+            widthPct,
+            ...(isSplit ? { split: { group, rank, slotLeftPct, slotWidthPct } } : {}),
+            ...(raw.isContinuationAfter ? { isContinuationAfter: true as const } : {}),
+            ...(raw.isContinuationBefore ? { isContinuationBefore: true as const } : {}),
+          });
+        });
+    });
   }
 
-  // Deeper cascades come later in the DOM so they paint over their hosts.
-  blocks.sort((a, b) => a.leftPct - b.leftPct || a.top - b.top);
+  // A page paints over every page running when it starts, which all start no later.
+  blocks.sort((a, b) => a.top - b.top || a.leftPct - b.leftPct);
 
   return blocks;
 }
 
 /**
- * Connected components of events whose tops are close enough for their headers to collide. Each
- * event maps to its component's cluster indices (itself included), sorted by visual position. A
- * component of one cascades; two or more split into a 50% host and a right-half cascade.
+ * Connected components of events whose tops are close enough for their headers to collide, as
+ * cluster indices, each sorted by `compareRawOrder` and the components by their first member.
  *
  * A chip clashes with another event only when it lands in that event's header area, and two
  * chips only at near-identical times. This keeps a 2h block with three point reminders inside
@@ -476,29 +522,27 @@ function findTextCollisionComponents(cluster: RawBlock[], zoom: number): number[
     }
   }
 
-  const compIdOf = new Array<number>(cluster.length).fill(-1);
-  const componentMembers: number[][] = [];
+  const seen = new Array<boolean>(cluster.length).fill(false);
+  const components: number[][] = [];
   for (let i = 0; i < cluster.length; i++) {
-    if (compIdOf[i] !== -1) continue;
-    const id = componentMembers.length;
+    if (seen[i]) continue;
     const stack = [i];
     const members: number[] = [];
-    compIdOf[i] = id;
+    seen[i] = true;
     while (stack.length > 0) {
       const v = stack.pop()!;
       members.push(v);
       for (const u of adj[v]!) {
-        if (compIdOf[u] === -1) {
-          compIdOf[u] = id;
+        if (!seen[u]) {
+          seen[u] = true;
           stack.push(u);
         }
       }
     }
-    members.sort((a, b) => compareRawOrder(cluster[a]!, cluster[b]!));
-    componentMembers.push(members);
+    components.push(members.sort((a, b) => a - b));
   }
 
-  return cluster.map((_, i) => componentMembers[compIdOf[i]!]!);
+  return components;
 }
 
 /**
@@ -525,34 +569,43 @@ function groupIntoClusters(raws: RawBlock[]): RawBlock[][] {
   return clusters;
 }
 
-/**
- * Greedy sweep-line column assignment within one cluster; the result is parallel to `cluster`.
- *
- * A freed column N is not reused while column N+1 is alive. Cascade draws col 0 at full width,
- * so the new event would paint behind the higher cascade as a thin sliver on the left. It takes
- * a column right of every live one so it paints on top.
- */
-function assignColumns(cluster: RawBlock[]): number[] {
-  const columnOverlapEnds: number[] = [];
-  const assignments: number[] = new Array<number>(cluster.length);
+/** Whether `earlier`, ordered before `raw`, is still running when `raw` starts. */
+function isRunningAt(earlier: RawBlock, raw: RawBlock): boolean {
+  return earlier.overlapEnd.getTime() > raw.visualStart.getTime();
+}
 
-  for (let i = 0; i < cluster.length; i++) {
-    const raw = cluster[i]!;
-    const startMs = raw.visualStart.getTime();
-    let assigned = -1;
-    for (let col = columnOverlapEnds.length - 1; col >= 0; col--) {
-      if (columnOverlapEnds[col]! > startMs) break;
-      assigned = col;
+/**
+ * Each page's depth, one past the deepest page still running when it starts; parallel to
+ * `cluster`. The page paints over everything running, so its title can't be covered.
+ */
+function cascadeDepths(cluster: RawBlock[]): number[] {
+  const depths: number[] = [];
+  cluster.forEach((raw, i) => {
+    let depth = 0;
+    for (let j = 0; j < i; j++) {
+      if (isRunningAt(cluster[j]!, raw)) depth = Math.max(depth, depths[j]! + 1);
     }
-    if (assigned === -1) {
-      assigned = columnOverlapEnds.length;
-      columnOverlapEnds.push(raw.overlapEnd.getTime());
-    } else {
-      columnOverlapEnds[assigned] = raw.overlapEnd.getTime();
+    depths.push(depth);
+  });
+
+  return depths;
+}
+
+/** `cascadeDepths` for whole collision components, which share one indent: one past the deepest
+ *  earlier component running when any member starts. Parallel to `components`. */
+function componentIndents(cluster: RawBlock[], components: number[][]): number[] {
+  const indentOf = new Map<number, number>();
+  return components.map((component) => {
+    let indent = 0;
+    for (const m of component) {
+      for (const [j, placed] of indentOf) {
+        if (isRunningAt(cluster[j]!, cluster[m]!)) indent = Math.max(indent, placed + 1);
+      }
     }
-    assignments[i] = assigned;
-  }
-  return assignments;
+    for (const m of component) indentOf.set(m, indent);
+
+    return indent;
+  });
 }
 
 interface RawBlock {
@@ -571,22 +624,43 @@ interface RawBlock {
 }
 
 /**
- * The one visual order for blocks sharing a slot: top, start, title, a real page ahead of a
- * repeating occurrence, then id. Cascade depth and the close-top split both read it, so they can't
- * disagree on a tie.
+ * The one order the layout reads pages in: top, start, longer first, then `compareStable`. Depth
+ * and the collision components both read it, so they can't disagree on a tie.
+ */
+function compareRawOrder(a: RawBlock, b: RawBlock): number {
+  return (
+    a.top - b.top ||
+    a.startDate.getTime() - b.startDate.getTime() ||
+    b.overlapEnd.getTime() - a.overlapEnd.getTime() ||
+    compareStable(a.page, b.page)
+  );
+}
+
+/** Left to right in a split slot: the page owning the most time takes the left, so a long page
+ *  is never the one squeezed out by a short one. */
+function compareSplitOrder(a: RawBlock, b: RawBlock): number {
+  const lengthA = a.overlapEnd.getTime() - a.visualStart.getTime();
+  const lengthB = b.overlapEnd.getTime() - b.visualStart.getTime();
+
+  return (
+    lengthB - lengthA || a.startDate.getTime() - b.startDate.getTime() || compareRawOrder(a, b)
+  );
+}
+
+/**
+ * The tiebreak for pages alike in time: title, then a real page ahead of a repeating occurrence,
+ * then id.
  *
  * Title outranks id because completing an occurrence swaps the page for a done clone with a
  * fresh uuid, and an id-first tiebreak would re-decide which of two same-start events hosts the
  * slot, visibly swapping the pair. A page moved onto a date its own series repeats on shares that
  * occurrence's title and time, so without the occurrence rank a random id chose which one folded.
  */
-function compareRawOrder(a: RawBlock, b: RawBlock): number {
+function compareStable(a: PageSummary, b: PageSummary): number {
   return (
-    a.top - b.top ||
-    a.startDate.getTime() - b.startDate.getTime() ||
-    a.page.title.localeCompare(b.page.title) ||
-    Number("originalDate" in a.page) - Number("originalDate" in b.page) ||
-    a.page.id.localeCompare(b.page.id)
+    a.title.localeCompare(b.title) ||
+    Number("originalDate" in a) - Number("originalDate" in b) ||
+    a.id.localeCompare(b.id)
   );
 }
 

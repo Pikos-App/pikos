@@ -507,7 +507,7 @@ appTest(
 
     await appTest.step("QADD-16 in the folded early hours, the pill holding it is", async () => {
       await add("red eye today 1am");
-      await expect(calendar.getByRole("button", { name: "1 more page" })).toHaveClass(
+      await expect(calendar.getByRole("button", { name: "1 more page: red eye" })).toHaveClass(
         /animate-highlight-flash/
       );
     });

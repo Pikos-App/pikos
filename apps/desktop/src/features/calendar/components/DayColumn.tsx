@@ -41,7 +41,7 @@ const PILL_OUTER_EDGE_PAD = 2;
  * Pills hug the band's outer edge, leaving its inner edge clear for straddling blocks to intrude.
  */
 function makeCollapsedBandPill(
-  pageIds: string[],
+  blocks: CalendarBlock[],
   bandTop: number,
   bandHeight: number,
   edge: "top" | "bottom"
@@ -51,7 +51,7 @@ function makeCollapsedBandPill(
     edge === "top"
       ? bandTop + PILL_OUTER_EDGE_PAD
       : bandTop + bandHeight - pillHeight - PILL_OUTER_EDGE_PAD;
-  return { countOnly: false, height: pillHeight, leftPct: 0, pageIds, top, widthPct: 100 };
+  return { blocks, countOnly: false, height: pillHeight, leftPct: 0, top, widthPct: 100 };
 }
 
 export interface BlockDragStartInfo {
@@ -146,8 +146,8 @@ export function DayColumn({
 
   const rawBlocks = buildDayBlocks(pages, day, metrics);
   const {
-    bottomCollapsedPageIds,
-    topCollapsedPageIds,
+    bottomCollapsed,
+    topCollapsed,
     visible: blocks,
   } = remapBlocksForCollapse(rawBlocks, geometry, metrics.compactBlockHeight);
   const isToday = isSameDay(now, day);
@@ -185,7 +185,6 @@ export function DayColumn({
     metrics.zoom
   );
   const blockKeyList = blockKeys(visibleBlocks, occurrences);
-  const pagesById = new Map(pages.map((p) => [p.id, p]));
 
   const [draft, setDraft] = useState<{ startY: number; endY: number } | null>(null);
 
@@ -495,27 +494,25 @@ export function DayColumn({
           );
         })}
         {pills.map((pill) => (
+          // Keyed like its first block, so ticking a page in its open list keeps the list open.
           <OverflowPill
-            key={pill.pageIds[0]}
+            key={blockKeys(pill.blocks, occurrences)[0]}
             onOpen={onPageDoubleClick}
-            pagesById={pagesById}
             pill={pill}
           />
         ))}
 
-        {topCollapsedPageIds.length > 0 && (
+        {topCollapsed.length > 0 && (
           <OverflowPill
             onOpen={onPageDoubleClick}
-            pagesById={pagesById}
-            pill={makeCollapsedBandPill(topCollapsedPageIds, 0, geometry.topBandHeight, "top")}
+            pill={makeCollapsedBandPill(topCollapsed, 0, geometry.topBandHeight, "top")}
           />
         )}
-        {bottomCollapsedPageIds.length > 0 && (
+        {bottomCollapsed.length > 0 && (
           <OverflowPill
             onOpen={onPageDoubleClick}
-            pagesById={pagesById}
             pill={makeCollapsedBandPill(
-              bottomCollapsedPageIds,
+              bottomCollapsed,
               geometry.middleEnd,
               geometry.bottomBandHeight,
               "bottom"

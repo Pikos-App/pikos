@@ -85,24 +85,16 @@ export const COMPACT_MODE_WIDTH_PX = 100;
 export const TITLE_MIN_WIDTH_PX = 54;
 
 /**
- * If any block would render below this rendered width (px at calendar zoom 1, scaled by the
- * zoom), the layout collapses the smallest blocks into a `+N more` pill at the cluster's
- * right edge instead of letting their titles truncate to a single letter. It must scale with
+ * A block that would render below this width (px at calendar zoom 1, scaled by the zoom) folds
+ * into a "+N" pill instead of letting its title truncate to a single letter. It must scale with
  * the zoom: unscaled, it fell under `TITLE_MIN_WIDTH_PX` once the text grew, and a block
  * between the two showed its checkbox alone.
  */
 export const OVERFLOW_MIN_WIDTH_PX = 60;
 
 /**
- * Cascade depth that stays visible: the host (depth 0) plus this many guests. Deeper blocks
- * fold into the "+N more" pill regardless of column width, so narrow and wide layouts show
- * the same thing.
- */
-export const MAX_VISIBLE_CASCADE_DEPTH = 1;
-
-/**
  * Horizontal indent (% of day-column width) per cascade depth step, so the host's title
- * stays visible. Tuned for 7-day columns: smaller and depth-3 events become unreadable,
- * larger and the host's title is squeezed at depth 1.
+ * stays visible. Tuned for 7-day columns: smaller and a deeper page's left edge reads as a seam,
+ * larger and fewer depths fit before a page falls under OVERFLOW_MIN_WIDTH_PX.
  */
 export const CASCADE_OFFSET_PCT = 12;
