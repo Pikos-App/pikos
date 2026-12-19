@@ -263,6 +263,56 @@ appTest(
   }
 );
 
+appTest(
+  "typing keeps a third of the pane clear below the line, and a click near the bottom leaves the page still",
+  { tag: ["@EDIT-33:2"] },
+  async ({ app }) => {
+    await quickAdd(app, "a long page");
+    const editor = await openEditorForPage(app, "a long page");
+    for (let line = 0; line < 40; line++) {
+      await app.keyboard.type(`line ${line}`);
+      await app.keyboard.press("Enter");
+    }
+    await app.keyboard.type("the line being typed");
+    const scroller = editor.locator("xpath=ancestor::div[contains(@class, 'overflow-y-auto')][1]");
+    const afterFrames = () =>
+      scroller.evaluate(
+        (el) =>
+          new Promise<number>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve(el.scrollTop)));
+          })
+      );
+
+    await appTest.step("EDIT-33 the typed line sits a third of the pane up", async () => {
+      await afterFrames();
+      const { caretBottom, pane } = await scroller.evaluate((el) => ({
+        caretBottom: window.getSelection()!.getRangeAt(0).getClientRects()[0]!.bottom,
+        pane: el.getBoundingClientRect().toJSON() as DOMRect,
+      }));
+
+      expect(pane.bottom - caretBottom).toBeGreaterThanOrEqual(pane.height / 3 - 1);
+    });
+
+    await appTest.step("EDIT-33 clicking a line by the bottom edge doesn't scroll", async () => {
+      await scroller.evaluate((el) => {
+        el.scrollTop = 0;
+      });
+      const lowest = await scroller.evaluate((el) => {
+        const bottom = el.getBoundingClientRect().bottom;
+        const fits = [...el.querySelectorAll(".ProseMirror p")].map(
+          (p) => p.getBoundingClientRect().bottom <= bottom
+        );
+        return fits.lastIndexOf(true);
+      });
+      const scrollBefore = await afterFrames();
+
+      await editor.locator("p").nth(lowest).click();
+
+      expect(await afterFrames()).toBe(scrollBefore);
+    });
+  }
+);
+
 // Search drains pending writes through the same flush a quit and a window close run.
 appTest("words typed a moment ago are written before a flush returns", async ({ app }) => {
   await quickAdd(app, "Field notes");

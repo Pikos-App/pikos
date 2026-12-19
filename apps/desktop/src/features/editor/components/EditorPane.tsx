@@ -36,6 +36,7 @@ import { PikosImage } from "../extensions/PikosImage";
 import { useAutosave } from "../hooks/useAutosave";
 import { useEditorPage } from "../hooks/useEditorPage";
 import { usePageLinkTargets } from "../hooks/usePageLinkTargets";
+import { keepRoomBelowCaret } from "../utils/caretRoom";
 import { registerActiveEditor } from "../utils/imageDropBridge";
 import { looksLikeMarkdown } from "../utils/markdownPaste";
 import { loadPageContent, openPageContent, type RestOfPage } from "../utils/pageLoad";
@@ -204,6 +205,7 @@ export function EditorPane() {
         paste: finishOpeningFirst,
       },
       handlePaste: (_view, event) => handleMarkdownPaste(editorRef.current, event),
+      handleScrollToSelection: (view) => keepRoomBelowCaret(view, scrollContainerRef.current),
     },
     extensions: editorExtensions,
     onBlur: () => Keyboard.popScope("editor"),
@@ -461,7 +463,7 @@ export function EditorPane() {
         {/* flex-1 fills the rest of the scroll container so clicks below the text focus the editor */}
         {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- padding around the editor; clicks delegate focus to the ProseMirror surface which is the real keyboard target */}
         <div
-          className={`mx-auto w-full flex-1 ${LINE_WIDTH_CLASS[lineWidth]} cursor-text px-8 pt-3 pb-8`}
+          className={`mx-auto w-full flex-1 ${LINE_WIDTH_CLASS[lineWidth]} cursor-text px-8 pt-3 pb-[33vh]`}
           onMouseDown={(e) => {
             // Only focus editor on direct clicks on the empty padding area,
             // not after drag-selections that end outside text bounds.
