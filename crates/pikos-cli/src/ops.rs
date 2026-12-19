@@ -996,13 +996,21 @@ pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<
     }
 }
 
-pub async fn confirm(question: &str) -> bool {
+/// Asks at the terminal. With no terminal there's no one to answer, and reading end-of-file as
+/// a no would let a script carry on as if the delete had happened, so that is refused.
+pub async fn confirm(question: &str) -> Result<bool, CliError> {
+    use std::io::{IsTerminal, Write};
+    if !std::io::stdin().is_terminal() {
+        return Err(CliError::usage(
+            "There's no terminal to ask at, so nothing was deleted. Pass --yes to delete \
+             without asking.",
+        ));
+    }
     eprint!("{question} [y/N] ");
-    use std::io::Write;
     let _ = std::io::stderr().flush();
     let mut line = String::new();
     if std::io::stdin().read_line(&mut line).is_err() {
-        return false;
+        return Ok(false);
     }
-    matches!(line.trim().to_lowercase().as_str(), "y" | "yes")
+    Ok(matches!(line.trim().to_lowercase().as_str(), "y" | "yes"))
 }

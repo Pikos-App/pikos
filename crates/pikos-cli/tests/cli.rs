@@ -2550,6 +2550,28 @@ async fn update_status_done_on_a_series_ticks_off_one_occurrence() {
 }
 
 #[tokio::test]
+async fn delete_without_a_terminal_refuses_and_says_to_pass_yes() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(dbs, vec![base_page("Keep me")]).await;
+
+    let out = cli(dbs, &["delete", &ids[0]]);
+
+    assert_eq!(code(&out), 2);
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.contains("--yes"), "{said}");
+    assert!(!said.contains("Aborted"), "{said}");
+    assert_eq!(
+        scalar::<Option<String>>(
+            dbs,
+            &format!("SELECT deleted_at FROM pages WHERE id = '{}'", ids[0])
+        )
+        .await,
+        None
+    );
+}
+
+#[tokio::test]
 async fn reminders_add_takes_the_day_before_value_on_an_all_day_page_and_not_a_timed_one() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();

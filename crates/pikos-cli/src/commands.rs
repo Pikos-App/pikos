@@ -275,7 +275,7 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                 } else {
                     format!("Move \"{title}\" ({id}) to the trash?")
                 };
-                if !confirm(&question).await {
+                if !confirm(&question).await? {
                     eprintln!("Aborted.");
                     return Ok(());
                 }
@@ -354,7 +354,7 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                         "Move the folder \"{}\" and every page in it to the trash?",
                         target.name
                     );
-                    if !confirm(&question).await {
+                    if !confirm(&question).await? {
                         eprintln!("Aborted.");
                         return Ok(());
                     }
