@@ -2,7 +2,7 @@
 // a white card of rows split by inset hairlines, on a window a shade darker than the card. In shared/
 // because another feature's panel, as Import's is, renders its rows inside Settings.
 
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -70,12 +70,22 @@ export function SettingsGroup({
 }
 
 /** The card a group's rows sit on: an 8pt corner and a half-point ring. The hairlines between its
- *  rows are app.css's, keyed on `data-settings-card`. */
-export function SettingsCard({ children, className }: { children: ReactNode; className?: string }) {
+ *  rows are app.css's, keyed on `data-settings-card`. `dense` is the card a popover holds: a 6pt
+ *  corner, concentric at a 6pt inset in the popover's 12, and dense rows. */
+export function SettingsCard({
+  children,
+  className,
+  dense = false,
+}: {
+  children: ReactNode;
+  className?: string;
+  dense?: boolean;
+}) {
   return (
     <div
       className={cn(
         "rounded-lg bg-surface-settings-card shadow-[0_0_0_0.5px_var(--border-hairline-strong)]",
+        dense && "rounded-md [--settings-row-inset:calc(10px*var(--ui-text-scale,1))]",
         className
       )}
       data-settings-card
@@ -90,14 +100,17 @@ export function SettingsCard({ children, className }: { children: ReactNode; cla
 export function SettingsBlock({
   children,
   className,
+  dense = false,
 }: {
   children: ReactNode;
   className?: string;
+  dense?: boolean;
 }) {
   return (
     <div
       className={cn(
         "relative px-[calc(14px*var(--ui-text-scale,1))] pt-[10px] pb-[12px]",
+        dense && "px-[calc(10px*var(--ui-text-scale,1))] pt-[6px] pb-[10px]",
         className
       )}
       data-settings-row
@@ -108,26 +121,32 @@ export function SettingsBlock({
 }
 
 /** A row: its label and description, then its control at the trailing end. With `htmlFor` the label
- *  is a <label> for that control, so clicking it toggles a switch as on the Mac. */
+ *  is a <label> for that control, so clicking it toggles a switch as on the Mac. A `dense` row is a
+ *  popover's: 30pt, and its label never gives way, so a long value truncates first. */
 export function SettingsRow({
   children,
   className,
+  dense = false,
   description,
   htmlFor,
   label,
   labelClassName,
   leading,
+  ref,
 }: {
   children?: ReactNode;
   className?: string;
+  dense?: boolean;
   description?: ReactNode;
   htmlFor?: string;
   label: ReactNode;
   labelClassName?: string;
   leading?: ReactNode;
+  ref?: Ref<HTMLDivElement>;
 }) {
   const labelClass = cn(
     "block text-base leading-[calc(18px*var(--ui-text-scale,1))] text-foreground",
+    dense && "whitespace-nowrap",
     labelClassName
   );
 
@@ -135,12 +154,15 @@ export function SettingsRow({
     <div
       className={cn(
         "relative flex min-h-[calc(40px*var(--ui-text-scale,1))] items-center gap-[16px] px-[calc(14px*var(--ui-text-scale,1))] py-[calc(7px*var(--ui-text-scale,1))]",
+        dense &&
+          "min-h-[calc(30px*var(--ui-text-scale,1))] gap-[12px] px-[calc(10px*var(--ui-text-scale,1))] py-[calc(3px*var(--ui-text-scale,1))]",
         className
       )}
       data-settings-row
+      ref={ref}
     >
       {leading}
-      <div className="min-w-0 flex-1">
+      <div className={dense ? "shrink-0" : "min-w-0 flex-1"}>
         {htmlFor ? (
           <label className={labelClass} htmlFor={htmlFor}>
             {label}
@@ -154,7 +176,16 @@ export function SettingsRow({
           </div>
         )}
       </div>
-      {children && <div className="flex shrink-0 items-center gap-[10px]">{children}</div>}
+      {children && (
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-[10px]",
+            dense && "min-w-0 flex-1 shrink justify-end"
+          )}
+        >
+          {children}
+        </div>
+      )}
     </div>
   );
 }

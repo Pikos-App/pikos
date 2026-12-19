@@ -23,6 +23,14 @@ export const FLOATING_CLASS = cn(FLOATING_SURFACE_CLASS, "rounded-lg");
 /** A dialog, Quick Add or search: the floating surface at a 12pt corner. */
 export const FLOATING_DIALOG_CLASS = cn(FLOATING_SURFACE_CLASS, "rounded-xl");
 
+/** A popover whose rows sit in cards, as a calendar block's and the scheduling pickers': the
+ *  grouped ground at the dialog's 12pt corner, 6pt around the cards so their 6pt corners sit
+ *  concentric in it. */
+export const FLOATING_GROUPED_CLASS = cn(
+  FLOATING_SURFACE_CLASS,
+  "rounded-xl bg-surface-popover-grouped p-[calc(6px*var(--ui-text-scale,1))]"
+);
+
 /** Behind a modal panel: the window dims a touch rather than going under a scrim. */
 export const FLOATING_OVERLAY_CLASS = cn("bg-overlay-dim");
 
@@ -63,6 +71,10 @@ export const MENU_ITEM_TWO_LINE_CLASS = cn(
 
 /** The second line of a two-line item. */
 export const MENU_ITEM_DETAIL_CLASS = cn("mt-px block truncate text-sm text-text-tertiary");
+
+/** A picker's least width, riding the text scale so its longest item, as "10 minutes before",
+ *  never wraps. */
+export const MENU_PICKER_WIDTH_CLASS = cn("min-w-[calc(220px*var(--ui-text-scale,1))]");
 
 /** A 16pt slot for what leads an item when it isn't an icon, like a colour dot. */
 export const MENU_ITEM_SLOT_CLASS = cn(

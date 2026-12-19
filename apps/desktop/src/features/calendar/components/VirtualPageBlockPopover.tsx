@@ -6,8 +6,9 @@ import {
   PRIORITY_LABELS,
   syncedScheduleLabel,
 } from "@pikos/core";
-import { CalendarX, Check, ExternalLink } from "lucide-react";
+import { CalendarX, Check } from "lucide-react";
 
+import { cn } from "@/lib/utils";
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { usePages } from "@/shared/context/PagesContext";
@@ -17,6 +18,15 @@ import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggl
 import { useKeyboardScope } from "@/shared/keyboard/useKeyboard";
 
 import { occurrenceDeleteLabel } from "../utils/occurrenceDeleteLabel";
+import {
+  BLOCK_ACTION_ICON_SIZE,
+  BLOCK_DELETE_CLASS,
+  BLOCK_POPOVER_TITLE_CLASS,
+  BLOCK_ROW_TEXT_CLASS,
+  BlockFolderText,
+  BlockPopoverFooter,
+  BlockPopoverLayout,
+} from "./BlockPopoverParts";
 interface VirtualPageBlockPopoverProps {
   page: VirtualOccurrence;
   onClose?: () => void;
@@ -70,114 +80,105 @@ export function VirtualPageBlockPopover({ onClose, onDelete, page }: VirtualPage
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm font-medium text-foreground">{page.title || "Untitled"}</p>
+    <BlockPopoverLayout>
+      <p className={cn(BLOCK_POPOVER_TITLE_CLASS, "truncate")}>{page.title || "Untitled"}</p>
 
-      <div className="flex flex-col gap-2">
-        <PageMetadataChips
-          groups={[
-            completable && {
-              chips: [{ kind: "status", props: { checked: false, onToggle: handleStatusToggle } }],
-              key: "Status",
-            },
-            folder && {
-              chips: [
-                {
-                  id: "folder",
-                  kind: "node",
-                  node: <span className="text-sm text-muted-foreground">{folder.name}</span>,
-                },
-              ],
-              key: "Folder",
-            },
-            {
-              chips: [
-                locked
-                  ? lockedSchedule
-                    ? {
-                        id: "schedule",
-                        kind: "node",
-                        node: (
-                          <span className="text-sm text-muted-foreground">{lockedSchedule}</span>
-                        ),
-                      }
-                    : null
-                  : {
-                      kind: "date",
-                      props: {
-                        endValue: page.scheduledEnd ?? null,
-                        isDone: isDone(page),
-                        onChange: handleDateChange,
-                        onEndChange: handleEndChange,
-                        value: page.scheduledStart ?? null,
-                      },
+      <PageMetadataChips
+        groups={[
+          (!locked || !!lockedSchedule) && {
+            card: "schedule",
+            chips: [
+              locked
+                ? {
+                    id: "schedule",
+                    kind: "node",
+                    node: <span className={BLOCK_ROW_TEXT_CLASS}>{lockedSchedule}</span>,
+                  }
+                : {
+                    kind: "date",
+                    props: {
+                      endValue: page.scheduledEnd ?? null,
+                      isDone: isDone(page),
+                      onChange: handleDateChange,
+                      onEndChange: handleEndChange,
+                      value: page.scheduledStart ?? null,
                     },
-              ],
-              key: "Date",
-            },
-            rule && {
-              chips: [
-                {
-                  kind: "recurrence",
-                  props: {
-                    anchorDate: rule.scheduledStart,
-                    onChange: () => undefined,
-                    readOnly: true,
-                    rrule: rule.rrule,
                   },
+            ],
+            key: "Date",
+          },
+          rule && {
+            card: "schedule",
+            chips: [
+              {
+                kind: "recurrence",
+                props: {
+                  anchorDate: rule.scheduledStart,
+                  onChange: () => undefined,
+                  readOnly: true,
+                  rrule: rule.rrule,
                 },
-              ],
-              key: "Repeats",
-            },
-            page.priority > 0 && {
-              chips: [
-                {
-                  id: "priority",
-                  kind: "node",
-                  node: (
-                    <span className="text-sm text-muted-foreground">
-                      {PRIORITY_LABELS[page.priority] ?? "None"}
-                    </span>
-                  ),
-                },
-              ],
-              key: "Priority",
-            },
-          ]}
-          layout="rows"
-        />
-      </div>
+              },
+            ],
+            key: "Repeat",
+          },
+          completable && {
+            card: "page",
+            chips: [{ kind: "status", props: { checked: false, onToggle: handleStatusToggle } }],
+            key: "Status",
+          },
+          folder && {
+            card: "page",
+            chips: [
+              {
+                id: "folder",
+                kind: "node",
+                node: <BlockFolderText folder={folder} name={folder.name} />,
+              },
+            ],
+            key: "Folder",
+          },
+          page.priority > 0 && {
+            card: "page",
+            chips: [
+              {
+                id: "priority",
+                kind: "node",
+                node: (
+                  <span className={BLOCK_ROW_TEXT_CLASS}>
+                    {PRIORITY_LABELS[page.priority] ?? "None"}
+                  </span>
+                ),
+              },
+            ],
+            key: "Priority",
+          },
+        ]}
+        layout="rows"
+      />
 
-      <div className="flex items-center justify-between border-t border-border/40 pt-1">
-        <button
-          className="inline-flex items-center gap-1.5 text-xs text-subtle focus-ring transition-colors hover:text-foreground"
-          onClick={(e) => {
-            e.stopPropagation();
-            openPage(page.id);
-            onClose?.();
-          }}
-        >
-          <ExternalLink size={11} />
-          Open page
-        </button>
-        <div className="flex items-center gap-2">
-          {completable && (
-            <TooltipIconButton
-              className="inline-flex items-center gap-1 text-xs text-subtle focus-ring transition-colors hover:text-foreground"
-              icon={<Check size={11} />}
-              label="Complete this one"
-              onClick={handleStatusToggle}
-            />
-          )}
+      <BlockPopoverFooter
+        onOpenPage={(e) => {
+          e.stopPropagation();
+          openPage(page.id);
+          onClose?.();
+        }}
+      >
+        {completable && (
           <TooltipIconButton
-            className="inline-flex items-center gap-1 text-xs text-subtle focus-ring transition-colors hover:text-destructive"
-            icon={<CalendarX size={11} />}
-            label={occurrenceDeleteLabel(locked)}
-            onClick={onDelete}
-            shortcut="mod+backspace"
+            icon={<Check size={BLOCK_ACTION_ICON_SIZE} />}
+            label="Complete this date"
+            onClick={handleStatusToggle}
           />
-        </div>
-      </div>
-    </div>
+        )}
+        <TooltipIconButton
+          className={BLOCK_DELETE_CLASS}
+          icon={<CalendarX size={BLOCK_ACTION_ICON_SIZE} />}
+          label={occurrenceDeleteLabel(locked)}
+          onClick={onDelete}
+          shortcut="mod+backspace"
+        />
+      </BlockPopoverFooter>
+    </BlockPopoverLayout>
   );
 }

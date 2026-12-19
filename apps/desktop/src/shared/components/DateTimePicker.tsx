@@ -30,18 +30,25 @@ import {
   startOfDay,
 } from "date-fns";
 import { Calendar, Pencil } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { FLOATING_GROUPED_CLASS } from "@/shared/components/floatingPanel";
 import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
+import { POPOVER_COLLISION_PADDING } from "@/shared/hooks/useBesideSide";
 import { useMonthNav } from "@/shared/hooks/useMonthNav";
 import { useNow } from "@/shared/hooks/useNow";
 import { scrollByWheel } from "@/shared/utils/scrollByWheel";
 
 import { CAL_HEIGHT, MiniCalendar } from "./MiniCalendar";
 import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
+import { rowValueClass, usePopoverRow, useRowPlacement } from "./popoverRow";
+import { RowValueChevron } from "./RowValueChevron";
+import { CARD_SEGMENT_CLASS, SEGMENT_TRACK_ON_CARD_CLASS, segmentClass } from "./segmented";
+import { SettingsBlock, SettingsCard } from "./SettingsGroup";
 
 /** The phone's When choices. This weekend is the coming Saturday, or today once the weekend has
  * begun; next week is the coming Monday, so a Monday gives the Monday after. */
@@ -51,6 +58,23 @@ const QUICK_PICKS: readonly (readonly [string, (today: Date) => Date])[] = [
   ["This weekend", (today) => (isWeekend(today) ? today : nextSaturday(today))],
   ["Next week", (today) => nextMonday(today)],
 ];
+
+/** The space between the picker's cards. */
+const CARD_GAP_CLASS = "mt-[calc(6px*var(--ui-text-scale,1))]";
+
+const TIME_ROW_CLASS =
+  "flex h-[calc(24px*var(--ui-text-scale,1))] w-full shrink-0 items-center rounded-sm px-[calc(8px*var(--ui-text-scale,1))] text-left text-base whitespace-nowrap tabular-nums transition-colors";
+
+/** A chosen time fills as the chosen day does; the keyboard's place in the list takes the hover. */
+function timeRowLook(isSelected: boolean, isFocused: boolean): string {
+  if (isSelected) return "bg-action font-medium text-text-inverse";
+  if (isFocused) return "bg-surface-popover-hover text-foreground";
+  return "text-text-secondary hover:bg-surface-popover-hover hover:text-foreground";
+}
+
+/** A custom duration typed in place of its segment. */
+const SEGMENT_FIELD_CLASS =
+  "h-[calc(20px*var(--ui-text-scale,1))] w-[calc(64px*var(--ui-text-scale,1))] min-w-0 rounded-md bg-surface-raised px-[calc(6px*var(--ui-text-scale,1))] text-sm text-foreground outline-none placeholder:text-text-tertiary focus:ring-2 focus:ring-ring/40";
 
 function startOf(result: ParseResult): string | undefined {
   return result.type === "finite" ? result.inputs[0]?.scheduledStart : result.input.scheduledStart;
@@ -365,32 +389,50 @@ export function DateTimePicker({
     endDate && selectedDate ? differenceInCalendarDays(endDate, selectedDate) + 1 : 1;
   const isCustomSpan = spanDays > 1 && !DAYS_PRESETS.some((preset) => preset.days === spanDays);
 
+  const row = usePopoverRow();
+  const { measureContent, side: contentSide, sideOffset } = useRowPlacement(side);
+
+  const trigger = (
+    <button
+      aria-label={hasDate ? `Scheduled: ${triggerLabel}` : "Set schedule"}
+      className={cn(
+        row
+          ? rowValueClass(hasDate)
+          : asChip
+            ? propertyChipClass(hasDate)
+            : "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap focus-ring transition-colors",
+        isOverdue
+          ? "text-overdue hover:text-overdue"
+          : !row &&
+              (hasDate
+                ? "text-muted-foreground hover:text-foreground"
+                : "text-subtle hover:text-muted-foreground")
+      )}
+    >
+      {!row && <Calendar aria-hidden="true" size={13} />}
+      {(hasDate || !asChip) && <span className={cn(row && "truncate")}>{triggerLabel}</span>}
+      {row && <RowValueChevron />}
+    </button>
+  );
+
   return (
     <Popover onOpenChange={handleOpenChange} open={open}>
-      <PickerTrigger anchored={anchored}>
-        <button
-          aria-label={hasDate ? `Scheduled: ${triggerLabel}` : "Set schedule"}
-          className={cn(
-            asChip
-              ? propertyChipClass(hasDate)
-              : "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap focus-ring transition-colors",
-            isOverdue
-              ? "text-overdue hover:text-overdue"
-              : hasDate
-                ? "text-muted-foreground hover:text-foreground"
-                : "text-subtle hover:text-muted-foreground"
-          )}
-        >
-          <Calendar aria-hidden="true" size={13} />
-          {(hasDate || !asChip) && <span>{triggerLabel}</span>}
-        </button>
-      </PickerTrigger>
+      <PickerTrigger anchored={anchored}>{trigger}</PickerTrigger>
+      {/* After the trigger, which claims the anchor on its first commit and then remounts. */}
+      {row && <PopoverAnchor virtualRef={row as RefObject<HTMLElement>} />}
 
       <PopoverContent
         align="start"
         aria-label="Schedule picker"
-        className="w-[calc(380px*var(--ui-text-scale,1))] p-0"
-        side={side}
+        className={cn(
+          FLOATING_GROUPED_CLASS,
+          "max-h-(--radix-popover-content-available-height) w-[calc(368px*var(--ui-text-scale,1))] overflow-y-auto"
+        )}
+        collisionPadding={POPOVER_COLLISION_PADDING}
+        ref={measureContent}
+        side={contentSide}
+        sideOffset={sideOffset}
+        sticky="always"
         {...(onClose && {
           onCloseAutoFocus: (e: Event) => {
             e.preventDefault();
@@ -398,44 +440,41 @@ export function DateTimePicker({
           },
         })}
       >
-        <div className="p-3">
-          <div className="flex w-full items-start justify-between">
-            <div className="mb-3 flex items-center gap-0.5 text-xs">
-              {QUICK_PICKS.map(([label, resolve], idx) => {
-                const pickDate = resolve(startOfDay(now));
-                const isActive = selectedDate !== null && isSameDay(selectedDate, pickDate);
-                return (
-                  <span className="flex items-center" key={label}>
-                    {idx > 0 && (
-                      <span aria-hidden="true" className="mx-1.5 text-muted-foreground/25">
-                        ·
-                      </span>
-                    )}
-                    <button
-                      className={cn(
-                        "transition-colors",
-                        isActive ? "font-medium text-action" : "text-subtle hover:text-foreground"
-                      )}
-                      onClick={() => quickPick(pickDate)}
-                    >
-                      {label}
-                    </button>
-                  </span>
-                );
-              })}
-            </div>
-            {hasDate && (
-              <button
-                className="text-xs text-subtle hover:text-foreground"
-                onClick={handleClearAll}
-              >
-                No date
-              </button>
-            )}
+        <div className="flex items-center gap-[calc(8px*var(--ui-text-scale,1))] px-[calc(2px*var(--ui-text-scale,1))] pt-[calc(2px*var(--ui-text-scale,1))]">
+          <div
+            aria-label="Quick dates"
+            className={cn(SEGMENT_TRACK_ON_CARD_CLASS, "flex-1")}
+            role="group"
+          >
+            {QUICK_PICKS.map(([label, resolve]) => {
+              const pickDate = resolve(startOfDay(now));
+              const isActive = selectedDate !== null && isSameDay(selectedDate, pickDate);
+              return (
+                <button
+                  aria-pressed={isActive}
+                  className={cn(segmentClass(isActive), CARD_SEGMENT_CLASS)}
+                  key={label}
+                  onClick={() => quickPick(pickDate)}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
+          {hasDate && (
+            <Button
+              className="px-[calc(6px*var(--ui-text-scale,1))]"
+              onClick={handleClearAll}
+              variant="ghost"
+            >
+              No date
+            </Button>
+          )}
+        </div>
 
-          <div className="flex items-start gap-3" style={{ height: CAL_HEIGHT }}>
-            <div className="min-w-0 flex-1">
+        <SettingsCard className={cn(CARD_GAP_CLASS, "flex")} dense>
+          <div className="min-w-0 flex-1 pt-[calc(8px*var(--ui-text-scale,1))] pr-[calc(8px*var(--ui-text-scale,1))] pb-[calc(6px*var(--ui-text-scale,1))] pl-[calc(10px*var(--ui-text-scale,1))]">
+            <div style={{ height: CAL_HEIGHT }}>
               <MiniCalendar
                 month={monthNav.month}
                 onNext={monthNav.next}
@@ -446,18 +485,18 @@ export function DateTimePicker({
                 year={monthNav.year}
               />
             </div>
+          </div>
 
-            <div
-              className="flex w-[calc(8rem*var(--ui-text-scale,1))] shrink-0 flex-col gap-1.5 border-l border-border/40 pl-3"
-              style={{ height: CAL_HEIGHT }}
-            >
+          {/* Out of flow, so the month alone sets the card's height. */}
+          <div className="relative w-[calc(104px*var(--ui-text-scale,1))] shrink-0 border-l border-border-hairline">
+            <div className="absolute inset-0 flex flex-col px-[calc(4px*var(--ui-text-scale,1))] py-[calc(6px*var(--ui-text-scale,1))]">
               <button
                 aria-label="All day, no specific time"
+                aria-pressed={selectedTime === null}
                 className={cn(
-                  "self-start text-xs transition-colors",
-                  selectedTime === null
-                    ? "font-medium text-action"
-                    : "text-subtle hover:text-foreground"
+                  TIME_ROW_CLASS,
+                  "mb-[calc(2px*var(--ui-text-scale,1))]",
+                  timeRowLook(selectedTime === null, false)
                 )}
                 onClick={clearTime}
               >
@@ -467,7 +506,7 @@ export function DateTimePicker({
               <div
                 aria-label="Select start time"
                 // eslint-disable-next-line pikos/no-bare-outline-none -- the time list highlights its focused slot instead of ringing the list
-                className="min-h-0 flex-1 overflow-y-auto rounded-sm mask-b-from-80% pb-6 focus:outline-none [&::-webkit-scrollbar]:hidden"
+                className="min-h-0 flex-1 overflow-y-auto rounded-sm mask-b-from-80% pb-6 focus:outline-none"
                 onBlur={(event) => {
                   if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
                     setFocusedSlotIdx(null);
@@ -495,17 +534,12 @@ export function DateTimePicker({
                     selectedTime !== null &&
                     selectedTime.hour24 === slot.hour24 &&
                     selectedTime.minute === slot.minute;
-                  const isFocused = focusedSlotIdx === displayIdx;
                   return (
                     <button
                       aria-selected={isSelected}
                       className={cn(
-                        "flex w-full rounded px-1.5 py-[3px] text-left text-xs transition-colors",
-                        isSelected
-                          ? "font-medium text-action"
-                          : isFocused
-                            ? "bg-accent text-foreground"
-                            : "text-subtle hover:text-foreground"
+                        TIME_ROW_CLASS,
+                        timeRowLook(isSelected, focusedSlotIdx === displayIdx)
                       )}
                       data-h={slot.hour24}
                       data-m={slot.minute}
@@ -521,57 +555,42 @@ export function DateTimePicker({
               </div>
             </div>
           </div>
-
-          <input
-            aria-label="Type a date"
-            autoCapitalize="off"
-            autoComplete="off"
-            autoCorrect="off"
-            className="mt-2 w-full cursor-text border-none bg-transparent px-0.5 py-1 text-xs text-foreground/80 outline-none placeholder:text-subtle"
-            onBlur={applyTypedInput}
-            onChange={(event) => setCustomTimeStr(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                applyTypedInput();
-              }
-              if (event.key === "Escape") setCustomTimeStr("");
-            }}
-            placeholder="or type a date, like fri 3pm"
-            type="text"
-            value={customTimeStr}
-          />
-        </div>
+        </SettingsCard>
 
         {showDurationSection && (
-          <div className="border-t border-border/60 px-3 py-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {DURATION_PRESETS.map(({ label, minutes }) => {
-                const isActive = durationMinutes === minutes;
-                return (
-                  <button
-                    aria-label={`Duration: ${label}`}
-                    aria-pressed={isActive}
-                    className={cn(
-                      "rounded px-1.5 py-0.5 text-xs transition-colors",
-                      isActive ? "font-medium text-action" : "text-subtle hover:text-foreground"
-                    )}
-                    key={minutes}
-                    onClick={() => selectDuration(isActive ? null : minutes)}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+          <SettingsCard className={CARD_GAP_CLASS} dense>
+            <SettingsBlock dense>
+              <SpanHeader
+                label="Duration"
+                summary={
+                  endTimeLabel !== null && selectedTime !== null
+                    ? [formatClockTime(selectedTime.hour24, selectedTime.minute), endTimeLabel]
+                    : null
+                }
+              />
+              <div aria-label="Duration" className={SEGMENT_TRACK_ON_CARD_CLASS} role="group">
+                {DURATION_PRESETS.map(({ label, minutes }) => {
+                  const isActive = durationMinutes === minutes;
+                  return (
+                    <button
+                      aria-label={`Duration: ${label}`}
+                      aria-pressed={isActive}
+                      className={cn(segmentClass(isActive), CARD_SEGMENT_CLASS)}
+                      key={minutes}
+                      onClick={() => selectDuration(isActive ? null : minutes)}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
 
-              <div className="flex w-[calc(5rem*var(--ui-text-scale,1))] shrink-0 items-center whitespace-nowrap">
                 {customDurationActive ? (
                   <input
                     autoCapitalize="off"
                     autoComplete="off"
                     autoCorrect="off"
                     autoFocus
-                    className="h-[calc(1.5rem*var(--ui-text-scale,1))] w-full cursor-text border-none bg-transparent px-0.5 text-xs text-foreground/80 outline-none placeholder:text-subtle"
+                    className={SEGMENT_FIELD_CLASS}
                     inputMode="text"
                     onBlur={applyCustomDuration}
                     onChange={(event) => setCustomDurationStr(event.target.value)}
@@ -597,12 +616,7 @@ export function DateTimePicker({
                         : "Set custom duration"
                     }
                     aria-pressed={isCustomDuration}
-                    className={cn(
-                      "group inline-flex h-[calc(1.5rem*var(--ui-text-scale,1))] w-full items-center gap-1 rounded px-1.5 text-xs transition-colors",
-                      isCustomDuration
-                        ? "font-medium text-action"
-                        : "text-subtle hover:text-foreground"
-                    )}
+                    className={cn(segmentClass(isCustomDuration), CARD_SEGMENT_CLASS)}
                     onClick={() => {
                       setCustomDurationStr(
                         durationMinutes != null && isCustomDuration ? String(durationMinutes) : ""
@@ -610,112 +624,132 @@ export function DateTimePicker({
                       setCustomDurationActive(true);
                     }}
                   >
-                    <span>
-                      {isCustomDuration && durationMinutes != null
-                        ? formatDurationLabel(durationMinutes)
-                        : "Custom"}
-                    </span>
-                    <Pencil
-                      aria-hidden="true"
-                      className="text-muted-foreground/60 transition-opacity group-hover:text-foreground"
-                      size={10}
-                    />
+                    {isCustomDuration && durationMinutes != null
+                      ? formatDurationLabel(durationMinutes)
+                      : "Custom"}
+                    <Pencil aria-hidden="true" size={10} />
                   </button>
                 )}
               </div>
-
-              {endTimeLabel !== null && selectedTime !== null && (
-                <p className="ml-auto text-xs text-foreground/60">
-                  {formatClockTime(selectedTime.hour24, selectedTime.minute)}
-                  <span className="mx-1 text-subtle">→</span>
-                  {endTimeLabel}
-                </p>
-              )}
-            </div>
-          </div>
+            </SettingsBlock>
+          </SettingsCard>
         )}
 
         {showEndDateSection && (
-          <div className="border-t border-border/60 px-3 py-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {DAYS_PRESETS.map(({ days, label }) => {
-                const isActive = spanDays === days;
-                return (
-                  <button
-                    aria-label={`Ends in ${label}`}
-                    aria-pressed={isActive}
-                    className={cn(
-                      "rounded px-1.5 py-0.5 text-xs transition-colors",
-                      isActive ? "font-medium text-action" : "text-subtle hover:text-foreground"
-                    )}
-                    key={days}
-                    onClick={() => selectEndDays(isActive ? null : days)}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+          <SettingsCard className={CARD_GAP_CLASS} dense>
+            <SettingsBlock dense>
+              <SpanHeader
+                label="Lasts"
+                summary={
+                  selectedDate && spanDays > 1 && endDate
+                    ? [format(selectedDate, "MMM d"), format(endDate, "MMM d")]
+                    : null
+                }
+              />
+              <div aria-label="Lasts" className={SEGMENT_TRACK_ON_CARD_CLASS} role="group">
+                {DAYS_PRESETS.map(({ days, label }) => {
+                  const isActive = spanDays === days;
+                  return (
+                    <button
+                      aria-label={`Lasts ${label}`}
+                      aria-pressed={isActive}
+                      className={cn(segmentClass(isActive), CARD_SEGMENT_CLASS)}
+                      key={days}
+                      onClick={() => selectEndDays(isActive ? null : days)}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
 
-              <Popover
-                onOpenChange={(next) => {
-                  if (next) endMonthNav.reset(endDate ?? selectedDate ?? new Date());
-                  setEndDatePopoverOpen(next);
-                }}
-                open={endDatePopoverOpen}
-              >
-                <PopoverTrigger asChild>
-                  <button
-                    aria-label={
-                      isCustomSpan
-                        ? `Edit custom end date (${spanDays}d)`
-                        : "Pick a custom end date"
-                    }
-                    aria-pressed={isCustomSpan}
-                    className={cn(
-                      "group inline-flex h-[calc(1.5rem*var(--ui-text-scale,1))] shrink-0 items-center gap-1 rounded px-1.5 text-xs transition-colors",
-                      isCustomSpan ? "font-medium text-action" : "text-subtle hover:text-foreground"
-                    )}
-                  >
-                    <span>{isCustomSpan ? `${spanDays}d` : "Custom"}</span>
-                    <Pencil
-                      aria-hidden="true"
-                      className="text-muted-foreground/60 transition-opacity group-hover:text-foreground"
-                      size={10}
-                    />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="start"
-                  className="w-[calc(260px*var(--ui-text-scale,1))] p-3"
-                  side="bottom"
-                  sideOffset={4}
+                <Popover
+                  onOpenChange={(next) => {
+                    if (next) endMonthNav.reset(endDate ?? selectedDate ?? new Date());
+                    setEndDatePopoverOpen(next);
+                  }}
+                  open={endDatePopoverOpen}
                 >
-                  <MiniCalendar
-                    month={endMonthNav.month}
-                    onNext={endMonthNav.next}
-                    onPrev={endMonthNav.prev}
-                    onSelect={(date) => {
-                      selectEndDate(date);
-                      setEndDatePopoverOpen(false);
-                    }}
-                    selectedDate={endDate}
-                    weekStartsOn={weekStart}
-                    year={endMonthNav.year}
-                  />
-                </PopoverContent>
-              </Popover>
-
-              {selectedDate && spanDays > 1 && endDate && (
-                <p className="ml-auto text-xs text-foreground/60">
-                  {format(selectedDate, "MMM d")}
-                  <span className="mx-1 text-subtle">→</span>
-                  {format(endDate, "MMM d")}
-                </p>
-              )}
-            </div>
-          </div>
+                  <PopoverTrigger asChild>
+                    <button
+                      aria-label={
+                        isCustomSpan
+                          ? `Edit custom end date (${spanDays}d)`
+                          : "Pick a custom end date"
+                      }
+                      aria-pressed={isCustomSpan}
+                      className={cn(segmentClass(isCustomSpan), CARD_SEGMENT_CLASS)}
+                    >
+                      {isCustomSpan ? `${spanDays}d` : "Custom"}
+                      <Pencil aria-hidden="true" size={10} />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    className="w-[calc(260px*var(--ui-text-scale,1))] p-3"
+                    collisionPadding={POPOVER_COLLISION_PADDING}
+                    side="bottom"
+                    sideOffset={4}
+                  >
+                    <MiniCalendar
+                      month={endMonthNav.month}
+                      onNext={endMonthNav.next}
+                      onPrev={endMonthNav.prev}
+                      onSelect={(date) => {
+                        selectEndDate(date);
+                        setEndDatePopoverOpen(false);
+                      }}
+                      selectedDate={endDate}
+                      weekStartsOn={weekStart}
+                      year={endMonthNav.year}
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+            </SettingsBlock>
+          </SettingsCard>
         )}
+
+        <SettingsCard
+          className={cn(CARD_GAP_CLASS, "focus-within:ring-2 focus-within:ring-ring/40")}
+          dense
+        >
+          <input
+            aria-label="Type a date"
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            className="block h-[calc(28px*var(--ui-text-scale,1))] w-full cursor-text border-0 bg-transparent px-[calc(10px*var(--ui-text-scale,1))] text-base text-foreground outline-none placeholder:text-text-tertiary"
+            onBlur={applyTypedInput}
+            onChange={(event) => setCustomTimeStr(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                applyTypedInput();
+              }
+              if (event.key === "Escape") setCustomTimeStr("");
+            }}
+            placeholder="Type a date, like Fri 3pm"
+            type="text"
+            value={customTimeStr}
+          />
+        </SettingsCard>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** A span's card header: its name, then where the span runs from and to. */
+function SpanHeader({ label, summary }: { label: string; summary: [string, string] | null }) {
+  return (
+    <div className="mb-[calc(6px*var(--ui-text-scale,1))] flex items-center justify-between gap-[12px]">
+      <span className="text-base text-foreground">{label}</span>
+      {summary && (
+        <span className="text-sm whitespace-nowrap text-text-tertiary tabular-nums">
+          {summary[0]}
+          <span>–</span>
+          {summary[1]}
+        </span>
+      )}
+    </div>
   );
 }

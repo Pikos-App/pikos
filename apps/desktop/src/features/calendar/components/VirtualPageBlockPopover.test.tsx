@@ -3,7 +3,7 @@
 // suppressed on a locked block, so an unguarded picker here is the only path that
 // could reach `ensure_rule_row_unlocked` and surface a raw Conflict.
 
-import type { PageRecurrenceRule, VirtualOccurrence } from "@pikos/core";
+import type { Folder, PageRecurrenceRule, VirtualOccurrence } from "@pikos/core";
 import { syncedScheduleLabel } from "@pikos/core";
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +15,7 @@ import { renderWithProviders } from "@/test/renderWithProviders";
 import { VirtualPageBlockPopover } from "./VirtualPageBlockPopover";
 
 const mocks = vi.hoisted(() => ({
+  folders: [] as Folder[],
   recurrenceRules: [] as PageRecurrenceRule[],
   rescheduleVirtualOccurrence: vi.fn(),
 }));
@@ -22,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/shared/context/PagesContext", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/context/PagesContext")>()),
   usePages: () => ({
-    folders: [],
+    folders: mocks.folders,
     recurrenceRules: mocks.recurrenceRules,
     rescheduleVirtualOccurrence: mocks.rescheduleVirtualOccurrence,
   }),
@@ -128,21 +129,50 @@ describe("VirtualPageBlockPopover — completion", () => {
     expect(screen.getByRole("button", { name: "Remove this date from Pikos" })).toBeInTheDocument();
   });
 
-  it("offers a synced-origin date Complete this one", () => {
+  it("offers a synced-origin date Complete this date", () => {
     renderPopover(makeOccurrence({ scheduleLocked: true, syncState: "active" }));
 
-    expect(screen.getByRole("button", { name: "Complete this one" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Complete this date" })).toBeInTheDocument();
   });
 
-  it("offers a native date no Complete this one, since its tick funnels to the head", () => {
+  it("offers a native date no Complete this date, since its tick funnels to the head", () => {
     renderPopover(makeOccurrence({}));
 
-    expect(screen.queryByRole("button", { name: "Complete this one" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Complete this date" })).not.toBeInTheDocument();
   });
 
   it("names a native date's delete for the date alone", () => {
     renderPopover(makeOccurrence({}));
 
     expect(screen.getByRole("button", { name: "Delete this date" })).toBeInTheDocument();
+  });
+});
+
+describe("VirtualPageBlockPopover — folder", () => {
+  beforeEach(() => {
+    mocks.recurrenceRules = [];
+    mocks.folders = [
+      { color: "#3b82f6", id: "f1", isExternalCalendar: false, name: "Work" } as Folder,
+      { color: "#3b82f6", id: "c1", isExternalCalendar: true, name: "Team" } as Folder,
+    ];
+  });
+
+  afterEach(() => {
+    mocks.folders = [];
+  });
+
+  it("marks a folder with its swatch, as the page's chip does", () => {
+    renderPopover(makeOccurrence({ folderId: "f1" }));
+
+    const row = screen.getByText("Work").parentElement!;
+    expect(row.querySelector(".color-dot")).not.toBeNull();
+  });
+
+  it("marks a connected calendar with its glyph rather than a swatch", () => {
+    renderPopover(makeOccurrence({ folderId: "c1", scheduleLocked: true, syncState: "active" }));
+
+    const row = screen.getByText("Team").parentElement!;
+    expect(row.querySelector(".color-dot")).toBeNull();
+    expect(row.querySelector("svg")).not.toBeNull();
   });
 });

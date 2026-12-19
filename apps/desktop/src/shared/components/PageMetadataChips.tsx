@@ -2,17 +2,19 @@
 // picks the chips, their order and their grouping; this module owns the scaffolding (byline
 // separators or labelled rows) and the shared prop wiring.
 
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useRef } from "react";
 
 import { cn } from "@/lib/utils";
 
 import { BylineSeparator } from "./BylineSeparator";
 import { DateTimePicker, type DateTimePickerProps } from "./DateTimePicker";
 import { FolderChip, type FolderChipProps } from "./FolderChip";
+import { PopoverRowContext, rowValueClass } from "./popoverRow";
 import { PriorityDropdown, type PriorityDropdownProps } from "./PriorityDropdown";
 import { propertyChipClass, PropertyChipContext } from "./propertyChip";
 import { RecurrencePopover, type RecurrencePopoverProps } from "./RecurrencePopover";
 import { ReminderDropdown, type ReminderDropdownProps } from "./ReminderDropdown";
+import { SettingsCard, SettingsRow } from "./SettingsGroup";
 import { TagsPopover, type TagsPopoverProps } from "./TagsPopover";
 import { TaskCheckbox } from "./TaskCheckbox";
 
@@ -44,6 +46,9 @@ export interface MetadataChipGroup {
   chips: (MetadataChip | false | null | undefined)[];
   /** Wrap the group's chips in their own flex box rather than as direct children of the container. */
   boxed?: boolean;
+  /** In `rows`, the card the row sits in, as Settings groups its rows: a row naming a different
+   *  card from the one before it starts a new card. */
+  card?: string;
 }
 
 interface PageMetadataChipsProps {
@@ -66,7 +71,7 @@ function StatusChip({
           ? cn("group/status", propertyChipClass(true))
           : layout === "byline"
             ? "group/status inline-flex items-center gap-ui-sm rounded focus-ring transition-colors hover:text-muted-foreground"
-            : "group/status inline-flex items-center gap-ui-sm rounded text-sm text-muted-foreground focus-ring transition-colors hover:text-foreground"
+            : cn("group/status gap-ui-sm", rowValueClass(true))
       }
       onClick={onToggle}
     >
@@ -88,6 +93,19 @@ function StatusChip({
   );
 }
 
+/** A labelled row of a popover's card, which its pickers draw their values in and anchor to. */
+function MetadataRow({ children, label }: { children: ReactNode; label: string }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  return (
+    <PopoverRowContext.Provider value={rowRef}>
+      <SettingsRow dense label={label} ref={rowRef}>
+        {children}
+      </SettingsRow>
+    </PopoverRowContext.Provider>
+  );
+}
+
 function chipKey(chip: MetadataChip): string {
   return chip.kind === "node" ? chip.id : chip.kind;
 }
@@ -95,8 +113,7 @@ function chipKey(chip: MetadataChip): string {
 function renderChip(chip: MetadataChip, layout: MetadataChipLayout): ReactNode {
   switch (chip.kind) {
     case "date":
-      // In the calendar's labelled rows the picker opens beside them, not over the rows below.
-      return <DateTimePicker side={layout === "rows" ? "right" : "bottom"} {...chip.props} />;
+      return <DateTimePicker {...chip.props} />;
     case "folder":
       return <FolderChip {...chip.props} />;
     case "node":
@@ -138,18 +155,24 @@ export function PageMetadataChips({ groups, layout }: PageMetadataChipsProps) {
   }
 
   if (layout === "rows") {
+    const cards: (typeof visible)[] = [];
+    for (const group of visible) {
+      const current = cards[cards.length - 1];
+      const continuesCard = current !== undefined && current[0]?.card === group.card;
+      if (continuesCard) current.push(group);
+      else cards.push([group]);
+    }
+
     return (
       <>
-        {visible.map((group) => (
-          <div className="flex items-center gap-3" key={group.key}>
-            {/* The label column scales with the interface. Fixed at `w-14` the label
-                outgrew its own box at a large text size and ran into the value beside
-                it, so the row read as one word. */}
-            <span className="type-ui-sm w-[calc(3.5rem*var(--ui-text-scale,1))] shrink-0 text-subtle">
-              {group.key}
-            </span>
-            {renderChips(group)}
-          </div>
+        {cards.map((rows) => (
+          <SettingsCard dense key={rows[0]?.key}>
+            {rows.map((group) => (
+              <MetadataRow key={group.key} label={group.key}>
+                {renderChips(group)}
+              </MetadataRow>
+            ))}
+          </SettingsCard>
         ))}
       </>
     );

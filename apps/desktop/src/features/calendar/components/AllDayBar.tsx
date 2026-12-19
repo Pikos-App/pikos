@@ -216,7 +216,6 @@ export function AllDayBar({
       </CalendarBlockMenu>
       <BlockPopoverContent
         align="start"
-        className="w-[calc(20rem*var(--ui-text-scale,1))] p-3"
         onClick={(e) => e.stopPropagation()}
         side="bottom"
         sideOffset={4}

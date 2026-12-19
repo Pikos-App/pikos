@@ -4,8 +4,11 @@ import { FolderOpen, Inbox, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { MENU_EMPTY_CLASS, MENU_ITEM_SLOT_CLASS } from "@/shared/components/floatingPanel";
+import { FolderSwatch } from "@/shared/components/FolderSwatch";
 import type { AnchoredOpen } from "@/shared/components/PickerTrigger";
+import { rowValueClass, usePopoverRow } from "@/shared/components/popoverRow";
 import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
+import { RowValueChevron } from "@/shared/components/RowValueChevron";
 import { SearchablePopover, SearchablePopoverItem } from "@/shared/components/SearchablePopover";
 import { usePages } from "@/shared/context/PagesContext";
 
@@ -24,11 +27,7 @@ export function FolderMenuItem({
     <SearchablePopoverItem onClick={onClick} selected={selected}>
       <span className={MENU_ITEM_SLOT_CLASS}>
         {folder ? (
-          <span
-            className="color-dot h-2 w-2 rounded-full"
-            data-testid="folder-color"
-            style={{ backgroundColor: folder.color ?? "hsl(var(--muted-foreground) / 0.4)" }}
-          />
+          <FolderSwatch color={folder.color} testId="folder-color" />
         ) : (
           <Inbox aria-hidden />
         )}
@@ -54,7 +53,8 @@ export function FolderChip({ anchored, folders, onChange, onClose, value }: Fold
   const label = activeFolder?.name ?? "Inbox";
   const selectableFolders = writableFolders(folders);
   const asChip = useIsPropertyChip();
-  const showSwatch = asChip && !!activeFolder?.color;
+  const row = usePopoverRow();
+  const showSwatch = asChip && !!activeFolder;
 
   function close() {
     setOpen(false);
@@ -85,28 +85,37 @@ export function FolderChip({ anchored, folders, onChange, onClose, value }: Fold
       onOpenChange={setOpen}
       {...(onClose && { onCloseAutoFocus: onClose })}
       open={open}
-      placeholder="Search or create…"
+      placeholder="Search or add a folder…"
       trigger={
-        <button
-          aria-label={`Folder: ${label}`}
-          className={
-            asChip
-              ? propertyChipClass(true)
-              : "inline-flex min-w-0 items-center gap-ui-xs rounded text-sm text-subtle focus-ring transition-colors hover:text-muted-foreground"
-          }
-        >
-          {showSwatch ? (
-            <span
-              aria-hidden="true"
-              className="color-dot h-2.5 w-2.5 shrink-0 rounded-sm"
-              data-testid="folder-chip-swatch"
-              style={{ backgroundColor: activeFolder?.color ?? undefined }}
-            />
-          ) : (
-            <FolderOpen aria-hidden="true" className="shrink-0" size={13} />
-          )}
-          <span className="max-w-[calc(100px*var(--ui-text-scale,1))] truncate">{label}</span>
-        </button>
+        row ? (
+          <button aria-label={`Folder: ${label}`} className={rowValueClass(true)}>
+            {activeFolder ? (
+              <FolderSwatch color={activeFolder.color} />
+            ) : (
+              <Inbox aria-hidden="true" className="shrink-0" size={13} />
+            )}
+            <span className="truncate">{label}</span>
+            <RowValueChevron />
+          </button>
+        ) : (
+          <button
+            aria-label={`Folder: ${label}`}
+            className={
+              asChip
+                ? propertyChipClass(true)
+                : "inline-flex min-w-0 items-center gap-ui-xs rounded text-sm text-subtle focus-ring transition-colors hover:text-muted-foreground"
+            }
+          >
+            {showSwatch ? (
+              <FolderSwatch color={activeFolder?.color} testId="folder-chip-swatch" />
+            ) : asChip && value === null ? (
+              <Inbox aria-hidden="true" className="shrink-0" size={13} />
+            ) : (
+              <FolderOpen aria-hidden="true" className="shrink-0" size={13} />
+            )}
+            <span className="max-w-[calc(100px*var(--ui-text-scale,1))] truncate">{label}</span>
+          </button>
+        )
       }
     >
       {({ close, query }) => {
@@ -154,11 +163,13 @@ export function FolderChip({ anchored, folders, onChange, onClose, value }: Fold
 
             {canCreate && (
               <SearchablePopoverItem
-                className="justify-between text-muted-foreground"
+                className="text-muted-foreground"
                 onClick={() => void handleCreate(query)}
               >
-                <span className="truncate font-medium text-foreground">{query.trim()}</span>
-                <Plus className="size-[14px] text-muted-foreground" strokeWidth={2.5} />
+                <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                  {query.trim()}
+                </span>
+                <Plus className="size-[14px] text-muted-foreground" />
               </SearchablePopoverItem>
             )}
 

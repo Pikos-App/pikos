@@ -39,4 +39,16 @@ describe("FolderChip", () => {
       backgroundColor: "#539BF5",
     });
   });
+
+  it("gives a folder with no colour the sidebar's grey swatch rather than none", async () => {
+    const folders = [makeFolder({ id: "f-kitchen", name: "Kitchen" })];
+    renderWithProviders(<FolderChip folders={folders} onChange={() => {}} value={null} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Folder: Inbox" }));
+
+    const kitchen = await screen.findByRole("button", { name: "Kitchen" });
+    expect(within(kitchen).getByTestId("folder-color")).toHaveStyle({
+      backgroundColor: "var(--text-tertiary)",
+    });
+  });
 });

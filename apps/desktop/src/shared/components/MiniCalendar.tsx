@@ -20,8 +20,12 @@ const MONTH_NAMES = [
 const DAY_ABBRS_SUNDAY = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const DAY_ABBRS_MONDAY = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
-/** Height of the grid, for parents that pad around it so the next-month transition doesn't shift layout. */
-export const CAL_HEIGHT = `calc(${48 + 6 * 26}px * var(--ui-text-scale, 1))`;
+/** Height of the header, weekday letters and six weeks, for parents that hold it so a five-week
+ *  month doesn't shift what sits below. */
+export const CAL_HEIGHT = `calc(${26 + 20 + 6 * 28}px * var(--ui-text-scale, 1))`;
+
+const NAV_BUTTON_CLASS =
+  "flex size-[calc(22px*var(--ui-text-scale,1))] items-center justify-center rounded-md text-text-secondary focus-ring hover:bg-surface-popover-hover hover:text-foreground";
 
 interface MiniCalendarProps {
   year: number;
@@ -55,22 +59,14 @@ export function MiniCalendar({
 
   return (
     <div className="select-none">
-      <div className="mb-2 flex items-center">
-        <span className="flex-1 text-sm font-semibold tracking-tight">
+      <div className="mb-[calc(2px*var(--ui-text-scale,1))] flex h-[calc(24px*var(--ui-text-scale,1))] items-center">
+        <span className="flex-1 text-base font-semibold">
           {MONTH_NAMES[month]} {year}
         </span>
-        <button
-          aria-label="Previous month"
-          className="flex size-[calc(1.5rem*var(--ui-text-scale,1))] items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
-          onClick={onPrev}
-        >
+        <button aria-label="Previous month" className={NAV_BUTTON_CLASS} onClick={onPrev}>
           <ChevronLeft size={14} />
         </button>
-        <button
-          aria-label="Next month"
-          className="ml-0.5 flex size-[calc(1.5rem*var(--ui-text-scale,1))] items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
-          onClick={onNext}
-        >
+        <button aria-label="Next month" className={NAV_BUTTON_CLASS} onClick={onNext}>
           <ChevronRight size={14} />
         </button>
       </div>
@@ -78,7 +74,7 @@ export function MiniCalendar({
       <div className="grid grid-cols-7">
         {dayAbbrs.map((day) => (
           <div
-            className="pb-1 text-center text-3xs font-medium tracking-wide text-subtle"
+            className="text-center text-3xs leading-[calc(20px*var(--ui-text-scale,1))] font-medium text-text-tertiary"
             key={day}
           >
             {day}
@@ -90,7 +86,7 @@ export function MiniCalendar({
         {cells.map((dayNum, cellIdx) => {
           if (dayNum === null)
             return (
-              <div className="h-[calc(2rem*var(--ui-text-scale,1))]" key={`blank-${cellIdx}`} />
+              <div className="h-[calc(28px*var(--ui-text-scale,1))]" key={`blank-${cellIdx}`} />
             );
 
           const isTodayDate =
@@ -107,24 +103,22 @@ export function MiniCalendar({
             <button
               aria-label={`${MONTH_NAMES[month]} ${dayNum}, ${year}`}
               aria-pressed={isSelected}
-              className="flex h-[calc(2rem*var(--ui-text-scale,1))] w-full items-center justify-center rounded-md focus-ring"
+              className="group flex h-[calc(28px*var(--ui-text-scale,1))] w-full items-center justify-center rounded-md focus-ring"
+              data-today={isTodayDate || undefined}
               key={dayNum}
               onClick={() => onSelect(new Date(year, month, dayNum))}
             >
               <span
                 className={cn(
-                  "relative flex size-[calc(1.75rem*var(--ui-text-scale,1))] items-center justify-center rounded-full text-sm transition-colors",
+                  "flex size-[calc(24px*var(--ui-text-scale,1))] items-center justify-center rounded-full text-base tabular-nums transition-colors",
                   isSelected
-                    ? "font-medium text-action"
+                    ? "bg-action font-semibold text-text-inverse"
                     : isTodayDate
-                      ? "text-foreground hover:text-foreground"
-                      : "text-foreground/75 hover:text-foreground"
+                      ? "font-semibold text-action group-hover:bg-surface-popover-hover"
+                      : "text-foreground group-hover:bg-surface-popover-hover"
                 )}
               >
                 {dayNum}
-                {isTodayDate && !isSelected && (
-                  <span className="absolute bottom-0 left-1/2 h-[3px] w-[3px] -translate-x-1/2 rounded-full bg-subtle" />
-                )}
               </span>
             </button>
           );

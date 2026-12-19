@@ -7,9 +7,10 @@ import {
   snapAnchorToRule,
   syncedScheduleLabel,
 } from "@pikos/core";
-import { CalendarOff, CalendarX, Check, ExternalLink, Trash2 } from "lucide-react";
+import { CalendarOff, CalendarX, Check, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { cn } from "@/lib/utils";
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
 import { SyncedEventDetails } from "@/shared/components/SyncedEventDetails";
 import { SyncedLockHint } from "@/shared/components/SyncedLockHint";
@@ -22,6 +23,15 @@ import { useKeyboardScope } from "@/shared/keyboard/useKeyboard";
 
 import { blockTitleEdit } from "../utils/blockTitleEdit";
 import { occurrenceDeleteLabel } from "../utils/occurrenceDeleteLabel";
+import {
+  BLOCK_ACTION_ICON_SIZE,
+  BLOCK_DELETE_CLASS,
+  BLOCK_POPOVER_TITLE_CLASS,
+  BLOCK_ROW_TEXT_CLASS,
+  BlockFolderText,
+  BlockPopoverFooter,
+  BlockPopoverLayout,
+} from "./BlockPopoverParts";
 interface PageBlockPopoverProps {
   page: PageSummary;
   onClose?: () => void;
@@ -148,7 +158,8 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
   const locked = page.scheduleLocked;
   const detached = page.syncState === "detached";
   const lockedSchedule = locked ? syncedScheduleLabel(page) : null;
-  const calendarName = folders.find((f) => f.id === page.folderId)?.name ?? "Calendar";
+  const folder = folders.find((f) => f.id === page.folderId);
+  const calendarName = folder?.name ?? "Calendar";
   // A moved occurrence is shaped from its series page, but deleting it dismisses one date.
   const isOccurrence = "originalDate" in page;
   // A one-off page completes from its Status row, which is named Complete; a repeating page's
@@ -162,11 +173,11 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <BlockPopoverLayout>
       {/* No banner for an active mirror: the block colour, Folder row and read-only fields convey it.
           Detachment is a real warning state, so it keeps its notice. */}
       {detached && (
-        <div className="flex items-center gap-1.5 text-xs text-subtle">
+        <div className="flex items-center gap-1.5 px-[calc(8px*var(--ui-text-scale,1))] pt-[calc(4px*var(--ui-text-scale,1))] text-sm text-text-tertiary">
           <CalendarOff size={12} />
           <span className="truncate">
             {page.detachIsReversible
@@ -179,16 +190,16 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
         // Text, not a read-only input: the popover's focus trap lands on the first focusable thing, and an
         // input that takes focus and selects its contents reads as a title about to be typed over, on the
         // one page whose title can't be.
-        <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-            {titleValue || <span className="text-subtle">Untitled</span>}
+        <div className="flex items-center gap-2 pr-[calc(6px*var(--ui-text-scale,1))]">
+          <span className={cn(BLOCK_POPOVER_TITLE_CLASS, "min-w-0 flex-1 truncate")}>
+            {titleValue || <span className="text-text-tertiary">Untitled</span>}
           </span>
           <SyncedLockHint />
         </div>
       ) : (
         <input
           autoFocus
-          className="w-full border-0 bg-transparent text-sm font-medium text-foreground outline-none placeholder:text-subtle"
+          className={BLOCK_POPOVER_TITLE_CLASS}
           onBlur={handleTitleBlur}
           onChange={handleTitleChange}
           onFocus={(e) => {
@@ -201,153 +212,142 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
         />
       )}
 
-      <div className="flex flex-col gap-2">
-        <PageMetadataChips
-          groups={[
-            {
-              chips: [{ kind: "status", props: { checked: done, onToggle: handleStatusToggle } }],
-              key: "Status",
-            },
-            {
-              chips: [
-                locked
-                  ? {
-                      id: "calendar",
-                      kind: "node",
-                      node: (
-                        <span className="cursor-default truncate text-sm text-muted-foreground">
-                          {calendarName}
-                        </span>
-                      ),
-                    }
-                  : {
-                      kind: "folder",
-                      props: { folders, onChange: handleFolderChange, value: page.folderId },
+      <PageMetadataChips
+        groups={[
+          (!locked || !!lockedSchedule) && {
+            card: "schedule",
+            chips: [
+              locked
+                ? {
+                    id: "schedule",
+                    kind: "node",
+                    node: <span className={BLOCK_ROW_TEXT_CLASS}>{lockedSchedule}</span>,
+                  }
+                : {
+                    kind: "date",
+                    props: {
+                      endValue: page.scheduledEnd ?? null,
+                      isDone: done,
+                      onChange: handleDateChange,
+                      onEndChange: handleEndChange,
+                      value: page.scheduledStart ?? null,
                     },
-              ],
-              key: "Folder",
-            },
-            {
-              boxed: true,
-              chips: [
-                locked
-                  ? lockedSchedule
-                    ? {
-                        id: "schedule",
-                        kind: "node",
-                        node: (
-                          <span className="cursor-default text-sm text-muted-foreground">
-                            {lockedSchedule}
-                          </span>
-                        ),
-                      }
-                    : null
-                  : {
-                      kind: "date",
-                      props: {
-                        endValue: page.scheduledEnd ?? null,
-                        isDone: done,
-                        onChange: handleDateChange,
-                        onEndChange: handleEndChange,
-                        value: page.scheduledStart ?? null,
-                      },
-                    },
-                // A timed page reminds on a lead time; an all-day page offers the day-before anchor.
-                !!page.scheduledStart && {
-                  kind: "reminder",
-                  props: {
-                    allDay: !isTimedIso(page.scheduledStart),
-                    iconSize: 12,
-                    pageId: page.id,
                   },
-                },
-              ],
-              key: "Date",
-            },
-            {
-              chips: [
-                locked
-                  ? {
-                      id: "recurrence",
-                      kind: "node",
-                      node: (
-                        <span className="cursor-default truncate text-sm text-muted-foreground">
-                          {recurrenceRule ? rruleToLabel(recurrenceRule.rrule) : "Does not repeat"}
-                        </span>
-                      ),
-                    }
-                  : {
-                      kind: "recurrence",
-                      props: {
-                        anchorDate: page.scheduledStart ?? null,
-                        onChange: (rrule) => void handleRecurrenceChange(rrule),
-                        rrule: recurrenceRule?.rrule ?? null,
-                      },
+            ],
+            key: "Date",
+          },
+          // A timed page reminds on a lead time; an all-day page offers the day-before anchor.
+          !!page.scheduledStart && {
+            card: "schedule",
+            chips: [
+              {
+                kind: "reminder",
+                props: { allDay: !isTimedIso(page.scheduledStart), pageId: page.id },
+              },
+            ],
+            key: "Reminder",
+          },
+          {
+            card: "schedule",
+            chips: [
+              locked
+                ? {
+                    id: "recurrence",
+                    kind: "node",
+                    node: (
+                      <span className={BLOCK_ROW_TEXT_CLASS}>
+                        {recurrenceRule ? rruleToLabel(recurrenceRule.rrule) : "Does not repeat"}
+                      </span>
+                    ),
+                  }
+                : {
+                    kind: "recurrence",
+                    props: {
+                      anchorDate: page.scheduledStart ?? null,
+                      onChange: (rrule) => void handleRecurrenceChange(rrule),
+                      rrule: recurrenceRule?.rrule ?? null,
                     },
-              ],
-              key: "Repeats",
-            },
-            {
-              chips: [
-                {
-                  kind: "priority",
-                  props: {
-                    onSelect: handlePriorityChange,
-                    priority: page.priority,
-                    variant: "byline",
                   },
-                },
-              ],
-              key: "Priority",
-            },
-          ]}
-          layout="rows"
+            ],
+            key: "Repeat",
+          },
+          {
+            card: "page",
+            chips: [{ kind: "status", props: { checked: done, onToggle: handleStatusToggle } }],
+            key: "Status",
+          },
+          {
+            card: "page",
+            chips: [
+              locked
+                ? {
+                    id: "calendar",
+                    kind: "node",
+                    node: <BlockFolderText folder={folder} name={calendarName} />,
+                  }
+                : {
+                    kind: "folder",
+                    props: { folders, onChange: handleFolderChange, value: page.folderId },
+                  },
+            ],
+            key: "Folder",
+          },
+          {
+            card: "page",
+            chips: [
+              {
+                kind: "priority",
+                props: { onSelect: handlePriorityChange, priority: page.priority },
+              },
+            ],
+            key: "Priority",
+          },
+        ]}
+        layout="rows"
+      />
+
+      {locked && (
+        <SyncedEventDetails
+          attendees={page.mirrorAttendees}
+          className="px-[calc(8px*var(--ui-text-scale,1))]"
+          location={page.mirrorLocation}
         />
+      )}
 
-        {locked && (
-          <SyncedEventDetails attendees={page.mirrorAttendees} location={page.mirrorLocation} />
+      <BlockPopoverFooter onOpenPage={handleOpenPage}>
+        {onRemoveDate && page.scheduledStart && !locked && (
+          <TooltipIconButton
+            icon={<CalendarX size={BLOCK_ACTION_ICON_SIZE} />}
+            label="No date"
+            onClick={() => {
+              handleDateChange(null);
+              onRemoveDate();
+            }}
+          />
         )}
-      </div>
-
-      <div className="flex items-center justify-between border-t border-border/40 pt-1">
-        <button
-          className="inline-flex items-center gap-1.5 text-xs text-subtle focus-ring transition-colors hover:text-foreground"
-          onClick={handleOpenPage}
-        >
-          <ExternalLink size={11} />
-          Open page
-        </button>
-        <div className="flex items-center gap-2">
-          {onRemoveDate && page.scheduledStart && !locked && (
-            <TooltipIconButton
-              className="inline-flex items-center gap-1 text-xs text-subtle focus-ring transition-colors hover:text-foreground"
-              icon={<CalendarX size={11} />}
-              label="No date"
-              onClick={() => {
-                handleDateChange(null);
-                onRemoveDate();
-              }}
-            />
-          )}
-          {completesThisOne && (
-            <TooltipIconButton
-              className="inline-flex items-center gap-1 text-xs text-subtle focus-ring transition-colors hover:text-foreground"
-              icon={<Check size={11} />}
-              label="Complete this one"
-              onClick={handleStatusToggle}
-            />
-          )}
-          {onDelete && (
-            <TooltipIconButton
-              className="inline-flex items-center gap-1 text-xs text-subtle focus-ring transition-colors hover:text-destructive"
-              icon={isOccurrence ? <CalendarX size={11} /> : <Trash2 size={11} />}
-              label={isOccurrence ? occurrenceDeleteLabel(locked) : "Delete"}
-              onClick={onDelete}
-              shortcut="mod+backspace"
-            />
-          )}
-        </div>
-      </div>
-    </div>
+        {completesThisOne && (
+          <TooltipIconButton
+            icon={<Check size={BLOCK_ACTION_ICON_SIZE} />}
+            label="Complete this date"
+            onClick={handleStatusToggle}
+          />
+        )}
+        {onDelete && (
+          <TooltipIconButton
+            className={BLOCK_DELETE_CLASS}
+            icon={
+              isOccurrence ? (
+                <CalendarX size={BLOCK_ACTION_ICON_SIZE} />
+              ) : (
+                <Trash2 size={BLOCK_ACTION_ICON_SIZE} />
+              )
+            }
+            label={isOccurrence ? occurrenceDeleteLabel(locked) : "Delete"}
+            onClick={onDelete}
+            shortcut="mod+backspace"
+          />
+        )}
+      </BlockPopoverFooter>
+    </BlockPopoverLayout>
   );
 }

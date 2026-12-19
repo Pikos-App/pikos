@@ -1,7 +1,10 @@
 import type { ComponentProps } from "react";
 
 import { PopoverContent } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { FLOATING_GROUPED_CLASS } from "@/shared/components/floatingPanel";
 import { useUI } from "@/shared/context/UIContext";
+import { POPOVER_COLLISION_PADDING, useBesideSide } from "@/shared/hooks/useBesideSide";
 
 /**
  * A calendar block's popover, unmounted outright while the calendar is hidden.
@@ -13,9 +16,21 @@ import { useUI } from "@/shared/context/UIContext";
  *
  * A popover with no title to type into opens focused on itself rather than its first chip, so a
  * click doesn't open it with a focus ring on a row nobody chose; Tab still reaches every chip.
+ *
+ * Asked for `side="right"`, it opens left of the block when the right has no room and below it
+ * when neither side has, and it never leaves the window.
  */
-export function BlockPopoverContent(props: ComponentProps<typeof PopoverContent>) {
+export function BlockPopoverContent({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof PopoverContent>, "ref">) {
   const { rightPanel } = useUI();
+  const prefersBeside = props.side === "right";
+  const [besideSide, contentRef] = useBesideSide(
+    (content) =>
+      prefersBeside ? document.querySelector(`[aria-controls="${CSS.escape(content.id)}"]`) : null,
+    props.sideOffset ?? 0
+  );
   const isCalendarHidden = rightPanel !== "calendar";
   if (isCalendarHidden) return null;
 
@@ -31,5 +46,19 @@ export function BlockPopoverContent(props: ComponentProps<typeof PopoverContent>
     content.focus();
   }
 
-  return <PopoverContent {...props} onOpenAutoFocus={handleOpenAutoFocus} />;
+  return (
+    <PopoverContent
+      {...props}
+      className={cn(
+        FLOATING_GROUPED_CLASS,
+        "flex max-h-(--radix-popover-content-available-height) w-[calc(304px*var(--ui-text-scale,1))] flex-col overflow-y-auto",
+        className
+      )}
+      collisionPadding={POPOVER_COLLISION_PADDING}
+      onOpenAutoFocus={handleOpenAutoFocus}
+      ref={contentRef}
+      side={prefersBeside ? besideSide : (props.side ?? "bottom")}
+      sticky="always"
+    />
+  );
 }

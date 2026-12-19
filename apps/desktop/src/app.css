@@ -413,6 +413,8 @@ html.dragging-resize * {
   /* A Settings card. Dark is a step over the popover grey, which is only a shade off the sidebar, and still leaves a raised button 1.5:1 off the card. */
   --surface-settings-card: #ffffff;
   --surface-popover: #ffffff;
+  /* A popover whose rows sit in cards, as the scheduling pickers' do. In light the sidebar's grey, so the white cards read by their fill as Settings' do; dark keeps the popover's ground, which must stay lighter than the window it floats over. */
+  --surface-popover-grouped: #f3f2ef;
   --surface-chip: #f3f2ef;
   /* A control lifted off a chip-filled track or the window. In dark it is a clear step lighter than a track, as the Mac's buttons are: the lightest that keeps a picker's tertiary chevron at 3:1 on it. */
   --surface-raised: #ffffff;
@@ -585,6 +587,7 @@ html.dragging-resize * {
   --surface-settings: #1b1b19;
   --surface-settings-card: #2c2c2a;
   --surface-popover: #262624;
+  --surface-popover-grouped: #262624;
   --surface-chip: rgba(255, 255, 255, 0.07);
   --surface-raised: #4a4a47;
   --text-destructive-raised: #fca5a5;
@@ -703,6 +706,7 @@ html.dragging-resize * {
   --color-surface-settings: var(--surface-settings);
   --color-surface-settings-card: var(--surface-settings-card);
   --color-surface-popover: var(--surface-popover);
+  --color-surface-popover-grouped: var(--surface-popover-grouped);
   --color-surface-chip: var(--surface-chip);
   --color-surface-track-on-card: var(--surface-track-on-card);
   --color-surface-raised: var(--surface-raised);
@@ -1165,13 +1169,14 @@ html.theme-transitioning * {
 
 /* Settings: a hairline above each row of a card but its first, inset to the row's text as System
    Settings draws it. A row is its card's first when it, and every wrapper between it and the card,
-   is a first child; anything else in the card, as a status line, draws no line of its own. */
+   is a first child; anything else in the card, as a status line, draws no line of its own. A dense
+   card, as a popover's, sets its rows' tighter inset on `--settings-row-inset`. */
 [data-settings-card] [data-settings-row]:not(:first-child)::before,
 [data-settings-card] :not(:first-child) [data-settings-row]::before {
   content: "";
   position: absolute;
   top: 0;
-  inset-inline: calc(14px * var(--ui-text-scale, 1));
+  inset-inline: var(--settings-row-inset, calc(14px * var(--ui-text-scale, 1)));
   height: 1px;
   background: var(--border-hairline);
   pointer-events: none;

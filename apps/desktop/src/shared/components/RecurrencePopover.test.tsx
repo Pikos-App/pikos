@@ -44,12 +44,15 @@ function renderPopover(rrule: string | null, onChange: (rrule: string | null) =>
 }
 
 function openTrigger() {
-  fireEvent.click(screen.getByRole("button", { name: /Recurrence:|Set recurrence/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Repeat:|Set repeat/ }));
 }
 
 function openFreqMenu() {
   openTrigger();
-  fireEvent.click(screen.getByRole("button", { name: "Month" }));
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Month" }), {
+    button: 0,
+    ctrlKey: false,
+  });
 }
 
 describe("RecurrencePopover freq re-click", () => {
@@ -58,10 +61,8 @@ describe("RecurrencePopover freq re-click", () => {
     renderPopover(MONTHLY_ON_FRIDAYS, onChange);
 
     openFreqMenu();
-    // Two "Month" buttons: the menu trigger and the option, which is last in DOM order.
-    const monthButtons = screen.getAllByRole("button", { name: "Month" });
-    const menuOption = monthButtons[monthButtons.length - 1];
-    if (!menuOption) throw new Error("freq menu did not render a Month option");
+    const menuOption = screen.getByRole("menuitemradio", { name: "Month" });
+    expect(menuOption).toHaveAttribute("aria-checked", "true");
     fireEvent.click(menuOption);
 
     expect(onChange).not.toHaveBeenCalled();
@@ -72,7 +73,7 @@ describe("RecurrencePopover freq re-click", () => {
     renderPopover(MONTHLY_ON_FRIDAYS, onChange);
 
     openFreqMenu();
-    fireEvent.click(screen.getByRole("button", { name: "Week" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Week" }));
 
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith(expect.stringContaining("FREQ=WEEKLY"));
@@ -94,7 +95,7 @@ describe("RecurrencePopover degrade lock", () => {
   it.each(LOSSY_RULES)("explains the lock on a %s rule", async (_term, rrule) => {
     renderPopover(rrule, vi.fn());
 
-    fireEvent.pointerMove(screen.getByRole("button", { name: /Recurrence:/ }), {
+    fireEvent.pointerMove(screen.getByRole("button", { name: /Repeat:/ }), {
       pointerType: "mouse",
     });
 
@@ -279,7 +280,7 @@ describe("read-only", () => {
       </AppSettingsProvider>
     );
 
-    const trigger = screen.getByRole("button", { name: /Recurrence:/ });
+    const trigger = screen.getByRole("button", { name: /Repeat:/ });
     expect(trigger.className).toContain("cursor-default");
   });
 
@@ -298,8 +299,29 @@ describe("read-only", () => {
       </AppSettingsProvider>
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Recurrence:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Repeat:/ }));
     expect(screen.queryByRole("button", { name: "After" })).not.toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("RecurrencePopover's chip", () => {
+  it("shows the short cadence and names the whole rule", () => {
+    render(
+      <AppSettingsProvider>
+        <TooltipProvider>
+          <RecurrencePopover
+            anchorDate={ANCHOR}
+            onChange={() => {}}
+            rrule="FREQ=WEEKLY;BYDAY=TU"
+            variant="label"
+          />
+        </TooltipProvider>
+      </AppSettingsProvider>
+    );
+
+    const chip = screen.getByRole("button", { name: "Repeat: Every week on Tuesday" });
+    expect(chip.textContent).toBe("Weekly");
+    expect(chip).not.toHaveTextContent("Every week on Tuesday");
   });
 });

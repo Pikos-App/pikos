@@ -335,6 +335,12 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         value: hex("#ffffff"),
       },
       { dark: hex("#262624"), name: "surface-popover", value: hex("#ffffff") },
+      {
+        dark: hex("#262624"),
+        doc: "A popover whose rows sit in cards, as the scheduling pickers' do. In light the sidebar's grey, so the white cards read by their fill as Settings' do; dark keeps the popover's ground, which must stay lighter than the window it floats over.",
+        name: "surface-popover-grouped",
+        value: hex("#f3f2ef"),
+      },
       { dark: rgba(255, 255, 255, 0.07), name: "surface-chip", value: hex("#f3f2ef") },
       {
         dark: hex("#4a4a47"),
@@ -619,6 +625,7 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       "surface-settings",
       "surface-settings-card",
       "surface-popover",
+      "surface-popover-grouped",
       "surface-chip",
       "surface-track-on-card",
       "surface-raised",

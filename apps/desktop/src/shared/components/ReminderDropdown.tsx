@@ -1,4 +1,4 @@
-import { Bell, BellOff, Check } from "lucide-react";
+import { Bell, BellOff } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
@@ -14,7 +14,11 @@ import {
   usePageReminders,
 } from "@/features/editor/hooks/usePageReminders";
 import { cn } from "@/lib/utils";
+import { MENU_PICKER_WIDTH_CLASS } from "@/shared/components/floatingPanel";
+import { MenuItemCheck } from "@/shared/components/MenuItemCheck";
+import { rowValueClass, usePopoverRow } from "@/shared/components/popoverRow";
 import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
+import { RowValueChevron } from "@/shared/components/RowValueChevron";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import type { ReminderLeadTime } from "@/shared/context/AppSettingsContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
@@ -41,6 +45,18 @@ const ALL_DAY_OPTIONS: { id: PageReminderChoice; label: string }[] = [
   { id: DAY_BEFORE_SENTINEL, label: "Day before at 9:00" },
 ];
 
+/** The reminder chip's name: every reminder that will ring, earliest lead time first. */
+export function reminderChipName(choices: PageReminderChoice[]): string {
+  const labels = [...LEAD_TIME_OPTIONS, ...ALL_DAY_OPTIONS];
+  const set = [...choices]
+    .sort((a, b) => a - b)
+    .map((id) => labels.find((option) => option.id === id))
+    .filter((option) => option !== undefined);
+  if (set.length === 0) return "Reminder: None";
+
+  return `Reminder: ${set.map((option) => option.label).join(", ")}`;
+}
+
 export interface ReminderDropdownProps {
   pageId: string;
   iconSize?: number;
@@ -53,6 +69,7 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
   const { storage } = useWorkspace();
   const [systemBlocked, setSystemBlocked] = useState(false);
   const asChip = useIsPropertyChip();
+  const row = usePopoverRow();
 
   const {
     activeReminders,
@@ -94,11 +111,31 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
   }
 
   const wontRingReason = !notificationsEnabled
-    ? "Notifications off globally"
+    ? "Reminders are turned off in Settings"
     : systemBlocked
       ? "Notifications blocked by your system"
       : null;
   const options = allDay ? ALL_DAY_OPTIONS : LEAD_TIME_OPTIONS;
+  const ringing: PageReminderChoice[] = isNone
+    ? []
+    : hasCustomReminders
+      ? activeReminders.map((r) => r.minutesBefore as PageReminderChoice)
+      : allDay
+        ? []
+        : [defaultReminderMinutes];
+  const chipName = reminderChipName(ringing);
+
+  function isActive(minutes: PageReminderChoice): boolean {
+    const isExplicit = activeReminders.some((r) => r.minutesBefore === minutes);
+    // The global default is a lead time, so it never stands in for an all-day page, which reminds
+    // only when the user asks.
+    const isDefault =
+      !allDay && !hasCustomReminders && !isNone && minutes === defaultReminderMinutes;
+    return isExplicit || isDefault;
+  }
+
+  const activeLabels = options.filter((opt) => isActive(opt.id)).map((opt) => opt.label);
+  const summary = activeLabels.length > 0 ? activeLabels.join(", ") : "None";
 
   function handleToggle(minutes: PageReminderChoice) {
     const existing = activeReminders.find((r) => r.minutesBefore === minutes);
@@ -112,28 +149,49 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          aria-label="Page reminders"
-          className={cn(
-            asChip
-              ? propertyChipClass(!isNone)
-              : "inline-flex items-center rounded focus-ring transition-colors hover:text-muted-foreground",
-            (wontRingReason || (isNone && !asChip)) && "opacity-40"
-          )}
-          title={wontRingReason ? `Won't ring: ${wontRingReason.toLowerCase()}` : undefined}
-        >
-          {isNone ? (
-            <BellOff style={{ height: iconSize, width: iconSize }} />
-          ) : hasCustomReminders ? (
-            <Bell className="fill-current" style={{ height: iconSize, width: iconSize }} />
-          ) : (
-            <Bell style={{ height: iconSize, width: iconSize }} />
-          )}
-        </button>
+        {row ? (
+          <button
+            aria-label={chipName}
+            className={cn(rowValueClass(activeLabels.length > 0), wontRingReason && "opacity-40")}
+            title={
+              wontRingReason
+                ? `Won't ring: ${wontRingReason.charAt(0).toLowerCase()}${wontRingReason.slice(1)}`
+                : undefined
+            }
+          >
+            <span className="truncate">{summary}</span>
+            <RowValueChevron />
+          </button>
+        ) : (
+          <button
+            aria-label={chipName}
+            className={cn(
+              asChip
+                ? propertyChipClass(!isNone)
+                : "inline-flex items-center rounded focus-ring transition-colors hover:text-muted-foreground",
+              (wontRingReason || (isNone && !asChip)) && "opacity-40"
+            )}
+            title={
+              wontRingReason
+                ? `Won't ring: ${wontRingReason.charAt(0).toLowerCase()}${wontRingReason.slice(1)}`
+                : undefined
+            }
+          >
+            {isNone ? (
+              <BellOff style={{ height: iconSize, width: iconSize }} />
+            ) : hasCustomReminders ? (
+              <Bell className="fill-current" style={{ height: iconSize, width: iconSize }} />
+            ) : (
+              <Bell style={{ height: iconSize, width: iconSize }} />
+            )}
+          </button>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-52">
+      <DropdownMenuContent align="start" className={MENU_PICKER_WIDTH_CLASS}>
         {wontRingReason && (
-          <div className="px-2 py-1.5 text-xs text-amber-500">{wontRingReason}</div>
+          <div className="px-[calc(8px*var(--ui-text-scale,1))] py-[calc(4px*var(--ui-text-scale,1))] text-sm text-due-soon">
+            {wontRingReason}
+          </div>
         )}
         {notificationsEnabled && systemBlocked && (
           <DropdownMenuItem
@@ -146,47 +204,26 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
 
         <DropdownMenuItem
           aria-checked={isNone}
-          className={cn(
-            "justify-between",
-            isNone ? "font-medium text-foreground" : "text-muted-foreground"
-          )}
           onClick={() => void (isNone ? resetToDefault() : setNone())}
           role="menuitemcheckbox"
         >
-          <span className="flex items-center gap-2">
-            <BellOff className="h-3.5 w-3.5 shrink-0" />
-            <span>None</span>
-          </span>
-          {isNone && <Check className="shrink-0 text-foreground" size={12} strokeWidth={2.5} />}
+          <MenuItemCheck checked={isNone} />
+          <span>None</span>
         </DropdownMenuItem>
 
         <DropdownMenuSeparator />
 
         {options.map((opt) => {
-          const isExplicit = activeReminders.some((r) => r.minutesBefore === opt.id);
-          // The global default is a lead time, so it never stands in for an all-day page, which reminds
-          // only when the user asks.
-          const isDefault =
-            !allDay && !hasCustomReminders && !isNone && opt.id === defaultReminderMinutes;
-          const isActive = isExplicit || isDefault;
+          const checked = isActive(opt.id);
           return (
             <DropdownMenuItem
-              aria-checked={isActive}
-              className={cn(
-                "justify-between",
-                isActive ? "font-medium text-foreground" : "text-muted-foreground"
-              )}
+              aria-checked={checked}
               key={opt.id}
               onClick={() => handleToggle(opt.id)}
               role="menuitemcheckbox"
             >
-              <span className="flex items-center gap-2">
-                <Bell className="h-3.5 w-3.5 shrink-0" />
-                <span>{opt.label}</span>
-              </span>
-              {isActive && (
-                <Check className="shrink-0 text-foreground" size={12} strokeWidth={2.5} />
-              )}
+              <MenuItemCheck checked={checked} />
+              <span className="whitespace-nowrap">{opt.label}</span>
             </DropdownMenuItem>
           );
         })}

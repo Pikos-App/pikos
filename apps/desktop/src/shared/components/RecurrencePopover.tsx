@@ -14,15 +14,18 @@ import {
 } from "@pikos/core";
 import { addMonths, format } from "date-fns";
 import { Repeat2 } from "lucide-react";
-import { useState } from "react";
+import { type RefObject, useState } from "react";
 
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
+import { POPOVER_COLLISION_PADDING } from "@/shared/hooks/useBesideSide";
 import { useNow } from "@/shared/hooks/useNow";
 
+import { FLOATING_GROUPED_CLASS } from "./floatingPanel";
 import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
+import { rowValueClass, usePopoverRow, useRowPlacement } from "./popoverRow";
 import { propertyChipClass, useIsPropertyChip } from "./propertyChip";
 import {
   computePresets,
@@ -32,7 +35,9 @@ import {
 } from "./recurrence/recurrenceConstants";
 import { RecurrenceCustomEditor } from "./recurrence/RecurrenceCustomEditor";
 import { RecurrenceEndsEditor, type RecurrenceEndType } from "./recurrence/RecurrenceEndsEditor";
-import { RecurrencePresetList } from "./recurrence/RecurrencePresetList";
+import { RecurrenceCustomToggle, RecurrencePresetList } from "./recurrence/RecurrencePresetList";
+import { RowValueChevron } from "./RowValueChevron";
+import { SettingsCard } from "./SettingsGroup";
 
 export interface RecurrencePopoverProps {
   rrule: string | null;
@@ -58,9 +63,12 @@ function initialUntilView(rrule: string | null): Date {
   return until ? parseLocalISO(until) : new Date();
 }
 
-function formatTriggerLabel(rrule: string | null, short: boolean): string {
-  if (!rrule) return "Does not repeat";
-  return short ? rruleToShortLabel(rrule) : rruleToLabel(rrule);
+const NO_REPEAT_LABEL = "Does not repeat";
+
+/** A rule in the words its picker uses, as "Every week on Tuesday". */
+function formatFullLabel(rrule: string): string {
+  const label = rruleToLabel(rrule);
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 export function RecurrencePopover({
@@ -77,6 +85,8 @@ export function RecurrencePopover({
 }: RecurrencePopoverProps) {
   const { weekStart } = useAppSettings();
   const asChip = useIsPropertyChip();
+  const row = usePopoverRow();
+  const { measureContent, side: contentSide, sideOffset } = useRowPlacement();
   const [ownOpen, setOwnOpen] = useState(false);
   const open = anchored !== undefined || ownOpen;
   const [customManuallyExpanded, setCustomManuallyExpanded] = useState(false);
@@ -95,15 +105,11 @@ export function RecurrencePopover({
   const hasRule = options !== null;
   const degradeLocked = !!rrule && rruleEditWouldDegrade(rrule);
   const effectiveReadOnly = readOnly || degradeLocked;
-  const triggerLabel = hasRule
-    ? formatTriggerLabel(rrule, /* short */ true)
-    : (overrideLabel ?? formatTriggerLabel(rrule, /* short */ true));
-  // Screen readers don't see the adjacent date chip that visually conveys
-  // BYDAY, so the aria-label carries the full cadence ("every week on
-  // Monday") even when the visible text is the short "Weekly".
-  const ariaTriggerLabel = hasRule
-    ? formatTriggerLabel(rrule, /* short */ false)
-    : (overrideLabel ?? formatTriggerLabel(rrule, /* short */ false));
+  const triggerLabel =
+    rrule && hasRule ? rruleToShortLabel(rrule) : (overrideLabel ?? NO_REPEAT_LABEL);
+  // The trigger shows the short cadence; its name carries the whole rule, since screen readers
+  // don't see the date chip beside it that conveys the weekday.
+  const fullLabel = rrule && hasRule ? formatFullLabel(rrule) : (overrideLabel ?? NO_REPEAT_LABEL);
 
   const anchor = anchorDate ? parseLocalISO(anchorDate) : now;
   const presets = computePresets(anchor);
@@ -243,19 +249,34 @@ export function RecurrencePopover({
       : "";
 
   const hasLabelContent = hasRule || !!overrideLabel;
-  const showLabel = variant === "label" || ((variant === "compact" || asChip) && hasLabelContent);
+  const triggerName = hasLabelContent ? `Repeat: ${fullLabel}` : "Set repeat";
+  const showLabel =
+    !!row || variant === "label" || ((variant === "compact" || asChip) && hasLabelContent);
   const isIconOnly = !showLabel;
   const iconTooltipText = disabled
     ? (disabledHint ?? "Set a date first")
     : degradeLocked
       ? "This repeat can't be edited here"
-      : hasLabelContent
-        ? triggerLabel
-        : "Set recurrence";
+      : triggerName;
 
-  const triggerButton = (
+  const isLocked = disabled || effectiveReadOnly;
+  const triggerButton = row ? (
     <button
-      aria-label={hasLabelContent ? `Recurrence: ${ariaTriggerLabel}` : "Set recurrence"}
+      aria-label={triggerName}
+      className={cn(
+        rowValueClass(hasLabelContent),
+        // A button's default pointer cursor on a value that refuses the edit offers something it
+        // will not do.
+        isLocked && "cursor-default hover:bg-transparent hover:text-text-secondary"
+      )}
+      type="button"
+    >
+      <span className="truncate">{triggerLabel}</span>
+      {!isLocked && <RowValueChevron />}
+    </button>
+  ) : (
+    <button
+      aria-label={triggerName}
       className={cn(
         "inline-flex items-center gap-1 rounded focus-ring transition-colors",
         asChip
@@ -282,7 +303,7 @@ export function RecurrencePopover({
     </button>
   );
 
-  if (disabled || effectiveReadOnly) {
+  if (isLocked) {
     // Degrade-locked chips get a tooltip even in label mode so the disabled edit has an
     // explanation.
     if (isIconOnly || degradeLocked) {
@@ -310,10 +331,19 @@ export function RecurrencePopover({
       ) : (
         <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
       )}
+      {row && <PopoverAnchor virtualRef={row as RefObject<HTMLElement>} />}
 
       <PopoverContent
         align="start"
-        className="w-[calc(260px*var(--ui-text-scale,1))] p-0"
+        className={cn(
+          FLOATING_GROUPED_CLASS,
+          "max-h-(--radix-popover-content-available-height) w-[calc(288px*var(--ui-text-scale,1))] overflow-y-auto"
+        )}
+        collisionPadding={POPOVER_COLLISION_PADDING}
+        ref={measureContent}
+        side={contentSide}
+        sideOffset={sideOffset}
+        sticky="always"
         {...(onClose && {
           onCloseAutoFocus: (e: Event) => {
             e.preventDefault();
@@ -323,28 +353,37 @@ export function RecurrencePopover({
       >
         <RecurrencePresetList
           activePresetId={activePreset?.id ?? null}
-          customVisible={customVisible}
           hasRule={hasRule}
-          isCustomShape={isCustomShape}
           onSelectNone={handleSelectNone}
           onSelectPreset={handleSelectPreset}
-          onToggleCustom={handleToggleCustom}
           presets={presets}
         />
 
-        {(customVisible || presets.length === 0) && (
-          <RecurrenceCustomEditor
-            intervalDisplay={intervalDisplay}
-            intervalFocused={intervalFocused}
-            onIntervalCancel={handleIntervalCancel}
-            onIntervalChange={setIntervalDraft}
-            onIntervalCommit={handleIntervalCommit}
-            onIntervalFocus={handleIntervalFocus}
-            onSelectFreq={handleSelectFreq}
-            onToggleWeekday={handleToggleWeekday}
-            options={options}
-          />
-        )}
+        <SettingsCard
+          className={cn(presets.length > 0 && "mt-[calc(6px*var(--ui-text-scale,1))]")}
+          dense
+        >
+          {presets.length > 0 && (
+            <RecurrenceCustomToggle
+              customVisible={customVisible}
+              isCustomShape={isCustomShape}
+              onToggleCustom={handleToggleCustom}
+            />
+          )}
+          {(customVisible || presets.length === 0) && (
+            <RecurrenceCustomEditor
+              intervalDisplay={intervalDisplay}
+              intervalFocused={intervalFocused}
+              onIntervalCancel={handleIntervalCancel}
+              onIntervalChange={setIntervalDraft}
+              onIntervalCommit={handleIntervalCommit}
+              onIntervalFocus={handleIntervalFocus}
+              onSelectFreq={handleSelectFreq}
+              onToggleWeekday={handleToggleWeekday}
+              options={options}
+            />
+          )}
+        </SettingsCard>
 
         {hasRule && (
           <RecurrenceEndsEditor
@@ -366,9 +405,9 @@ export function RecurrencePopover({
         )}
 
         {hasRule && rrule && !activePreset && (
-          <div className="border-t border-border/40 bg-muted/20 px-3 py-2">
-            <p className="text-xs text-subtle first-letter:uppercase">{rruleToLabel(rrule)}</p>
-          </div>
+          <p className="px-[calc(8px*var(--ui-text-scale,1))] pt-[calc(6px*var(--ui-text-scale,1))] pb-[calc(2px*var(--ui-text-scale,1))] text-sm text-text-tertiary first-letter:uppercase">
+            {rruleToLabel(rrule)}
+          </p>
         )}
       </PopoverContent>
     </Popover>
