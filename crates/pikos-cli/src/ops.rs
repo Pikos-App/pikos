@@ -7,16 +7,17 @@
 use std::collections::HashMap;
 
 use chrono::{Local, NaiveDate, NaiveTime, TimeZone, Utc};
+use pikos_core::body_edit::BodyEdit;
 use pikos_core::body_section::SectionEdit;
 use pikos_core::nlp::quick_add::ParseResult;
 use pikos_db::{
     complete_recurring_page_impl, create_folder_impl, create_page_impl, create_page_reminder,
     create_recurrence_rule_impl, delete_page_reminder, delete_page_schedule_impl,
-    edit_page_section_impl, fts_tokens, fuzzy_match_folder, get_folder_impl, get_page,
-    get_page_reminder, get_recurrence_rule_impl, list_folders_impl, list_page_reminders,
+    edit_page_body_impl, edit_page_section_impl, fts_tokens, fuzzy_match_folder, get_folder_impl,
+    get_page, get_page_reminder, get_recurrence_rule_impl, list_folders_impl, list_page_reminders,
     list_page_schedules_impl, list_pages_impl, list_pages_window, list_trashed_pages_impl,
     now_local_iso, restore_folder_impl, restore_page_impl, search_page, soft_delete_folder_impl,
-    soft_delete_page_impl, today_local, update_folder_impl, update_page_impl,
+    soft_delete_page_impl, today_local, update_folder_impl, update_page_impl, write_page_body_impl,
     CompleteRecurringInput, Folder, FolderUpdate, ListExtras, NewFolder, NewRecurrenceRule, Page,
     PageFilter, PageOrder, PageReminder, PageSummary, PageUpdate, SearchCursor, SearchPage, Terms,
     TrashedPage, DAY_BEFORE_MINUTES,
@@ -43,6 +44,60 @@ pub struct PageRead {
     #[serde(flatten)]
     pub page: Page,
     pub markdown: String,
+    /// The `updated_at` a whole-body write names, so it lands only over the page as read.
+    pub version: String,
+}
+
+/// What a write of a page's text answers: enough to check the work, never the body.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextWritten {
+    pub id: String,
+    pub title: String,
+    pub version: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub excerpt: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unresolved_links: Vec<String>,
+}
+
+impl TextWritten {
+    fn from(
+        id: &str,
+        written: Result<pikos_db::BodyEdited, pikos_db::AppError>,
+    ) -> Result<Self, CliError> {
+        let written = written.map_err(|e| match e {
+            pikos_db::AppError::NotFound(_) => no_page(id),
+            other => classify(other),
+        })?;
+
+        Ok(Self {
+            id: written.page.id,
+            title: written.page.title,
+            version: written.page.updated_at,
+            excerpt: written.excerpt,
+            unresolved_links: written.unresolved_links,
+        })
+    }
+}
+
+/// Applies `edits` to a page's text, all or none.
+pub async fn edit_page(
+    pool: &SqlitePool,
+    id: &str,
+    edits: &[BodyEdit],
+) -> Result<TextWritten, CliError> {
+    TextWritten::from(id, edit_page_body_impl(pool, id, edits).await)
+}
+
+/// Replaces a page's whole body, only over the `version` read_page gave.
+pub async fn write_page(
+    pool: &SqlitePool,
+    id: &str,
+    markdown: &str,
+    version: &str,
+) -> Result<TextWritten, CliError> {
+    TextWritten::from(id, write_page_body_impl(pool, id, markdown, version).await)
 }
 
 pub async fn read_page(pool: &SqlitePool, id: &str) -> Result<PageRead, CliError> {
@@ -56,16 +111,26 @@ pub async fn read_page(pool: &SqlitePool, id: &str) -> Result<PageRead, CliError
         }
         Err(_) => page.content_text.clone().unwrap_or_default(),
     };
-    Ok(PageRead { page, markdown })
+    let version = page.updated_at.clone();
+    Ok(PageRead {
+        page,
+        markdown,
+        version,
+    })
 }
 
 pub async fn require_page(pool: &SqlitePool, id: &str) -> Result<Page, CliError> {
-    get_page(pool, id).await.map_err(classify)?.ok_or_else(|| {
-        CliError::not_found(format!(
-            "No page with id: {id}. A page id is a long string that search and list return \
-                 (search_pages or list_pages over MCP); a title is not an id."
-        ))
-    })
+    get_page(pool, id)
+        .await
+        .map_err(classify)?
+        .ok_or_else(|| no_page(id))
+}
+
+fn no_page(id: &str) -> CliError {
+    CliError::not_found(format!(
+        "No page with id: {id}. A page id is a long string that search and list return \
+         (search_pages or list_pages over MCP); a title is not an id."
+    ))
 }
 
 pub fn validate_status(s: &str) -> Result<(), CliError> {

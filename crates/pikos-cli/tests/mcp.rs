@@ -215,8 +215,10 @@ async fn tools_drive_the_page_through_its_whole_life() {
         "update_page",
         json!({ "id": id, "priority": 1, "due": "2026-09-01" }),
     );
-    assert_eq!(updated["priority"], 1);
-    assert_eq!(updated["scheduledStart"], "2026-09-01");
+    assert_eq!(updated["changed"], json!(["due", "priority"]));
+    let read = server.call(14, "read_page", json!({ "id": id }));
+    assert_eq!(read["priority"], 1);
+    assert_eq!(read["scheduledStart"], "2026-09-01");
 
     let reminder = server.call(3, "add_reminder", json!({ "pageId": id, "minutes": 10 }));
     let reminder_id = reminder["id"].as_str().unwrap().to_string();
@@ -696,13 +698,15 @@ async fn update_page_refiles_a_page_into_a_folder_and_back_to_the_inbox() {
     let mut server = Server::start(dbs);
     handshake(&mut server);
 
-    let filed = server.call(
+    server.call(
         2,
         "update_page",
         json!({ "id": ids[0], "folder": "Projects" }),
     );
+    let filed = server.call(3, "read_page", json!({ "id": ids[0] }));
     assert_eq!(filed["folderId"], projects.as_str());
-    let unfiled = server.call(3, "update_page", json!({ "id": ids[0], "folder": "inbox" }));
+    server.call(4, "update_page", json!({ "id": ids[0], "folder": "inbox" }));
+    let unfiled = server.call(5, "read_page", json!({ "id": ids[0] }));
     assert!(unfiled["folderId"].is_null());
 
     server.shutdown();
@@ -719,7 +723,7 @@ async fn update_page_edits_tags_subtitle_and_clears_the_schedule() {
     let mut server = Server::start(dbs);
     handshake(&mut server);
 
-    let edited = server.call(
+    server.call(
         2,
         "update_page",
         json!({
@@ -730,15 +734,17 @@ async fn update_page_edits_tags_subtitle_and_clears_the_schedule() {
             "due": "2026-09-01",
         }),
     );
+    let edited = server.call(3, "read_page", json!({ "id": ids[0] }));
     assert_eq!(edited["tags"], json!(["errands"]));
     assert_eq!(edited["subtitle"], "For Monday");
     assert_eq!(edited["scheduledStart"], "2026-09-01");
 
-    let cleared = server.call(
-        3,
+    server.call(
+        4,
         "update_page",
         json!({ "id": ids[0], "subtitle": "", "unschedule": true }),
     );
+    let cleared = server.call(5, "read_page", json!({ "id": ids[0] }));
     assert_eq!(cleared["subtitle"], "");
     assert!(cleared["scheduledStart"].is_null());
 
@@ -861,21 +867,40 @@ async fn occurrence_tools_skip_and_move_one_date_of_a_series() {
     server.shutdown();
 }
 
-#[tokio::test]
-async fn read_page_hands_back_markdown_that_update_page_takes_unchanged() {
-    let db = unique_db();
-    let dbs = db.to_str().unwrap();
+fn agent_page_doc() -> Value {
     let corpus: Value = serde_json::from_str(include_str!(
         "../../pikos-core/tests/corpus/markdown-import.json"
     ))
     .unwrap();
-    let doc = corpus["cases"]
+    corpus["cases"]
         .as_array()
         .unwrap()
         .iter()
         .find(|c| c["name"] == "a page an agent edits")
         .unwrap()["doc"]
-        .clone();
+        .clone()
+}
+
+fn page_of_markdown(title: &str, markdown: &str) -> NewPage {
+    NewPage {
+        content: pikos_core::markdown_to_prosemirror(markdown)
+            .unwrap()
+            .to_string(),
+        ..base_page(title)
+    }
+}
+
+async fn stored_body(db: &str, id: &str) -> Value {
+    let pool = open_pool(db).await.unwrap();
+    let page = pikos_db::get_page(&pool, id).await.unwrap().unwrap();
+    serde_json::from_str(&page.content).unwrap()
+}
+
+#[tokio::test]
+async fn read_page_hands_back_markdown_and_a_version_write_page_takes_unchanged() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let doc = agent_page_doc();
     let ids = seed(
         dbs,
         vec![NewPage {
@@ -893,38 +918,28 @@ async fn read_page_hands_back_markdown_that_update_page_takes_unchanged() {
         read.get("content").is_none(),
         "the editor JSON stays out of an agent's way"
     );
-    let markdown = read["markdown"].as_str().unwrap().to_string();
-
-    let updated = server.call(
+    let written = server.call(
         3,
-        "update_page",
-        json!({ "id": ids[0], "content": markdown }),
+        "write_page",
+        json!({ "id": ids[0], "markdown": read["markdown"], "version": read["version"] }),
     );
-    let after: Value = serde_json::from_str(updated["content"].as_str().unwrap()).unwrap();
-    assert_eq!(after, doc);
-
     server.shutdown();
+
+    assert_eq!(written["id"], ids[0].as_str());
+    assert!(written["version"].is_string(), "{written}");
+    assert!(written.get("content").is_none(), "{written}");
+    assert_eq!(stored_body(dbs, &ids[0]).await, doc);
 }
 
 #[tokio::test]
-async fn update_page_with_the_body_read_page_gave_leaves_it_unedited() {
+async fn write_page_with_the_body_read_page_gave_leaves_it_unedited() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
-    let corpus: Value = serde_json::from_str(include_str!(
-        "../../pikos-core/tests/corpus/markdown-import.json"
-    ))
-    .unwrap();
-    let doc = corpus["cases"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|c| c["name"] == "a page an agent edits")
-        .unwrap()["doc"]
-        .to_string();
+    let doc = agent_page_doc();
     let ids = seed(
         dbs,
         vec![NewPage {
-            content: doc.clone(),
+            content: doc.to_string(),
             ..base_page("Trip")
         }],
     )
@@ -938,15 +953,14 @@ async fn update_page_with_the_body_read_page_gave_leaves_it_unedited() {
     let mut server = Server::start(dbs);
     handshake(&mut server);
     let read = server.call(2, "read_page", json!({ "id": ids[0] }));
-    let updated = server.call(
+    server.call(
         3,
-        "update_page",
-        json!({ "id": ids[0], "content": read["markdown"] }),
+        "write_page",
+        json!({ "id": ids[0], "markdown": read["markdown"], "version": read["version"] }),
     );
     server.shutdown();
 
-    let updated_doc: Value = serde_json::from_str(updated["content"].as_str().unwrap()).unwrap();
-    assert_eq!(updated_doc, serde_json::from_str::<Value>(&doc).unwrap());
+    assert_eq!(stored_body(dbs, &ids[0]).await, doc);
     let version: i64 = sqlx::query_scalar("SELECT content_schema_version FROM pages")
         .fetch_one(&pool)
         .await
@@ -955,58 +969,235 @@ async fn update_page_with_the_body_read_page_gave_leaves_it_unedited() {
 }
 
 #[tokio::test]
-async fn update_page_edits_one_section_by_its_heading() {
+async fn write_page_refuses_a_version_the_page_has_moved_past() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
-    let ids = seed(dbs, vec![base_page("Trip")]).await;
-    let id = &ids[0];
+    let ids = seed(dbs, vec![page_of_markdown("Trip", "Typed on the Mac.")]).await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+    let stale = server.call_expecting_error(
+        2,
+        "write_page",
+        json!({ "id": ids[0], "markdown": "An agent's rewrite.", "version": "2000-01-01T00:00:00Z" }),
+    );
+    let read = server.call(3, "read_page", json!({ "id": ids[0] }));
+    server.shutdown();
+
+    assert_eq!(stale["error"]["kind"], "Conflict", "{stale}");
+    assert_eq!(read["markdown"], "Typed on the Mac.\n");
+}
+
+#[tokio::test]
+async fn edit_page_changes_one_line_and_replies_with_the_lines_around_it() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let long: String = (0..200)
+        .map(|i| format!("## Day {i}\n\n- [ ] task {i}\n\nNotes for day {i}."))
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let ids = seed(dbs, vec![page_of_markdown("Log", &long)]).await;
+    let before = stored_body(dbs, &ids[0]).await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+    let frame = server.request(
+        2,
+        "tools/call",
+        json!({ "name": "edit_page", "arguments": {
+            "id": ids[0], "edits": [{ "old": "- [ ] task 120", "new": "- [x] task 120" }],
+        }}),
+    );
+    server.shutdown();
+
+    let reply_text = frame["result"]["content"][0]["text"].as_str().unwrap();
+    let reply = payload(&frame["result"]);
+    let mut keys: Vec<&str> = reply
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["excerpt", "id", "title", "version"], "{reply}");
+    assert_eq!(reply["excerpt"], "722\t\n723\t- [x] task 120\n724\t");
+    assert!(
+        reply_text.len() < 400,
+        "{} bytes: {reply_text}",
+        reply_text.len()
+    );
+    let after = stored_body(dbs, &ids[0]).await;
+    let changed: Vec<usize> = (0..before["content"].as_array().unwrap().len())
+        .filter(|&i| before["content"][i] != after["content"][i])
+        .collect();
+    assert_eq!(changed.len(), 1);
+}
+
+#[tokio::test]
+async fn edit_page_takes_several_edits_and_an_append_in_one_call() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(
+        dbs,
+        vec![page_of_markdown(
+            "Log",
+            "## Dec 18\n\n### Decisions\n\nShip.\n\n## Dec 17\n\n### Decisions\n\nWait.\n\n- [ ] milk",
+        )],
+    )
+    .await;
 
     let mut server = Server::start(dbs);
     handshake(&mut server);
     server.call(
         2,
-        "update_page",
-        json!({ "id": id, "content": "## Packing\n\n- passport\n\n## Route\n\nNorth first" }),
+        "edit_page",
+        json!({
+            "id": ids[0],
+            "edits": [
+                { "section": "Dec 17 > Decisions", "new": "Ship too.\n\n- [ ] milk" },
+                { "old": "Ship.", "new": "Ship it." },
+            ],
+            "append": "- [ ] eggs",
+        }),
     );
-    server.call(
-        3,
-        "update_page",
-        json!({ "id": id, "section": "Packing", "append": "- charger" }),
-    );
-    server.call(
-        4,
-        "update_page",
-        json!({ "id": id, "section": "Route", "insert": "Leave at six" }),
-    );
-    server.call(
-        5,
-        "update_page",
-        json!({ "id": id, "section": "route", "replaceSection": "South instead" }),
-    );
-    server.call(
-        6,
-        "update_page",
-        json!({ "id": id, "append": "Back on Sunday" }),
-    );
-    let read = server.call(7, "read_page", json!({ "id": id }));
-    let missing = server.call_expecting_error(
-        8,
-        "update_page",
-        json!({ "id": id, "section": "Budget", "append": "x", "priority": 1 }),
-    );
-    let after_refusal = server.call(9, "read_page", json!({ "id": id }));
+    let read = server.call(3, "read_page", json!({ "id": ids[0] }));
     server.shutdown();
 
     assert_eq!(
         read["markdown"],
-        "## Packing\n\n- passport\n\n* charger\n\n\n## Route\n\nSouth instead\n\nBack on Sunday\n"
+        "## Dec 18\n\n### Decisions\n\nShip it.\n\n## Dec 17\n\n### Decisions\n\nShip too.\n\n- [ ] milk\n- [ ] eggs\n"
     );
-    let message = missing["error"]["message"].as_str().unwrap();
+}
+
+#[tokio::test]
+async fn edit_page_applies_nothing_when_one_edit_misses() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(
+        dbs,
+        vec![page_of_markdown("Plan", "- [ ] call Sam\n- [ ] call Jo")],
+    )
+    .await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+    let refused = server.call_expecting_error(
+        2,
+        "edit_page",
+        json!({ "id": ids[0], "edits": [
+            { "old": "- [ ] call Sam", "new": "- [x] call Sam" },
+            { "old": "call", "new": "ring" },
+        ]}),
+    );
+    let read = server.call(3, "read_page", json!({ "id": ids[0] }));
+    server.shutdown();
+
+    let message = refused["error"]["message"].as_str().unwrap();
+    assert!(message.starts_with("edit 2 of 2: "), "{message}");
+    assert!(message.contains("lines 1 and 2"), "{message}");
+    assert_eq!(read["markdown"], "- [ ] call Sam\n- [ ] call Jo\n");
+}
+
+#[tokio::test]
+async fn edit_page_refuses_an_edit_that_names_both_or_neither_place() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(dbs, vec![page_of_markdown("Plan", "Text.")]).await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+    let both = server.call_expecting_error(
+        2,
+        "edit_page",
+        json!({ "id": ids[0], "edits": [{ "old": "Text.", "section": "Notes", "new": "x" }] }),
+    );
+    let nothing = server.call_expecting_error(3, "edit_page", json!({ "id": ids[0] }));
+    let stray = server.call_expecting_error(
+        4,
+        "edit_page",
+        json!({ "id": ids[0], "edits": [{ "find": "Text.", "new": "x" }] }),
+    );
+    server.shutdown();
+
+    for refused in [&both, &nothing, &stray] {
+        assert_eq!(refused["error"]["kind"], "Usage", "{refused}");
+    }
     assert!(
-        message.contains("\"## Packing\", \"## Route\""),
-        "{message}"
+        stray["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("\"edits\""),
+        "{stray}"
     );
-    assert_eq!(after_refusal["priority"], 0);
+}
+
+#[tokio::test]
+async fn edit_page_names_the_links_it_could_not_make() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(
+        dbs,
+        vec![page_of_markdown("Plan", "Notes."), base_page("Budget")],
+    )
+    .await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+    let reply = server.call(
+        2,
+        "edit_page",
+        json!({ "id": ids[0], "edits": [
+            { "old": "Notes.", "new": "Notes on [[Budget]] and [[Nowhere]]." },
+        ]}),
+    );
+    server.shutdown();
+
+    assert_eq!(reply["unresolvedLinks"], json!(["Nowhere"]));
+    let pool = open_pool(dbs).await.unwrap();
+    let page = pikos_db::get_page(&pool, &ids[0]).await.unwrap().unwrap();
+    assert_eq!(page.links, vec![ids[1].clone()]);
+}
+
+#[tokio::test]
+async fn update_page_changes_details_only_and_says_which() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(dbs, vec![page_of_markdown("Plan", "Body.")]).await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+    let reply = server.call(
+        2,
+        "update_page",
+        json!({ "id": ids[0], "title": "Plans", "priority": 2 }),
+    );
+    let body = server.call_expecting_error(
+        3,
+        "update_page",
+        json!({ "id": ids[0], "content": "Gone." }),
+    );
+    let read = server.call(4, "read_page", json!({ "id": ids[0] }));
+    server.shutdown();
+
+    let mut keys: Vec<&str> = reply
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["changed", "id", "title", "version"], "{reply}");
+    assert_eq!(reply["title"], "Plans");
+    assert_eq!(reply["changed"], json!(["priority", "title"]));
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("\"content\""),
+        "{body}"
+    );
+    assert_eq!(read["markdown"], "Body.\n");
+    assert_eq!(read["version"], reply["version"]);
 }
 
 #[tokio::test]
@@ -1091,7 +1282,8 @@ async fn update_page_status_done_on_a_series_ticks_off_one_occurrence() {
     let mut server = Server::start(dbs);
     handshake(&mut server);
 
-    let series = server.call(2, "update_page", json!({ "id": id, "status": "done" }));
+    server.call(2, "update_page", json!({ "id": id, "status": "done" }));
+    let series = server.call(3, "read_page", json!({ "id": id }));
 
     assert_eq!(series["id"], id.as_str());
     assert_eq!(series["status"], "not_started", "{series}");
