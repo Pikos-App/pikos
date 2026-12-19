@@ -387,12 +387,12 @@ appTest(
   "every transition in the window runs on the scale's curve, none cut to 0s",
   async ({ app }) => {
     const timings = await app.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("[class*='transition']")].map((el) => {
+      [...document.querySelectorAll("[class*='transition']")].map((el) => {
         const style = getComputedStyle(el);
         return {
           durations: style.transitionDuration,
           easing: style.transitionTimingFunction,
-          what: el.getAttribute("aria-label") ?? el.className.slice(0, 60),
+          what: el.getAttribute("aria-label") ?? el.getAttribute("class")?.slice(0, 60),
         };
       })
     );
