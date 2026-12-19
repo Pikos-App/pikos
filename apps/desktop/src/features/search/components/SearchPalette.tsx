@@ -23,6 +23,7 @@ import {
 import { FileText, Search } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
@@ -543,7 +544,7 @@ export function SearchPalette() {
           to navigate results, Enter to open.
         </DialogDescription>
         <div className="flex items-center gap-3 border-b border-border-hairline px-5 py-3.5">
-          <Search className="h-5 w-5 shrink-0 text-muted-foreground/50" />
+          <Search className="size-4 shrink-0 text-muted-foreground/50" />
           <input
             autoCapitalize="off"
             autoComplete="off"
@@ -577,7 +578,7 @@ export function SearchPalette() {
               {commandItems.map(renderCommand)}
 
               {commandItems.length === 0 && (
-                <p className={PALETTE_EMPTY_CLASS}>No matching commands</p>
+                <p className={PALETTE_EMPTY_CLASS}>No commands found</p>
               )}
             </>
           ) : (
@@ -594,13 +595,15 @@ export function SearchPalette() {
                 (parsed.status === "done" ? (
                   <p className="px-2.5 py-1.5 text-xs text-subtle">Showing completed: is:done</p>
                 ) : (
-                  <button
-                    className="w-full px-2.5 py-1.5 text-left text-xs text-subtle transition-colors hover:text-muted-foreground"
-                    onClick={() => setShowCompleted((v) => !v)}
-                    type="button"
-                  >
-                    {`${showCompleted ? "Hide" : "Show"} completed (${completedCount}${completedCountCapped ? "+" : ""})`}
-                  </button>
+                  <div className="px-2.5 py-1.5">
+                    <Button onClick={() => setShowCompleted((v) => !v)} variant="link-quiet">
+                      {showCompleted ? "Hide" : "Show"} completed{" "}
+                      <span className="font-normal text-text-tertiary tabular-nums">
+                        · {completedCount}
+                        {completedCountCapped ? "+" : ""}
+                      </span>
+                    </Button>
+                  </div>
                 ))}
 
               {!trimmedQuery && recentItems.length === 0 && (

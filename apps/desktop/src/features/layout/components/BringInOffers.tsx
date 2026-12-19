@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useImportBatch } from "@/shared/context/ImportContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { type SettingsSection, useUI } from "@/shared/context/UIContext";
@@ -19,12 +20,9 @@ function Offer({ action, question, section }: OfferProps) {
   return (
     <p className="text-sm text-text-tertiary">
       {question}{" "}
-      <button
-        className="text-action transition-opacity duration-[var(--transition-fast)] hover:opacity-80"
-        onClick={openSection}
-      >
+      <Button onClick={openSection} variant="link">
         {action}
-      </button>
+      </Button>
     </p>
   );
 }

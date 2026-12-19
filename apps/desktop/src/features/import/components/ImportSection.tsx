@@ -77,7 +77,7 @@ export function ImportSection({
             variant="raised"
           >
             <FolderOpen className="size-3.5 text-text-secondary" />
-            Select folder
+            Select folder…
           </Button>
         </SettingsRow>
         <SettingsRow
@@ -93,7 +93,7 @@ export function ImportSection({
             variant="raised"
           >
             <FileSpreadsheet className="size-3.5 text-text-secondary" />
-            Select file
+            Select file…
           </Button>
         </SettingsRow>
         <ImportStatusBar onReset={reset} state={state} />
@@ -105,13 +105,13 @@ export function ImportSection({
 /** The import group's link out to what each source brings in, set in its description. */
 export function ImportSupportLink() {
   return (
-    <button
-      className="inline-flex items-center gap-[3px] rounded-sm font-medium whitespace-nowrap text-action focus-ring hover:underline"
+    <Button
       onClick={() => void getPlatform().openExternal("https://pikos.app/import")}
+      variant="link"
     >
       Supported tools and how each import works
-      <ExternalLink className="size-3" />
-    </button>
+      <ExternalLink />
+    </Button>
   );
 }
 

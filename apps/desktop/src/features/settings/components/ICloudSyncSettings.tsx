@@ -40,12 +40,12 @@ export function ICloudSyncSettings() {
         footer={
           <p className="px-[calc(14px*var(--ui-text-scale,1))] text-sm leading-[calc(17px*var(--ui-text-scale,1))] text-text-tertiary">
             {PRIVACY_NOTE}{" "}
-            <button
-              className="inline-flex items-center gap-[3px] rounded-sm font-medium whitespace-nowrap text-action focus-ring hover:underline"
+            <Button
               onClick={() => void getPlatform().openExternal(ADVANCED_DATA_PROTECTION_URL)}
+              variant="link"
             >
-              How to turn on Advanced Data Protection <ExternalLink className="size-3" />
-            </button>
+              How to turn on Advanced Data Protection <ExternalLink />
+            </Button>
           </p>
         }
       >

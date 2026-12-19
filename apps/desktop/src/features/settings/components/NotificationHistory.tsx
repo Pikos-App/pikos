@@ -1,4 +1,4 @@
-// "Recent notifications": the notification log read back, over the same 30-day window the dedup ledger
+// "Recent reminders": the notification log read back, over the same 30-day window the dedup ledger
 // keeps. It shows what fired, when, for which page, whether it was clicked through, and the reminders
 // quiet hours silenced. Presentational: it takes rows and hands clicks out, so it is testable without a
 // workspace, scheduler or clock.
@@ -6,6 +6,7 @@
 import type { NotificationHistoryEntry } from "@pikos/core";
 import { Bell, BellOff, CalendarClock } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { SettingsRow } from "@/shared/components/SettingsGroup";
@@ -64,12 +65,13 @@ export function NotificationHistory({
                 <>
                   <span>{describeEntry(entry)}</span>
                   {entry.kind === "refused" && (
-                    <button
-                      className="ml-[6px] rounded-sm font-medium text-action focus-ring hover:underline"
+                    <Button
+                      className="ml-[6px]"
                       onClick={onOpenNotificationSettings}
+                      variant="link"
                     >
                       Open System Settings
-                    </button>
+                    </Button>
                   )}
                 </>
               }
