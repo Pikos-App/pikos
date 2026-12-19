@@ -180,6 +180,23 @@
       "text": "Call"
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-20T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
+    },
+    {
       "input": "Call mom !r30",
       "ref": "sun_noon",
       "result": null,
@@ -312,6 +329,42 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-19T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-16T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -576,6 +629,48 @@
         "text": "May 24"
       },
       "text": "Review on May 24"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-03-26T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-19T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-03-26T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-19T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
     },
     {
       "input": "STANDUP EVERY MONDAY at 9am",
@@ -3754,6 +3849,23 @@
       "text": "Call"
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-20T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
+    },
+    {
       "input": "Call mom !r30",
       "ref": "wed_noon",
       "result": null,
@@ -3886,6 +3998,42 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-19T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-19T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -4150,6 +4298,48 @@
         "text": "May 24"
       },
       "text": "Review on May 24"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-03-19T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-19T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-03-19T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-19T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
     },
     {
       "input": "STANDUP EVERY MONDAY at 9am",
@@ -7328,6 +7518,23 @@
       "text": "Call"
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-20T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
+    },
+    {
       "input": "Call mom !r30",
       "ref": "mon_morning",
       "result": null,
@@ -7460,6 +7667,42 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-19T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-17T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -7724,6 +7967,48 @@
         "text": "May 24"
       },
       "text": "Review on May 24"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-03-19T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-19T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-03-19T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-19T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
     },
     {
       "input": "STANDUP EVERY MONDAY at 9am",
@@ -10921,6 +11206,23 @@
       "text": "Call"
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-27T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
+    },
+    {
       "input": "Call mom !r30",
       "ref": "sat_late",
       "result": null,
@@ -11053,6 +11355,42 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-26T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-22T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -11317,6 +11655,48 @@
         "text": "May 24"
       },
       "text": "Review on May 24"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-04-02T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-26T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-04-02T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-26T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
     },
     {
       "input": "STANDUP EVERY MONDAY at 9am",
@@ -14457,6 +14837,23 @@
       "text": "Call"
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-04-03T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
+    },
+    {
       "input": "Call mom !r30",
       "ref": "dst_eve",
       "result": null,
@@ -14589,6 +14986,42 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-04-02T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-29T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -14853,6 +15286,48 @@
         "text": "May 24"
       },
       "text": "Review on May 24"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-04-09T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-04-02T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-04-09T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-04-02T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
     },
     {
       "input": "STANDUP EVERY MONDAY at 9am",
@@ -18031,6 +18506,23 @@
       "text": "Call"
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2024-03-01T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
+    },
+    {
       "input": "Call mom !r30",
       "ref": "leap_day",
       "result": null,
@@ -18163,6 +18655,42 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2024-02-29T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2024-03-01T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -18427,6 +18955,48 @@
         "text": "May 24"
       },
       "text": "Review on May 24"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-02-29T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2024-02-29T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-02-29T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2024-02-29T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
     },
     {
       "input": "STANDUP EVERY MONDAY at 9am",
@@ -21592,6 +22162,23 @@
       "text": "Call"
     },
     {
+      "input": "Call fri 9:15am",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2027-01-01T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
+    },
+    {
       "input": "Call mom !r30",
       "ref": "year_end",
       "result": null,
@@ -21724,6 +22311,42 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2027-01-07T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2027-01-01T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -21988,6 +22611,48 @@
         "text": "May 24"
       },
       "text": "Review on May 24"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-01-14T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2027-01-07T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-01-14T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2027-01-07T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
     },
     {
       "input": "STANDUP EVERY MONDAY at 9am",
