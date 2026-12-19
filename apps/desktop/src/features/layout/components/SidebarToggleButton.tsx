@@ -9,9 +9,8 @@ export function SidebarToggleButton() {
 
   return (
     <TooltipIconButton
-      className="text-text-tertiary/50"
       icon={leftNav.isOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
-      label={leftNav.isOpen ? "Collapse sidebar" : "Expand sidebar"}
+      label={leftNav.isOpen ? "Hide sidebar" : "Show sidebar"}
       onClick={leftNav.toggle}
       shortcut="mod+\"
     />
