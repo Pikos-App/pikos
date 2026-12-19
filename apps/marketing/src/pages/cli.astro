@@ -53,7 +53,10 @@ const mcpConfig = `{
       </p>
       <pre class="mt-3 overflow-x-auto rounded-lg bg-neutral-100 p-4 text-sm leading-relaxed text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">{mcpConfig}</pre>
       <p class="mt-3 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
-        That block works in Claude Desktop, Claude Code, and anything else that reads an MCP server config. The agent can search and read pages, list them with the full filter set, create and update them, and complete, delete, or restore them. It can also work with folders and reminders. Each tool runs the same code the matching subcommand does, so the two can't drift apart.
+        That block works in Claude Desktop, Claude Code, and anything else that reads an MCP server config. The agent can search and read pages, list them with the full filter set, create them, change a line or a section in place, update their details, and complete, delete, or restore them. It can also work with folders and reminders. Each tool runs the same code the matching subcommand does, so the two can't drift apart.
+      </p>
+      <p class="mt-3 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
+        For Claude, <code class="rounded bg-neutral-100 px-1 py-0.5 text-xs dark:bg-neutral-800">pikos skill install</code> adds a short skill on how Pikos pages are laid out: dates in a page's details, next steps as checklists, and links between pages.
       </p>
       <p class="mt-3 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
         <strong class="font-medium text-neutral-900 dark:text-neutral-50">It never opens a port.</strong> The server talks over stdin and stdout to the process that started it, and there's a test in the suite that fails if it ever opens a listening socket. Pikos hands your notes to the assistant that started it and to nothing else.
@@ -74,7 +77,7 @@ pikos search "quarterly review"</pre>
     <section class="mt-10">
       <h2 class="text-xl font-semibold text-neutral-900 dark:text-neutral-50">What it won't do</h2>
       <p class="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
-        <strong class="font-medium text-neutral-900 dark:text-neutral-50">Lose your work.</strong> Deleting moves a page to the trash and restoring brings it back. The MCP server has no permanent delete, so nothing an agent does through it is one-way. The terminal does: <code class="rounded bg-neutral-100 px-1 py-0.5 text-xs dark:bg-neutral-800">pikos delete --hard</code> destroys a page for good, after asking. An agent you've given a shell can run that too.
+        <strong class="font-medium text-neutral-900 dark:text-neutral-50">Lose your work.</strong> Deleting moves a page to the trash and restoring brings it back. The MCP server has no permanent delete. Its one write that can't be taken back is replacing a page's whole text, which is marked so your client asks first, and which refuses if the page changed since the agent read it. The terminal does have a permanent delete: <code class="rounded bg-neutral-100 px-1 py-0.5 text-xs dark:bg-neutral-800">pikos delete --hard</code> destroys a page for good, after asking. An agent you've given a shell can run that too.
       </p>
       <p class="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
         <strong class="font-medium text-neutral-900 dark:text-neutral-50">Upgrade your workspace behind your back.</strong> A schema upgrade is one-way and would lock your installed app out until you update it too, so the server refuses and tells you to run it yourself.
@@ -87,7 +90,7 @@ pikos search "quarterly review"</pre>
     <div class="mt-16 rounded-lg border border-neutral-200 bg-neutral-50 px-6 py-6 dark:border-neutral-800 dark:bg-neutral-900">
       <h2 class="text-base font-semibold text-neutral-900 dark:text-neutral-50">Full reference</h2>
       <p class="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
-        Every subcommand, every flag, and every MCP tool is documented in the <a href="https://github.com/Pikos-App/pikos/blob/main/crates/pikos-cli/README.md" class="font-medium text-primary-500 hover:underline dark:text-primary-400">CLI readme</a>. Found a gap, or want a tool that isn't there? <a href="/feedback" class="font-medium text-primary-500 hover:underline dark:text-primary-400">Tell me.</a>
+        Every subcommand and flag is in <code class="rounded bg-neutral-100 px-1 py-0.5 text-xs dark:bg-neutral-800">pikos --help</code>, every MCP tool describes itself to the agent, and the <a href="https://github.com/Pikos-App/pikos/blob/main/crates/pikos-cli/README.md" class="font-medium text-primary-500 hover:underline dark:text-primary-400">CLI readme</a> covers the rest. Found a gap, or want a tool that isn't there? <a href="/feedback" class="font-medium text-primary-500 hover:underline dark:text-primary-400">Tell me.</a>
       </p>
     </div>
 

@@ -33,7 +33,7 @@ Pikos is a desktop app for macOS and Linux in which a note, a task, and a calend
 - Light, dark, and system themes
 - Data export (SQLite backup, CSV, Markdown, ICS), and a single page as Markdown
 - A command-line interface, `pikos`, that reads and writes the same workspace file
-- An MCP (Model Context Protocol) server, `pikos mcp`, over stdio, so an AI assistant can search, read, create, and update pages, including adding to or replacing one section of a page by its heading. It opens no network socket, and a test in the suite fails if it ever does. Pikos itself sends nothing anywhere, with no account, no API key, and no Pikos server involved. Where the content goes after that depends on the assistant: a cloud assistant sends what it reads to its provider, and a model running locally keeps everything on the user's computer
+- An MCP (Model Context Protocol) server, `pikos mcp`, over stdio, so an AI assistant can search, read, create, and update pages, changing a single line or section of a page in place. It opens no network socket, and a test in the suite fails if it ever does. Pikos itself sends nothing anywhere, with no account, no API key, and no Pikos server involved. Where the content goes after that depends on the assistant: a cloud assistant sends what it reads to its provider, and a model running locally keeps everything on the user's computer
 - Pikos ships no AI features of its own: no chat panel, no summarize button, no bundled model. It is the local data layer another assistant reads, not an AI product
 
 ## Network behavior
