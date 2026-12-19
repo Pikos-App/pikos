@@ -14,6 +14,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { Keycap } from "@/shared/components/Keycap";
+import { ScrollEdge } from "@/shared/components/ScrollEdge";
 import { EDITOR_ATTRIBUTES, LINE_WIDTH_CLASS } from "@/shared/constants/editor";
 import { editorTextScale, useEditorSettings } from "@/shared/context/EditorSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
@@ -441,16 +442,17 @@ export function EditorPane() {
         />
       )}
       <div
-        className="relative flex-1 overflow-y-auto"
+        className="relative isolate flex flex-1 flex-col overflow-y-auto"
         ref={(node) => {
           scrollContainerRef.current = node;
           setScroller(node);
         }}
       >
-        {/* min-h-full fills the scroll container so clicks below the text focus the editor */}
+        <ScrollEdge />
+        {/* flex-1 fills the rest of the scroll container so clicks below the text focus the editor */}
         {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- padding around the editor; clicks delegate focus to the ProseMirror surface which is the real keyboard target */}
         <div
-          className={`mx-auto min-h-full w-full ${LINE_WIDTH_CLASS[lineWidth]} cursor-text px-8 pt-3 pb-8`}
+          className={`mx-auto w-full flex-1 ${LINE_WIDTH_CLASS[lineWidth]} cursor-text px-8 pt-3 pb-8`}
           onMouseDown={(e) => {
             // Only focus editor on direct clicks on the empty padding area,
             // not after drag-selections that end outside text bounds.

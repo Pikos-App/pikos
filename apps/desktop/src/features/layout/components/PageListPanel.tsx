@@ -28,6 +28,7 @@ import { FolderChip } from "@/shared/components/FolderChip";
 import { InsertionLine } from "@/shared/components/InsertionLine";
 import { LIST_ROW_SLOT } from "@/shared/components/listRow";
 import { RollingCount } from "@/shared/components/RollingCount";
+import { ScrollEdge } from "@/shared/components/ScrollEdge";
 import { ViewTitle } from "@/shared/components/ViewTitle";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
@@ -902,12 +903,13 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         aria-busy={cached?.loading ?? false}
         aria-label={viewName(activeViewId, folders)}
         // eslint-disable-next-line pikos/no-bare-outline-none -- the list shows keyboard focus on its active row, not around the whole list
-        className="flex flex-col overflow-y-auto focus-visible:outline-none"
+        className="isolate flex min-h-0 flex-1 flex-col overflow-y-auto focus-visible:outline-none"
         onPointerMove={(e) => e.currentTarget.removeAttribute("data-keyboard-nav")}
         ref={listRef}
         role="group"
         tabIndex={0}
       >
+        <ScrollEdge />
         <div ref={titleRef}>
           <ViewTitle
             subtitle={isTodayView ? todaySubtitle(now) : undefined}
