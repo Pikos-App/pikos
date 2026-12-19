@@ -33,7 +33,7 @@ import { MiddlePanel } from "./MiddlePanel";
 import { Sidebar } from "./Sidebar";
 import { TitleBar } from "./TitleBar";
 
-const MID_PANEL = { defaultWidth: 280, max: 480, min: 240 };
+const MID_PANEL = { defaultWidth: 320, max: 480, min: 240 };
 
 /**
  * What the calendar keeps whatever the two panels do, in screen px.
