@@ -5,9 +5,11 @@ import {
   formatComesBack,
   formatCompactTime,
   formatLongDate,
+  formatNowUntil,
   formatPageDate,
   isDueSoon,
   nextDueTodayId,
+  nowUntil,
   rowDateTone,
 } from "./pageDateLabel";
 
@@ -62,11 +64,16 @@ describe("isDueSoon", () => {
 });
 
 describe("a list row's date tone", () => {
-  const row = (id: string, start: string, isDone = false): DatedRow => ({ id, isDone, start });
+  const row = (id: string, start: string, isDone = false, end?: string): DatedRow => ({
+    end,
+    id,
+    isDone,
+    start,
+  });
   const tones = (rows: DatedRow[]) => {
     const nextId = nextDueTodayId(rows, NOW);
     return Object.fromEntries(
-      rows.map((r) => [r.id, rowDateTone(r.start, r.isDone, r.id === nextId, NOW)])
+      rows.map((r) => [r.id, rowDateTone(r.start, r.end, r.isDone, r.id === nextId, NOW)])
     );
   };
 
@@ -108,6 +115,47 @@ describe("a list row's date tone", () => {
 
   it("keeps a completed page's date grey, even from an earlier day", () => {
     expect(tones([row("done earlier", "2026-06-10", true)])).toEqual({ "done earlier": "quiet" });
+  });
+
+  it("marks the page on now, and ambers the next one after it rather than it", () => {
+    expect(
+      tones([
+        row("on now", "2026-06-15T11:30:00", false, "2026-06-15T13:00:00"),
+        row("starts now", "2026-06-15T12:00:00", false, "2026-06-15T12:30:00"),
+        row("next today", "2026-06-15T13:00:00"),
+        row("done on now", "2026-06-15T11:00:00", true, "2026-06-15T14:00:00"),
+        row("began yesterday", "2026-06-14T22:00:00", false, "2026-06-15T18:00:00"),
+      ])
+    ).toEqual({
+      "began yesterday": "now",
+      "done on now": "quiet",
+      "next today": "next",
+      "on now": "now",
+      "starts now": "now",
+    });
+  });
+});
+
+describe("nowUntil", () => {
+  it("is the end of a timed page whose range holds now, from its first minute to before its last", () => {
+    expect(nowUntil("2026-06-15T11:00:00", "2026-06-15T13:00:00", NOW)).toEqual(
+      new Date(2026, 5, 15, 13, 0)
+    );
+    expect(nowUntil("2026-06-15T12:00:00", "2026-06-15T13:00:00", NOW)).not.toBeNull();
+    expect(nowUntil("2026-06-15T11:00:00", "2026-06-15T12:00:00", NOW)).toBeNull();
+    expect(nowUntil("2026-06-15T12:30:00", "2026-06-15T13:00:00", NOW)).toBeNull();
+  });
+
+  it("is null for a page with no end or an all-day one", () => {
+    expect(nowUntil("2026-06-15T11:00:00", null, NOW)).toBeNull();
+    expect(nowUntil("2026-06-15", "2026-06-16", NOW)).toBeNull();
+  });
+});
+
+describe("formatNowUntil", () => {
+  it("says when it ends, naming the day when that isn't today", () => {
+    expect(formatNowUntil(new Date(2026, 5, 15, 13, 0), NOW)).toBe("Now, until 1:00pm");
+    expect(formatNowUntil(new Date(2026, 5, 16, 1, 0), NOW)).toBe("Now, until Tue 1:00am");
   });
 });
 

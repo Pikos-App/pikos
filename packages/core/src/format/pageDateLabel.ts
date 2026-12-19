@@ -42,13 +42,38 @@ export function isDueSoon(iso: string, now: Date = new Date()): boolean {
   return date >= windowStart && date <= windowEnd;
 }
 
-/** How a list row's date is coloured: red, amber, or the tertiary grey every other date takes. */
-export type RowDateTone = "overdue" | "next" | "quiet";
+/** How a list row's date is coloured: red, amber, teal for the page on now, or the tertiary grey
+ *  every other date takes. */
+export type RowDateTone = "overdue" | "next" | "now" | "quiet";
 
 export interface DatedRow {
   id: string;
   start: string;
+  end?: string | null | undefined;
   isDone: boolean;
+}
+
+/**
+ * The end of a timed page whose range holds `now`, from its start up to but not at its end, or
+ * null. A page with no end, or an all-day one, is never on now: it has no range for now to sit in.
+ */
+export function nowUntil(start: string, end: string | null | undefined, now: Date): Date | null {
+  const isTimedRange = !!end && !isAllDayIso(start) && !isAllDayIso(end);
+  if (!isTimedRange) return null;
+
+  const until = parseLocalISO(end);
+  const isOn = parseLocalISO(start) <= now && now < until;
+
+  return isOn ? until : null;
+}
+
+/** "Now, until 8:00am", with the weekday when it ends on another day: "Now, until Wed 1:00am". */
+export function formatNowUntil(until: Date, now: Date): string {
+  const time = formatCompactTime(until);
+
+  return isSameDay(until, now)
+    ? `Now, until ${time}`
+    : `Now, until ${format(until, "EEE")} ${time}`;
 }
 
 /**
@@ -63,7 +88,10 @@ export function nextDueTodayId(rows: readonly DatedRow[], now: Date): string | u
     return !row.isDone && date >= startOfDay(now) && date <= todayEnd;
   });
   const timedAhead = openToday.filter(
-    (row) => !isAllDayIso(row.start) && parseLocalISO(row.start) >= now
+    (row) =>
+      !isAllDayIso(row.start) &&
+      parseLocalISO(row.start) >= now &&
+      nowUntil(row.start, row.end, now) === null
   );
 
   if (timedAhead.length > 0) {
@@ -74,9 +102,11 @@ export function nextDueTodayId(rows: readonly DatedRow[], now: Date): string | u
   return openToday.find((row) => isAllDayIso(row.start))?.id;
 }
 
-/** Red only for an open page from an earlier day, so a time already past today stays grey. */
+/** Red only for an open page from an earlier day, so a time already past today stays grey. A page
+ *  on now is teal, even one that began on an earlier day. */
 export function rowDateTone(
   start: string,
+  end: string | null | undefined,
   isDone: boolean,
   isNextDue: boolean,
   now: Date
@@ -84,6 +114,7 @@ export function rowDateTone(
   const isEarlierDay = parseLocalISO(start) < startOfDay(now);
 
   if (isDone) return "quiet";
+  if (nowUntil(start, end, now)) return "now";
   if (isEarlierDay) return "overdue";
 
   return isNextDue ? "next" : "quiet";

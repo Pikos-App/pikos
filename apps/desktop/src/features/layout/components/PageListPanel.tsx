@@ -14,6 +14,7 @@ import {
   pageActions,
   partitionToggleSelection,
   shouldHideSidebar,
+  viewerEnd,
   viewerStart,
 } from "@pikos/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -224,7 +225,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const nextDueId = nextDueTodayId(
     visiblePages.flatMap((p) => {
       const start = viewerStart(p);
-      return start ? [{ id: p.id, isDone: isDone(p), start }] : [];
+      return start ? [{ end: viewerEnd(p), id: p.id, isDone: isDone(p), start }] : [];
     }),
     now
   );

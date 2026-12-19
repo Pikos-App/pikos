@@ -4,10 +4,12 @@ import type { Folder, PagePriority, PageSummary, RowDateTone } from "@pikos/core
 import {
   formatDateRange,
   formatLongDate,
+  formatNowUntil,
   formatPageDate,
   isAllDayIso,
   isDone,
   isOpen,
+  nowUntil,
   pageActions,
   parseLocalISO,
   PRIORITY_CHECKBOX_COLORS,
@@ -112,8 +114,10 @@ export function PageListItem({
   const now = useNow();
   const title = page.title || "Untitled";
   const isCompleted = isDone(page);
-  const date = page.scheduledStart ? rowDate(page, now) : undefined;
-  const rowName = [title, date?.label, isCompleted ? "done" : undefined].filter(Boolean).join(", ");
+  const date = page.scheduledStart ? rowDate(page, isCompleted, now) : undefined;
+  const rowName = [title, date?.spoken, isCompleted ? "done" : undefined]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <ContextMenu>
@@ -252,8 +256,8 @@ export function PageListItem({
                 <SyncSourceIcon className="h-3 w-3" syncState={page.syncState} />
                 {date &&
                   (() => {
-                    const { label, start, tooltip } = date;
-                    const tone = rowDateTone(start, isCompleted, isNextDue, now);
+                    const { end, label, spoken, start, tooltip } = date;
+                    const tone = rowDateTone(start, end, isCompleted, isNextDue, now);
                     const hoverText = page.scheduleLocked
                       ? `${tooltip} · Its calendar sets this date`
                       : tooltip;
@@ -262,7 +266,7 @@ export function PageListItem({
                       <button
                         aria-disabled={canPickDate ? undefined : true}
                         aria-haspopup={canPickDate ? "dialog" : undefined}
-                        aria-label={`Date: ${label}, ${title}`}
+                        aria-label={`Date: ${spoken}, ${title}`}
                         className={cn(
                           "shrink-0 text-sm leading-none font-medium tabular-nums",
                           canPickDate && "hover:opacity-80",
@@ -276,7 +280,7 @@ export function PageListItem({
                         title={hoverText}
                         type="button"
                       >
-                        {page.isRecurring ? (
+                        {page.isRecurring && tone !== "now" ? (
                           // A tick moves a repeating page on to its next date, which rolls in as a
                           // count does; padded so the roll's clip spares descenders.
                           <RollingCount
@@ -338,19 +342,28 @@ export function PageListItem({
 }
 
 /** The row's date as the viewer reads it. A synced event's stored time is its source calendar's,
- *  so a London 5pm meeting would otherwise read as upcoming long after it happened here. */
-function rowDate(page: PageSummary, now: Date) {
+ *  so a London 5pm meeting would otherwise read as upcoming long after it happened here. An open
+ *  page on now shows "Now" and is spoken with its end, as its chip reads. */
+function rowDate(page: PageSummary, isCompleted: boolean, now: Date) {
   const start = viewerStart(page)!;
   const end = viewerEnd(page);
   // A multi-day all-day span shows the explicit range; timed events and a missing or equal end use the single date.
   const isAllDaySpan =
     isAllDayIso(start) && typeof end === "string" && isAllDayIso(end) && end > start;
   const single = formatPageDate(start, now);
+  const until = isCompleted ? null : nowUntil(start, end, now);
 
-  if (!isAllDaySpan) return { ...single, start };
+  if (until) {
+    return { ...single, end, label: "Now", spoken: formatNowUntil(until, now), start };
+  }
 
+  if (!isAllDaySpan) return { ...single, end, spoken: single.label, start };
+
+  const label = formatDateRange(start, end);
   return {
-    label: formatDateRange(start, end),
+    end,
+    label,
+    spoken: label,
     start,
     tooltip: `${single.tooltip} – ${formatLongDate(parseLocalISO(end))}`,
   };
@@ -358,6 +371,7 @@ function rowDate(page: PageSummary, now: Date) {
 
 const ROW_DATE_TONE_CLASS: Record<RowDateTone, string> = {
   next: "text-due-soon",
+  now: "text-now font-semibold",
   overdue: "text-overdue",
   quiet: "text-subtle",
 };

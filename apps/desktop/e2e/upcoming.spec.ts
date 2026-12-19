@@ -100,6 +100,24 @@ appTest("an open page's date moves to Today at midnight @mock-only", async ({ pa
   await expect(page.getByRole("button", { name: /^Scheduled: Today / })).toBeVisible();
 });
 
+appTest("a page's Now goes back to its time when it ends @mock-only", async ({ page }) => {
+  await bootAt(page, "2026-06-15T07:40:00");
+  await add(page, "tax payment today from 7am to 8am");
+  await add(page, "design review today at 9am");
+  await page.getByRole("button", { name: /^Today/ }).click();
+  const row = page.locator("[data-page-list-item]").filter({ hasText: "tax payment" });
+  const date = row.getByRole("button", { name: /^Date: / });
+  await row.click();
+  await expect(page.getByLabel("Page title")).toHaveText("tax payment");
+
+  await expect(date).toHaveText("Now");
+  await expect(page.getByRole("button", { name: "Scheduled: Now, until 8:00am" })).toBeVisible();
+
+  await page.clock.runFor(21 * 60_000);
+  await expect(date).toHaveText("7:00am");
+  await expect(page.getByRole("button", { name: "Scheduled: Today 7:00am · 1h" })).toBeVisible();
+});
+
 appTest.describe("with lists loaded a window at a time", () => {
   appTest.use({ tightCache: true });
 

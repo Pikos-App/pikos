@@ -366,9 +366,13 @@ export function DateTimePicker({
 
   const hasDate = value !== null;
   const asChip = useIsPropertyChip();
-  const { isOverdue, label: triggerLabel } = value
+  const {
+    isNow,
+    isOverdue,
+    label: triggerLabel,
+  } = value
     ? formatTriggerLabel(value, endValue, isDone, now)
-    : { isOverdue: false, label: "No date" };
+    : { isNow: false, isOverdue: false, label: "No date" };
 
   const durationMinutes =
     value && !isAllDayIso(value) && endValue && !isAllDayIso(endValue)
@@ -408,7 +412,9 @@ export function DateTimePicker({
             : "inline-flex shrink-0 items-center gap-1 rounded text-sm whitespace-nowrap focus-ring transition-colors",
         isOverdue
           ? "text-overdue hover:text-overdue"
-          : !row &&
+          : isNow
+            ? "text-now hover:text-now"
+            : !row &&
               (hasDate
                 ? "text-muted-foreground hover:text-foreground"
                 : "text-subtle hover:text-muted-foreground")

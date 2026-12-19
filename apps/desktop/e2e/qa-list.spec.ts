@@ -1585,6 +1585,58 @@ appTest(
 );
 
 appTest(
+  "the page on now says Now in teal on its row and its chip, and the next page keeps the amber",
+  { tag: ["@LIST-28"] },
+  async ({ app }) => {
+    const hour = await app.evaluate(() => new Date().getHours());
+    const hasHoursEitherSide = hour >= 1 && hour <= 21;
+    appTest.skip(
+      !hasHoursEitherSide,
+      "the real writer reads the machine's clock, and near either end of the day there is no hour before now or two after it"
+    );
+
+    const on = `tax payment today from ${quickAddTime(hour - 1, "00")} to ${quickAddTime(hour + 1, "00")}`;
+    await quickAdd(app, on);
+    await quickAdd(app, `design review today at ${quickAddTime(hour + 1, "30")}`);
+    await quickAdd(app, `evening call today at ${quickAddTime(hour + 2, "30")}`);
+    const date = (title: string) =>
+      app
+        .locator("[data-page-list-item]")
+        .filter({ hasText: title })
+        .getByRole("button", { name: /^Date: / });
+
+    await appTest.step("LIST-28 the row reads Now, and is heard with its end", async () => {
+      await expect(date("tax payment")).toHaveText("Now");
+      await expect(date("tax payment")).toHaveAccessibleName(
+        `Date: Now, until ${quickAddTime(hour + 1, "00")}, tax payment`
+      );
+    });
+
+    await appTest.step(
+      "LIST-28 Now is its own colour, and amber stays on the next page",
+      async () => {
+        const now = await rowDateColour(app, "tax payment");
+        const next = await rowDateColour(app, "design review");
+        const quiet = await rowDateColour(app, "evening call");
+
+        expect(new Set([now, next, quiet]).size).toBe(3);
+      }
+    );
+
+    await appTest.step("LIST-28 the page's chip says until when, in the row's colour", async () => {
+      const now = await rowDateColour(app, "tax payment");
+      await app.locator("[data-page-list-item]").filter({ hasText: "tax payment" }).click();
+      const chip = app.getByRole("button", {
+        name: `Scheduled: Now, until ${quickAddTime(hour + 1, "00")}`,
+      });
+
+      await expect(chip).toBeVisible();
+      expect(await chip.evaluate((el) => getComputedStyle(el).color)).toBe(now);
+    });
+  }
+);
+
+appTest(
   "after Move to today, a calendar page left overdue says on hover that its calendar sets the date",
   { tag: ["@LIST-20"] },
   async ({ app }) => {

@@ -159,9 +159,11 @@ export {
   formatComesBack,
   formatCompactTime,
   formatLongDate,
+  formatNowUntil,
   formatPageDate,
   isDueSoon,
   nextDueTodayId,
+  nowUntil,
   rowDateTone,
 } from "./format/pageDateLabel";
 export type { DatedRow, PageDateLabel, RowDateTone } from "./format/pageDateLabel";

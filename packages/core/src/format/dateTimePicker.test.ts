@@ -16,6 +16,18 @@ import {
 describe("formatTriggerLabel", () => {
   const NOW = new Date("2026-04-21T12:00:00");
 
+  it("timed page on now: 'Now, until' its end, and back to its time once it ends", () => {
+    const on = formatTriggerLabel("2026-04-21T11:00:00", "2026-04-21T12:30:00", false, NOW);
+    expect(on).toEqual({ isNow: true, isOverdue: false, label: "Now, until 12:30pm" });
+
+    const ended = formatTriggerLabel("2026-04-21T11:00:00", "2026-04-21T12:00:00", false, NOW);
+    expect(ended.label).toBe("Today 11:00am · 1h");
+    expect(ended.isNow).toBe(false);
+
+    const done = formatTriggerLabel("2026-04-21T11:00:00", "2026-04-21T12:30:00", true, NOW);
+    expect(done.label).toBe("Today 11:00am · 1h 30m");
+  });
+
   it("all-day multi-day span: explicit 'May 2–10'", () => {
     const r = formatTriggerLabel("2026-05-02", "2026-05-10", false, NOW);
     expect(r.label).toBe("May 2–10");
@@ -91,10 +103,10 @@ describe("formatTriggerLabel", () => {
     expect(r.isOverdue).toBe(false);
   });
 
-  it("timed page under way: not overdue", () => {
+  it("timed page under way: not overdue, and on now", () => {
     const r = formatTriggerLabel("2026-04-21T11:30:00", "2026-04-21T12:15:00", false, NOW);
     expect(r.isOverdue).toBe(false);
-    expect(r.label).toBe("Today 11:30am · 45m");
+    expect(r.label).toBe("Now, until 12:15pm");
   });
 
   it("timed page whose time has gone by today: not overdue, as in the list", () => {

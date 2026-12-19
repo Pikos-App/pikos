@@ -3,6 +3,7 @@ import { addDays, format, getHours, getMinutes, isSameDay, startOfDay } from "da
 import { isAllDayIso, parseLocalISO } from "../utils/dates";
 import { formatDateRange } from "./formatDateRange";
 import { formatClockTime } from "./formatTime";
+import { formatNowUntil, nowUntil } from "./pageDateLabel";
 
 export function toISODateOnly(date: Date): string {
   return format(date, "yyyy-MM-dd");
@@ -35,14 +36,15 @@ export function computeEndTimeLabel(
  * A date chip's words, and whether it is red. Dates are as quiet as the list's: red marks only an
  * open page that ended on an earlier day, so a time already past today stays grey. The chip is
  * never amber, since only the list can tell which page is next. Today, Tomorrow and red are judged
- * against `now` rather than the clock, so a chip left open past midnight moves with the day.
+ * against `now` rather than the clock, so a chip left open past midnight moves with the day. An open
+ * timed page whose range holds `now` reads "Now, until" its end, as its list row reads "Now".
  */
 export function formatTriggerLabel(
   iso: string,
   endIso: string | null | undefined,
   isDone: boolean,
   now: Date
-): { label: string; isOverdue: boolean } {
+): { label: string; isOverdue: boolean; isNow: boolean } {
   const date = parseLocalISO(iso);
   const isAllDay = isAllDayIso(iso);
   const durationMinutes =
@@ -58,18 +60,24 @@ export function formatTriggerLabel(
   const endsAt = hasEnd ? parseLocalISO(endIso) : date;
   const isOverdue = !isDone && endsAt < startOfDay(now);
 
+  const until = isDone ? null : nowUntil(iso, endIso, now);
+  if (until) return { isNow: true, isOverdue: false, label: formatNowUntil(until, now) };
+
   // Multi-day all-day shows the explicit range, not Today/Tomorrow: a span isn't "today" and the
   // end date says more.
-  if (isAllDaySpan) return { isOverdue, label: formatDateRange(iso, endIso) };
+  if (isAllDaySpan) return { isNow: false, isOverdue, label: formatDateRange(iso, endIso) };
 
   const time = isAllDay
     ? ""
     : ` ${formatClockTime(getHours(date), getMinutes(date))}${durationSuffix}`;
-  if (isSameDay(date, now)) return { isOverdue, label: `Today${time}` };
-  if (isSameDay(date, addDays(now, 1))) return { isOverdue, label: `Tomorrow${time}` };
+  if (isSameDay(date, now)) return { isNow: false, isOverdue, label: `Today${time}` };
+  if (isSameDay(date, addDays(now, 1))) {
+    return { isNow: false, isOverdue, label: `Tomorrow${time}` };
+  }
 
-  if (isAllDay) return { isOverdue, label: formatDayAndTime(date, null) };
+  if (isAllDay) return { isNow: false, isOverdue, label: formatDayAndTime(date, null) };
   return {
+    isNow: false,
     isOverdue,
     label: `${formatDayAndTime(date, { hour24: getHours(date), minute: getMinutes(date) })}${durationSuffix}`,
   };

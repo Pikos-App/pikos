@@ -420,6 +420,8 @@ html.dragging-resize * {
   --surface-raised: #ffffff;
   /* A destructive word on a raised control, as Reset and Delete in Settings. Dark's raised fill is light enough that the overdue red falls under 4.5:1 on it. */
   --text-destructive-raised: #b91c1c;
+  /* The word Now on the page on now, in the now line's teal. Light is a step deeper than text-action, which falls under 4.5:1 on a hover or the sidebar's selection. */
+  --text-now: #0f7259;
   /* A hover in the sidebar. Its ground is a shade off the content's, which leaves no room for a stronger fill before grey text falls below 4.5:1. */
   --surface-hover-fill: rgba(22, 22, 19, 0.05);
   /* A hover on a ghost button in the list and the page, where the fill marks a small target. The strongest fill that keeps grey text at 4.5:1 on the content ground. */
@@ -591,6 +593,7 @@ html.dragging-resize * {
   --surface-chip: rgba(255, 255, 255, 0.07);
   --surface-raised: #4a4a47;
   --text-destructive-raised: #fca5a5;
+  --text-now: #2dd4a8;
   --surface-hover-fill: rgba(255, 255, 255, 0.06);
   --surface-content-hover: rgba(255, 255, 255, 0.09);
   --surface-row-hover: rgba(255, 255, 255, 0.05);
@@ -764,6 +767,7 @@ html.dragging-resize * {
   --color-due-soon: var(--text-due-soon);
   --color-overdue: var(--text-overdue);
   --color-action: var(--text-action);
+  --color-now: var(--text-now);
   --color-destructive-raised: var(--text-destructive-raised);
 
   /* ── shadcn/ui backward-compatible aliases ── */

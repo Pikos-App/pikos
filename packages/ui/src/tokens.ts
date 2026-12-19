@@ -355,6 +355,12 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         value: hex("#b91c1c"),
       },
       {
+        dark: hex("#2dd4a8"),
+        doc: "The word Now on the page on now, in the now line's teal. Light is a step deeper than text-action, which falls under 4.5:1 on a hover or the sidebar's selection.",
+        name: "text-now",
+        value: hex("#0f7259"),
+      },
+      {
         dark: rgba(255, 255, 255, 0.06),
         doc: "A hover in the sidebar. Its ground is a shade off the content's, which leaves no room for a stronger fill before grey text falls below 4.5:1.",
         name: "surface-hover-fill",
@@ -693,6 +699,7 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       { from: "text-due-soon", name: "due-soon" },
       { from: "text-overdue", name: "overdue" },
       { from: "text-action", name: "action" },
+      { from: "text-now", name: "now" },
       { from: "text-destructive-raised", name: "destructive-raised" },
     ],
     comment: ["Short aliases (avoid double text- prefix)"],
