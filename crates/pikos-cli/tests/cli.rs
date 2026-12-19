@@ -2669,6 +2669,26 @@ async fn export_to_a_folder_that_does_not_exist_names_it() {
 }
 
 #[tokio::test]
+async fn moving_a_synced_event_points_at_its_calendar_not_the_app() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(dbs, vec![base_page("Standup")]).await;
+    assert!(
+        cli(dbs, &["update", &ids[0], "--due", "2026-09-01T14:00:00"])
+            .status
+            .success()
+    );
+    mark_synced(dbs, &ids[0], "active").await;
+
+    let out = cli(dbs, &["update", &ids[0], "--due", "2026-09-02T14:00:00"]);
+
+    assert_eq!(code(&out), 4);
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.contains("in the calendar"), "{said}");
+    assert!(!said.contains("Pikos app"), "{said}");
+}
+
+#[tokio::test]
 async fn reminders_add_takes_the_day_before_value_on_an_all_day_page_and_not_a_timed_one() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();

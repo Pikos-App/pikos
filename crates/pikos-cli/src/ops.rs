@@ -875,7 +875,7 @@ pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<
     if touches_schedule {
         if page.schedule_locked {
             return Err(CliError::conflict(
-                "This event comes from a connected calendar — reschedule it in the Pikos app.",
+                "This event comes from a connected calendar — reschedule it in the calendar.",
             ));
         }
         // schedule_once writes the rule-less anchor row, which a recurring page's
