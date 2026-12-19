@@ -90,10 +90,12 @@ export interface UIContextValue {
    */
   openPage: (
     page: PageSummary | string,
-    options?: { browsed?: boolean; focusBody?: boolean }
+    options?: { browsed?: boolean; findWords?: string; focusBody?: boolean }
   ) => void;
   stepHistory: (direction: -1 | 1) => Promise<void>;
   takeBodyFocus: (pageId: string) => boolean;
+  /** The words a search found in the page's body, once, as the page opens. */
+  takeFindWords: (pageId: string) => string | null;
 }
 
 const UIContext = createContext<UIContextValue | null>(null);
@@ -220,6 +222,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
   // A ref, not state: the editor reads it once, as the page's content lands, and nothing renders it.
   const bodyFocusRef = useRef<string | null>(null);
+  const findWordsRef = useRef<{ pageId: string; words: string } | null>(null);
 
   /** `openPage` without the focus request, so render can call it: render may not write a ref. */
   function showPage(id: string) {
@@ -242,10 +245,11 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
   function openPage(
     page: PageSummary | string,
-    options?: { browsed?: boolean; focusBody?: boolean }
+    options?: { browsed?: boolean; findWords?: string; focusBody?: boolean }
   ) {
     const id = typeof page === "string" ? page : page.id;
     bodyFocusRef.current = options?.focusBody ? id : null;
+    findWordsRef.current = options?.findWords ? { pageId: id, words: options.findWords } : null;
     historyRef.current = visitPage(historyRef.current, id, {
       browsed: options?.browsed ?? false,
       showing: activePageId,
@@ -266,6 +270,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
     historyRef.current = stepped.history;
     bodyFocusRef.current = null;
+    findWordsRef.current = null;
     showPage(stepped.id);
   }
 
@@ -273,6 +278,13 @@ export function UIProvider({ children }: { children: ReactNode }) {
     if (bodyFocusRef.current !== pageId) return false;
     bodyFocusRef.current = null;
     return true;
+  }
+
+  function takeFindWords(pageId: string): string | null {
+    const request = findWordsRef.current;
+    if (request?.pageId !== pageId) return null;
+    findWordsRef.current = null;
+    return request.words;
   }
 
   // The remembered view and page are checked against the workspace once it has loaded, and a
@@ -340,6 +352,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
     sidebarCollapsed,
     stepHistory,
     takeBodyFocus,
+    takeFindWords,
   };
 
   return (

@@ -363,8 +363,11 @@ export function SearchPalette() {
   const searchedText = parsed.hasOperators ? parsed.text : trimmedQuery;
   const queryWords = ftsTokens(searchedText);
 
-  function handleSelect(id: string) {
-    openPage(id);
+  /** A page found by its body opens with Find holding the words; one found by its title opens as
+   *  it would from the list. */
+  function handleSelect(item: SearchResult) {
+    const isBodyMatch = item.matchSource === "content" || item.matchSource === "both";
+    openPage(item.id, isBodyMatch && searchedText ? { findWords: searchedText } : undefined);
     resetAndClose();
   }
 
@@ -421,7 +424,7 @@ export function SearchPalette() {
         return;
       }
       const item = pageItems[clampedIdx];
-      if (item) handleSelect(item.id);
+      if (item) handleSelect(item);
     }
   }
 
@@ -453,7 +456,7 @@ export function SearchPalette() {
             secondLine != null && MENU_ITEM_TWO_LINE_CLASS,
             idx === clampedIdx ? HIGHLIGHTED_ROW_CLASS : mouseActive && "hover:bg-accent"
           )}
-          onClick={() => handleSelect(item.id)}
+          onClick={() => handleSelect(item)}
           onMouseEnter={() => {
             if (mouseMoved) {
               setMouseActive(true);

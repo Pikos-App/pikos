@@ -457,6 +457,22 @@
   box-shadow: 0 0 0 1px var(--border-find-match-active);
 }
 
+/* Once, where a search result opens the page: from a wider, stronger mark down to the active one. */
+@keyframes find-flash {
+  from {
+    background: var(--border-find-match-active);
+    box-shadow: 0 0 0 4px var(--surface-find-match);
+  }
+}
+.find-match-flash {
+  animation: find-flash var(--motion-slow) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .find-match-flash {
+    animation: none;
+  }
+}
+
 /* ─── Selection ────────────────────────────────────────────────────────────── */
 
 .editor-content ::selection {

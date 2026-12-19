@@ -208,3 +208,52 @@ appTest("shortcuts settings lists registry-registered shortcuts", async ({ app }
   await expect(app.getByText("Hide sidebar", { exact: true })).toBeVisible();
   await expect(app.getByText("Bold", { exact: true })).toBeVisible();
 });
+
+appTest(
+  "a result found in a page's body opens it with Find holding the words, at the first match",
+  async ({ app }) => {
+    const lines = Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of the delivery notes`);
+    await quickAdd(app, "Order the frame");
+    await quickAdd(app, "Something else");
+    await app.locator("[data-page-list-item]").filter({ hasText: "Order the frame" }).click();
+    const body = app.getByRole("textbox", { name: "Page content" });
+    await body.click();
+    await app.keyboard.type([...lines, "Coupon: check RetailMeNot first"].join("\n"));
+    await app.locator("[data-page-list-item]").filter({ hasText: "Something else" }).click();
+
+    await app.keyboard.press(mod("Mod+k"));
+    const dialog = app.getByRole("dialog", { name: "Search pages" });
+    await app.keyboard.type("retailmenot");
+    await expect(dialog.getByText("Order the frame")).toBeVisible();
+    await app.keyboard.press("Enter");
+
+    const find = app.getByPlaceholder("Find…");
+    await expect(find).toHaveValue("retailmenot");
+    await expect(find).toBeFocused();
+    await expect(app.getByText("1 of 1")).toBeVisible();
+    const match = body.locator(".find-match-active");
+    await expect(match).toHaveText("RetailMeNot");
+    await expect(match).toBeInViewport();
+    await expect(match).toHaveClass(/find-match-flash/);
+
+    await app.keyboard.press("Escape");
+    await expect(find).toHaveCount(0);
+    await expect(body.locator(".find-match")).toHaveCount(0);
+  }
+);
+
+appTest("a result matched by its title opens without Find", async ({ app }) => {
+  await quickAdd(app, "Order the frame");
+  await quickAdd(app, "Something else");
+
+  await app.keyboard.press(mod("Mod+k"));
+  const dialog = app.getByRole("dialog", { name: "Search pages" });
+  await app.keyboard.type("frame");
+  await expect(dialog.getByText("Order the frame")).toBeVisible();
+  await app.keyboard.press("Enter");
+
+  await expect(app.locator("[data-page-list-item][data-active='true']")).toContainText(
+    "Order the frame"
+  );
+  await expect(app.getByPlaceholder("Find…")).toHaveCount(0);
+});

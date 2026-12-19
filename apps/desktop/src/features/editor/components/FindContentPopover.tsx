@@ -10,7 +10,7 @@ import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 
 import { useFindDecorations } from "../hooks/useFindDecorations";
-import { docMatches } from "../utils/findDecorations";
+import { docMatches, wordsToFind } from "../utils/findDecorations";
 import { registerFindCommands } from "../utils/pageMenu";
 
 interface FindContentPopoverProps {
@@ -75,16 +75,22 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
 
   const clamped = totalMatches > 0 ? activeIndex % totalMatches : 0;
 
-  function syncDecorations(q: string, idx: number) {
+  function syncDecorations(q: string, idx: number, isOpening = false) {
     if (editor.isDestroyed) return;
-    drawMatches(q, idx);
+    drawMatches(q, idx, isOpening);
     if (q) {
       requestAnimationFrame(() => {
         document
           .querySelector(".find-match-active")
-          ?.scrollIntoView({ behavior: "instant", block: "nearest" });
+          ?.scrollIntoView({ behavior: "instant", block: isOpening ? "center" : "nearest" });
       });
     }
+  }
+
+  function openWith(words: string) {
+    const toFind = wordsToFind(editor.state.doc, words);
+    show(toFind);
+    syncDecorations(toFind, 0, true);
   }
 
   function handleQueryChange(newQuery: string) {
@@ -129,6 +135,7 @@ export function FindContentPopover({ editor, scroller }: FindContentPopoverProps
     registerFindCommands({
       next: () => (isOpen ? handleNext() : handleOpen()),
       open: handleOpen,
+      openWith,
       previous: () => (isOpen ? handlePrev() : handleOpen()),
       useSelection: () => {
         const selected = selectedText();

@@ -39,7 +39,7 @@ import { usePageLinkTargets } from "../hooks/usePageLinkTargets";
 import { registerActiveEditor } from "../utils/imageDropBridge";
 import { looksLikeMarkdown } from "../utils/markdownPaste";
 import { loadPageContent, openPageContent, type RestOfPage } from "../utils/pageLoad";
-import { attachPageMenu } from "../utils/pageMenu";
+import { attachPageMenu, findInPage } from "../utils/pageMenu";
 import { saveDelayFor } from "../utils/saveDelay";
 import { FindContentPopover } from "./FindContentPopover";
 import { FormatToolbar } from "./FormatToolbar";
@@ -121,7 +121,7 @@ export function EditorPane() {
   const { on } = useWorkspace();
   const { fontSize, lineWidth } = useEditorSettings();
   const { clearSelection, selectedPageIds } = useSelection();
-  const { takeBodyFocus } = useUI();
+  const { takeBodyFocus, takeFindWords } = useUI();
 
   const currentPageIdRef = useRef<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -298,12 +298,19 @@ export function EditorPane() {
     shownContentRef.current = page.content;
 
     const focusBody = takeBodyFocus(page.id);
+    const findWords = takeFindWords(page.id);
     // rAF defers the scroll until after Tiptap's DOM update.
     requestAnimationFrame(() => {
       scrollContainerRef.current?.scrollTo({ top: 0 });
-      if (focusBody && !editor.isDestroyed) {
+      if (editor.isDestroyed) return;
+
+      if (focusBody) {
         finishOpening();
         editor.commands.focus("end");
+      }
+      if (findWords) {
+        finishOpening();
+        findInPage(findWords);
       }
     });
   }, [editor, page, isLoading]);
