@@ -1103,3 +1103,79 @@ async fn update_page_status_done_on_a_series_ticks_off_one_occurrence() {
 
     server.shutdown();
 }
+
+#[tokio::test]
+async fn an_argument_a_tool_does_not_take_is_refused_by_name() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(dbs, vec![base_page("Plan")]).await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+
+    let tags =
+        server.call_expecting_error(2, "update_page", json!({ "id": ids[0], "tags": ["work"] }));
+    assert_eq!(tags["error"]["kind"], "Usage");
+    let message = tags["error"]["message"].as_str().unwrap();
+    assert!(message.contains("\"tags\""), "{message}");
+    assert!(
+        message.contains("addTags"),
+        "names what it takes: {message}"
+    );
+    assert!(!message.contains("--"), "no CLI flags: {message}");
+
+    let start = server.call_expecting_error(
+        3,
+        "update_page",
+        json!({ "id": ids[0], "scheduledStart": "2026-12-21T09:00:00" }),
+    );
+    assert!(
+        start["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("\"scheduledStart\""),
+        "{start}"
+    );
+
+    let page = server.call(4, "read_page", json!({ "id": ids[0] }));
+    assert!(page["tags"].as_array().unwrap().is_empty());
+    assert!(page["scheduledStart"].is_null());
+
+    server.shutdown();
+}
+
+#[tokio::test]
+async fn an_argument_of_the_wrong_type_is_refused_rather_than_dropped() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(dbs, vec![base_page("Plan")]).await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+
+    let priority = server.call_expecting_error(
+        2,
+        "update_page",
+        json!({ "id": ids[0], "priority": "high" }),
+    );
+    let message = priority["error"]["message"].as_str().unwrap();
+    assert!(message.contains("\"priority\""), "{message}");
+    assert!(message.contains("\"high\""), "{message}");
+
+    let limit = server.call_expecting_error(3, "list_pages", json!({ "limit": "20" }));
+    assert!(
+        limit["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("\"limit\""),
+        "{limit}"
+    );
+
+    let unchanged = server.call(4, "read_page", json!({ "id": ids[0] }));
+    assert_eq!(unchanged["priority"], 0);
+
+    let still_fine = server.call(5, "list_pages", json!({ "limit": 5, "folder": null }));
+    assert_eq!(still_fine.as_array().unwrap().len(), 1);
+
+    server.shutdown();
+}

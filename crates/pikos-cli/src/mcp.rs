@@ -190,6 +190,7 @@ fn tool(
             "type": "object",
             "properties": properties,
             "required": required,
+            "additionalProperties": false,
         },
         "annotations": annotations,
     })
@@ -449,6 +450,7 @@ async fn call_tool(
     cache: &mut Option<SqlitePool>,
     db_override: &Option<String>,
 ) -> Result<Value, CliError> {
+    check_arguments(name, args)?;
     if name == "create_page" && flag(args, "dryRun") {
         return parse_only(&require_str(args, "text")?);
     }
@@ -622,6 +624,81 @@ async fn call_tool(
     }
 }
 
+/// Refuses an argument the tool's schema doesn't declare, or one of the wrong type. The readers
+/// below take a missing key and a mistyped one alike as absent, so without this a misspelt key
+/// is dropped and the call reports success for a change it never made.
+///
+/// Null and the empty string pass as absent, as [`text`] reads them, for clients that send
+/// every key.
+fn check_arguments(name: &str, args: &Value) -> Result<(), CliError> {
+    let Some(definition) = tool_definitions().into_iter().find(|t| t["name"] == name) else {
+        return Ok(());
+    };
+    let properties = definition["inputSchema"]["properties"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    let Some(given) = args.as_object() else {
+        return Err(CliError::usage(format!(
+            "{name} takes its arguments as an object of named values (got {args})."
+        )));
+    };
+
+    for (key, value) in given {
+        let Some(schema) = properties.get(key) else {
+            let accepted: Vec<&str> = properties.keys().map(String::as_str).collect();
+            let takes = if accepted.is_empty() {
+                "It takes no arguments.".to_string()
+            } else {
+                format!("It takes: {}.", accepted.join(", "))
+            };
+            return Err(CliError::usage(format!(
+                "{name} doesn't take \"{key}\". {takes}"
+            )));
+        };
+        let is_absent = value.is_null() || value.as_str() == Some("");
+        if is_absent || fits(schema, value) {
+            continue;
+        }
+        let description = schema["description"].as_str().unwrap_or_default();
+        return Err(CliError::usage(format!(
+            "{name}'s \"{key}\" takes {}, not {value}. {description}",
+            expected(schema)
+        )));
+    }
+    Ok(())
+}
+
+fn fits(schema: &Value, value: &Value) -> bool {
+    match schema["type"].as_str() {
+        Some("string") => match (value.as_str(), schema["enum"].as_array()) {
+            (Some(s), Some(allowed)) => allowed.iter().any(|a| a == s),
+            (Some(_), None) => true,
+            (None, _) => false,
+        },
+        Some("integer") => value.is_i64() || value.is_u64(),
+        Some("boolean") => value.is_boolean(),
+        Some("array") => value
+            .as_array()
+            .is_some_and(|items| items.iter().all(Value::is_string)),
+        _ => true,
+    }
+}
+
+fn expected(schema: &Value) -> String {
+    match (schema["type"].as_str(), schema["enum"].as_array()) {
+        (Some("string"), Some(allowed)) => {
+            let names: Vec<String> = allowed.iter().map(Value::to_string).collect();
+            format!("one of {}", names.join(", "))
+        }
+        (Some("string"), None) => "text".to_string(),
+        (Some("integer"), _) => "a whole number".to_string(),
+        (Some("boolean"), _) => "true or false".to_string(),
+        (Some("array"), _) => "a list of text".to_string(),
+        _ => "another kind of value".to_string(),
+    }
+}
+
 fn to_value<T: serde::Serialize>(value: &T) -> Result<Value, CliError> {
     serde_json::to_value(value)
         .map_err(|e| CliError::internal(format!("could not serialize the result: {e}")))
@@ -689,6 +766,21 @@ mod tests {
                 assert!(
                     t["inputSchema"]["properties"].get(key).is_some(),
                     "{name} requires \"{key}\" but does not declare it"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_argument_has_a_type_the_check_knows() {
+        for t in tool_definitions() {
+            let name = t["name"].as_str().unwrap();
+            assert_eq!(t["inputSchema"]["additionalProperties"], false, "{name}");
+            for (key, schema) in t["inputSchema"]["properties"].as_object().unwrap() {
+                let kind = schema["type"].as_str().unwrap_or_default();
+                assert!(
+                    ["string", "integer", "boolean", "array"].contains(&kind),
+                    "{name}.{key} is a {kind:?}, which check_arguments would let through unchecked"
                 );
             }
         }
