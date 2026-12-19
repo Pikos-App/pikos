@@ -134,7 +134,7 @@ describe("PageBlock — past and short blocks", () => {
     );
   }
 
-  it("puts a 15-minute block's start on the title's line, after it, and lets the title truncate", () => {
+  it("puts a 15-minute block's start after its title on one clipped line, which a title too long for both wraps it off", () => {
     renderShortBlock("2099-01-05T09:00:00", "2099-01-05T09:15:00");
 
     const title = screen.getByText("Standup");

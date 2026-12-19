@@ -1063,11 +1063,11 @@ appTest(
     await app.setViewportSize({ height: 480, width: 1280 });
     await pickDensity(app, "Tight");
     await quickAdd(app, "Coffee today 9am for 15m");
-    await quickAdd(app, "Sync today 9:15am for 30m");
+    await quickAdd(app, "Sync with the design team today 9:15am for 30m");
     await openCalendarMode(app);
     await centreInView(gutterLabel(app, 9));
     const coffee = calendarOf(app).getByRole("button", { name: /^Coffee, / });
-    const sync = calendarOf(app).getByRole("button", { name: /^Sync, / });
+    const sync = calendarOf(app).getByRole("button", { name: /^Sync with the design team, / });
     const pitch = (await hourLineY(app, 10)) - (await hourLineY(app, 9));
     const coffeeBox = (await coffee.boundingBox())!;
     const syncBox = (await sync.boundingBox())!;
@@ -1084,16 +1084,22 @@ appTest(
     });
 
     await appTest.step(
-      "CAL-23 a short block puts its time on its title's line, then cuts its title",
+      "CAL-23 a short block ends its title's line with its time, then cuts its title",
       async () => {
-        const syncTitle = (await sync.getByText("Sync", { exact: true }).boundingBox())!;
-        const syncTime = (await sync.getByText("9:15am", { exact: true }).boundingBox())!;
-        expect(Math.abs(syncTime.y - syncTitle.y)).toBeLessThan(syncTitle.height / 2);
-        expect(syncTime.x).toBeGreaterThan(syncTitle.x);
+        const line = (await coffee.locator("[data-block-line]").boundingBox())!;
         const title = (await coffee.getByText("Coffee", { exact: true }).boundingBox())!;
+        const time = (await coffee.getByText("9am", { exact: true }).boundingBox())!;
+        expect(Math.abs(time.y - title.y)).toBeLessThan(title.height / 2);
+        expect(Math.abs(time.x + time.width - (line.x + line.width))).toBeLessThan(2);
         expect(title.y + title.height).toBeGreaterThan(coffeeBox.y + coffeeBox.height);
       }
     );
+
+    await appTest.step("CAL-23 a title too long to share its line drops the time", async () => {
+      const line = (await sync.locator("[data-block-line]").boundingBox())!;
+      const time = (await sync.getByText("9:15am", { exact: true }).boundingBox())!;
+      expect(time.y + time.height / 2).toBeGreaterThan(line.y + line.height);
+    });
   }
 );
 

@@ -339,17 +339,20 @@ export function PageBlock({
             >
               {showLabel && checkbox}
               {showTitle && (
-                // The title truncates before the start time gives up any room.
+                // A title that doesn't fit beside the start time wraps the time onto a second
+                // line the block clips, so the title gets the whole line; the grid already says
+                // when the block starts.
                 <span
-                  className="type-body-sm flex h-[1lh] min-w-0 flex-1 items-baseline overflow-hidden leading-tight"
+                  className="type-body-sm flex h-[1lh] min-w-0 flex-1 flex-wrap items-baseline gap-x-1 overflow-hidden leading-tight"
                   data-block-line
                 >
-                  <span className={cn(titleClass, "mr-1 truncate")}>
-                    {page.title || "Untitled"}
-                  </span>
+                  <span className={cn(titleClass, "truncate")}>{page.title || "Untitled"}</span>
                   {showOneLineTime && (
                     <span
-                      className={cn("type-ui-sm shrink-0 whitespace-nowrap", BLOCK_TIME_TEXT_CLASS)}
+                      className={cn(
+                        "type-ui-sm ml-auto shrink-0 whitespace-nowrap",
+                        BLOCK_TIME_TEXT_CLASS
+                      )}
                     >
                       {oneLineTime}
                     </span>

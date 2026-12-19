@@ -174,7 +174,7 @@ appTest(
 );
 
 appTest(
-  "a one-line block keeps its start time whole and truncates its title when the column is narrow",
+  "a one-line block gives its whole line to a title that doesn't fit, and drops its start time",
   async ({ app }) => {
     await app.setViewportSize({ height: 900, width: 1440 });
     await quickAdd(app, "Standup with the platform team today at 9:30am for 15m");
@@ -192,10 +192,40 @@ appTest(
     const lineBox = (await line.boundingBox())!;
     const titleBox = (await title.boundingBox())!;
     const timeBox = (await time.boundingBox())!;
-    expect(timeBox.y).toBeLessThan(lineBox.y + lineBox.height / 2);
-    expect(timeBox.x + timeBox.width).toBeLessThanOrEqual(lineBox.x + lineBox.width + 1);
-    expect(titleBox.width).toBeGreaterThan(0);
-    expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    // Wrapped to the line the block clips, under its title rather than beside it.
+    expect(timeBox.y).toBeGreaterThan(lineBox.y + lineBox.height / 2);
+    expect(titleBox.x + titleBox.width).toBeGreaterThan(lineBox.x + lineBox.width - 2);
+  }
+);
+
+appTest(
+  "one-line blocks whose titles fit end their start times at one right edge",
+  async ({ app }) => {
+    await app.setViewportSize({ height: 900, width: 1440 });
+    await quickAdd(app, "Chiro today at 9:30am for 15m");
+    await quickAdd(app, "Gym today at 11am for 15m");
+    await openCalendarMode(app);
+    await centreInView(gutterLabel(app, 10));
+    const lineOf = (name: string) =>
+      calendarOf(app)
+        .getByRole("button", { name: new RegExp(`^${name}, `) })
+        .locator("[data-block-line]");
+    const chiro = lineOf("Chiro");
+    const gym = lineOf("Gym");
+    await expect(chiro).toBeVisible();
+    await expect(gym).toBeVisible();
+
+    const rightEdge = async (line: typeof chiro) => {
+      const time = (await line.locator("span").last().boundingBox())!;
+      const box = (await line.boundingBox())!;
+      expect(time.y).toBeLessThan(box.y + box.height / 2);
+      return time.x + time.width;
+    };
+    const chiroEdge = await rightEdge(chiro);
+    const gymEdge = await rightEdge(gym);
+    expect(Math.abs(chiroEdge - gymEdge)).toBeLessThan(1);
+    const chiroBox = (await chiro.boundingBox())!;
+    expect(chiroEdge).toBeGreaterThan(chiroBox.x + chiroBox.width - 1);
   }
 );
 
