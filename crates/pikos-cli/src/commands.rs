@@ -17,7 +17,8 @@ use crate::ops::{
 };
 use crate::render::{
     print_json, render_entry_list, render_folders, render_page, render_read, render_reminders,
-    render_search, render_summary, render_summary_list, render_tags, render_trash,
+    render_search, render_status_change, render_summary, render_summary_list, render_tags,
+    render_trash,
 };
 use crate::workspace::{open_workspace, resolve_db_path};
 
@@ -202,6 +203,7 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
             unschedule,
             no_end,
         } => {
+            let before = require_page(&pool, &id).await?;
             let page = update_page(
                 &pool,
                 &id,
@@ -229,23 +231,25 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
             if json {
                 print_json(&page);
             } else {
-                println!("{}", render_page(&page));
+                println!("{}", render_status_change(&before, &page));
             }
         }
         CliCommand::Done { id, date } => {
+            let before = require_page(&pool, &id).await?;
             let page = mark_done(&pool, &id, date.as_deref()).await?;
             if json {
                 print_json(&page);
             } else {
-                println!("{}", render_page(&page));
+                println!("{}", render_status_change(&before, &page));
             }
         }
         CliCommand::Status { id, state } => {
+            let before = require_page(&pool, &id).await?;
             let page = set_status(&pool, &id, &state).await?;
             if json {
                 print_json(&page);
             } else {
-                println!("{}", render_page(&page));
+                println!("{}", render_status_change(&before, &page));
             }
         }
         CliCommand::Delete { id, hard } => {

@@ -2550,6 +2550,26 @@ async fn update_status_done_on_a_series_ticks_off_one_occurrence() {
 }
 
 #[tokio::test]
+async fn done_on_a_series_says_which_date_is_done_and_when_the_next_is() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let id = seed_weekly_meeting(dbs).await;
+
+    let out = cli(dbs, &["done", &id]);
+
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(
+        said.trim(),
+        "\"Review\" is done for 2026-06-01. The next one is 2026-06-08 at 09:00."
+    );
+}
+
+#[tokio::test]
 async fn delete_without_a_terminal_refuses_and_says_to_pass_yes() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
