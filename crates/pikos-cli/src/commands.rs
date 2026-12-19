@@ -5,7 +5,8 @@ use pikos_db::{hard_delete_page_impl, hard_delete_would_resurrect, list_pages_to
 use serde_json::json;
 
 use crate::cli::{
-    Cli, CliCommand, FolderCommand, OccurrenceCommand, ReminderCommand, StressCommand, SyncCommand,
+    Cli, CliCommand, FolderCommand, OccurrenceCommand, ReminderCommand, SkillCommand,
+    StressCommand, SyncCommand,
 };
 use crate::error::{classify, CliError};
 use crate::occurrences;
@@ -68,6 +69,15 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                 second,
                 limit,
             } => crate::sync::diff(first, second, *limit, json).await,
+        };
+    }
+    if let CliCommand::Skill { command } = &cli.command {
+        return match command {
+            None => {
+                crate::skill::print();
+                Ok(())
+            }
+            Some(SkillCommand::Install { force }) => crate::skill::install(*force, json),
         };
     }
     let pool = open_workspace(&cli.db, cli.migrate).await?;
@@ -458,7 +468,10 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
             let db_path = resolve_db_path(&cli.db);
             crate::export::export(&pool, &db_path, format, &out, include_synced, json).await?;
         }
-        CliCommand::Mcp | CliCommand::Stress { .. } | CliCommand::Sync { .. } => {
+        CliCommand::Mcp
+        | CliCommand::Skill { .. }
+        | CliCommand::Stress { .. }
+        | CliCommand::Sync { .. } => {
             unreachable!("handled above, before the workspace was opened")
         }
     }

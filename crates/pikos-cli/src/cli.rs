@@ -231,6 +231,11 @@ pub enum CliCommand {
     },
     /// Speak the Model Context Protocol on stdio, for an agent to drive
     Mcp,
+    /// Print the Claude skill for Pikos, or install it
+    Skill {
+        #[command(subcommand)]
+        command: Option<SkillCommand>,
+    },
     /// Seed a throwaway workspace and time it. Never touches your real one.
     Stress {
         #[command(subcommand)]
@@ -274,6 +279,15 @@ pub enum FolderCommand {
     Delete { folder: String },
     /// Bring a trashed folder back with the pages trashed along with it
     Restore { id: String },
+}
+
+#[derive(Subcommand)]
+pub enum SkillCommand {
+    /// Write it to ~/.claude/skills/pikos/SKILL.md
+    Install {
+        #[arg(long, help = "Replace a copy there that differs")]
+        force: bool,
+    },
 }
 
 #[derive(Subcommand)]

@@ -2764,3 +2764,50 @@ async fn update_refuses_to_reopen_a_ticked_off_date_alongside_other_changes() {
     );
     assert_eq!(json(&alone)["scheduledStart"], "2026-06-01T09:00:00");
 }
+
+fn skill(home: &std::path::Path, args: &[&str]) -> Output {
+    Command::new(BIN)
+        .arg("skill")
+        .args(args)
+        .env("HOME", home)
+        .output()
+        .unwrap()
+}
+
+fn temp_home() -> PathBuf {
+    let home = unique_db().parent().unwrap().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    home
+}
+
+#[test]
+fn skill_prints_the_pikos_skill() {
+    let out = skill(&temp_home(), &[]);
+
+    assert_eq!(code(&out), 0);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.starts_with("---\nname: pikos\n"), "{text}");
+}
+
+#[test]
+fn skill_install_writes_the_skill_under_home_and_keeps_a_changed_copy_unless_forced() {
+    let home = temp_home();
+    let installed = home.join(".claude/skills/pikos/SKILL.md");
+    let printed = String::from_utf8(skill(&home, &[]).stdout).unwrap();
+
+    let first = skill(&home, &["install"]);
+    let again = skill(&home, &["install"]);
+    std::fs::write(&installed, "my own notes\n").unwrap();
+    let refused = skill(&home, &["install"]);
+    let kept = std::fs::read_to_string(&installed).unwrap();
+    let forced = skill(&home, &["install", "--force"]);
+
+    assert_eq!(code(&first), 0, "{first:?}");
+    assert_eq!(code(&again), 0, "{again:?}");
+    assert_ne!(code(&refused), 0);
+    let why = String::from_utf8(refused.stderr).unwrap();
+    assert!(why.contains("--force"), "{why}");
+    assert_eq!(kept, "my own notes\n");
+    assert_eq!(code(&forced), 0, "{forced:?}");
+    assert_eq!(std::fs::read_to_string(&installed).unwrap(), printed);
+}
