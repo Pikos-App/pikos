@@ -78,10 +78,10 @@ appTest(
     await listRow(app, "open page").click();
 
     await appTest.step(
-      "TRASH-03 it opens in the page-list column under Pages are removed permanently after 30 days.",
+      "TRASH-03 it opens in the page-list column under Deleted pages go after 30 days.",
       async () => {
         await openTrash(app);
-        await expect(app.getByText("Pages are removed permanently after 30 days.")).toBeVisible();
+        await expect(app.getByText("Deleted pages go after 30 days.")).toBeVisible();
         await expect(app.getByRole("group", { name: "Work" })).toHaveCount(0);
       }
     );

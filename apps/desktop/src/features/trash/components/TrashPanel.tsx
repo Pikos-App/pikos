@@ -347,7 +347,7 @@ export function TrashPanel({
       <div className="relative flex min-h-0 flex-1 flex-col">
         <ViewTitle
           headingRef={headingRef}
-          subtitle={`Pages are removed permanently after ${TRASH_RETENTION_DAYS} days.`}
+          subtitle={`Deleted pages go after ${TRASH_RETENTION_DAYS} days.`}
           title="Trash"
         />
 
@@ -390,7 +390,7 @@ export function TrashPanel({
           tone: "destructive",
         }}
         busy={busy}
-        description={`“${pendingDelete?.title || "Untitled"}” will be gone for good. This cannot be undone.`}
+        description={`“${pendingDelete?.title || "Untitled"}” will be gone for good. You can’t undo this.`}
         onCloseAutoFocus={focusAfterConfirm}
         onOpenChange={(open) => !open && setPendingDelete(null)}
         open={pendingDelete !== null}

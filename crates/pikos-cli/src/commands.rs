@@ -271,7 +271,7 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                     page.title.clone()
                 };
                 let question = if hard {
-                    format!("Permanently delete \"{title}\" ({id})? This cannot be undone.")
+                    format!("Permanently delete \"{title}\" ({id})? You can’t undo this.")
                 } else {
                     format!("Move \"{title}\" ({id}) to the trash?")
                 };
