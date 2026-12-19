@@ -7,7 +7,6 @@ import {
   ArrowUpDown,
   CalendarDays,
   CaseSensitive,
-  Check,
   Flag,
   GripVertical,
   Plus,
@@ -25,6 +24,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { FolderSwitcher } from "@/features/folders";
 import { cn } from "@/lib/utils";
 import { IconToolbar } from "@/shared/components/IconToolbar";
+import { MenuItemCheck } from "@/shared/components/MenuItemCheck";
 import { ICON_BUTTON_CLASS, TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import {
   TITLE_BAR_ROW,
@@ -50,11 +50,19 @@ interface PageListHeaderProps {
 
 /** Manual leads, as on the phone. */
 const SORT_OPTIONS: { value: SortMode; label: string; icon: React.ReactNode }[] = [
-  { icon: <GripVertical size={13} />, label: "Manual", value: "manual" },
-  { icon: <CalendarDays size={13} />, label: "Date", value: "date" },
-  { icon: <CaseSensitive size={13} />, label: "Title", value: "title" },
-  { icon: <Flag size={13} />, label: "Priority", value: "priority" },
+  { icon: <GripVertical />, label: "Manual", value: "manual" },
+  { icon: <CalendarDays />, label: "Date", value: "date" },
+  { icon: <CaseSensitive />, label: "Title", value: "title" },
+  { icon: <Flag />, label: "Priority", value: "priority" },
 ];
+
+/** The sort button's tooltip and name: how the list is sorted now, in the menu's words. */
+function sortButtonName(sortMode: SortMode): string {
+  if (sortMode === "manual") return "Sort manually";
+
+  const option = SORT_OPTIONS.find((o) => o.value === sortMode);
+  return `Sort by ${(option?.label ?? sortMode).toLowerCase()}`;
+}
 
 function viewName(activeViewId: string, folders: Folder[]): string {
   if (activeViewId === "today") return "Today";
@@ -101,8 +109,9 @@ export function PageListHeader({
           <FolderSwitcher />
         ) : (
           isTitleScrolledAway && (
+            // As Mail names its mailbox. It fades in, so the header doesn't jump.
             <span
-              className="type-ui min-w-0 truncate font-semibold! text-foreground"
+              className="type-ui min-w-0 truncate font-semibold! text-foreground [transition:opacity_var(--motion-base)_var(--ease-out)] starting:opacity-0"
               data-tauri-drag-region={windowButtonsOverlay || undefined}
             >
               {viewName(activeViewId, folders)}
@@ -127,7 +136,7 @@ export function PageListHeader({
               <TooltipTrigger asChild>
                 <DropdownMenuTrigger asChild>
                   <button
-                    aria-label={`Sort: ${sortMode}`}
+                    aria-label={sortButtonName(sortMode)}
                     className={ICON_BUTTON_CLASS}
                     tabIndex={0}
                   >
@@ -135,21 +144,19 @@ export function PageListHeader({
                   </button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
-              <TooltipContent side="bottom">Sort: {sortMode}</TooltipContent>
+              <TooltipContent side="bottom">{sortButtonName(sortMode)}</TooltipContent>
             </Tooltip>
-            <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuContent align="end" className="min-w-40">
               {SORT_OPTIONS.map(({ icon, label, value }) => (
-                <DropdownMenuItem key={value} onSelect={() => setSortMode(activeViewId, value)}>
+                <DropdownMenuItem
+                  aria-checked={sortMode === value}
+                  key={value}
+                  onSelect={() => setSortMode(activeViewId, value)}
+                  role="menuitemradio"
+                >
+                  <MenuItemCheck checked={sortMode === value} />
                   {icon}
                   {label}
-                  {sortMode === value && (
-                    <Check
-                      aria-hidden
-                      className="ml-auto shrink-0 text-foreground"
-                      size={12}
-                      strokeWidth={2.5}
-                    />
-                  )}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

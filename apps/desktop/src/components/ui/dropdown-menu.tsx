@@ -101,7 +101,7 @@ function DropdownMenuCheckboxItem({
     >
       <span className="pointer-events-none absolute left-[calc(8px*var(--ui-text-scale,1))] flex size-[calc(16px*var(--ui-text-scale,1))] items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-[14px]" />
+          <CheckIcon className="size-[16px] text-foreground" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}

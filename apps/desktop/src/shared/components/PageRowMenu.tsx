@@ -5,7 +5,6 @@ import {
   ArrowUp,
   Ban,
   CalendarDays,
-  Check,
   CircleCheck,
   Download,
   Flag,
@@ -21,12 +20,12 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
-  ContextMenuShortcut,
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
+import { MenuItemCheck } from "@/shared/components/MenuItemCheck";
 import { MoveToFolderSub } from "@/shared/components/MoveToFolderSub";
 import { ALL_PRIORITIES, PRIORITY_CONFIG } from "@/shared/components/PriorityDropdown";
 import { RepeatSub } from "@/shared/components/RepeatSub";
@@ -139,22 +138,22 @@ export function PageRowMenu({
         <ContextMenuSubContent>
           {ALL_PRIORITIES.map((p) => (
             <ContextMenuItem
-              className="justify-between"
+              aria-checked={isOnePage && page.priority === p}
               key={p}
               onSelect={() => onPriorityChange(p)}
+              role="menuitemradio"
             >
-              <span className="flex items-center gap-2">
-                <span
-                  className={cn(
-                    "w-5 shrink-0 text-center text-sm font-semibold",
-                    PRIORITY_COLORS[p]
-                  )}
-                >
-                  {PRIORITY_CONFIG[p].icon}
-                </span>
-                {PRIORITY_CONFIG[p].label}
+              <MenuItemCheck checked={isOnePage && page.priority === p} />
+              <span
+                aria-hidden
+                className={cn(
+                  "w-[calc(18px*var(--ui-text-scale,1))] shrink-0 text-center text-sm font-semibold",
+                  PRIORITY_COLORS[p]
+                )}
+              >
+                {PRIORITY_CONFIG[p].icon}
               </span>
-              {isOnePage && page.priority === p && <Check aria-hidden size={12} />}
+              {PRIORITY_CONFIG[p].label}
             </ContextMenuItem>
           ))}
         </ContextMenuSubContent>
@@ -215,14 +214,12 @@ export function PageRowMenu({
         <ContextMenuItem onSelect={onMoveUp}>
           <ArrowUp aria-hidden />
           Move up
-          <ContextMenuShortcut>⌥⌘↑</ContextMenuShortcut>
         </ContextMenuItem>
       )}
       {onMoveDown && (
         <ContextMenuItem onSelect={onMoveDown}>
           <ArrowDown aria-hidden />
           Move down
-          <ContextMenuShortcut>⌥⌘↓</ContextMenuShortcut>
         </ContextMenuItem>
       )}
 

@@ -1,6 +1,6 @@
 // View picker shown only at md/sm, where the folder sidebar is hidden.
 
-import { CalendarRange, Check, ChevronDown, FolderPlus, Inbox, Sun } from "lucide-react";
+import { CalendarRange, ChevronDown, FolderPlus, Inbox, Sun } from "lucide-react";
 import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -11,6 +11,8 @@ import {
   MENU_ITEM_SLOT_CLASS,
   MENU_SEPARATOR_CLASS,
 } from "@/shared/components/floatingPanel";
+import { FolderSwatch } from "@/shared/components/FolderSwatch";
+import { MenuItemCheck } from "@/shared/components/MenuItemCheck";
 import { sidebarCountLabel } from "@/shared/components/sidebarRow";
 import { usePages } from "@/shared/context/PagesContext";
 
@@ -73,7 +75,7 @@ export function FolderSwitcher() {
       <PopoverTrigger asChild>
         <button
           aria-label="Switch view"
-          className="type-ui flex max-w-full min-w-0 items-center gap-1 rounded px-1 py-0.5 text-foreground transition-[background-color] duration-[var(--transition-fast)] hover:bg-surface-content-hover"
+          className="type-ui flex max-w-full min-w-0 items-center gap-1 rounded px-1 py-0.5 text-foreground transition-[background-color] hover:bg-surface-content-hover"
         >
           <span className="min-w-0 truncate">{activeLabel}</span>
           <ChevronDown className="shrink-0 text-text-tertiary" size={14} />
@@ -105,7 +107,11 @@ export function FolderSwitcher() {
         {folders.map((folder) => (
           <Row
             badge={pageCountByFolder[folder.id] ?? 0}
-            dot={folder.color ?? undefined}
+            icon={
+              <span className={MENU_ITEM_SLOT_CLASS}>
+                <FolderSwatch color={folder.color} />
+              </span>
+            }
             isActive={activeViewId === folder.id}
             key={folder.id}
             label={folder.name || "Untitled"}
@@ -148,34 +154,25 @@ export function FolderSwitcher() {
 
 interface RowProps {
   badge?: number;
-  dot?: string | undefined;
   icon?: React.ReactNode;
   isActive: boolean;
   label: string;
   onSelect: () => void;
 }
 
-function Row({ badge, dot, icon, isActive, label, onSelect }: RowProps) {
+function Row({ badge, icon, isActive, label, onSelect }: RowProps) {
   return (
     <button
       aria-current={isActive ? "true" : undefined}
       className={cn(MENU_ITEM_CLASS, "hover:bg-accent")}
       onClick={onSelect}
     >
+      <MenuItemCheck checked={isActive} />
       {icon}
-      {dot !== undefined && (
-        <span className={MENU_ITEM_SLOT_CLASS}>
-          <span
-            className="color-dot h-2 w-2 rounded-full"
-            style={{ backgroundColor: dot || "hsl(var(--muted-foreground) / 0.4)" }}
-          />
-        </span>
-      )}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {badge !== undefined && badge > 0 && (
         <span className="type-ui-sm text-subtle tabular-nums">{sidebarCountLabel(badge)}</span>
       )}
-      {isActive && <Check aria-hidden className="size-[14px] text-muted-foreground" />}
     </button>
   );
 }

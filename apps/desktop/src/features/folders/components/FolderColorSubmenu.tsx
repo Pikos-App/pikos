@@ -1,6 +1,6 @@
 import type { Folder } from "@pikos/core";
 import { currentPaletteColor, PALETTE_COLORS } from "@pikos/core";
-import { Check, Palette } from "lucide-react";
+import { Palette } from "lucide-react";
 
 import {
   ContextMenuItem,
@@ -8,6 +8,8 @@ import {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
 } from "@/components/ui/context-menu";
+import { FolderSwatch } from "@/shared/components/FolderSwatch";
+import { MenuItemCheck } from "@/shared/components/MenuItemCheck";
 
 interface FolderColorSubmenuProps {
   current: Folder["color"];
@@ -34,12 +36,9 @@ export function FolderColorSubmenu({ current, onColorChange }: FolderColorSubmen
               onSelect={() => onColorChange(value)}
               role="menuitemradio"
             >
-              <span
-                className="color-dot h-3 w-3 shrink-0 rounded-full"
-                style={{ backgroundColor: value }}
-              />
+              <MenuItemCheck checked={isCurrent} />
+              <FolderSwatch color={value} />
               {label}
-              {isCurrent && <Check aria-hidden className="ml-auto" size={12} />}
             </ContextMenuItem>
           );
         })}

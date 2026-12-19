@@ -1,6 +1,6 @@
 import type { PageActionId, PageSummary } from "@pikos/core";
 import { isDone, pageActions, writableFolders } from "@pikos/core";
-import { CircleCheck, Ellipsis, FolderOpen, RotateCcw, Sun, Sunrise } from "lucide-react";
+import { CircleCheck, Ellipsis, FolderOpen, Inbox, RotateCcw, Sun, Sunrise } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -13,7 +13,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
+import { MENU_ITEM_SLOT_CLASS } from "@/shared/components/floatingPanel";
+import { FolderSwatch } from "@/shared/components/FolderSwatch";
+import { MenuItemCheck } from "@/shared/components/MenuItemCheck";
 import { ICON_BUTTON_CLASS } from "@/shared/components/TooltipIconButton";
 import { usePages } from "@/shared/context/PagesContext";
 import { usePageRowActions } from "@/shared/hooks/usePageRowActions";
@@ -77,24 +79,25 @@ export function PageMoreMenu({ page }: { page: PageSummary }) {
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
                 <DropdownMenuItem
-                  className={cn(page.folderId === null && "font-medium")}
+                  aria-checked={page.folderId === null}
                   onSelect={() => moveToFolder([page], null)}
+                  role="menuitemradio"
                 >
+                  <MenuItemCheck checked={page.folderId === null} />
+                  <Inbox aria-hidden />
                   Inbox
                 </DropdownMenuItem>
                 {writableFolders(folders).map((folder) => (
                   <DropdownMenuItem
-                    className={cn(page.folderId === folder.id && "font-medium")}
+                    aria-checked={page.folderId === folder.id}
                     key={folder.id}
                     onSelect={() => moveToFolder([page], folder.id)}
+                    role="menuitemradio"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="size-2 shrink-0 rounded-full"
-                      style={{
-                        backgroundColor: folder.color ?? "hsl(var(--muted-foreground) / 0.4)",
-                      }}
-                    />
+                    <MenuItemCheck checked={page.folderId === folder.id} />
+                    <span className={MENU_ITEM_SLOT_CLASS}>
+                      <FolderSwatch color={folder.color} />
+                    </span>
                     {folder.name}
                   </DropdownMenuItem>
                 ))}

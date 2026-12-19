@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { Popover, PopoverContent } from "@/components/ui/popover";
@@ -7,6 +6,7 @@ import { scrollByWheel } from "@/shared/utils/scrollByWheel";
 
 import { FIELD_CLASS } from "./field";
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "./floatingPanel";
+import { MenuItemCheck } from "./MenuItemCheck";
 import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
 
 interface SearchablePopoverProps {
@@ -31,7 +31,7 @@ export function SearchablePopover({
   align = "start",
   anchored,
   children,
-  className = "w-52",
+  className = "w-[calc(220px*var(--ui-text-scale,1))]",
   label,
   onCloseAutoFocus,
   onEnter,
@@ -114,18 +114,19 @@ export function SearchablePopoverItem({
   children: ReactNode;
   className?: string;
   onClick: () => void;
-  /** Marks the current value with a check, the one selected style every Pikos menu shares.
+  /** Marks the current value with `MenuItemCheck`, and with `aria-pressed` for VoiceOver.
    *  `data-selected` is also what a list scrolls to when it opens. */
   selected?: boolean;
 }) {
   return (
     <button
+      aria-pressed={selected}
       className={cn(MENU_ITEM_CLASS, "hover:bg-accent", className)}
       data-selected={selected}
       onClick={onClick}
     >
+      <MenuItemCheck checked={!!selected} />
       {children}
-      {selected && <Check aria-hidden className="ml-auto size-[14px] text-muted-foreground" />}
     </button>
   );
 }

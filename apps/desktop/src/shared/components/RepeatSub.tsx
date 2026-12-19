@@ -1,6 +1,6 @@
 import type { PageSummary } from "@pikos/core";
 import { parseLocalISO, parseRrule } from "@pikos/core";
-import { Check, Repeat2 } from "lucide-react";
+import { Repeat2 } from "lucide-react";
 
 import {
   ContextMenuItem,
@@ -11,6 +11,7 @@ import {
 import { useNow } from "@/shared/hooks/useNow";
 import { usePageMetadataWrites } from "@/shared/hooks/usePageMetadataWrites";
 
+import { MenuItemCheck } from "./MenuItemCheck";
 import {
   computePresets,
   type Preset,
@@ -28,9 +29,9 @@ function CheckedItem({
   onSelect: () => void;
 }) {
   return (
-    <ContextMenuItem className="justify-between" onSelect={onSelect}>
+    <ContextMenuItem aria-checked={checked} onSelect={onSelect} role="menuitemradio">
+      <MenuItemCheck checked={checked} />
       {label}
-      {checked && <Check aria-hidden size={12} />}
     </ContextMenuItem>
   );
 }
