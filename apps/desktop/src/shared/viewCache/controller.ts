@@ -309,6 +309,13 @@ export class ViewCacheController {
     return this.ranges.has(`${start}|${end}`) && this.heads !== null;
   }
 
+  /** Loaded, and as the database has it now: a range held from before a write isn't, until it
+   *  reloads. */
+  rangeCurrent(start: string, end: string): boolean {
+    const range = this.ranges.get(`${start}|${end}`);
+    return range !== undefined && !range.stale && this.heads !== null;
+  }
+
   headPages(): PageSummary[] {
     const pages = (this.heads ?? []).flatMap((id) => this.store.get(id) ?? []);
     const last = this.headsRead;

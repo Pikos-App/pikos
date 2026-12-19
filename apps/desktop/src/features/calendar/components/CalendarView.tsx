@@ -150,6 +150,7 @@ export function CalendarView() {
           autoOpenPageId={autoOpenPageId}
           days={days}
           isCurrentWeek={isCurrentWeek}
+          isRangeCurrent={cachedRange?.current ?? true}
           loading={cachedRange?.loading ?? false}
           onAutoOpenConsumed={() => setAutoOpenPageId(null)}
           onAutoOpenDismissed={handleAutoOpenDismissed}

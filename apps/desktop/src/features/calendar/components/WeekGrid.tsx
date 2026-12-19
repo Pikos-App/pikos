@@ -22,6 +22,7 @@ import { useTimedResize } from "../hooks/useTimedResize";
 import { occurrenceKeys } from "../utils/blockKeys";
 import { disableSelect, enableSelect } from "../utils/dragSelect";
 import { eatNextClick } from "../utils/eatNextClick";
+import { openingHour } from "../utils/firstOpenHour";
 import type { AllDayDropTarget } from "./AllDaySection";
 import { AllDaySection } from "./AllDaySection";
 import type { DragGhost } from "./DayColumn";
@@ -43,12 +44,15 @@ interface WeekGridProps {
   onReschedule: (pageId: string, start: string, end?: string, originalDate?: string) => void;
   pages: PageSummary[];
   loading: boolean;
+  /** The pages are as the database has them now, so the day's first block can be trusted. */
+  isRangeCurrent: boolean;
 }
 
 export function WeekGrid({
   autoOpenPageId,
   days,
   isCurrentWeek,
+  isRangeCurrent,
   loading,
   onAutoOpenConsumed,
   onAutoOpenDismissed,
@@ -58,7 +62,7 @@ export function WeekGrid({
   onReschedule,
   pages,
 }: WeekGridProps) {
-  const { calendarScrollRequest, rightPanel } = useUI();
+  const { calendarScrollRequest, invitesFirstPage, rightPanel } = useUI();
   const settings = useCalendarSettings();
   const weekGridRef = useRef<HTMLDivElement>(null);
   const dayColumnsRef = useRef<HTMLDivElement>(null);
@@ -68,9 +72,12 @@ export function WeekGrid({
   // needs its measured containerHeight. Break the cycle with a first-pass geometry at the base hour
   // height, which the hook reads once on restore.
   const baseGeometry = buildCollapseGeometry(settings.collapse, settings.metrics.hourHeight);
+  const pagesByDay = timedPagesByDay(pages, days);
   const { containerHeight, scrollRef } = useScrollPersist({
     calendarScrollRequest,
+    firstOpenHour: openingHour(days, pagesByDay, today, invitesFirstPage),
     geometry: baseGeometry,
+    isDayLoaded: isRangeCurrent,
     rightPanel,
   });
 
@@ -109,7 +116,6 @@ export function WeekGrid({
     setGhostContent,
     showGhost,
   } = useDragGhost({ dayColumnsRef, days, geometry });
-  const pagesByDay = timedPagesByDay(pages, days);
   // From every page, not a day's: a done copy's series head is usually dated another day.
   const occurrences = occurrenceKeys(pages);
 

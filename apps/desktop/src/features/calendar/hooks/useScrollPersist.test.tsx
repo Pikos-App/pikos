@@ -7,7 +7,7 @@ import { act, render } from "@testing-library/react";
 import { type ReactNode, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { HOUR_LABEL_CLEARANCE_PX, useScrollPersist } from "./useScrollPersist";
+import { HOUR_LABEL_CLEARANCE_PX, openingScrollTop, useScrollPersist } from "./useScrollPersist";
 
 const STORAGE_KEY = "pikos:test:scrollHour";
 
@@ -26,20 +26,26 @@ interface ProbeRef {
 
 function Harness({
   calendarScrollRequest = null,
+  firstOpenHour = null,
   geometry,
+  isDayLoaded = true,
   onProbe,
   rightPanel = "calendar",
   storageKey = STORAGE_KEY,
 }: {
   calendarScrollRequest?: { hour: number; token: number } | null;
+  firstOpenHour?: number | null;
   geometry: CollapseGeometry;
+  isDayLoaded?: boolean;
   onProbe: (snapshot: ProbeRef) => void;
   rightPanel?: string;
   storageKey?: string;
 }): ReactNode {
   const { containerHeight, scrollRef } = useScrollPersist({
     calendarScrollRequest,
+    firstOpenHour,
     geometry,
+    isDayLoaded,
     rightPanel,
     storageKey,
   });
@@ -139,6 +145,31 @@ describe("useScrollPersist — initial restore", () => {
     const { probe, update } = makeProbe();
     render(<Harness geometry={makeGeometry()} onProbe={update} />);
     // 10am → currentHour−1 = 9 > 7 → expect 9.
+    expect(probe.scrollEl?.scrollTop).toBe(9 * 64 - HOUR_LABEL_CLEARANCE_PX);
+    ro.restore();
+  });
+
+  it("with no saved value, waits for the day's pages and opens on its first open block", () => {
+    const ro = installResizeObserver(800);
+    vi.setSystemTime(new Date(2026, 0, 1, 11, 20, 0));
+    const { probe, update } = makeProbe();
+    const geometry = makeGeometry();
+    const { rerender } = render(
+      <Harness firstOpenHour={null} geometry={geometry} isDayLoaded={false} onProbe={update} />
+    );
+    expect(probe.scrollEl?.scrollTop).toBe(0);
+
+    rerender(<Harness firstOpenHour={7} geometry={geometry} isDayLoaded onProbe={update} />);
+
+    expect(probe.scrollEl?.scrollTop).toBe(7 * 64 - HOUR_LABEL_CLEARANCE_PX);
+    ro.restore();
+  });
+
+  it("a saved value doesn't wait for the day's pages", () => {
+    localStorage.setItem(STORAGE_KEY, "9");
+    const ro = installResizeObserver(800);
+    const { probe, update } = makeProbe();
+    render(<Harness geometry={makeGeometry()} isDayLoaded={false} onProbe={update} />);
     expect(probe.scrollEl?.scrollTop).toBe(9 * 64 - HOUR_LABEL_CLEARANCE_PX);
     ro.restore();
   });
@@ -252,5 +283,31 @@ describe("useScrollPersist — container height tracking", () => {
     });
     expect(probe.containerHeight).toBe(1024);
     ro2.restore();
+  });
+});
+
+describe("openingScrollTop", () => {
+  const geometry = makeGeometry();
+  const top = (hour: number) => hour * 64 - HOUR_LABEL_CLEARANCE_PX;
+
+  it("opens on the hour of the day's first open block when now stays in view", () => {
+    expect(openingScrollTop(7.5, new Date(2026, 8, 15, 11, 20), geometry, 600)).toBe(top(7));
+  });
+
+  it("stops short of the first block where going further would push now off the foot", () => {
+    const now = new Date(2026, 8, 15, 16, 0);
+
+    expect(openingScrollTop(7, now, geometry, 400)).toBe(16 * 64 - 400 + 48);
+  });
+
+  it("keeps the hour before now when the first block is later than that", () => {
+    const now = new Date(2026, 8, 15, 10, 0);
+
+    expect(openingScrollTop(14, now, geometry, 600)).toBe(top(9));
+    expect(openingScrollTop(null, now, geometry, 600)).toBe(top(9));
+  });
+
+  it("never opens above 7am with nothing earlier on the day", () => {
+    expect(openingScrollTop(null, new Date(2026, 8, 15, 5, 0), geometry, 600)).toBe(top(7));
   });
 });

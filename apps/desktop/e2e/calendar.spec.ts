@@ -1012,3 +1012,21 @@ for (const theme of ["light", "dark"] as const) {
     }
   );
 }
+
+appTest(
+  "the calendar opens on this morning's first block with the now line in view @mock-only",
+  async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-09-15T11:20:00") });
+    await page.clock.resume();
+    await page.goto("/");
+    await expect(page.getByRole("main", { name: "Workspace" })).toBeVisible();
+    await quickAdd(page, "Order the frame today 7am");
+    await quickAdd(page, "Taxes today 9am");
+
+    await openCalendarMode(page);
+
+    const calendar = calendarRegion(page);
+    await expect(calendar.getByRole("button", { name: /^Order the frame/ })).toBeInViewport();
+    await expect(page.getByRole("separator", { name: "Current time" })).toBeInViewport();
+  }
+);
