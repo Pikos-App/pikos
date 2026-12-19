@@ -86,7 +86,7 @@ export const PageLinkList = forwardRef<PageLinkListRef, PageLinkListProps>(
     if (items.length === 0) {
       return (
         <div className={cn("slash-menu-empty", MENU_PANEL_CLASS)} role="status">
-          <p className={MENU_EMPTY_CLASS}>No pages match</p>
+          <p className={MENU_EMPTY_CLASS}>No pages found</p>
         </div>
       );
     }

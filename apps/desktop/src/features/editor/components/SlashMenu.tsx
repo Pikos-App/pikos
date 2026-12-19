@@ -212,7 +212,7 @@ const SlashMenuList = forwardRef<SlashMenuListRef, SlashMenuListProps>(
     if (items.length === 0) {
       return (
         <div className={cn("slash-menu-empty", MENU_PANEL_CLASS)} role="status">
-          <p className={MENU_EMPTY_CLASS}>No commands match</p>
+          <p className={MENU_EMPTY_CLASS}>No blocks found</p>
         </div>
       );
     }

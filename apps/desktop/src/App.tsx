@@ -99,7 +99,7 @@ function isCalendarViewMenuItem(id: MenuEventId): id is keyof typeof CALENDAR_VI
 export const COMMAND_MENU_ITEMS = {
   delete_page: "Delete page",
   export_page: "Export page as Markdown",
-  go_to_today: "Jump to today",
+  go_to_today: "Go to today",
   run_command: "Run a command",
   search: "Search pages",
   text_actual_size: "Reset text size",

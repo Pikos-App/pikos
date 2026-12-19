@@ -147,7 +147,7 @@ export function Byline({
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button
-                        aria-label="View in calendar"
+                        aria-label="Show in calendar"
                         className={propertyChipClass(false)}
                         onClick={onOpenInCalendar}
                       >
@@ -156,7 +156,7 @@ export function Byline({
                     </TooltipTrigger>
                     <TooltipContent side="bottom">
                       <span className="inline-flex items-center gap-1.5">
-                        View in calendar <KeyboardShortcut shortcut="mod+shift+c" />
+                        Show in calendar <KeyboardShortcut shortcut="mod+shift+c" />
                       </span>
                     </TooltipContent>
                   </Tooltip>

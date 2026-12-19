@@ -172,7 +172,7 @@ describe("MonthGrid — event chips", () => {
     ]);
 
     const title = within(cell("Tuesday March 10, 2026")).getByText("Review");
-    const icon = within(cell("Tuesday March 10, 2026")).getByLabelText("Recurring");
+    const icon = within(cell("Tuesday March 10, 2026")).getByLabelText("Repeat");
 
     expect(title.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });

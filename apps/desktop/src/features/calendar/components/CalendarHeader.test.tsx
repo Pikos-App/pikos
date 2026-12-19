@@ -37,7 +37,7 @@ function renderHeader(
 
 function renderWeek(now: string, referenceDate: string) {
   renderHeader(now, referenceDate);
-  return screen.getByRole("button", { name: "Jump to current week" });
+  return screen.getByRole("button", { name: "Go to today" });
 }
 
 describe("CalendarHeader's jump to the current week", () => {
@@ -90,7 +90,7 @@ describe("CalendarHeader's title", () => {
     expect(screen.getByRole("heading", { name: "Visible day" })).toHaveTextContent(
       "September 2026 Tue, Sep 15"
     );
-    expect(screen.getByRole("button", { name: "Jump to today" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Go to today" })).toBeDisabled();
   });
 
   it("shows only the month in month view", () => {

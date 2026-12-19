@@ -162,7 +162,7 @@ describe("AllDayBar — a future occurrence of a repeating page", () => {
     renderBar({ ...makePage({ syncState: null }), isVirtual: true } as PageSummary);
 
     const title = screen.getByText("Conference");
-    const icon = screen.getByLabelText("Recurring");
+    const icon = screen.getByLabelText("Repeat");
 
     expect(document.querySelector(".task-checkbox")).toBeNull();
     expect(title.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();

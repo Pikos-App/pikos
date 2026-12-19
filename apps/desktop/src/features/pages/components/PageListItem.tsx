@@ -245,7 +245,7 @@ export function PageListItem({
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 {page.isRecurring && (
-                  <Repeat2 aria-label="Repeats" className="h-3 w-3 text-subtle" role="img" />
+                  <Repeat2 aria-label="Repeat" className="h-3 w-3 text-subtle" role="img" />
                 )}
                 <SyncSourceIcon className="h-3 w-3" syncState={page.syncState} />
                 {date &&

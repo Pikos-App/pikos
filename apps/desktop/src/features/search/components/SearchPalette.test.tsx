@@ -154,16 +154,16 @@ describe("SearchPalette — plain queries", () => {
     expect(await findRow("alpha report")).toBeInTheDocument();
     expect(queryRow("alpha archive")).toBeNull();
 
-    fireEvent.click(await screen.findByText("Show completed (1)"));
+    fireEvent.click(await screen.findByRole("button", { name: "Show completed · 1" }));
 
     expect(await findRow("alpha archive")).toBeInTheDocument();
-    expect(screen.getByText("Hide completed (1)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide completed · 1" })).toBeInTheDocument();
   });
 
   it("offers no completed toggle once a search with it on matches nothing completed", async () => {
     await setup([{ title: "alpha report" }, { done: true, title: "alpha archive" }]);
     type("alpha");
-    fireEvent.click(await screen.findByText("Show completed (1)"));
+    fireEvent.click(await screen.findByRole("button", { name: "Show completed · 1" }));
     await findRow("alpha archive");
 
     type("report");
@@ -367,7 +367,7 @@ describe("SearchPalette — command mode", () => {
     expect(await screen.findByRole("button", { name: /Do the thing/ })).toBeInTheDocument();
 
     type(">zzz");
-    expect(await screen.findByText("No matching commands")).toBeInTheDocument();
+    expect(await screen.findByText("No commands found")).toBeInTheDocument();
   });
 
   it("runs the binding and closes on Enter", async () => {
@@ -475,7 +475,7 @@ describe("SearchPalette — command mode", () => {
 
     type(">undo");
 
-    expect(await screen.findByText("No matching commands")).toBeInTheDocument();
+    expect(await screen.findByText("No commands found")).toBeInTheDocument();
   });
 });
 

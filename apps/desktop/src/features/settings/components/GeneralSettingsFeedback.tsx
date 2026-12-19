@@ -24,13 +24,13 @@ export function GeneralSettingsFeedback() {
             variant="raised"
           >
             <Bug className="size-3.5 text-text-secondary" />
-            Report
+            Report a bug
           </Button>
         </SettingsRow>
         <SettingsRow label="Open log file">
           <Button onClick={() => void handleOpenLogFile()} variant="raised">
             <FileText className="size-3.5 text-text-secondary" />
-            Open
+            Open log
           </Button>
         </SettingsRow>
         <SettingsRow
@@ -42,12 +42,11 @@ export function GeneralSettingsFeedback() {
           label="Privacy"
         >
           <Button
-            aria-label="Open the privacy page"
             onClick={() => void getPlatform().openExternal("https://pikos.app/privacy")}
             variant="raised"
           >
             <ExternalLink className="size-3.5 text-text-secondary" />
-            Open
+            Open privacy page
           </Button>
         </SettingsRow>
       </SettingsCard>

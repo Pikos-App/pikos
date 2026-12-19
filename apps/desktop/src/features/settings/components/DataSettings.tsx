@@ -95,7 +95,12 @@ function ExportRow({
           Show in Finder
         </Button>
       )}
-      <Button aria-label={label} disabled={disabled || saving} onClick={onExport} variant="raised">
+      <Button
+        aria-label={`Export ${label}`}
+        disabled={disabled || saving}
+        onClick={onExport}
+        variant="raised"
+      >
         <Download className="size-3.5 text-text-secondary" />
         Export
       </Button>
@@ -228,7 +233,7 @@ export function DataSettings({
           <ExportRow
             description="Your whole workspace as one SQLite file. Best for restoring data."
             disabled={!workspace}
-            label="Back up"
+            label="SQLite backup"
             onExport={() =>
               void runExport(setSqliteExport, "exporting your SQLite backup", () => {
                 if (!storage) throw new Error("Workspace not ready");
@@ -306,7 +311,7 @@ export function DataSettings({
         onConfirm={() => void handleDeleteAll()}
         onOpenChange={setDeleteOpen}
         open={deleteOpen}
-        title="Delete everything on this device?"
+        title="Delete all data on this device?"
         variant="destructive"
       />
     </SettingsView>

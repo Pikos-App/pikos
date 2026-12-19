@@ -19,7 +19,7 @@ interface PageListEmptyStateProps {
 function CmdNHint() {
   return (
     <p>
-      Press <Keycap combo="Mod+N" /> to create a new page
+      Press <Keycap combo="Mod+N" /> to create a new page.
     </p>
   );
 }

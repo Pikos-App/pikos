@@ -206,7 +206,7 @@ describe("PageBlock — a repeating page", () => {
     } as PageSummary);
 
     const title = screen.getByText("Standup");
-    const icon = screen.getByLabelText("Recurring");
+    const icon = screen.getByLabelText("Repeat");
 
     expect(document.querySelector(".task-checkbox")).toBeNull();
     expect(title.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();

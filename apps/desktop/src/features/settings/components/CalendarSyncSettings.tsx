@@ -51,7 +51,7 @@ export function CalendarSyncSettings() {
         footer={
           <Button onClick={() => setAddOpen(true)} variant="raised">
             <Plus className="size-3.5 text-text-secondary" />
-            Add account
+            Add account…
           </Button>
         }
       >

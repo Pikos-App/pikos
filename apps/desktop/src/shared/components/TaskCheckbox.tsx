@@ -103,7 +103,7 @@ export function RepeatMark({ className, maxPx, size = "md" }: RepeatMarkProps) {
       className={cn("flex shrink-0 items-center justify-center", SIZE_CLASS[size], className)}
       style={maxPx === undefined ? undefined : { maxHeight: maxPx, maxWidth: maxPx }}
     >
-      <Repeat2 aria-label="Recurring" className="size-full" strokeWidth={2} />
+      <Repeat2 aria-label="Repeat" className="size-full" strokeWidth={2} />
     </span>
   );
 }

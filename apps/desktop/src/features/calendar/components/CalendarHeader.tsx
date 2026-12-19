@@ -61,7 +61,7 @@ export function CalendarHeader({
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
-            aria-label={isDay ? "Jump to today" : `Jump to current ${unit}`}
+            aria-label="Go to today"
             className="type-ui"
             disabled={isCurrentPeriod}
             onClick={onToday}
@@ -71,7 +71,7 @@ export function CalendarHeader({
         </TooltipTrigger>
         <TooltipContent side="bottom">
           <span className="inline-flex items-center gap-1.5">
-            Today <KeyboardShortcut shortcut="t" />
+            Go to today <KeyboardShortcut shortcut="t" />
           </span>
         </TooltipContent>
       </Tooltip>

@@ -50,7 +50,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
       onOpenChange={setOpen}
       {...(onClose && { onCloseAutoFocus: onClose })}
       open={open}
-      placeholder="Add a tag"
+      placeholder="Search or add a tag…"
       trigger={
         asChip ? (
           // One trigger holding a chip per tag, so the row keeps a single tab stop for tags.

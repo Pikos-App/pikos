@@ -58,7 +58,7 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .id("close_page")
         .accelerator("CmdOrCtrl+W")
         .build(handle)?;
-    let export_page = MenuItemBuilder::new("Export Page as Markdown…")
+    let export_page = MenuItemBuilder::new("Export Page as Markdown")
         .id("export_page")
         .accelerator("CmdOrCtrl+Shift+E")
         .enabled(false)

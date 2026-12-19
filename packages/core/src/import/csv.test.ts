@@ -267,7 +267,7 @@ describe("applyMappings", () => {
     const rows = [{ Repeat: "RRULE:FREQ=WEEKLY", "Start Date": "", Status: "0", Title: "Floats" }];
     const plan = applyMappings(rows, buildRepeatConfig());
     expect(plan.pages[0]!.rrule).toBeNull();
-    expect(plan.warnings.some((w) => w.message.includes("no start/due date"))).toBe(true);
+    expect(plan.warnings.some((w) => w.message.includes("no start or due date"))).toBe(true);
   });
 
   it("drops the rule and warns when rrule is unparseable", () => {
@@ -276,7 +276,9 @@ describe("applyMappings", () => {
     ];
     const plan = applyMappings(rows, buildRepeatConfig());
     expect(plan.pages[0]!.rrule).toBeNull();
-    expect(plan.warnings.some((w) => w.message.includes("unsupported recurrence"))).toBe(true);
+    expect(plan.warnings.some((w) => w.message.includes("repeat rule Pikos can't read"))).toBe(
+      true
+    );
   });
 
   it("silently drops rrule on a completed historical occurrence (TickTick status -1)", () => {

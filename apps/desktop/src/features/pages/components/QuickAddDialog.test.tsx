@@ -317,7 +317,7 @@ describe("QuickAddDialog — where a dated page landed", () => {
     expect(await screen.findByText("Added for tomorrow, 3:00pm")).toBeTruthy();
     expect(marked()).toBe("none");
     fireEvent.click(screen.getByRole("button", { name: "open another page" }));
-    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
 
     expect(screen.getByTestId("panel").textContent).toBe("calendar");
     expect(screen.getByTestId("calendar-day").textContent).toBe(
@@ -405,7 +405,7 @@ describe("QuickAddDialog — where the page went", () => {
     await quickAdd("Renew the lease");
 
     expect(await screen.findByText("Added to Inbox")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
 
     expect(screen.getByTestId("view").textContent).toBe("inbox");
     expect(screen.getByTestId("list").textContent).toBe("shown");

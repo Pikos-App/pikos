@@ -87,12 +87,12 @@ describe("SyncAccountCard", () => {
   it("shows Reconnect needed from the stored flag, with no resync result in hand", () => {
     render_({ account: account([cal()], { reconnectNeeded: true }) });
     expect(screen.getByText(/Reconnect needed/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reconnect" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reconnect…" })).toBeInTheDocument();
   });
 
   it("opens the reconnect dialog from the status link", () => {
     render_({ account: account([cal()], { reconnectNeeded: true }) });
-    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect…" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Reconnect me@example.com");
   });
 
@@ -150,7 +150,7 @@ describe("SyncAccountCard", () => {
 
   it("handles an account with no discovered calendars", () => {
     render_({ account: account([]) });
-    expect(screen.getByText("No calendars discovered.")).toBeInTheDocument();
+    expect(screen.getByText("No calendars found")).toBeInTheDocument();
     expect(screen.queryByText(/Every calendar here is off/)).not.toBeInTheDocument();
   });
 

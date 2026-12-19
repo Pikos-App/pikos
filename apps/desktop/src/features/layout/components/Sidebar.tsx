@@ -45,7 +45,6 @@ export function Sidebar({ onResizeStart, width }: SidebarProps) {
       <div className="shrink-0 px-1 pb-2">
         <div className="relative">
           <button
-            aria-label="Open settings"
             className={cn(
               SIDEBAR_ENTRY_BOX,
               "w-full font-normal text-muted-foreground transition-[background-color,color] hover:bg-surface-hover-fill hover:text-foreground"

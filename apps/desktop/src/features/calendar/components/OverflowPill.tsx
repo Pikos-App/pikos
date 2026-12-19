@@ -17,12 +17,13 @@ export function OverflowPill({ onOpen, pagesById, pill }: OverflowPillProps) {
     .map((id) => pagesById.get(id))
     .filter((p): p is PageSummary => p != null);
   const { highlightRef, isHighlighted } = useBlockHighlight(items);
+  const hiddenCount = pill.pageIds.length;
 
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
-          aria-label={`${pill.pageIds.length} more events`}
+          aria-label={`${hiddenCount} more ${hiddenCount === 1 ? "page" : "pages"}`}
           className={cn(
             "absolute z-30 flex items-center justify-center overflow-hidden select-none",
             "type-ui-sm border border-dashed border-border/60 bg-background px-1.5 pb-px leading-none whitespace-nowrap text-subtle",

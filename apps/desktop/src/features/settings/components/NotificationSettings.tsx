@@ -181,9 +181,9 @@ export function NotificationSettings() {
       <SettingsGroup>
         <SettingsCard>
           <SettingsRow
-            description="Send desktop reminders for upcoming scheduled pages."
+            description="Sends a desktop reminder before each scheduled page."
             htmlFor="notifications-enabled"
-            label="Enable notifications"
+            label="Send reminders"
           >
             <Switch
               checked={notificationsEnabled}
@@ -194,7 +194,7 @@ export function NotificationSettings() {
 
           <div className={cn("transition-opacity", disabled && "pointer-events-none opacity-40")}>
             <SettingsRow
-              description="Used for every scheduled page that doesn't set its own."
+              description="Applies to every scheduled page that doesn't set its own."
               label="Default reminder"
             >
               <SettingPicker
@@ -208,7 +208,7 @@ export function NotificationSettings() {
 
             <SettingsRow
               className={cn(overdueAlerts && "pb-[4px]")}
-              description="One notification per day with today's schedule and overdue items. Deferred if inside quiet hours."
+              description="Sends one notification a day with today's schedule and overdue pages. Held until quiet hours end."
               htmlFor="notifications-daily-summary"
               label="Daily summary"
             >
@@ -232,7 +232,7 @@ export function NotificationSettings() {
 
             <SettingsRow
               className={cn(quietHoursEnabled && "pb-[4px]")}
-              description="Suppress notifications during a time window."
+              description="Holds notifications back during a time window."
               htmlFor="notifications-quiet-hours"
               label="Quiet hours"
             >
@@ -266,7 +266,7 @@ export function NotificationSettings() {
       <SettingsGroup
         action={
           <Button
-            aria-label="Refresh notification history"
+            aria-label="Refresh recent reminders"
             onClick={() => void loadHistory()}
             size="icon"
             variant="ghost"
@@ -275,7 +275,7 @@ export function NotificationSettings() {
           </Button>
         }
         description="What Pikos sent you over the last 30 days, including anything that wasn't shown."
-        title="Recent notifications"
+        title="Recent reminders"
       >
         <SettingsCard>
           <NotificationHistory

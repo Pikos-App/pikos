@@ -73,7 +73,7 @@ describe("CalendarNotSyncingBanner", () => {
     expect(banner).toHaveTextContent(
       "me@work.example needs you to sign in again, so its events and reminders may be out of date. Last synced about 3 hours ago."
     );
-    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect…" }));
     expect(screen.getByRole("dialog", { name: "Reconnect me@work.example" })).toBeInTheDocument();
   });
 

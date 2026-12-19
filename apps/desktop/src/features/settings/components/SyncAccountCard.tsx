@@ -152,7 +152,7 @@ export function SyncAccountCard({
       )}
       {account.calendars.length === 0 ? (
         <p className="px-[calc(16px*var(--ui-text-scale,1))] pt-[4px] pb-[10px] text-base text-text-tertiary">
-          No calendars discovered.
+          No calendars found
         </p>
       ) : (
         account.calendars.map((cal) => (

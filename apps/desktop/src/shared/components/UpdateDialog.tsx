@@ -91,7 +91,7 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
           </DialogHeader>
           <DialogFooter>
             <Button autoFocus onClick={updater.dismiss} variant="primary">
-              OK
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>

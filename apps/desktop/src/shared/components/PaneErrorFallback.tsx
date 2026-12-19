@@ -12,7 +12,7 @@ export function PaneErrorFallback({ error, label, onReset }: PaneErrorFallbackPr
       <div className="w-full max-w-sm">
         <p className="text-sm font-medium">{label} crashed</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Try again. If it keeps happening, relaunch the app.
+          Try again. If it keeps happening, relaunch Pikos.
         </p>
         <div className="mt-3">
           <Button onClick={onReset}>Try again</Button>

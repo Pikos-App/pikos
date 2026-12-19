@@ -53,7 +53,7 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
         <Tooltip>
           <TooltipTrigger asChild>
             <button
-              aria-label="Editor view"
+              aria-label="Show page"
               aria-pressed={ui.rightPanel === "editor"}
               className={cn(segmentClass(ui.rightPanel === "editor"), SEGMENT_WIDTH_CLASS)}
               onClick={() => ui.setRightPanel("editor")}
@@ -64,14 +64,14 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
           </TooltipTrigger>
           <TooltipContent side="bottom">
             <span className="inline-flex items-center gap-1.5">
-              Page <KeyboardShortcut shortcut="mod+shift+c" />
+              Show page <KeyboardShortcut shortcut="mod+shift+c" />
             </span>
           </TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
             <button
-              aria-label="Calendar view"
+              aria-label="Show calendar"
               aria-pressed={ui.rightPanel === "calendar"}
               className={cn(segmentClass(ui.rightPanel === "calendar"), SEGMENT_WIDTH_CLASS)}
               onClick={() => ui.setRightPanel("calendar")}
@@ -82,7 +82,7 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
           </TooltipTrigger>
           <TooltipContent side="bottom">
             <span className="inline-flex items-center gap-1.5">
-              Calendar <KeyboardShortcut shortcut="mod+shift+c" />
+              Show calendar <KeyboardShortcut shortcut="mod+shift+c" />
             </span>
           </TooltipContent>
         </Tooltip>

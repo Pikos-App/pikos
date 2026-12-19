@@ -124,7 +124,7 @@ export function EditorPanel() {
   });
   useKeyboardShortcut("t", handleToday, {
     group: "Calendar",
-    label: "Jump to today",
+    label: "Go to today",
     when: calendarShown,
   });
   useKeyboardShortcut("d", () => setViewMode("day"), {

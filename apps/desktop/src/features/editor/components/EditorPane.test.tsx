@@ -121,7 +121,7 @@ it("retrying a save that failed sends the typed body again", async () => {
   });
   const retry = await screen.findByRole(
     "button",
-    { name: "Save failed. Click to retry" },
+    { name: "Not saved. Try saving again" },
     { timeout: 3000 }
   );
   const failed = updatePage.mock.calls[0]!;

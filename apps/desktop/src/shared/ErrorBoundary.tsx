@@ -111,11 +111,11 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="w-full max-w-md">
           <p className="text-lg font-medium">Something went wrong</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Please relaunch the app. If the problem persists, reset and try again.
+            Try again. If it keeps happening, relaunch Pikos.
           </p>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button onClick={this.reset}>Reset</Button>
+            <Button onClick={this.reset}>Try again</Button>
             <Button onClick={this.copyDetails}>
               <Copy className="h-3.5 w-3.5" />
               {copied ? "Copied" : "Copy details"}

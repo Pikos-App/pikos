@@ -632,13 +632,13 @@ export function applyMappings(
       const cleaned = rawRepeat.replace(/^RRULE:/i, "").trim();
       if (!scheduledStart) {
         warnings.push({
-          message: `Row ${i + 2} has a recurrence rule but no start/due date — rule dropped`,
+          message: `Row ${i + 2} has a repeat rule but no start or due date: rule dropped`,
           source: `row ${i + 2}`,
           type: "unsupported_content",
         });
       } else if (!parseRrule(cleaned)) {
         warnings.push({
-          message: `Row ${i + 2} has an unsupported recurrence rule (${cleaned}) — rule dropped`,
+          message: `Row ${i + 2} has a repeat rule Pikos can't read (${cleaned}): rule dropped`,
           source: `row ${i + 2}`,
           type: "unsupported_content",
         });
