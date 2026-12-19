@@ -192,12 +192,7 @@ export function NotificationSettings() {
             />
           </SettingsRow>
 
-          <div
-            className={cn(
-              "transition-opacity duration-[var(--transition-fast)]",
-              disabled && "pointer-events-none opacity-40"
-            )}
-          >
+          <div className={cn("transition-opacity", disabled && "pointer-events-none opacity-40")}>
             <SettingsRow
               description="Used for every scheduled page that doesn't set its own."
               label="Default reminder"
