@@ -30,7 +30,7 @@ AI never gets in your way: Pikos opens to your page, not a chat box. If you want
 
 ## Command line and MCP server
 
-`brew install pikos-app/tap/pikos-cli` puts `pikos` on your PATH. It opens the same workspace file the desktop app uses, so `pikos today`, `pikos add "Email Sam tomorrow 2pm #work"`, and `pikos search` work against your real notes.
+`brew install pikos-app/tap/pikos-cli` puts `pikos` on your PATH. It opens the same workspace file the desktop app uses, so `pikos today`, `pikos add 'Email Sam tomorrow 2pm #work'`, and `pikos search` work against your real notes.
 
 `pikos mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio, so an agent can search, read, create, and update your pages. It opens no network socket, so nothing reaches your notes except the assistant that started it. Deleting only moves a page to the trash, and the server never migrates your workspace on its own. Setup and the full reference: [`crates/pikos-cli/README.md`](crates/pikos-cli/README.md) and [pikos.app/cli](https://pikos.app/cli).
 
