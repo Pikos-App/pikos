@@ -109,21 +109,101 @@ fn a_missing_heading_names_the_headings_there_are() {
     );
 }
 
+fn running_log() -> Vec<String> {
+    vec![
+        heading(2, "Dec 18"),
+        heading(3, "Decisions"),
+        para("ship it"),
+        heading(2, "Dec 17"),
+        heading(3, "Decisions"),
+        para("wait"),
+    ]
+}
+
 #[test]
-fn a_heading_named_twice_is_refused_naming_both() {
+fn a_heading_named_twice_is_refused_naming_each_by_its_path() {
+    let err = edit_section(
+        &body(&running_log()),
+        &SectionEdit::AppendTo("Decisions".into()),
+        &[],
+    )
+    .unwrap_err();
+
+    assert_eq!(
+        err.0,
+        r#""Decisions" matches 2 headings: "Dec 18 > Decisions", "Dec 17 > Decisions"; name one by its path, like "Dec 18 > Decisions""#
+    );
+}
+
+#[test]
+fn a_repeated_heading_is_reached_by_its_path() {
+    let edited = edit_section(
+        &body(&running_log()),
+        &SectionEdit::Replace("dec 17 > ### Decisions".into()),
+        &[new_para("added")],
+    )
+    .unwrap();
+
+    let mut blocks = running_log();
+    blocks.splice(5..6, [new_para("added").to_string()]);
+    assert_eq!(edited, body(&blocks));
+}
+
+#[test]
+fn a_path_skips_the_levels_between() {
+    let mut blocks = vec![heading(1, "Log")];
+    blocks.extend(running_log());
+
+    let edited = edit_section(
+        &body(&blocks),
+        &SectionEdit::InsertAfter("Log > Dec 18 > Decisions".into()),
+        &[new_para("added")],
+    );
+
+    assert!(edited.is_ok(), "{edited:?}");
+}
+
+#[test]
+fn a_heading_nested_in_one_of_its_name_is_reached_by_its_whole_path() {
     let blocks = vec![
         heading(2, "Notes"),
         para("a"),
         heading(3, "Notes"),
         para("b"),
     ];
+    let replaced = |name: &str| {
+        edit_section(
+            &body(&blocks),
+            &SectionEdit::Replace(name.into()),
+            &[new_para("added")],
+        )
+        .unwrap()
+    };
 
-    let err =
-        edit_section(&body(&blocks), &SectionEdit::AppendTo("Notes".into()), &[]).unwrap_err();
+    let outer = replaced("Notes");
+    let inner = replaced("Notes > Notes");
+
+    assert_eq!(
+        outer,
+        body(&[heading(2, "Notes"), new_para("added").to_string()])
+    );
+    let mut expected = blocks.clone();
+    expected.splice(3..4, [new_para("added").to_string()]);
+    assert_eq!(inner, body(&expected));
+}
+
+#[test]
+fn a_missing_heading_lists_repeated_ones_by_path() {
+    let err = edit_section(
+        &body(&running_log()),
+        &SectionEdit::Replace("Ideas".into()),
+        &[],
+    )
+    .unwrap_err();
 
     assert_eq!(
         err.0,
-        r####""Notes" matches 2 headings: "## Notes" (heading 1), "### Notes" (heading 2); rename one, or replace the whole body"####
+        r####"no heading "Ideas"; the page's headings are "## Dec 18", "Dec 18 > Decisions", "## Dec 17", "Dec 17 > Decisions""####
     );
 }
 
