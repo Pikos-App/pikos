@@ -14,6 +14,7 @@ import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { usePages } from "@/shared/context/PagesContext";
 import { useSeriesMove } from "@/shared/context/SeriesMoveContext";
 import { useUI } from "@/shared/context/UIContext";
+import { useNow } from "@/shared/hooks/useNow";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
 import { useKeyboardScope } from "@/shared/keyboard/useKeyboard";
 
@@ -71,7 +72,8 @@ export function VirtualPageBlockPopover({ onClose, onDelete, page }: VirtualPage
   const rule = recurrenceRules.find((r) => r.id === page.ruleId);
   const folder = folders.find((f) => f.id === page.folderId);
   const locked = page.scheduleLocked;
-  const lockedSchedule = locked ? syncedScheduleLabel(page) : null;
+  const now = useNow();
+  const lockedSchedule = locked ? syncedScheduleLabel(page, now) : null;
   const completable = !!page.syncState;
 
   function handleStatusToggle() {

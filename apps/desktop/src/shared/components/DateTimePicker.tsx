@@ -367,7 +367,7 @@ export function DateTimePicker({
   const hasDate = value !== null;
   const asChip = useIsPropertyChip();
   const { isOverdue, label: triggerLabel } = value
-    ? formatTriggerLabel(value, endValue, isDone)
+    ? formatTriggerLabel(value, endValue, isDone, now)
     : { isOverdue: false, label: "No date" };
 
   const durationMinutes =

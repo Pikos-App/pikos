@@ -1,4 +1,4 @@
-import { format, getHours, getMinutes, isToday, isTomorrow, startOfDay } from "date-fns";
+import { addDays, format, getHours, getMinutes, isSameDay, startOfDay } from "date-fns";
 
 import { isAllDayIso, parseLocalISO } from "../utils/dates";
 import { formatDateRange } from "./formatDateRange";
@@ -34,12 +34,14 @@ export function computeEndTimeLabel(
 /**
  * A date chip's words, and whether it is red. Dates are as quiet as the list's: red marks only an
  * open page that ended on an earlier day, so a time already past today stays grey. The chip is
- * never amber, since only the list can tell which page is next.
+ * never amber, since only the list can tell which page is next. Today, Tomorrow and red are judged
+ * against `now` rather than the clock, so a chip left open past midnight moves with the day.
  */
 export function formatTriggerLabel(
   iso: string,
   endIso: string | null | undefined,
-  isDone: boolean
+  isDone: boolean,
+  now: Date
 ): { label: string; isOverdue: boolean } {
   const date = parseLocalISO(iso);
   const isAllDay = isAllDayIso(iso);
@@ -54,7 +56,7 @@ export function formatTriggerLabel(
   // Judged on the page's end, so a span still under way isn't overdue.
   const hasEnd = !!endIso && isAllDayIso(endIso) === isAllDay && endIso > iso;
   const endsAt = hasEnd ? parseLocalISO(endIso) : date;
-  const isOverdue = !isDone && endsAt < startOfDay(new Date());
+  const isOverdue = !isDone && endsAt < startOfDay(now);
 
   // Multi-day all-day shows the explicit range, not Today/Tomorrow: a span isn't "today" and the
   // end date says more.
@@ -63,8 +65,8 @@ export function formatTriggerLabel(
   const time = isAllDay
     ? ""
     : ` ${formatClockTime(getHours(date), getMinutes(date))}${durationSuffix}`;
-  if (isToday(date)) return { isOverdue, label: `Today${time}` };
-  if (isTomorrow(date)) return { isOverdue, label: `Tomorrow${time}` };
+  if (isSameDay(date, now)) return { isOverdue, label: `Today${time}` };
+  if (isSameDay(date, addDays(now, 1))) return { isOverdue, label: `Tomorrow${time}` };
 
   if (isAllDay) return { isOverdue, label: formatDayAndTime(date, null) };
   return {

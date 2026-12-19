@@ -81,7 +81,9 @@ describe("formatClockTime", () => {
   it("is the format every non-grid surface uses", () => {
     expect(formatCompactTime(new Date(2026, 5, 15, 14, 0))).toBe("2:00pm");
     expect(TIME_SLOTS[56]?.label).toBe("2:00pm");
-    expect(formatTriggerLabel("2026-06-15T14:00:00", null, false).label).toContain("2:00pm");
+    expect(
+      formatTriggerLabel("2026-06-15T14:00:00", null, false, new Date(2026, 5, 15, 9, 0)).label
+    ).toContain("2:00pm");
   });
 });
 
@@ -95,7 +97,9 @@ describe("on a 24-hour device", () => {
     expect(formatClockTime(9, 5)).toBe("09:05");
     expect(formatClockTime(15, 0)).toBe("15:00");
     expect(TIME_SLOTS[56]?.label).toBe("14:00");
-    expect(formatTriggerLabel("2026-06-15T14:00:00", null, false).label).toContain("14:00");
+    expect(
+      formatTriggerLabel("2026-06-15T14:00:00", null, false, new Date(2026, 5, 15, 9, 0)).label
+    ).toContain("14:00");
     expect(formatPageDate("2026-06-15T14:00:00").tooltip).toBe("Monday, June 15, 2026 at 14:00");
     expect(formatSchedule("2026-06-15T14:30:00")).toBe("Jun 15, 14:30");
   });

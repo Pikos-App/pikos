@@ -86,7 +86,7 @@ describe("VirtualPageBlockPopover — schedule lock", () => {
     });
     renderPopover(page);
 
-    const label = syncedScheduleLabel(page);
+    const label = syncedScheduleLabel(page, new Date());
     expect(label).not.toBeNull();
     expect(screen.getByText(String(label))).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Scheduled:/ })).not.toBeInTheDocument();

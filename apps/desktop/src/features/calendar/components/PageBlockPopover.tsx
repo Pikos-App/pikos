@@ -17,6 +17,7 @@ import { SyncedLockHint } from "@/shared/components/SyncedLockHint";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
+import { useNow } from "@/shared/hooks/useNow";
 import { usePageDateChange } from "@/shared/hooks/usePageDateChange";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
 import { useKeyboardScope } from "@/shared/keyboard/useKeyboard";
@@ -157,7 +158,8 @@ export function PageBlockPopover({ onClose, onDelete, onRemoveDate, page }: Page
   // would reject an edit); body, priority and reminders stay open.
   const locked = page.scheduleLocked;
   const detached = page.syncState === "detached";
-  const lockedSchedule = locked ? syncedScheduleLabel(page) : null;
+  const now = useNow();
+  const lockedSchedule = locked ? syncedScheduleLabel(page, now) : null;
   const folder = folders.find((f) => f.id === page.folderId);
   const calendarName = folder?.name ?? "Calendar";
   // A moved occurrence is shaped from its series page, but deleting it dismisses one date.

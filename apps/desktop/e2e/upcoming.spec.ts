@@ -88,6 +88,18 @@ appTest("moving overdue pages to today clears the Overdue section @mock-only", a
   await expect(items.filter({ hasText: "vendor call" })).toBeVisible();
 });
 
+appTest("an open page's date moves to Today at midnight @mock-only", async ({ page }) => {
+  await bootAt(page, "2026-06-15T23:58:00");
+  await add(page, "dentist @tomorrow at 9am");
+  await page.getByRole("button", { name: /^Upcoming/ }).click();
+  await page.locator("[data-page-list-item]").filter({ hasText: "dentist" }).click();
+  await expect(page.getByLabel("Page title")).toHaveText("dentist");
+  await expect(page.getByRole("button", { name: /^Scheduled: Tomorrow / })).toBeVisible();
+
+  await page.clock.runFor(3 * 60_000);
+  await expect(page.getByRole("button", { name: /^Scheduled: Today / })).toBeVisible();
+});
+
 appTest.describe("with lists loaded a window at a time", () => {
   appTest.use({ tightCache: true });
 

@@ -8,6 +8,7 @@ import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 import { type MetadataChip, PageMetadataChips } from "@/shared/components/PageMetadataChips";
 import { propertyChipClass } from "@/shared/components/propertyChip";
 import { usePages } from "@/shared/context/PagesContext";
+import { useNow } from "@/shared/hooks/useNow";
 
 import { useBacklinks } from "../hooks/useBacklinks";
 import { BacklinksButton } from "./BacklinksButton";
@@ -45,7 +46,8 @@ export function Byline({
   // Synced events lock title, folder, schedule and recurrence to the mirror; the rest stays editable.
   const locked = page.scheduleLocked;
   const calendarName = folders.find((f) => f.id === page.folderId)?.name ?? "Calendar";
-  const lockedSchedule = locked ? syncedScheduleLabel(page) : null;
+  const now = useNow();
+  const lockedSchedule = locked ? syncedScheduleLabel(page, now) : null;
   const lockedRecurrenceLabel =
     locked && recurrenceRule ? rruleToLabel(recurrenceRule.rrule) : null;
 
