@@ -7,6 +7,9 @@ import { FirstPageInvitation } from "./FirstPageInvitation";
 
 interface PageListEmptyStateProps {
   activeViewId: string;
+  /** Centres the message in the list's whole view, level with the empty page's beside it, rather
+   *  than under the list's title: the height left under the title, and the title's own. */
+  centredIn?: { height: number; titleHeight: number };
   invitesFirstPage: boolean;
   /** A page dated today has been finished, so an empty Today is a day that's done. */
   isDayDone: boolean;
@@ -23,10 +26,41 @@ function CmdNHint() {
 
 export function PageListEmptyState({
   activeViewId,
+  centredIn,
   invitesFirstPage,
   isDayDone,
   isExternalCalendar,
 }: PageListEmptyStateProps) {
+  if (activeViewId === "today" && invitesFirstPage) return <FirstPageInvitation />;
+
+  const message = (
+    <EmptyMessage
+      activeViewId={activeViewId}
+      isDayDone={isDayDone}
+      isExternalCalendar={isExternalCalendar ?? false}
+    />
+  );
+  if (!centredIn) return message;
+
+  return (
+    <div
+      className="flex flex-col justify-center"
+      style={{ minHeight: centredIn.height, paddingBottom: centredIn.titleHeight }}
+    >
+      {message}
+    </div>
+  );
+}
+
+function EmptyMessage({
+  activeViewId,
+  isDayDone,
+  isExternalCalendar,
+}: {
+  activeViewId: string;
+  isDayDone: boolean;
+  isExternalCalendar: boolean;
+}) {
   // Synced folders are read-only mirrors — no new-page affordance, and "empty"
   // means nothing has synced into the visible range yet, not "go create one".
   if (isExternalCalendar) {
@@ -37,8 +71,6 @@ export function PageListEmptyState({
     );
   }
   if (activeViewId === "today") {
-    if (invitesFirstPage) return <FirstPageInvitation />;
-
     return (
       <EmptyState
         icon={Sun}

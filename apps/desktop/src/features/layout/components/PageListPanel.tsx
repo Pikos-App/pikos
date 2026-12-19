@@ -236,6 +236,18 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     return () => observer.disconnect();
   }, []);
 
+  /** The list's visible height, which a lone empty state is centred in. */
+  const [viewHeight, setViewHeight] = useState(0);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+
+    const observer = new ResizeObserver(() => setViewHeight(list.clientHeight));
+    observer.observe(list);
+    setViewHeight(list.clientHeight);
+    return () => observer.disconnect();
+  }, []);
+
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual + React Compiler known issue
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -276,6 +288,8 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   // Coarse, so scrolling inside one tail block re-checks every few rows rather than every pixel.
   const scrolledRows = Math.floor(scrollTop / placeholderHeight(density));
   const isTitleScrolledAway = titleHeight > 0 && scrollTop >= titleHeight;
+  // A lone empty state, with no completed pages or offers under it, sits in the middle of the view.
+  const isLoneEmptyState = isEmptyView && rows.length === 1 && !isStarterFolder;
   useEffect(() => {
     if (!cached) return;
     const spans = new Map<string, { first: number; last: number }>();
@@ -748,6 +762,9 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         return (
           <PageListEmptyState
             activeViewId={activeViewId}
+            {...(isLoneEmptyState && {
+              centredIn: { height: viewHeight - titleHeight, titleHeight },
+            })}
             invitesFirstPage={invitesFirstPage}
             isDayDone={isDayDone}
             isExternalCalendar={
