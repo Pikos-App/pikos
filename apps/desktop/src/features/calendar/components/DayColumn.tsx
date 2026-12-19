@@ -496,7 +496,9 @@ export function DayColumn({
         {pills.map((pill) => (
           // Keyed like its first block, so ticking a page in its open list keeps the list open.
           <OverflowPill
+            folderColors={folderColorMap}
             key={blockKeys(pill.blocks, occurrences)[0]}
+            occurrences={occurrences}
             onOpen={onPageDoubleClick}
             pill={pill}
           />
@@ -504,12 +506,16 @@ export function DayColumn({
 
         {topCollapsed.length > 0 && (
           <OverflowPill
+            folderColors={folderColorMap}
+            occurrences={occurrences}
             onOpen={onPageDoubleClick}
             pill={makeCollapsedBandPill(topCollapsed, 0, geometry.topBandHeight, "top")}
           />
         )}
         {bottomCollapsed.length > 0 && (
           <OverflowPill
+            folderColors={folderColorMap}
+            occurrences={occurrences}
             onOpen={onPageDoubleClick}
             pill={makeCollapsedBandPill(
               bottomCollapsed,

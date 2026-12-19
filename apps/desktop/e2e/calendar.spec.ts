@@ -607,6 +607,104 @@ appTest(
   }
 );
 
+/** Four pages at 1pm, of which a 1440 week column shows the two longest, and opens the pill's
+ *  list of the other two. */
+async function openOverflowList(app: Page) {
+  await app.setViewportSize({ height: 900, width: 1440 });
+  await quickAdd(app, "Call dentist today 1pm to 1:15pm");
+  await quickAdd(app, "Deep work today 1pm to 4pm");
+  await quickAdd(app, "Review today 1pm to 2pm");
+  await quickAdd(app, "Standup today 1pm to 1:30pm");
+  await openCalendarMode(app);
+  const pill = calendarRegion(app).getByRole("button", { name: /^2 more pages at 1pm: / });
+  await centreInView(pill);
+  await pill.click();
+  const list = app.getByRole("group", { name: "2 more at 1pm" });
+  await expect(list).toBeVisible();
+
+  return {
+    list,
+    row: (title: string) => list.getByRole("button", { name: new RegExp(`^${title}, `) }),
+  };
+}
+
+/** A row's checkbox sits first, inside the row's left padding. */
+async function tickRow(row: Locator) {
+  const box = await boxOf(row);
+  await row.click({ position: { x: 15, y: box.height / 2 } });
+}
+
+appTest(
+  "a page ticked in the overflow list completes with Undo, and the list stays open with it faded",
+  async ({ app }) => {
+    const { list, row } = await openOverflowList(app);
+    // Time order, the longer first.
+    await expect(list.getByRole("button")).toHaveText([/^Standup/, /^Call dentist/]);
+
+    await tickRow(row("Standup"));
+    await expect(row("Standup")).toHaveAccessibleName(/, done$/);
+    await expect(list).toBeVisible();
+    await expect(list.getByRole("button").first()).toHaveAccessibleName(/^Standup, /);
+    await expect(row("Standup").locator("span").first()).toHaveClass(/opacity-50/);
+
+    await app
+      .getByRole("alert", { name: /^Completed/ })
+      .getByRole("button", { name: "Undo" })
+      .click();
+    await expect(row("Standup")).not.toHaveAccessibleName(/, done$/);
+  }
+);
+
+appTest(
+  "the overflow list's arrows move, Space ticks and Return opens the page",
+  async ({ app }) => {
+    const { row } = await openOverflowList(app);
+
+    await row("Standup").focus();
+    await app.keyboard.press("ArrowDown");
+    await expect(row("Call dentist")).toBeFocused();
+    await app.keyboard.press("Space");
+    await expect(row("Call dentist")).toHaveAccessibleName(/, done$/);
+    await app.keyboard.press("ArrowUp");
+    await expect(row("Standup")).toBeFocused();
+
+    await app.keyboard.press("Enter");
+    await expect(app.locator(".ProseMirror")).toBeVisible();
+    await expect(app.getByLabel("Page title")).toHaveText("Standup");
+  }
+);
+
+appTest(
+  "an overflow row opens its block's popover on a click and its block menu on a right-click",
+  async ({ app }) => {
+    const { row } = await openOverflowList(app);
+
+    await row("Call dentist").click();
+    await expect(app.getByPlaceholder("Untitled")).toHaveValue("Call dentist");
+    await app.keyboard.press("Escape");
+
+    await row("Standup").click({ button: "right" });
+    await expect(app.getByRole("menu")).toBeVisible();
+    await app.getByRole("menuitem", { exact: true, name: "Delete" }).click();
+    await expect(app.getByRole("alert", { name: /Standup/ })).toBeVisible();
+    await expect(blockNamed(app, "Standup")).toHaveCount(0);
+  }
+);
+
+appTest("Cmd+Delete on an overflow row deletes its page, with Undo", async ({ app }) => {
+  const { row } = await openOverflowList(app);
+
+  await row("Call dentist").focus();
+  await app.keyboard.press(mod("Mod+Backspace"));
+  const notice = app.getByRole("alert", { name: /Call dentist/ });
+  await expect(notice).toBeVisible();
+  const pill = (name: string) => calendarRegion(app).getByRole("button", { name });
+  await expect(pill("1 more page at 1pm: Standup")).toBeVisible();
+
+  await notice.getByRole("button", { name: "Undo" }).click();
+  await expect(pill("2 more pages at 1pm: Standup, Call dentist")).toBeVisible();
+});
+
 appTest("Jump to current week button returns to today's week", async ({ app }) => {
   await openCalendarMode(app);
   const heading = app.getByRole("heading", { name: "Visible week" });
