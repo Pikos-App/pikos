@@ -193,6 +193,24 @@ export async function centreInView(target: Locator) {
   );
 }
 
+/** A slow double-click: the second press lands 400 ms after the first, past the calendar's
+ *  popover delay and inside the Mac's default double-click interval, so it carries click count 2
+ *  as macOS would send it. `dblclick()` sends both presses at once. */
+export async function slowDoubleClick(page: Page, target: Locator) {
+  await centreInView(target);
+  const box = await target.boundingBox();
+  if (!box) throw new Error("no box to double-click");
+  const x = box.x + Math.min(box.width / 2, 30);
+  const y = box.y + box.height / 2;
+
+  await page.mouse.move(x, y);
+  await page.mouse.down({ clickCount: 1 });
+  await page.mouse.up({ clickCount: 1 });
+  await page.waitForTimeout(400);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+}
+
 /** Click the checkbox left of a calendar block's title. The box has no role inside the block's
  *  button, so the click goes through the block at an offset: a page-coordinate click on a block
  *  still settling landed on the grid and created an untitled page, where this one waits for the

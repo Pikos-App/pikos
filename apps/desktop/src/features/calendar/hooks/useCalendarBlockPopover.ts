@@ -77,17 +77,27 @@ export function useCalendarBlockPopover(
   function handleClick(e: React.MouseEvent) {
     e.stopPropagation();
     // Radix PopoverTrigger composes onOpenToggle onto onClick; preventDefault
-    // suppresses it so the popover opens only via the CLICK_DELAY timer below,
-    // not synchronously on the first click of a double-click.
+    // suppresses it so the popover opens only from here, not synchronously on
+    // the first click of a double-click.
     e.preventDefault();
     if (draggingRef.current) return;
-    if (clickTimerRef.current !== null) {
-      clearTimeout(clickTimerRef.current);
-      clickTimerRef.current = null;
+
+    // WebKit counts clicks against the system's double-click speed, so a double-click the Mac
+    // accepts arrives as detail 2 however long after the popover opened it lands.
+    const isDoubleClick = e.detail >= 2;
+    // A key's click counts 0 and is never the first of a double-click, so it needn't wait.
+    const isFromKey = e.detail === 0;
+    suppressPendingClick();
+    if (isDoubleClick) {
       setPopoverOpen(false);
       opts.onDoubleClick();
       return;
     }
+    if (isFromKey) {
+      setPopoverOpen(true);
+      return;
+    }
+
     clickTimerRef.current = setTimeout(() => {
       clickTimerRef.current = null;
       setPopoverOpen(true);

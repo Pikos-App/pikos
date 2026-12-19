@@ -9,6 +9,7 @@ import {
   mod,
   openCalendarMode,
   quickAdd,
+  slowDoubleClick,
 } from "./fixtures";
 
 /** The last visible all-day column, always >= today within the current week, so the page's
@@ -607,6 +608,26 @@ appTest("a block's open popover goes when a double-click opens its page", async 
   await expect(app.getByRole("dialog")).toBeVisible();
 
   await block.dblclick();
+
+  await expect(app.locator(".ProseMirror")).toBeVisible();
+  await expect(app.getByRole("dialog")).toHaveCount(0);
+});
+
+appTest("a slow double-click on a timed block opens its page", async ({ app }) => {
+  await quickAdd(app, "Review today 3pm");
+  await openCalendarMode(app);
+
+  await slowDoubleClick(app, calendarRegion(app).getByRole("button", { name: /^Review/ }));
+
+  await expect(app.locator(".ProseMirror")).toBeVisible();
+  await expect(app.getByRole("dialog")).toHaveCount(0);
+});
+
+appTest("a slow double-click on an all-day bar opens its page", async ({ app }) => {
+  await quickAdd(app, "Offsite today");
+  await openCalendarMode(app);
+
+  await slowDoubleClick(app, calendarRegion(app).getByRole("button", { name: /^Offsite/ }));
 
   await expect(app.locator(".ProseMirror")).toBeVisible();
   await expect(app.getByRole("dialog")).toHaveCount(0);

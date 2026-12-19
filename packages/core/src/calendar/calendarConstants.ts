@@ -1,8 +1,13 @@
 // Everything here is dependency-free so other modules in this folder can
 // import freely without cycles.
 
-/** Delay (ms) to distinguish single click (popover) from double click (open editor). */
-export const CLICK_DELAY = 150;
+/**
+ * How long (ms) a single click waits before its popover opens, so a double-click opens the page
+ * without flashing the popover first. It covers an ordinary double-click's gap; the Mac's own
+ * limit, 0.5s by default, would make every single click feel slow. The click's own count decides
+ * what is a double-click, not this delay, so a slower one still opens the page.
+ */
+export const CLICK_DELAY = 300;
 
 /** Pixel movement threshold before a mousedown is treated as a drag gesture. */
 export const DRAG_THRESHOLD = 4;

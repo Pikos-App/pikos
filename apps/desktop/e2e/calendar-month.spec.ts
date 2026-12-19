@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { test as appTest, expect, openCalendarMode, quickAdd } from "./fixtures";
+import { test as appTest, expect, openCalendarMode, quickAdd, slowDoubleClick } from "./fixtures";
 
 async function switchToMonth(app: Page) {
   await app.keyboard.press("m");
@@ -34,6 +34,17 @@ appTest("month view shows a seeded event and opens its popover", async ({ app })
   // The shared block-popover hook opens the week grid's popover, so the title input appears.
   await chip.first().click();
   await expect(app.getByPlaceholder("Untitled")).toHaveValue("Board review");
+});
+
+appTest("a slow double-click on a month chip opens its page", async ({ app }) => {
+  await quickAdd(app, "Review today 3pm");
+  await openCalendarMode(app);
+  await switchToMonth(app);
+
+  await slowDoubleClick(app, monthRegion(app).getByRole("button", { name: /^Review/ }));
+
+  await expect(app.locator(".ProseMirror")).toBeVisible();
+  await expect(app.getByRole("dialog")).toHaveCount(0);
 });
 
 appTest("month view never widens the window", async ({ app }) => {
