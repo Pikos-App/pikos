@@ -60,12 +60,14 @@ export interface RecurringWrites {
   overridesVersion: number;
   /** Adopt the head the backend derivation produced. Also reached from the one-off schedule write. */
   patchRecomputedHead: (pageId: string, dropCloneId?: string) => Promise<void>;
+  /** The page the occurrence became, or null when it moved in place as an override row or the
+   *  guard swallowed the call. */
   rescheduleVirtualOccurrence: (
     ruleId: string,
     originalDate: string,
     start: string,
     end?: string
-  ) => Promise<void>;
+  ) => Promise<PageSummary | null>;
   skipOccurrences: (pageId: string, dates: string[]) => Promise<() => void>;
   splitSeries: (ruleId: string, originalDate: string, start: string, end?: string) => Promise<void>;
   uncompleteRecurringHead: (pageId: string) => Promise<boolean>;
@@ -198,9 +200,9 @@ export function useRecurringWrites({
     originalDate: string,
     start: string,
     end?: string
-  ): Promise<void> {
+  ): Promise<PageSummary | null> {
     const guardKey = `${ruleId}|${originalDate}`;
-    if (reschedulingVirtualRef.current.has(guardKey)) return;
+    if (reschedulingVirtualRef.current.has(guardKey)) return null;
     reschedulingVirtualRef.current.add(guardKey);
     try {
       // One backend transaction, so a mid-sequence failure can't leave both the clone and the
@@ -224,6 +226,8 @@ export function useRecurringWrites({
       setRecurrenceRules((prev) =>
         prev.map((r) => (r.id === ruleId ? { ...r, rruleExdates: result.ruleExdates } : r))
       );
+
+      return clone;
     } finally {
       reschedulingVirtualRef.current.delete(guardKey);
     }

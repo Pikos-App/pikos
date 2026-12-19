@@ -4,7 +4,7 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from "
 
 import { computeRangeSelection } from "./selectionUtils";
 import { useUI } from "./UIContext";
-import { useViewCacheController } from "./WorkspaceContext";
+import { useViewCacheController, useWorkspace } from "./WorkspaceContext";
 
 export interface SelectionContextValue {
   selectedPageIds: ReadonlySet<string>;
@@ -32,6 +32,7 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
   const [selectedPageIds, setSelectedPageIds] = useState<ReadonlySet<string>>(new Set());
   const [selectionAnchorId, setSelectionAnchorId] = useState<string | null>(null);
   const viewCache = useViewCacheController();
+  const { on } = useWorkspace();
 
   // A refresh that takes rows out of the list on screen takes them out of the selection too.
   useEffect(() => {
@@ -40,6 +41,15 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
       setSelectionAnchorId((prev) => (prev && left.has(prev) ? null : prev));
     });
   }, [viewCache]);
+
+  useEffect(() => {
+    return on("page:replaced", ({ from, to }) => {
+      setSelectedPageIds((prev) =>
+        prev.has(from) ? new Set([...prev].map((id) => (id === from ? to : id))) : prev
+      );
+      setSelectionAnchorId((prev) => (prev === from ? to : prev));
+    });
+  }, []);
 
   // Reset when the active view changes. setState-during-render is React's pattern for adjusting
   // state on a prop change; a wrapper around setActiveViewId would couple the two contexts.

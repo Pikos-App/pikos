@@ -6,7 +6,9 @@ import {
   bridgeCall,
   centreInView,
   clickBlockCheckbox,
+  dayFrom,
   expect,
+  flushWrites,
   gutterLabel,
   hourLineY,
   mod,
@@ -309,6 +311,117 @@ appTest(
         await expect(listRows(app, "standup")).toHaveCount(4);
       }
     );
+  }
+);
+
+/** The day a block or all-day cell names, as "Friday June 12". */
+function spokenDay(label: string | null): string {
+  const day = /(?:, \d+(?::\d+)?[ap]m|All-day events), (\w+ \w+ \d+)/.exec(label ?? "")?.[1];
+  if (!day) throw new Error(`no day in "${label}"`);
+  return day;
+}
+
+appTest(
+  "the head dragged to another day lands there as the page that was open, and the series goes on",
+  { tag: ["@RECUR-05:3"] },
+  async ({ app }) => {
+    await quickAdd(app, "standup every day at 9am");
+    await openInEditor(app, listRows(app, "standup"));
+    await app.getByRole("textbox", { name: "Page content" }).click();
+    await app.keyboard.type("agenda notes");
+    await flushWrites(app);
+    await openCalendarMode(app);
+    const head = realBlocksOf(app, "standup");
+    if ((await head.count()) === 0) await nextWeek(app);
+    await expect(head).toHaveCount(1);
+
+    const days = (
+      await calendarOf(app)
+        .getByLabel(/^All-day events, /)
+        .evaluateAll((cells) => cells.map((cell) => cell.getAttribute("aria-label")))
+    ).map(spokenDay);
+    const from = days.indexOf(spokenDay(await head.getAttribute("aria-label")));
+    // Two days on, or two back at the week's end, so the moved page and the series' next date
+    // fall on different days.
+    const to = from + 2 < days.length ? from + 2 : from - 2;
+    const movedDay = days[to] ?? "";
+
+    await appTest.step("RECUR-05 the block lands on the day it was dropped on", async () => {
+      await centreInView(head);
+      const box = await head.boundingBox();
+      const target = await calendarOf(app)
+        .getByLabel(`All-day events, ${movedDay}`, { exact: true })
+        .boundingBox();
+      if (!box || !target) throw new Error("no head block or day to drag it to");
+      const y = box.y + box.height / 2;
+      await app.mouse.move(box.x + box.width / 2, y);
+      await app.mouse.down();
+      await app.mouse.move(box.x + box.width / 2, y + 16, { steps: 4 });
+      await app.mouse.move(target.x + target.width / 2, y, { steps: 10 });
+      await app.mouse.up();
+      await answerMove(app, "This date");
+
+      await expect(
+        calendarOf(app).getByRole("button", { exact: true, name: `standup, 9am, ${movedDay}` })
+      ).toHaveCount(1);
+      await expect(calendarOf(app).getByRole("button", { name: /, done$/ })).toHaveCount(0);
+    });
+
+    await appTest.step("RECUR-05 the series goes on from its next date", async () => {
+      const isNextWeek = from + 1 >= days.length;
+      if (isNextWeek) await nextWeek(app);
+      const nextDay = isNextWeek
+        ? spokenDay(
+            await calendarOf(app)
+              .getByLabel(/^All-day events, /)
+              .first()
+              .getAttribute("aria-label")
+          )
+        : (days[from + 1] ?? "");
+      await expect(
+        calendarOf(app).getByRole("button", {
+          exact: true,
+          name: `standup, 9am, ${nextDay}, repeats daily`,
+        })
+      ).toHaveCount(1);
+    });
+
+    await appTest.step(
+      "RECUR-05 the page left open is the moved one, open and selected",
+      async () => {
+        await app.getByRole("button", { name: "Show page" }).click();
+        await expect(app.getByLabel("Page title")).toHaveText("standup");
+        await expect(app.getByRole("textbox", { name: "Page content" })).toHaveText("agenda notes");
+        await expect(app.getByRole("button", { name: "Set repeat" })).toBeVisible();
+        await expect(app.getByRole("button", { exact: true, name: "Complete" })).toBeVisible();
+        const selected = listRows(app, "standup").and(app.locator('[data-active="true"]'));
+        await expect(selected).toHaveCount(1);
+        await expect(selected.getByRole("img", { name: "Repeats" })).toHaveCount(0);
+      }
+    );
+  }
+);
+
+appTest(
+  "This date from the head's byline keeps it open on the new date with what was just typed",
+  { tag: ["@RECUR-05:3"] },
+  async ({ app }) => {
+    await quickAdd(app, "standup every day at 9am");
+    await openInEditor(app, listRows(app, "standup"));
+    const headSchedule = await bylineSchedule(app);
+    await app.getByRole("textbox", { name: "Page content" }).click();
+    await app.keyboard.type("typed just now");
+
+    await setBylineDate(app, await pickerDay(app, 10), "forward", "This date");
+
+    await expect(app.getByRole("textbox", { name: "Page content" })).toHaveText("typed just now");
+    await expect(app.getByRole("button", { name: "Set repeat" })).toBeVisible();
+    expect(await bylineSchedule(app)).not.toBe(headSchedule);
+    expect(await bylineSchedule(app)).toContain((await dayFrom(app, 10)).monthDay);
+    await expect(app.getByRole("button", { exact: true, name: "Complete" })).toBeVisible();
+    const selected = listRows(app, "standup").and(app.locator('[data-active="true"]'));
+    await expect(selected).toHaveCount(1);
+    await expect(selected.getByRole("img", { name: "Repeats" })).toHaveCount(0);
   }
 );
 

@@ -1,11 +1,14 @@
+import type { RescheduleVirtualResult } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { useUI } from "@/shared/context/UIContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { Keyboard } from "@/shared/keyboard/registry";
+import { onFlushPending } from "@/shared/pendingWrites";
 import { useHeldPages } from "@/shared/viewCache/useHeldPages";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { usePagesNow } from "@/test/usePagesNow";
@@ -26,6 +29,7 @@ function Harness() {
   const held = useHeldPages();
   const { dropDates, moveDates, moveOccurrence } = useSeriesMove();
   const { toastItems } = useUndoDelete();
+  const { activePageId, openPage } = useUI();
   const [ids, setIds] = useState<Seeded | null>(null);
 
   async function daily(title: string, start: string) {
@@ -121,6 +125,8 @@ function Harness() {
           >
             Move a later date
           </button>
+          <button onClick={() => openPage(ids.series)}>Show the series</button>
+          <p>Open {activePageId === ids.series ? "the series" : activePageId}</p>
           <p>Standup {startOf(ids.series)}</p>
           <p>Walk {startOf(ids.walk)}</p>
           <p>Groceries {startOf(ids.plain)}</p>
@@ -211,6 +217,35 @@ describe("SeriesMoveProvider", () => {
         })
       )
     );
+  });
+
+  it("leaves the moved date open in place of the series on This date", async () => {
+    const spy = vi.spyOn(MockStorageAdapter.prototype, "rescheduleVirtualOccurrence");
+    await setup();
+    fireEvent.click(screen.getByRole("button", { name: "Show the series" }));
+    expect(screen.getByText("Open the series")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move the series" }));
+    fireEvent.click(await screen.findByRole("button", { name: "This date" }));
+
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    const moved = await (spy.mock.results[0]!.value as Promise<RescheduleVirtualResult>);
+    expect(moved.clone?.scheduledStart).toBe("2099-01-07T10:00:00");
+    expect(await screen.findByText(`Open ${moved.clone?.id}`)).toBeInTheDocument();
+  });
+
+  it("hands the editor's unsaved body to the series before copying its date", async () => {
+    const spy = vi.spyOn(MockStorageAdapter.prototype, "rescheduleVirtualOccurrence");
+    const editor = vi.fn();
+    const stopFlushing = onFlushPending(editor);
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move the series" }));
+    fireEvent.click(await screen.findByRole("button", { name: "This date" }));
+
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    stopFlushing();
+    expect(editor.mock.invocationCallOrder[0]).toBeLessThan(spy.mock.invocationCallOrder[0]!);
   });
 
   it("asks once for a drop of several repeating pages, and moves a plain one at once", async () => {

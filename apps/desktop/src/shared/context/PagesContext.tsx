@@ -27,6 +27,7 @@ import { createContext, type ReactNode, useContext } from "react";
 import { postNotice } from "@/shared/events/noticeBus";
 import { recordOpen } from "@/shared/lib/recentOpens";
 import { createLogger } from "@/shared/logger";
+import { flushPendingProducers } from "@/shared/pendingWrites";
 
 import { useAppSettings } from "./AppSettingsContext";
 import { useFolderWrites } from "./useFolderWrites";
@@ -77,8 +78,9 @@ export interface PagesContextValue {
   reorderFolders: (orderedIds: string[]) => Promise<void>;
   scheduleOnce: (pageId: string, start: string, end?: string) => Promise<void>;
   /** A repeating page moves only the head's date, and the series goes on from its next one; a
-   *  plain page goes to scheduleOnce. A person's move asks first, through useSeriesMove. A failure
-   *  is posted as a notice, then thrown. */
+   *  plain page goes to scheduleOnce. The moved date becomes a copy of the head, announced as
+   *  `page:replaced`. A person's move asks first, through useSeriesMove. A failure is posted as a
+   *  notice, then thrown. */
   moveToDate: (pageId: string, start: string, end?: string) => Promise<void>;
   clearSchedule: (pageId: string) => Promise<void>;
   createRecurrence: (data: NewRecurrenceRule) => Promise<PageRecurrenceRule>;
@@ -292,10 +294,20 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     if (!rule || !headStart) return scheduleOnce(pageId, start, end);
 
     try {
-      await enqueue(pageId, async () => {
-        await recurring.rescheduleVirtualOccurrence(rule.id, dateKey(headStart), start, end);
+      // The moved date is a copy of the head, and the open editor follows to it, so the body
+      // still waiting in the editor's autosave has to be on the head before the copy is made.
+      await flushPendingProducers();
+      const moved = await enqueue(pageId, async () => {
+        const clone = await recurring.rescheduleVirtualOccurrence(
+          rule.id,
+          dateKey(headStart),
+          start,
+          end
+        );
         await recurring.patchRecomputedHead(pageId);
+        return clone;
       });
+      if (moved) emit("page:replaced", { from: pageId, to: moved.id });
     } catch (err) {
       reportFailedMove(`one date of page ${pageId}`, "moving this date", err);
       throw err;

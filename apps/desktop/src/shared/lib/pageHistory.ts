@@ -36,6 +36,19 @@ export function visitPage(
   return { entries, index: entries.length - 1 };
 }
 
+/** The entry history stands on becomes `to` when it was `from`, so Back from the page that took its
+ *  place doesn't land on the page it replaced. Earlier visits to `from` stay as they were. */
+export function replaceCurrentPage(history: PageHistory, from: string, to: string): PageHistory {
+  const current = history.entries[history.index];
+  if (current?.id !== from) return history;
+
+  const entries = history.entries.map((entry, i) =>
+    i === history.index ? { ...entry, id: to } : entry
+  );
+
+  return { entries, index: history.index };
+}
+
 export function pageHistoryIds(history: PageHistory): string[] {
   return history.entries.map((entry) => entry.id);
 }

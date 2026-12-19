@@ -13,6 +13,7 @@ import {
   EMPTY_PAGE_HISTORY,
   type PageHistory,
   pageHistoryIds,
+  replaceCurrentPage,
   stepPageHistory,
   visitPage,
 } from "@/shared/lib/pageHistory";
@@ -229,6 +230,15 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
   // A ref, not state: nothing renders it, and a step reads it after awaiting the database.
   const historyRef = useRef<PageHistory>(EMPTY_PAGE_HISTORY);
+
+  useEffect(() => {
+    return on("page:replaced", ({ from, to }) => {
+      const follow = (id: string | null) => (id === from ? to : id);
+      historyRef.current = replaceCurrentPage(historyRef.current, from, to);
+      setActivePageId(follow);
+      setLastEditorPageId(follow);
+    });
+  }, []);
 
   function openPage(
     page: PageSummary | string,
