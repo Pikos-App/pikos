@@ -243,7 +243,7 @@ describe("PageListItem menu", () => {
   });
 
   it("keeps a repeating page on its rule's dates, its stop under Repeat", () => {
-    renderItem(makePage({ isRecurring: true, scheduledStart: "2026-08-10" }), vi.fn());
+    renderItem(makePage({ isRecurring: true, scheduledStart: "2099-08-10" }), vi.fn());
 
     fireEvent.contextMenu(row());
 

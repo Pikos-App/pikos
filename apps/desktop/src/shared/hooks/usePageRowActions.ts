@@ -3,6 +3,7 @@ import {
   formatDateOnly,
   moveScheduleToDay,
   pageActions,
+  planMoveOverdueToToday,
   PRIORITY_LABELS,
   storageErrorUserMessage,
   toStorageError,
@@ -12,6 +13,7 @@ import { addDays, nextMonday, startOfDay } from "date-fns";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { postNotice } from "@/shared/events/noticeBus";
+import { useMoveToToday } from "@/shared/hooks/useMoveToToday";
 import { createLogger } from "@/shared/logger";
 import { captureListMotion } from "@/shared/motion/listMotion";
 import { quoteTitle } from "@/shared/utils/quoteTitle";
@@ -57,6 +59,7 @@ export function usePageRowActions() {
     updatePage,
   } = usePages();
   const { requestUndoableAction } = useUndoDelete();
+  const { moveToToday } = useMoveToToday();
 
   // One page at a time, as `useMoveOverdueToToday` does and for the same reason.
   async function apply(entries: ScheduleEntry[]): Promise<void> {
@@ -70,30 +73,37 @@ export function usePageRowActions() {
     }
   }
 
-  /** Moves each page that may be sent to a day onto it, keeping its time and length. */
+  /** Moves each page that may be sent to a day onto it, keeping its time and length. A repeating
+   *  page is only ever sent to today, which it takes as the Overdue header's Move to today does. */
   function sendToDay(pages: PageSummary[], day: SendDay): void {
     const target = formatDateOnly(resolveDay(day, startOfDay(new Date())));
     const movable = pages.filter((p) => pageActions(p).some((a) => a.id === day && a.offered));
     if (movable.length === 0) return;
 
     captureListMotion();
-    const moves = movable.map((p) => ({
+    const plain = movable.filter((p) => !p.isRecurring);
+    const moves = plain.map((p) => ({
       ...moveScheduleToDay({ end: p.scheduledEnd, start: p.scheduledStart }, target),
       pageId: p.id,
     }));
-    const previous = movable.map((p) => ({
+    const previous = plain.map((p) => ({
       end: p.scheduledEnd ?? undefined,
       pageId: p.id,
       start: p.scheduledStart ?? null,
     }));
     void apply(moves);
+    const series = movable.filter((p) => p.isRecurring);
+    const undoSeries = moveToToday(planMoveOverdueToToday(series).moves);
 
     const [only] = movable;
     const label =
       only && movable.length === 1
         ? `${nameOf(only)} moved to ${DAY_NAMES[day]}`
         : `Moved ${movable.length} pages to ${DAY_NAMES[day]}`;
-    requestUndoableAction(`send-to-day:${crypto.randomUUID()}`, label, () => void apply(previous));
+    requestUndoableAction(`send-to-day:${crypto.randomUUID()}`, label, () => {
+      void apply(previous);
+      undoSeries();
+    });
   }
 
   /** Clears each page's date, ending a repeating page's repeat first. Undo gives a

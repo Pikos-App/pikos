@@ -195,7 +195,7 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
       dates.length === 1
         ? `Deleted this date of ${quoteTitle(page.title)}`
         : `Deleted ${dates.length} dates of ${quoteTitle(page.title)}`;
-    requestUndoableAction(`skip:${page.id}:${gesturedDate}`, label, undo);
+    requestUndoableAction(`skip:${page.id}:${gesturedDate}`, label, () => void undo());
   }
 
   function requestComplete(page: PageSummary): void {

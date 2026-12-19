@@ -258,10 +258,13 @@ appTest(
     await seedSynced(app);
     await quickAdd(app, "call the landlord");
     await scheduleOnPickerDay(app, "call the landlord", -1);
-    // On yesterday's weekday, so yesterday is one of its dates: a daily series would
-    // also have today's, and a head moved off its rule snaps forward.
+    // On yesterday's weekday, so yesterday is one of its dates and today isn't: a head moved
+    // off its rule snaps forward.
     await quickAdd(app, `water the plants every ${(await dayFrom(app, -1)).weekday}`);
     await scheduleOnPickerDay(app, "water the plants", -1, "All dates");
+    // Two days behind, so it has a missed day and a date of its own today.
+    await quickAdd(app, "stretch every day");
+    await scheduleOnPickerDay(app, "stretch", -2, "All dates");
     await quickAdd(app, "early sync @today at 12:05am");
     const items = app.locator("[data-page-list-item]");
     await app.getByRole("button", { name: /^Today/ }).click();
@@ -293,18 +296,22 @@ appTest(
     });
 
     await appTest.step(
-      "LIST-04 Move to today moves the plain page and the repeating page's date, and names the rest",
+      "LIST-04 Move to today moves the plain page and brings each repeating page along once, and names the rest",
       async () => {
         await app.getByRole("button", { name: "Move to today" }).click();
         await expect(
           app.getByRole("alert", {
-            name: /^Moved 2 pages to today\. Left \d+ pages? set by a synced calendar$/,
+            name: /^Moved 3 pages to today, including 2 repeating pages\. Left \d+ pages? set by a synced calendar$/,
           })
         ).toBeVisible();
+        for (const title of ["call the landlord", "water the plants", "stretch"]) {
+          await expect(items.filter({ hasText: title })).toHaveCount(1);
+        }
         await overdue.click();
         await expect(overdue).toHaveAttribute("aria-expanded", "false");
         await expect(items.filter({ hasText: "call the landlord" })).toBeVisible();
         await expect(items.filter({ hasText: "water the plants" })).toBeVisible();
+        await expect(items.filter({ hasText: "stretch" })).toBeVisible();
         await expect(items.filter({ hasText: "Budget sign-off" })).toHaveCount(0);
       }
     );

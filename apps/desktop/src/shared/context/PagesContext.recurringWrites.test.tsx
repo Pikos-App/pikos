@@ -357,14 +357,13 @@ describe("skipOccurrences", () => {
   it("preserves a skip written between the skip and its undo", async () => {
     const { hook, pageId } = await setupRecurringPage();
 
-    let undo!: () => void;
+    let undo!: () => Promise<void>;
     await act(async () => {
       undo = await hook.result.current.pages.skipOccurrences(pageId, ["2099-01-12"]);
       await hook.result.current.pages.skipOccurrences(pageId, ["2099-01-19"]);
     });
     await act(async () => {
-      undo();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await undo();
     });
 
     const page = hook.result.current.pages.pages.find((p) => p.id === pageId);
@@ -390,13 +389,12 @@ describe("skipOccurrences", () => {
   it("undoing a bulk dismissal restores the head with the dates", async () => {
     const { hook, pageId } = await setupRecurringPage();
 
-    let undo!: () => void;
+    let undo!: () => Promise<void>;
     await act(async () => {
       undo = await hook.result.current.pages.skipOccurrences(pageId, ["2099-01-05", "2099-01-06"]);
     });
     await act(async () => {
-      undo();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await undo();
     });
 
     expect(head(hook, pageId).scheduledStart).toBe("2099-01-05T09:00:00");

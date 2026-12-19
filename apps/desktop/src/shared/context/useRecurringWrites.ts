@@ -68,7 +68,7 @@ export interface RecurringWrites {
     start: string,
     end?: string
   ) => Promise<PageSummary | null>;
-  skipOccurrences: (pageId: string, dates: string[]) => Promise<() => void>;
+  skipOccurrences: (pageId: string, dates: string[]) => Promise<() => Promise<void>>;
   splitSeries: (ruleId: string, originalDate: string, start: string, end?: string) => Promise<void>;
   uncompleteRecurringHead: (pageId: string) => Promise<boolean>;
   uncompleteRecurringOrFlip: (pageId: string) => Promise<void>;
@@ -359,7 +359,7 @@ export function useRecurringWrites({
     return head;
   }
 
-  async function skipOccurrences(pageId: string, dates: string[]): Promise<() => void> {
+  async function skipOccurrences(pageId: string, dates: string[]): Promise<() => Promise<void>> {
     // Skips are per-occurrence state in the skip-set, not rule EXDATEs. The head is adopted from the
     // recompute because a bulk dismissal can cover the head's own date.
     for (const date of dates) {
@@ -374,25 +374,21 @@ export function useRecurringWrites({
     );
     await patchRecomputedHead(pageId);
 
-    return () => {
-      void (async () => {
-        for (const date of dates) {
-          await adapter.undoSkipOccurrence({ occurrenceDate: date, pageId });
-        }
-        setPages((prev) =>
-          prev.map((p) =>
-            p.id === pageId
-              ? {
-                  ...p,
-                  skippedOccurrences: (p.skippedOccurrences ?? []).filter(
-                    (d) => !dates.includes(d)
-                  ),
-                }
-              : p
-          )
-        );
-        await patchRecomputedHead(pageId);
-      })();
+    return async () => {
+      for (const date of dates) {
+        await adapter.undoSkipOccurrence({ occurrenceDate: date, pageId });
+      }
+      setPages((prev) =>
+        prev.map((p) =>
+          p.id === pageId
+            ? {
+                ...p,
+                skippedOccurrences: (p.skippedOccurrences ?? []).filter((d) => !dates.includes(d)),
+              }
+            : p
+        )
+      );
+      await patchRecomputedHead(pageId);
     };
   }
 

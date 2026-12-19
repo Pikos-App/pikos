@@ -984,6 +984,130 @@ appTest(
   }
 );
 
+/** How many of a title's all-day blocks, repeating or not, the week calendar draws on the day
+ *  `offset` from today, paging to that day's week. A block's name says its day. */
+async function allDayBlocksOn(app: Page, title: string, offset: number): Promise<number> {
+  const day = await app.evaluate((days) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    const part = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-US", o);
+    return `${part({ weekday: "long" })} ${part({ month: "long" })} ${part({ day: "numeric" })}`;
+  }, offset);
+  await thisWeek(app);
+  const column = calendarOf(app).getByLabel(`All-day events, ${day}`, { exact: true });
+  if ((await column.count()) === 0) {
+    await app.getByLabel(offset < 0 ? "Previous week" : "Next week", { exact: true }).click();
+  }
+  await expect(column).toBeVisible();
+
+  return calendarOf(app)
+    .getByRole("button", { name: new RegExp(`^${title}, all day, ${day}(,|$)`) })
+    .count();
+}
+
+/** The days around today that hold one of a title's blocks, from `from` to `to` days away. */
+async function daysWithBlocks(app: Page, title: string, from: number, to: number) {
+  const days: number[] = [];
+  for (let offset = from; offset <= to; offset++) {
+    if ((await allDayBlocksOn(app, title, offset)) > 0) days.push(offset);
+  }
+
+  return days;
+}
+
+async function openToday(app: Page) {
+  await sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Today").click();
+}
+
+const overdueHeader = (app: Page) => app.getByRole("button", { name: /^Overdue/ });
+
+appTest(
+  "Move to today brings a daily series three days behind to today once, skipping the days it missed, and Undo puts them back",
+  async ({ app }) => {
+    await overdueSeries(app, "floss every day", "floss");
+    await openToday(app);
+    await openCalendarMode(app);
+    await expect.poll(() => daysWithBlocks(app, "floss", -3, 1)).toEqual([-3, -2, -1, 0, 1]);
+
+    await appTest.step("Overdue empties and Today holds the series once", async () => {
+      await app.getByRole("button", { name: "Move to today" }).click();
+      await expect(
+        app.getByRole("alert", { name: "Moved 1 repeating page to today" })
+      ).toBeVisible();
+      await expect(overdueHeader(app)).toHaveCount(0);
+      await expect(listRows(app, "floss")).toHaveCount(1);
+    });
+
+    await appTest.step("the missed days are gone, and the series goes on tomorrow", async () => {
+      await expect.poll(() => daysWithBlocks(app, "floss", -3, 1)).toEqual([0, 1]);
+    });
+
+    await appTest.step("Undo puts the page back three days ago, missed days and all", async () => {
+      await app
+        .getByRole("alert", { name: "Moved 1 repeating page to today" })
+        .getByRole("button", { name: /Undo/ })
+        .click();
+      await expect(overdueHeader(app)).toBeVisible();
+      await expect.poll(() => daysWithBlocks(app, "floss", -3, 1)).toEqual([-3, -2, -1, 0, 1]);
+    });
+  }
+);
+
+appTest(
+  "Move to today on a series with no date today lands the page today and resumes the series at its next date",
+  async ({ app }) => {
+    const [first, second] = [await dayFrom(app, -3), await dayFrom(app, -1)];
+    await overdueSeries(app, `floss every ${first.weekday}, ${second.weekday}`, "floss");
+    await openToday(app);
+    await openCalendarMode(app);
+    await expect.poll(() => daysWithBlocks(app, "floss", -3, 4)).toEqual([-3, -1, 4]);
+
+    await appTest.step("Overdue empties and Today holds the page once", async () => {
+      await app.getByRole("button", { name: "Move to today" }).click();
+      await expect(
+        app.getByRole("alert", { name: "Moved 1 repeating page to today" })
+      ).toBeVisible();
+      await expect(overdueHeader(app)).toHaveCount(0);
+      await expect(listRows(app, "floss")).toHaveCount(1);
+      await expect.poll(() => daysWithBlocks(app, "floss", -3, 4)).toEqual([0, 4]);
+    });
+
+    await appTest.step(
+      "Undo puts the page back on its date and the skipped date with it",
+      async () => {
+        await app
+          .getByRole("alert", { name: "Moved 1 repeating page to today" })
+          .getByRole("button", { name: /Undo/ })
+          .click();
+        await expect(overdueHeader(app)).toBeVisible();
+        await expect.poll(() => daysWithBlocks(app, "floss", -3, 4)).toEqual([-3, -1, 4]);
+        if ((await overdueHeader(app).getAttribute("aria-expanded")) !== "true") {
+          await overdueHeader(app).click();
+        }
+        await expect(listRows(app, "floss")).toHaveCount(1);
+      }
+    );
+  }
+);
+
+appTest(
+  "a repeating row's own Today catches its series up as Move to today does",
+  async ({ app }) => {
+    await overdueSeries(app, "floss every day", "floss");
+    await openToday(app);
+    await openCalendarMode(app);
+    const row = listRows(app, "floss");
+    if ((await row.count()) === 0) await overdueHeader(app).click();
+
+    await row.click({ button: "right" });
+    await app.getByRole("menuitem", { exact: true, name: "Today" }).click();
+    await expect(app.getByRole("alert", { name: /^.floss. moved to today$/ })).toBeVisible();
+    await expect(overdueHeader(app)).toHaveCount(0);
+    await expect(listRows(app, "floss")).toHaveCount(1);
+    await expect.poll(() => daysWithBlocks(app, "floss", -3, 1)).toEqual([0, 1]);
+  }
+);
+
 appTest(
   "a weekly timed series keeps its wall-clock time across the clock change",
   { tag: ["@RECUR-16"] },

@@ -602,7 +602,7 @@ describe("SearchPalette — moving a result", () => {
     );
   });
 
-  it("offers a repeating page no day to move to, as a list does", async () => {
+  it("offers an overdue repeating page Today and no other day, as a list does", async () => {
     await setup([{ scheduledStart: "2026-01-05T09:30:00", title: "alpha standup" }]);
     const page = await pageNamed("alpha standup");
     await act(async () => {
@@ -619,7 +619,7 @@ describe("SearchPalette — moving a result", () => {
     fireEvent.contextMenu(await findRow("alpha standup"));
 
     expect(await screen.findByRole("menuitem", { name: "Move to folder" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Today" })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Today" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Tomorrow" })).toBeNull();
   });
 });

@@ -221,8 +221,12 @@ export { quickAddHighlightTokens } from "./nlp/quickAddHighlight";
 export type { QuickAddHighlightKind, QuickAddHighlightToken } from "./nlp/quickAddHighlight";
 export { buildSearchFilter, parseSearchQuery } from "./nlp/searchQuery";
 export type { ParsedSearchQuery, SearchFilterBuild } from "./nlp/searchQuery";
-export { moveOverdueToTodayLabel, planMoveOverdueToToday } from "./pages/moveOverdueToToday";
-export type { OverdueMove, OverdueMovePlan } from "./pages/moveOverdueToToday";
+export {
+  moveOverdueToTodayLabel,
+  planMoveOverdueToToday,
+  planSeriesCatchUp,
+} from "./pages/moveOverdueToToday";
+export type { OverdueMove, OverdueMovePlan, SeriesCatchUp } from "./pages/moveOverdueToToday";
 export { deleteAsksWhichDates, pageActions } from "./pages/pageActions";
 export type { PageAction, PageActionId, PageActionRefusal } from "./pages/pageActions";
 export {

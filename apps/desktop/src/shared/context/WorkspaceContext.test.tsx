@@ -1393,7 +1393,7 @@ describe("skipOccurrences", () => {
       });
     });
 
-    let undo!: () => void;
+    let undo!: () => Promise<void>;
     await act(async () => {
       undo = await hook.result.current.skipOccurrences(page.id, ["2026-03-09"]);
     });
@@ -1403,9 +1403,7 @@ describe("skipOccurrences", () => {
     ]);
 
     await act(async () => {
-      undo();
-      // Undo is fire-and-forget; let the adapter promise settle.
-      await Promise.resolve();
+      await undo();
     });
 
     const restored = hook.result.current.pages.find((p) => p.id === page.id);

@@ -28,11 +28,24 @@ describe("pageActions", () => {
 
   it("keeps a series and a calendar's page on their own dates", () => {
     for (const page of [series, { ...dated, scheduleLocked: true }]) {
-      const sends = pageActions(page).filter((a) =>
+      const sends = pageActions(page, 1, "2026-10-20").filter((a) =>
         ["send-today", "send-tomorrow", "next-week"].includes(a.id)
       );
       expect(sends.every((a) => !a.offered)).toBe(true);
     }
+  });
+
+  it("sends an overdue series to today, and only to today, as Move to today does", () => {
+    const offered = (page: typeof dated) =>
+      pageActions(page, 1, "2026-10-21")
+        .filter((a) => ["send-today", "send-tomorrow", "next-week"].includes(a.id))
+        .map((a) => [a.id, a.offered]);
+    expect(offered(series)).toEqual([
+      ["send-today", true],
+      ["send-tomorrow", false],
+      ["next-week", false],
+    ]);
+    expect(offered({ ...series, scheduleLocked: true }).every(([, on]) => !on)).toBe(true);
   });
 
   it("offers Stop repeating only on a series of your own, one at a time", () => {

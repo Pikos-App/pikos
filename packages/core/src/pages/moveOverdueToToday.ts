@@ -2,12 +2,12 @@
 // reconciler owns its schedule, and the backend rejects the write.
 //
 // Everything else shifts by whole days, so it keeps its wall-clock shape: a 9:00-10:00 from
-// last week is 9:00-10:00 today, and an all-day span keeps its length. A repeating page moves
-// only its overdue date, which leaves the series as a page of its own.
+// last week is 9:00-10:00 today, and an all-day span keeps its length. A repeating page comes
+// along with its series caught up to today, as `planSeriesCatchUp` says.
 
-import { addDays, differenceInCalendarDays } from "date-fns";
+import { addDays, differenceInCalendarDays, subMilliseconds } from "date-fns";
 
-import type { PageSummary } from "../types";
+import type { PageRecurrenceRule, PageSummary } from "../types";
 import {
   dateKey,
   formatDateOnly,
@@ -16,6 +16,7 @@ import {
   localToday,
   parseLocalISO,
 } from "../utils/dates";
+import { missedOccurrencesBetween } from "../utils/recurrence";
 
 export interface OverdueMove {
   pageId: string;
@@ -25,10 +26,7 @@ export interface OverdueMove {
   /** What it was, for undo. */
   previousStart: string;
   previousEnd: string | undefined;
-  /**
-   * Only `previousStart`'s date moves, through the one-date write. Undo leaves it: the date
-   * became a page of its own, which putting back would delete.
-   */
+  /** Its series is caught up rather than its date written: see `planSeriesCatchUp`. */
   isRecurring: boolean;
 }
 
@@ -37,6 +35,28 @@ export interface OverdueMovePlan {
   /** Left in place, per the module note. */
   syncedKept: number;
 }
+
+/**
+ * How Move to today takes a repeating page along: the page lands on today and the series skips
+ * every other date it missed, so nothing of it is left in Overdue, Today shows it once, and the
+ * series goes on from its first date after today.
+ */
+export interface SeriesCatchUp {
+  /**
+   * The series has an open date today, so skipping the dates before it lands the page there
+   * with no copy made. Otherwise the overdue date moves to today as a copy of the page, the way
+   * one moved date does, and the series resumes at its next date.
+   */
+  landsOnSeriesDate: boolean;
+  /** Open dates before today, bar a date the copy takes, for the skip-set. */
+  skipDates: string[];
+}
+
+type CatchUpHead = Pick<
+  PageSummary,
+  "completedOccurrences" | "scheduledStart" | "skippedOccurrences" | "syncedSince"
+>;
+type CatchUpRule = Pick<PageRecurrenceRule, "rrule" | "rruleExdates" | "scheduledStart">;
 
 /** Shifts an ISO schedule string by whole days. `addDays`, not a ms offset, so the wall-clock time survives DST. */
 function shiftByDays(iso: string, days: number): string {
@@ -80,14 +100,62 @@ export function planMoveOverdueToToday(
   return { moves, syncedKept };
 }
 
-function countPages(count: number): string {
-  return `${count} ${count === 1 ? "page" : "pages"}`;
+/**
+ * The open dates of an overdue series from its head through today, read as the gap dialog reads
+ * them: rule exclusions, completed and skipped dates, and the moved dates of a synced-origin
+ * series (`movedDates`, which only the caller can list) are already out, and so is anything
+ * before a synced series was connected.
+ */
+export function planSeriesCatchUp(
+  head: CatchUpHead,
+  rule: CatchUpRule,
+  todayStr: string = localToday(),
+  movedDates: readonly string[] = []
+): SeriesCatchUp {
+  if (!head.scheduledStart) return { landsOnSeriesDate: false, skipDates: [] };
+
+  const headDay = dateKey(head.scheduledStart);
+  const excluded = [
+    ...rule.rruleExdates,
+    ...Object.keys(head.completedOccurrences ?? {}),
+    ...(head.skippedOccurrences ?? []),
+    ...movedDates,
+  ].map(dateKey);
+  const floor = head.syncedSince ? dateKey(head.syncedSince) : null;
+  const open = missedOccurrencesBetween(
+    rule.rrule,
+    rule.scheduledStart,
+    subMilliseconds(parseLocalISO(headDay), 1),
+    addDays(parseLocalISO(todayStr), 1),
+    excluded
+  ).filter((date) => !floor || date >= floor);
+
+  const landsOnSeriesDate = open.includes(todayStr);
+  const skipDates = open.filter(
+    (date) => date < todayStr && (landsOnSeriesDate || date !== headDay)
+  );
+
+  return { landsOnSeriesDate, skipDates };
 }
 
-/** Toast copy: what moved, then what stayed and why ("Moved 4 pages to today. Left 2 pages set by a synced calendar"). */
+function countPages(count: number, kind = ""): string {
+  return `${count} ${kind}${count === 1 ? "page" : "pages"}`;
+}
+
+function movedSentence(moves: OverdueMove[]): string {
+  if (moves.length === 0) return "Nothing to move";
+
+  const repeating = moves.filter((m) => m.isRecurring).length;
+  if (repeating === 0) return `Moved ${countPages(moves.length)} to today`;
+  if (repeating === moves.length) return `Moved ${countPages(repeating, "repeating ")} to today`;
+
+  return `Moved ${countPages(moves.length)} to today, including ${countPages(repeating, "repeating ")}`;
+}
+
+/** Toast copy: what moved, saying a repeating page came along, then what stayed and why
+ *  ("Moved 4 pages to today, including 1 repeating page. Left 2 pages set by a synced calendar"). */
 export function moveOverdueToTodayLabel(plan: OverdueMovePlan): string {
-  const moved =
-    plan.moves.length === 0 ? "Nothing to move" : `Moved ${countPages(plan.moves.length)} to today`;
+  const moved = movedSentence(plan.moves);
 
   if (plan.syncedKept === 0) return moved;
 

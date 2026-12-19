@@ -1,4 +1,5 @@
 import type { PageSummary } from "../types";
+import { dateKey, localToday } from "../utils/dates";
 
 /** The actions a page's menu can offer, in the order a menu lists them. */
 export type PageActionId =
@@ -20,8 +21,9 @@ export type PageActionId =
  * Why an action is withheld. `calendar-owned`: a calendar owns the title, date and
  * placement of its mirror, and the writer refuses all three. `no-date`: there is
  * nothing to clear. `repeats`: a series' date is its rule's, and sending it to a day
- * would move the rule's anchor. No date stays offered on a series, since clearing it
- * ends the repeat too. `not-repeating`:
+ * would move the rule's anchor. Today is offered on an overdue series all the same: it means
+ * what the Overdue header's Move to today does: the page lands today and the series catches
+ * up. No date stays offered on a series, since clearing it ends the repeat too. `not-repeating`:
  * there is no rule to stop. `several-pages`: the menu acts on a selection, and the
  * action names one page.
  *
@@ -56,13 +58,19 @@ function answer(id: PageActionId, reason: PageActionRefusal | null): PageAction 
  * picker that shows one page's value, so they name one page too. Pick a date and
  * Repeat stay on a series of your own: they are how its date and its rule change.
  */
-export function pageActions(page: PageActionFacts, actsOn = 1): PageAction[] {
+export function pageActions(
+  page: PageActionFacts,
+  actsOn = 1,
+  today: string = localToday()
+): PageAction[] {
   const owned = page.scheduleLocked ? "calendar-owned" : null;
   const several = actsOn > 1 ? "several-pages" : null;
   const sendToDay = owned ?? (page.isRecurring ? "repeats" : null);
+  const isOverdue = page.scheduledStart ? dateKey(page.scheduledStart) < today : false;
+  const sendToday = page.isRecurring && isOverdue ? owned : sendToDay;
   return [
     answer("complete", null),
-    answer("send-today", sendToDay),
+    answer("send-today", sendToday),
     answer("send-tomorrow", sendToDay),
     answer("priority", null),
     answer("next-week", sendToDay),

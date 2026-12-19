@@ -4546,8 +4546,10 @@ async fn a_repeating_pages_date_moves_alone_and_a_calendars_page_stays() {
     );
     assert_eq!(result.synced_kept, 1);
     assert_eq!(
-        result.label, "Moved 2 pages to today. Left 1 page set by a synced calendar",
-        "the sentence names what stayed, or the user thinks it moved everything"
+        result.label,
+        "Moved 2 pages to today, including 1 repeating page. Left 1 page set by a synced calendar",
+        "the sentence says the repeating page came along and names what stayed, or the user \
+         thinks it moved everything"
     );
 
     let (today, _) = pikos_db::now_local_parts();

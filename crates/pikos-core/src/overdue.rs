@@ -104,14 +104,11 @@ pub fn plan_move_overdue_to_today(pages: &[OverdueRow<'_>], today: &str) -> Over
     plan
 }
 
-/// The sentence shown after the move, shared so both apps tell the user the same way that
-/// something stayed behind ("Moved 4 pages to today. Left 2 pages set by a synced calendar").
+/// The sentence shown after the move, shared so both apps say the same way that a repeating
+/// page came along and that something stayed behind ("Moved 4 pages to today, including 1
+/// repeating page. Left 2 pages set by a synced calendar").
 pub fn move_overdue_to_today_label(plan: &OverdueMovePlan) -> String {
-    let moved = if plan.moves.is_empty() {
-        "Nothing to move".to_string()
-    } else {
-        format!("Moved {} to today", count_pages(plan.moves.len()))
-    };
+    let moved = moved_sentence(&plan.moves);
 
     if plan.synced_kept == 0 {
         return moved;
@@ -119,10 +116,33 @@ pub fn move_overdue_to_today_label(plan: &OverdueMovePlan) -> String {
 
     format!(
         "{moved}. Left {} set by a synced calendar",
-        count_pages(plan.synced_kept as usize)
+        count_pages(plan.synced_kept as usize, "")
     )
 }
 
-fn count_pages(count: usize) -> String {
-    format!("{count} {}", if count == 1 { "page" } else { "pages" })
+fn moved_sentence(moves: &[OverdueMove]) -> String {
+    if moves.is_empty() {
+        return "Nothing to move".to_string();
+    }
+
+    let repeating = moves.iter().filter(|m| m.is_recurring).count();
+    if repeating == 0 {
+        return format!("Moved {} to today", count_pages(moves.len(), ""));
+    }
+    if repeating == moves.len() {
+        return format!("Moved {} to today", count_pages(repeating, "repeating "));
+    }
+
+    format!(
+        "Moved {} to today, including {}",
+        count_pages(moves.len(), ""),
+        count_pages(repeating, "repeating ")
+    )
+}
+
+fn count_pages(count: usize, kind: &str) -> String {
+    format!(
+        "{count} {kind}{}",
+        if count == 1 { "page" } else { "pages" }
+    )
 }
