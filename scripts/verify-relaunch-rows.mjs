@@ -191,7 +191,7 @@ runRows(() => {
       eventually(() => {
         const screen = readWithoutWorkspace();
         return (
-          screen.includes("Couldn't open your workspace") &&
+          screen.includes("Couldn’t open your workspace") &&
           screen.includes(basename(outside)) &&
           screen.includes("outside this app's data folder")
         );
