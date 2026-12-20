@@ -19894,7 +19894,8 @@
             "tags": [
               "home"
             ],
-            "title": "12345"
+            "title": "12345 to",
+            "scheduledStart": "2026-03-20"
           },
           "rrule": "FREQ=DAILY;UNTIL=20260313T235959",
           "type": "recurring"
@@ -19911,7 +19912,8 @@
             "tags": [
               "home"
             ],
-            "title": "12345"
+            "title": "12345 to",
+            "scheduledStart": "2026-03-20"
           },
           "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
           "type": "recurring"
@@ -19928,7 +19930,8 @@
             "tags": [
               "home"
             ],
-            "title": "12345"
+            "title": "12345 to",
+            "scheduledStart": "2026-03-20"
           },
           "rrule": "FREQ=DAILY;UNTIL=20260313T235959",
           "type": "recurring"
@@ -19945,7 +19948,8 @@
             "tags": [
               "home"
             ],
-            "title": "12345"
+            "title": "12345 to",
+            "scheduledStart": "2026-03-27"
           },
           "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
           "type": "recurring"
@@ -19962,7 +19966,8 @@
             "tags": [
               "home"
             ],
-            "title": "12345"
+            "title": "12345 to",
+            "scheduledStart": "2026-04-03"
           },
           "rrule": "FREQ=DAILY;UNTIL=20260327T235959",
           "type": "recurring"
@@ -19979,7 +19984,8 @@
             "tags": [
               "home"
             ],
-            "title": "12345"
+            "title": "12345 to",
+            "scheduledStart": "2024-03-01"
           },
           "rrule": "FREQ=DAILY;UNTIL=20240301T235959",
           "type": "recurring"
@@ -19996,7 +20002,8 @@
             "tags": [
               "home"
             ],
-            "title": "12345"
+            "title": "12345 to",
+            "scheduledStart": "2027-01-01"
           },
           "rrule": "FREQ=DAILY;UNTIL=20270101T235959",
           "type": "recurring"
@@ -60134,8 +60141,24 @@
       "result": {
         "ok": true,
         "value": {
-          "count": 0,
-          "inputs": [],
+          "count": 3,
+          "inputs": [
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-03-20"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-03-23"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-03-25"
+            }
+          ],
           "type": "finite"
         }
       }
@@ -60146,12 +60169,22 @@
       "result": {
         "ok": true,
         "value": {
-          "count": 1,
+          "count": 3,
           "inputs": [
             {
               "tags": [],
               "title": "",
               "scheduledStart": "2026-03-20"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-03-23"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-03-25"
             }
           ],
           "type": "finite"
@@ -60164,8 +60197,24 @@
       "result": {
         "ok": true,
         "value": {
-          "count": 0,
-          "inputs": [],
+          "count": 3,
+          "inputs": [
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-03-20"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-03-23"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-03-25"
+            }
+          ],
           "type": "finite"
         }
       }
@@ -60176,8 +60225,24 @@
       "result": {
         "ok": true,
         "value": {
-          "count": 0,
-          "inputs": [],
+          "count": 3,
+          "inputs": [
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-03-27"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-03-30"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-04-01"
+            }
+          ],
           "type": "finite"
         }
       }
@@ -60188,8 +60253,24 @@
       "result": {
         "ok": true,
         "value": {
-          "count": 0,
-          "inputs": [],
+          "count": 3,
+          "inputs": [
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-04-03"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-04-06"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2026-04-08"
+            }
+          ],
           "type": "finite"
         }
       }
@@ -60200,12 +60281,22 @@
       "result": {
         "ok": true,
         "value": {
-          "count": 1,
+          "count": 3,
           "inputs": [
             {
               "tags": [],
               "title": "",
               "scheduledStart": "2024-03-01"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2024-03-04"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2024-03-06"
             }
           ],
           "type": "finite"
@@ -60218,12 +60309,22 @@
       "result": {
         "ok": true,
         "value": {
-          "count": 1,
+          "count": 3,
           "inputs": [
             {
               "tags": [],
               "title": "",
               "scheduledStart": "2027-01-01"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2027-01-04"
+            },
+            {
+              "tags": [],
+              "title": "",
+              "scheduledStart": "2027-01-06"
             }
           ],
           "type": "finite"
@@ -62227,10 +62328,10 @@
           "input": {
             "tags": [],
             "title": "",
-            "scheduledStart": "2026-03-24"
+            "scheduledStart": "2026-03-24",
+            "scheduledEnd": "2026-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -62243,10 +62344,10 @@
           "input": {
             "tags": [],
             "title": "",
-            "scheduledStart": "2026-03-24"
+            "scheduledStart": "2026-03-24",
+            "scheduledEnd": "2026-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -62259,10 +62360,10 @@
           "input": {
             "tags": [],
             "title": "",
-            "scheduledStart": "2026-03-24"
+            "scheduledStart": "2026-03-24",
+            "scheduledEnd": "2026-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -62275,10 +62376,10 @@
           "input": {
             "tags": [],
             "title": "",
-            "scheduledStart": "2026-03-24"
+            "scheduledStart": "2026-03-24",
+            "scheduledEnd": "2026-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -62291,10 +62392,10 @@
           "input": {
             "tags": [],
             "title": "",
-            "scheduledStart": "2026-04-24"
+            "scheduledStart": "2026-04-24",
+            "scheduledEnd": "2027-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -62307,10 +62408,10 @@
           "input": {
             "tags": [],
             "title": "",
-            "scheduledStart": "2024-03-24"
+            "scheduledStart": "2024-03-24",
+            "scheduledEnd": "2024-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20240331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -62323,10 +62424,10 @@
           "input": {
             "tags": [],
             "title": "",
-            "scheduledStart": "2027-01-24"
+            "scheduledStart": "2027-01-24",
+            "scheduledEnd": "2027-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20270331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -66827,11 +66928,11 @@
               "work",
               "urgent"
             ],
-            "title": "",
-            "scheduledStart": "2026-04-13T00:00:00"
+            "title": "midnight",
+            "scheduledStart": "2026-04-13",
+            "scheduledEnd": "2027-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -66846,11 +66947,11 @@
               "work",
               "urgent"
             ],
-            "title": "",
-            "scheduledStart": "2026-04-13T00:00:00"
+            "title": "midnight",
+            "scheduledStart": "2026-04-13",
+            "scheduledEnd": "2027-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -66865,11 +66966,11 @@
               "work",
               "urgent"
             ],
-            "title": "",
-            "scheduledStart": "2026-04-13T00:00:00"
+            "title": "midnight",
+            "scheduledStart": "2026-04-13",
+            "scheduledEnd": "2027-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -66884,11 +66985,11 @@
               "work",
               "urgent"
             ],
-            "title": "",
-            "scheduledStart": "2026-04-13T00:00:00"
+            "title": "midnight",
+            "scheduledStart": "2026-04-13",
+            "scheduledEnd": "2027-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -66903,11 +67004,11 @@
               "work",
               "urgent"
             ],
-            "title": "",
-            "scheduledStart": "2026-04-13T00:00:00"
+            "title": "midnight",
+            "scheduledStart": "2026-04-13",
+            "scheduledEnd": "2027-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -66922,11 +67023,11 @@
               "work",
               "urgent"
             ],
-            "title": "",
-            "scheduledStart": "2026-04-13T00:00:00"
+            "title": "midnight",
+            "scheduledStart": "2026-04-13",
+            "scheduledEnd": "2027-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20240331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -66941,11 +67042,11 @@
               "work",
               "urgent"
             ],
-            "title": "",
-            "scheduledStart": "2026-04-13T00:00:00"
+            "title": "midnight",
+            "scheduledStart": "2026-04-13",
+            "scheduledEnd": "2027-03-31"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20270331T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -88674,13 +88775,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "1:1 with sam",
+            "title": "1:1 with sam to june 1.",
             "durationMinutes": 90,
             "scheduledStart": "2026-12-28",
             "scheduledEnd": "2027-01-03"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260601T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -88692,13 +88792,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "1:1 with sam",
+            "title": "1:1 with sam to june 1.",
             "durationMinutes": 90,
             "scheduledStart": "2026-12-28",
             "scheduledEnd": "2027-01-03"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260601T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -88710,13 +88809,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "1:1 with sam",
+            "title": "1:1 with sam to june 1.",
             "durationMinutes": 90,
             "scheduledStart": "2026-12-28",
             "scheduledEnd": "2027-01-03"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260601T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -88728,13 +88826,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "1:1 with sam",
+            "title": "1:1 with sam to june 1.",
             "durationMinutes": 90,
             "scheduledStart": "2026-12-28",
             "scheduledEnd": "2027-01-03"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260601T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -88746,13 +88843,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "1:1 with sam",
+            "title": "1:1 with sam to june 1.",
             "durationMinutes": 90,
             "scheduledStart": "2026-12-28",
             "scheduledEnd": "2027-01-03"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260601T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -88764,13 +88860,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "1:1 with sam",
+            "title": "1:1 with sam to june 1.",
             "durationMinutes": 90,
             "scheduledStart": "2024-12-28",
             "scheduledEnd": "2025-01-03"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20240601T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -88782,13 +88877,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "1:1 with sam",
+            "title": "1:1 with sam to june 1.",
             "durationMinutes": 90,
             "scheduledStart": "2027-12-28",
             "scheduledEnd": "2028-01-03"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20270601T235959",
-          "type": "recurring"
+          "type": "single"
         }
       }
     },
@@ -132446,11 +132540,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "",
+            "title": "to",
             "priority": "medium",
-            "durationMinutes": 45
+            "durationMinutes": 45,
+            "scheduledStart": "2026-06-01"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260601T235959",
+          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
           "type": "recurring"
         }
       }
@@ -132463,11 +132558,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "",
+            "title": "to",
             "priority": "medium",
-            "durationMinutes": 45
+            "durationMinutes": 45,
+            "scheduledStart": "2026-06-01"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260601T235959",
+          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
           "type": "recurring"
         }
       }
@@ -132480,11 +132576,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "",
+            "title": "to",
             "priority": "medium",
-            "durationMinutes": 45
+            "durationMinutes": 45,
+            "scheduledStart": "2026-06-01"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260601T235959",
+          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
           "type": "recurring"
         }
       }
@@ -132497,11 +132594,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "",
+            "title": "to",
             "priority": "medium",
-            "durationMinutes": 45
+            "durationMinutes": 45,
+            "scheduledStart": "2026-06-01"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260601T235959",
+          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
           "type": "recurring"
         }
       }
@@ -132514,11 +132612,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "",
+            "title": "to",
             "priority": "medium",
-            "durationMinutes": 45
+            "durationMinutes": 45,
+            "scheduledStart": "2026-06-01"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20260601T235959",
+          "rrule": "FREQ=DAILY;UNTIL=20260331T235959",
           "type": "recurring"
         }
       }
@@ -132531,11 +132630,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "",
+            "title": "to",
             "priority": "medium",
-            "durationMinutes": 45
+            "durationMinutes": 45,
+            "scheduledStart": "2024-06-01"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20240601T235959",
+          "rrule": "FREQ=DAILY;UNTIL=20240331T235959",
           "type": "recurring"
         }
       }
@@ -132548,11 +132648,12 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "",
+            "title": "to",
             "priority": "medium",
-            "durationMinutes": 45
+            "durationMinutes": 45,
+            "scheduledStart": "2027-06-01"
           },
-          "rrule": "FREQ=DAILY;UNTIL=20270601T235959",
+          "rrule": "FREQ=DAILY;UNTIL=20270331T235959",
           "type": "recurring"
         }
       }
@@ -132999,7 +133100,7 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "2026 draft ship it",
+            "title": "draft ship it",
             "scheduledStart": "2026-03-16T20:00:00"
           },
           "rrule": "FREQ=DAILY;UNTIL=20260403T235959",
@@ -133015,7 +133116,7 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "2026 draft ship it",
+            "title": "draft ship it",
             "scheduledStart": "2026-03-19T20:00:00"
           },
           "rrule": "FREQ=DAILY;UNTIL=20260403T235959",
@@ -133031,7 +133132,7 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "2026 draft ship it",
+            "title": "draft ship it",
             "scheduledStart": "2026-03-17T20:00:00"
           },
           "rrule": "FREQ=DAILY;UNTIL=20260403T235959",
@@ -133047,7 +133148,7 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "2026 draft ship it",
+            "title": "draft ship it",
             "scheduledStart": "2026-03-22T20:00:00"
           },
           "rrule": "FREQ=DAILY;UNTIL=20260403T235959",
@@ -133063,7 +133164,7 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "2026 draft ship it",
+            "title": "draft ship it",
             "scheduledStart": "2026-03-29T20:00:00"
           },
           "rrule": "FREQ=DAILY;UNTIL=20260403T235959",
@@ -133079,7 +133180,7 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "2024 draft ship it",
+            "title": "draft ship it",
             "scheduledStart": "2024-03-01T20:00:00"
           },
           "rrule": "FREQ=DAILY;UNTIL=20240303T235959",
@@ -133095,7 +133196,7 @@
         "value": {
           "input": {
             "tags": [],
-            "title": "2027 draft ship it",
+            "title": "draft ship it",
             "scheduledStart": "2027-01-01T20:00:00"
           },
           "rrule": "FREQ=DAILY;UNTIL=20270103T235959",

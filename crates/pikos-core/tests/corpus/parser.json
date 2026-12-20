@@ -520,6 +520,249 @@
       }
     },
     {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Dentist tomorrow !r30",
       "ref": "sun_noon",
       "result": {
@@ -1189,6 +1432,38 @@
       }
     },
     {
+      "input": "Offsite Mon through Fri",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-16",
+            "scheduledEnd": "2026-03-20"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-16",
+            "scheduledEnd": "2026-03-20"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Pay rent by May 1",
       "ref": "sun_noon",
       "result": {
@@ -1540,6 +1815,22 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
           },
           "type": "single"
         }
@@ -4998,6 +5289,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2026-03-16"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "sun_noon",
       "result": {
@@ -6443,6 +6750,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "sun_noon",
       "result": {
@@ -7051,6 +7373,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2026-03-19T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -7726,6 +8291,38 @@
       }
     },
     {
+      "input": "Offsite Mon through Fri",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-23",
+            "scheduledEnd": "2026-03-27"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-23",
+            "scheduledEnd": "2026-03-27"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Pay rent by May 1",
       "ref": "wed_noon",
       "result": {
@@ -8077,6 +8674,22 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
           },
           "type": "single"
         }
@@ -11529,6 +12142,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2026-03-23"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "wed_noon",
       "result": {
@@ -12969,6 +13598,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "wed_noon",
       "result": {
@@ -13577,6 +14221,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2026-03-19T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -14252,6 +15139,38 @@
       }
     },
     {
+      "input": "Offsite Mon through Fri",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-16",
+            "scheduledEnd": "2026-03-20"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-16",
+            "scheduledEnd": "2026-03-20"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Pay rent by May 1",
       "ref": "mon_morning",
       "result": {
@@ -14603,6 +15522,22 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
           },
           "type": "single"
         }
@@ -18061,6 +18996,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2026-03-23"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "mon_morning",
       "result": {
@@ -19506,6 +20457,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "mon_morning",
       "result": {
@@ -20114,6 +21080,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2026-03-26T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -20789,6 +21998,38 @@
       }
     },
     {
+      "input": "Offsite Mon through Fri",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-23",
+            "scheduledEnd": "2026-03-27"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-23",
+            "scheduledEnd": "2026-03-27"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Pay rent by May 1",
       "ref": "sat_late",
       "result": {
@@ -21140,6 +22381,22 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
           },
           "type": "single"
         }
@@ -24580,6 +25837,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2026-03-23"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "sat_late",
       "result": {
@@ -26014,6 +27287,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "sat_late",
       "result": {
@@ -26622,6 +27910,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2026-04-02T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -27297,6 +28828,38 @@
       }
     },
     {
+      "input": "Offsite Mon through Fri",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-30",
+            "scheduledEnd": "2026-04-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-30",
+            "scheduledEnd": "2026-04-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Pay rent by May 1",
       "ref": "dst_eve",
       "result": {
@@ -27648,6 +29211,22 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
           },
           "type": "single"
         }
@@ -31070,6 +32649,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2026-03-30"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "dst_eve",
       "result": {
@@ -32504,6 +34099,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "dst_eve",
       "result": {
@@ -33112,6 +34722,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2024-02-29T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2024-12-14",
+            "scheduledEnd": "2024-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2024-12-14",
+            "scheduledEnd": "2024-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2024-12-14",
+            "scheduledEnd": "2024-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2024-12-14",
+            "scheduledEnd": "2024-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -33787,6 +35640,38 @@
       }
     },
     {
+      "input": "Offsite Mon through Fri",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2024-03-04",
+            "scheduledEnd": "2024-03-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2024-03-04",
+            "scheduledEnd": "2024-03-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Pay rent by May 1",
       "ref": "leap_day",
       "result": {
@@ -34138,6 +36023,22 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2025-01-04",
+            "scheduledEnd": "2025-01-08"
           },
           "type": "single"
         }
@@ -37629,6 +39530,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2024-03-04"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "leap_day",
       "result": {
@@ -39104,6 +41021,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "leap_day",
       "result": {
@@ -39712,6 +41644,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2027-01-07T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2027-12-14",
+            "scheduledEnd": "2027-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2027-12-14",
+            "scheduledEnd": "2027-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2027-12-14",
+            "scheduledEnd": "2027-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2027-12-14",
+            "scheduledEnd": "2027-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -40387,6 +42562,38 @@
       }
     },
     {
+      "input": "Offsite Mon through Fri",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Pay rent by May 1",
       "ref": "year_end",
       "result": {
@@ -40738,6 +42945,22 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
           },
           "type": "single"
         }
@@ -44382,6 +46605,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2027-01-04"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "year_end",
       "result": {
@@ -45982,6 +48221,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "year_end",
       "result": {
@@ -46077,7 +48331,7 @@
       }
     }
   ],
-  "inputCount": 397,
+  "inputCount": 417,
   "meta": {
     "generatedBy": "packages/core/scripts/gen-parity-corpus.ts",
     "note": "Golden output of the TypeScript reference implementation. Regenerate with `pnpm --filter @pikos/core gen:parity` after any intentional behaviour change, and review the diff — an unexpected line here is a regression, not a rebase.",

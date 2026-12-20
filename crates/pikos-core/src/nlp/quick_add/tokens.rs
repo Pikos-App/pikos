@@ -173,28 +173,59 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
         substitute_day_of_month(group(captures, 1), reference).unwrap_or(whole)
     });
 
-    // "May 2 through 10" — the engine reads "through" between two numbers as a
-    // time range (2 to 10 am). Rewriting to "to" gets the date span, and
-    // leaves cadence uses like "every monday through april 30" alone, because
-    // those have a word after "through" rather than a digit.
-    static MONTH_THROUGH: OnceLock<fancy_regex::Regex> = OnceLock::new();
-    let month_through = MONTH_THROUGH.get_or_init(|| {
-        const MONTH: &str = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+    // "through", "until" and "till" after a date are a range like "to", but the
+    // window rule would read them as a repeat's end, and the engine reads "May
+    // 2 through 10" as 2-10am. So between two dates they become "to", leaving a
+    // cadence's end ("every monday through april 30") alone. A year with no
+    // month after it moves to the end, where the engine reads it ("Dec 14 to
+    // 18, 2026").
+    const MONTH: &str = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+    const WEEKDAY: &str = "(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
+    const RANGE_WORD: &str = "(?:through|thru|until|till)";
+    static MONTH_RANGE: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    let month_range = MONTH_RANGE.get_or_init(|| {
         compile(&format!(
-            "\\b({MONTH})\\s+(\\d{{1,2}})(st|nd|rd|th)?\\s+(?:through|thru)\\s+((?:{MONTH})\\s+)?(\\d{{1,2}})(st|nd|rd|th)?\\b"
+            "\\b({MONTH})\\s+(\\d{{1,2}})(?:st|nd|rd|th)?(?:,?\\s+(\\d{{4}}))?\\s+{RANGE_WORD}\\s+(?:{WEEKDAY},?\\s+)?({MONTH}\\s+)?(\\d{{1,2}})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{{4}})\\b)?"
         ))
     });
-    text = replace_all_with(&text, month_through, |captures| {
+    text = replace_all_with(&text, month_range, |captures| {
         let first_month = group(captures, 1).unwrap_or_default();
         let first_day = group(captures, 2).unwrap_or_default();
+        let first_year = group(captures, 3);
+        let second_month = group(captures, 4);
         let second_day = group(captures, 5).unwrap_or_default();
-        match group(captures, 4) {
-            Some(second_month) => {
-                format!("{first_month} {first_day} to {second_month}{second_day}")
-            }
-            None => format!("{first_month} {first_day} to {second_day}"),
-        }
+        let second_year = group(captures, 6);
+
+        let (start_year, end_year) = match second_month {
+            Some(_) => (first_year, second_year),
+            None => (None, second_year.or(first_year)),
+        };
+        let start_year = start_year
+            .map(|year| format!(" {year}"))
+            .unwrap_or_default();
+        let end_year = end_year.map(|year| format!(" {year}")).unwrap_or_default();
+        let second_month = second_month.unwrap_or_default();
+
+        format!("{first_month} {first_day}{start_year} to {second_month}{second_day}{end_year}")
     });
+
+    // In "every tuesday and thursday till friday" the last weekday is the
+    // repeat's end.
+    static EVERY: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    let has_cadence = EVERY
+        .get_or_init(|| compile("\\bevery\\b"))
+        .is_match(&text)
+        .unwrap_or(false);
+    if !has_cadence {
+        static WEEKDAY_RANGE: OnceLock<fancy_regex::Regex> = OnceLock::new();
+        let weekday_range = WEEKDAY_RANGE
+            .get_or_init(|| compile(&format!("\\b({WEEKDAY})\\s+{RANGE_WORD}\\s+({WEEKDAY})\\b")));
+        text = replace_all_with(&text, weekday_range, |captures| {
+            let first = group(captures, 1).unwrap_or_default();
+            let second = group(captures, 2).unwrap_or_default();
+            format!("{first} to {second}")
+        });
+    }
 
     text
 }
@@ -429,10 +460,11 @@ pub fn extract(text: &str, reference: NaiveDateTime) -> (String, Tokens) {
         " ".to_string()
     });
 
-    // "through march 31" / "until june 1" / "till friday".
+    // "through march 31" / "until june 1, 2027" / "till friday".
     static THROUGH_DATE: OnceLock<fancy_regex::Regex> = OnceLock::new();
-    let through_date = THROUGH_DATE
-        .get_or_init(|| compile("\\b(?:through|until|till)\\s+([a-z]+\\s*\\d*(?:st|nd|rd|th)?)"));
+    let through_date = THROUGH_DATE.get_or_init(|| {
+        compile("\\b(?:through|until|till)\\s+([a-z]+\\s*\\d*(?:st|nd|rd|th)?(?:,?\\s+\\d{4}\\b)?)")
+    });
     text = replace_all_with(&text, through_date, |captures| {
         let whole = captures.get(0).expect("group 0").as_str().to_string();
         let Some(date_text) = group(captures, 1) else {

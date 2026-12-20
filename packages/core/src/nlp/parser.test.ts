@@ -3508,3 +3508,164 @@ describe("a length of time typed without 'in' is part of the title", () => {
     },
   ])("$input at $now", runCase);
 });
+
+describe("two dates joined by through, until or a dash are one all-day page", () => {
+  const MON_MORNING = new Date("2026-12-14T07:00:00");
+  const NOV_30_LATE = new Date("2026-11-30T23:30:00");
+  const DEC_31_LATE = new Date("2026-12-31T22:00:00");
+  const hardTimes = [MON_MORNING, NOV_30_LATE, DEC_31_LATE];
+  const connectors = ["through", "thru", "until", "till", "to", "–", "-"];
+
+  it.each(
+    hardTimes.flatMap((now) =>
+      connectors.map((connector) => ({
+        input: `Conference Dec 14, 2026 ${connector} Dec 18, 2026`,
+        now,
+      }))
+    )
+  )("$input at $now", ({ input, now }) => {
+    runCase({
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input,
+      now,
+    });
+  });
+
+  it.each<ParserCase>([
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Dec 14 until Dec 18",
+      now: NOV_30_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Dec 14 till Dec 18",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Dec 14, 2026 through 18",
+      now: NOV_30_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Dec 14 2026 through Dec 18 2026",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      now: DEC_31_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference December 14, 2026 through December 18, 2026",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2027-01-02", scheduledStart: "2026-12-28", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Dec 28, 2026 through Jan 2, 2027",
+      now: DEC_31_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2027-01-08", scheduledStart: "2027-01-04", title: "Trip" },
+        type: "single",
+      },
+      input: "Trip Jan 4 until Jan 8",
+      now: DEC_31_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Mon Dec 14 through Fri Dec 18",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      now: NOV_30_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-04", scheduledStart: "2026-11-30", title: "Offsite" },
+        type: "single",
+      },
+      input: "Offsite Mon through Fri",
+      now: new Date("2026-11-29T23:30:00"),
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-04", scheduledStart: "2026-11-30", title: "Offsite" },
+        type: "single",
+      },
+      input: "Offsite Monday until Friday",
+      now: new Date("2026-11-29T23:30:00"),
+    },
+    {
+      expected: {
+        input: {
+          priority: "high",
+          scheduledEnd: "2026-12-18",
+          scheduledStart: "2026-12-14",
+          tags: ["work"],
+          title: "Conference",
+        },
+        type: "single",
+      },
+      input: "Conference Dec 14 until Dec 18 #work !high",
+      now: MON_MORNING,
+    },
+  ])("$input at $now", runCase);
+
+  // A repeat's end date keeps its year out of the title.
+  it.each<ParserCase>([
+    {
+      expected: {
+        input: { title: "standup" },
+        rrule: ["BYDAY=MO", "UNTIL=20261228T235959"],
+        type: "recurring",
+      },
+      input: "standup every monday until Dec 28, 2026",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { title: "water plants" },
+        rrule: ["FREQ=DAILY", "UNTIL=20270105T235959"],
+        type: "recurring",
+      },
+      input: "water plants until Jan 5, 2027",
+      now: DEC_31_LATE,
+    },
+  ])("$input at $now", runCase);
+});

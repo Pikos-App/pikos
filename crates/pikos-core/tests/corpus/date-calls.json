@@ -323,6 +323,191 @@
       "text": "Coffee with Jordan on Thursday at 3:30pm."
     },
     {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
+    },
+    {
       "input": "Dentist tomorrow !r30",
       "ref": "sun_noon",
       "result": {
@@ -573,6 +758,40 @@
       "ref": "sun_noon",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-03-20T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-16T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-03-20T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-16T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
     },
     {
       "input": "Pay rent by May 1",
@@ -952,6 +1171,25 @@
       "ref": "sun_noon",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
     },
     {
       "input": "Vacation for a week",
@@ -4206,6 +4444,191 @@
       "text": "Coffee with Jordan on Thursday at 3:30pm."
     },
     {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
+    },
+    {
       "input": "Dentist tomorrow !r30",
       "ref": "wed_noon",
       "result": {
@@ -4456,6 +4879,40 @@
       "ref": "wed_noon",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-03-27T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-23T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-03-27T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-23T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
     },
     {
       "input": "Pay rent by May 1",
@@ -4835,6 +5292,25 @@
       "ref": "wed_noon",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
     },
     {
       "input": "Vacation for a week",
@@ -8089,6 +8565,191 @@
       "text": "Coffee with Jordan on Thursday at 3:30pm."
     },
     {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
+    },
+    {
       "input": "Dentist tomorrow !r30",
       "ref": "mon_morning",
       "result": {
@@ -8339,6 +9000,40 @@
       "ref": "mon_morning",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-03-20T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-16T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-03-20T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-16T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
     },
     {
       "input": "Pay rent by May 1",
@@ -8718,6 +9413,25 @@
       "ref": "mon_morning",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
     },
     {
       "input": "Vacation for a week",
@@ -11991,6 +12705,191 @@
       "text": "Coffee with Jordan on Thursday at 3:30pm."
     },
     {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "sat_late",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
+    },
+    {
       "input": "Dentist tomorrow !r30",
       "ref": "sat_late",
       "result": {
@@ -12241,6 +13140,40 @@
       "ref": "sat_late",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-03-27T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-23T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-03-27T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-23T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
     },
     {
       "input": "Pay rent by May 1",
@@ -12620,6 +13553,25 @@
       "ref": "sat_late",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "sat_late",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
     },
     {
       "input": "Vacation for a week",
@@ -15836,6 +16788,191 @@
       "text": "Coffee with Jordan on Thursday at 3:30pm."
     },
     {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
+    },
+    {
       "input": "Dentist tomorrow !r30",
       "ref": "dst_eve",
       "result": {
@@ -16086,6 +17223,40 @@
       "ref": "dst_eve",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-04-03T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-30T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-04-03T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-30T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
     },
     {
       "input": "Pay rent by May 1",
@@ -16465,6 +17636,25 @@
       "ref": "dst_eve",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
     },
     {
       "input": "Vacation for a week",
@@ -19719,6 +20909,191 @@
       "text": "Coffee with Jordan on Thursday at 3:30pm."
     },
     {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "leap_day",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2024-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2024-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "leap_day",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "leap_day",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2024-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
+    },
+    {
       "input": "Dentist tomorrow !r30",
       "ref": "leap_day",
       "result": {
@@ -19969,6 +21344,40 @@
       "ref": "leap_day",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-03-08T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2024-03-04T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-03-08T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2024-03-04T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
     },
     {
       "input": "Pay rent by May 1",
@@ -20348,6 +21757,25 @@
       "ref": "leap_day",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "leap_day",
+      "result": {
+        "end": "2025-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2025-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
     },
     {
       "input": "Vacation for a week",
@@ -23589,6 +25017,191 @@
       "text": "Coffee with Jordan on Thursday at 3:30pm."
     },
     {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "year_end",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2027-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2027-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "year_end",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2027-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
+    },
+    {
       "input": "Dentist tomorrow !r30",
       "ref": "year_end",
       "result": {
@@ -23839,6 +25452,40 @@
       "ref": "year_end",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
     },
     {
       "input": "Pay rent by May 1",
@@ -24218,6 +25865,25 @@
       "ref": "year_end",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
     },
     {
       "input": "Vacation for a week",

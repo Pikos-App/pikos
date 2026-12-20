@@ -270,14 +270,42 @@ function rewriteDatePhrases(input: string, ref: Date): string {
     }
   );
 
-  // chrono reads "May 2 through 10" as the time range 2-10 am. The window parser consumes
-  // "through <word>" for bounded recurrence but bare "through <digit>" falls to chrono, so it
-  // becomes "to", leaving cadence uses ("every monday through april 30") alone.
+  // "through", "until" and "till" after a date are a range like "to", but the window rule would
+  // read them as a repeat's end, and chrono reads "May 2 through 10" as 2-10am. So between two
+  // dates they become "to", leaving a cadence's end ("every monday through april 30") alone. A
+  // year with no month after it moves to the end, where chrono reads it ("Dec 14 to 18, 2026").
+  const MONTH =
+    "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+  const WEEKDAY =
+    "(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
+  const RANGE_WORD = "(?:through|thru|until|till)";
   text = text.replace(
-    /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(st|nd|rd|th)?\s+(?:through|thru)\s+((?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+)?(\d{1,2})(st|nd|rd|th)?\b/gi,
-    (_, m1: string, d1: string, _s1: string | undefined, m2: string | undefined, d2: string) =>
-      m2 ? `${m1} ${d1} to ${m2}${d2}` : `${m1} ${d1} to ${d2}`
+    new RegExp(
+      `\\b(${MONTH})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\s+${RANGE_WORD}\\s+(?:${WEEKDAY},?\\s+)?(${MONTH}\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{4})\\b)?`,
+      "gi"
+    ),
+    (
+      _,
+      m1: string,
+      d1: string,
+      y1: string | undefined,
+      m2: string | undefined,
+      d2: string,
+      y2: string | undefined
+    ) => {
+      const endYear = y2 ?? (m2 ? undefined : y1);
+      const startYear = m2 ? y1 : undefined;
+      return `${m1} ${d1}${startYear ? ` ${startYear}` : ""} to ${m2 ?? ""}${d2}${endYear ? ` ${endYear}` : ""}`;
+    }
   );
+  // In "every tuesday and thursday till friday" the last weekday is the repeat's end.
+  const hasCadence = /\bevery\b/i.test(text);
+  if (!hasCadence) {
+    text = text.replace(
+      new RegExp(`\\b(${WEEKDAY})\\s+${RANGE_WORD}\\s+(${WEEKDAY})\\b`, "gi"),
+      "$1 to $2"
+    );
+  }
 
   return text;
 }
@@ -445,7 +473,7 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
   );
 
   text = text.replace(
-    /\b(?:through|until|till)\s+([a-z]+\s*\d*(?:st|nd|rd|th)?)/gi,
+    /\b(?:through|until|till)\s+([a-z]+\s*\d*(?:st|nd|rd|th)?(?:,?\s+\d{4}\b)?)/gi,
     (match, dateStr: string) => {
       const parsed = chrono.parseDate(dateStr, ref);
       if (parsed) {
