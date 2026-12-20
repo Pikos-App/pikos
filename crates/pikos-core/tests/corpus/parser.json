@@ -311,6 +311,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2026-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "sun_noon",
       "result": {
@@ -319,6 +334,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2026-03-16T15:00:00"
           },
           "type": "single"
         }
@@ -441,6 +471,20 @@
             "title": "Call mom",
             "content": "ask about the trip",
             "scheduledStart": "2026-03-16T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
           },
           "type": "single"
         }
@@ -942,6 +986,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2027-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "sun_noon",
       "result": {
@@ -1269,6 +1373,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "sun_noon",
       "result": {
@@ -1422,6 +1540,20 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -1780,6 +1912,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2026-03-15T12:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "sun_noon",
       "result": {
@@ -2029,6 +2176,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2026-03-16"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2026-03-15T13:00:00"
           },
           "type": "single"
         }
@@ -6686,6 +6848,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2026-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "wed_noon",
       "result": {
@@ -6694,6 +6871,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2026-03-19T15:00:00"
           },
           "type": "single"
         }
@@ -6816,6 +7008,20 @@
             "title": "Call mom",
             "content": "ask about the trip",
             "scheduledStart": "2026-03-19T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
           },
           "type": "single"
         }
@@ -7317,6 +7523,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2027-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "wed_noon",
       "result": {
@@ -7644,6 +7910,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "wed_noon",
       "result": {
@@ -7797,6 +8077,20 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -8155,6 +8449,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2026-03-18T12:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "wed_noon",
       "result": {
@@ -8404,6 +8713,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2026-03-19"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2026-03-18T13:00:00"
           },
           "type": "single"
         }
@@ -13050,6 +13374,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2026-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "mon_morning",
       "result": {
@@ -13058,6 +13397,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2026-03-17T15:00:00"
           },
           "type": "single"
         }
@@ -13180,6 +13534,20 @@
             "title": "Call mom",
             "content": "ask about the trip",
             "scheduledStart": "2026-03-17T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
           },
           "type": "single"
         }
@@ -13681,6 +14049,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2027-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "mon_morning",
       "result": {
@@ -14008,6 +14436,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "mon_morning",
       "result": {
@@ -14161,6 +14603,20 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -14519,6 +14975,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2026-03-16T08:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "mon_morning",
       "result": {
@@ -14768,6 +15239,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2026-03-17"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2026-03-16T09:00:00"
           },
           "type": "single"
         }
@@ -19425,6 +19911,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2026-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "sat_late",
       "result": {
@@ -19433,6 +19934,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2026-03-22T15:00:00"
           },
           "type": "single"
         }
@@ -19555,6 +20071,20 @@
             "title": "Call mom",
             "content": "ask about the trip",
             "scheduledStart": "2026-03-22T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
           },
           "type": "single"
         }
@@ -20056,6 +20586,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2027-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "sat_late",
       "result": {
@@ -20383,6 +20973,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "sat_late",
       "result": {
@@ -20536,6 +21140,20 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -20894,6 +21512,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2026-03-21T22:35:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "sat_late",
       "result": {
@@ -21143,6 +21776,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2026-03-22"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2026-03-21T23:30:00"
           },
           "type": "single"
         }
@@ -25771,6 +26419,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2026-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "dst_eve",
       "result": {
@@ -25779,6 +26442,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2026-03-29T15:00:00"
           },
           "type": "single"
         }
@@ -25901,6 +26579,20 @@
             "title": "Call mom",
             "content": "ask about the trip",
             "scheduledStart": "2026-03-29T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
           },
           "type": "single"
         }
@@ -26402,6 +27094,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2027-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "dst_eve",
       "result": {
@@ -26729,6 +27481,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "dst_eve",
       "result": {
@@ -26882,6 +27648,20 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -27240,6 +28020,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2026-03-28T12:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "dst_eve",
       "result": {
@@ -27489,6 +28284,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2026-03-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2026-03-28T13:00:00"
           },
           "type": "single"
         }
@@ -32099,6 +32909,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2024-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "leap_day",
       "result": {
@@ -32107,6 +32932,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2024-03-01T15:00:00"
           },
           "type": "single"
         }
@@ -32229,6 +33069,20 @@
             "title": "Call mom",
             "content": "ask about the trip",
             "scheduledStart": "2024-03-01T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
           },
           "type": "single"
         }
@@ -32730,6 +33584,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2025-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "leap_day",
       "result": {
@@ -33057,6 +33971,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "leap_day",
       "result": {
@@ -33210,6 +34138,20 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -33568,6 +34510,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2024-02-29T09:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "leap_day",
       "result": {
@@ -33817,6 +34774,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2024-03-01"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2024-02-29T10:00:00"
           },
           "type": "single"
         }
@@ -38537,6 +39509,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2027-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "year_end",
       "result": {
@@ -38545,6 +39532,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2027-01-01T15:00:00"
           },
           "type": "single"
         }
@@ -38667,6 +39669,20 @@
             "title": "Call mom",
             "content": "ask about the trip",
             "scheduledStart": "2027-01-01T15:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
           },
           "type": "single"
         }
@@ -39168,6 +40184,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2027-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "year_end",
       "result": {
@@ -39495,6 +40571,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "year_end",
       "result": {
@@ -39648,6 +40738,20 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -40006,6 +41110,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2026-12-31T23:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "year_end",
       "result": {
@@ -40255,6 +41374,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2027-01-01"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2027-01-01T00:00:00"
           },
           "type": "single"
         }
@@ -44943,7 +46077,7 @@
       }
     }
   ],
-  "inputCount": 386,
+  "inputCount": 397,
   "meta": {
     "generatedBy": "packages/core/scripts/gen-parity-corpus.ts",
     "note": "Golden output of the TypeScript reference implementation. Regenerate with `pnpm --filter @pikos/core gen:parity` after any intentional behaviour change, and review the diff — an unexpected line here is a regression, not a rebase.",

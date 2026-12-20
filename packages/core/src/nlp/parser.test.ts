@@ -3394,3 +3394,117 @@ describe("a weekday's time reads the same with or without 'at'", () => {
     });
   });
 });
+
+describe("a length of time typed without 'in' is part of the title", () => {
+  // Monday, December 14, then the late evening, a month's end and the year's turn.
+  const MON_MORNING = new Date("2026-12-14T07:00:00");
+  const MON_LATE = new Date("2026-12-14T23:30:00");
+  const NOV_30_LATE = new Date("2026-11-30T23:30:00");
+  const DEC_31_LATE = new Date("2026-12-31T23:58:00");
+
+  it.each<ParserCase>([
+    {
+      expected: {
+        input: {
+          durationMinutes: 5,
+          scheduledEnd: "2026-12-16T14:05:00",
+          scheduledStart: "2026-12-16T14:00:00",
+          title: "Five min",
+        },
+        type: "single",
+      },
+      input: "Five min Dec 16, 2026 at 2pm for 5m",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2026-12-16T14:00:00", title: "Five min" },
+        type: "single",
+      },
+      input: "Five min Dec 16, 2026 at 2pm for 5m",
+      now: MON_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2026-12-15T15:00:00", title: "5 min break" },
+        type: "single",
+      },
+      input: "5 min break tomorrow 3pm",
+      now: MON_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2026-12-16T14:00:00", title: "2 hour workshop" },
+        type: "single",
+      },
+      input: "2 hour workshop Dec 16 at 2pm",
+      now: NOV_30_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2027-01-02T09:00:00", title: "Five min" },
+        type: "single",
+      },
+      input: "Five min Jan 2 at 9am",
+      now: DEC_31_LATE,
+    },
+    {
+      expected: { input: { title: "Five min" }, inputAbsent: ["scheduledStart"], type: "single" },
+      input: "Five min",
+      now: DEC_31_LATE,
+    },
+    {
+      expected: {
+        input: { title: "Five minute journal" },
+        inputAbsent: ["scheduledStart"],
+        type: "single",
+      },
+      input: "Five minute journal",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { title: "Review the week" },
+        inputAbsent: ["scheduledStart"],
+        type: "single",
+      },
+      input: "Review the week",
+      now: NOV_30_LATE,
+    },
+    {
+      expected: {
+        input: { title: "Call mum for five minutes" },
+        inputAbsent: ["scheduledStart"],
+        type: "single",
+      },
+      input: "Call mum for five minutes",
+      now: MON_LATE,
+    },
+    {
+      expected: {
+        input: { title: "Vacation for a week" },
+        inputAbsent: ["scheduledStart"],
+        type: "single",
+      },
+      input: "Vacation for a week",
+      now: DEC_31_LATE,
+    },
+    // "in" and "within" still read as from now.
+    {
+      expected: {
+        input: { scheduledStart: "2027-01-01T00:03:00", title: "call" },
+        type: "single",
+      },
+      input: "call in five min",
+      now: DEC_31_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2026-12-01T00:30:00", title: "check" },
+        type: "single",
+      },
+      input: "check within an hour",
+      now: NOV_30_LATE,
+    },
+  ])("$input at $now", runCase);
+});

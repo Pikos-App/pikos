@@ -34,6 +34,20 @@ const DATE_OR_TIME_COMPONENTS: readonly chrono.Component[] = [
   "minute",
 ];
 
+/**
+ * A whole chrono match that is a length of time not led by "in" or "within": "Five min", "the
+ * week", "for a week". forwardDate makes chrono's "in" optional, so it reads these as that long
+ * from now, but in a quick-add line they are a length or part of a name, and stay in the title.
+ * The words are chrono's own for its time-unit parser. Mirrored by the Rust port's
+ * `bare_duration`.
+ */
+const DURATION_AMOUNT =
+  "(?:(?:about|around)\\s*)?(?:[0-9]+(?:\\.[0-9]+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half(?:\\s*an?)?|an?(?![0-9A-Za-z_])(?:\\s*few)?|few|several|the|a?\\s*couple(?:\\s*of)?)\\s*(?:s|sec|seconds?|m|min|mins|minutes?|h|hr|hrs|hours?|d|days?|w|weeks?|mo|mon|mos|months?|qtr|quarters?|y|yr|years?)";
+const BARE_DURATION = new RegExp(
+  `^(?:for\\s*)?(?:(?:about|around|roughly|approximately|just)\\s*(?:~\\s*)?)?${DURATION_AMOUNT}(?:\\s*,?(?:\\s*and)?\\s*${DURATION_AMOUNT})*$`,
+  "i"
+);
+
 export interface ParsedInput {
   title: string;
   scheduledStart?: string; // ISO 8601 — date-only ("2026-03-16") or datetime ("2026-03-16T15:00:00")
@@ -648,7 +662,11 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
     ? undefined
     : chrono
         .parse(text, ref, { forwardDate: true })
-        .find((r) => DATE_OR_TIME_COMPONENTS.some((c) => r.start.isCertain(c)));
+        .find(
+          (r) =>
+            DATE_OR_TIME_COMPONENTS.some((c) => r.start.isCertain(c)) &&
+            !BARE_DURATION.test(r.text.trim())
+        );
   if (result) {
     const parsed = result.date();
 

@@ -109,6 +109,20 @@ const DATE_OR_TIME: [Granularity; 6] = [
     Granularity::Minute,
 ];
 
+/// A whole date match that is a length of time not led by "in" or "within": "Five min", "the
+/// week", "for a week". The engine forward-dates, which makes its "in" optional, so it reads these
+/// as that long from now, but in a quick-add line they are a length or part of a name, and stay
+/// in the title. Mirrors `BARE_DURATION` in the TypeScript parser.
+fn bare_duration() -> &'static fancy_regex::Regex {
+    static PATTERN: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    PATTERN.get_or_init(|| {
+        const AMOUNT: &str = "(?:(?:about|around)\\s*)?(?:[0-9]+(?:\\.[0-9]+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half(?:\\s*an?)?|an?(?![0-9A-Za-z_])(?:\\s*few)?|few|several|the|a?\\s*couple(?:\\s*of)?)\\s*(?:s|sec|seconds?|m|min|mins|minutes?|h|hr|hrs|hours?|d|days?|w|weeks?|mo|mon|mos|months?|qtr|quarters?|y|yr|years?)";
+        compile(&format!(
+            "^(?:for\\s*)?(?:(?:about|around|roughly|approximately|just)\\s*(?:~\\s*)?)?{AMOUNT}(?:\\s*,?(?:\\s*and)?\\s*{AMOUNT})*$"
+        ))
+    })
+}
+
 /// Parse one line of quick-add input.
 pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
     if raw.trim().is_empty() {
@@ -134,9 +148,10 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
         group(captures, 1).unwrap_or_default().to_string()
     });
 
-    let matched = parse(&text, reference)
-        .into_iter()
-        .find(|found| DATE_OR_TIME.iter().any(|g| found.start.is_certain(*g)));
+    let matched = parse(&text, reference).into_iter().find(|found| {
+        DATE_OR_TIME.iter().any(|g| found.start.is_certain(*g))
+            && !bare_duration().is_match(found.text.trim()).unwrap_or(false)
+    });
 
     let mut scheduled_start: Option<String> = None;
     let mut has_time = false;
