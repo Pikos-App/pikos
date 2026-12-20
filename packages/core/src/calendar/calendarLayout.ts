@@ -571,18 +571,21 @@ interface RawBlock {
 }
 
 /**
- * The one visual order for blocks sharing a slot: top, start, title, then id. Cascade depth and
- * the close-top split both read it, so they can't disagree on a tie.
+ * The one visual order for blocks sharing a slot: top, start, title, a real page ahead of a
+ * repeating occurrence, then id. Cascade depth and the close-top split both read it, so they can't
+ * disagree on a tie.
  *
  * Title outranks id because completing an occurrence swaps the page for a done clone with a
  * fresh uuid, and an id-first tiebreak would re-decide which of two same-start events hosts the
- * slot, visibly swapping the pair.
+ * slot, visibly swapping the pair. A page moved onto a date its own series repeats on shares that
+ * occurrence's title and time, so without the occurrence rank a random id chose which one folded.
  */
 function compareRawOrder(a: RawBlock, b: RawBlock): number {
   return (
     a.top - b.top ||
     a.startDate.getTime() - b.startDate.getTime() ||
     a.page.title.localeCompare(b.page.title) ||
+    Number("originalDate" in a.page) - Number("originalDate" in b.page) ||
     a.page.id.localeCompare(b.page.id)
   );
 }

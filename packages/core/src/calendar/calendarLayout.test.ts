@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { pinViewerZone } from "../test/pinViewerZone";
+import type { PageSummary } from "../types";
 import { makePage } from "./calendar.testHelpers";
 import {
   CASCADE_OFFSET_PCT,
@@ -586,6 +587,35 @@ describe("buildDayBlocks", () => {
 
     expect(leftOf(after, "Standup")).toBe(leftOf(before, "Standup"));
     expect(leftOf(after, "Design review")).toBe(leftOf(before, "Design review"));
+  });
+
+  it("identical range → a real page goes ahead of its series' occurrence, whatever their ids", () => {
+    const occurrence = {
+      ...makePage({
+        id: "ffff-series",
+        isRecurring: true,
+        scheduledEnd: "2026-03-15T09:30:00",
+        scheduledStart: "2026-03-15T09:00:00",
+        title: "Standup",
+      }),
+      originalDate: "2026-03-15",
+    } as PageSummary;
+    const moved = makePage({
+      id: "0000-moved",
+      scheduledEnd: "2026-03-15T09:30:00",
+      scheduledStart: "2026-03-15T09:00:00",
+      title: "Standup",
+    });
+    const sideOf = (blocks: ReturnType<typeof buildDayBlocks>) =>
+      blocks.map((b) => ("originalDate" in b.page ? "occurrence" : "real"));
+
+    expect(sideOf(buildDayBlocks([occurrence, moved], day))).toEqual(["real", "occurrence"]);
+    expect(sideOf(buildDayBlocks([moved, occurrence], day))).toEqual(["real", "occurrence"]);
+    const withMovedIdLater = { ...moved, id: "zzzz-moved" };
+    expect(sideOf(buildDayBlocks([occurrence, withMovedIdLater], day))).toEqual([
+      "real",
+      "occurrence",
+    ]);
   });
 
   it("long host + chips: header-overlapping chip splits 50/50, body chips cascade", () => {
