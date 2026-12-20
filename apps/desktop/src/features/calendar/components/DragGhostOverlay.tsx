@@ -4,13 +4,11 @@ import { cn } from "@/lib/utils";
 
 import type { GhostContent } from "../hooks/useDragGhost";
 import { BAR_EDGE_CLASSES, BLOCK_TIME_TEXT_CLASS, chipFolderStyle } from "../utils/calendarColors";
-import { DROP_WHEN_CLASS } from "../utils/dropWhen";
 
 export interface DragGhostOverlayProps {
   content: GhostContent;
   ghostRefCallback: (el: HTMLDivElement | null) => void;
   ghostTimeLabelRefCallback: (el: HTMLParagraphElement | null) => void;
-  ghostWhenRefCallback: (el: HTMLSpanElement | null) => void;
 }
 
 /**
@@ -21,11 +19,9 @@ export function DragGhostOverlay({
   content,
   ghostRefCallback,
   ghostTimeLabelRefCallback,
-  ghostWhenRefCallback,
 }: DragGhostOverlayProps) {
   return (
     <div aria-hidden className="pointer-events-none absolute z-30" ref={ghostRefCallback}>
-      <span className={DROP_WHEN_CLASS} data-drop-when ref={ghostWhenRefCallback} />
       <div
         className={cn(
           "h-full w-full overflow-hidden opacity-80",

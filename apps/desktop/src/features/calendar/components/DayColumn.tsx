@@ -29,7 +29,6 @@ import {
   chipFolderStyle,
   WEEKEND_TINT_CLASS,
 } from "../utils/calendarColors";
-import { DROP_WHEN_CLASS, DROP_WHEN_FLIP_PX, dropWhenLabel } from "../utils/dropWhen";
 import { NowIndicator } from "./NowIndicator";
 import { OverflowPill } from "./OverflowPill";
 import { PageBlock } from "./PageBlock";
@@ -375,13 +374,6 @@ export function DayColumn({
             data-drag-ghost
             style={{ height: dragGhost.height, left: 2, right: 2, top: dragGhost.top }}
           >
-            <span
-              className={DROP_WHEN_CLASS}
-              data-below={dragGhost.top < DROP_WHEN_FLIP_PX || undefined}
-              data-drop-when
-            >
-              {dropWhenLabel(mapYToDate(dragGhost.top, day, geometry))}
-            </span>
             <div
               className={cn(
                 "h-full w-full overflow-hidden opacity-80",
