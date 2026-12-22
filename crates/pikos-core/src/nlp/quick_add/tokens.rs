@@ -55,6 +55,8 @@ const CASUAL_TIMES: [(&str, &str, u32); 4] = [
 
 const PREFIX_DAY: &str = "(?:today|tomorrow|this|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)";
 
+const WEEKDAY: &str = "(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
+
 /// Rewrite the phrasings the date engine cannot resolve on its own.
 pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
     let mut text = text.to_string();
@@ -180,8 +182,20 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
     // month after it moves to the end, where the engine reads it ("Dec 14 to
     // 18, 2026").
     const MONTH: &str = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
-    const WEEKDAY: &str = "(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
     const RANGE_WORD: &str = "(?:through|thru|until|till)";
+    // With a cadence the date after "until" is the repeat's end, as in "gym
+    // every monday from Jan 4 until Mar 29" or "every tuesday and thursday till
+    // friday".
+    static CADENCE: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    let has_cadence = CADENCE
+        .get_or_init(|| {
+            const SLASH_DAY: &str = "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su|m|t|w|f)";
+            compile(&format!(
+                "\\b(?:every|daily|weekly|biweekly|fortnightly|monthly|bimonthly|yearly|annually|weekdays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays|{SLASH_DAY}(?:/{SLASH_DAY})+)\\b"
+            ))
+        })
+        .is_match(&text)
+        .unwrap_or(false);
     static MONTH_RANGE: OnceLock<fancy_regex::Regex> = OnceLock::new();
     let month_range = MONTH_RANGE.get_or_init(|| {
         compile(&format!(
@@ -196,6 +210,18 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
         let second_day = group(captures, 5).unwrap_or_default();
         let second_year = group(captures, 6);
 
+        let whole = captures.get(0).expect("group 0").as_str().to_string();
+        if has_cadence && second_month.is_some() {
+            static THRU: OnceLock<fancy_regex::Regex> = OnceLock::new();
+            let thru = THRU.get_or_init(|| compile("\\bthru\\b"));
+            return replace_all_with(&whole, thru, |_| "through".to_string());
+        }
+        // "Dec 28 until 11" names an hour, not the 11th.
+        let day = |digits: &str| digits.parse::<u32>().unwrap_or(0);
+        if second_month.is_none() && day(second_day) <= day(first_day) {
+            return whole;
+        }
+
         let (start_year, end_year) = match second_month {
             Some(_) => (first_year, second_year),
             None => (None, second_year.or(first_year)),
@@ -209,13 +235,6 @@ pub fn rewrite(text: &str, reference: NaiveDateTime) -> String {
         format!("{first_month} {first_day}{start_year} to {second_month}{second_day}{end_year}")
     });
 
-    // In "every tuesday and thursday till friday" the last weekday is the
-    // repeat's end.
-    static EVERY: OnceLock<fancy_regex::Regex> = OnceLock::new();
-    let has_cadence = EVERY
-        .get_or_init(|| compile("\\bevery\\b"))
-        .is_match(&text)
-        .unwrap_or(false);
     if !has_cadence {
         static WEEKDAY_RANGE: OnceLock<fancy_regex::Regex> = OnceLock::new();
         let weekday_range = WEEKDAY_RANGE
@@ -470,7 +489,15 @@ pub fn extract(text: &str, reference: NaiveDateTime) -> (String, Tokens) {
         let Some(date_text) = group(captures, 1) else {
             return whole;
         };
-        match crate::nlp::parse_first_with(date_text, reference, false) {
+        // A weekday is the next one, or "until friday" on a Monday ends last
+        // week. A month date stays as named, so a window that has already
+        // closed isn't pushed a year on.
+        static LEADING_WEEKDAY: OnceLock<fancy_regex::Regex> = OnceLock::new();
+        let is_weekday = LEADING_WEEKDAY
+            .get_or_init(|| compile(&format!("^{WEEKDAY}\\b")))
+            .is_match(date_text)
+            .unwrap_or(false);
+        match crate::nlp::parse_first_with(date_text, reference, is_weekday) {
             Some(matched) => {
                 tokens.window = Some(Window::Until(matched.start.at));
                 " ".to_string()

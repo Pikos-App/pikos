@@ -3669,3 +3669,165 @@ describe("two dates joined by through, until or a dash are one all-day page", ()
     },
   ])("$input at $now", runCase);
 });
+
+describe("a repeat with a start and an end date", () => {
+  const MON_MORNING = new Date("2026-12-21T10:00:00");
+  const repeats = (input: string, rrule: string[], start: string, title: string): ParserCase => ({
+    expected: { input: { scheduledStart: start, title }, rrule, type: "recurring" },
+    input,
+    now: MON_MORNING,
+  });
+
+  it.each<ParserCase>([
+    repeats(
+      "Gym every monday from Jan 4 until Mar 29",
+      ["BYDAY=MO", "UNTIL=20270329T235959"],
+      "2027-01-04",
+      "Gym"
+    ),
+    repeats(
+      "Gym daily from Dec 22 until Dec 31",
+      ["FREQ=DAILY", "UNTIL=20261231T235959"],
+      "2026-12-22",
+      "Gym"
+    ),
+    repeats(
+      "Gym every day Dec 22 thru Dec 31",
+      ["FREQ=DAILY", "UNTIL=20261231T235959"],
+      "2026-12-22",
+      "Gym"
+    ),
+    repeats(
+      "Pilates mondays Jan 4 until Feb 22",
+      ["BYDAY=MO", "UNTIL=20270222T235959"],
+      "2027-01-04",
+      "Pilates"
+    ),
+    repeats(
+      "Take antibiotics every day from Dec 22 until Dec 29 at 9am",
+      ["FREQ=DAILY", "UNTIL=20261229T235959"],
+      "2026-12-22T09:00:00",
+      "Take antibiotics"
+    ),
+    {
+      expected: { count: 10, type: "finite" },
+      input: "Standup weekdays Jan 4 until Jan 15",
+      now: MON_MORNING,
+    },
+    {
+      expected: { count: 6, type: "finite" },
+      input: "Standup m/w/f Jan 4 until Jan 15",
+      now: MON_MORNING,
+    },
+    // The weekday that ends it is the next one, not last week's.
+    {
+      expected: { rrule: ["FREQ=DAILY", "UNTIL=20261225T235959"], type: "recurring" },
+      input: "Call mom until Friday",
+      now: MON_MORNING,
+    },
+  ])("$input", runCase);
+
+  it.each<ParserCase>([
+    {
+      expected: {
+        input: {
+          scheduledEnd: "2026-12-29",
+          scheduledStart: "2026-12-22",
+          title: "Take antibiotics",
+        },
+        type: "single",
+      },
+      input: "Take antibiotics Dec 22 until Dec 29 at 9am",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2027-01-03", scheduledStart: "2026-12-28", title: "Trip and/or" },
+        type: "single",
+      },
+      input: "Trip and/or Dec 28 until Jan 3",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2026-12-28", title: "Party until 11" },
+        type: "single",
+      },
+      input: "Party Dec 28 until 11",
+      now: MON_MORNING,
+    },
+  ])("without a cadence: $input", runCase);
+});
+
+describe("the sentences the calendar audit saw misread", () => {
+  const MON_MORNING = new Date("2026-12-14T07:00:00");
+
+  // qa: QADD-17
+  it("keeps a bare length in the title and counts only 'in five min' from now", () => {
+    const cases: ParserCase[] = [
+      {
+        expected: {
+          input: {
+            scheduledEnd: "2026-12-16T14:05:00",
+            scheduledStart: "2026-12-16T14:00:00",
+            title: "Five min",
+          },
+          type: "single",
+        },
+        input: "Five min Dec 16, 2026 at 2pm for 5m",
+        now: MON_MORNING,
+      },
+      {
+        expected: {
+          input: { scheduledStart: "2026-12-15T15:00:00", title: "5 min break" },
+          type: "single",
+        },
+        input: "5 min break tomorrow 3pm",
+        now: MON_MORNING,
+      },
+      {
+        expected: {
+          input: { title: "Five minute journal" },
+          inputAbsent: ["scheduledStart"],
+          type: "single",
+        },
+        input: "Five minute journal",
+        now: MON_MORNING,
+      },
+      {
+        expected: {
+          input: { scheduledStart: "2026-12-14T07:05:00", title: "Call Sam" },
+          type: "single",
+        },
+        input: "Call Sam in five min",
+        now: MON_MORNING,
+      },
+    ];
+    for (const parserCase of cases) runCase(parserCase);
+  });
+
+  // qa: QADD-18
+  it("reads two dates or weekdays joined by a connector as one all-day page across them", () => {
+    const sentences = ["through", "thru", "until", "till"].map(
+      (connector) => `Conference Dec 14, 2026 ${connector} Dec 18, 2026`
+    );
+    for (const input of sentences) {
+      runCase({
+        expected: {
+          input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+          type: "single",
+        },
+        input,
+        now: MON_MORNING,
+      });
+    }
+    runCase({
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Offsite" },
+        type: "single",
+      },
+      input: "Offsite Mon through Fri",
+      now: MON_MORNING,
+    });
+  });
+});

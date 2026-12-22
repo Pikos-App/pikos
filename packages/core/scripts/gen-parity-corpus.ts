@@ -136,6 +136,8 @@ const SUPPLEMENTARY_INPUTS: string[] = [
   "Conference Dec 14, 2026 until Dec 18, 2026",
   "Conference Dec 14, 2026 till Dec 18, 2026",
   "Conference Dec 14, 2026 – Dec 18, 2026",
+  "Gym daily through friday",
+  "Trip and/or Mar 28 until Apr 3",
 ];
 
 const RECURRENCE_CASES: {

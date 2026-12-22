@@ -162,9 +162,17 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
 
     if let Some(matched) = &matched {
         if let Some(end) = &matched.end {
-            if end.is_certain(Granularity::Hour) || end.is_certain(Granularity::Minute) {
+            let start_has_time = matched.start.is_certain(Granularity::Hour)
+                || matched.start.is_certain(Granularity::Minute);
+            let end_has_time =
+                end.is_certain(Granularity::Hour) || end.is_certain(Granularity::Minute);
+            let end_has_date =
+                end.is_certain(Granularity::Day) || end.is_certain(Granularity::Weekday);
+            // "Dec 22 until Dec 29 at 9am" keeps its days; a time on the end
+            // alone has nothing to pair with.
+            if end_has_time && (start_has_time || !end_has_date) {
                 range_end_time = Some(end.at);
-            } else if end.is_certain(Granularity::Day) || end.is_certain(Granularity::Weekday) {
+            } else if end_has_date {
                 range_end_date = Some(end.at);
             }
         }

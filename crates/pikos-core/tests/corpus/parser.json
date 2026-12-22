@@ -400,6 +400,21 @@
       }
     },
     {
+      "input": "Call Sam in five min",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2026-03-15T12:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call fri 9:15am",
       "ref": "sun_noon",
       "result": {
@@ -473,6 +488,21 @@
             "scheduledStart": "2026-03-16T15:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mom until Friday",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
+          "type": "recurring"
         }
       }
     },
@@ -1309,6 +1339,21 @@
       }
     },
     {
+      "input": "Gym daily through friday",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "Lunch thursday 2:30pm",
       "ref": "sun_noon",
       "result": {
@@ -1458,6 +1503,21 @@
             "title": "Offsite",
             "scheduledStart": "2026-03-16",
             "scheduledEnd": "2026-03-20"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2026-12-28"
           },
           "type": "single"
         }
@@ -1763,6 +1823,30 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "sun_noon",
       "result": {
@@ -1807,6 +1891,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2026-12-22",
+            "scheduledEnd": "2026-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "sun_noon",
       "result": {
@@ -1831,6 +1931,38 @@
             "title": "Trip",
             "scheduledStart": "2027-01-04",
             "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-03-28",
+            "scheduledEnd": "2026-04-03"
           },
           "type": "single"
         }
@@ -7259,6 +7391,21 @@
       }
     },
     {
+      "input": "Call Sam in five min",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2026-03-18T12:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call fri 9:15am",
       "ref": "wed_noon",
       "result": {
@@ -7332,6 +7479,21 @@
             "scheduledStart": "2026-03-19T15:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mom until Friday",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
+          "type": "recurring"
         }
       }
     },
@@ -8168,6 +8330,21 @@
       }
     },
     {
+      "input": "Gym daily through friday",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "Lunch thursday 2:30pm",
       "ref": "wed_noon",
       "result": {
@@ -8317,6 +8494,21 @@
             "title": "Offsite",
             "scheduledStart": "2026-03-23",
             "scheduledEnd": "2026-03-27"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2026-12-28"
           },
           "type": "single"
         }
@@ -8622,6 +8814,30 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "wed_noon",
       "result": {
@@ -8666,6 +8882,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2026-12-22",
+            "scheduledEnd": "2026-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "wed_noon",
       "result": {
@@ -8690,6 +8922,38 @@
             "title": "Trip",
             "scheduledStart": "2027-01-04",
             "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-03-28",
+            "scheduledEnd": "2026-04-03"
           },
           "type": "single"
         }
@@ -14107,6 +14371,21 @@
       }
     },
     {
+      "input": "Call Sam in five min",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2026-03-16T08:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call fri 9:15am",
       "ref": "mon_morning",
       "result": {
@@ -14180,6 +14459,21 @@
             "scheduledStart": "2026-03-17T15:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mom until Friday",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
+          "type": "recurring"
         }
       }
     },
@@ -15016,6 +15310,21 @@
       }
     },
     {
+      "input": "Gym daily through friday",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "Lunch thursday 2:30pm",
       "ref": "mon_morning",
       "result": {
@@ -15165,6 +15474,21 @@
             "title": "Offsite",
             "scheduledStart": "2026-03-16",
             "scheduledEnd": "2026-03-20"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2026-12-28"
           },
           "type": "single"
         }
@@ -15470,6 +15794,30 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "mon_morning",
       "result": {
@@ -15514,6 +15862,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2026-12-22",
+            "scheduledEnd": "2026-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "mon_morning",
       "result": {
@@ -15538,6 +15902,38 @@
             "title": "Trip",
             "scheduledStart": "2027-01-04",
             "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-03-28",
+            "scheduledEnd": "2026-04-03"
           },
           "type": "single"
         }
@@ -20966,6 +21362,21 @@
       }
     },
     {
+      "input": "Call Sam in five min",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2026-03-21T22:35:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call fri 9:15am",
       "ref": "sat_late",
       "result": {
@@ -21039,6 +21450,21 @@
             "scheduledStart": "2026-03-22T15:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mom until Friday",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260327T235959",
+          "type": "recurring"
         }
       }
     },
@@ -21875,6 +22301,21 @@
       }
     },
     {
+      "input": "Gym daily through friday",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260327T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "Lunch thursday 2:30pm",
       "ref": "sat_late",
       "result": {
@@ -22024,6 +22465,21 @@
             "title": "Offsite",
             "scheduledStart": "2026-03-23",
             "scheduledEnd": "2026-03-27"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2026-12-28"
           },
           "type": "single"
         }
@@ -22329,6 +22785,30 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "sat_late",
       "result": {
@@ -22373,6 +22853,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2026-12-22",
+            "scheduledEnd": "2026-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "sat_late",
       "result": {
@@ -22397,6 +22893,38 @@
             "title": "Trip",
             "scheduledStart": "2027-01-04",
             "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-03-28",
+            "scheduledEnd": "2026-04-03"
           },
           "type": "single"
         }
@@ -27796,6 +28324,21 @@
       }
     },
     {
+      "input": "Call Sam in five min",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2026-03-28T12:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call fri 9:15am",
       "ref": "dst_eve",
       "result": {
@@ -27869,6 +28412,21 @@
             "scheduledStart": "2026-03-29T15:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mom until Friday",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260403T235959",
+          "type": "recurring"
         }
       }
     },
@@ -28705,6 +29263,21 @@
       }
     },
     {
+      "input": "Gym daily through friday",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260403T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "Lunch thursday 2:30pm",
       "ref": "dst_eve",
       "result": {
@@ -28854,6 +29427,21 @@
             "title": "Offsite",
             "scheduledStart": "2026-03-30",
             "scheduledEnd": "2026-04-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2026-12-28"
           },
           "type": "single"
         }
@@ -29159,6 +29747,30 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "dst_eve",
       "result": {
@@ -29203,6 +29815,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2026-12-22",
+            "scheduledEnd": "2026-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "dst_eve",
       "result": {
@@ -29227,6 +29855,38 @@
             "title": "Trip",
             "scheduledStart": "2027-01-04",
             "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-03-28",
+            "scheduledEnd": "2026-04-03"
           },
           "type": "single"
         }
@@ -34608,6 +35268,21 @@
       }
     },
     {
+      "input": "Call Sam in five min",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2024-02-29T09:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call fri 9:15am",
       "ref": "leap_day",
       "result": {
@@ -34681,6 +35356,21 @@
             "scheduledStart": "2024-03-01T15:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mom until Friday",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20240301T235959",
+          "type": "recurring"
         }
       }
     },
@@ -35517,6 +36207,21 @@
       }
     },
     {
+      "input": "Gym daily through friday",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20240301T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "Lunch thursday 2:30pm",
       "ref": "leap_day",
       "result": {
@@ -35666,6 +36371,21 @@
             "title": "Offsite",
             "scheduledStart": "2024-03-04",
             "scheduledEnd": "2024-03-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2024-12-28"
           },
           "type": "single"
         }
@@ -35971,6 +36691,30 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "leap_day",
       "result": {
@@ -36015,6 +36759,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2024-12-22",
+            "scheduledEnd": "2024-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "leap_day",
       "result": {
@@ -36039,6 +36799,38 @@
             "title": "Trip",
             "scheduledStart": "2025-01-04",
             "scheduledEnd": "2025-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2024-12-28",
+            "scheduledEnd": "2025-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2024-03-28",
+            "scheduledEnd": "2024-04-03"
           },
           "type": "single"
         }
@@ -41530,6 +42322,21 @@
       }
     },
     {
+      "input": "Call Sam in five min",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2026-12-31T23:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call fri 9:15am",
       "ref": "year_end",
       "result": {
@@ -41603,6 +42410,21 @@
             "scheduledStart": "2027-01-01T15:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call mom until Friday",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270101T235959",
+          "type": "recurring"
         }
       }
     },
@@ -42439,6 +43261,21 @@
       }
     },
     {
+      "input": "Gym daily through friday",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270101T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "Lunch thursday 2:30pm",
       "ref": "year_end",
       "result": {
@@ -42588,6 +43425,21 @@
             "title": "Offsite",
             "scheduledStart": "2027-01-04",
             "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2027-12-28"
           },
           "type": "single"
         }
@@ -42893,6 +43745,112 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 6,
+          "inputs": [
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-04"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-06"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-08"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-11"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-13"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-15"
+            }
+          ],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 10,
+          "inputs": [
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-04"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-05"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-06"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-07"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-08"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-11"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-12"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-13"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-14"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-15"
+            }
+          ],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "year_end",
       "result": {
@@ -42937,6 +43895,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2027-12-22",
+            "scheduledEnd": "2027-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "year_end",
       "result": {
@@ -42961,6 +43935,38 @@
             "title": "Trip",
             "scheduledStart": "2027-01-04",
             "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2027-12-28",
+            "scheduledEnd": "2028-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2027-03-28",
+            "scheduledEnd": "2027-04-03"
           },
           "type": "single"
         }
@@ -48331,7 +49337,7 @@
       }
     }
   ],
-  "inputCount": 417,
+  "inputCount": 426,
   "meta": {
     "generatedBy": "packages/core/scripts/gen-parity-corpus.ts",
     "note": "Golden output of the TypeScript reference implementation. Regenerate with `pnpm --filter @pikos/core gen:parity` after any intentional behaviour change, and review the diff — an unexpected line here is a regression, not a rebase.",

@@ -170,6 +170,11 @@ function untilFromLocalDate(d: Date, endOfDay: boolean): string {
   return `${date}T${time}`;
 }
 
+const WEEKDAY =
+  "(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
+const SLASH_DAY =
+  "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su|m|t|w|f)";
+
 /** Date phrases chrono misreads or can't read, rewritten into forms it can. */
 function rewriteDatePhrases(input: string, ref: Date): string {
   let text = input;
@@ -276,16 +281,21 @@ function rewriteDatePhrases(input: string, ref: Date): string {
   // year with no month after it moves to the end, where chrono reads it ("Dec 14 to 18, 2026").
   const MONTH =
     "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
-  const WEEKDAY =
-    "(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
   const RANGE_WORD = "(?:through|thru|until|till)";
+  // With a cadence the date after "until" is the repeat's end, as in "gym every monday from Jan 4
+  // until Mar 29" or "every tuesday and thursday till friday".
+  const CADENCE =
+    "every|daily|weekly|biweekly|fortnightly|monthly|bimonthly|yearly|annually|weekdays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays";
+  const hasCadence = new RegExp(`\\b(?:${CADENCE}|${SLASH_DAY}(?:\\/${SLASH_DAY})+)\\b`, "i").test(
+    text
+  );
   text = text.replace(
     new RegExp(
       `\\b(${MONTH})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\s+${RANGE_WORD}\\s+(?:${WEEKDAY},?\\s+)?(${MONTH}\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{4})\\b)?`,
       "gi"
     ),
     (
-      _,
+      match,
       m1: string,
       d1: string,
       y1: string | undefined,
@@ -293,13 +303,15 @@ function rewriteDatePhrases(input: string, ref: Date): string {
       d2: string,
       y2: string | undefined
     ) => {
+      if (hasCadence && m2) return match.replace(/\bthru\b/i, "through");
+      // "Dec 28 until 11" names an hour, not the 11th.
+      if (!m2 && Number(d2) <= Number(d1)) return match;
+
       const endYear = y2 ?? (m2 ? undefined : y1);
       const startYear = m2 ? y1 : undefined;
       return `${m1} ${d1}${startYear ? ` ${startYear}` : ""} to ${m2 ?? ""}${d2}${endYear ? ` ${endYear}` : ""}`;
     }
   );
-  // In "every tuesday and thursday till friday" the last weekday is the repeat's end.
-  const hasCadence = /\bevery\b/i.test(text);
   if (!hasCadence) {
     text = text.replace(
       new RegExp(`\\b(${WEEKDAY})\\s+${RANGE_WORD}\\s+(${WEEKDAY})\\b`, "gi"),
@@ -475,7 +487,10 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
   text = text.replace(
     /\b(?:through|until|till)\s+([a-z]+\s*\d*(?:st|nd|rd|th)?(?:,?\s+\d{4}\b)?)/gi,
     (match, dateStr: string) => {
-      const parsed = chrono.parseDate(dateStr, ref);
+      // A weekday is the next one, or "until friday" on a Monday ends last week. A month date stays
+      // as named, so a window that has already closed isn't pushed a year on.
+      const isWeekday = new RegExp(`^${WEEKDAY}\\b`, "i").test(dateStr);
+      const parsed = chrono.parseDate(dateStr, ref, { forwardDate: isWeekday });
       if (parsed) {
         windowSpec = { date: parsed, kind: "until" };
         return " ";
@@ -607,8 +622,6 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
 
   // Slash-separated days (m/w/f, mon/wed/fri), word/word with no spaces. A leading "every " or an
   // existing infinite-weekly spec makes the list BYDAY on an infinite rule; otherwise it's finite.
-  const SLASH_DAY =
-    "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su|m|t|w|f)";
   const slashDaysRe = new RegExp(`(\\bevery\\s+)?\\b((?:${SLASH_DAY}\\/)+${SLASH_DAY})\\b`, "gi");
   text = text.replace(slashDaysRe, (match, everyPrefix: string | undefined, slashStr: string) => {
     const parts = slashStr.toLowerCase().split("/");
@@ -699,9 +712,13 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
     const parsed = result.date();
 
     if (result.end) {
-      if (result.end.isCertain("hour") || result.end.isCertain("minute")) {
+      const startHasTime = result.start.isCertain("hour") || result.start.isCertain("minute");
+      const endHasTime = result.end.isCertain("hour") || result.end.isCertain("minute");
+      const endHasDate = result.end.isCertain("day") || result.end.isCertain("weekday");
+      // "Dec 22 until Dec 29 at 9am" keeps its days; a time on the end alone has nothing to pair with.
+      if (endHasTime && (startHasTime || !endHasDate)) {
         chronoEnd = result.end.date();
-      } else if (result.end.isCertain("day") || result.end.isCertain("weekday")) {
+      } else if (endHasDate) {
         chronoEndDate = result.end.date();
       }
     }
