@@ -377,7 +377,7 @@ jobs:
           # Rename installers to version-less stable names so
           # /releases/latest/download/<name> URLs on the marketing site
           # keep working across releases. Updater bundles (*.tar.gz, *.sig)
-          # and latest.json are left alone — the auto-updater resolves them
+          # and the manifests are left alone — the auto-updater resolves them
           # via the manifest, not fixed URLs.
           for f in **/*.dmg; do
             mv "$f" "$(dirname "$f")/Pikos-macos-universal.dmg"
@@ -445,7 +445,7 @@ jobs:
       # one, so the manifest would be unreachable — but publishing it anyway
       # leaves a live beta manifest that promotes every stable install the moment
       # someone clears the prerelease flag.
-      - name: Generate updater manifest (latest.json)
+      - name: Generate updater manifests (update.json, latest.json)
         if: ${{ !contains(github.ref_name, '-') }}
         env:
           RELEASE_NOTES: ${{ steps.notes.outputs.body }}
@@ -518,12 +518,27 @@ jobs:
           }
           MANIFEST
 
+          # Copies from 0.6.0 on ask for update.json, at most once a day by themselves. Older ones ask
+          # for latest.json at every launch, so two names let GitHub count the two apart.
+          cp latest.json update.json
+
+          # The updater falls through to its next endpoint when one is missing, so a file that was never
+          # published shows up nowhere else.
+          for url in $(jq -r '.plugins.updater.endpoints[]' apps/desktop/src-tauri/tauri.conf.json); do
+            if [ ! -s "$(basename "$url")" ]; then
+              echo "::error::the updater asks for $(basename "$url"), which this release doesn't publish"
+              exit 1
+            fi
+          done
+
       # `draft: true` again, or the action publishes the draft it updates. It did for 0.4.0 and
       # 0.4.1: the release went public as the build ended, before anyone smoke-tested it, and a
       # publish by this job's token starts no other workflow, so the tap and the site never moved.
-      - name: Upload latest.json to release
+      - name: Upload the updater manifests to release
         if: ${{ !contains(github.ref_name, '-') }}
         uses: softprops/action-gh-release@v2
         with:
           draft: true
-          files: latest.json
+          files: |
+            latest.json
+            update.json

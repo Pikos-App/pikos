@@ -959,8 +959,9 @@ interface BlockFrame {
 
 /**
  * Marks the two blocks' elements, ticks the first, and records both on every animation frame
- * until `settleMs` after the tick. An assertion on where things end up passes over a block that
- * vanished, moved or was replaced for a frame or two; the frames show it.
+ * until `settleMs` after the press lands, which on a slow runner is well after the watch starts. An
+ * assertion on where things end up passes over a block that vanished, moved or was replaced for a
+ * frame or two; the frames show it.
  */
 async function tickAndWatchFrames(
   app: Page,
@@ -1010,7 +1011,11 @@ async function tickAndWatchFrames(
     w.__framesProbe = {
       done,
       start: () => {
-        const until = performance.now() + ms;
+        let until = Infinity;
+        w.__tickedBlock.addEventListener("pointerdown", () => (until = performance.now() + ms), {
+          capture: true,
+          once: true,
+        });
         // The first entry is the block as it stood before the tick.
         frames.ticked.push(readTicked());
         frames.neighbour.push(readNeighbour());
