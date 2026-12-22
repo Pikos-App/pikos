@@ -122,7 +122,7 @@ export function EditorPane() {
   const { on } = useWorkspace();
   const { fontSize, lineWidth } = useEditorSettings();
   const { clearSelection, selectedPageIds } = useSelection();
-  const { takeBodyFocus, takeFindWords } = useUI();
+  const { findRequests, takeBodyFocus, takeFindWords } = useUI();
 
   const currentPageIdRef = useRef<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -316,6 +316,20 @@ export function EditorPane() {
       }
     });
   }, [editor, page, isLoading]);
+
+  // A search result for the page already here switches nothing, so the effect above never sees it.
+  useEffect(() => {
+    const pageId = currentPageIdRef.current;
+    const findWords = pageId === null ? null : takeFindWords(pageId);
+    if (findWords === null) return;
+
+    requestAnimationFrame(() => {
+      if (!editor || editor.isDestroyed) return;
+
+      finishOpening();
+      findInPage(findWords);
+    });
+  }, [findRequests]);
 
   // A newer body from another process or a sync replaces the open one only while nothing typed
   // waits to be saved, checked again once the read lands.
