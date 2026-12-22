@@ -216,6 +216,22 @@ appTest("Space toggles completion of the active page off-list focus", async ({ a
   await expect(item).not.toBeVisible();
 });
 
+appTest(
+  "holding Space completes one date of a repeating page, not one after another",
+  async ({ app }) => {
+    await quickAdd(app, "Stretch every day");
+    await app.locator("[data-page-list-item]").filter({ hasText: "Stretch" }).click();
+    await app.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+    await app.keyboard.down("Space");
+    await app.keyboard.down("Space");
+    await app.keyboard.down("Space");
+    await app.keyboard.up("Space");
+
+    await expect(app.getByRole("alert").filter({ hasText: "Back" })).toHaveText(/^Back tomorrow/);
+  }
+);
+
 // Plain Cmd+Backspace is eaten by the OS line-delete in an input; the Shift alias keeps allowInInputs and
 // preventDefault so the page can be deleted while editing its title.
 
