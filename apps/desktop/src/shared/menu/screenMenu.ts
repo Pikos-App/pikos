@@ -4,6 +4,7 @@ import { getPlatform } from "@/shared/platform";
 /** Menu bar items whose work belongs to a screen: the screen registers it while it's mounted, and
  *  an item nothing has registered does nothing. */
 export type ScreenMenuId =
+  | "go_to_today"
   | "new_folder"
   | "page_complete"
   | "page_focus"
@@ -40,6 +41,7 @@ export function isScreenMenuId(id: string): id is ScreenMenuId {
 }
 
 const SCREEN_MENU_IDS = new Set<string>([
+  "go_to_today",
   "new_folder",
   "page_complete",
   "page_focus",

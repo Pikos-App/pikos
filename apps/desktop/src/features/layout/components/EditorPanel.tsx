@@ -87,7 +87,6 @@ export function EditorPanel() {
     group: "Panels and app",
     label: leftNav.isOpen ? "Hide sidebar" : "Show sidebar",
   });
-  useViewMenu();
 
   // Month view steps a whole month at a time, anchored to the 1st so a long
   // month never skips a short one (Jan 31 → Mar 3 under plain month addition).
@@ -107,6 +106,8 @@ export function EditorPanel() {
     setReferenceDate(new Date());
     pingNowDot();
   }
+
+  useViewMenu(handleToday);
 
   // Here rather than in the calendar header, which mounts only while the calendar
   // shows: the shortcuts page lists what has registered, and a Calendar section
