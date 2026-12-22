@@ -32,7 +32,7 @@ function row(app: Page, title: string) {
 }
 
 async function openRow(app: Page, title: string) {
-  await row(app, title).click();
+  await row(app, title).getByText(title, { exact: true }).click();
   await expect(app.getByLabel("Page title")).toHaveText(title);
 }
 
