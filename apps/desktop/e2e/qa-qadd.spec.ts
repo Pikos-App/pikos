@@ -22,8 +22,9 @@ function row(app: Page, title: string) {
   return app.locator("[data-page-list-item]").filter({ hasText: title });
 }
 
+/** Clicks the title, since a long date label can cover the middle of the row and opens the picker. */
 async function openRow(app: Page, title: string) {
-  await row(app, title).click();
+  await row(app, title).getByText(title).click();
   await expect(app.getByLabel("Page title")).toHaveText(title);
 }
 

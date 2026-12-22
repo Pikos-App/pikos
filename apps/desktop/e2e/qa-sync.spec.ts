@@ -48,7 +48,9 @@ async function dayLabel(app: Page, offset: number, shape: "list" | "gap"): Promi
       d.setDate(d.getDate() + days);
       const month = d.toLocaleDateString("en-US", { month: "short" });
       const day = d.getDate();
-      if (kind === "list") return `${month} ${day}`;
+      const isAnotherYear = d.getFullYear() !== new Date().getFullYear();
+      if (kind === "list")
+        return isAnotherYear ? `${month} ${day}, ${d.getFullYear()}` : `${month} ${day}`;
       return `${d.toLocaleDateString("en-US", { weekday: "short" })} ${month} ${day}`;
     },
     [offset, shape] as const
