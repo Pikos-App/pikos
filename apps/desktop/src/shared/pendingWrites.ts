@@ -38,6 +38,11 @@ export async function flushPendingWrites(): Promise<void> {
   await settleAll(drains);
 }
 
+/** `flushPendingProducers` for a caller that has to queue its own write in the same tick. */
+export function handOverPendingEdits(): void {
+  for (const flush of producers) void flush();
+}
+
 /** Hand every editor's unsaved content to the write queue, without draining it. */
 export async function flushPendingProducers(): Promise<void> {
   await settleAll(producers);

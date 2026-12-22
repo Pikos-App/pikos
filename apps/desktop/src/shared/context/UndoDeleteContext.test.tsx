@@ -1,5 +1,5 @@
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePages } from "@/shared/context/PagesContext";
@@ -148,8 +148,8 @@ describe("requestDeletePages", () => {
 
     expect(hook.result.current.undo.hiddenPageIds.size).toBe(0);
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
-    expect(restoreSpy).toHaveBeenCalledWith(pageId);
-    expect(restoreSpy).toHaveBeenCalledWith(otherId);
+    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(pageId));
+    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(otherId));
   });
 
   it("reads as a single delete when the selection holds one page", async () => {
@@ -301,7 +301,7 @@ describe("undo action", () => {
 
     expect(hook.result.current.undo.hiddenPageIds.size).toBe(0);
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
-    expect(restoreSpy).toHaveBeenCalledWith(pageId);
+    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(pageId));
   });
 
   it("restores a folder — removes from hidden set and calls restoreFolder", async () => {
@@ -318,7 +318,7 @@ describe("undo action", () => {
 
     expect(hook.result.current.undo.hiddenFolderIds.size).toBe(0);
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
-    expect(restoreSpy).toHaveBeenCalledWith(folderId);
+    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(folderId));
   });
 });
 

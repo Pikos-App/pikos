@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { EditorSettingsProvider } from "@/shared/context/EditorSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
+import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
@@ -36,11 +37,17 @@ afterEach(() => {
 interface App {
   pages: ReturnType<typeof usePages>;
   ui: ReturnType<typeof useUI>;
+  undo: ReturnType<typeof useUndoDelete>;
   workspace: ReturnType<typeof useWorkspace>;
 }
 
 function Probe({ onApp }: { onApp: (app: App) => void }) {
-  const app = { pages: usePages(), ui: useUI(), workspace: useWorkspace() };
+  const app = {
+    pages: usePages(),
+    ui: useUI(),
+    undo: useUndoDelete(),
+    workspace: useWorkspace(),
+  };
   useEffect(() => {
     onApp(app);
   });
@@ -86,6 +93,54 @@ it("opens a page holding a page link without React refusing a flushSync mid-comm
     String(args[0]).includes("flushSync")
   );
   expect(flushSyncWarnings).toEqual([]);
+});
+
+it("writes words typed just before a delete ahead of it, and Undo restores after both", async () => {
+  let latest: App | null = null;
+  renderWithProviders(
+    <EditorSettingsProvider>
+      <TooltipProvider>
+        <EditorPane />
+        <Probe onApp={(app) => (latest = app)} />
+      </TooltipProvider>
+    </EditorSettingsProvider>
+  );
+  const app = () => latest!;
+  await act(async () => {
+    await app().workspace.selectWorkspace();
+  });
+  let id = "";
+  await act(async () => {
+    id = (await app().pages.createPage({ title: "Draft" })).id;
+  });
+  await act(async () => {
+    app().ui.openPage(id);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  const writes: string[] = [];
+  for (const method of ["updatePage", "softDeletePage", "restorePage"] as const) {
+    const original = MockStorageAdapter.prototype[method] as (...args: unknown[]) => unknown;
+    vi.spyOn(MockStorageAdapter.prototype, method).mockImplementation(function (
+      this: MockStorageAdapter,
+      ...args: unknown[]
+    ) {
+      writes.push(method);
+      return original.apply(this, args) as never;
+    });
+  }
+
+  const body = await screen.findByRole("textbox", { name: "Page content" });
+  await act(async () => {
+    (body as HTMLElement & { editor: Editor }).editor.commands.insertContent("last words");
+    app().undo.requestDeletePage({ id, title: "Draft" });
+    await Promise.resolve();
+  });
+  await act(async () => {
+    app().undo.toastItems[0]!.action!.onClick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+
+  expect(writes).toEqual(["updatePage", "softDeletePage", "restorePage"]);
 });
 
 it("retrying a save that failed sends the typed body again", async () => {
