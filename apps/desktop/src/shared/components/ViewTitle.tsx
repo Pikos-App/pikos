@@ -12,7 +12,7 @@ export function ViewTitle({
   headingRef?: Ref<HTMLHeadingElement>;
 }) {
   return (
-    <div className="min-w-0 px-[18px] pt-1 pb-2">
+    <div className="min-w-0 px-[calc(18px*var(--ui-text-scale,1))] pt-1 pb-2">
       <h1
         className="type-title truncate rounded-sm text-foreground focus-ring"
         ref={headingRef}

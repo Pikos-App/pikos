@@ -200,8 +200,9 @@ export function PageListItem({
               <div className="min-w-0 flex-1">
                 <span
                   className={cn(
+                    // Padded, with the row's height kept, so the clip spares descenders.
                     // eslint-disable-next-line pikos/no-bare-outline-none -- the title is edited in place here, where the caret shows focus
-                    "type-body block leading-none font-medium! transition-[color] outline-none",
+                    "type-body -my-[0.2em] block py-[0.2em] leading-none font-medium! transition-[color] outline-none",
                     isRenaming
                       ? "cursor-text overflow-hidden whitespace-nowrap caret-foreground"
                       : "truncate",

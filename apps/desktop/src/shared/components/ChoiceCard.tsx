@@ -32,7 +32,7 @@ export function ChoiceCard({
       {icon}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="type-body-sm font-medium! text-foreground">{title}</span>
-        <span className="type-ui-sm text-text-secondary">{helper}</span>
+        <span className="type-ui-sm text-pretty text-text-secondary">{helper}</span>
       </span>
       <ChevronRight
         aria-hidden
