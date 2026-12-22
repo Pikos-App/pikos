@@ -861,6 +861,10 @@ pub async fn write_page_body_impl(
     markdown: &str,
     version: &str,
 ) -> AppResult<BodyEdited> {
+    // Read before the version: a save landing between the two is then refused, not taken as the base.
+    let Some(stored) = live_body(pool, id).await? else {
+        return Err(AppError::NotFound(format!("page {id}")));
+    };
     let current: Option<String> =
         sqlx::query_scalar("SELECT updated_at FROM pages WHERE id = ? AND deleted_at IS NULL")
             .bind(id)
@@ -875,9 +879,6 @@ pub async fn write_page_body_impl(
              and write over that version"
         )));
     }
-    let Some(stored) = live_body(pool, id).await? else {
-        return Err(AppError::NotFound(format!("page {id}")));
-    };
 
     let mut doc = pikos_core::markdown_to_prosemirror(markdown)
         .map_err(|pikos_core::Refused(why)| AppError::Invalid(why))?;

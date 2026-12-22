@@ -2780,6 +2780,7 @@ fn temp_home() -> PathBuf {
     home
 }
 
+// qa: CLI-20:2
 #[test]
 fn skill_prints_the_pikos_skill() {
     let out = skill(&temp_home(), &[]);
@@ -2789,6 +2790,7 @@ fn skill_prints_the_pikos_skill() {
     assert!(text.starts_with("---\nname: pikos\n"), "{text}");
 }
 
+// qa: CLI-20:2
 #[test]
 fn skill_install_writes_the_skill_under_home_and_keeps_a_changed_copy_unless_forced() {
     let home = temp_home();
@@ -2804,6 +2806,8 @@ fn skill_install_writes_the_skill_under_home_and_keeps_a_changed_copy_unless_for
 
     assert_eq!(code(&first), 0, "{first:?}");
     assert_eq!(code(&again), 0, "{again:?}");
+    let repeated = String::from_utf8([again.stdout, again.stderr].concat()).unwrap();
+    assert!(repeated.contains("already current"), "{repeated}");
     assert_ne!(code(&refused), 0);
     let why = String::from_utf8(refused.stderr).unwrap();
     assert!(why.contains("--force"), "{why}");

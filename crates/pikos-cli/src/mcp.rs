@@ -552,17 +552,23 @@ async fn call_tool(
             }
             to_value(&edit_page(pool, &require_str(args, "id")?, &edits).await?)
         }
-        "write_page" => to_value(
-            &write_page(
-                pool,
-                &require_str(args, "id")?,
-                args.get("markdown")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default(),
-                &require_str(args, "version")?,
+        "write_page" => {
+            // Not `require_str`: an empty string clears a page on purpose, a missing one never does.
+            let Some(markdown) = args.get("markdown").and_then(Value::as_str) else {
+                return Err(CliError::usage(
+                    "write_page needs markdown, the page's whole new body. An empty string clears the page.",
+                ));
+            };
+            to_value(
+                &write_page(
+                    pool,
+                    &require_str(args, "id")?,
+                    markdown,
+                    &require_str(args, "version")?,
+                )
+                .await?,
             )
-            .await?,
-        ),
+        }
         "update_page" => {
             let page = update_page(
                 pool,
