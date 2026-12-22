@@ -1,6 +1,7 @@
 import { parseISO } from "date-fns";
 import { describe, expect, it } from "vitest";
 
+import type { EdgeRequest } from "./person";
 import { referrerToCount } from "./referrer";
 
 const NOW = parseISO("2026-10-04T12:00:00Z");
@@ -12,17 +13,24 @@ function view(
   referer: string | null,
   {
     agent = CHROME,
+    cf,
     method = "GET",
     status = 200,
     type = "text/html; charset=utf-8",
-  }: { agent?: string; method?: string; status?: number; type?: string } = {},
+  }: {
+    agent?: string;
+    cf?: EdgeRequest["cf"];
+    method?: string;
+    status?: number;
+    type?: string;
+  } = {}
 ) {
   const headers = new Headers({ "user-agent": agent });
   if (referer) headers.set("referer", referer);
   return referrerToCount(
-    new Request("https://pikos.app/download", { headers, method }),
+    Object.assign(new Request("https://pikos.app/download", { headers, method }), { cf }),
     new Response(null, { headers: { "content-type": type }, status }),
-    NOW,
+    NOW
   );
 }
 
@@ -53,6 +61,12 @@ describe("referrerToCount", () => {
 
   it("does not count bots or scripts", () => {
     expect(view("https://example.com/", { agent: "curl/8.7.1" })).toBeNull();
-    expect(view("https://example.com/", { agent: "Mozilla/5.0 (compatible; Googlebot/2.1)" })).toBeNull();
+    expect(
+      view("https://example.com/", { agent: "Mozilla/5.0 (compatible; Googlebot/2.1)" })
+    ).toBeNull();
+  });
+
+  it("does not count a current browser on a cloud server", () => {
+    expect(view("https://example.com/", { cf: { asn: 16509 } })).toBeNull();
   });
 });

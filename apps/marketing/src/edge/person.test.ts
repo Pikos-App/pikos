@@ -1,12 +1,19 @@
 import { parseISO } from "date-fns";
 import { describe, expect, it } from "vitest";
 
-import { isPerson } from "./person";
+import { type EdgeRequest, isPerson } from "./person";
 
 const NOW = parseISO("2026-10-04T12:00:00Z");
 
+function from(userAgent: string, cf?: EdgeRequest["cf"]): EdgeRequest {
+  return Object.assign(
+    new Request("https://pikos.app/", { headers: { "user-agent": userAgent } }),
+    { cf }
+  );
+}
+
 function agent(userAgent: string) {
-  return isPerson(new Request("https://pikos.app/", { headers: { "user-agent": userAgent } }), NOW);
+  return isPerson(from(userAgent), NOW);
 }
 
 const chrome = (major: number) =>
@@ -41,6 +48,24 @@ describe("isPerson", () => {
     expect(agent("")).toBe(false);
     expect(agent("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")).toBe(false);
     expect(agent(chrome(154).replace("Chrome/", "HeadlessChrome/"))).toBe(false);
-    expect(agent(chrome(154).replace("(KHTML, like Gecko)", "(KHTML, like Gecko; compatible; BuiltWith/1.4)"))).toBe(false);
+    expect(
+      agent(
+        chrome(154).replace("(KHTML, like Gecko)", "(KHTML, like Gecko; compatible; BuiltWith/1.4)")
+      )
+    ).toBe(false);
+  });
+
+  it("does not count a current browser on a cloud server or a CI runner", () => {
+    const [amazon, hetzner, githubActions] = [16509, 24940, 8075];
+    for (const asn of [amazon, hetzner, githubActions]) {
+      expect(isPerson(from(chrome(154), { asn }), NOW)).toBe(false);
+    }
+  });
+
+  it("counts people on home broadband, a VPN carrier and iCloud Private Relay", () => {
+    const [comcast, m247, akamai] = [7922, 9009, 36183];
+    for (const asn of [comcast, m247, akamai]) {
+      expect(isPerson(from(chrome(154), { asn }), NOW)).toBe(true);
+    }
   });
 });
