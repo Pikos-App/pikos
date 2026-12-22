@@ -83,9 +83,13 @@ export interface OverflowPill {
 const MIN_PILL_HEIGHT_PX = 14;
 
 /** A pill's label is sized by count of characters at this width each (px at zoom 1), plus
- *  `PILL_PADDING_PX`. The calendar's small UI text averages under it. */
-const PILL_CHAR_PX = 5.5;
-const PILL_PADDING_PX = 8;
+ *  `PILL_PADDING_PX` for its padding and border. The calendar's small UI text averages under it. */
+const PILL_CHAR_PX = 6.5;
+const PILL_PADDING_PX = 10;
+
+/** A block the pill overlaps by no more than this (px at zoom 1) still leaves the pill in free
+ *  space: a pill a few pixels into the edge of a page's body covers only its fill. */
+const PILL_SLIVER_PX = 12;
 
 /** Gap kept between a pill and the column's right edge. */
 const PILL_EDGE_PX = 2;
@@ -214,21 +218,22 @@ function placePill(
   const x0 = columnWidth - PILL_EDGE_PX - widthPx;
   const x1 = columnWidth - PILL_EDGE_PX;
 
-  const sharesX = (left: number, right: number) => left < x1 - 0.5 && x0 + 0.5 < right;
+  const overlapPx = (leftPct: number, widthPct: number) =>
+    Math.min(((leftPct + widthPct) / 100) * columnWidth, x1) -
+    Math.max((leftPct / 100) * columnWidth, x0);
   const crosses = (top: number, bottom: number, y: number) => top < y + height && y < bottom;
-  const blocksInX = visible.filter((b) =>
-    sharesX((b.leftPct / 100) * columnWidth, ((b.leftPct + b.widthPct) / 100) * columnWidth)
+  const blocksInX = visible.filter((b) => overlapPx(b.leftPct, b.widthPct) > 0.5);
+  const blocksUnder = blocksInX.filter(
+    (b) => overlapPx(b.leftPct, b.widthPct) > PILL_SLIVER_PX * zoom
   );
-  const pillsInX = placed.filter((p) =>
-    sharesX((p.leftPct / 100) * columnWidth, ((p.leftPct + p.widthPct) / 100) * columnWidth)
-  );
+  const pillsInX = placed.filter((p) => overlapPx(p.leftPct, p.widthPct) > 0.5);
 
   function spotAt(y: number): "taken" | "body" | "free" {
     const onPill = pillsInX.some((p) => crosses(p.top, p.top + p.height, y));
     const onTitle = blocksInX.some((b) => crosses(b.top, b.top + titleZoneHeight(b, zoom), y));
     if (onPill || onTitle) return "taken";
 
-    return blocksInX.some((b) => crosses(b.top, b.top + b.height, y)) ? "body" : "free";
+    return blocksUnder.some((b) => crosses(b.top, b.top + b.height, y)) ? "body" : "free";
   }
 
   const foldTop = Math.min(...ordered.map((b) => b.top));
