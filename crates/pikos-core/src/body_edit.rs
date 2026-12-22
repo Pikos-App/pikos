@@ -379,12 +379,15 @@ fn quoted(text: &str) -> String {
 
 fn not_found(markdown: &str, old: &str) -> Unplaced {
     let lines: Vec<&str> = old.lines().filter(|l| !l.trim().is_empty()).collect();
-    let probe = lines
-        .iter()
-        .find(|line| !markdown.contains(*line))
-        .or(lines.first())
-        .copied()
-        .unwrap_or(old);
+    let missing = lines.iter().find(|line| !markdown.contains(*line)).copied();
+    if missing.is_none() && lines.len() > 1 {
+        return Unplaced(format!(
+            "each line of {} is on the page, but not joined that way. Check the blank lines between \
+             paragraphs and the two spaces that end a line before a line break",
+            quoted(old)
+        ));
+    }
+    let probe = missing.or(lines.first().copied()).unwrap_or(old);
     let closest = markdown
         .lines()
         .enumerate()

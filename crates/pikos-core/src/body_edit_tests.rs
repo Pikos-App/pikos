@@ -142,6 +142,26 @@ fn text_not_on_the_page_names_the_closest_line() {
 }
 
 #[test]
+fn lines_on_the_page_but_joined_another_way_say_so() {
+    let before = stored("First.\n\nSecond.");
+
+    let err = edit(&before, &[replace("First.\nSecond.", "x")]).unwrap_err();
+
+    assert!(err.0.contains("not joined that way"), "{}", err.0);
+    assert!(!err.0.contains("isn't on the page"), "{}", err.0);
+}
+
+#[test]
+fn an_edit_to_a_numbered_list_keeps_the_lists_nested_in_it() {
+    let before = stored("1. one\n   - sub a\n     1. deep\n2. two");
+
+    let edited = edit(&before, &[replace("2. two", "2. TWO")]).unwrap();
+
+    let markdown = prosemirror_to_markdown(&serde_json::from_str(&edited.content).unwrap());
+    assert_eq!(markdown, "1. one\n   - sub a\n     1. deep\n2. TWO\n");
+}
+
+#[test]
 fn text_on_the_page_more_than_once_names_each_line() {
     let before = stored("- [ ] call\n\nSome text.\n\n- [ ] call");
 

@@ -77,14 +77,14 @@ pub(crate) fn block_pieces(nodes: &[Value]) -> Vec<String> {
         match list_family(node) {
             Some(family) => {
                 let alternate = previous.is_some_and(|(f, alt)| f == family && !alt);
-                render_block(&mut piece, node, 0);
+                render_block(&mut piece, node, "");
                 if alternate {
                     piece = with_alternate_marker(&piece, family);
                 }
                 previous = Some((family, alternate));
             }
             None => {
-                render_block(&mut piece, node, 0);
+                render_block(&mut piece, node, "");
                 if !is_empty_paragraph(node) {
                     previous = None;
                 }
@@ -111,7 +111,8 @@ pub(crate) fn is_empty_paragraph(node: &Value) -> bool {
             .is_none_or(|a| a.is_empty())
 }
 
-fn render_block(out: &mut String, node: &Value, depth: usize) {
+/// `indent` is what each line of a block nested in a list opens with: its parents' markers' widths.
+fn render_block(out: &mut String, node: &Value, indent: &str) {
     let node_type = node.get("type").and_then(|t| t.as_str()).unwrap_or("");
     match node_type {
         "paragraph" => {
@@ -161,7 +162,7 @@ fn render_block(out: &mut String, node: &Value, depth: usize) {
         "bulletList" => {
             if let Some(items) = node.get("content").and_then(|c| c.as_array()) {
                 for item in items {
-                    render_list_item(out, item, depth, None);
+                    render_list_item(out, item, indent, None);
                 }
             }
         }
@@ -173,14 +174,14 @@ fn render_block(out: &mut String, node: &Value, depth: usize) {
                 .unwrap_or(1) as usize;
             if let Some(items) = node.get("content").and_then(|c| c.as_array()) {
                 for (i, item) in items.iter().enumerate() {
-                    render_list_item(out, item, depth, Some(start + i));
+                    render_list_item(out, item, indent, Some(start + i));
                 }
             }
         }
         "taskList" => {
             if let Some(items) = node.get("content").and_then(|c| c.as_array()) {
                 for item in items {
-                    render_task_item(out, item, depth);
+                    render_task_item(out, item, indent);
                 }
             }
         }
@@ -290,28 +291,29 @@ fn render_quote(out: &mut String, content: &[Value]) {
     }
 }
 
-fn render_list_item(out: &mut String, item: &Value, depth: usize, ordered_index: Option<usize>) {
-    let indent = "  ".repeat(depth);
+fn render_list_item(out: &mut String, item: &Value, indent: &str, ordered_index: Option<usize>) {
     let bullet = match ordered_index {
         Some(n) => format!("{}. ", n),
         None => "- ".to_string(),
     };
+    // Under the marker's text, or markdown reads a list there as one beside this item.
+    let nested = format!("{indent}{}", " ".repeat(bullet.len()));
 
     if let Some(content) = item.get("content").and_then(|c| c.as_array()) {
         for (i, child) in content.iter().enumerate() {
             let child_type = child.get("type").and_then(|t| t.as_str()).unwrap_or("");
             if i == 0 {
-                out.push_str(&indent);
+                out.push_str(indent);
                 out.push_str(&bullet);
                 render_inline_content(out, child);
                 out.push('\n');
             } else {
                 match child_type {
                     "bulletList" | "orderedList" | "taskList" => {
-                        render_block(out, child, depth + 1);
+                        render_block(out, child, &nested);
                     }
                     _ => {
-                        out.push_str(&indent);
+                        out.push_str(indent);
                         out.push_str(&" ".repeat(bullet.len()));
                         render_inline_content(out, child);
                         out.push('\n');
@@ -322,8 +324,7 @@ fn render_list_item(out: &mut String, item: &Value, depth: usize, ordered_index:
     }
 }
 
-fn render_task_item(out: &mut String, item: &Value, depth: usize) {
-    let indent = "  ".repeat(depth);
+fn render_task_item(out: &mut String, item: &Value, indent: &str) {
     let checked = item
         .get("attrs")
         .and_then(|a| a.get("checked"))
@@ -335,17 +336,17 @@ fn render_task_item(out: &mut String, item: &Value, depth: usize) {
         for (i, child) in content.iter().enumerate() {
             let child_type = child.get("type").and_then(|t| t.as_str()).unwrap_or("");
             if i == 0 {
-                out.push_str(&indent);
+                out.push_str(indent);
                 out.push_str(checkbox);
                 render_inline_content(out, child);
                 out.push('\n');
             } else {
                 match child_type {
                     "bulletList" | "orderedList" | "taskList" => {
-                        render_block(out, child, depth + 1);
+                        render_block(out, child, &format!("{indent}  "));
                     }
                     _ => {
-                        out.push_str(&indent);
+                        out.push_str(indent);
                         out.push_str(&" ".repeat(checkbox.len()));
                         render_inline_content(out, child);
                         out.push('\n');
@@ -435,7 +436,7 @@ fn escaped(text: &str, line_start: bool, within: Within) -> String {
                     && next.is_some_and(char::is_alphanumeric))
             }
             '<' => next.is_some_and(|n| n.is_ascii_alphabetic() || matches!(n, '/' | '!' | '?')),
-            ']' => next == Some('('),
+            ']' => next == Some('(') || (next == Some(':') && line_start && text.starts_with('[')),
             '&' => starts_an_entity(rest),
             '|' => within == Within::Cell,
             _ => false,
