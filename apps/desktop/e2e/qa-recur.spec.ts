@@ -905,11 +905,11 @@ appTest(
       }
     );
 
-    await appTest.step("RECUR-03 This and earlier dates marks one done page per day", async () => {
+    await appTest.step("RECUR-03 All open days marks one done page per day", async () => {
       await overdueSeries(app, "pushups every day", "pushups");
       await app.getByRole("button", { exact: true, name: "Complete" }).click();
       await scopeDialog(app)
-        .getByRole("button", { name: /This and earlier dates/ })
+        .getByRole("button", { name: /All \d+ open days/ })
         .click();
       await expect(scopeDialog(app)).toHaveCount(0);
       await expect(doneRows("pushups")).toHaveCount(3);

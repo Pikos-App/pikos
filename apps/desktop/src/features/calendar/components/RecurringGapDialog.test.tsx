@@ -98,9 +98,9 @@ describe("RecurringGapDialog", () => {
     const thisDate = within(dialog).getByRole("button", { name: /^This date/ });
     expect(thisDate).toHaveFocus();
     expect(thisDate).toHaveAttribute("data-default");
-    expect(
-      within(dialog).getByRole("button", { name: /^This and earlier dates/ })
-    ).not.toHaveAttribute("data-default");
+    expect(within(dialog).getByRole("button", { name: /^All \d+ open days/ })).not.toHaveAttribute(
+      "data-default"
+    );
   });
 
   it("a delete names the day it deletes and lists the same days as a tick", async () => {

@@ -457,7 +457,7 @@ appTest(
 );
 
 // Ticking an overdue recurring head (today > head, with intermediate occurrences) asks only for scope: "This date"
-// resolves the head's own day and leaves the rest open, "This and earlier dates" clones a done page per missed
+// resolves the head's own day and leaves the rest open, "All N open days" clones a done page per missed
 // day. Raw `page` fixture, as in the snap-forward test above.
 
 /** Daily recurring head anchored Mon 2026-06-08, with "now" jumped to Thu
@@ -499,7 +499,7 @@ appTest(
     await expect(page.getByRole("dialog")).toContainText(/Complete .*standup.* for /);
     await expect(page.getByRole("dialog")).not.toContainText(/occurrence/i);
     await expect(page.getByRole("button", { name: /^This date/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /This and earlier dates/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /All \d+ open days/ })).toBeVisible();
 
     await page.getByRole("button", { name: /^This date/ }).click();
     await expect(page.getByText(/3 days before today are still open/)).not.toBeVisible();
@@ -521,7 +521,7 @@ appTest(
       .click();
 
     await expect(page.getByText(/3 days before today are still open/)).toBeVisible();
-    await page.getByRole("button", { name: /This and earlier dates/ }).click();
+    await page.getByRole("button", { name: /All \d+ open days/ }).click();
     await expect(page.getByText(/3 days before today are still open/)).not.toBeVisible();
 
     // Mon, Tue and Wed each land as their own done page; the head moves to today.
@@ -579,7 +579,7 @@ appTest(
     const items = await seedOverdueDailyRecurring(page);
     const { before, calendar } = await deleteFirstOverdueVirtual(page);
 
-    await page.getByRole("button", { name: /This and earlier dates/ }).click();
+    await page.getByRole("button", { name: /All \d+ open days/ }).click();
 
     // Tue and Wed are dismissed, and today's occurrence stops being a virtual — the
     // head advanced onto it once Mon went to the skip-set.
