@@ -112,13 +112,15 @@ const PILL_FREE_REACH_CHIPS = 4;
  *
  * Each run of folded pages that overlap gets one pill. It goes in free space at or soon after
  * their time, else in the body of a page drawn over that time, and never on a drawn title or
- * another pill: a pill over a title hid it and took clicks aimed at that page.
+ * another pill: a pill over a title hid it and took clicks aimed at that page. It ends by
+ * `bottomPx`, where the drawn hours do, even if that leaves it on a title.
  */
 export function collapseUnderWidth(
   blocks: CalendarBlock[],
   columnWidth: number,
   chipHeight: number = COMPACT_BLOCK_HEIGHT,
-  zoom = 1
+  zoom = 1,
+  bottomPx = Number.POSITIVE_INFINITY
 ): { visible: CalendarBlock[]; pills: OverflowPill[] } {
   if (columnWidth <= 0) return { pills: [], visible: blocks };
 
@@ -153,7 +155,7 @@ export function collapseUnderWidth(
   const pills: OverflowPill[] = [];
   const foldedRuns = groupByPixelOverlap(blocks.filter((b) => folded.has(b)));
   for (const run of foldedRuns) {
-    pills.push(placePill(run, visible, pills, { chipHeight, columnWidth, zoom }));
+    pills.push(placePill(run, visible, pills, { bottomPx, chipHeight, columnWidth, zoom }));
   }
 
   return { pills, visible };
@@ -196,6 +198,7 @@ function titleZoneHeight(block: CalendarBlock, zoom: number): number {
 }
 
 interface PillMetrics {
+  bottomPx: number;
   columnWidth: number;
   chipHeight: number;
   zoom: number;
@@ -205,7 +208,7 @@ function placePill(
   run: CalendarBlock[],
   visible: CalendarBlock[],
   placed: OverflowPill[],
-  { chipHeight, columnWidth, zoom }: PillMetrics
+  { bottomPx, chipHeight, columnWidth, zoom }: PillMetrics
 ): OverflowPill {
   const ordered = [...run].sort(
     (a, b) =>
@@ -247,12 +250,14 @@ function placePill(
     ...blocksInX.flatMap((b) => [b.top + titleZoneHeight(b, zoom), b.top + b.height]),
     ...pillsInX.map((p) => p.top + p.height),
   ];
-  const candidates = [...new Set(edges.filter((y) => y >= foldTop))].sort((a, b) => a - b);
+  const candidates = [...new Set(edges.filter((y) => y >= foldTop && y + height <= bottomPx))].sort(
+    (a, b) => a - b
+  );
   const freeReach = foldBottom + PILL_FREE_REACH_CHIPS * chipHeight;
   const top =
     candidates.find((y) => y <= freeReach && spotAt(y) === "free") ??
     candidates.find((y) => spotAt(y) !== "taken") ??
-    foldTop;
+    Math.min(foldTop, bottomPx - height);
 
   return {
     blocks: ordered,
@@ -511,7 +516,8 @@ export function buildDayBlocks(
 }
 
 /**
- * Connected components of events whose tops are close enough for their headers to collide, as
+ * Connected components of events drawn over each other whose tops are close enough for their
+ * headers to collide, as
  * cluster indices, each sorted by `compareRawOrder` and the components by their first member.
  *
  * A chip clashes with another event only when it lands in that event's header area, and two
@@ -526,7 +532,8 @@ function findTextCollisionComponents(cluster: RawBlock[], zoom: number): number[
       const b = cluster[j]!;
       const gap = Math.abs(a.top - b.top);
       const threshold = a.isCompact && b.isCompact ? CHIP_COLLISION_GAP_PX : CASCADE_MIN_TOP_GAP_PX;
-      if (fallsShortOf(gap, threshold * zoom)) {
+      // Back to back, a page starts where the one before ends, clear of its header.
+      if (isRunningAt(a, b) && fallsShortOf(gap, threshold * zoom)) {
         adj[i]!.push(j);
         adj[j]!.push(i);
       }
@@ -774,7 +781,11 @@ function buildRawBlock(
   const isCompact = !isContinuationAfter && fallsShortOf(height, metrics.stackedBlockMinHeight);
   // Overlap is decided in time, so a floored block claims the minutes its height covers, or a
   // 9:00 reminder drawn 24 minutes tall would sit on a 9:15 event.
-  const overlapMin = Math.max(visualDurationMin, (height / metrics.hourHeight) * 60);
+  // A page carried over from the day before claims only what's left of it.
+  const remainingMin = isContinuationBefore
+    ? clockMinutesBetween(visualStart, realEnd)
+    : visualDurationMin;
+  const overlapMin = Math.max(remainingMin, (height / metrics.hourHeight) * 60);
   const overlapEnd = isContinuationAfter ? visualEnd : addClockMinutes(visualStart, overlapMin);
 
   return {

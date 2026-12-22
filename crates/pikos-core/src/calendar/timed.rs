@@ -109,8 +109,14 @@ fn build_raw(
     let overlap_end = if is_continuation_after {
         visual_end
     } else {
+        // A page carried over from the day before claims only what's left of it.
+        let remaining = if is_continuation_before {
+            (real_end - visual_start).num_milliseconds() as f64 / 60_000.0
+        } else {
+            visual_duration
+        };
         // Truncated to the millisecond, as a JavaScript Date is.
-        let overlap_ms = (visual_duration.max(height) * 60_000.0) as i64;
+        let overlap_ms = (remaining.max(height) * 60_000.0) as i64;
         visual_start + Duration::milliseconds(overlap_ms)
     };
 

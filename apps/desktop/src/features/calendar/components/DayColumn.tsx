@@ -181,7 +181,8 @@ export function DayColumn({
     blocks,
     columnWidth,
     metrics.compactBlockHeight,
-    metrics.zoom
+    metrics.zoom,
+    geometry.config.bottomCollapsed ? geometry.middleEnd : geometry.totalHeight
   );
   const blockKeyList = blockKeys(visibleBlocks, occurrences);
 
@@ -485,11 +486,12 @@ export function DayColumn({
             />
           );
         })}
-        {pills.map((pill) => (
-          // Keyed like its first block, so ticking a page in its open list keeps the list open.
+        {pills.map((pill, i) => (
+          // Keyed by place, so ticking, deleting or renaming a page in its open list, the first one
+          // included, keeps the list open.
           <OverflowPill
             folderColors={folderColorMap}
-            key={blockKeys(pill.blocks, occurrences)[0]}
+            key={i}
             occurrences={occurrences}
             onOpen={onPageDoubleClick}
             pill={pill}

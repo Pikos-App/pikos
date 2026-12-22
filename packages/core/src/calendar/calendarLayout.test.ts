@@ -112,6 +112,48 @@ describe("collapseUnderWidth", () => {
     expect(pills).toEqual([]);
   });
 
+  it("draws short meetings back to back inside a longer page, each on its own row", () => {
+    const pages = [
+      page("Deep work", "09:00", "12:00"),
+      page("First", "10:00", "10:30"),
+      page("Second", "10:30", "11:00"),
+      page("Third", "11:00", "11:30"),
+    ];
+    for (const width of [WEEK_COLUMN_1440, 200, 400]) {
+      const { pills, visible } = layout(pages, width);
+      expect(pills).toEqual([]);
+      const lefts = ["First", "Second", "Third"].map((title) => byTitle(visible, title).leftPct);
+      expect(new Set(lefts).size).toBe(1);
+    }
+  });
+
+  it("draws the morning at full width once a page from the night before has ended", () => {
+    const sleep = makePage({
+      id: "sleep",
+      scheduledEnd: "2026-03-15T06:00:00",
+      scheduledStart: "2026-03-14T22:00:00",
+      title: "Sleep",
+    });
+    const { visible } = layout([sleep, page("Run", "06:30", "07:30")], WEEK_COLUMN_1440);
+
+    expect(byTitle(visible, "Run").leftPct).toBe(0);
+  });
+
+  it("keeps a late pill above the bottom of the drawn hours", () => {
+    const metrics = computeCalendarMetrics(64, 1);
+    const pages = ["A", "B", "C", "D"].map((title) => page(title, "22:45", "23:45"));
+    const { pills } = collapseUnderWidth(
+      buildDayBlocks(pages, day, metrics),
+      WEEK_COLUMN_1440,
+      metrics.compactBlockHeight,
+      1,
+      metrics.gridHeight
+    );
+
+    expect(pills).toHaveLength(1);
+    expect(pills[0]!.top + pills[0]!.height).toBeLessThanOrEqual(metrics.gridHeight);
+  });
+
   it("draws every page of a chain where no more than three run at once", () => {
     const pages = [
       page("Page 1", "17:00", "19:00"),
