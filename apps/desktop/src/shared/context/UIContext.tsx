@@ -96,6 +96,8 @@ export interface UIContextValue {
   takeBodyFocus: (pageId: string) => boolean;
   /** The words a search found in the page's body, once, as the page opens. */
   takeFindWords: (pageId: string) => string | null;
+  /** Counts opens that carry find words, so the page already in the editor hears one too. */
+  findRequests: number;
 }
 
 const UIContext = createContext<UIContextValue | null>(null);
@@ -183,8 +185,9 @@ export function UIProvider({ children }: { children: ReactNode }) {
     setRightPanelRaw(panel);
   }
 
-  // The database answers whether the pages the editor remembers are still open: at launch, and
-  // after a change from outside, since another process can trash the page that's open here.
+  // The database answers whether the pages the editor remembers can still be shown. At launch a
+  // completed page doesn't come back; after a change from outside only a trashed one closes, since
+  // a page being read stays put once it's done.
   const openIdsRef = useRef<(string | null)[]>([]);
   useEffect(() => {
     openIdsRef.current = [activePageId, lastEditorPageId];
@@ -192,19 +195,22 @@ export function UIProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!viewCache || !workspace) return;
     let cancelled = false;
-    function closeIfGone(cache: NonNullable<typeof viewCache>) {
+    function closeUnless(
+      cache: NonNullable<typeof viewCache>,
+      isShowable: (page: PageSummary) => boolean
+    ) {
       const [active, last] = openIdsRef.current;
       const ids = [active, last].filter((id): id is string => id != null);
       if (ids.length === 0) return;
       void cache.currentRows(ids).then((found) => {
         if (cancelled) return;
-        const open = new Set(found.filter(isOpen).map((p) => p.id));
-        if (active != null && !open.has(active)) setActivePage(null);
-        if (last != null && !open.has(last)) setLastEditorPageId(null);
+        const showable = new Set(found.filter(isShowable).map((p) => p.id));
+        if (active != null && !showable.has(active)) setActivePage(null);
+        if (last != null && !showable.has(last)) setLastEditorPageId(null);
       });
     }
-    closeIfGone(viewCache);
-    const unsubscribe = viewCache.onOutsideChange(() => closeIfGone(viewCache));
+    closeUnless(viewCache, isOpen);
+    const unsubscribe = viewCache.onOutsideChange(() => closeUnless(viewCache, () => true));
     return () => {
       cancelled = true;
       unsubscribe();
@@ -223,6 +229,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   // A ref, not state: the editor reads it once, as the page's content lands, and nothing renders it.
   const bodyFocusRef = useRef<string | null>(null);
   const findWordsRef = useRef<{ pageId: string; words: string } | null>(null);
+  const [findRequests, setFindRequests] = useState(0);
 
   /** `openPage` without the focus request, so render can call it: render may not write a ref. */
   function showPage(id: string) {
@@ -250,6 +257,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
     const id = typeof page === "string" ? page : page.id;
     bodyFocusRef.current = options?.focusBody ? id : null;
     findWordsRef.current = options?.findWords ? { pageId: id, words: options.findWords } : null;
+    if (options?.findWords) setFindRequests((count) => count + 1);
     historyRef.current = visitPage(historyRef.current, id, {
       browsed: options?.browsed ?? false,
       showing: activePageId,
@@ -323,6 +331,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
     activeViewId,
     calendarScrollRequest,
     dialogPrefill,
+    findRequests,
     flashPageBlock,
     focusZen,
     getSortMode,

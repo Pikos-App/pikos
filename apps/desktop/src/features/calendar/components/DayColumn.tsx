@@ -29,7 +29,6 @@ import {
   chipFolderStyle,
   WEEKEND_TINT_CLASS,
 } from "../utils/calendarColors";
-import { DROP_WHEN_CLASS, DROP_WHEN_FLIP_PX, dropWhenLabel } from "../utils/dropWhen";
 import { NowIndicator } from "./NowIndicator";
 import { OverflowPill } from "./OverflowPill";
 import { PageBlock } from "./PageBlock";
@@ -41,7 +40,7 @@ const PILL_OUTER_EDGE_PAD = 2;
  * Pills hug the band's outer edge, leaving its inner edge clear for straddling blocks to intrude.
  */
 function makeCollapsedBandPill(
-  pageIds: string[],
+  blocks: CalendarBlock[],
   bandTop: number,
   bandHeight: number,
   edge: "top" | "bottom"
@@ -51,7 +50,7 @@ function makeCollapsedBandPill(
     edge === "top"
       ? bandTop + PILL_OUTER_EDGE_PAD
       : bandTop + bandHeight - pillHeight - PILL_OUTER_EDGE_PAD;
-  return { countOnly: false, height: pillHeight, leftPct: 0, pageIds, top, widthPct: 100 };
+  return { blocks, countOnly: false, height: pillHeight, leftPct: 0, top, widthPct: 100 };
 }
 
 export interface BlockDragStartInfo {
@@ -146,8 +145,8 @@ export function DayColumn({
 
   const rawBlocks = buildDayBlocks(pages, day, metrics);
   const {
-    bottomCollapsedPageIds,
-    topCollapsedPageIds,
+    bottomCollapsed,
+    topCollapsed,
     visible: blocks,
   } = remapBlocksForCollapse(rawBlocks, geometry, metrics.compactBlockHeight);
   const isToday = isSameDay(now, day);
@@ -182,10 +181,10 @@ export function DayColumn({
     blocks,
     columnWidth,
     metrics.compactBlockHeight,
-    metrics.zoom
+    metrics.zoom,
+    geometry.config.bottomCollapsed ? geometry.middleEnd : geometry.totalHeight
   );
   const blockKeyList = blockKeys(visibleBlocks, occurrences);
-  const pagesById = new Map(pages.map((p) => [p.id, p]));
 
   const [draft, setDraft] = useState<{ startY: number; endY: number } | null>(null);
 
@@ -376,13 +375,6 @@ export function DayColumn({
             data-drag-ghost
             style={{ height: dragGhost.height, left: 2, right: 2, top: dragGhost.top }}
           >
-            <span
-              className={DROP_WHEN_CLASS}
-              data-below={dragGhost.top < DROP_WHEN_FLIP_PX || undefined}
-              data-drop-when
-            >
-              {dropWhenLabel(mapYToDate(dragGhost.top, day, geometry))}
-            </span>
             <div
               className={cn(
                 "h-full w-full overflow-hidden opacity-80",
@@ -494,28 +486,33 @@ export function DayColumn({
             />
           );
         })}
-        {pills.map((pill) => (
+        {pills.map((pill, i) => (
+          // Keyed by place, so ticking, deleting or renaming a page in its open list, the first one
+          // included, keeps the list open.
           <OverflowPill
-            key={pill.pageIds[0]}
+            folderColors={folderColorMap}
+            key={i}
+            occurrences={occurrences}
             onOpen={onPageDoubleClick}
-            pagesById={pagesById}
             pill={pill}
           />
         ))}
 
-        {topCollapsedPageIds.length > 0 && (
+        {topCollapsed.length > 0 && (
           <OverflowPill
+            folderColors={folderColorMap}
+            occurrences={occurrences}
             onOpen={onPageDoubleClick}
-            pagesById={pagesById}
-            pill={makeCollapsedBandPill(topCollapsedPageIds, 0, geometry.topBandHeight, "top")}
+            pill={makeCollapsedBandPill(topCollapsed, 0, geometry.topBandHeight, "top")}
           />
         )}
-        {bottomCollapsedPageIds.length > 0 && (
+        {bottomCollapsed.length > 0 && (
           <OverflowPill
+            folderColors={folderColorMap}
+            occurrences={occurrences}
             onOpen={onPageDoubleClick}
-            pagesById={pagesById}
             pill={makeCollapsedBandPill(
-              bottomCollapsedPageIds,
+              bottomCollapsed,
               geometry.middleEnd,
               geometry.bottomBandHeight,
               "bottom"

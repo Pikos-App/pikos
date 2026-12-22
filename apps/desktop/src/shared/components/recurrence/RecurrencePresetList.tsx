@@ -85,9 +85,10 @@ export function RecurrenceCustomToggle({
       onClick={onToggleCustom}
       type="button"
     >
-      <MenuItemCheck checked={isCustomShape} />
       <span className="flex-1">Custom…</span>
-      {!isCustomShape && (
+      {isCustomShape ? (
+        <MenuItemCheck checked />
+      ) : (
         <ChevronDown
           aria-hidden="true"
           className={cn(

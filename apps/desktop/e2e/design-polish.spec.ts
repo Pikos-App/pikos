@@ -648,3 +648,21 @@ appTest("an empty menu and an empty search say so in one 13pt tertiary line", as
   expect(await computed(searchLine, "font-size")).toBe("13px");
   expect(await computed(searchLine, "color")).toBe(tertiary);
 });
+
+appTest("a list row's title keeps its descenders without growing its row", async ({ app }) => {
+  await quickAdd(app, "Buy groceries today");
+  const title = app.locator("[data-row-title]", { hasText: "Buy groceries" });
+  await expect(title).toBeVisible();
+
+  const measured = await title.evaluate((el: HTMLElement) => {
+    const style = getComputedStyle(el);
+    const size = parseFloat(style.fontSize);
+    const descender = parseFloat(style.paddingBottom);
+    const outer = el.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+
+    return { descender: descender / size, outer, size };
+  });
+  // The system font's descenders reach just under a fifth of its size below a line-height of 1.
+  expect(measured.descender).toBeGreaterThanOrEqual(0.18);
+  expect(measured.outer).toBeCloseTo(measured.size, 0);
+});

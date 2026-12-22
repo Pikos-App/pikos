@@ -523,7 +523,10 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   }
   useKeyboardShortcut(
     "Space",
-    () => {
+    (e) => {
+      // Not `repeat: false`, which would let the held key scroll the list.
+      if (e.repeat) return;
+
       if (selectedPageIds.size > 0) {
         void toggleSelected();
       } else if (activePage) {
@@ -905,7 +908,11 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         );
 
       case "empty-completed":
-        return <div className="type-ui-sm px-3 py-3 text-muted-foreground">No completed pages</div>;
+        return (
+          <div className="type-ui-sm px-[calc(18px*var(--ui-text-scale,1))] py-3 text-muted-foreground">
+            No completed pages
+          </div>
+        );
 
       case "placeholder":
         return <div aria-hidden style={{ height: placeholderHeight(density) }} />;
@@ -1012,7 +1019,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
 
       {hasMultiSelection && (
         <div
-          className="type-ui-sm mt-auto border-t border-border px-3 py-1.5 text-muted-foreground"
+          className="type-ui-sm mt-auto border-t border-border px-[calc(18px*var(--ui-text-scale,1))] py-1.5 text-muted-foreground"
           role="status"
         >
           <span className="tabular-nums">{selectedPageIds.size}</span> selected · right-click for

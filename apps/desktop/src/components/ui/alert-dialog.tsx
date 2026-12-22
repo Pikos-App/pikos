@@ -115,7 +115,7 @@ function AlertDialogDescription({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Description>) {
   return (
     <AlertDialogPrimitive.Description
-      className={cn("text-base text-muted-foreground", className)}
+      className={cn("text-base text-pretty text-muted-foreground", className)}
       data-slot="alert-dialog-description"
       {...props}
     />

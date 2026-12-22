@@ -6,7 +6,7 @@ import { PropertyChipContext } from "@/shared/components/propertyChip";
 import { setPlatform } from "@/shared/platform";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
-import { reminderChipName, reminderChipValue, ReminderDropdown } from "./ReminderDropdown";
+import { reminderChipName, ReminderDropdown } from "./ReminderDropdown";
 
 afterEach(() => {
   cleanup();
@@ -65,7 +65,7 @@ describe("ReminderDropdown while the system blocks notifications", () => {
 });
 
 describe("the reminder chip", () => {
-  it("names the reminder that will ring and shows its time beside the bell", async () => {
+  it("names the reminder that will ring and shows only the bell", async () => {
     setPlatform(new NoopPlatformAdapter());
     renderWithProviders(
       <PropertyChipContext.Provider value>
@@ -74,21 +74,7 @@ describe("the reminder chip", () => {
     );
 
     const chip = await screen.findByRole("button", { name: "Reminder: 10 minutes before" });
-    expect(chip.textContent).toBe("10 min");
-  });
-
-  it("shows only the bell outside the properties row", async () => {
-    setPlatform(new NoopPlatformAdapter());
-    renderWithProviders(<ReminderDropdown pageId="p1" />);
-
-    const bell = await screen.findByRole("button", { name: "Reminder: 10 minutes before" });
-    expect(bell.textContent).toBe("");
-  });
-
-  it("shows the first reminder and counts the rest", () => {
-    expect(reminderChipValue([60, 10, 1440])).toBe("10 min +2");
-    expect(reminderChipValue([60])).toBe("1 hour");
-    expect(reminderChipValue([])).toBeNull();
+    expect(chip.textContent).toBe("");
   });
 
   it("reads every reminder, earliest first", () => {

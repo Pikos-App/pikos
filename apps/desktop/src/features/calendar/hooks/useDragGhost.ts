@@ -2,8 +2,6 @@ import type { CollapseGeometry } from "@pikos/core";
 import { formatTimeRange, mapYToDate } from "@pikos/core";
 import { useRef, useState } from "react";
 
-import { DROP_WHEN_FLIP_PX, dropWhenLabel } from "../utils/dropWhen";
-
 export interface GhostContent {
   folderColor: string | undefined;
   height: number;
@@ -23,7 +21,6 @@ export interface UseDragGhostResult {
   setGhostContent: (next: GhostContent | null) => void;
   ghostRefCallback: (el: HTMLDivElement | null) => void;
   ghostTimeLabelRefCallback: (el: HTMLParagraphElement | null) => void;
-  ghostWhenRefCallback: (el: HTMLSpanElement | null) => void;
   positionGhost: (dayIndex: number, top: number, height: number) => void;
   showGhost: () => void;
   hideGhost: () => void;
@@ -44,7 +41,6 @@ export function useDragGhost({
   const [ghostContent, setGhostContent] = useState<GhostContent | null>(null);
   const ghostElRef = useRef<HTMLDivElement | null>(null);
   const ghostTimeLabelRef = useRef<HTMLParagraphElement | null>(null);
-  const ghostWhenRef = useRef<HTMLSpanElement | null>(null);
   const pendingPositionRef = useRef<{
     dayIndex: number;
     top: number;
@@ -63,17 +59,11 @@ export function useDragGhost({
     const day = days[dayIndex];
     if (!day) return;
 
-    const start = mapYToDate(top, day, geometry);
     if (ghostTimeLabelRef.current) {
       ghostTimeLabelRef.current.textContent = formatTimeRange(
-        start,
+        mapYToDate(top, day, geometry),
         mapYToDate(top + height, day, geometry)
       );
-    }
-    const when = ghostWhenRef.current;
-    if (when) {
-      when.textContent = dropWhenLabel(start);
-      when.toggleAttribute("data-below", top < DROP_WHEN_FLIP_PX);
     }
   }
 
@@ -108,15 +98,10 @@ export function useDragGhost({
     ghostTimeLabelRef.current = el;
   }
 
-  function ghostWhenRefCallback(el: HTMLSpanElement | null) {
-    ghostWhenRef.current = el;
-  }
-
   return {
     ghostContent,
     ghostRefCallback,
     ghostTimeLabelRefCallback,
-    ghostWhenRefCallback,
     hideGhost,
     positionGhost,
     queueInitialPosition,

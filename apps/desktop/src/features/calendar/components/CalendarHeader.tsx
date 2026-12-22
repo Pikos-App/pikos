@@ -47,13 +47,15 @@ export function CalendarHeader({
       <h2
         aria-label={`Visible ${unit}`}
         aria-live="polite"
-        className="flex min-w-0 flex-1 items-baseline gap-2 truncate pl-1"
+        className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden pl-1 whitespace-nowrap"
         title={rangeLabel ? `${monthTitle}, ${rangeLabel}` : monthTitle}
       >
-        <span className="type-heading-sm font-semibold! text-foreground">{monthTitle}</span>
+        <span className="type-heading-sm shrink-0 font-semibold! text-foreground">
+          {monthTitle}
+        </span>
         {rangeLabel && " "}
         {rangeLabel && (
-          <span className="type-heading-sm font-normal! text-text-tertiary tabular-nums">
+          <span className="type-heading-sm min-w-0 truncate font-normal! text-text-tertiary tabular-nums">
             {rangeLabel}
           </span>
         )}

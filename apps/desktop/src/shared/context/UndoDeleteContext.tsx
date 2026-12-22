@@ -88,13 +88,15 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     return ids;
   }
 
-  function undoPages(toastId: string) {
+  /** `deleted` settles once the delete is written; a restore ahead of it would be undone by it. */
+  function undoPages(toastId: string, deleted: Promise<unknown>) {
     captureListMotion({ isRestoring: true });
-    for (const id of releasePages(toastId)) void restorePage(id);
+    const ids = releasePages(toastId);
+    void deleted.finally(() => Promise.all(ids.map((id) => restorePage(id))));
     removeToast(toastId);
   }
 
-  function undoFolder(undoId: string) {
+  function undoFolder(undoId: string, deleted: Promise<unknown>) {
     captureListMotion({ isRestoring: true });
     pendingDeleteIds.current.delete(undoId);
     const folderId = undoId.slice(FOLDER_UNDO_PREFIX.length);
@@ -104,7 +106,7 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
       next.delete(folderId);
       return next;
     });
-    void restoreFolder(folderId);
+    void deleted.finally(() => restoreFolder(folderId));
     removeToast(undoId);
   }
 
@@ -124,11 +126,11 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     if (activePageId && ids.includes(activePageId)) setActivePage(null);
     setHiddenPageIds((prev) => new Set([...prev, ...ids]));
     const label = isSingle ? `Deleted ${quoteTitle(first.title)}` : `Deleted ${ids.length} pages`;
+    const deleted = Promise.all(ids.map((id) => softDeletePage(id)));
     setToastItems((prev) => [
       ...prev,
-      { action: { label: "Undo", onClick: () => undoPages(toastId) }, id: toastId, label },
+      { action: { label: "Undo", onClick: () => undoPages(toastId, deleted) }, id: toastId, label },
     ]);
-    for (const id of ids) void softDeletePage(id);
   }
 
   function requestDeletePage(page: Pick<PageSummary, "id" | "title">) {
@@ -146,16 +148,16 @@ export function UndoDeleteProvider({ children }: { children: ReactNode }) {
     setHiddenFolderIds((prev) => new Set([...prev, folder.id]));
     const suffix =
       pageCount > 0 ? ` and its ${pageCount} ${pageCount === 1 ? "page" : "pages"}` : "";
+    const deleted = softDeleteFolder(folder.id);
     setToastItems((prev) => [
       ...prev,
       {
-        action: { label: "Undo", onClick: () => undoFolder(undoId) },
+        action: { label: "Undo", onClick: () => undoFolder(undoId, deleted) },
         duration: 16000,
         id: undoId,
         label: `Deleted ${quoteTitle(folder.name)}${suffix}`,
       },
     ]);
-    void softDeleteFolder(folder.id);
   }
 
   function handleToastDismiss(id: string) {

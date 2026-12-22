@@ -353,7 +353,7 @@ appTest(
       await nameTitle(app, "Early bird");
       await collapseTop.click();
       await calendar
-        .getByRole("button", { name: /^\d+ more pages?$/ })
+        .getByRole("button", { name: /^\d+ more pages?: / })
         .first()
         .click();
       await expect(app.getByRole("button", { name: /^Early bird/ }).first()).toBeVisible();

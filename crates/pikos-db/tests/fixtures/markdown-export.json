@@ -241,6 +241,8 @@
       },
       "markdown": "\\<b>not html\\</b> \\&amp; [not\\](a link)\n",
       "blocks": [{ "type": "paragraph", "text": "<b>not html</b> &amp; [not](a link)" }]
-    }
+    },
+    {"name": "a list under a numbered item sits under its text, so it stays nested", "doc": {"type": "doc", "content": [{"type": "orderedList", "attrs": {"start": 9}, "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "nine"}]}, {"type": "bulletList", "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "sub a"}]}]}]}]}, {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "ten"}]}, {"type": "bulletList", "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "sub b"}]}]}]}]}]}]}, "markdown": "9. nine\n   - sub a\n10. ten\n    - sub b\n", "blocks": [{"type": "orderedList", "text": "ninesub a\ntensub b"}]},
+    {"name": "a line that would define a link stays text", "doc": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "[Docs]: https://pikos.app"}]}]}, "markdown": "[Docs\\]: https://pikos.app\n", "blocks": [{"type": "paragraph", "text": "[Docs]: https://pikos.app"}]}
   ]
 }

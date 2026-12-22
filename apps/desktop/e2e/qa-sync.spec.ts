@@ -101,7 +101,6 @@ appTest(
           return new Date(tokyoTenAm).getHours() - 12;
         });
         await app.getByRole("button", { name: `Tokyo sync, ${hour}–${hour}:30pm` }).click();
-        // During the event itself the app says when it ends instead.
         await expect(app.getByRole("dialog")).toContainText(
           new RegExp(`Today ${hour}:00pm · 30m|Now, until ${hour}:30pm`)
         );
@@ -328,7 +327,7 @@ appTest(
         .toMatch(/^rgb/);
       return color;
     };
-    const panelSwatch = () => app.getByRole("button", { name: "Colour for Personal" });
+    const panelSwatch = () => app.getByRole("button", { name: "Color for Personal" });
     const same = async () => {
       const icon = await readSidebarColor();
       await openSyncPanel(app);
@@ -751,7 +750,7 @@ appTest(
         await expect(dialog).toContainText(
           `5 days before today are still open: ${headDay}, ${await dayLabel(app, -4, "gap")}, and 3 more.`
         );
-        await dialog.getByRole("button", { name: /This and earlier dates/ }).click();
+        await dialog.getByRole("button", { name: /All \d+ open days/ }).click();
         await expect(dialog).not.toBeVisible();
         await expect(app.getByText(/read-only/i)).toHaveCount(0);
         await expect(dateLabel(head)).toHaveAttribute("aria-label", /Date: \d{1,2}:\d{2}[ap]m/);

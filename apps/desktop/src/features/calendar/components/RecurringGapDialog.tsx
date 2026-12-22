@@ -74,7 +74,7 @@ export function RecurringGapDialog() {
                 : `Marks all ${allDates.length} days done.`
             }
             onClick={() => confirm("all")}
-            title="This and earlier dates"
+            title={`All ${allDates.length} open days`}
           />
         </div>
 

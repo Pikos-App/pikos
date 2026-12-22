@@ -239,6 +239,15 @@ appTest(
     await app.keyboard.press("Escape");
     await expect(find).toHaveCount(0);
     await expect(body.locator(".find-match")).toHaveCount(0);
+
+    // The page is already open now, so the result switches nothing.
+    await app.keyboard.press(mod("Mod+k"));
+    await dialog.getByPlaceholder("Search pages").fill("retailmenot");
+    await expect(dialog.getByText("Order the frame")).toBeVisible();
+    await app.keyboard.press("Enter");
+    await expect(find).toHaveValue("retailmenot");
+    await expect(find).toBeFocused();
+    await expect(match).toHaveText("RetailMeNot");
   }
 );
 

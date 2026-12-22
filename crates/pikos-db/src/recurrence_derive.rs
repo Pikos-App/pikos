@@ -314,6 +314,7 @@ struct WindowSeries {
     rrule_exdates: String,
     base_start: String,
     base_end: Option<String>,
+    synced_zone: Option<String>,
 }
 
 /// Distinct pages whose rule yields an open occurrence starting inside the inclusive
@@ -337,22 +338,37 @@ pub(crate) async fn recurring_pages_in_window(
     created_before: Option<&str>,
 ) -> AppResult<Vec<String>> {
     let starts = recurring_starts_in_window(pool, lo, hi, timed_only, created_before).await?;
-    Ok(starts.into_iter().map(|(page_id, _)| page_id).collect())
+    let mut pages: Vec<String> = starts.into_iter().map(|s| s.page_id).collect();
+    // One series' occurrences come together, and a page has one rule.
+    pages.dedup();
+    Ok(pages)
 }
 
-/// Each page of [`recurring_pages_in_window`] with the start of its first open occurrence in
-/// the window, a local wall clock.
+/// One open occurrence of a series.
+pub(crate) struct SeriesStart {
+    pub page_id: String,
+    /// On the rule's own clock.
+    pub start: String,
+    /// The rule's zone while its calendar is synced, whose clock isn't the viewer's; `None` for a
+    /// native series.
+    pub zone: Option<String>,
+}
+
+/// Every open occurrence starting in the window, whose bounds are on each rule's own clock.
 pub(crate) async fn recurring_starts_in_window(
     pool: &SqlitePool,
     lo: &str,
     hi: &str,
     timed_only: bool,
     created_before: Option<&str>,
-) -> AppResult<Vec<(String, String)>> {
+) -> AppResult<Vec<SeriesStart>> {
     // CROSS JOIN fixes the order, rules first, with or without statistics: `gather_statistics`.
     let series: Vec<WindowSeries> = sqlx::query_as(
         "SELECT r.id AS rule_id, r.page_id, r.rrule, r.rrule_exdates,
-                r.scheduled_start AS base_start, r.scheduled_end AS base_end
+                r.scheduled_start AS base_start, r.scheduled_end AS base_end,
+                CASE WHEN EXISTS(SELECT 1 FROM page_sync sy
+                                 WHERE sy.page_id = r.page_id AND sy.sync_state = 'active')
+                     THEN r.timezone END AS synced_zone
          FROM page_recurrence_rules r
          CROSS JOIN pages p ON p.id = r.page_id
          WHERE p.deleted_at IS NULL
@@ -365,7 +381,7 @@ pub(crate) async fn recurring_starts_in_window(
     .fetch_all(pool)
     .await?;
 
-    let mut pages = Vec::new();
+    let mut starts = Vec::new();
     for s in series {
         let mut conn = pool.acquire().await?;
         let excl = exclusion_union(&mut conn, &s.page_id, &s.rule_id, &s.rrule_exdates).await?;
@@ -387,16 +403,18 @@ pub(crate) async fn recurring_starts_in_window(
                 continue;
             }
         };
-        let first = occurrences.into_iter().find(|o| {
+        let open = occurrences.into_iter().filter(|o| {
             floor
                 .as_deref()
                 .is_none_or(|f| o.original_date.as_str() >= f)
         });
-        if let Some(first) = first {
-            pages.push((s.page_id, first.scheduled_start));
-        }
+        starts.extend(open.map(|o| SeriesStart {
+            page_id: s.page_id.clone(),
+            start: o.scheduled_start,
+            zone: s.synced_zone.clone(),
+        }));
     }
-    Ok(pages)
+    Ok(starts)
 }
 
 #[derive(sqlx::FromRow)]

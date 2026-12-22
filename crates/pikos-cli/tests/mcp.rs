@@ -969,6 +969,39 @@ async fn write_page_with_the_body_read_page_gave_leaves_it_unedited() {
 }
 
 #[tokio::test]
+async fn write_page_without_markdown_is_refused_and_an_empty_one_clears_the_page() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(dbs, vec![page_of_markdown("Plan", "Keep me.")]).await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+    let read = server.call(2, "read_page", json!({ "id": ids[0] }));
+    let version = &read["version"];
+    for (id, args) in [
+        (3, json!({ "id": ids[0], "version": version })),
+        (
+            4,
+            json!({ "id": ids[0], "version": version, "markdown": null }),
+        ),
+    ] {
+        let refused = server.call_expecting_error(id, "write_page", args);
+        assert_eq!(refused["error"]["kind"], "Usage", "{refused}");
+    }
+    let kept = server.call(5, "read_page", json!({ "id": ids[0] }));
+    server.call(
+        6,
+        "write_page",
+        json!({ "id": ids[0], "version": version, "markdown": "" }),
+    );
+    let cleared = server.call(7, "read_page", json!({ "id": ids[0] }));
+    server.shutdown();
+
+    assert_eq!(kept["markdown"], "Keep me.\n");
+    assert_eq!(cleared["markdown"].as_str().unwrap().trim(), "");
+}
+
+#[tokio::test]
 async fn write_page_refuses_a_version_the_page_has_moved_past() {
     let db = unique_db();
     let dbs = db.to_str().unwrap();
@@ -988,6 +1021,7 @@ async fn write_page_refuses_a_version_the_page_has_moved_past() {
     assert_eq!(read["markdown"], "Typed on the Mac.\n");
 }
 
+// qa: CLI-19:3
 #[tokio::test]
 async fn edit_page_changes_one_line_and_replies_with_the_lines_around_it() {
     let db = unique_db();
@@ -1033,6 +1067,7 @@ async fn edit_page_changes_one_line_and_replies_with_the_lines_around_it() {
     assert_eq!(changed.len(), 1);
 }
 
+// qa: CLI-19:3
 #[tokio::test]
 async fn edit_page_takes_several_edits_and_an_append_in_one_call() {
     let db = unique_db();
@@ -1066,6 +1101,43 @@ async fn edit_page_takes_several_edits_and_an_append_in_one_call() {
     assert_eq!(
         read["markdown"],
         "## Dec 18\n\n### Decisions\n\nShip it.\n\n## Dec 17\n\n### Decisions\n\nShip too.\n\n- [ ] milk\n- [ ] eggs\n"
+    );
+}
+
+// qa: CLI-19:3
+#[tokio::test]
+async fn edit_page_refuses_text_the_page_lacks_and_names_the_closest_line() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(
+        dbs,
+        vec![page_of_markdown(
+            "Plan",
+            "Notes.\n\n- [ ] Call Sam about the lease",
+        )],
+    )
+    .await;
+
+    let mut server = Server::start(dbs);
+    handshake(&mut server);
+    let refused = server.call_expecting_error(
+        2,
+        "edit_page",
+        json!({ "id": ids[0], "edits": [
+            { "old": "- [ ] Call Sam about the lese", "new": "- [x] Call Sam" },
+        ]}),
+    );
+    let read = server.call(3, "read_page", json!({ "id": ids[0] }));
+    server.shutdown();
+
+    let message = refused["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("the closest line is 3: \"- [ ] Call Sam about the lease\""),
+        "{message}"
+    );
+    assert_eq!(
+        read["markdown"],
+        "Notes.\n\n- [ ] Call Sam about the lease\n"
     );
 }
 

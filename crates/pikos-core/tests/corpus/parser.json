@@ -311,6 +311,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2026-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "sun_noon",
       "result": {
@@ -319,6 +334,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2026-03-16T15:00:00"
           },
           "type": "single"
         }
@@ -364,6 +394,21 @@
             "tags": [],
             "title": "Call",
             "content": "tomorrow at 3pm"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2026-03-15T12:05:00"
           },
           "type": "single"
         }
@@ -447,6 +492,35 @@
       }
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mum.",
       "ref": "sun_noon",
       "result": {
@@ -470,6 +544,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2026-03-19T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -942,6 +1259,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2027-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "sun_noon",
       "result": {
@@ -958,6 +1335,21 @@
             "scheduledEnd": "2026-03-16T17:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
+          "type": "recurring"
         }
       }
     },
@@ -1079,6 +1471,53 @@
             "tags": [],
             "title": "Notes",
             "content": "line one\nline two"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-16",
+            "scheduledEnd": "2026-03-20"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-16",
+            "scheduledEnd": "2026-03-20"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2026-12-28"
           },
           "type": "single"
         }
@@ -1269,6 +1708,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "sun_noon",
       "result": {
@@ -1370,6 +1823,30 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "sun_noon",
       "result": {
@@ -1414,6 +1891,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2026-12-22",
+            "scheduledEnd": "2026-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "sun_noon",
       "result": {
@@ -1422,6 +1915,68 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-03-28",
+            "scheduledEnd": "2026-04-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -1780,6 +2335,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2026-03-15T12:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "sun_noon",
       "result": {
@@ -2029,6 +2599,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2026-03-16"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2026-03-15T13:00:00"
           },
           "type": "single"
         }
@@ -4836,6 +5421,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2026-03-16"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "sun_noon",
       "result": {
@@ -6281,6 +6882,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "sun_noon",
       "result": {
@@ -6686,6 +7302,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2026-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "wed_noon",
       "result": {
@@ -6694,6 +7325,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2026-03-19T15:00:00"
           },
           "type": "single"
         }
@@ -6739,6 +7385,21 @@
             "tags": [],
             "title": "Call",
             "content": "tomorrow at 3pm"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2026-03-18T12:05:00"
           },
           "type": "single"
         }
@@ -6822,6 +7483,35 @@
       }
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mum.",
       "ref": "wed_noon",
       "result": {
@@ -6845,6 +7535,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2026-03-19T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -7317,6 +8250,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2027-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "wed_noon",
       "result": {
@@ -7333,6 +8326,21 @@
             "scheduledEnd": "2026-03-19T17:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
+          "type": "recurring"
         }
       }
     },
@@ -7454,6 +8462,53 @@
             "tags": [],
             "title": "Notes",
             "content": "line one\nline two"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-23",
+            "scheduledEnd": "2026-03-27"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-23",
+            "scheduledEnd": "2026-03-27"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2026-12-28"
           },
           "type": "single"
         }
@@ -7644,6 +8699,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "wed_noon",
       "result": {
@@ -7745,6 +8814,30 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "wed_noon",
       "result": {
@@ -7789,6 +8882,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2026-12-22",
+            "scheduledEnd": "2026-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "wed_noon",
       "result": {
@@ -7797,6 +8906,68 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-03-28",
+            "scheduledEnd": "2026-04-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -8155,6 +9326,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2026-03-18T12:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "wed_noon",
       "result": {
@@ -8404,6 +9590,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2026-03-19"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2026-03-18T13:00:00"
           },
           "type": "single"
         }
@@ -11205,6 +12406,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2026-03-23"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "wed_noon",
       "result": {
@@ -12645,6 +13862,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "wed_noon",
       "result": {
@@ -13050,6 +14282,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2026-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "mon_morning",
       "result": {
@@ -13058,6 +14305,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2026-03-17T15:00:00"
           },
           "type": "single"
         }
@@ -13103,6 +14365,21 @@
             "tags": [],
             "title": "Call",
             "content": "tomorrow at 3pm"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2026-03-16T08:05:00"
           },
           "type": "single"
         }
@@ -13186,6 +14463,35 @@
       }
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mum.",
       "ref": "mon_morning",
       "result": {
@@ -13209,6 +14515,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2026-03-19T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -13681,6 +15230,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2027-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "mon_morning",
       "result": {
@@ -13697,6 +15306,21 @@
             "scheduledEnd": "2026-03-17T17:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260320T235959",
+          "type": "recurring"
         }
       }
     },
@@ -13818,6 +15442,53 @@
             "tags": [],
             "title": "Notes",
             "content": "line one\nline two"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-16",
+            "scheduledEnd": "2026-03-20"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-16",
+            "scheduledEnd": "2026-03-20"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2026-12-28"
           },
           "type": "single"
         }
@@ -14008,6 +15679,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "mon_morning",
       "result": {
@@ -14109,6 +15794,30 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "mon_morning",
       "result": {
@@ -14153,6 +15862,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2026-12-22",
+            "scheduledEnd": "2026-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "mon_morning",
       "result": {
@@ -14161,6 +15886,68 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-03-28",
+            "scheduledEnd": "2026-04-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -14519,6 +16306,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2026-03-16T08:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "mon_morning",
       "result": {
@@ -14768,6 +16570,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2026-03-17"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2026-03-16T09:00:00"
           },
           "type": "single"
         }
@@ -17575,6 +19392,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2026-03-23"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "mon_morning",
       "result": {
@@ -19020,6 +20853,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "mon_morning",
       "result": {
@@ -19425,6 +21273,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2026-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "sat_late",
       "result": {
@@ -19433,6 +21296,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2026-03-22T15:00:00"
           },
           "type": "single"
         }
@@ -19478,6 +21356,21 @@
             "tags": [],
             "title": "Call",
             "content": "tomorrow at 3pm"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2026-03-21T22:35:00"
           },
           "type": "single"
         }
@@ -19561,6 +21454,35 @@
       }
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260327T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mum.",
       "ref": "sat_late",
       "result": {
@@ -19584,6 +21506,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2026-03-26T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -20056,6 +22221,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2027-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "sat_late",
       "result": {
@@ -20072,6 +22297,21 @@
             "scheduledEnd": "2026-03-22T17:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260327T235959",
+          "type": "recurring"
         }
       }
     },
@@ -20193,6 +22433,53 @@
             "tags": [],
             "title": "Notes",
             "content": "line one\nline two"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-23",
+            "scheduledEnd": "2026-03-27"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-23",
+            "scheduledEnd": "2026-03-27"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2026-12-28"
           },
           "type": "single"
         }
@@ -20383,6 +22670,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "sat_late",
       "result": {
@@ -20484,6 +22785,30 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "sat_late",
       "result": {
@@ -20528,6 +22853,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2026-12-22",
+            "scheduledEnd": "2026-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "sat_late",
       "result": {
@@ -20536,6 +22877,68 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-03-28",
+            "scheduledEnd": "2026-04-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -20894,6 +23297,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2026-03-21T22:35:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "sat_late",
       "result": {
@@ -21143,6 +23561,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2026-03-22"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2026-03-21T23:30:00"
           },
           "type": "single"
         }
@@ -23932,6 +26365,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2026-03-23"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "sat_late",
       "result": {
@@ -25366,6 +27815,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "sat_late",
       "result": {
@@ -25771,6 +28235,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2026-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "dst_eve",
       "result": {
@@ -25779,6 +28258,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2026-03-29T15:00:00"
           },
           "type": "single"
         }
@@ -25824,6 +28318,21 @@
             "tags": [],
             "title": "Call",
             "content": "tomorrow at 3pm"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2026-03-28T12:05:00"
           },
           "type": "single"
         }
@@ -25907,6 +28416,35 @@
       }
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260403T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mum.",
       "ref": "dst_eve",
       "result": {
@@ -25930,6 +28468,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2026-04-02T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -26402,6 +29183,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2027-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "dst_eve",
       "result": {
@@ -26418,6 +29259,21 @@
             "scheduledEnd": "2026-03-29T17:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20260403T235959",
+          "type": "recurring"
         }
       }
     },
@@ -26539,6 +29395,53 @@
             "tags": [],
             "title": "Notes",
             "content": "line one\nline two"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-30",
+            "scheduledEnd": "2026-04-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2026-03-30",
+            "scheduledEnd": "2026-04-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2026-12-28"
           },
           "type": "single"
         }
@@ -26729,6 +29632,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "dst_eve",
       "result": {
@@ -26830,6 +29747,30 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "dst_eve",
       "result": {
@@ -26874,6 +29815,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2026-12-22",
+            "scheduledEnd": "2026-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "dst_eve",
       "result": {
@@ -26882,6 +29839,68 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2026-03-28",
+            "scheduledEnd": "2026-04-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -27240,6 +30259,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2026-03-28T12:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "dst_eve",
       "result": {
@@ -27489,6 +30523,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2026-03-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2026-03-28T13:00:00"
           },
           "type": "single"
         }
@@ -30260,6 +33309,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2026-03-30"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "dst_eve",
       "result": {
@@ -31694,6 +34759,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "dst_eve",
       "result": {
@@ -32099,6 +35179,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2024-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "leap_day",
       "result": {
@@ -32107,6 +35202,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2024-03-01T15:00:00"
           },
           "type": "single"
         }
@@ -32152,6 +35262,21 @@
             "tags": [],
             "title": "Call",
             "content": "tomorrow at 3pm"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2024-02-29T09:05:00"
           },
           "type": "single"
         }
@@ -32235,6 +35360,35 @@
       }
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20240301T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mum.",
       "ref": "leap_day",
       "result": {
@@ -32258,6 +35412,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2024-02-29T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2024-12-14",
+            "scheduledEnd": "2024-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2024-12-14",
+            "scheduledEnd": "2024-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2024-12-14",
+            "scheduledEnd": "2024-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2024-12-14",
+            "scheduledEnd": "2024-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -32730,6 +36127,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2025-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "leap_day",
       "result": {
@@ -32746,6 +36203,21 @@
             "scheduledEnd": "2024-03-01T17:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20240301T235959",
+          "type": "recurring"
         }
       }
     },
@@ -32867,6 +36339,53 @@
             "tags": [],
             "title": "Notes",
             "content": "line one\nline two"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2024-03-04",
+            "scheduledEnd": "2024-03-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2024-03-04",
+            "scheduledEnd": "2024-03-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2024-12-28"
           },
           "type": "single"
         }
@@ -33057,6 +36576,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "leap_day",
       "result": {
@@ -33158,6 +36691,30 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 0,
+          "inputs": [],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "leap_day",
       "result": {
@@ -33202,6 +36759,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2024-12-22",
+            "scheduledEnd": "2024-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "leap_day",
       "result": {
@@ -33210,6 +36783,68 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2025-01-04",
+            "scheduledEnd": "2025-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2024-12-28",
+            "scheduledEnd": "2025-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2024-03-28",
+            "scheduledEnd": "2024-04-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -33568,6 +37203,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2024-02-29T09:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "leap_day",
       "result": {
@@ -33817,6 +37467,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2024-03-01"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2024-02-29T10:00:00"
           },
           "type": "single"
         }
@@ -36657,6 +40322,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2024-03-04"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "leap_day",
       "result": {
@@ -38132,6 +41813,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "leap_day",
       "result": {
@@ -38537,6 +42233,21 @@
       }
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "2 hour workshop",
+            "scheduledStart": "2027-12-16T14:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "3rd draft review",
       "ref": "year_end",
       "result": {
@@ -38545,6 +42256,21 @@
           "input": {
             "tags": [],
             "title": "3rd draft review"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "5 min break",
+            "scheduledStart": "2027-01-01T15:00:00"
           },
           "type": "single"
         }
@@ -38590,6 +42316,21 @@
             "tags": [],
             "title": "Call",
             "content": "tomorrow at 3pm"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call Sam",
+            "scheduledStart": "2026-12-31T23:05:00"
           },
           "type": "single"
         }
@@ -38673,6 +42414,35 @@
       }
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mom"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270101T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Call mum for five minutes"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Call mum.",
       "ref": "year_end",
       "result": {
@@ -38696,6 +42466,249 @@
             "tags": [],
             "title": "Coffee with Jordan",
             "scheduledStart": "2027-01-07T15:30:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2027-12-14",
+            "scheduledEnd": "2027-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2027-12-14",
+            "scheduledEnd": "2027-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [
+              "work"
+            ],
+            "title": "Conference",
+            "priority": "high",
+            "scheduledStart": "2027-12-14",
+            "scheduledEnd": "2027-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 through Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 thru Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 till Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 until Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-28",
+            "scheduledEnd": "2027-01-02"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2027-12-14",
+            "scheduledEnd": "2027-12-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Conference",
+            "scheduledStart": "2026-12-14",
+            "scheduledEnd": "2026-12-18"
           },
           "type": "single"
         }
@@ -39168,6 +43181,66 @@
       }
     },
     {
+      "input": "Five min",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "durationMinutes": 5,
+            "scheduledStart": "2026-12-16T14:00:00",
+            "scheduledEnd": "2026-12-16T14:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five min",
+            "scheduledStart": "2027-01-02T09:00:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Five minute journal"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "year_end",
       "result": {
@@ -39184,6 +43257,21 @@
             "scheduledEnd": "2027-01-01T17:00:00"
           },
           "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Gym"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270101T235959",
+          "type": "recurring"
         }
       }
     },
@@ -39305,6 +43393,53 @@
             "tags": [],
             "title": "Notes",
             "content": "line one\nline two"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Offsite",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Party until 11",
+            "scheduledStart": "2027-12-28"
           },
           "type": "single"
         }
@@ -39495,6 +43630,20 @@
       }
     },
     {
+      "input": "Review the week",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Review the week"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Review thursday 3 to 4pm",
       "ref": "year_end",
       "result": {
@@ -39596,6 +43745,112 @@
       }
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 6,
+          "inputs": [
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-04"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-06"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-08"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-11"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-13"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-15"
+            }
+          ],
+          "type": "finite"
+        }
+      }
+    },
+    {
+      "input": "Standup weekdays Jan 4 until Jan 15",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "count": 10,
+          "inputs": [
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-04"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-05"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-06"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-07"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-08"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-11"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-12"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-13"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-14"
+            },
+            {
+              "tags": [],
+              "title": "Standup",
+              "scheduledStart": "2027-01-15"
+            }
+          ],
+          "type": "finite"
+        }
+      }
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "year_end",
       "result": {
@@ -39640,6 +43895,22 @@
       }
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Take antibiotics",
+            "scheduledStart": "2027-12-22",
+            "scheduledEnd": "2027-12-29"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "Task //",
       "ref": "year_end",
       "result": {
@@ -39648,6 +43919,68 @@
           "input": {
             "tags": [],
             "title": "Task"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip",
+            "scheduledStart": "2027-01-04",
+            "scheduledEnd": "2027-01-08"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2027-12-28",
+            "scheduledEnd": "2028-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Trip and/or",
+            "scheduledStart": "2027-03-28",
+            "scheduledEnd": "2027-04-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "Vacation for a week"
           },
           "type": "single"
         }
@@ -40006,6 +44339,21 @@
       }
     },
     {
+      "input": "call in five min",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "call",
+            "scheduledStart": "2026-12-31T23:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "call last monday",
       "ref": "year_end",
       "result": {
@@ -40255,6 +44603,21 @@
             "tags": [],
             "title": "check https://example.com/a//b",
             "scheduledStart": "2027-01-01"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "check within an hour",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "check",
+            "scheduledStart": "2027-01-01T00:00:00"
           },
           "type": "single"
         }
@@ -43248,6 +47611,22 @@
       }
     },
     {
+      "input": "standup every monday until Dec 28, 2026",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "standup",
+            "scheduledStart": "2027-01-04"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261228T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "standup every monday until april 30",
       "ref": "year_end",
       "result": {
@@ -44848,6 +49227,21 @@
       }
     },
     {
+      "input": "water plants until Jan 5, 2027",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "water plants"
+          },
+          "rrule": "FREQ=DAILY;UNTIL=20270105T235959",
+          "type": "recurring"
+        }
+      }
+    },
+    {
       "input": "work every weekday 9am-5pm for 2 weeks",
       "ref": "year_end",
       "result": {
@@ -44943,7 +49337,7 @@
       }
     }
   ],
-  "inputCount": 386,
+  "inputCount": 426,
   "meta": {
     "generatedBy": "packages/core/scripts/gen-parity-corpus.ts",
     "note": "Golden output of the TypeScript reference implementation. Regenerate with `pnpm --filter @pikos/core gen:parity` after any intentional behaviour change, and review the diff — an unexpected line here is a regression, not a rebase.",

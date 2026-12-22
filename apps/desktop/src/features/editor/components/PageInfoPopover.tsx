@@ -64,7 +64,7 @@ export function PageInfoPopover({ editor, page }: PageInfoPopoverProps) {
             </div>
           )}
 
-          <div className="border-t border-border pt-3" />
+          <div className="border-t border-border" />
 
           <div className="space-y-1.5 text-xs">
             <InfoRow label="Created" value={relativeDate(page.createdAt)} />

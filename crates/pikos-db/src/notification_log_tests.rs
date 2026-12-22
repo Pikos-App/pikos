@@ -694,6 +694,39 @@ async fn the_first_page_ahead_can_be_a_series_occurrence_or_one_moved_onto_today
     assert_eq!(first.start, "2026-05-25T09:45:00");
 }
 
+#[tokio::test]
+async fn a_synced_series_from_another_zone_is_ahead_by_the_viewer_s_clock() {
+    // The device is UTC here, so 13:00 in Berlin is 11:00, and 10:30 there has already started.
+    let pool = test_pool().await;
+    for (id, start) in [
+        ("started", "2026-05-01T10:30:00"),
+        ("team sync", "2026-05-01T13:00:00"),
+    ] {
+        insert_page(&pool, id, "not_started", "2026-05-01T00:00:00").await;
+        insert_rule(&pool, id, start).await;
+        sqlx::query(
+            "UPDATE page_recurrence_rules SET timezone = 'Europe/Berlin' WHERE page_id = ?",
+        )
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        crate::pool::insert_test_page_sync(&pool, id, "active")
+            .await
+            .unwrap();
+    }
+
+    let first = first_timed_page_ahead(&pool, NOW_TS)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(
+        (first.title.as_str(), first.start.as_str()),
+        ("team sync", "2026-05-25T11:00:00")
+    );
+}
+
 // qa: NOTIF-17:5
 #[tokio::test]
 async fn no_page_is_ahead_once_today_s_timed_pages_have_started() {

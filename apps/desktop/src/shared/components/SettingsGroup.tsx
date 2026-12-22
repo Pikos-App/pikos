@@ -57,7 +57,7 @@ export function SettingsGroup({
         </div>
       )}
       {description && (
-        <p className="mt-[2px] px-[calc(14px*var(--ui-text-scale,1))] text-sm leading-[calc(16px*var(--ui-text-scale,1))] text-text-tertiary">
+        <p className="mt-[2px] px-[calc(14px*var(--ui-text-scale,1))] text-sm leading-[calc(16px*var(--ui-text-scale,1))] text-pretty text-text-tertiary">
           {description}
         </p>
       )}
@@ -171,7 +171,7 @@ export function SettingsRow({
           <p className={labelClass}>{label}</p>
         )}
         {description && (
-          <div className="mt-px text-sm leading-[calc(16px*var(--ui-text-scale,1))] text-text-tertiary">
+          <div className="mt-px text-sm leading-[calc(16px*var(--ui-text-scale,1))] text-pretty text-text-tertiary">
             {description}
           </div>
         )}

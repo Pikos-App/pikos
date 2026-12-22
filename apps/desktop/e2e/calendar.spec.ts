@@ -549,6 +549,181 @@ appTest("events in a collapsed band render as a clickable +N more pill", async (
   await expect(app.getByRole("button", { name: /Early bird/ }).first()).toBeVisible();
 });
 
+/** A block by the title it leads its accessible name with. */
+function blockNamed(app: Page, title: string) {
+  return calendarRegion(app).getByRole("button", { name: new RegExp(`^${title}, `) });
+}
+
+async function boxOf(target: Locator) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("no box: the target isn't drawn");
+  return box;
+}
+
+appTest(
+  "a chain of overlapping pages shows every page in a week column",
+  { tag: ["@CAL-37"] },
+  async ({ app }) => {
+    await app.setViewportSize({ height: 900, width: 1440 });
+    await quickAdd(app, "Planning today 5pm to 7pm");
+    await quickAdd(app, "Design today 5:45pm to 7:15pm");
+    await quickAdd(app, "Recap today 6:30pm to 7pm");
+    await quickAdd(app, "Dinner today 7:30pm to 9pm");
+    await openCalendarMode(app);
+
+    for (const title of ["Planning", "Design", "Recap", "Dinner"]) {
+      await expect(blockNamed(app, title)).toBeVisible();
+    }
+    await expect(
+      calendarRegion(app).getByRole("button", { name: /^\d+ more pages?: / })
+    ).toHaveCount(0);
+    // Each indents one step past what's running when it starts; Dinner starts a clear column.
+    const [planning, design, recap, dinner] = await Promise.all(
+      ["Planning", "Design", "Recap", "Dinner"].map((title) => boxOf(blockNamed(app, title)))
+    );
+    expect(design!.x).toBeGreaterThan(planning!.x);
+    expect(recap!.x).toBeGreaterThan(design!.x);
+    expect(dinner!.x).toBe(planning!.x);
+  }
+);
+
+appTest(
+  "same-time pages split longest first, and a pill clear of their titles says when the rest are",
+  { tag: ["@CAL-38"] },
+  async ({ app }) => {
+    await app.setViewportSize({ height: 900, width: 1440 });
+    await quickAdd(app, "Call dentist today 1pm to 1:15pm");
+    await quickAdd(app, "Deep work today 1pm to 4pm");
+    await quickAdd(app, "Review today 1pm to 2pm");
+    await quickAdd(app, "Standup today 1pm to 1:30pm");
+    await openCalendarMode(app);
+
+    const deepWork = await boxOf(blockNamed(app, "Deep work"));
+    const review = await boxOf(blockNamed(app, "Review"));
+    expect(deepWork.x).toBeLessThan(review.x);
+    expect(deepWork.y).toBe(review.y);
+
+    const pill = calendarRegion(app).getByRole("button", {
+      name: "2 more pages at 1pm: Standup, Call dentist",
+    });
+    await expect(pill).toHaveText("+2 at 1pm");
+    // In the free space under Review, off both titles.
+    expect((await boxOf(pill)).y).toBeGreaterThanOrEqual(review.y + review.height - 1);
+
+    // With different starts the earlier page takes the left, though the later one is longer.
+    await quickAdd(app, "Plan today 6pm to 7pm");
+    await quickAdd(app, "Write up today 6:30pm to 9pm");
+    const plan = await boxOf(blockNamed(app, "Plan"));
+    const writeUp = await boxOf(blockNamed(app, "Write up"));
+    expect(plan.x).toBeLessThan(writeUp.x);
+  }
+);
+
+/** Four pages at 1pm, of which a 1440 week column shows the two longest, and opens the pill's
+ *  list of the other two. */
+async function openOverflowList(app: Page) {
+  await app.setViewportSize({ height: 900, width: 1440 });
+  await quickAdd(app, "Call dentist today 1pm to 1:15pm");
+  await quickAdd(app, "Deep work today 1pm to 4pm");
+  await quickAdd(app, "Review today 1pm to 2pm");
+  await quickAdd(app, "Standup today 1pm to 1:30pm");
+  await openCalendarMode(app);
+  const pill = calendarRegion(app).getByRole("button", { name: /^2 more pages at 1pm: / });
+  await centreInView(pill);
+  await pill.click();
+  const list = app.getByRole("group", { name: "2 more at 1pm" });
+  await expect(list).toBeVisible();
+
+  return {
+    list,
+    row: (title: string) => list.getByRole("button", { name: new RegExp(`^${title}, `) }),
+  };
+}
+
+/** A row's checkbox sits first, inside the row's left padding. */
+async function tickRow(row: Locator) {
+  const box = await boxOf(row);
+  await row.click({ position: { x: 15, y: box.height / 2 } });
+}
+
+appTest(
+  "a page ticked in the overflow list completes with Undo, and the list stays open with it faded",
+  { tag: ["@CAL-39"] },
+  async ({ app }) => {
+    const { list, row } = await openOverflowList(app);
+    // Time order, the longer first.
+    await expect(list.getByRole("button")).toHaveText([/^Standup/, /^Call dentist/]);
+
+    await tickRow(row("Standup"));
+    await expect(row("Standup")).toHaveAccessibleName(/, done$/);
+    await expect(list).toBeVisible();
+    await expect(list.getByRole("button").first()).toHaveAccessibleName(/^Standup, /);
+    await expect(row("Standup").locator("span").first()).toHaveClass(/opacity-50/);
+
+    await app
+      .getByRole("alert", { name: /^Completed/ })
+      .getByRole("button", { name: "Undo" })
+      .click();
+    await expect(row("Standup")).not.toHaveAccessibleName(/, done$/);
+  }
+);
+
+appTest(
+  "the overflow list's arrows move, Space ticks and Return opens the page",
+  { tag: ["@CAL-40:3"] },
+  async ({ app }) => {
+    const { row } = await openOverflowList(app);
+
+    await row("Standup").focus();
+    await app.keyboard.press("ArrowDown");
+    await expect(row("Call dentist")).toBeFocused();
+    await app.keyboard.press("Space");
+    await expect(row("Call dentist")).toHaveAccessibleName(/, done$/);
+    await app.keyboard.press("ArrowUp");
+    await expect(row("Standup")).toBeFocused();
+
+    await app.keyboard.press("Enter");
+    await expect(app.locator(".ProseMirror")).toBeVisible();
+    await expect(app.getByLabel("Page title")).toHaveText("Standup");
+  }
+);
+
+appTest(
+  "an overflow row opens its block's popover on a click and its block menu on a right-click",
+  { tag: ["@CAL-40:3"] },
+  async ({ app }) => {
+    const { row } = await openOverflowList(app);
+
+    await row("Call dentist").click();
+    await expect(app.getByPlaceholder("Untitled")).toHaveValue("Call dentist");
+    await app.keyboard.press("Escape");
+
+    await row("Standup").click({ button: "right" });
+    await expect(app.getByRole("menu")).toBeVisible();
+    await app.getByRole("menuitem", { exact: true, name: "Delete" }).click();
+    await expect(app.getByRole("alert", { name: /Standup/ })).toBeVisible();
+    await expect(blockNamed(app, "Standup")).toHaveCount(0);
+  }
+);
+
+appTest(
+  "Cmd+Delete on an overflow row deletes its page, with Undo",
+  { tag: ["@CAL-40:3"] },
+  async ({ app }) => {
+    const { row } = await openOverflowList(app);
+
+    await row("Call dentist").focus();
+    await app.keyboard.press(mod("Mod+Backspace"));
+    const notice = app.getByRole("alert", { name: /Call dentist/ });
+    await expect(notice).toBeVisible();
+    const pill = (name: string) => calendarRegion(app).getByRole("button", { name });
+    await expect(pill("1 more page at 1pm: Standup")).toBeVisible();
+
+    await notice.getByRole("button", { name: "Undo" }).click();
+    await expect(pill("2 more pages at 1pm: Standup, Call dentist")).toBeVisible();
+  }
+);
+
 appTest("Jump to current week button returns to today's week", async ({ app }) => {
   await openCalendarMode(app);
   const heading = app.getByRole("heading", { name: "Visible week" });
@@ -1037,7 +1212,36 @@ appTest(
 );
 
 appTest(
-  "a block being dragged carries a tag with the day and time it will land on @mock-only",
+  "a timed block dragged over the grid carries no time tag, and over the all-day strip says the day",
+  { tag: ["@CAL-42"] },
+  async ({ app }) => {
+    await quickAdd(app, "Call the bank today 1pm to 2pm");
+    await openCalendarMode(app);
+    const block = blockNamed(app, "Call the bank");
+    await centreInView(block);
+
+    const from = await centerOf(block);
+    await app.mouse.move(from.x, from.y);
+    await app.mouse.down();
+    await app.mouse.move(from.x, from.y + 60, { steps: 8 });
+    const tag = calendarRegion(app).locator("[data-drop-when]:visible");
+    await expect(block).toHaveClass(/opacity-40/);
+    // The ghost draws on the first move after it mounts; without it there'd be nothing to tag.
+    await app.mouse.move(from.x, from.y + 90, { steps: 4 });
+    await expect(
+      calendarRegion(app).locator(".opacity-80:visible", { hasText: "Call the bank" })
+    ).toHaveCount(1);
+    await expect(tag).toHaveCount(0);
+
+    const stripAt = await centerOf(lastAllDayColumn(app));
+    await app.mouse.move(stripAt.x, stripAt.y, { steps: 8 });
+    await expect(tag).toHaveText(/^\w{3}, all day$/);
+    await app.mouse.up();
+  }
+);
+
+appTest(
+  "a block dragged over the grid carries no time tag, and over the all-day strip says all day @mock-only",
   async ({ page }) => {
     await page.clock.install({ time: new Date("2026-09-15T08:00:00") });
     await page.clock.resume();
@@ -1053,16 +1257,10 @@ appTest(
     await page.mouse.down();
     await page.mouse.move(from.x, from.y + 60, { steps: 8 });
 
+    // The block and the grid say where it lands.
     const tag = calendarRegion(page).locator("[data-drop-when]:visible");
-    await expect(tag).toHaveText(/^Wed \d{1,2}:\d\d(am|pm)$/);
-    const tagBox = await tag.boundingBox();
-    if (!tagBox) throw new Error("no tag");
-    const coversPointer =
-      from.x >= tagBox.x &&
-      from.x <= tagBox.x + tagBox.width &&
-      from.y + 60 >= tagBox.y &&
-      from.y + 60 <= tagBox.y + tagBox.height;
-    expect(coversPointer).toBe(false);
+    await expect(block).toHaveClass(/opacity-40/);
+    await expect(tag).toHaveCount(0);
 
     const strip = page.getByLabel("All-day events, Wednesday September 16");
     const stripAt = await centerOf(strip);

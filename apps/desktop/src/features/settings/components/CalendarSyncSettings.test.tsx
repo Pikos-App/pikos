@@ -104,11 +104,11 @@ describe("CalendarSyncSettings", () => {
     renderWithProviders(<CalendarSyncSettings />);
     await connectAccount();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Colour for Personal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Color for Personal" }));
     fireEvent.click(screen.getByRole("button", { name: "Sage" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Colour for Personal" })).toHaveStyle({
+      expect(screen.getByRole("button", { name: "Color for Personal" })).toHaveStyle({
         backgroundColor: "#A8CDB4",
       })
     );

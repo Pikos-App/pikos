@@ -24,7 +24,7 @@ AI never gets in your way: Pikos opens to your page, not a chat box. If you want
 - **Full-text search.** FTS5-powered search across all page content, with ranked results and previews.
 - **Quick capture.** Natural language input: "Call dentist tomorrow !high #health" creates a page with title, date, priority, and tag set automatically.
 - **Keyboard-first.** Every action has a shortcut.
-- **Private by default.** Everything is stored locally in SQLite. No accounts, no telemetry. Two network requests, both visible: an update check at launch, which you can turn off, and calendar sync once you connect a calendar. Updates are never installed without your approval.
+- **Private by default.** Everything is stored locally in SQLite. No accounts, no telemetry. Two network requests, both visible: an update check, at most once a day, which you can turn off, and calendar sync once you connect a calendar. Updates are never installed without your approval.
 - **Export.** SQLite backup, Markdown folder, CSV, or an `.ics` calendar of your scheduled pages, at any time.
 - **Command line and MCP.** `pikos` reads and writes the same workspace file, and `pikos mcp` serves it to an AI agent over the Model Context Protocol. Local, no account, no listening socket.
 
