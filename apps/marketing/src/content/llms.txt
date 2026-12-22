@@ -42,7 +42,7 @@ Pikos works offline. Notes, tasks, and the calendar all function with no connect
 
 It makes network requests in exactly two cases, both visible to the user:
 
-1. An update check against GitHub Releases at launch, which can be turned off in Settings.
+1. An update check against GitHub Releases, at most once a day, which can be turned off in Settings.
 2. External calendar sync, if and only if you connect a calendar account. It is off until you do, it only reads, and it talks to your calendar provider and nothing else.
 
 There is no Pikos server. No account, no telemetry, no analytics inside the app.
