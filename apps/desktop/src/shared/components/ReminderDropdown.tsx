@@ -45,41 +45,16 @@ const ALL_DAY_OPTIONS: { id: PageReminderChoice; label: string }[] = [
   { id: DAY_BEFORE_SENTINEL, label: "Day before at 9:00" },
 ];
 
-/** What the properties row's chip shows beside the bell, short enough to keep the row on one line. */
-const SHORT_LABELS: Record<PageReminderChoice, string> = {
-  0: "At the time",
-  5: "5 min",
-  10: "10 min",
-  15: "15 min",
-  30: "30 min",
-  60: "1 hour",
-  120: "2 hours",
-  1440: "1 day",
-  [DAY_BEFORE_SENTINEL]: "Day before",
-};
-
-function sortedChoices(choices: PageReminderChoice[]): PageReminderChoice[] {
-  return [...choices].sort((a, b) => a - b);
-}
-
 /** The reminder chip's name: every reminder that will ring, earliest lead time first. */
 export function reminderChipName(choices: PageReminderChoice[]): string {
   const labels = [...LEAD_TIME_OPTIONS, ...ALL_DAY_OPTIONS];
-  const set = sortedChoices(choices)
+  const set = [...choices]
+    .sort((a, b) => a - b)
     .map((id) => labels.find((option) => option.id === id))
     .filter((option) => option !== undefined);
   if (set.length === 0) return "Reminder: None";
 
   return `Reminder: ${set.map((option) => option.label).join(", ")}`;
-}
-
-/** The chip's visible value: the first reminder its name reads, then how many more. */
-export function reminderChipValue(choices: PageReminderChoice[]): string | null {
-  const [first, ...rest] = sortedChoices(choices);
-  if (first === undefined) return null;
-
-  const label = SHORT_LABELS[first];
-  return rest.length > 0 ? `${label} +${rest.length}` : label;
 }
 
 export interface ReminderDropdownProps {
@@ -149,7 +124,6 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
         ? []
         : [defaultReminderMinutes];
   const chipName = reminderChipName(ringing);
-  const chipValue = asChip ? reminderChipValue(ringing) : null;
 
   function isActive(minutes: PageReminderChoice): boolean {
     const isExplicit = activeReminders.some((r) => r.minutesBefore === minutes);
@@ -210,7 +184,6 @@ export function ReminderDropdown({ allDay = false, iconSize = 14, pageId }: Remi
             ) : (
               <Bell style={{ height: iconSize, width: iconSize }} />
             )}
-            {chipValue && <span>{chipValue}</span>}
           </button>
         )}
       </DropdownMenuTrigger>
