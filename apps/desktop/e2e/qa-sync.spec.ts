@@ -82,10 +82,10 @@ appTest(
 
     await appTest.step("SYNC-11 the list row, week block and popover all read 6pm", async () => {
       await openCalendarFolder(app, "Personal");
-      await expect(rows(app, "Design review (LA team)")).toContainText("6:00pm");
+      await expect(rows(app, "Design review (LA team)")).toContainText(/6:00pm|Now/);
       await openCalendarMode(app);
       await app.getByRole("button", { name: "Design review (LA team), 6–7pm" }).click();
-      await expect(app.getByRole("dialog")).toContainText("Today 6:00pm · 1h");
+      await expect(app.getByRole("dialog")).toContainText(/Today 6:00pm · 1h|Now, until 7:00pm/);
       await app.keyboard.press("Escape");
     });
 
@@ -101,7 +101,10 @@ appTest(
           return new Date(tokyoTenAm).getHours() - 12;
         });
         await app.getByRole("button", { name: `Tokyo sync, ${hour}–${hour}:30pm` }).click();
-        await expect(app.getByRole("dialog")).toContainText(`Today ${hour}:00pm · 30m`);
+        // During the event itself the app says when it ends instead.
+        await expect(app.getByRole("dialog")).toContainText(
+          new RegExp(`Today ${hour}:00pm · 30m|Now, until ${hour}:30pm`)
+        );
         await app.keyboard.press("Escape");
       }
     );
