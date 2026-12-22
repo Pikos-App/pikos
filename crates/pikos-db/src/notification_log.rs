@@ -670,11 +670,27 @@ pub async fn first_timed_page_ahead(
         .filter(|(local, _)| local.as_str() >= now.as_str() && local.as_str() <= day_end.as_str())
         .collect();
 
-    let series =
-        crate::recurrence_derive::recurring_starts_in_window(pool, &now, &day_end, true, None)
-            .await
-            .map_err(derivation_error)?;
-    starts.extend(series.into_iter().map(|(page_id, start)| (start, page_id)));
+    // A day either side here too: a synced rule's own clock can put today on another date.
+    let (lo, hi): (String, String) = sqlx::query_as(
+        "SELECT date(?1, '-1 day') || 'T00:00:00', date(?1, '+1 day') || 'T23:59:59'",
+    )
+    .bind(date)
+    .fetch_one(pool)
+    .await?;
+    let series = crate::recurrence_derive::recurring_starts_in_window(pool, &lo, &hi, true, None)
+        .await
+        .map_err(derivation_error)?;
+    starts.extend(
+        series
+            .into_iter()
+            .map(|s| {
+                let local = crate::sync::viewer_wall_clock(&s.start, s.zone.as_deref());
+                (to_the_second(&local), s.page_id)
+            })
+            .filter(|(local, _)| {
+                local.as_str() >= now.as_str() && local.as_str() <= day_end.as_str()
+            }),
+    );
 
     let quiet = never_remind_pages(pool).await?;
     let Some((start, page_id)) = starts
