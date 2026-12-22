@@ -160,6 +160,16 @@ interface QuickAddDialogBodyProps {
   ref: React.Ref<QuickAddBodyHandle>;
 }
 
+/** Whether one edit swapped the whole line for something else, rather than changing part of it.
+ *  Typing over a selected line leaves one letter, which can happen to match the old line's first. */
+function isReplaced(before: string, after: string): boolean {
+  const isCleared = after.trim() === "";
+  const isTypedOver = after.length === 1 && before.length > 2;
+  const isPastedOver = after[0] !== before[0] && after.slice(-1) !== before.slice(-1);
+
+  return isCleared || isTypedOver || isPastedOver;
+}
+
 function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDialogBodyProps) {
   const { createPage, createRecurrence, folders, scheduleOnce, tags, updatePage } = usePages();
   const allTagNames = tags.map((t) => t.name);
@@ -179,6 +189,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
 
   // Words opened with on purpose, like a prefill, win over words closed by accident.
   const [draft] = useState(() => (dialogPrefill ? null : recentQuickAddDraft()));
+  const [isDraftHeld, setIsDraftHeld] = useState(draft !== null);
   const [inputValue, setInputValue] = useState(() => dialogPrefill ?? draft?.text ?? "");
   const [shake, setShake] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -266,7 +277,29 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDia
 
   useEffect(() => () => showQuickAddLanding(null), []);
 
+  /** Lets go of the picks that came back with a draft, once its words are gone. One picked since
+   *  the dialog opened stays. */
+  function dropDraftPicks(from: QuickAddDraft) {
+    setIsDraftHeld(false);
+    if (pickedSchedule === from.pickedSchedule) setPickedSchedule(null);
+    setManualTags((held) => held.filter((tag) => !from.manualTags.includes(tag)));
+
+    if (from.priority !== null && priorityValue === from.priority) {
+      setPriorityManual(false);
+      setPriorityValue(0);
+    }
+    if (from.folderId && folderValue === from.folderId.value) {
+      setFolderManual(false);
+      setFolderValue(initialFolderId);
+    }
+    if (from.rrule && rruleValue === from.rrule.value) {
+      setRruleManual(false);
+      setRruleValue(null);
+    }
+  }
+
   function handleInputChange(next: string) {
+    if (draft && isDraftHeld && isReplaced(inputValue, next)) dropDraftPicks(draft);
     const before = typedSchedule(liveResult);
     const typed = typedSchedule(next.trim() ? parseInput(next) : undefined);
     const isNewlyTyped =

@@ -283,6 +283,38 @@ describe("QuickAddDialog — a day picked by hand", () => {
   });
 });
 
+describe("QuickAddDialog — a draft closed without adding", () => {
+  async function reopenedDraft() {
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "call mum" } });
+    fireEvent.keyDown(input, { ctrlKey: true, key: "t" });
+    await screen.findByRole("button", { name: "Scheduled: Today" });
+    fireEvent.keyDown(input, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByLabelText("Quick Add input")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "open quick add" }));
+
+    return screen.findByLabelText("Quick Add input");
+  }
+
+  it("lets go of its picked day when its words are typed over", async () => {
+    const input = await reopenedDraft();
+    expect(screen.getByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: "c" } });
+    fireEvent.change(input, { target: { value: "clean the car" } });
+
+    expect(screen.getByRole("button", { name: "Set schedule" })).toBeTruthy();
+  });
+
+  it("keeps its picked day while its words are only edited", async () => {
+    const input = await reopenedDraft();
+
+    fireEvent.change(input, { target: { value: "call mum and dad" } });
+
+    expect(screen.getByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+  });
+});
+
 describe("QuickAddDialog — where a dated page landed", () => {
   const inTwoWeeks = addDays(new Date(), 14);
 
