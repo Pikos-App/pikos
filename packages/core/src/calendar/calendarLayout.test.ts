@@ -140,6 +140,8 @@ describe("collapseUnderWidth", () => {
     const result = layout(pages, WEEK_COLUMN_1440);
 
     expect(titles(result.visible)).toEqual(["Plan", "Review", "Write up"]);
+    expect(byTitle(result.visible, "Plan").leftPct).toBe(0);
+    expect(byTitle(result.visible, "Review").leftPct).toBe(50);
     const writeUp = byTitle(result.visible, "Write up");
     expect(writeUp.leftPct).toBe(CASCADE_OFFSET_PCT);
     expect(result.pills).toHaveLength(1);
@@ -169,6 +171,23 @@ describe("collapseUnderWidth", () => {
     expect(pill!.when).toBe("at 1pm");
     const review = byTitle(result.visible, "Review");
     expect(pill!.top).toBe(review.top + review.height);
+    expectSound(pages, result, WEEK_COLUMN_1440);
+  });
+
+  it("folds the shortest of a split slot and keeps the survivors earliest on the left", () => {
+    const pages = [
+      page("Call dentist", "09:00", "09:15"),
+      page("Deep work", "09:10", "11:10"),
+      page("Review", "09:20", "10:20"),
+    ];
+    const result = layout(pages, WEEK_COLUMN_1440);
+
+    expect(titles(result.visible)).toEqual(["Deep work", "Review"]);
+    expect(result.visible.map((b) => [b.leftPct, b.widthPct])).toEqual([
+      [0, 50],
+      [50, 50],
+    ]);
+    expect(titles(result.pills[0]!.blocks)).toEqual(["Call dentist"]);
     expectSound(pages, result, WEEK_COLUMN_1440);
   });
 
@@ -450,7 +469,28 @@ describe("buildDayBlocks", () => {
     expect(lefts).toEqual([0, 50]);
   });
 
-  it("three close-top events → three side by side, longest first, at the depths the phone shares", () => {
+  it("close-top events split earliest on the left, a later longer page to the right", () => {
+    const pages = [
+      makePage({
+        id: "late",
+        scheduledEnd: "2026-03-15T12:00:00",
+        scheduledStart: "2026-03-15T09:30:00",
+        title: "Review",
+      }),
+      makePage({
+        id: "early",
+        scheduledEnd: "2026-03-15T10:00:00",
+        scheduledStart: "2026-03-15T09:00:00",
+        title: "Plan",
+      }),
+    ];
+    const byId = Object.fromEntries(buildDayBlocks(pages, day).map((b) => [b.page.id, b]));
+
+    expect(byId["early"]!.leftPct).toBe(0);
+    expect(byId["late"]!.leftPct).toBe(50);
+  });
+
+  it("three close-top events → three side by side, earliest first, at the depths the phone shares", () => {
     const pages = [
       makePage({
         id: "a",

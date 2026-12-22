@@ -56,8 +56,11 @@ export interface CalendarBlock {
 export interface BlockSplit {
   /** Unique within a day. */
   group: number;
-  /** Place in the slot, 0 leftmost: longest first, then earliest, then `compareRawOrder`. */
+  /** Place in the slot, 0 leftmost, in `compareRawOrder`: earliest first, longest first on a
+   *  shared start. */
   rank: number;
+  /** Which stay when the slot is too narrow for all, 0 kept first: `compareKeepOrder`. */
+  keepRank: number;
   slotLeftPct: number;
   slotWidthPct: number;
 }
@@ -104,7 +107,7 @@ const PILL_FREE_REACH_CHIPS = 4;
  *
  * A block folds when it would be narrower than OVERFLOW_MIN_WIDTH_PX (scaled by the zoom). Pages
  * sharing a split slot keep as many as fit, longest first, and the survivors take the slot back
- * between them. A block at the column's left edge never folds, so a narrowing column can't empty a
+ * between them in their order. A block at the column's left edge never folds, so a narrowing column can't empty a
  * stretch of the day.
  *
  * Each run of folded pages that overlap gets one pill. It goes in free space at or soon after
@@ -132,10 +135,11 @@ export function collapseUnderWidth(
     if (keep === members.length && fillsSlot) continue;
 
     const widthPct = keep > 0 ? slotWidthPct / keep : 0;
-    members.forEach((b, i) => {
-      if (i < keep) resplit.set(b, { ...b, leftPct: slotLeftPct + i * widthPct, widthPct });
-      else folded.add(b);
+    const survivors = members.filter((b) => b.split!.keepRank < keep);
+    survivors.forEach((b, i) => {
+      resplit.set(b, { ...b, leftPct: slotLeftPct + i * widthPct, widthPct });
     });
+    for (const b of members) if (b.split!.keepRank >= keep) folded.add(b);
   }
 
   for (const b of blocks) {
@@ -475,10 +479,12 @@ export function buildDayBlocks(
       const isSplit = component.length > 1;
       const group = isSplit ? splitGroup++ : -1;
       const widthPct = slotWidthPct / component.length;
+      const keepOrder = [...component].sort((x, y) => compareKeepOrder(cluster[x]!, cluster[y]!));
 
       [...component]
-        .sort((x, y) => compareSplitOrder(cluster[x]!, cluster[y]!))
+        .sort((x, y) => compareRawOrder(cluster[x]!, cluster[y]!))
         .forEach((i, rank) => {
+          const keepRank = keepOrder.indexOf(i);
           const raw = cluster[i]!;
           blocks.push({
             cascadeDepth: depths[i]!,
@@ -490,7 +496,7 @@ export function buildDayBlocks(
             startDate: raw.startDate,
             top: raw.top,
             widthPct,
-            ...(isSplit ? { split: { group, rank, slotLeftPct, slotWidthPct } } : {}),
+            ...(isSplit ? { split: { group, keepRank, rank, slotLeftPct, slotWidthPct } } : {}),
             ...(raw.isContinuationAfter ? { isContinuationAfter: true as const } : {}),
             ...(raw.isContinuationBefore ? { isContinuationBefore: true as const } : {}),
           });
@@ -641,9 +647,9 @@ function compareRawOrder(a: RawBlock, b: RawBlock): number {
   );
 }
 
-/** Left to right in a split slot: the page owning the most time takes the left, so a long page
- *  is never the one squeezed out by a short one. */
-function compareSplitOrder(a: RawBlock, b: RawBlock): number {
+/** Which pages of a split slot stay when it can't hold them all: the page owning the most time,
+ *  so a long page is never the one squeezed out by a short one. */
+function compareKeepOrder(a: RawBlock, b: RawBlock): number {
   const lengthA = a.overlapEnd.getTime() - a.visualStart.getTime();
   const lengthB = b.overlapEnd.getTime() - b.visualStart.getTime();
 
