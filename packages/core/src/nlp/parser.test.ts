@@ -3509,6 +3509,39 @@ describe("a length of time typed without 'in' is part of the title", () => {
   ])("$input at $now", runCase);
 });
 
+describe("a time counted from now lands on the nearest whole minute", () => {
+  it.each<ParserCase>([
+    {
+      expected: { input: { scheduledStart: "2026-12-23T10:21:00" }, type: "single" },
+      input: "test in 12m",
+      now: new Date("2026-12-23T10:09:06"),
+    },
+    {
+      expected: { input: { scheduledStart: "2026-12-23T10:22:00" }, type: "single" },
+      input: "test in 12m",
+      now: new Date("2026-12-23T10:09:30"),
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-23T11:22:00", scheduledStart: "2026-12-23T10:22:00" },
+        type: "single",
+      },
+      input: "test in 12 minutes for 1h",
+      now: new Date("2026-12-23T10:09:45"),
+    },
+    {
+      expected: { input: { scheduledStart: "2027-01-01T00:00:00" }, type: "single" },
+      input: "test in 5 min",
+      now: new Date("2026-12-31T23:54:40"),
+    },
+    {
+      expected: { input: { scheduledStart: "2026-12-26" }, type: "single" },
+      input: "test in 3 days",
+      now: new Date("2026-12-23T23:59:45"),
+    },
+  ])("$input at $now", runCase);
+});
+
 describe("two dates joined by through, until or a dash are one all-day page", () => {
   const MON_MORNING = new Date("2026-12-14T07:00:00");
   const NOV_30_LATE = new Date("2026-11-30T23:30:00");

@@ -35,7 +35,8 @@ pub use tokens::Priority;
 
 use recurrence::{Bound, Cadence, Frequency, Window, WEEKDAY_DAYS};
 use text::{
-    add_days, add_minutes, compile, difference_in_minutes, group, replace_all_with, with_time,
+    add_days, add_minutes, compile, difference_in_minutes, group, nearest_minute, replace_all_with,
+    with_time,
 };
 
 /// One page's worth of parsed input. Every field beyond the title is optional
@@ -212,7 +213,7 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
                 }
             };
         } else if has_date && has_time {
-            scheduled_start = Some(format_local_iso(&parsed));
+            scheduled_start = nearest_minute(parsed).map(|at| format_local_iso(&at));
         } else if has_date {
             scheduled_start = Some(format_date_only(&parsed));
         }
@@ -572,6 +573,32 @@ mod tests {
         match parse_input(text, sunday_noon()) {
             ParseResult::Single { input } => input,
             other => panic!("expected a single page, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_time_counted_from_now_lands_on_the_nearest_whole_minute() {
+        let cases = [
+            ("test in 12m", "2026-12-23T10:09:06", "2026-12-23T10:21:00"),
+            ("test in 12m", "2026-12-23T10:09:30", "2026-12-23T10:22:00"),
+            (
+                "test in 5 min",
+                "2026-12-31T23:54:40",
+                "2027-01-01T00:00:00",
+            ),
+            ("test in 3 days", "2026-12-23T23:59:45", "2026-12-26"),
+        ];
+
+        for (text, now, expected) in cases {
+            let ParseResult::Single { input } = parse_input(text, now.parse().expect("valid"))
+            else {
+                panic!("expected a single page for {text}");
+            };
+            assert_eq!(
+                input.scheduled_start.as_deref(),
+                Some(expected),
+                "{text} at {now}"
+            );
         }
     }
 

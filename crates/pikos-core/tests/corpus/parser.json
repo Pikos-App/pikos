@@ -6437,6 +6437,68 @@
       }
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "durationMinutes": 60,
+            "scheduledStart": "2026-03-15T12:12:00",
+            "scheduledEnd": "2026-03-15T13:12:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 12m",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-15T12:12:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-18"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "sun_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-15T12:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "the 1st time we met",
       "ref": "sun_noon",
       "result": {
@@ -13413,6 +13475,68 @@
           },
           "rrule": "FREQ=WEEKLY;BYDAY=FR",
           "type": "recurring"
+        }
+      }
+    },
+    {
+      "input": "test in 12 minutes for 1h",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "durationMinutes": 60,
+            "scheduledStart": "2026-03-18T12:12:00",
+            "scheduledEnd": "2026-03-18T13:12:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 12m",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-18T12:12:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-21"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "wed_noon",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-18T12:05:00"
+          },
+          "type": "single"
         }
       }
     },
@@ -20408,6 +20532,68 @@
       }
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "durationMinutes": 60,
+            "scheduledStart": "2026-03-16T08:12:00",
+            "scheduledEnd": "2026-03-16T09:12:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 12m",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-16T08:12:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-19"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "mon_morning",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-16T08:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "the 1st time we met",
       "ref": "mon_morning",
       "result": {
@@ -27370,6 +27556,68 @@
       }
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "durationMinutes": 60,
+            "scheduledStart": "2026-03-21T22:42:00",
+            "scheduledEnd": "2026-03-21T23:42:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 12m",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-21T22:42:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-24"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "sat_late",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-21T22:35:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "the 1st time we met",
       "ref": "sat_late",
       "result": {
@@ -34310,6 +34558,68 @@
           },
           "rrule": "FREQ=WEEKLY;BYDAY=FR",
           "type": "recurring"
+        }
+      }
+    },
+    {
+      "input": "test in 12 minutes for 1h",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "durationMinutes": 60,
+            "scheduledStart": "2026-03-28T12:12:00",
+            "scheduledEnd": "2026-03-28T13:12:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 12m",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-28T12:12:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-31"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "dst_eve",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-03-28T12:05:00"
+          },
+          "type": "single"
         }
       }
     },
@@ -41364,6 +41674,68 @@
           },
           "rrule": "FREQ=WEEKLY;BYDAY=FR",
           "type": "recurring"
+        }
+      }
+    },
+    {
+      "input": "test in 12 minutes for 1h",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "durationMinutes": 60,
+            "scheduledStart": "2024-02-29T09:12:00",
+            "scheduledEnd": "2024-02-29T10:12:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 12m",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2024-02-29T09:12:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2024-03-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "leap_day",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2024-02-29T09:05:00"
+          },
+          "type": "single"
         }
       }
     },
@@ -48782,6 +49154,68 @@
       }
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "durationMinutes": 60,
+            "scheduledStart": "2026-12-31T23:12:00",
+            "scheduledEnd": "2027-01-01T00:12:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 12m",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-12-31T23:12:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2027-01-03"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "year_end",
+      "result": {
+        "ok": true,
+        "value": {
+          "input": {
+            "tags": [],
+            "title": "test",
+            "scheduledStart": "2026-12-31T23:05:00"
+          },
+          "type": "single"
+        }
+      }
+    },
+    {
       "input": "the 1st time we met",
       "ref": "year_end",
       "result": {
@@ -49337,7 +49771,7 @@
       }
     }
   ],
-  "inputCount": 426,
+  "inputCount": 430,
   "meta": {
     "generatedBy": "packages/core/scripts/gen-parity-corpus.ts",
     "note": "Golden output of the TypeScript reference implementation. Regenerate with `pnpm --filter @pikos/core gen:parity` after any intentional behaviour change, and review the diff — an unexpected line here is a regression, not a rebase.",

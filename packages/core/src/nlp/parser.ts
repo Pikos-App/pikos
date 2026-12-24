@@ -7,6 +7,7 @@ import {
   format,
   getDaysInMonth,
   isBefore,
+  roundToNearestMinutes,
   set,
   startOfDay,
 } from "date-fns";
@@ -761,7 +762,8 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
         }
       }
     } else if (hasDate && hasTime) {
-      scheduledStart = formatLocalISO(parsed);
+      // "in 12m" counts from the current second, and a reminder due mid-minute goes out a minute late.
+      scheduledStart = formatLocalISO(roundToNearestMinutes(parsed));
     } else if (hasDate) {
       scheduledStart = formatDateOnly(parsed);
     }
