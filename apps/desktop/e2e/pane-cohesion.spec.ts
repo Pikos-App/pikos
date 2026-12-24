@@ -5,7 +5,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 
-import { test as base, expect, openEditorForPage, quickAdd } from "./fixtures";
+import { test as base, expect, openCalendarMode, openEditorForPage, quickAdd } from "./fixtures";
 
 // Light mode's colours, stored rather than emulated, as design-polish.spec.ts does.
 const appTest = base.extend({
@@ -143,6 +143,21 @@ appTest("a Settings pane fades under the title bar only once it has scrolled", a
   await edge.locator("..").evaluate((el) => el.scrollTo({ top: 200 }));
 
   await expect(edge).toHaveCSS("opacity", "1");
+});
+
+appTest("a week's dates drop out whole where the header has no room for them", async ({ app }) => {
+  await openCalendarMode(app);
+  const heading = app.getByRole("heading", { name: "Visible week" });
+  const dates = heading.locator("span").last();
+  await expect(dates).toBeInViewport({ ratio: 1 });
+
+  await heading.evaluate((el) => {
+    const month = el.querySelector("span")!;
+    el.style.flex = "none";
+    el.style.width = `${month.offsetWidth + 40}px`;
+  });
+
+  await expect(dates).not.toBeInViewport();
 });
 
 appTest("a page's title and details stay put while its body scrolls", async ({ app }) => {
