@@ -228,84 +228,125 @@ interface Film {
   changedAt: number;
   drawn: Drawn;
   moving: Set<string>;
+  stillFrames: number;
 }
 
 /** Films the window frame by frame: how far `title` is ticked and dimmed, where the list and its rows
  *  sit, how a new notice shows, and every running animation that moves something. A fade isn't a
  *  move, and the line draining along a notice's foot is its timer. */
-async function film(app: Page, title: string) {
-  await app.evaluate((title) => {
-    const footage: Film = { changedAt: performance.now(), drawn: {}, moving: new Set() };
-    (window as unknown as { __film: Film }).__film = footage;
-    const stillness = ["opacity", "color", "backgroundColor"];
-    const INSTANT_BELOW_MS = 1;
-    const noticesBefore = new Set(document.querySelectorAll('[role="alert"]'));
+async function film(app: Page, title: string, stretchedBy: number) {
+  await app.evaluate(
+    ({ stretchedBy, title }) => {
+      const footage: Film = {
+        changedAt: performance.now(),
+        drawn: {},
+        moving: new Set(),
+        stillFrames: 0,
+      };
+      (window as unknown as { __film: Film }).__film = footage;
+      const stillness = ["opacity", "color", "backgroundColor"];
+      const INSTANT_BELOW_MS = 1;
+      const noticesBefore = new Set(document.querySelectorAll('[role="alert"]'));
 
-    const note = (what: string, value: number) => {
-      const values = (footage.drawn[what] ??= []);
-      if (values[values.length - 1] === value) return;
-      values.push(value);
-      footage.changedAt = performance.now();
-    };
-    const opacityOf = (el: Element) => Number(getComputedStyle(el).opacity);
+      const note = (what: string, value: number) => {
+        const values = (footage.drawn[what] ??= []);
+        if (values[values.length - 1] === value) return;
+        values.push(value);
+        footage.changedAt = performance.now();
+        footage.stillFrames = 0;
+      };
+      const opacityOf = (el: Element) => Number(getComputedStyle(el).opacity);
 
-    function frame() {
-      if ((window as unknown as { __film: Film }).__film !== footage) return;
+      function frame() {
+        if ((window as unknown as { __film: Film }).__film !== footage) return;
 
-      const copy = document.querySelector("[data-tick-copy]");
-      const copyTick = copy?.querySelector(".task-checkbox svg");
-      if (copy) note("leaving row's x", copy.getBoundingClientRect().x);
-      if (copyTick) note("leaving row's tick", opacityOf(copyTick));
+        footage.stillFrames += 1;
+        const copy = document.querySelector("[data-tick-copy]");
+        const copyTick = copy?.querySelector(".task-checkbox svg");
+        if (copy) note("leaving row's x", copy.getBoundingClientRect().x);
+        if (copyTick) note("leaving row's tick", opacityOf(copyTick));
 
-      for (const block of document.querySelectorAll('[aria-label="Week calendar"] button')) {
-        const blockTick = block.querySelector(".task-checkbox svg");
-        if (!blockTick || !block.textContent?.includes(title)) continue;
-        note("block's tick", opacityOf(blockTick));
-        note("block's title", opacityOf(block));
-      }
-
-      for (const row of document.querySelectorAll("[data-page-list-item]")) {
-        const name = row.querySelector("[data-row-title]")?.textContent ?? "";
-        note(`${name} row's x`, row.getBoundingClientRect().x);
-        note(`${name} row's y`, row.getBoundingClientRect().y);
-      }
-
-      for (const notice of document.querySelectorAll('[role="alert"]')) {
-        if (noticesBefore.has(notice)) continue;
-        const name = notice.getAttribute("aria-label") ?? "";
-        note(`${name} notice's y`, notice.getBoundingClientRect().y);
-        note(`${name} notice's opacity`, opacityOf(notice));
-      }
-
-      for (const animation of document.getAnimations()) {
-        const effect = animation.effect as KeyframeEffect;
-        const target = effect.target;
-        const isInstant = Number(effect.getTiming().duration) < INSTANT_BELOW_MS;
-        const isTimer = target?.hasAttribute("data-toast-countdown") ?? false;
-        if (isInstant || isTimer) continue;
-        const moved = effect
-          .getKeyframes()
-          .flatMap((keyframe) => Object.keys(keyframe))
-          .filter((key) => !["composite", "computedOffset", "easing", "offset"].includes(key))
-          .filter((key) => !stillness.includes(key) && !/^border\w+Color$/.test(key));
-        for (const property of moved) {
-          footage.moving.add(
-            `${property} on ${target?.tagName} "${target?.getAttribute("class")}"`
-          );
+        for (const block of document.querySelectorAll('[aria-label="Week calendar"] button')) {
+          const blockTick = block.querySelector(".task-checkbox svg");
+          if (!blockTick || !block.textContent?.includes(title)) continue;
+          note("block's tick", opacityOf(blockTick));
+          note("block's title", opacityOf(block));
         }
-      }
 
+        for (const row of document.querySelectorAll("[data-page-list-item]")) {
+          const name = row.querySelector("[data-row-title]")?.textContent ?? "";
+          note(`${name} row's x`, row.getBoundingClientRect().x);
+          note(`${name} row's y`, row.getBoundingClientRect().y);
+        }
+
+        for (const notice of document.querySelectorAll('[role="alert"]')) {
+          if (noticesBefore.has(notice)) continue;
+          const name = notice.getAttribute("aria-label") ?? "";
+          note(`${name} notice's y`, notice.getBoundingClientRect().y);
+          note(`${name} notice's opacity`, opacityOf(notice));
+        }
+
+        for (const animation of document.getAnimations()) {
+          const effect = animation.effect as KeyframeEffect;
+          const target = effect.target;
+          const isInstant = Number(effect.getTiming().duration) < INSTANT_BELOW_MS;
+          const isTimer = target?.hasAttribute("data-toast-countdown") ?? false;
+          if (isInstant || isTimer) continue;
+          const moved = effect
+            .getKeyframes()
+            .flatMap((keyframe) => Object.keys(keyframe))
+            .filter((key) => !["composite", "computedOffset", "easing", "offset"].includes(key))
+            .filter((key) => !stillness.includes(key) && !/^border\w+Color$/.test(key));
+          for (const property of moved) {
+            footage.moving.add(
+              `${property} on ${target?.tagName} "${target?.getAttribute("class")}"`
+            );
+          }
+        }
+
+        for (const animation of document.getAnimations()) {
+          const isPartWay = Number(animation.currentTime) > 0;
+          const isSlowed = animation.playbackRate !== stretchedBy;
+          if (isPartWay && isSlowed) animation.playbackRate = stretchedBy;
+        }
+
+        requestAnimationFrame(frame);
+      }
       requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-  }, title);
+    },
+    { stretchedBy, title }
+  );
 }
 
-/** What was filmed, once nothing watched has changed for a while. */
+/** Makes every animation started from here on `times` as long. A slow renderer can spend longer on
+ *  one frame than a whole ease lasts, and an ease that fits between two frames films as a snap.
+ *  `film` plays each one at full speed again once it has a frame of it part way. */
+async function stretchAnimations(app: Page, times: number) {
+  await app.evaluate((times) => {
+    const root = document.documentElement;
+    for (const name of ["--motion-quick", "--motion-base", "--motion-slow"]) {
+      const length = CSSNumericValue.parse(getComputedStyle(root).getPropertyValue(name));
+      root.style.setProperty(name, length.mul(times).to("ms").toString());
+    }
+
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the element below
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      const timing = typeof options === "number" ? { duration: options } : options;
+      const delay = (timing?.delay ?? 0) * times;
+      const duration = Number(timing?.duration ?? 0) * times;
+      return animate.call(this, keyframes, { ...timing, delay, duration });
+    };
+  }, times);
+}
+
+/** What was filmed, once nothing watched has changed for a while. The while is counted in frames too:
+ *  one slow frame can outlast it with the change still to be drawn. */
 async function footageOf(app: Page): Promise<{ drawn: Drawn; moving: string[] }> {
-  await app.waitForFunction(
-    () => performance.now() - (window as unknown as { __film: Film }).__film.changedAt > 500
-  );
+  await app.waitForFunction(() => {
+    const { changedAt, stillFrames } = (window as unknown as { __film: Film }).__film;
+    return performance.now() - changedAt > 500 && stillFrames > 3;
+  });
   return app.evaluate(() => {
     const { drawn, moving } = (window as unknown as { __film: Film }).__film;
     return { drawn, moving: [...moving] };
@@ -320,10 +361,10 @@ function between(values: number[] | undefined): number[] {
 }
 
 /** Ticks `title` and undoes it, closes and opens the sidebar, then deletes the page, filming each. */
-async function filmEachAction(app: Page, title: string) {
+async function filmEachAction(app: Page, title: string, stretchedBy = 1) {
   const row = app.locator("[data-page-list-item]").filter({ hasText: title });
   const act = async (action: () => Promise<void>) => {
-    await film(app, title);
+    await film(app, title, stretchedBy);
     await action();
     return footageOf(app);
   };
@@ -369,10 +410,16 @@ appTest(
     await openCalendarMode(app);
     await expect(app.locator("[data-page-list-item]")).toHaveCount(3);
 
-    const moved = await filmEachAction(app, eased);
+    const STRETCHED_BY = 20;
+    await stretchAnimations(app, STRETCHED_BY);
+    const moved = await filmEachAction(app, eased, STRETCHED_BY);
+    await stretchAnimations(app, 1 / STRETCHED_BY);
 
     await appTest.step("A11Y-05 the tick and the dimmed title ease in, and back out", () => {
-      expect(between(moved.tick.drawn["leaving row's tick"])).not.toEqual([]);
+      const leavingTick = moved.tick.drawn["leaving row's tick"] ?? [];
+      const [unticked, ticked] = [0, 1];
+      // The leaving row's first frame can already show its tick part way.
+      expect(between([unticked, ...leavingTick, ticked])).not.toEqual([]);
       for (const { drawn } of [moved.tick, moved.undo]) {
         expect(between(drawn["block's tick"])).not.toEqual([]);
         expect(between(drawn["block's title"])).not.toEqual([]);
