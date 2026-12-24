@@ -55,8 +55,8 @@ export function OverflowPill({ folderColors, occurrences, onOpen, pill }: Overfl
           aria-label={`${count} more ${noun}${spokenWhen}: ${titles}`}
           className={cn(
             "absolute z-30 flex items-center justify-center overflow-hidden select-none",
-            "type-ui-sm border border-dashed border-border/60 bg-background px-1 pb-px leading-none whitespace-nowrap text-subtle tabular-nums",
-            "transition-colors hover:border-border/80 hover:bg-accent hover:text-foreground",
+            "type-ui-sm border border-dashed border-border-control bg-background px-1 pb-px leading-none whitespace-nowrap text-subtle tabular-nums",
+            "transition-colors hover:bg-accent hover:text-foreground",
             "focus-ring",
             isHighlighted && "animate-highlight-flash"
           )}
