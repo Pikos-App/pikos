@@ -134,6 +134,17 @@ appTest("a page's body fades under the toolbar only once it has scrolled", async
   await expect(edge).toHaveCSS("opacity", "1");
 });
 
+appTest("a Settings pane fades under the title bar only once it has scrolled", async ({ app }) => {
+  await app.setViewportSize({ height: 500, width: 1280 });
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
+  const edge = app.getByRole("region", { name: "Settings" }).locator("[data-scroll-edge]");
+  await expect(edge).toHaveCSS("opacity", "0");
+
+  await edge.locator("..").evaluate((el) => el.scrollTo({ top: 200 }));
+
+  await expect(edge).toHaveCSS("opacity", "1");
+});
+
 appTest("a page's title and details stay put while its body scrolls", async ({ app }) => {
   await app.setViewportSize({ height: 700, width: 1280 });
   await openLongPage(app, "Header check page");

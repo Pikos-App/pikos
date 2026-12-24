@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { ImportButton } from "@/features/import";
 import { CSVColumnMappingPage, ImportPreviewModal, useImport } from "@/features/import";
 import { cn } from "@/lib/utils";
+import { ScrollEdge } from "@/shared/components/ScrollEdge";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { IS_MACOS } from "@/shared/constants/platform";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
@@ -181,7 +182,8 @@ export function SettingsPage() {
             <p className="text-sm text-muted-foreground">Importing…</p>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto px-[32px]">
+          <div className="isolate flex-1 overflow-y-auto px-[32px]">
+            <ScrollEdge groundClass="from-surface-settings" />
             {section === "general" && <GeneralSettings />}
             {section === "calendar" && <CalendarViewSettings />}
             {section === "notifications" && <NotificationSettings />}
