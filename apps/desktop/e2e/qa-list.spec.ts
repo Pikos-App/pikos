@@ -32,6 +32,8 @@ async function scheduleOnPickerDay(
 ) {
   const { picker: day } = await dayFrom(app, offset);
   await app.locator("[data-page-list-item]").filter({ hasText: title }).click();
+  // The page open before it has a date button too.
+  await expect(app.getByLabel("Page title")).toHaveText(title);
   await app.getByRole("button", { name: /^(Set schedule|Scheduled: )/ }).click();
   const dialog = app.getByRole("dialog", { name: "Schedule picker" });
   const cell = dialog.getByRole("button", { exact: true, name: day });

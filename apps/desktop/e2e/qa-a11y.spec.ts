@@ -23,6 +23,7 @@ appTest(
     const title = "Renew the passport";
     const row = app.locator("[data-page-list-item]").filter({ hasText: title });
     const quickAddDialog = app.getByRole("dialog", { name: "Quick Add" });
+    const body = app.getByRole("textbox", { name: "Page content" });
 
     await appTest.step("A11Y-01 Quick Add creates it for today and opens it", async () => {
       await app.keyboard.press(mod("Mod+n"));
@@ -32,10 +33,12 @@ appTest(
       await app.keyboard.press("Shift+Enter");
       await expect(quickAddDialog).not.toBeVisible();
       await expect(app.getByRole("button", { name: /^Scheduled: Today/ })).toBeVisible();
+      await expect(body).toBeFocused();
     });
 
     await appTest.step("A11Y-01 Escape leaves the editor and Space completes it", async () => {
       await app.keyboard.press("Escape");
+      await expect(body).not.toBeFocused();
       await app.keyboard.press("Space");
       await expect(app.getByRole("button", { exact: true, name: "Reopen" })).toBeVisible();
       await expect(row).toHaveCount(0);

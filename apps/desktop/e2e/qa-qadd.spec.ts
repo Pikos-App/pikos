@@ -216,6 +216,8 @@ appTest(
         menu.getByRole("menuitemcheckbox", { name: "Day before at 9:00" })
       ).toHaveAttribute("aria-checked", "true");
       await app.keyboard.press("Escape");
+      // Focus goes back to the reminder chip once the menu has faded, out of a Quick Add opened sooner.
+      await expect(menu).toHaveCount(0);
     });
 
     await appTest.step("QADD-05 the words form does the same", async () => {
