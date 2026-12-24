@@ -73,7 +73,8 @@ export interface UseScrollPersistResult {
  * hook lifetime: the calendar mounts behind `hidden` with containerHeight=0 and would never
  * restore. A per-session latch stops resize or geometry changes re-pinning the user's scroll.
  * A view-in-calendar request (single-use token) scrolls to its hour; a plain reveal uses the
- * saved hour, else `openingScrollTop`.
+ * saved hour, else `openingScrollTop`. A grid scrolled or pressed while it waits for the day stays
+ * where it is: opening then would pull a block out from under a drag.
  */
 export function useScrollPersist({
   calendarScrollRequest,
@@ -149,7 +150,17 @@ export function useScrollPersist({
     }
 
     const timer = setTimeout(open, DAY_WAIT_MS);
-    return () => clearTimeout(timer);
+    const keepTheirPlace = () => {
+      restoredForSessionRef.current = true;
+      clearTimeout(timer);
+    };
+    el.addEventListener("scroll", keepTheirPlace, { once: true, passive: true });
+    el.addEventListener("pointerdown", keepTheirPlace, { once: true, passive: true });
+    return () => {
+      clearTimeout(timer);
+      el.removeEventListener("scroll", keepTheirPlace);
+      el.removeEventListener("pointerdown", keepTheirPlace);
+    };
   }, [
     calendarScrollRequest,
     containerHeight,

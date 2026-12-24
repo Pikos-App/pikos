@@ -165,6 +165,28 @@ describe("useScrollPersist — initial restore", () => {
     ro.restore();
   });
 
+  it.each([
+    { does: "scrolled", event: new Event("scroll"), scrollTop: 200 },
+    { does: "pressed", event: new Event("pointerdown"), scrollTop: 0 },
+  ])("stays put once $does while it waits for the day's pages", ({ event, scrollTop }) => {
+    vi.useFakeTimers();
+    const ro = installResizeObserver(800);
+    vi.setSystemTime(new Date(2026, 0, 1, 21, 20, 0));
+    const { probe, update } = makeProbe();
+    const geometry = makeGeometry();
+    const { rerender } = render(
+      <Harness geometry={geometry} isDayLoaded={false} onProbe={update} />
+    );
+    probe.scrollEl!.scrollTop = scrollTop;
+    probe.scrollEl!.dispatchEvent(event);
+
+    act(() => void vi.advanceTimersByTime(1000));
+    rerender(<Harness firstOpenHour={7} geometry={geometry} isDayLoaded onProbe={update} />);
+
+    expect(probe.scrollEl?.scrollTop).toBe(scrollTop);
+    ro.restore();
+  });
+
   it("a saved value doesn't wait for the day's pages", () => {
     localStorage.setItem(STORAGE_KEY, "9");
     const ro = installResizeObserver(800);
