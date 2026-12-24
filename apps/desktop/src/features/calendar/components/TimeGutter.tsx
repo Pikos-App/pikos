@@ -90,7 +90,7 @@ export function TimeGutter({ now }: { now: Date | null }) {
           aria-label={`Expand ${hourLabel(0)} to ${hourLabel(collapse.topHour)}`}
           className={cn(
             "absolute inset-x-0 top-0 flex flex-col items-center justify-between",
-            "border-b border-border/60 py-1 text-foreground/70",
+            "border-b border-border/60 py-0.5 text-foreground/70",
             hoveredBand === "top" && "bg-foreground/[0.04]"
           )}
           onClick={() => setTopCollapsed(false)}
@@ -99,9 +99,9 @@ export function TimeGutter({ now }: { now: Date | null }) {
           style={{ height: geometry.topBandHeight }}
           type="button"
         >
-          <span className="type-ui-sm">{hourLabel(0)}</span>
-          <ChevronsDownUp aria-hidden className="h-3 w-3 text-subtle" />
-          <span className="type-ui-sm">{hourLabel(collapse.topHour)}</span>
+          <span className="type-ui-sm leading-none">{hourLabel(0)}</span>
+          <ChevronsDownUp aria-hidden className="size-2.5 shrink-0 text-subtle" />
+          <span className="type-ui-sm leading-none">{hourLabel(collapse.topHour)}</span>
         </button>
       ) : (
         <button
@@ -206,7 +206,7 @@ export function TimeGutter({ now }: { now: Date | null }) {
           aria-label={`Expand ${hourLabel(collapse.bottomHour)} to ${hourLabel(0)}`}
           className={cn(
             "absolute inset-x-0 flex flex-col items-center justify-between",
-            "border-t border-border/60 py-1 text-foreground/70",
+            "border-t border-border/60 py-0.5 text-foreground/70",
             hoveredBand === "bottom" && "bg-foreground/[0.04]"
           )}
           onClick={() => setBottomCollapsed(false)}
@@ -215,9 +215,9 @@ export function TimeGutter({ now }: { now: Date | null }) {
           style={{ height: geometry.bottomBandHeight, top: geometry.middleEnd }}
           type="button"
         >
-          <span className="type-ui-sm">{hourLabel(collapse.bottomHour)}</span>
-          <ChevronsDownUp aria-hidden className="h-3 w-3 text-subtle" />
-          <span className="type-ui-sm">{hourLabel(0)}</span>
+          <span className="type-ui-sm leading-none">{hourLabel(collapse.bottomHour)}</span>
+          <ChevronsDownUp aria-hidden className="size-2.5 shrink-0 text-subtle" />
+          <span className="type-ui-sm leading-none">{hourLabel(0)}</span>
         </button>
       ) : (
         <button

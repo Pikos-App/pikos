@@ -224,6 +224,18 @@ describe("buildCollapseGeometry", () => {
     expect(g.totalHeight).toBe(40 + 16 * 64 + 40);
   });
 
+  it("folded bands grow with the text and never shrink below the default", () => {
+    const config = { bottomCollapsed: true, bottomHour: 22, topCollapsed: true, topHour: 6 };
+    const heightAt = (zoom: number) => {
+      const { collapsedBandHeight, hourHeight } = computeCalendarMetrics(64, zoom);
+      return buildCollapseGeometry(config, hourHeight, collapsedBandHeight);
+    };
+
+    expect(heightAt(2).topBandHeight).toBe(80);
+    expect(heightAt(2).totalHeight).toBe(80 + 16 * 128 + 80);
+    expect(heightAt(0.5).bottomBandHeight).toBe(40);
+  });
+
   it("both bands expanded → full 24 * hourHeight", () => {
     const g = buildCollapseGeometry(
       { bottomCollapsed: false, bottomHour: 22, topCollapsed: false, topHour: 6 },
