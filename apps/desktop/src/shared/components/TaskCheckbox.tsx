@@ -16,6 +16,10 @@ const SIZE_CLASS = {
   xs: "h-[calc(0.75rem*var(--ui-text-scale,1))] w-[calc(0.75rem*var(--ui-text-scale,1))]",
 } as const;
 
+/** The list row's 4pt corner on its 14pt box, as a share, so a smaller or clamped box stays a rounded
+ *  square instead of closing into a circle. */
+const CORNER_CLASS = "rounded-[29%]";
+
 interface TaskCheckboxProps {
   checked: boolean;
   onChange: (e: React.MouseEvent) => void;
@@ -58,7 +62,8 @@ export function TaskCheckbox({
       // The checked look keys off data-checked, so a ticked row's copy (shared/motion/listMotion.ts)
       // can tick its box by setting the attribute.
       className={cn(
-        "task-checkbox group/box flex shrink-0 items-center justify-center rounded-sm border-[1.5px] [transition:background-color_var(--motion-quick)_var(--ease-out),border-color_var(--motion-quick)_var(--ease-out),scale_80ms_var(--ease-out)] active:scale-[0.86] data-checked:border-muted-foreground/40 data-checked:bg-muted-foreground/40 motion-reduce:active:scale-100",
+        "task-checkbox group/box flex shrink-0 items-center justify-center border-[1.5px] [transition:background-color_var(--motion-quick)_var(--ease-out),border-color_var(--motion-quick)_var(--ease-out),scale_80ms_var(--ease-out)] active:scale-[0.86] data-checked:border-muted-foreground/40 data-checked:bg-muted-foreground/40 motion-reduce:active:scale-100",
+        CORNER_CLASS,
         SIZE_CLASS[size],
         !checked && !borderColor && "border-border-control",
         className
