@@ -1,8 +1,9 @@
-import { addHours, format, getHours, getMinutes, isToday, isTomorrow, startOfDay } from "date-fns";
+import { addDays, format, getHours, getMinutes, isSameDay, startOfDay } from "date-fns";
 
 import { isAllDayIso, parseLocalISO } from "../utils/dates";
 import { formatDateRange } from "./formatDateRange";
 import { formatClockTime } from "./formatTime";
+import { formatNowUntil, nowUntil } from "./pageDateLabel";
 
 export function toISODateOnly(date: Date): string {
   return format(date, "yyyy-MM-dd");
@@ -31,13 +32,20 @@ export function computeEndTimeLabel(
   return formatClockTime(Math.floor(totalMinutes / 60) % 24, totalMinutes % 60);
 }
 
+/**
+ * A date chip's words, and whether it is red. Dates are as quiet as the list's: red marks only an
+ * open page that ended on an earlier day, so a time already past today stays grey. The chip is
+ * never amber, since only the list can tell which page is next. Today, Tomorrow and red are judged
+ * against `now` rather than the clock, so a chip left open past midnight moves with the day. An open
+ * timed page whose range holds `now` reads "Now, until" its end, as its list row reads "Now".
+ */
 export function formatTriggerLabel(
   iso: string,
   endIso: string | null | undefined,
-  isDone: boolean
-): { label: string; isPast: boolean; isDueSoon: boolean } {
+  isDone: boolean,
+  now: Date
+): { label: string; isOverdue: boolean; isNow: boolean } {
   const date = parseLocalISO(iso);
-  const now = new Date();
   const isAllDay = isAllDayIso(iso);
   const durationMinutes =
     !isAllDay && endIso && !isAllDayIso(endIso)
@@ -47,40 +55,42 @@ export function formatTriggerLabel(
   const durationSuffix =
     durationMinutes && durationMinutes > 0 ? ` · ${formatDurationLabel(durationMinutes)}` : "";
 
-  const isPast = isAllDay ? date < startOfDay(now) : date < now;
-  const dueSoon = !isPast && !isDone && date < addHours(now, 48);
+  // Judged on the page's end, so a span still under way isn't overdue.
+  const hasEnd = !!endIso && isAllDayIso(endIso) === isAllDay && endIso > iso;
+  const endsAt = hasEnd ? parseLocalISO(endIso) : date;
+  const isOverdue = !isDone && endsAt < startOfDay(now);
+
+  const until = isDone ? null : nowUntil(iso, endIso, now);
+  if (until) return { isNow: true, isOverdue: false, label: formatNowUntil(until, now) };
 
   // Multi-day all-day shows the explicit range, not Today/Tomorrow: a span isn't "today" and the
   // end date says more.
-  if (isAllDaySpan) {
-    return { isDueSoon: dueSoon, isPast: isPast && !isDone, label: formatDateRange(iso, endIso) };
+  if (isAllDaySpan) return { isNow: false, isOverdue, label: formatDateRange(iso, endIso) };
+
+  const time = isAllDay
+    ? ""
+    : ` ${formatClockTime(getHours(date), getMinutes(date))}${durationSuffix}`;
+  if (isSameDay(date, now)) return { isNow: false, isOverdue, label: `Today${time}` };
+  if (isSameDay(date, addDays(now, 1))) {
+    return { isNow: false, isOverdue, label: `Tomorrow${time}` };
   }
 
-  if (isToday(date)) {
-    if (isAllDay) return { isDueSoon: dueSoon, isPast: false, label: "Today" };
-    return {
-      isDueSoon: dueSoon,
-      isPast: isPast && !isDone,
-      label: `Today ${formatClockTime(getHours(date), getMinutes(date))}${durationSuffix}`,
-    };
-  }
-  if (isTomorrow(date)) {
-    if (isAllDay) return { isDueSoon: dueSoon, isPast: false, label: "Tomorrow" };
-    return {
-      isDueSoon: dueSoon,
-      isPast: false,
-      label: `Tomorrow ${formatClockTime(getHours(date), getMinutes(date))}${durationSuffix}`,
-    };
-  }
-  const dateStr = format(date, "MMM d");
-  if (!isAllDay) {
-    return {
-      isDueSoon: dueSoon,
-      isPast: isPast && !isDone,
-      label: `${dateStr} ${formatClockTime(getHours(date), getMinutes(date))}${durationSuffix}`,
-    };
-  }
-  return { isDueSoon: dueSoon, isPast: isPast && !isDone, label: dateStr };
+  if (isAllDay) return { isNow: false, isOverdue, label: formatDayAndTime(date, null) };
+  return {
+    isNow: false,
+    isOverdue,
+    label: `${formatDayAndTime(date, { hour24: getHours(date), minute: getMinutes(date) })}${durationSuffix}`,
+  };
+}
+
+/** A day named by its weekday first, so it needn't be worked out from the date: "Fri, Sep 18 ·
+ *  4:00pm", or "Fri, Sep 18" with no time. */
+export function formatDayAndTime(
+  day: Date,
+  time: { hour24: number; minute: number } | null
+): string {
+  const dayLabel = format(day, "EEE, MMM d");
+  return time ? `${dayLabel} · ${formatClockTime(time.hour24, time.minute)}` : dayLabel;
 }
 
 export interface TimeSlot {
@@ -93,7 +103,14 @@ export interface TimeSlot {
 export const TIME_SLOTS: TimeSlot[] = Array.from({ length: 96 }, (_, idx) => {
   const hour24 = Math.floor(idx / 4);
   const minute = (idx % 4) * 15;
-  return { hour24, idx, label: formatClockTime(hour24, minute), minute };
+  return {
+    hour24,
+    idx,
+    get label() {
+      return formatClockTime(hour24, minute);
+    },
+    minute,
+  };
 });
 
 export const DURATION_PRESETS = [

@@ -1,84 +1,102 @@
-import { Check, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { MenuItemCheck } from "@/shared/components/MenuItemCheck";
+import { SettingsCard } from "@/shared/components/SettingsGroup";
 
 import type { Preset } from "./recurrenceConstants";
 
 export interface RecurrencePresetListProps {
   presets: Preset[];
   activePresetId: string | null;
-  isCustomShape: boolean;
-  customVisible: boolean;
+  hasRule: boolean;
+  onSelectNone: () => void;
   onSelectPreset: (preset: Preset) => void;
-  onToggleCustom: () => void;
+}
+
+/** A choice in a repeat card: a dense row the whole width of its card, whose hover fill takes the
+ *  card's corner where it meets one. */
+export const RECURRENCE_OPTION_CLASS =
+  "relative flex min-h-[calc(30px*var(--ui-text-scale,1))] w-full items-center gap-[calc(8px*var(--ui-text-scale,1))] px-[calc(10px*var(--ui-text-scale,1))] text-left text-base text-foreground focus-ring transition-colors first:rounded-t-md last:rounded-b-md hover:bg-surface-popover-hover";
+
+function PresetRow({
+  isActive,
+  label,
+  onSelect,
+}: {
+  isActive: boolean;
+  label: string;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      aria-pressed={isActive}
+      className={RECURRENCE_OPTION_CLASS}
+      data-settings-row
+      onClick={onSelect}
+      type="button"
+    >
+      <MenuItemCheck checked={isActive} />
+      <span>{label}</span>
+    </button>
+  );
 }
 
 export function RecurrencePresetList({
   activePresetId,
-  customVisible,
-  isCustomShape,
+  hasRule,
+  onSelectNone,
   onSelectPreset,
-  onToggleCustom,
   presets,
 }: RecurrencePresetListProps) {
   if (presets.length === 0) return null;
 
   return (
-    <div className="flex flex-col py-1">
-      {presets.map((preset) => {
-        const isActive = activePresetId === preset.id;
-        return (
-          <div key={preset.id}>
-            {preset.startsGroup && <div className="my-1 border-t border-border/40" />}
-            <button
-              // Rows can differ only in their detail and the spans concatenate with no separator, so the
-              // computed name would be "Monthly6th".
-              aria-label={preset.detail ? `${preset.label}, ${preset.detail}` : preset.label}
-              aria-pressed={isActive}
-              className={cn(
-                "flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors",
-                isActive
-                  ? "text-action"
-                  : "text-foreground/80 hover:bg-accent hover:text-foreground"
-              )}
-              onClick={() => onSelectPreset(preset)}
-              type="button"
-            >
-              <span className="flex items-baseline gap-1.5">
-                <span>{preset.label}</span>
-                {preset.detail && (
-                  <span className={cn("text-xs", isActive ? "text-action" : "text-subtle")}>
-                    {preset.detail}
-                  </span>
-                )}
-              </span>
-              {isActive && <Check aria-hidden="true" size={12} strokeWidth={2.5} />}
-            </button>
-          </div>
-        );
-      })}
+    <SettingsCard dense>
+      <PresetRow isActive={!hasRule} label="Does not repeat" onSelect={onSelectNone} />
+      {presets.map((preset) => (
+        <PresetRow
+          isActive={activePresetId === preset.id}
+          key={preset.id}
+          label={preset.label}
+          onSelect={() => onSelectPreset(preset)}
+        />
+      ))}
+    </SettingsCard>
+  );
+}
 
-      <div className="my-1 border-t border-border/40" />
-      <button
-        aria-expanded={customVisible}
-        className={cn(
-          "flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors",
-          isCustomShape ? "text-action" : "text-foreground/70 hover:bg-accent hover:text-foreground"
-        )}
-        onClick={onToggleCustom}
-        type="button"
-      >
-        <span>Custom…</span>
-        {isCustomShape ? (
-          <Check aria-hidden="true" size={12} strokeWidth={2.5} />
-        ) : (
-          <ChevronDown
-            aria-hidden="true"
-            className={cn("transition-transform", customVisible && "rotate-180")}
-            size={12}
-          />
-        )}
-      </button>
-    </div>
+/** The row that opens the custom editor, heading its card. A custom rule that is set takes the
+ *  check, as a preset does. */
+export function RecurrenceCustomToggle({
+  customVisible,
+  isCustomShape,
+  onToggleCustom,
+}: {
+  customVisible: boolean;
+  isCustomShape: boolean;
+  onToggleCustom: () => void;
+}) {
+  return (
+    <button
+      aria-expanded={customVisible}
+      className={cn(RECURRENCE_OPTION_CLASS, customVisible && "rounded-b-none")}
+      data-settings-row
+      onClick={onToggleCustom}
+      type="button"
+    >
+      <span className="flex-1">Custom…</span>
+      {isCustomShape ? (
+        <MenuItemCheck checked />
+      ) : (
+        <ChevronDown
+          aria-hidden="true"
+          className={cn(
+            "size-3 text-text-tertiary transition-transform",
+            customVisible && "rotate-180"
+          )}
+        />
+      )}
+    </button>
   );
 }

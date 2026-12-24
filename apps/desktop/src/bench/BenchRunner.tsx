@@ -3,9 +3,19 @@ import { addDays, format, parseISO, subDays } from "date-fns";
 import { useEffect, useRef } from "react";
 
 import { STORAGE_KEYS } from "@/shared/constants/storage";
+import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
+import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
 
+import {
+  type TextSizeControls,
+  timeCalendarFrames,
+  timeLongPageFrames,
+  timeTextSizeFrames,
+  timeTextSizeSteps,
+} from "./frames";
+import { timeLongPages } from "./longPage";
 import {
   benchFinish,
   benchMemory,
@@ -39,8 +49,13 @@ const SEARCH_WORD = "zephyr";
  *  last one left, because sizes share the bench build's settings and a page from one corpus
  *  isn't in the next. */
 const RESTORED_STATE_KEYS = [
+  STORAGE_KEYS.calendarBottomCollapsed,
+  STORAGE_KEYS.calendarDensity,
   STORAGE_KEYS.calendarReferenceDate,
+  STORAGE_KEYS.calendarScrollHour,
+  STORAGE_KEYS.calendarTopCollapsed,
   STORAGE_KEYS.calendarViewMode,
+  STORAGE_KEYS.interfaceTextScale,
   STORAGE_KEYS.lastActivePageId,
   STORAGE_KEYS.lastActiveViewId,
   STORAGE_KEYS.lastEditorPageId,
@@ -135,11 +150,17 @@ function rowInView(list: HTMLElement) {
 export default function BenchRunner() {
   const ui = useUI();
   const uiRef = useRef(ui);
+  const calendar = useCalendarSettings();
+  const calendarRef = useRef(calendar);
+  const textSize = useInterfaceSettings();
+  const textSizeRef = useRef(textSize);
   const { storage } = useWorkspace();
   const storageRef = useRef(storage);
   const started = useRef(false);
   useEffect(() => {
     uiRef.current = ui;
+    calendarRef.current = calendar;
+    textSizeRef.current = textSize;
     storageRef.current = storage;
   });
 
@@ -260,14 +281,14 @@ export default function BenchRunner() {
           const steps = n("scrollSteps");
           const scroll: number[] = [];
           for (let step = 1; step <= steps; step++) {
+            const from = list.scrollTop;
             const target = Math.round(((list.scrollHeight - list.clientHeight) * step) / steps);
-            if (target <= list.scrollTop + 1) continue;
+            if (target <= from + 1) continue;
             const start = performance.now();
             list.scrollTop = target;
-            await whenShown(
-              () => Math.abs(list.scrollTop - target) < 2 && rowInView(list),
-              `rows at ${target}px`
-            );
+            // The list corrects its scroll as rows above the view are measured, so it doesn't come
+            // to rest on the target.
+            await whenShown(() => list.scrollTop > from && rowInView(list), `rows at ${target}px`);
             await nextPaint();
             scroll.push(performance.now() - start);
           }
@@ -297,13 +318,14 @@ export default function BenchRunner() {
             const field = () =>
               document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Page title"]');
             await whenShown(() => field() != null, "the title field");
-            const renamed = `${row.getAttribute("aria-label") ?? ""} r${i}`;
+            const renamed = `${field()!.value} r${i}`;
             const start = performance.now();
             typeInto(field()!, renamed);
-            await whenShown(
-              () => rowById(id)?.getAttribute("aria-label") === renamed,
-              `the row renamed to ${renamed}`
-            );
+            // A row's name is its title, then its date and state after commas.
+            await whenShown(() => {
+              const name = rowById(id)?.getAttribute("aria-label") ?? "";
+              return name === renamed || name.startsWith(`${renamed}, `);
+            }, `the row renamed to ${renamed}`);
             await nextPaint();
             renames.push(performance.now() - start);
             field()?.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
@@ -313,9 +335,7 @@ export default function BenchRunner() {
           const completes: number[] = [];
           for (let i = 0; i < n("completes"); i++) {
             const row = candidates()[pick(Math.min(candidates().length, 12))];
-            const box = row?.querySelector<HTMLElement>(
-              '[role="checkbox"][aria-label="Mark done"]'
-            );
+            const box = row?.querySelector<HTMLElement>('[role="checkbox"][aria-checked="false"]');
             if (!row || !box) break;
             const id = row.dataset["pageId"]!;
             const start = performance.now();
@@ -388,7 +408,7 @@ export default function BenchRunner() {
             let start = performance.now();
             uiRef.current.setOpenDialog("quick-add");
             const field = () =>
-              document.querySelector<HTMLInputElement>('input[aria-label="Quick add input"]');
+              document.querySelector<HTMLInputElement>('input[aria-label="Quick Add input"]');
             await whenShown(
               () => field() != null && document.activeElement === field(),
               "quick add"
@@ -438,6 +458,45 @@ export default function BenchRunner() {
           }
           results["ipcHopMs"] = hop;
           results["ipcWindowMs"] = windowed;
+        }
+
+        // Only when named: a long page costs the same in any workspace, so it runs in launches of
+        // its own rather than in every size's.
+        if (only?.includes("longpage") && storageRef.current) {
+          results["longPage"] = await timeLongPages(storageRef.current, (id) =>
+            uiRef.current.openPage(id)
+          );
+        }
+
+        // Only when named: these play gestures out frame by frame, for `scripts/check-frames.mjs`.
+        if (only?.includes("calendarframes")) {
+          uiRef.current.setRightPanel("calendar");
+          // With the night folded away the densest grids fit the window, and nothing scrolls.
+          calendarRef.current.setTopCollapsed(false);
+          calendarRef.current.setBottomCollapsed(false);
+          results["calendarFrames"] = await timeCalendarFrames((density) =>
+            calendarRef.current.setDensity(density)
+          );
+          uiRef.current.setRightPanel("editor");
+          await nextPaint();
+        }
+        if (only?.includes("textframes")) {
+          const controls: TextSizeControls = {
+            close: () => uiRef.current.setOpenDialog(null),
+            open: (dialog) => uiRef.current.setOpenDialog(dialog),
+            openSettings: (open) => uiRef.current.setSettingsOpen(open),
+            setScale: (scale) => textSizeRef.current.setTextScale(scale),
+            showList: () => uiRef.current.setPageListDrawerOpen(true),
+            step: (direction) => textSizeRef.current.stepTextScale(direction),
+          };
+          await goTo("Inbox");
+          results["textSizeFrames"] = await timeTextSizeFrames(() => listGroup("Inbox"), controls);
+          results["textSizeSteps"] = await timeTextSizeSteps(controls);
+        }
+        if (only?.includes("pageframes") && storageRef.current) {
+          results["pageFrames"] = await timeLongPageFrames(storageRef.current, (id) =>
+            uiRef.current.openPage(id)
+          );
         }
 
         results["memory"] = await benchMemory();

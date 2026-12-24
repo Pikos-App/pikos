@@ -5,7 +5,8 @@ use pikos_db::{hard_delete_page_impl, hard_delete_would_resurrect, list_pages_to
 use serde_json::json;
 
 use crate::cli::{
-    Cli, CliCommand, FolderCommand, OccurrenceCommand, ReminderCommand, StressCommand, SyncCommand,
+    Cli, CliCommand, FolderCommand, OccurrenceCommand, ReminderCommand, SkillCommand,
+    StressCommand, SyncCommand,
 };
 use crate::error::{classify, CliError};
 use crate::occurrences;
@@ -17,9 +18,10 @@ use crate::ops::{
 };
 use crate::render::{
     print_json, render_entry_list, render_folders, render_page, render_read, render_reminders,
-    render_search, render_summary, render_summary_list, render_tags, render_trash,
+    render_search, render_status_change, render_summary, render_summary_list, render_tags,
+    render_trash,
 };
-use crate::workspace::open_workspace;
+use crate::workspace::{open_workspace, resolve_db_path};
 
 pub async fn run(cli: Cli) -> Result<(), CliError> {
     let json = cli.json;
@@ -67,6 +69,15 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                 second,
                 limit,
             } => crate::sync::diff(first, second, *limit, json).await,
+        };
+    }
+    if let CliCommand::Skill { command } = &cli.command {
+        return match command {
+            None => {
+                crate::skill::print();
+                Ok(())
+            }
+            Some(SkillCommand::Install { force }) => crate::skill::install(*force, json),
         };
     }
     let pool = open_workspace(&cli.db, cli.migrate).await?;
@@ -202,6 +213,7 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
             unschedule,
             no_end,
         } => {
+            let before = require_page(&pool, &id).await?;
             let page = update_page(
                 &pool,
                 &id,
@@ -229,23 +241,25 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
             if json {
                 print_json(&page);
             } else {
-                println!("{}", render_page(&page));
+                println!("{}", render_status_change(&before, &page));
             }
         }
         CliCommand::Done { id, date } => {
+            let before = require_page(&pool, &id).await?;
             let page = mark_done(&pool, &id, date.as_deref()).await?;
             if json {
                 print_json(&page);
             } else {
-                println!("{}", render_page(&page));
+                println!("{}", render_status_change(&before, &page));
             }
         }
         CliCommand::Status { id, state } => {
+            let before = require_page(&pool, &id).await?;
             let page = set_status(&pool, &id, &state).await?;
             if json {
                 print_json(&page);
             } else {
-                println!("{}", render_page(&page));
+                println!("{}", render_status_change(&before, &page));
             }
         }
         CliCommand::Delete { id, hard } => {
@@ -271,11 +285,11 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                     page.title.clone()
                 };
                 let question = if hard {
-                    format!("Permanently delete \"{title}\" ({id})? This cannot be undone.")
+                    format!("Permanently delete \"{title}\" ({id})? You can’t undo this.")
                 } else {
                     format!("Move \"{title}\" ({id}) to the trash?")
                 };
-                if !confirm(&question).await {
+                if !confirm(&question).await? {
                     eprintln!("Aborted.");
                     return Ok(());
                 }
@@ -354,7 +368,7 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                         "Move the folder \"{}\" and every page in it to the trash?",
                         target.name
                     );
-                    if !confirm(&question).await {
+                    if !confirm(&question).await? {
                         eprintln!("Aborted.");
                         return Ok(());
                     }
@@ -446,7 +460,18 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                 }
             }
         },
-        CliCommand::Mcp | CliCommand::Stress { .. } | CliCommand::Sync { .. } => {
+        CliCommand::Export {
+            format,
+            out,
+            include_synced,
+        } => {
+            let db_path = resolve_db_path(&cli.db);
+            crate::export::export(&pool, &db_path, format, &out, include_synced, json).await?;
+        }
+        CliCommand::Mcp
+        | CliCommand::Skill { .. }
+        | CliCommand::Stress { .. }
+        | CliCommand::Sync { .. } => {
             unreachable!("handled above, before the workspace was opened")
         }
     }

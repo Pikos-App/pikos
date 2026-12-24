@@ -1,5 +1,5 @@
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setMockStorageFactory } from "@/shared/adapters/mockStorageChunk";
@@ -9,7 +9,7 @@ import { renderHookWithProviders } from "@/test/renderWithProviders";
 import { useCalendarDate } from "./CalendarDateContext";
 import { usePages } from "./PagesContext";
 import { useUI } from "./UIContext";
-import { useWorkspace } from "./WorkspaceContext";
+import { useViewCacheController, useWorkspace, useWorkspaceInternal } from "./WorkspaceContext";
 
 function setup() {
   return renderHookWithProviders(() => useUI());
@@ -110,6 +110,40 @@ describe("once a workspace with folders and pages loads", () => {
     expect(ui.activePageId).toBeNull();
     expect(ui.lastEditorPageId).toBeNull();
   });
+
+  it("keeps a completed page open when something outside changes, and closes a trashed one", async () => {
+    const storage = new MockStorageAdapter();
+    setMockStorageFactory(() => storage);
+    const { result } = renderHookWithProviders(() => ({
+      cache: useViewCacheController(),
+      pages: usePages(),
+      ui: useUI(),
+      workspace: useWorkspace(),
+    }));
+    await act(async () => {
+      await result.current.workspace.selectWorkspace();
+    });
+    let id!: string;
+    await act(async () => {
+      id = (await result.current.pages.createPage({ title: "Plan" })).id;
+    });
+    act(() => result.current.ui.openPage(id));
+    await act(() => result.current.pages.setPagesStatus([id], "done", "2026-12-21T09:00:00"));
+
+    const outsideChanges = vi.fn();
+    result.current.cache!.onOutsideChange(outsideChanges);
+    await storage.setPagesStatus([id], "done", "2026-12-21T10:00:00");
+    act(() => result.current.cache!.doorbell());
+    await waitFor(() => expect(outsideChanges).toHaveBeenCalledOnce());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(result.current.ui.activePageId).toBe(id);
+
+    await storage.softDeletePage(id);
+    act(() => result.current.cache!.doorbell());
+    await waitFor(() => expect(result.current.ui.activePageId).toBeNull());
+  });
 });
 
 describe("setActivePage", () => {
@@ -198,6 +232,7 @@ describe("openPage", () => {
 describe("stepHistory", () => {
   async function openThree() {
     const hook = renderHookWithProviders(() => ({
+      internal: useWorkspaceInternal(),
       pages: usePages(),
       ui: useUI(),
       workspace: useWorkspace(),
@@ -223,6 +258,33 @@ describe("stepHistory", () => {
 
     await act(() => hook.result.current.ui.stepHistory(1));
     expect(hook.result.current.ui.activePageId).toBe(ids[2]);
+  });
+
+  it("steps back from a page that replaced the open one to the page before it", async () => {
+    const { hook, ids } = await openThree();
+    let copy!: string;
+    await act(async () => {
+      copy = (await hook.result.current.pages.createPage({ title: "Three" })).id;
+    });
+    act(() =>
+      hook.result.current.internal.eventBus.emit("page:replaced", { from: ids[2]!, to: copy })
+    );
+    expect(hook.result.current.ui.activePageId).toBe(copy);
+
+    await act(() => hook.result.current.ui.stepHistory(-1));
+    expect(hook.result.current.ui.activePageId).toBe(ids[1]);
+  });
+
+  it("returns from the calendar to the page that replaced the one left open", async () => {
+    const { hook, ids } = await openThree();
+    act(() => hook.result.current.ui.setRightPanel("calendar"));
+
+    act(() =>
+      hook.result.current.internal.eventBus.emit("page:replaced", { from: ids[2]!, to: "copy" })
+    );
+    act(() => hook.result.current.ui.setRightPanel("editor"));
+
+    expect(hook.result.current.ui.activePageId).toBe("copy");
   });
 
   it("passes over a page deleted since it was opened", async () => {

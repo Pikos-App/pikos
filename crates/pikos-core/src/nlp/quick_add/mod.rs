@@ -35,7 +35,8 @@ pub use tokens::Priority;
 
 use recurrence::{Bound, Cadence, Frequency, Window, WEEKDAY_DAYS};
 use text::{
-    add_days, add_minutes, compile, difference_in_minutes, group, replace_all_with, with_time,
+    add_days, add_minutes, compile, difference_in_minutes, group, nearest_minute, replace_all_with,
+    with_time,
 };
 
 /// One page's worth of parsed input. Every field beyond the title is optional
@@ -109,6 +110,20 @@ const DATE_OR_TIME: [Granularity; 6] = [
     Granularity::Minute,
 ];
 
+/// A whole date match that is a length of time not led by "in" or "within": "Five min", "the
+/// week", "for a week". The engine forward-dates, which makes its "in" optional, so it reads these
+/// as that long from now, but in a quick-add line they are a length or part of a name, and stay
+/// in the title. Mirrors `BARE_DURATION` in the TypeScript parser.
+fn bare_duration() -> &'static fancy_regex::Regex {
+    static PATTERN: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    PATTERN.get_or_init(|| {
+        const AMOUNT: &str = "(?:(?:about|around)\\s*)?(?:[0-9]+(?:\\.[0-9]+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half(?:\\s*an?)?|an?(?![0-9A-Za-z_])(?:\\s*few)?|few|several|the|a?\\s*couple(?:\\s*of)?)\\s*(?:s|sec|seconds?|m|min|mins|minutes?|h|hr|hrs|hours?|d|days?|w|weeks?|mo|mon|mos|months?|qtr|quarters?|y|yr|years?)";
+        compile(&format!(
+            "^(?:for\\s*)?(?:(?:about|around|roughly|approximately|just)\\s*(?:~\\s*)?)?{AMOUNT}(?:\\s*,?(?:\\s*and)?\\s*{AMOUNT})*$"
+        ))
+    })
+}
+
 /// Parse one line of quick-add input.
 pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
     if raw.trim().is_empty() {
@@ -134,9 +149,10 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
         group(captures, 1).unwrap_or_default().to_string()
     });
 
-    let matched = parse(&text, reference)
-        .into_iter()
-        .find(|found| DATE_OR_TIME.iter().any(|g| found.start.is_certain(*g)));
+    let matched = parse(&text, reference).into_iter().find(|found| {
+        DATE_OR_TIME.iter().any(|g| found.start.is_certain(*g))
+            && !bare_duration().is_match(found.text.trim()).unwrap_or(false)
+    });
 
     let mut scheduled_start: Option<String> = None;
     let mut has_time = false;
@@ -147,9 +163,17 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
 
     if let Some(matched) = &matched {
         if let Some(end) = &matched.end {
-            if end.is_certain(Granularity::Hour) || end.is_certain(Granularity::Minute) {
+            let start_has_time = matched.start.is_certain(Granularity::Hour)
+                || matched.start.is_certain(Granularity::Minute);
+            let end_has_time =
+                end.is_certain(Granularity::Hour) || end.is_certain(Granularity::Minute);
+            let end_has_date =
+                end.is_certain(Granularity::Day) || end.is_certain(Granularity::Weekday);
+            // "Dec 22 until Dec 29 at 9am" keeps its days; a time on the end
+            // alone has nothing to pair with.
+            if end_has_time && (start_has_time || !end_has_date) {
                 range_end_time = Some(end.at);
-            } else if end.is_certain(Granularity::Day) || end.is_certain(Granularity::Weekday) {
+            } else if end_has_date {
                 range_end_date = Some(end.at);
             }
         }
@@ -189,7 +213,7 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
                 }
             };
         } else if has_date && has_time {
-            scheduled_start = Some(format_local_iso(&parsed));
+            scheduled_start = nearest_minute(parsed).map(|at| format_local_iso(&at));
         } else if has_date {
             scheduled_start = Some(format_date_only(&parsed));
         }
@@ -351,8 +375,12 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
             }),
             window,
         ) => {
+            let start = scheduled_start
+                .as_deref()
+                .and_then(parse_local_iso)
+                .unwrap_or(reference);
             let bound =
-                window.map(|window| bound_for(window, scheduled_start.as_deref(), reference));
+                window.map(|window| bound_for(window, start, freq, byday.as_deref(), interval));
             let rrule = recurrence::to_rrule(freq, byday.as_deref(), interval, bound.as_ref());
             ParseResult::Recurring { input: base, rrule }
         }
@@ -427,18 +455,33 @@ pub fn parse_input(raw: &str, reference: NaiveDateTime) -> ParseResult {
 }
 
 /// The bound an RRULE carries for a given window.
-fn bound_for(window: Window, scheduled_start: Option<&str>, reference: NaiveDateTime) -> Bound {
+///
+/// A window of days ends on the rule's last occurrence inside it, not the window's
+/// last day, so "every saturday for 8 weeks" ends on a Saturday. A rule here fires
+/// at most daily, so the window's day count bounds the expansion.
+fn bound_for(
+    window: Window,
+    start: NaiveDateTime,
+    freq: Frequency,
+    byday: Option<&[Weekday]>,
+    interval: Option<u32>,
+) -> Bound {
     match window {
         Window::Count(count) => Bound::Count(count),
         Window::Until(until) => Bound::Until(until),
         Window::Days(count) => {
-            let start = scheduled_start
-                .and_then(parse_local_iso)
-                .unwrap_or(reference);
-            match add_days(start, i64::from(count).saturating_sub(1)) {
-                Some(boundary) => Bound::Until(boundary),
-                None => Bound::Until(start),
-            }
+            let Some(window_end) = add_days(start, i64::from(count).saturating_sub(1)) else {
+                return Bound::Until(start);
+            };
+
+            let in_window =
+                recurrence::to_rrule(freq, byday, interval, Some(&Bound::Until(window_end)));
+            let last_in_window =
+                pikos_recurrence::list_occurrences(&in_window, &format_local_iso(&start), count)
+                    .last()
+                    .and_then(|at| parse_local_iso(at));
+
+            Bound::Until(last_in_window.unwrap_or(window_end))
         }
     }
 }
@@ -530,6 +573,32 @@ mod tests {
         match parse_input(text, sunday_noon()) {
             ParseResult::Single { input } => input,
             other => panic!("expected a single page, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_time_counted_from_now_lands_on_the_nearest_whole_minute() {
+        let cases = [
+            ("test in 12m", "2026-12-23T10:09:06", "2026-12-23T10:21:00"),
+            ("test in 12m", "2026-12-23T10:09:30", "2026-12-23T10:22:00"),
+            (
+                "test in 5 min",
+                "2026-12-31T23:54:40",
+                "2027-01-01T00:00:00",
+            ),
+            ("test in 3 days", "2026-12-23T23:59:45", "2026-12-26"),
+        ];
+
+        for (text, now, expected) in cases {
+            let ParseResult::Single { input } = parse_input(text, now.parse().expect("valid"))
+            else {
+                panic!("expected a single page for {text}");
+            };
+            assert_eq!(
+                input.scheduled_start.as_deref(),
+                Some(expected),
+                "{text} at {now}"
+            );
         }
     }
 
@@ -677,6 +746,23 @@ mod tests {
             panic!("expected a recurring page");
         };
         assert_eq!(rrule, "FREQ=DAILY;COUNT=10");
+    }
+
+    #[test]
+    fn a_window_of_weeks_ends_on_its_last_occurrence() {
+        let rrule_of = |text: &str| match parse_input(text, sunday_noon()) {
+            ParseResult::Recurring { rrule, .. } => rrule,
+            other => panic!("expected a recurring page, got {other:?}"),
+        };
+
+        assert_eq!(
+            rrule_of("every saturday for 8 weeks"),
+            "FREQ=WEEKLY;BYDAY=SA;UNTIL=20260509T235959"
+        );
+        assert_eq!(
+            rrule_of("standup every monday for 2 weeks"),
+            "FREQ=WEEKLY;BYDAY=MO;UNTIL=20260323T235959"
+        );
     }
 
     #[test]

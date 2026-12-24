@@ -180,3 +180,95 @@ fn merging_is_idempotent_and_order_free() {
     assert_eq!(merge(Some(&abc), &abc).row, abc);
     assert_eq!(merge(Some(&abc), &abc).taken, 0);
 }
+
+/// Every row of two fields over three clocks, two values and an optional tombstone. Merging every
+/// pair and triple of these stands in for a property test: a failing case is already as small as
+/// shrinking would make it.
+fn every_small_row() -> Vec<RowState> {
+    let mut fields = Vec::new();
+    for at in 1..=3 {
+        for values in [vec![Value::Null], text("a")] {
+            fields.push(field(values, at));
+        }
+    }
+
+    let mut rows = Vec::new();
+    for tomb in [None, Some(2), Some(3)] {
+        for first in &fields {
+            for second in &fields {
+                rows.push(row(1, vec![first.clone(), second.clone()], tomb));
+            }
+        }
+    }
+
+    rows
+}
+
+#[test]
+fn merging_a_row_with_itself_changes_nothing() {
+    for a in every_small_row() {
+        let merged = merge(Some(&a), &a);
+
+        assert_eq!(merged.row, a, "{a:?}");
+        assert_eq!(merged.taken, 0, "{a:?}");
+        assert!(!merged.liveness_changed, "{a:?}");
+    }
+}
+
+#[test]
+fn two_devices_merging_each_others_copy_agree() {
+    let rows = every_small_row();
+
+    for a in &rows {
+        for b in &rows {
+            let here = merge(Some(a), b).row;
+            let there = merge(Some(b), a).row;
+
+            assert_eq!(here, there, "{a:?} with {b:?}");
+        }
+    }
+}
+
+/// A gone row's values are never shown or lent to a live copy, so two gone rows are the same row
+/// when they went at the same clock.
+fn without_values_once_gone(row: RowState) -> RowState {
+    if row.is_live() {
+        return row;
+    }
+
+    RowState {
+        fields: Vec::new(),
+        ..row
+    }
+}
+
+/// Across a revival the grouping does decide which older edits survive, which is why the device
+/// holding the reviving write re-sends the row at a new clock.
+#[test]
+fn copies_arriving_in_any_grouping_merge_to_one_row_unless_one_outlives_a_delete() {
+    let rows = every_small_row();
+
+    for a in &rows {
+        for b in &rows {
+            let ab = merge(Some(a), b).row;
+            for c in &rows {
+                let copies = [a, b, c];
+                let tomb = copies.iter().filter_map(|r| r.tomb).max();
+                let is_revival = tomb.is_some_and(|tomb| copies.iter().any(|r| r.newest() > tomb));
+                if is_revival {
+                    continue;
+                }
+
+                let ab_then_c = merge(Some(&ab), c).row;
+                let bc = merge(Some(b), c).row;
+                let a_then_bc = merge(Some(a), &bc).row;
+
+                assert_eq!(
+                    without_values_once_gone(ab_then_c),
+                    without_values_once_gone(a_then_bc),
+                    "{a:?} with {b:?} with {c:?}"
+                );
+            }
+        }
+    }
+}

@@ -1,15 +1,12 @@
-// Golden-corpus generator for the TS to Rust port of the NL parser and recurrence math. A ported
-// Rust function is tested against the TS original on this corpus, so the script runs the current
-// TypeScript (the reference) over every input the suite exercises, at several pinned reference
-// times, and freezes the results as JSON the Rust crate reads.
+// Golden-corpus generator for the Rust ports of the NL parser and recurrence math. It runs
+// the TypeScript implementation, the reference, over every input the test suite exercises at
+// several pinned reference times, and freezes the results as JSON the Rust crate's parity
+// tests read back.
 //
-// Determinism, enforced below:
-//   - TZ must be pinned. The suite's NOW is `new Date("2026-03-15T12:00:00")`, local time, so the
-//     same input parsed in London and New York yields different ISO output.
-//   - Reference times are explicit, never `new Date()`.
-//
-// Inputs are scraped from parser.test.ts so the corpus tracks the suite, then supplemented with
-// cases the table-driven tests reach only indirectly.
+// Output must be deterministic: TZ is pinned (the suite's NOW has no zone suffix, so it is
+// local time and parses differently per zone) and reference times are explicit, never
+// `new Date()`. Inputs are scraped from parser.test.ts so the corpus tracks the suite, then
+// supplemented with cases the table-driven tests reach only indirectly.
 //
 // Usage:  TZ=UTC node --experimental-strip-types scripts/gen-parity-corpus.ts
 // or via: pnpm gen:parity
@@ -18,17 +15,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { defaultColorForProvider, PALETTE_COLORS } from "../src/constants/colors";
-import {
-  formatElapsed,
-  formatSessionLength,
-  MIN_SESSION_S,
-} from "../src/format/focusDuration";
+import { formatElapsed, formatSessionLength, MIN_SESSION_S } from "../src/format/focusDuration";
+import { setClockIs24Hour } from "../src/format/formatTime";
+import { morningSummary } from "../src/format/morningSummary";
 import { parseInput } from "../src/nlp/parser";
 import { parseSearchQuery } from "../src/nlp/searchQuery";
-import {
-  moveOverdueToTodayLabel,
-  planMoveOverdueToToday,
-} from "../src/pages/moveOverdueToToday";
+import { moveOverdueToTodayLabel, planMoveOverdueToToday } from "../src/pages/moveOverdueToToday";
 import { belongsToView, groupTodayPages, upcomingWindowEnd } from "../src/pages/pageFilters";
 import { groupUpcomingPages } from "../src/pages/upcoming";
 import type { PageRecurrenceRule, PageSummary } from "../src/types";
@@ -41,9 +33,11 @@ import {
   snapAnchorToRule,
 } from "../src/utils/recurrence";
 
-/** The @pikos/core root, found by walking up from the working directory. `import.meta.url` would
- * break once the script is bundled, since every relative path silently retargets; anchoring on a
- * marker file fails loudly instead. */
+/**
+ * Locates the @pikos/core package root by walking up from the working directory. Resolving
+ * against `import.meta.url` breaks once the script is bundled: every relative path silently
+ * retargets. A marker file fails loudly instead.
+ */
 function packageRoot(): string {
   let dir = process.cwd();
   for (;;) {
@@ -79,8 +73,8 @@ function assertEnvironment(): void {
   }
 }
 
-// NOW matches parser.test.ts. The others are references the suite uses for a different weekday or
-// hour, plus a DST boundary and a leap day, where date math breaks and a naive port diverges.
+// `sun_noon` matches parser.test.ts. The rest give other weekdays and hours, plus a DST
+// boundary and a leap day, where a naive port is most likely to diverge.
 
 const REFERENCES: { id: string; iso: string; note: string }[] = [
   { id: "sun_noon", iso: "2026-03-15T12:00:00", note: "suite NOW — Sunday, midday" },
@@ -95,8 +89,7 @@ const REFERENCES: { id: string; iso: string; note: string }[] = [
 function scrapeTestInputs(): string[] {
   const src = readFileSync(resolve(ROOT, "src/nlp/parser.test.ts"), "utf8");
   const found = new Set<string>();
-  // Matches `input: "..."` rows. An escaped quote inside an input would break this, so assert none
-  // appear rather than silently truncating a case.
+  // Escaped quotes inside an input would break the match; throw rather than truncate a case.
   for (const m of src.matchAll(/input:\s*"((?:[^"\\]|\\.)*)"/g)) {
     const raw = m[1]!;
     if (raw.includes('\\"')) {
@@ -138,10 +131,14 @@ const SUPPLEMENTARY_INPUTS: string[] = [
   "task #a#b#c",
   "task    with     irregular   spacing",
   "MEETING TOMORROW AT 2PM",
+  "Conference Dec 14, 2026 through Dec 18, 2026",
+  "Conference Dec 14, 2026 thru Dec 18, 2026",
+  "Conference Dec 14, 2026 until Dec 18, 2026",
+  "Conference Dec 14, 2026 till Dec 18, 2026",
+  "Conference Dec 14, 2026 – Dec 18, 2026",
+  "Gym daily through friday",
+  "Trip and/or Mar 28 until Apr 3",
 ];
-
-// The three functions the Rust CLI shells to Node for, so they need fixtures independent of the
-// parser.
 
 const RECURRENCE_CASES: {
   rrule: string;
@@ -216,9 +213,8 @@ const RECURRENCE_CASES: {
   {
     afterDate: "2026-03-20T22:00:00",
     exdates: [],
-    // Overnight: the end (01:00) is before the start (22:00), so computeNextEnd must roll it to the
-    // next day. Without this the `nextEnd <= nextStart` boundary is untested and a port writing `<`
-    // passes.
+    // Overnight: the end's wall-clock is earlier than the start's, so computeNextEnd must roll
+    // it onto the next day. Pins the `nextEnd <= nextStart` boundary against a port writing `<`.
     rrule: "FREQ=WEEKLY;BYDAY=FR",
     scheduledEnd: "2026-03-21T01:00:00",
     scheduledStart: "2026-03-20T22:00:00",
@@ -226,7 +222,7 @@ const RECURRENCE_CASES: {
   {
     afterDate: "2026-03-15T09:00:00",
     exdates: [],
-    // Zero-length: the exact `<=` boundary; the TS original rolls it forward a day, `<` would not.
+    // Zero-length: end equals start, the exact `<=` boundary. The reference rolls it forward a day.
     rrule: "FREQ=DAILY",
     scheduledEnd: "2026-03-15T09:00:00",
     scheduledStart: "2026-03-15T09:00:00",
@@ -234,7 +230,7 @@ const RECURRENCE_CASES: {
   {
     afterDate: "2026-03-21T00:00:00",
     exdates: [],
-    // An all-day series with a timed-looking end must give null, not an invented time.
+    // All-day series: computeNextEnd must return null rather than invent a time.
     rrule: "FREQ=WEEKLY;BYDAY=SA",
     scheduledEnd: null,
     scheduledStart: "2026-03-21",
@@ -242,7 +238,7 @@ const RECURRENCE_CASES: {
   {
     afterDate: "2026-03-15T09:00:00",
     exdates: ["2026-03-16", "2026-03-17"],
-    // Every candidate excluded: the skip loop's exhaustion path.
+    // Every candidate excluded: exercises the skip loop's exhaustion.
     rrule: "FREQ=DAILY;COUNT=3",
     scheduledEnd: null,
     scheduledStart: "2026-03-15T09:00:00",
@@ -286,7 +282,7 @@ const EXPANSION_CASES: {
   },
   {
     exdates: [],
-    // rrule skips months without a 31st rather than clamping.
+    // Months without a 31st are skipped, not clamped.
     id: "monthly_31st",
     rangeEnd: "2026-12-31",
     rangeStart: "2026-01-01",
@@ -303,7 +299,7 @@ const EXPANSION_CASES: {
   },
   {
     exdates: [],
-    // Spans the EU DST transition (2026-03-29): the wall clock must hold at 09:00 on both sides.
+    // Spans the EU DST transition (2026-03-29): wall-clock time must hold at 09:00 on both sides.
     id: "daily_across_dst",
     rangeEnd: "2026-04-02",
     rangeStart: "2026-03-25",
@@ -313,7 +309,7 @@ const EXPANSION_CASES: {
   },
 ];
 
-/** Expansion copies page fields through untouched, so only the occurrence dates matter. */
+/** Minimal PageSummary. Expansion copies its fields through, so the values don't matter. */
 const TEMPLATE_PAGE: PageSummary = {
   createdAt: "2026-03-01T00:00:00",
   detachIsReversible: false,
@@ -329,25 +325,18 @@ const TEMPLATE_PAGE: PageSummary = {
   updatedAt: "2026-03-01T00:00:00",
 };
 
-// Today and Upcoming: membership, the overdue split and the day grouping. These read the wall
-// clock, so the capture freezes it. `localToday`, `groupTodayPages`'s "now" and `toSortMs`'s rule
-// that an all-day item dated today sorts at the current moment, not midnight, take no reference
-// parameter. That last one is the subtle behaviour a corpus from a live clock could never
-// reproduce.
-
 const REAL_DATE = Date;
 
 /**
- * Runs `fn` with `new Date()` and `Date.now()` pinned to `iso`. Replacing the global is the only
- * seam, since the captured functions take no clock parameter; it is scoped to one call and
- * restored in a `finally`, so a throwing case can't leave the generator on a frozen clock.
+ * Runs `fn` with `new Date()` and `Date.now()` pinned to `iso`. Some captured functions
+ * (`localToday`, `groupTodayPages`'s "now") read the clock and take no parameter, so the global
+ * is the only seam. It is restored in a `finally`, so a throwing case can't leave a frozen clock.
  */
 function withFrozenClock<T>(iso: string, fn: () => T): T {
   const frozen = new REAL_DATE(iso).getTime();
   class FrozenDate extends REAL_DATE {
-    // `unknown[]`, not `ConstructorParameters<typeof Date>`: that resolves to the last overload, a
-    // one-tuple, which makes the zero-argument branch below look unreachable, and that branch is
-    // the point.
+    // `unknown[]`, not `ConstructorParameters<typeof Date>`, which resolves to the last overload
+    // alone and makes the zero-argument branch look unreachable.
     constructor(...args: unknown[]) {
       if (args.length === 0) super(frozen);
       else if (args.length === 1) super(args[0] as string | number | Date);
@@ -365,28 +354,28 @@ function withFrozenClock<T>(iso: string, fn: () => T): T {
   }
 }
 
-/** Positioned relative to the suite's reference days so one fixture set exercises every reference
- * time; each is a literal date a known distance from `sun_noon` (2026-03-15). */
+/** Each page sits a known distance from `sun_noon` (2026-03-15), so one fixture set exercises every reference time. */
 const VIEW_PAGES: PageSummary[] = [
-  // All-day, days overdue: overdue whatever the hour.
+  // All-day, days overdue: stays overdue whatever the hour.
   { ...TEMPLATE_PAGE, id: "v_old_allday", scheduledStart: "2026-03-10", sortOrder: 1 },
   { ...TEMPLATE_PAGE, id: "v_old_timed", scheduledStart: "2026-03-10T08:00:00", sortOrder: 2 },
-  // Earlier today, timed: overdue after that hour, not before, which the reference times cross.
+  // Earlier today, timed: the boundary the reference times cross.
   { ...TEMPLATE_PAGE, id: "v_today_early", scheduledStart: "2026-03-15T01:45:00", sortOrder: 3 },
-  // All-day today: never overdue, sorts at "now".
+  // All-day today: never overdue, sorts after today's timed items.
   { ...TEMPLATE_PAGE, id: "v_today_allday", scheduledStart: "2026-03-15", sortOrder: 4 },
   { ...TEMPLATE_PAGE, id: "v_today_late", scheduledStart: "2026-03-15T18:30:00", sortOrder: 5 },
-  // Two sharing a moment, pinning the sort's stability.
+  // Sharing a moment, to pin sort stability.
   { ...TEMPLATE_PAGE, id: "v_tie_a", scheduledStart: "2026-03-16T09:00:00", sortOrder: 6 },
   { ...TEMPLATE_PAGE, id: "v_tie_b", scheduledStart: "2026-03-16T09:00:00", sortOrder: 7 },
-  // In the Upcoming window from sun_noon, outside it from later references.
+  // Inside the Upcoming window from sun_noon, outside it from later references.
   { ...TEMPLATE_PAGE, id: "v_day3", scheduledStart: "2026-03-17T12:00:00", sortOrder: 8 },
   { ...TEMPLATE_PAGE, id: "v_day7", scheduledStart: "2026-03-21", sortOrder: 9 },
-  // The eighth day: out of the window from sun_noon, in from later ones.
+  // The eighth day: outside the window from sun_noon, inside from later ones.
   { ...TEMPLATE_PAGE, id: "v_day8", scheduledStart: "2026-03-22T10:00:00", sortOrder: 10 },
   // Far future and unscheduled: in no date view.
   { ...TEMPLATE_PAGE, id: "v_far", scheduledStart: "2026-09-01", sortOrder: 11 },
   { ...TEMPLATE_PAGE, id: "v_none", sortOrder: 12 },
+  // Done: date views list open work only.
   {
     ...TEMPLATE_PAGE,
     completedAt: "2026-03-15T09:00:00",
@@ -395,7 +384,7 @@ const VIEW_PAGES: PageSummary[] = [
     sortOrder: 13,
     status: "done",
   },
-  // Filed, so the folder and inbox arms of belongsToView are exercised.
+  // Filed, to exercise the folder and inbox arms of belongsToView.
   {
     ...TEMPLATE_PAGE,
     folderId: "folder-1",
@@ -407,15 +396,13 @@ const VIEW_PAGES: PageSummary[] = [
 
 const VIEW_IDS = ["today", "upcoming", "inbox", "trash", "folder-1"];
 
-// What "move the backlog to today" does to each kind of overdue page. Its own fixtures, since a
-// recurrence, a calendar's lock and an end time that must travel with the start are in none of the
-// view pages. Positioned around 2026-03-15 so the seven reference times sweep each page from
-// overdue through dated today to future, a boundary a plan gets wrong in one direction only.
+// Its own fixtures, since the view pages carry no recurrence, calendar lock or end time. Dated
+// around 2026-03-15 so the reference times sweep each page from overdue through today to future.
 
 const OVERDUE_PAGES: PageSummary[] = [
-  // All-day, days back: lands on today as all-day, not as midnight.
+  // Must land on today as an all-day page, not as midnight.
   { ...TEMPLATE_PAGE, id: "o_allday", scheduledStart: "2026-03-10", sortOrder: 1 },
-  // Timed with an end: both shift by the same whole days, so a one-hour meeting stays one hour.
+  // Start and end shift by the same whole days.
   {
     ...TEMPLATE_PAGE,
     id: "o_timed_span",
@@ -423,7 +410,7 @@ const OVERDUE_PAGES: PageSummary[] = [
     scheduledStart: "2026-03-10T08:00:00",
     sortOrder: 2,
   },
-  // A multi-day all-day span keeps its length.
+  // Keeps its length.
   {
     ...TEMPLATE_PAGE,
     id: "o_allday_span",
@@ -431,17 +418,29 @@ const OVERDUE_PAGES: PageSummary[] = [
     scheduledStart: "2026-03-09",
     sortOrder: 3,
   },
-  // Overdue and recurring: the gap is a decision, not a drag.
-  { ...TEMPLATE_PAGE, id: "o_recurring", isRecurring: true, scheduledStart: "2026-03-08", sortOrder: 4 },
-  // Overdue and mirrored: the calendar owns the schedule.
-  { ...TEMPLATE_PAGE, id: "o_locked", scheduledStart: "2026-03-08", scheduleLocked: true, sortOrder: 5 },
-  // Earlier today, or all-day today: nowhere to go, neither moved nor reported as left.
+  // Repeating: its overdue date moves alone, through the one-date write.
+  {
+    ...TEMPLATE_PAGE,
+    id: "o_recurring",
+    isRecurring: true,
+    scheduledStart: "2026-03-08",
+    sortOrder: 4,
+  },
+  // Mirrored: the calendar owns the schedule.
+  {
+    ...TEMPLATE_PAGE,
+    id: "o_locked",
+    scheduledStart: "2026-03-08",
+    scheduleLocked: true,
+    sortOrder: 5,
+  },
+  // Earlier today: nowhere to go, neither moved nor reported as left behind.
   { ...TEMPLATE_PAGE, id: "o_today_early", scheduledStart: "2026-03-15T01:00:00", sortOrder: 6 },
   { ...TEMPLATE_PAGE, id: "o_today_allday", scheduledStart: "2026-03-15", sortOrder: 7 },
-  // Ahead of every reference but one: a negative shift must not run backwards.
+  // Ahead of all but one reference: a negative shift must not run backwards.
   { ...TEMPLATE_PAGE, id: "o_future", scheduledStart: "2026-03-20T10:00:00", sortOrder: 8 },
   { ...TEMPLATE_PAGE, id: "o_none", sortOrder: 9 },
-  // Astride the EU DST change next to `dst_eve`: a shift in seconds, not days, lands it an hour out.
+  // Astride the EU DST change: a shift measured in seconds lands this an hour out.
   {
     ...TEMPLATE_PAGE,
     id: "o_across_dst",
@@ -451,8 +450,7 @@ const OVERDUE_PAGES: PageSummary[] = [
   },
 ];
 
-// Tiptap JSON to plain text. iOS needs it on the `docChanged` bridge message to keep the FTS
-// column populated. Inputs are JSON strings, as `pages.content` is stored.
+// Inputs are JSON strings, matching how pages.content is persisted and how the function is called.
 
 const EXTRACT_TEXT_CASES: { id: string; doc: string }[] = [
   { doc: "", id: "empty_string" },
@@ -605,8 +603,7 @@ const EXTRACT_TEXT_CASES: { id: string; doc: string }[] = [
   },
 ];
 
-// Errors are captured, not thrown: a Rust port must reproduce the TS behaviour on malformed input,
-// and "this input throws" is part of it.
+// Errors are captured, not thrown: a port must reproduce "this input throws" too.
 
 type Captured<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -618,16 +615,10 @@ function capture<T>(fn: () => T): Captured<T> {
   }
 }
 
-// snapAnchorToRule moves a head onto the first date its rule allows: "every m/w/f" typed on a
-// Sunday would otherwise leave a stray first run on a date the rule excludes. Cases: permitted,
-// excluded, date-only, interval, monthly by-weekday, wall-clock time surviving, exhausted COUNT,
-// unparseable.
-
-// `rruleEditWouldDegrade` decides whether the structured editor may touch a rule. Wrongly
-// permissive is the expensive direction (changing an interval silently drops the terms that made
-// the rule theirs), so the cases straddle the envelope: `RecurrenceOptions` carries
-// FREQ/INTERVAL/BYDAY/BYSETPOS/BYMONTHDAY/BYMONTH/WKST/COUNT/UNTIL, and anything outside it, or
-// unparseable, must lock.
+// `rruleEditWouldDegrade` decides whether a structured editor may touch a rule. Being too
+// permissive is the costly error: changing an interval would silently drop terms. The cases
+// straddle the envelope `RecurrenceOptions` carries (FREQ, INTERVAL, BYDAY, BYSETPOS,
+// BYMONTHDAY, BYMONTH, WKST, COUNT, UNTIL); anything outside it, or unparseable, must lock.
 
 const DEGRADE_CASES: { rrule: string; note: string }[] = [
   { note: "plain daily", rrule: "FREQ=DAILY" },
@@ -639,7 +630,10 @@ const DEGRADE_CASES: { rrule: string; note: string }[] = [
   { note: "monthly by ordinal weekday", rrule: "FREQ=MONTHLY;BYDAY=3TU" },
   { note: "monthly by month-day", rrule: "FREQ=MONTHLY;BYMONTHDAY=15" },
   { note: "last weekday of the month", rrule: "FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1" },
-  { note: "yearly on a fixed date — the gap a term list missed", rrule: "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=15" },
+  {
+    note: "yearly on a fixed date — the gap a term list missed",
+    rrule: "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=15",
+  },
   { note: "week start changes weekly grouping", rrule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;WKST=SU" },
   { note: "count", rrule: "FREQ=DAILY;COUNT=10" },
   { note: "until, date only", rrule: "FREQ=DAILY;UNTIL=20260401" },
@@ -695,8 +689,8 @@ const SNAP_CASES: { rrule: string; anchor: string; note: string }[] = [
   { anchor: "2026-03-15T09:00:00", note: "unparseable rule", rrule: "NOT A RULE" },
   { anchor: "2024-02-28T09:00:00", note: "leap day", rrule: "FREQ=WEEKLY;BYDAY=TH" },
   { anchor: "2026-12-31T23:00:00", note: "crosses the year", rrule: "FREQ=WEEKLY;BYDAY=MO" },
-  // The anchor's wall-clock time wins over a time the rule names. Without these the snapped time
-  // is indistinguishable from the occurrence's own, since other rules inherit DTSTART's.
+  // The anchor's wall-clock time wins over a time the rule names. Every other rule here
+  // inherits its time from DTSTART, so only these tell the two apart.
   {
     anchor: "2026-03-15T09:00:00",
     note: "rule names an hour the anchor overrides",
@@ -714,7 +708,7 @@ const SNAP_CASES: { rrule: string; anchor: string; note: string }[] = [
   },
 ];
 
-/** Scraped from `searchQuery.test.ts` like the parser inputs, then supplemented. */
+/** Search-palette queries, scraped from `searchQuery.test.ts` like the parser inputs. */
 function scrapeSearchInputs(): string[] {
   const src = readFileSync(resolve(ROOT, "src/nlp/searchQuery.test.ts"), "utf8");
   const found = new Set<string>();
@@ -728,8 +722,8 @@ function scrapeSearchInputs(): string[] {
   return [...found];
 }
 
-// Shapes the suite reaches indirectly, where a reimplementation diverges: the word-boundary rule,
-// the quoted-value branch, consecutive operators, and every `due:` range with a side missing.
+// Shapes the suite reaches indirectly or not at all: the word-boundary rule, the quoted-value
+// branch, consecutive operators, and every `due:` range with a side missing.
 const SUPPLEMENTARY_SEARCH_INPUTS: string[] = [
   "   ",
   "TAG:Work",
@@ -751,8 +745,7 @@ const SUPPLEMENTARY_SEARCH_INPUTS: string[] = [
   "priority:",
   "is:",
   "tag:#work",
-  // Operator values match case-insensitively except a tag's, kept verbatim. Without these a port
-  // that lowercases the keyword and compares the value as typed passes the corpus.
+  // Operator values match case-insensitively except a tag's, which is kept verbatim.
   "is:DONE",
   "is:Open",
   "is:SCHEDULED",
@@ -764,6 +757,53 @@ const SUPPLEMENTARY_SEARCH_INPUTS: string[] = [
   "due:today is:open tag:a folder:b priority:1 leftover words",
   "\ttabbed\ttag:work",
   "tag:work\nnewline",
+];
+
+// ─── Daily summary words ─────────────────────────────────────────────────────
+// Each branch of the sentence, a page from the morning and the afternoon so both clocks' forms
+// show, the singular and plural, and an untitled page. Each runs on a 12- and a 24-hour clock.
+
+const MORNING_CASES: {
+  day: string;
+  first: { title: string; start: string } | null;
+  total: number;
+  overdue: number;
+}[] = [
+  {
+    day: "2026-09-15",
+    first: { start: "2026-09-15T09:30:00", title: "Daily standup" },
+    overdue: 2,
+    total: 7,
+  },
+  {
+    day: "2026-09-15",
+    first: { start: "2026-09-15T09:30:00", title: "Daily standup" },
+    overdue: 0,
+    total: 7,
+  },
+  {
+    day: "2026-09-15",
+    first: { start: "2026-09-15T14:05:00", title: "Review" },
+    overdue: 1,
+    total: 1,
+  },
+  { day: "2026-09-15", first: { start: "2026-09-15T07:00:00", title: "" }, overdue: 0, total: 2 },
+  { day: "2026-09-15", first: null, overdue: 2, total: 7 },
+  { day: "2026-09-15", first: null, overdue: 0, total: 1 },
+  { day: "2026-09-15", first: null, overdue: 2, total: 0 },
+  { day: "2026-09-15", first: null, overdue: 0, total: 0 },
+  {
+    day: "2026-02-28",
+    first: { start: "2026-02-28T12:00:00", title: "Lunch" },
+    overdue: 0,
+    total: 3,
+  },
+  {
+    day: "2026-12-31",
+    first: { start: "2026-12-31T00:15:00", title: "Fireworks" },
+    overdue: 0,
+    total: 2,
+  },
 ];
 
 function main(): void {
@@ -796,7 +836,7 @@ function main(): void {
   });
 
   const expansionCases = EXPANSION_CASES.map((c) => {
-    // `exactOptionalPropertyTypes`: an absent end must be omitted, not set to undefined.
+    // `exactOptionalPropertyTypes`: an absent end is omitted, not set to undefined.
     const rule: PageRecurrenceRule = {
       createdAt: "2026-03-01T00:00:00",
       id: `rule-${c.id}`,
@@ -833,8 +873,7 @@ function main(): void {
     snapped: capture(() => snapAnchorToRule(c.rrule, c.anchor)),
   }));
 
-  // One case per reference time: which pages belong where, the window's last day, and the
-  // sections the list is built from.
+  // One case per reference time: view membership, the window's last day, and the list's sections.
   const viewCases = REFERENCES.map((ref) => {
     const today = ref.iso.slice(0, 10);
     return withFrozenClock(ref.iso, () => {
@@ -844,7 +883,7 @@ function main(): void {
           VIEW_IDS.map((viewId) => [viewId, belongsToView(page, viewId, today)])
         ),
       }));
-      // Open pages in the view, in section order, as the list composes them.
+      // What the list does: open pages that belong to the view, in section order.
       const open = VIEW_PAGES.filter((p) => p.status !== "done");
       const todayGroups = capture(() =>
         groupTodayPages(open.filter((p) => belongsToView(p, "today", today)))
@@ -859,7 +898,7 @@ function main(): void {
         membership,
         ref: ref.id,
         today,
-        // Ids only; the rest is fixture copied through.
+        // Ids only; the rest of each page is the fixture copied through.
         todayGroups: todayGroups.ok
           ? {
               ok: true as const,
@@ -899,8 +938,8 @@ function main(): void {
     })
   );
 
-  // A constant, so not a behaviour capture: the design source of truth where a Rust test can read
-  // it. A drifted copy puts a folder coloured on the phone in a shade the desktop picker lacks.
+  // Not a behaviour capture: the palette is the source of truth, written where a Rust test can
+  // read it, so a drifted copy can't colour a folder in a shade the desktop picker lacks.
   const colors = {
     defaults: ["caldav", "google", "unknown"].map((provider) => ({
       color: defaultColorForProvider(provider),
@@ -909,11 +948,11 @@ function main(): void {
     palette: PALETTE_COLORS,
   };
 
-  // Around every formatter boundary: the floor and either side, minute rounding, singular and
-  // plural, the jump to `H:MM:SS`, and an exact hour (which drops the "5 min" tail).
+  // Around every formatter boundary: the floor, minute rounding, the singular/plural switch,
+  // the jump to `H:MM:SS`, and an exact hour (which drops the "5 min" tail).
   const focusDurations = [
-    0, 1, 29, 30, 31, 59, 60, 61, 89, 90, 119, 120, 1799, 1800, 3540, 3599, 3600, 3601, 3660,
-    5400, 7199, 7200, 86_399, 86_400,
+    0, 1, 29, 30, 31, 59, 60, 61, 89, 90, 119, 120, 1799, 1800, 3540, 3599, 3600, 3601, 3660, 5400,
+    7199, 7200, 86_399, 86_400,
   ];
   const focus = {
     cases: focusDurations.map((seconds) => ({
@@ -928,6 +967,18 @@ function main(): void {
     ...c,
     text: capture(() => extractText(c.doc)),
   }));
+
+  const morningCases = MORNING_CASES.flatMap((c) =>
+    [false, true].map((is24Hour) => {
+      setClockIs24Hour(is24Hour);
+      try {
+        const summary = morningSummary(new Date(`${c.day}T00:00:00`), c.first, c.total, c.overdue);
+        return { ...c, is24Hour, summary };
+      } finally {
+        setClockIs24Hour(false);
+      }
+    })
+  );
 
   const meta = {
     generatedBy: "packages/core/scripts/gen-parity-corpus.ts",
@@ -948,9 +999,10 @@ function main(): void {
     resolve(OUT_DIR, "views.json"),
     JSON.stringify({ meta, pages: VIEW_PAGES, viewCases }, null, 2) + "\n"
   );
+  writeFileSync(resolve(OUT_DIR, "focus.json"), JSON.stringify({ ...focus, meta }, null, 2) + "\n");
   writeFileSync(
-    resolve(OUT_DIR, "focus.json"),
-    JSON.stringify({ ...focus, meta }, null, 2) + "\n"
+    resolve(OUT_DIR, "morning.json"),
+    JSON.stringify({ cases: morningCases, meta }, null, 2) + "\n"
   );
   writeFileSync(
     resolve(OUT_DIR, "colors.json"),
@@ -979,6 +1031,7 @@ function main(): void {
     `parser.json:     ${parserCases.length} cases (${inputs.length} inputs × ${REFERENCES.length} refs), ${failures} throwing\n` +
       `recurrence.json: ${recurrenceCases.length} next-occurrence, ${expansionCases.length} expansion, ${snapCases.length} snap, ${degradeCases.length} degrade\n` +
       `focus.json:      ${focus.cases.length} durations, floor ${focus.minSessionS}s\n` +
+      `morning.json:    ${morningCases.length} daily summaries\n` +
       `colors.json:     ${colors.palette.length} palette entries, ${colors.defaults.length} provider defaults\n` +
       `overdue.json:    ${overdueCases.length} reference times × ${OVERDUE_PAGES.length} pages\n` +
       `search.json:     ${searchCases.length} cases (${searchInputs.length} queries × ${REFERENCES.length} refs)\n` +

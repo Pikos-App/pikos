@@ -11,7 +11,9 @@ import {
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
+import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 
 interface TableToolbarProps {
   editor: Editor;
@@ -88,49 +90,49 @@ export function TableToolbar({ editor }: TableToolbarProps) {
   } | null)[] = [
     {
       command: () => editor.chain().focus().addColumnBefore().run(),
-      icon: <BetweenVerticalStart size={14} strokeWidth={2} />,
+      icon: <BetweenVerticalStart size={16} />,
       title: "Add column before",
     },
     {
       command: () => editor.chain().focus().addColumnAfter().run(),
-      icon: <BetweenVerticalEnd size={14} strokeWidth={2} />,
+      icon: <BetweenVerticalEnd size={16} />,
       title: "Add column after",
     },
     {
       command: () => editor.chain().focus().deleteColumn().run(),
-      icon: <Columns3 size={14} strokeWidth={2} />,
+      icon: <Columns3 size={16} />,
       title: "Delete column",
     },
     null,
     {
       command: () => editor.chain().focus().addRowBefore().run(),
       disabled: isInHeaderRow,
-      icon: <BetweenHorizontalStart size={14} strokeWidth={2} />,
+      icon: <BetweenHorizontalStart size={16} />,
       title: "Add row above",
     },
     {
       command: () => editor.chain().focus().addRowAfter().run(),
-      icon: <BetweenHorizontalEnd size={14} strokeWidth={2} />,
+      icon: <BetweenHorizontalEnd size={16} />,
       title: "Add row below",
     },
     {
       command: () => editor.chain().focus().deleteRow().run(),
       disabled: isInHeaderRow,
-      icon: <Rows3 size={14} strokeWidth={2} />,
+      icon: <Rows3 size={16} />,
       title: "Delete row",
     },
     null,
     {
       command: () => editor.chain().focus().deleteTable().run(),
       destructive: true,
-      icon: <Trash2 size={14} strokeWidth={2} />,
+      icon: <Trash2 size={16} />,
       title: "Delete table",
     },
   ];
 
   return (
     <div
-      className="bubble-toolbar table-toolbar"
+      className={cn("bubble-toolbar table-toolbar", FLOATING_CLASS)}
       ref={toolbarRef}
       style={{ position: "fixed", zIndex: 50 }}
     >
@@ -138,22 +140,18 @@ export function TableToolbar({ editor }: TableToolbarProps) {
         btn === null ? (
           <div className="bubble-toolbar-divider" key={i} />
         ) : (
-          <Tooltip key={i}>
-            <TooltipTrigger asChild>
-              <button
-                aria-label={btn.title}
-                className={`bubble-toolbar-btn${btn.destructive ? "text-destructive" : ""}`}
-                disabled={btn.disabled}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  if (!btn.disabled) btn.command();
-                }}
-              >
-                {btn.icon}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top">{btn.title}</TooltipContent>
-          </Tooltip>
+          <TooltipIconButton
+            className={cn(btn.destructive && "text-destructive hover:text-destructive")}
+            disabled={btn.disabled}
+            icon={btn.icon}
+            key={i}
+            label={btn.title}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              if (!btn.disabled) btn.command();
+            }}
+            side="top"
+          />
         )
       )}
     </div>

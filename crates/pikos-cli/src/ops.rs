@@ -7,26 +7,30 @@
 use std::collections::HashMap;
 
 use chrono::{Local, NaiveDate, NaiveTime, TimeZone, Utc};
+use pikos_core::body_edit::BodyEdit;
 use pikos_core::body_section::SectionEdit;
+use pikos_core::nlp::quick_add::ParseResult;
 use pikos_db::{
     complete_recurring_page_impl, create_folder_impl, create_page_impl, create_page_reminder,
     create_recurrence_rule_impl, delete_page_reminder, delete_page_schedule_impl,
-    edit_page_section_impl, fts_tokens, fuzzy_match_folder, get_folder_impl, get_page,
-    get_recurrence_rule_impl, list_folders_impl, list_page_reminders, list_page_schedules_impl,
-    list_pages_impl, list_pages_window, list_trashed_pages_impl, now_local_iso,
-    restore_folder_impl, restore_page_impl, search_page, soft_delete_folder_impl,
-    soft_delete_page_impl, today_local, update_folder_impl, update_page_impl,
+    edit_page_body_impl, edit_page_section_impl, fts_tokens, fuzzy_match_folder, get_folder_impl,
+    get_page, get_page_reminder, get_recurrence_rule_impl, list_folders_impl, list_page_reminders,
+    list_page_schedules_impl, list_pages_impl, list_pages_window, list_trashed_pages_impl,
+    now_local_iso, restore_folder_impl, restore_page_impl, search_page, soft_delete_folder_impl,
+    soft_delete_page_impl, today_local, update_folder_impl, update_page_impl, write_page_body_impl,
     CompleteRecurringInput, Folder, FolderUpdate, ListExtras, NewFolder, NewRecurrenceRule, Page,
     PageFilter, PageOrder, PageReminder, PageSummary, PageUpdate, SearchCursor, SearchPage, Terms,
-    TrashedPage,
+    TrashedPage, DAY_BEFORE_MINUTES,
 };
 use serde::Serialize;
 use serde_json::Value;
 use sqlx::SqlitePool;
 
-use crate::bridge::{run_bridge, ParseResult};
 use crate::error::{classify, CliError};
-use crate::schedule::{parse_day_range, parse_due, resolve_schedule_change, ScheduleChange};
+use crate::quick_add;
+use crate::schedule::{
+    parse_day_range, parse_due, resolve_schedule_change, shape_of, ScheduleChange, Shape,
+};
 use crate::write::{
     apply_patch, local_tz, markdown_to_doc, markdown_to_linked_doc, markdown_to_tiptap,
     page_with_body, priority_num, resolve_folder, schedule_once, write_reminders,
@@ -40,6 +44,60 @@ pub struct PageRead {
     #[serde(flatten)]
     pub page: Page,
     pub markdown: String,
+    /// The `updated_at` a whole-body write names, so it lands only over the page as read.
+    pub version: String,
+}
+
+/// What a write of a page's text answers: enough to check the work, never the body.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextWritten {
+    pub id: String,
+    pub title: String,
+    pub version: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub excerpt: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unresolved_links: Vec<String>,
+}
+
+impl TextWritten {
+    fn from(
+        id: &str,
+        written: Result<pikos_db::BodyEdited, pikos_db::AppError>,
+    ) -> Result<Self, CliError> {
+        let written = written.map_err(|e| match e {
+            pikos_db::AppError::NotFound(_) => no_page(id),
+            other => classify(other),
+        })?;
+
+        Ok(Self {
+            id: written.page.id,
+            title: written.page.title,
+            version: written.page.updated_at,
+            excerpt: written.excerpt,
+            unresolved_links: written.unresolved_links,
+        })
+    }
+}
+
+/// Applies `edits` to a page's text, all or none.
+pub async fn edit_page(
+    pool: &SqlitePool,
+    id: &str,
+    edits: &[BodyEdit],
+) -> Result<TextWritten, CliError> {
+    TextWritten::from(id, edit_page_body_impl(pool, id, edits).await)
+}
+
+/// Replaces a page's whole body, only over the `version` read_page gave.
+pub async fn write_page(
+    pool: &SqlitePool,
+    id: &str,
+    markdown: &str,
+    version: &str,
+) -> Result<TextWritten, CliError> {
+    TextWritten::from(id, write_page_body_impl(pool, id, markdown, version).await)
 }
 
 pub async fn read_page(pool: &SqlitePool, id: &str) -> Result<PageRead, CliError> {
@@ -53,16 +111,26 @@ pub async fn read_page(pool: &SqlitePool, id: &str) -> Result<PageRead, CliError
         }
         Err(_) => page.content_text.clone().unwrap_or_default(),
     };
-    Ok(PageRead { page, markdown })
+    let version = page.updated_at.clone();
+    Ok(PageRead {
+        page,
+        markdown,
+        version,
+    })
 }
 
 pub async fn require_page(pool: &SqlitePool, id: &str) -> Result<Page, CliError> {
-    get_page(pool, id).await.map_err(classify)?.ok_or_else(|| {
-        CliError::not_found(format!(
-            "No page with id: {id}. A page id is a long string that search and list return \
-                 (search_pages or list_pages over MCP); a title is not an id."
-        ))
-    })
+    get_page(pool, id)
+        .await
+        .map_err(classify)?
+        .ok_or_else(|| no_page(id))
+}
+
+fn no_page(id: &str) -> CliError {
+    CliError::not_found(format!(
+        "No page with id: {id}. A page id is a long string that search and list return \
+         (search_pages or list_pages over MCP); a title is not an id."
+    ))
 }
 
 pub fn validate_status(s: &str) -> Result<(), CliError> {
@@ -113,7 +181,7 @@ pub struct ListEntry {
 
 fn local_day_start_utc(day: &str) -> Result<String, CliError> {
     let date = NaiveDate::parse_from_str(day, "%Y-%m-%d")
-        .map_err(|_| CliError::usage(format!("not a date: \"{day}\"")))?;
+        .map_err(|e| CliError::usage(format!("not a date: \"{day}\" ({e})")))?;
     let midnight = date.and_time(NaiveTime::MIN);
     let instant = Local.from_local_datetime(&midnight).earliest().map_or_else(
         || Utc.from_utc_datetime(&midnight),
@@ -368,25 +436,47 @@ pub async fn list_reminders(
     list_page_reminders(pool, page_id).await.map_err(classify)
 }
 
-/// `minutes` is minutes *ahead* of the scheduled start — 0 fires at the start,
-/// and -1 is pikos-db's "no reminders for this page" sentinel.
+/// `minutes` is minutes *ahead* of the scheduled start (0 fires at the start), or one of
+/// pikos-db's sentinels: [`pikos_db::NO_REMINDERS`], or [`DAY_BEFORE_MINUTES`], the reminder an
+/// all-day page carries. The day-before value on a timed page would be a row the scheduler never
+/// rings, so it is refused.
 pub async fn add_reminder(
     pool: &SqlitePool,
     page_id: &str,
     minutes: i64,
 ) -> Result<PageReminder, CliError> {
-    if minutes < -1 {
+    if minutes < DAY_BEFORE_MINUTES {
         return Err(CliError::usage(format!(
-            "minutes counts backwards from the start, so it cannot be below -1 (got {minutes})"
+            "minutes counts back from the start, so it can't be below -2 (got {minutes}). -2 is \
+             9am the day before, for an all-day page, and -1 turns reminders off for the page."
         )));
     }
-    require_page(pool, page_id).await?;
+    let page = require_page(pool, page_id).await?;
+
+    let is_timed = page.scheduled_start.as_deref().and_then(shape_of) == Some(Shape::Timed);
+    if is_timed && minutes == DAY_BEFORE_MINUTES {
+        return Err(CliError::usage(
+            "-2 is 9am the day before, which only an all-day page uses, and this page has a \
+             time. Give the minutes before its start instead, like 1440 for a day before.",
+        ));
+    }
+
     create_page_reminder(pool, page_id, minutes)
         .await
         .map_err(classify)
 }
 
 pub async fn remove_reminder(pool: &SqlitePool, reminder_id: &str) -> Result<(), CliError> {
+    if get_page_reminder(pool, reminder_id)
+        .await
+        .map_err(classify)?
+        .is_none()
+    {
+        return Err(CliError::not_found(format!(
+            "No reminder has the id {reminder_id}, so nothing was removed. Listing the page's \
+             reminders shows their ids."
+        )));
+    }
     delete_page_reminder(pool, reminder_id)
         .await
         .map_err(classify)
@@ -411,19 +501,14 @@ pub async fn list_tags(pool: &SqlitePool) -> Result<Vec<pikos_db::reads::TagCoun
 /// The agent-preview mode behind `add --dry-run`: the shape is exactly what [`cmd_add`]
 /// would then persist, so a caller can show the parse for approval and re-issue the text.
 pub fn parse_only(text: &str) -> Result<Value, CliError> {
-    let parsed = run_bridge("parse", text)?;
-    Ok(parsed["result"].clone())
+    quick_add::to_json(&quick_add::parse(text))
 }
 
 /// Writes as Quick Add would. The created pages are re-read so the caller sees the
 /// derived schedule rather than what was asked for.
 pub async fn cmd_add(pool: &SqlitePool, text: &str) -> Result<Vec<Page>, CliError> {
-    let parsed = parse_only(text)?;
-    let result: ParseResult = serde_json::from_value(parsed)
-        .map_err(|_| CliError::internal("could not interpret parser output"))?;
-
     let mut created: Vec<Page> = Vec::new();
-    match result {
+    match quick_add::parse(text) {
         ParseResult::Recurring { input, rrule } => {
             let folder = resolve_folder(pool, &input.folder_query)
                 .await
@@ -434,12 +519,21 @@ pub async fn cmd_add(pool: &SqlitePool, text: &str) -> Result<Vec<Page>, CliErro
             )
             .await
             .map_err(classify)?;
-            apply_patch(pool, &page.id, priority_num(&input.priority), &input.tags)
-                .await
-                .map_err(classify)?;
-            write_reminders(pool, &page.id, &input.reminder_minutes)
-                .await
-                .map_err(classify)?;
+            apply_patch(
+                pool,
+                &page.id,
+                priority_num(input.priority.flatten()),
+                &input.tags,
+            )
+            .await
+            .map_err(classify)?;
+            write_reminders(
+                pool,
+                &page.id,
+                input.reminder_minutes.as_deref().unwrap_or_default(),
+            )
+            .await
+            .map_err(classify)?;
             let (rule_start, rule_end) = pikos_recurrence::snap_schedule_to_rule(
                 &rrule,
                 &input.scheduled_start.clone().unwrap_or_else(today_local),
@@ -479,12 +573,21 @@ pub async fn cmd_add(pool: &SqlitePool, text: &str) -> Result<Vec<Page>, CliErro
                 )
                 .await
                 .map_err(classify)?;
-                apply_patch(pool, &page.id, priority_num(&inp.priority), &inp.tags)
-                    .await
-                    .map_err(classify)?;
-                write_reminders(pool, &page.id, &inp.reminder_minutes)
-                    .await
-                    .map_err(classify)?;
+                apply_patch(
+                    pool,
+                    &page.id,
+                    priority_num(inp.priority.flatten()),
+                    &inp.tags,
+                )
+                .await
+                .map_err(classify)?;
+                write_reminders(
+                    pool,
+                    &page.id,
+                    inp.reminder_minutes.as_deref().unwrap_or_default(),
+                )
+                .await
+                .map_err(classify)?;
                 if let Some(start) = &inp.scheduled_start {
                     schedule_once(pool, &page.id, start, inp.scheduled_end.as_deref())
                         .await
@@ -503,12 +606,21 @@ pub async fn cmd_add(pool: &SqlitePool, text: &str) -> Result<Vec<Page>, CliErro
             )
             .await
             .map_err(classify)?;
-            apply_patch(pool, &page.id, priority_num(&input.priority), &input.tags)
-                .await
-                .map_err(classify)?;
-            write_reminders(pool, &page.id, &input.reminder_minutes)
-                .await
-                .map_err(classify)?;
+            apply_patch(
+                pool,
+                &page.id,
+                priority_num(input.priority.flatten()),
+                &input.tags,
+            )
+            .await
+            .map_err(classify)?;
+            write_reminders(
+                pool,
+                &page.id,
+                input.reminder_minutes.as_deref().unwrap_or_default(),
+            )
+            .await
+            .map_err(classify)?;
             if let Some(start) = &input.scheduled_start {
                 schedule_once(pool, &page.id, start, input.scheduled_end.as_deref())
                     .await
@@ -679,6 +791,51 @@ pub struct PageEdit {
     pub no_end: bool,
 }
 
+impl PageEdit {
+    /// Destructured so a new field can't be added without deciding whether it counts.
+    fn changes_more_than_status(&self) -> bool {
+        let PageEdit {
+            title,
+            content,
+            append,
+            insert,
+            replace_section,
+            section,
+            status: _,
+            due,
+            all_day,
+            end,
+            priority,
+            folder,
+            add_tags,
+            remove_tags,
+            subtitle,
+            unschedule,
+            no_end,
+        } = self;
+        let texts = [
+            title,
+            content,
+            append,
+            insert,
+            replace_section,
+            section,
+            due,
+            all_day,
+            end,
+            folder,
+            subtitle,
+        ];
+
+        texts.iter().any(|t| t.is_some())
+            || priority.is_some()
+            || !add_tags.is_empty()
+            || !remove_tags.is_empty()
+            || *unschedule
+            || *no_end
+    }
+}
+
 /// `--untag Work` must find the stored `work`; a leading `#` is Quick Add syntax, not
 /// part of the name.
 fn tag_name(raw: &str) -> Result<String, CliError> {
@@ -757,7 +914,8 @@ fn section_edit(edit: &PageEdit) -> Result<Option<(SectionEdit, String)>, CliErr
 }
 
 /// Every rejection is settled before the first write, so a bad field can't leave the
-/// title and priority half-applied.
+/// title and priority half-applied. A status goes last, through [`set_status`], so done on a
+/// repeating page ticks off one occurrence rather than closing the whole series.
 pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<Page, CliError> {
     let page = require_page(pool, id).await?;
     // clap enforces this pair for the CLI; MCP arguments arrive unguarded, and
@@ -782,7 +940,7 @@ pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<
     if touches_schedule {
         if page.schedule_locked {
             return Err(CliError::conflict(
-                "This event comes from a connected calendar — reschedule it in the Pikos app.",
+                "This event comes from a connected calendar — reschedule it in the calendar.",
             ));
         }
         // schedule_once writes the rule-less anchor row, which a recurring page's
@@ -848,6 +1006,18 @@ pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<
     if let Some(p) = edit.priority {
         validate_priority(p)?;
     }
+    let reopens = edit.status.as_deref() == Some("not_started") && page.status == "done";
+    if reopens
+        && edit.changes_more_than_status()
+        && crate::occurrences::completed_occurrence_of(pool, &page)
+            .await?
+            .is_some()
+    {
+        return Err(CliError::usage(
+            "Reopening a ticked-off date gives it back to its series and removes this page, so \
+             the other changes would have nowhere to go. Reopen it on its own first.",
+        ));
+    }
 
     // The one rejection only the write can find, a heading that isn't there, lands before any
     // other field is written.
@@ -869,14 +1039,6 @@ pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<
     if let Some(c) = edit.content {
         upd.content = Some(markdown_to_tiptap(pool, &c, &page.links).await?);
     }
-    if let Some(s) = &edit.status {
-        upd.status = Some(s.clone());
-        upd.completed_at = Some(if s == "done" {
-            Value::String(now_local_iso())
-        } else {
-            Value::Null
-        });
-    }
     if let Some(p) = edit.priority {
         upd.priority = Some(p);
     }
@@ -893,16 +1055,27 @@ pub async fn update_page(pool: &SqlitePool, id: &str, edit: PageEdit) -> Result<
                 .map_err(classify)?;
         }
     }
-    require_page(pool, id).await
+    match &edit.status {
+        Some(state) => set_status(pool, id, state).await,
+        None => require_page(pool, id).await,
+    }
 }
 
-pub async fn confirm(question: &str) -> bool {
+/// Asks at the terminal. With no terminal there's no one to answer, and reading end-of-file as
+/// a no would let a script carry on as if the delete had happened, so that is refused.
+pub async fn confirm(question: &str) -> Result<bool, CliError> {
+    use std::io::{IsTerminal, Write};
+    if !std::io::stdin().is_terminal() {
+        return Err(CliError::usage(
+            "There's no terminal to ask at, so nothing was deleted. Pass --yes to delete \
+             without asking.",
+        ));
+    }
     eprint!("{question} [y/N] ");
-    use std::io::Write;
     let _ = std::io::stderr().flush();
     let mut line = String::new();
     if std::io::stdin().read_line(&mut line).is_err() {
-        return false;
+        return Ok(false);
     }
-    matches!(line.trim().to_lowercase().as_str(), "y" | "yes")
+    Ok(matches!(line.trim().to_lowercase().as_str(), "y" | "yes"))
 }

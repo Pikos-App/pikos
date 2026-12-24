@@ -196,7 +196,10 @@ describe("document schema", () => {
       type: "doc",
     });
 
-    expect(e.getJSON().content?.[0]?.content?.[1]).toEqual(link);
+    expect(e.getJSON().content?.[0]?.content?.[1]).toEqual({
+      ...link,
+      attrs: { ...link.attrs, label: null },
+    });
   });
 
   it("writes a page link to Markdown as [[title]]", () => {
@@ -213,6 +216,47 @@ describe("document schema", () => {
 
     const storage = e.storage as unknown as { markdown: { getMarkdown: () => string } };
     expect(storage.markdown.getMarkdown()).toBe("[[Plans]]");
+  });
+
+  it("writes a labelled page link to Markdown as [[title|label]], and counts its label", () => {
+    const e = editor();
+    e.commands.setContent({
+      content: [
+        {
+          content: [
+            { attrs: { label: "the plan", pageId: "target-1", title: "Plans" }, type: "pageLink" },
+          ],
+          type: "paragraph",
+        },
+      ],
+      type: "doc",
+    });
+
+    const storage = e.storage as unknown as { markdown: { getMarkdown: () => string } };
+    expect(storage.markdown.getMarkdown()).toBe("[[Plans|the plan]]");
+    expect(e.state.doc.textContent).toBe("the plan");
+    expect(e.getText()).toBe("the plan");
+  });
+
+  it.each([
+    ["tight", "- [ ] Book the train\n- [x] Renew **passport**"],
+    ["loose", "- [ ] Book the train\n\n- [x] Renew **passport**"],
+    ["starting with a mark", "- [ ] **Book** the train\n- [x] _Renew_ passport"],
+  ])("inserts a %s Markdown task list without the space after each checkbox", (_name, markdown) => {
+    const e = editor();
+    e.commands.insertContent(markdown);
+
+    const items: { checked: unknown; text: string }[] = [];
+    e.state.doc.descendants((node) => {
+      if (node.type.name === "taskItem") {
+        items.push({ checked: node.attrs["checked"], text: node.textContent });
+      }
+    });
+
+    expect(items).toEqual([
+      { checked: false, text: "Book the train" },
+      { checked: true, text: "Renew passport" },
+    ]);
   });
 
   it("keeps the stored src free of platform-specific URLs", () => {

@@ -52,6 +52,9 @@ export interface CalendarMetrics {
   allDayBarHeight: number;
   allDayRowHeight: number;
   allDayTopPadding: number;
+  /** A folded band's height. It grows with its two labels but never shrinks below the default,
+   *  which its arrow needs. */
+  collapsedBandHeight: number;
   /** What the calendar is multiplied by, so a pixel threshold can scale with it. */
   zoom: number;
 }
@@ -92,6 +95,7 @@ export function computeCalendarMetrics(density: CalendarDensity, zoom = 1): Cale
     allDayBarHeight: ALL_DAY_BAR_HEIGHT * zoom,
     allDayRowHeight: ALL_DAY_ROW_HEIGHT * zoom,
     allDayTopPadding: ALL_DAY_TOP_PADDING * zoom,
+    collapsedBandHeight: COLLAPSED_BAND_HEIGHT * Math.max(zoom, 1),
     compactBlockHeight: hourHeight / 4,
     gridHeight: hourHeight * VISIBLE_HOURS,
     hourHeight,
@@ -174,12 +178,13 @@ export interface CollapseGeometry {
 
 export function buildCollapseGeometry(
   config: CalendarCollapseConfig,
-  hourHeight: number
+  hourHeight: number,
+  collapsedBandHeight: number = COLLAPSED_BAND_HEIGHT
 ): CollapseGeometry {
-  const topBandHeight = config.topCollapsed ? COLLAPSED_BAND_HEIGHT : config.topHour * hourHeight;
+  const topBandHeight = config.topCollapsed ? collapsedBandHeight : config.topHour * hourHeight;
   const middleHeight = (config.bottomHour - config.topHour) * hourHeight;
   const bottomBandHeight = config.bottomCollapsed
-    ? COLLAPSED_BAND_HEIGHT
+    ? collapsedBandHeight
     : (24 - config.bottomHour) * hourHeight;
   const middleStart = topBandHeight;
   const middleEnd = middleStart + middleHeight;
@@ -196,7 +201,7 @@ export function buildCollapseGeometry(
 }
 
 /** Maps an hour (0..24, fractional ok) to a pixel Y. A collapsed band compresses its hour range
- * linearly into COLLAPSED_BAND_HEIGHT. */
+ * linearly into the band's height. */
 export function mapHourToY(hour: number, geometry: CollapseGeometry): number {
   const { bottomBandHeight, config, hourHeight, middleEnd, middleStart, topBandHeight } = geometry;
   const { bottomCollapsed, bottomHour, topCollapsed, topHour } = config;

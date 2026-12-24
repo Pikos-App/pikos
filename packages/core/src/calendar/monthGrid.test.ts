@@ -1,6 +1,7 @@
 import { addDays } from "date-fns";
 import { describe, expect, it } from "vitest";
 
+import { pinViewerZone } from "../test/pinViewerZone";
 import type { PageSummary } from "../types";
 import {
   buildMonthGrid,
@@ -312,8 +313,10 @@ describe("placeMonthCellEvents — overflow capping", () => {
   });
 });
 
-// A cross-zone event belongs in the viewer's cell, not the source calendar's. Vitest pins TZ=UTC.
+// A cross-zone event belongs in the viewer's cell, not the source calendar's.
 describe("placeMonthCellEvents — a synced event lands in the viewer's cell", () => {
+  pinViewerZone("UTC");
+
   function synced(id: string, start: string, timezone: string): PageSummary {
     return page({ id, scheduledStart: start, scheduleLocked: true, syncState: "active", timezone });
   }
@@ -398,7 +401,11 @@ describe("placeMonthWeek — one bar per event per week row", () => {
     const cells = placeMonthWeek(stack, week, 2);
 
     expect(cells[0]?.lanes).toHaveLength(2);
-    expect(cells.slice(0, 3).map((c) => c.overflowCount)).toEqual([1, 1, 1]);
-    expect(cells[3]?.overflowCount).toBe(0);
+    expect(cells.slice(0, 3).map((c) => c.overflowPages.map((p) => p.id))).toEqual([
+      ["stack 2"],
+      ["stack 2"],
+      ["stack 2"],
+    ]);
+    expect(cells[3]?.overflowPages).toEqual([]);
   });
 });

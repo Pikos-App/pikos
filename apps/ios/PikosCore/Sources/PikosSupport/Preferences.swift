@@ -2,11 +2,15 @@ import Foundation
 
 /// The user's choices about how Pikos looks and behaves.
 ///
-/// Stored in the App Group's `UserDefaults`, not the app's own: the widget and
-/// the share extension are separate processes, and they must agree with the app
-/// (a Today widget starting the week on Sunday while the app starts it on Monday).
-// `@unchecked` because `UserDefaults` is documented thread-safe and this type adds no
-// state beyond the reference; without it `shared` can't be a static under strict concurrency.
+/// In the App Group's `UserDefaults` rather than the app's own, for the same reason as the
+/// database: the widget is a separate process, and a widget that starts the week on Sunday while
+/// the app starts it on Monday is a bug nobody can trace. `WorkspaceLocation.appGroupIdentifier`
+/// is the one string both reach for.
+///
+/// Keys are namespaced and spelled once: renaming one silently drops the preference it holds.
+///
+/// `@unchecked` because the compiler cannot see that `UserDefaults` is thread-safe, as Apple
+/// documents; without it `shared` is not expressible as a static under strict concurrency.
 public struct Preferences: @unchecked Sendable {
     /// How Pikos follows, or ignores, the system appearance.
     public enum Theme: String, CaseIterable, Sendable {
@@ -55,12 +59,10 @@ public struct Preferences: @unchecked Sendable {
             }
         }
 
-        /// Points per hour.
-        ///
-        /// Changes how many hours fit on screen, not how legible a short event is:
-        /// a block shorter than `Metrics.minBlockHeight` is floored at every
-        /// density, so the choice trades overview against the gap between a
-        /// block's drawn height and its true length.
+        /// Points per hour. What the setting changes is how many hours fit on screen, not how legible
+        /// a short event is: a block shorter than `Metrics.minBlockHeight` is floored at every one of
+        /// these, so the choice trades overview against the gap between a block's drawn height and
+        /// its true length.
         public var hourHeight: Double {
             switch self {
             case .compact: return 48
@@ -70,10 +72,10 @@ public struct Preferences: @unchecked Sendable {
         }
     }
 
-    /// Which day a week starts on, as `Calendar.firstWeekday` numbers it:
-    /// 1 is Sunday, 2 is Monday.
+    /// Which day a week starts on, as `Calendar.firstWeekday` numbers it: 1 is Sunday, 2 is Monday.
     ///
-    /// Not the desktop's 0/1 scale, which differs by one and would be mixed up silently.
+    /// Stored as that number rather than the desktop's 0/1 so it reaches `Calendar` without a
+    /// conversion. The two scales differ by one, which is the kind of pair that gets mixed up.
     public enum WeekStart: Int, CaseIterable, Sendable {
         case sunday = 1
         case monday = 2
@@ -86,39 +88,45 @@ public struct Preferences: @unchecked Sendable {
         }
     }
 
-    /// The literal strings are persisted: renaming one silently resets that setting.
     private enum Key {
         static let theme = "pikos.theme"
         static let listDensity = "pikos.listDensity"
         static let calendarDensity = "pikos.calendarDensity"
+        static let calendarEarlyHoursEnd = "pikos.calendarEarlyHoursEnd"
+        static let calendarLateHoursStart = "pikos.calendarLateHoursStart"
+        static let calendarEarlyHoursFolded = "pikos.calendarEarlyHoursFolded"
+        static let calendarLateHoursFolded = "pikos.calendarLateHoursFolded"
         static let weekStart = "pikos.weekStart"
         static let defaultFolderID = "pikos.defaultFolderId"
         static let remindersEnabled = "pikos.remindersEnabled"
         static let defaultReminderMinutes = "pikos.defaultReminderMinutes"
-        /// Followed by the view's id.
+        /// Followed by the view's id: one order per folder, as the desktop
+        /// keeps it.
         static let listSortPrefix = "pikos.listSort."
     }
 
-    /// The lead a page with no reminder of its own gets, in minutes before its
-    /// start. Separate from the desktop's setting because delivery is per device.
+    /// The lead a page with no reminder of its own gets, in minutes before its start. The desktop's
+    /// default is ten too, but the two are separate settings because delivery is per device.
     public static let defaultReminderMinutesFallback: Int64 = 10
 
     /// The leads the settings screen offers. `-1` is the data layer's "never"
-    /// sentinel: "no default reminder" only silences pages that never asked,
-    /// where the reminders toggle silences everything.
+    /// sentinel, so "no default reminder" is a real value here rather than the
+    /// toggle above it being off — the toggle silences everything, this only
+    /// the pages that never asked.
     public static let reminderLeadChoices: [Int64] = [-1, 0, 5, 10, 15, 30, 60, 1440]
 
+    /// Where these are written. Injectable so a test can point at a throwaway suite instead of the
+    /// device's real one.
     public let store: UserDefaults
 
     public init(store: UserDefaults) {
         self.store = store
     }
 
-    /// The App Group's defaults, or the standard ones if it is not available.
-    ///
-    /// Unlike the database, a missing App Group is survivable: preferences that
-    /// miss the widget degrade it, where a database it can't see empties it.
-    /// `WorkspaceLocation.databaseURL()` is the one place that fails loudly.
+    /// The App Group's defaults, or the standard ones if it is not available. Unlike the database,
+    /// a missing group is survivable here: preferences that miss the widget degrade, where a
+    /// database it cannot see shows nothing. `WorkspaceLocation.databaseURL()` stays the one place
+    /// that fails loudly about provisioning.
     public static let shared = Preferences(
         store: UserDefaults(suiteName: WorkspaceLocation.appGroupIdentifier) ?? .standard)
 
@@ -137,7 +145,26 @@ public struct Preferences: @unchecked Sendable {
         set { store.set(newValue.rawValue, forKey: Key.calendarDensity) }
     }
 
-    /// Defaults to the device's region setting until the user chooses.
+    /// The calendar's early and late hours and whether each is folded into a band. The desktop's
+    /// defaults: midnight to 6 AM and 10 PM to midnight, both folded. Kept per device, as the
+    /// desktop keeps its own.
+    public var calendarCollapse: CalendarGeometry.Collapse {
+        get {
+            CalendarGeometry.Collapse(
+                topHour: integer(Key.calendarEarlyHoursEnd, default: 6),
+                bottomHour: integer(Key.calendarLateHoursStart, default: 22),
+                topCollapsed: bool(Key.calendarEarlyHoursFolded, default: true),
+                bottomCollapsed: bool(Key.calendarLateHoursFolded, default: true))
+        }
+        set {
+            store.set(newValue.topHour, forKey: Key.calendarEarlyHoursEnd)
+            store.set(newValue.bottomHour, forKey: Key.calendarLateHoursStart)
+            store.set(newValue.topCollapsed, forKey: Key.calendarEarlyHoursFolded)
+            store.set(newValue.bottomCollapsed, forKey: Key.calendarLateHoursFolded)
+        }
+    }
+
+    /// Defaults to the device's own idea of the week, which is right for most people.
     public var weekStart: WeekStart {
         get {
             guard store.object(forKey: Key.weekStart) != nil else {
@@ -150,9 +177,9 @@ public struct Preferences: @unchecked Sendable {
 
     /// Where a new page lands when nothing else says. `nil` is the Inbox.
     ///
-    /// The id can outlive the folder, so every reader has to cope with an id
-    /// naming nothing (see `WorkspaceStore.defaultFolder`). Clearing it on delete
-    /// would couple settings to the folder-delete path for the same outcome.
+    /// Stored as the folder's id, which can outlive the folder. Every reader copes with an id naming
+    /// nothing (see `WorkspaceStore.defaultFolder`), since clearing it on delete would couple the
+    /// settings screen to the folder-delete path.
     public var defaultFolderID: String? {
         get { store.string(forKey: Key.defaultFolderID) }
         set {
@@ -164,11 +191,8 @@ public struct Preferences: @unchecked Sendable {
         }
     }
 
-    /// Whether the phone plans local notifications for reminders at all.
-    ///
-    /// On by default: a reminder the user typed and never heard is the worse
-    /// surprise. The OS permission still gates delivery, so "on" with
-    /// permission denied plans nothing.
+    /// Whether the phone plans local notifications for reminders at all. On by default: a reminder
+    /// the user typed and never heard is the worse surprise. The OS permission still gates delivery.
     public var remindersEnabled: Bool {
         get {
             guard store.object(forKey: Key.remindersEnabled) != nil else { return true }
@@ -191,9 +215,8 @@ public struct Preferences: @unchecked Sendable {
 
     /// How one view's list is ordered, or `fallback` when nobody has chosen.
     ///
-    /// Per view, since a folder of notes and a calendar's folder want different
-    /// orders. The caller picks `fallback` because only the workspace knows
-    /// whether the view is a calendar's folder.
+    /// Per view, like the desktop. The fallback is the caller's to decide, because whether the view
+    /// is a calendar's folder is a fact the workspace holds and this file does not.
     public func listSort(for viewId: String, fallback: PageSort.Mode = .manual) -> PageSort.Mode {
         guard let raw = store.string(forKey: Key.listSortPrefix + viewId),
             let mode = PageSort.Mode(rawValue: raw)
@@ -205,23 +228,32 @@ public struct Preferences: @unchecked Sendable {
         store.set(mode.rawValue, forKey: Key.listSortPrefix + viewId)
     }
 
-    /// Forget every stored preference, returning each to its default.
-    ///
-    /// Sweeps only these keys, not the suite, which holds other App Group state.
+    /// Forget every stored preference, returning each to its default. Sweeps the keys named above
+    /// rather than the whole suite, which also holds anything else the App Group has put there.
     public func resetAll() {
         for key in [
             Key.theme, Key.listDensity, Key.calendarDensity, Key.weekStart, Key.defaultFolderID,
-            Key.remindersEnabled, Key.defaultReminderMinutes,
+            Key.remindersEnabled, Key.defaultReminderMinutes, Key.calendarEarlyHoursEnd,
+            Key.calendarLateHoursStart, Key.calendarEarlyHoursFolded, Key.calendarLateHoursFolded,
         ] {
             store.removeObject(forKey: key)
         }
+        // The per-view orders, whatever views exist.
         for key in store.dictionaryRepresentation().keys where key.hasPrefix(Key.listSortPrefix) {
             store.removeObject(forKey: key)
         }
     }
 
-    /// Falls back when the stored string names nothing: a build that renames a
-    /// case leaves the old spelling in defaults, and that must read as "not set".
+    /// Read a raw-representable preference, falling back when the stored string names nothing: a
+    /// build that renames a case leaves the old spelling in everyone's defaults.
+    private func integer(_ key: String, default fallback: Int) -> Int {
+        store.object(forKey: key) == nil ? fallback : store.integer(forKey: key)
+    }
+
+    private func bool(_ key: String, default fallback: Bool) -> Bool {
+        store.object(forKey: key) == nil ? fallback : store.bool(forKey: key)
+    }
+
     private func read<T: RawRepresentable>(_ key: String, default fallback: T) -> T
     where T.RawValue == String {
         guard let raw = store.string(forKey: key), let value = T(rawValue: raw) else {

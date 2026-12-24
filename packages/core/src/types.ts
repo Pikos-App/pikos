@@ -30,6 +30,8 @@ export type { PageSchedule } from "./generated/PageSchedule";
 export type { PageSummary } from "./generated/PageSummary";
 export type { Placement } from "./generated/Placement";
 export type { SearchResult } from "./generated/SearchResult";
+export type { SplitSeriesInput } from "./generated/SplitSeriesInput";
+export type { SplitSeriesResult } from "./generated/SplitSeriesResult";
 export type { TagCount } from "./generated/TagCount";
 export type { TrashedPage } from "./generated/TrashedPage";
 export type { ViewCounts } from "./generated/ViewCounts";

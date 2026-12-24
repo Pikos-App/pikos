@@ -1,19 +1,29 @@
 import type { AllDayBar as AllDayBarData, VirtualOccurrence } from "@pikos/core";
 import { DEFAULT_EVENT_COLOR, isDone } from "@pikos/core";
-import { Repeat2 } from "lucide-react";
 import type { CSSProperties } from "react";
 
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
-import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
+import { RepeatMark, TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
+import { usePages } from "@/shared/context/PagesContext";
 
+import { useBlockHighlight } from "../hooks/useBlockHighlight";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
-import { CHIP_BASE_CLASSES, chipFolderStyle } from "../utils/calendarColors";
+import { allDayBarLabel, repeatsPhrase } from "../utils/blockLabel";
+import {
+  BLOCK_TIME_TEXT_CLASS,
+  CHIP_BASE_CLASSES,
+  chipFolderStyle,
+  CONTINUES_BEFORE_CLASS,
+  DONE_BLOCK_CLASS,
+} from "../utils/calendarColors";
+import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
+import { CalendarBlockMenu } from "./CalendarBlockMenu";
 import { PageBlockPopover } from "./PageBlockPopover";
 import { VirtualPageBlockPopover } from "./VirtualPageBlockPopover";
 
@@ -23,6 +33,7 @@ export interface AllDayBarProps {
   draggingPageId: string | null;
   folderColor: string | undefined;
   onAutoOpenConsumed?: () => void;
+  onAutoOpenDismissed?: () => void;
   onDoubleClick: (pageId: string) => void;
   onDragStart: (info: {
     folderColor: string | undefined;
@@ -50,6 +61,7 @@ export function AllDayBar({
   draggingPageId,
   folderColor,
   onAutoOpenConsumed,
+  onAutoOpenDismissed,
   onDoubleClick,
   onDragStart,
   onEdgeResizeStart,
@@ -57,14 +69,15 @@ export function AllDayBar({
 }: AllDayBarProps) {
   const { continuesLeft, continuesRight, page } = bar;
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
+  const { recurrenceRules } = usePages();
   const { metrics } = useCalendarSettings();
+  const { highlightRef, isHighlighted } = useBlockHighlight([page]);
   // The bar's height is the strip's row geometry, so its contents cannot exceed it
   // — the same ceiling a timed block puts on its own checkbox.
   const barContentMaxPx = Math.max(metrics.allDayBarHeight - 2, 1);
 
   const {
     handleClick,
-    handleContextMenu,
     handlePopoverOpenChange,
     markDragging,
     popoverOpen,
@@ -73,6 +86,7 @@ export function AllDayBar({
   } = useCalendarBlockPopover({
     autoOpenPopover: autoOpenPopover ?? false,
     onAutoOpenConsumed,
+    onAutoOpenDismissed,
     onDoubleClick: () => onDoubleClick(page.id),
   });
 
@@ -107,6 +121,16 @@ export function AllDayBar({
     toggleStatus();
   }
 
+  function handleMenuOpen() {
+    suppressPendingClick();
+    setPopoverOpen(false);
+  }
+
+  function handleDelete() {
+    setPopoverOpen(false);
+    deleteBlock();
+  }
+
   function startEdgeResize(edge: "start" | "end") {
     return (e: React.PointerEvent) => {
       if (!e.isPrimary || e.button !== 0) return;
@@ -139,63 +163,59 @@ export function AllDayBar({
 
   return (
     <Popover onOpenChange={handlePopoverOpenChange} open={popoverOpen}>
-      <PopoverTrigger asChild>
-        <button
-          aria-label={page.title || "Untitled"}
-          className={cn(
-            "pointer-events-auto absolute flex cursor-default! items-center gap-1",
-            CHIP_BASE_CLASSES,
-            done && "opacity-50",
-            isBeingDragged && "opacity-40",
-            continuesLeft && "rounded-tl-none rounded-bl-none",
-            continuesRight && "rounded-tr-none rounded-br-none"
-          )}
-          onClick={handleClick}
-          onContextMenu={handleContextMenu}
-          onPointerDown={handlePointerDown}
-          style={{ ...chipStyle, ...position }}
-        >
-          {showsCheckbox ? (
-            <TaskCheckbox
-              as="span"
-              borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
-              checked={done}
-              className="cursor-pointer!"
-              maxPx={barContentMaxPx}
-              onChange={handleCheckboxClick}
-              size="sm"
-            />
-          ) : (
-            <Repeat2
-              aria-label="Recurring"
-              className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-            />
-          )}
-          <span className="type-body-sm min-w-0 truncate text-left font-medium text-foreground">
-            {page.title || "Untitled"}
-          </span>
-          <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />
-          {showLeftEdgeHandle && (
-            <span
-              aria-hidden
-              className="absolute inset-y-0 left-0 w-1 cursor-ew-resize! touch-none"
-              data-resize-edge="start"
-              onPointerDown={startEdgeResize("start")}
-            />
-          )}
-          {showRightEdgeHandle && (
-            <span
-              aria-hidden
-              className="absolute inset-y-0 right-0 w-1 cursor-ew-resize! touch-none"
-              data-resize-edge="end"
-              onPointerDown={startEdgeResize("end")}
-            />
-          )}
-        </button>
-      </PopoverTrigger>
+      <CalendarBlockMenu onOpen={handleMenuOpen} onRename={() => setPopoverOpen(true)} page={page}>
+        <PopoverTrigger asChild>
+          <button
+            aria-label={allDayBarLabel(page, repeatsPhrase(page, recurrenceRules))}
+            className={cn(
+              "pointer-events-auto absolute flex cursor-default! items-center gap-1",
+              CHIP_BASE_CLASSES,
+              done && DONE_BLOCK_CLASS,
+              isHighlighted && "animate-highlight-flash",
+              isBeingDragged && "opacity-40",
+              continuesLeft && CONTINUES_BEFORE_CLASS,
+              continuesRight && "rounded-tr-none rounded-br-none"
+            )}
+            onClick={handleClick}
+            onPointerDown={handlePointerDown}
+            ref={highlightRef}
+            style={{ ...chipStyle, ...position }}
+          >
+            {showsCheckbox ? (
+              <TaskCheckbox
+                as="span"
+                borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
+                checked={done}
+                maxPx={barContentMaxPx}
+                onChange={handleCheckboxClick}
+                size="sm"
+              />
+            ) : (
+              <RepeatMark className={BLOCK_TIME_TEXT_CLASS} maxPx={barContentMaxPx} size="sm" />
+            )}
+            <span className="min-w-0 truncate text-left">{page.title || "Untitled"}</span>
+            <SyncSourceIcon className="ml-auto h-3 w-3" syncState={page.syncState} />
+            {showLeftEdgeHandle && (
+              <span
+                aria-hidden
+                className="absolute inset-y-0 left-0 w-1 cursor-ew-resize! touch-none"
+                data-resize-edge="start"
+                onPointerDown={startEdgeResize("start")}
+              />
+            )}
+            {showRightEdgeHandle && (
+              <span
+                aria-hidden
+                className="absolute inset-y-0 right-0 w-1 cursor-ew-resize! touch-none"
+                data-resize-edge="end"
+                onPointerDown={startEdgeResize("end")}
+              />
+            )}
+          </button>
+        </PopoverTrigger>
+      </CalendarBlockMenu>
       <BlockPopoverContent
         align="start"
-        className="w-[calc(20rem*var(--ui-text-scale,1))] p-3"
         onClick={(e) => e.stopPropagation()}
         side="bottom"
         sideOffset={4}
@@ -203,23 +223,18 @@ export function AllDayBar({
         {isVirtual ? (
           <VirtualPageBlockPopover
             onClose={() => setPopoverOpen(false)}
-            onDelete={() => {
-              setPopoverOpen(false);
-              deleteBlock();
-            }}
+            onDelete={handleDelete}
             page={page as VirtualOccurrence}
           />
         ) : (
           <PageBlockPopover
             onClose={() => setPopoverOpen(false)}
-            onDelete={() => {
-              setPopoverOpen(false);
-              deleteBlock();
-            }}
+            onDelete={handleDelete}
             onRemoveDate={() => setPopoverOpen(false)}
             page={page}
           />
         )}
+        {popoverOpen && <BlockDeleteShortcut onDelete={handleDelete} />}
       </BlockPopoverContent>
     </Popover>
   );

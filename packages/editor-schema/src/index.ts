@@ -11,7 +11,6 @@
 
 import type { Extensions } from "@tiptap/core";
 import Link from "@tiptap/extension-link";
-import TaskItem from "@tiptap/extension-task-item";
 import TaskList from "@tiptap/extension-task-list";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "tiptap-markdown";
@@ -20,13 +19,10 @@ import { createPikosImageNode, type ResolveAssetUrl } from "./image";
 import { PageLink } from "./pageLink";
 import { TabIndent } from "./tabIndent";
 import { PikosTable } from "./table";
+import { TaskItem } from "./taskItem";
 
 export { createPikosImageNode, PageLink, PikosTable, TabIndent };
-export {
-  getIndentLevel,
-  isCursorAtLineStart,
-  setIndentForSelection,
-} from "./tabIndent";
+export { getIndentLevel, isCursorAtLineStart, setIndentForSelection } from "./tabIndent";
 export { Markdown } from "tiptap-markdown";
 export type { ResolveAssetUrl };
 

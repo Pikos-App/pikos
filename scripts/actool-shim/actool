@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# First on PATH in a Mac build, so `tauri build` runs this as actool. Run by tauri, Xcode 26's
+# actool fails on the Icon Composer icon with "attempt to insert nil object", unless its own
+# standard input is /dev/null; a redirect on `tauri build` doesn't reach it. /usr/bin/actool is
+# Xcode's launcher, found by its full path, so this never runs itself.
+exec /usr/bin/actool "$@" </dev/null

@@ -52,10 +52,10 @@ fn occurrence_on(
         &format!("{day}T23:59:59"),
         &rule.rrule_exdates,
     )
-    .map_err(|_| {
-        CliError::conflict(
-            "This page's repeat rule can't be read here — change it in the Pikos app.",
-        )
+    .map_err(|e| {
+        CliError::conflict(format!(
+            "This page's repeat rule can't be read here ({e}). Change it in the Pikos app."
+        ))
     })?;
     found
         .into_iter()
@@ -225,7 +225,8 @@ pub async fn move_occurrence(
     .map_err(classify)
 }
 
-async fn completed_occurrence_of(
+/// The series and date `page` is the done copy of, or `None` when it isn't one.
+pub async fn completed_occurrence_of(
     pool: &SqlitePool,
     page: &Page,
 ) -> Result<Option<(String, String)>, CliError> {

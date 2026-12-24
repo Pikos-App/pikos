@@ -10,12 +10,16 @@ import type {
   ImportBatchResult,
   LastImportResult,
 } from "@/features/import/types";
+import { STORAGE_KEYS } from "@/shared/constants/storage";
+import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
 
 import { usePages } from "./PagesContext";
 import { useWorkspace } from "./WorkspaceContext";
 
 export interface ImportContextValue {
   importBatch: (data: ImportBatchInput) => Promise<ImportBatchResult>;
+  /** An import has finished in this workspace, in this session or an earlier one. */
+  hasImported: boolean;
   lastImportResult: LastImportResult | null;
   clearLastImport: () => void;
   undoLastImport: () => Promise<void>;
@@ -30,10 +34,37 @@ function asInstant(value: string): string {
   return isAllDayIso(value) ? parseLocalISO(value).toISOString() : value;
 }
 
+/** Where the pages went, and where to see them: this week when any has a date, otherwise the
+ *  folder most of them went into. */
+function importLanding(
+  { folders, pages }: ImportBatchInput,
+  folderKeyToId: Map<string, string>
+): Pick<LastImportResult, "destination" | "folderCount" | "hasInboxPages"> {
+  const filledFolders = folders
+    .map(({ key, name }) => ({
+      name,
+      pageCount: pages.filter((p) => p.folderKey === key).length,
+      viewId: folderKeyToId.get(key)!,
+    }))
+    .filter(({ pageCount }) => pageCount > 0)
+    .sort((a, b) => b.pageCount - a.pageCount);
+
+  const inFolders = filledFolders.reduce((sum, { pageCount }) => sum + pageCount, 0);
+  const hasDatedPage = pages.some((p) => p.scheduledStart !== null);
+  const { name, viewId } = filledFolders[0] ?? { name: "Inbox", viewId: "inbox" };
+
+  return {
+    destination: hasDatedPage ? { kind: "week" } : { kind: "view", name, viewId },
+    folderCount: filledFolders.length,
+    hasInboxPages: inFolders < pages.length,
+  };
+}
+
 export function ImportProvider({ children }: { children: ReactNode }) {
   const { reload, storage } = useWorkspace();
   const { folders, softDeleteFolder, softDeletePage } = usePages();
   const [lastImportResult, setLastImportResult] = useState<LastImportResult | null>(null);
+  const [hasImported, setHasImported] = useLocalStorage(STORAGE_KEYS.hasImported, false);
 
   async function importBatch(data: ImportBatchInput): Promise<ImportBatchResult> {
     if (!storage) throw new Error("Cannot import before workspace is ready");
@@ -65,6 +96,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
       const page = await adapter.createPage({
         content: p.content,
         folderId,
+        id: p.id,
         priority: p.priority,
         status: p.status,
         tags: p.tags,
@@ -115,7 +147,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
     }
 
     const result: LastImportResult = {
-      folderCount: folderIds.length,
+      ...importLanding(data, folderKeyToId),
       folderIds,
       importedAt: new Date().toISOString(),
       pageCount: data.pages.length,
@@ -123,6 +155,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
       source: data.source,
     };
     setLastImportResult(result);
+    setHasImported(true);
 
     await reload();
 
@@ -144,6 +177,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
 
   const value: ImportContextValue = {
     clearLastImport,
+    hasImported,
     importBatch,
     lastImportResult,
     undoLastImport,

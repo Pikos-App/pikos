@@ -36,7 +36,7 @@ export function SyncedEventDetails({ attendees, className, location }: SyncedEve
               </span>
             </div>
           </TooltipTrigger>
-          <TooltipContent className="max-w-[260px]" side="bottom">
+          <TooltipContent className="max-w-[calc(260px*var(--ui-text-scale,1))]" side="bottom">
             <div className="flex flex-col gap-0.5">
               {attendees.map((a) => (
                 <span key={a}>{a}</span>

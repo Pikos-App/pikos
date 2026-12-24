@@ -4,20 +4,26 @@ import type {
   NewCaldavConnection,
   StorageAdapter,
 } from "@pikos/core";
+import { getLocalTimezone, localToday } from "@pikos/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 
 import { usePages } from "@/shared/context/PagesContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { createLogger } from "@/shared/logger";
+
+import { calendarErrorMessage } from "../utils/calendarErrorMessage";
+
+const log = createLogger("useCalendarSync");
 
 // Last resync outcome keyed by sync_calendar ROW id (not the provider
 // calendarId, which can repeat across two accounts). Sharpens the status dot
 // beyond what the persisted read model (enabled + lastSyncedAt) can show.
 type ResultMap = Record<string, CalendarSyncResult["status"]>;
 
-function prune(results: ResultMap, rowIds: string[]): ResultMap {
-  if (!rowIds.some((id) => id in results)) return results;
-  const next = { ...results };
+function prune<T>(byRowId: Record<string, T>, rowIds: string[]): Record<string, T> {
+  if (!rowIds.some((id) => id in byRowId)) return byRowId;
+  const next = { ...byRowId };
   for (const id of rowIds) delete next[id];
   return next;
 }
@@ -25,13 +31,32 @@ function prune(results: ResultMap, rowIds: string[]): ResultMap {
 // Connect shows its own inline error in AddAccountDialog. Other actions (menu
 // items, toggles) have no local error path, so a rejection would otherwise look
 // like nothing happened — the hook catches it and exposes `error` for the panel.
-function actionError(e: unknown, fallback: string): string {
-  return e instanceof Error && e.message ? e.message : fallback;
+function actionError(action: string, e: unknown, verb: string): string {
+  log.warn(`${action} failed`, e);
+  return calendarErrorMessage(e, verb);
 }
+
+/** The background pass's event payload, from the desktop's sync loop. */
+interface PassSummary {
+  failedAccountIds: string[];
+}
+
+/** The first sync of a calendar switched on while the panel is open: waiting for it, a pass done
+ *  without it, or how many events it brought. */
+export type CalendarArrival =
+  | { state: "coming" }
+  | { state: "notYet" }
+  | { eventCount: number; state: "arrived" };
+
+/** Keyed by `sync_calendar` row id. */
+export type ArrivalMap = Record<string, CalendarArrival>;
 
 export interface CalendarSyncState {
   accounts: AccountWithCalendars[];
+  arrivals: ArrivalMap;
   lastPassAt: Date | null;
+  /** The accounts the latest background pass reported a failure for. */
+  failedAccountIds: ReadonlySet<string>;
   results: ResultMap;
   loading: boolean;
   busyAccountId: string | null;
@@ -53,7 +78,9 @@ export function useCalendarSync(): CalendarSyncState {
   const { patchFolderColor } = usePages();
   const [accounts, setAccounts] = useState<AccountWithCalendars[]>([]);
   const [lastPassAt, setLastPassAt] = useState<Date | null>(null);
+  const [failedAccountIds, setFailedAccountIds] = useState<ReadonlySet<string>>(new Set());
   const [results, setResults] = useState<ResultMap>({});
+  const [arrivals, setArrivals] = useState<ArrivalMap>({});
   const [loading, setLoading] = useState(true);
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,14 +89,27 @@ export function useCalendarSync(): CalendarSyncState {
   useEffect(() => {
     if (!storage) return;
     let cancelled = false;
-    void storage.getSyncStatus().then((next) => {
-      if (cancelled) return;
-      setAccounts(next);
-      setLoading(false);
-    });
-    void storage.googleSyncAvailable().then((next) => {
-      if (!cancelled) setGoogleAvailable(next);
-    });
+    storage
+      .getSyncStatus()
+      .then((next) => {
+        if (cancelled) return;
+        setAccounts(next);
+        setLoading(false);
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setError(actionError("reading the sync accounts", e, "reading your calendar accounts"));
+        setLoading(false);
+      });
+    storage
+      .googleSyncAvailable()
+      .then((next) => {
+        if (!cancelled) setGoogleAvailable(next);
+      })
+      .catch((e: unknown) => {
+        // Google stays unoffered, which is what a build without its client shows too.
+        log.warn("asking whether Google sync is available failed", e);
+      });
     return () => {
       cancelled = true;
     };
@@ -80,14 +120,37 @@ export function useCalendarSync(): CalendarSyncState {
     setAccounts(await storage.getSyncStatus());
   }
 
+  async function settleArrivals(current: AccountWithCalendars[]) {
+    const isWaiting = Object.values(arrivals).some((a) => a.state !== "arrived");
+    if (!storage || !isWaiting) return;
+
+    const { folders } = await storage.countViews(getLocalTimezone(), localToday());
+    const calendars = new Map(current.flatMap((a) => a.calendars).map((c) => [c.id, c]));
+    setArrivals((prev) =>
+      Object.fromEntries(
+        Object.entries(prev).map(([rowId, arrival]): [string, CalendarArrival] => {
+          if (arrival.state === "arrived") return [rowId, arrival];
+
+          const calendar = calendars.get(rowId);
+          if (!calendar?.lastSyncedAt) return [rowId, { state: "notYet" }];
+
+          const eventCount = folders[calendar.folderId ?? ""] ?? 0;
+          return [rowId, { eventCount, state: "arrived" }];
+        })
+      )
+    );
+  }
+
   // Set together, so nothing reads a new pass time against the accounts from before
   // it: after a sleep that would make every calendar look missed until the read lands.
-  async function refreshAfterPass() {
+  async function refreshAfterPass(pass: PassSummary) {
     if (!storage) return;
     const at = new Date();
     const next = await storage.getSyncStatus();
     setAccounts(next);
     setLastPassAt(at);
+    setFailedAccountIds(new Set(pass.failedAccountIds));
+    await settleArrivals(next);
   }
 
   // The dot and "synced N ago" read `lastSyncedAt`, which the backfill stamps after this hook's own
@@ -99,13 +162,18 @@ export function useCalendarSync(): CalendarSyncState {
   useEffect(() => {
     let unlisten: (() => void) | null = null;
     let cancelled = false;
-    listen("calendar-sync:pass", () => void refreshRef.current())
+    listen<PassSummary>("calendar-sync:pass", (event) => {
+      refreshRef.current(event.payload).catch((e: unknown) => {
+        log.warn("reading the sync accounts after a pass failed", e);
+      });
+    })
       .then((un) => {
         if (cancelled) un();
         else unlisten = un;
       })
-      .catch(() => {
-        /* listener failed to attach; the panel just stays on its last read */
+      .catch((e: unknown) => {
+        // The panel stays on its last read until it's opened again.
+        log.warn("listening for sync passes failed", e);
       });
     return () => {
       cancelled = true;
@@ -154,10 +222,11 @@ export function useCalendarSync(): CalendarSyncState {
     try {
       await storage.disconnectSyncAccount(accountId);
     } catch (e) {
-      setError(actionError(e, "Couldn't disconnect the account. Try again."));
+      setError(actionError("disconnecting an account", e, "disconnecting the account"));
       return;
     }
     setResults((prev) => prune(prev, rowIds));
+    setArrivals((prev) => prune(prev, rowIds));
     await refresh();
     // Sidebar folders/pages live in PagesContext, not this hook — reload so the
     // removed external folders disappear without a manual refresh.
@@ -172,10 +241,13 @@ export function useCalendarSync(): CalendarSyncState {
     try {
       await storage.toggleSyncCalendar(calendarRowId, enabled, color);
     } catch (e) {
-      setError(actionError(e, "Couldn't update the calendar. Try again."));
+      setError(actionError("toggling a calendar", e, "updating the calendar"));
       return;
     }
     setResults((prev) => prune(prev, [calendarRowId]));
+    setArrivals((prev) =>
+      enabled ? { ...prev, [calendarRowId]: { state: "coming" } } : prune(prev, [calendarRowId])
+    );
     await refresh();
     await reload();
   }
@@ -190,7 +262,7 @@ export function useCalendarSync(): CalendarSyncState {
     try {
       await storage.setSyncCalendarColor(calendarRowId, color);
     } catch (e) {
-      setError(actionError(e, "Couldn't update the calendar colour. Try again."));
+      setError(actionError("recolouring a calendar", e, "changing the calendar’s color"));
       return;
     }
     await refresh();
@@ -225,10 +297,24 @@ export function useCalendarSync(): CalendarSyncState {
         }
         return next;
       });
-      await refresh();
+    } catch (e) {
+      setError(actionError(`syncing account ${accountId}`, e, "syncing the account"));
+    }
+
+    // A resync that fails on one calendar has still written the calendars that synced.
+    try {
+      const next = await storage.getSyncStatus();
+      setAccounts(next);
+      await settleArrivals(next);
       await reload();
     } catch (e) {
-      setError(actionError(e, "Couldn't sync right now. Check your connection and try again."));
+      setError(
+        actionError(
+          `reading account ${accountId} after a sync`,
+          e,
+          "reading your calendar accounts"
+        )
+      );
     } finally {
       setBusyAccountId(null);
     }
@@ -236,11 +322,13 @@ export function useCalendarSync(): CalendarSyncState {
 
   return {
     accounts,
+    arrivals,
     busyAccountId,
     connect,
     connectGoogle,
     disconnect,
     error,
+    failedAccountIds,
     googleAvailable,
     lastPassAt,
     loading,

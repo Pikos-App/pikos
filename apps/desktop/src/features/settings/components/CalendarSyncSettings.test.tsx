@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "@/test/renderWithProviders";
 
@@ -7,11 +7,14 @@ import { CalendarSyncSettings } from "./CalendarSyncSettings";
 
 // globals: false in vitest config → @testing-library's auto-cleanup never runs,
 // so this file unmounts between tests by hand.
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 async function connectAccount() {
-  fireEvent.click(await screen.findByRole("button", { name: "Add account" }));
-  fireEvent.click(await screen.findByText("CalDAV"));
+  fireEvent.click(await screen.findByRole("button", { name: "Add account…" }));
+  fireEvent.click(await screen.findByText("Other calendar"));
   fireEvent.change(screen.getByLabelText("Server URL"), {
     target: { value: "https://caldav.example.com" },
   });
@@ -21,11 +24,21 @@ async function connectAccount() {
 }
 
 async function connectGoogleAccount() {
-  fireEvent.click(await screen.findByRole("button", { name: "Add account" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add account…" }));
   fireEvent.click(await screen.findByRole("button", { name: /Google Calendar/ }));
 }
 
 describe("CalendarSyncSettings", () => {
+  it.each([
+    [true, /Your pages stay on this device unless you turn on iCloud sync\.$/],
+    [false, /Your pages stay on this device\.$/],
+  ])("says where pages are kept when the build's iCloud sync is %s", async (hasSync, line) => {
+    vi.stubGlobal("__PIKOS_ICLOUD_SYNC__", hasSync);
+    renderWithProviders(<CalendarSyncSettings />);
+
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
+
   it("shows the empty state before any account is connected", async () => {
     renderWithProviders(<CalendarSyncSettings />);
     expect(await screen.findByText(/No accounts connected yet/)).toBeInTheDocument();
@@ -37,12 +50,11 @@ describe("CalendarSyncSettings", () => {
 
     expect(await screen.findByText("Personal")).toBeInTheDocument();
     expect(screen.getByText("Work")).toBeInTheDocument();
-    expect(screen.getByLabelText("Personal: Off")).toBeInTheDocument();
-    expect(screen.getByLabelText("Work: Off")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Sync Personal" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Sync Work" })).not.toBeChecked();
   });
 
-  // Two providers on one account list: each keeps its own
-  // calendars and its own disable scope, so neither can shadow the other.
+  // Two providers on one account list: each keeps its own calendars and disable scope, so neither shadows the other.
   it("shows a CalDAV and a Google account side by side", async () => {
     renderWithProviders(<CalendarSyncSettings />);
     await connectAccount();
@@ -63,9 +75,9 @@ describe("CalendarSyncSettings", () => {
 
     fireEvent.click(screen.getByRole("switch", { name: "Sync Team" }));
 
-    await waitFor(() => expect(screen.getByLabelText("Team: Stale")).toBeInTheDocument());
-    expect(screen.getByLabelText("Personal: Off")).toBeInTheDocument();
-    expect(screen.getByLabelText("Work: Off")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Team: Not synced yet")).toBeInTheDocument());
+    expect(screen.getByRole("switch", { name: "Sync Personal" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Sync Work" })).not.toBeChecked();
   });
 
   it("toggles a calendar on, flipping its switch and status dot", async () => {
@@ -83,19 +95,20 @@ describe("CalendarSyncSettings", () => {
         "true"
       )
     );
-    expect(screen.getByLabelText("Personal: Stale")).toBeInTheDocument();
-    expect(screen.getByLabelText("Work: Off")).toBeInTheDocument();
+    // Enabled but never polled in the mock, so "Not synced yet".
+    expect(screen.getByLabelText("Personal: Not synced yet")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Sync Work" })).not.toBeChecked();
   });
 
   it("recolours a calendar from the palette", async () => {
     renderWithProviders(<CalendarSyncSettings />);
     await connectAccount();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Colour for Personal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Color for Personal" }));
     fireEvent.click(screen.getByRole("button", { name: "Sage" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Colour for Personal" })).toHaveStyle({
+      expect(screen.getByRole("button", { name: "Color for Personal" })).toHaveStyle({
         backgroundColor: "#A8CDB4",
       })
     );

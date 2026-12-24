@@ -55,7 +55,6 @@ async fn a_connect_survives_into_another_process_and_polls() {
         server.base_url.clone(),
         server.username.clone(),
         server.password.clone(),
-        "Radicale".to_string(),
     )
     .await
     .expect("connect against the live server");
@@ -105,7 +104,6 @@ async fn a_refused_password_leaves_no_account_behind() {
         server.base_url.clone(),
         server.username.clone(),
         "not-the-password".to_string(),
-        "Radicale".to_string(),
     )
     .await
     .expect_err("a wrong password must not connect");

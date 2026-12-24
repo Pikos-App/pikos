@@ -4,9 +4,9 @@ import SwiftUI
 
 /// What a page action needs to know, whichever record the page arrived as.
 ///
-/// A listed page is a `PageSummary` and an open one a `Page`, both generated, so a conformance
-/// to share their facts could collide with a binding regeneration. One value type built from
-/// either lets the editor offer the list's menu without a second copy.
+/// A listed page is a `PageSummary` and an open one a `Page`. Neither is a type this repo
+/// declares, so a conformance to share their facts could collide with the next binding
+/// regeneration. One value type built from either lets the editor offer the list's menu.
 struct PageFacts: Identifiable, Hashable {
     let id: String
     let title: String
@@ -18,6 +18,9 @@ struct PageFacts: Identifiable, Hashable {
     let scheduledEnd: String?
     let isRecurring: Bool
     let scheduleLocked: Bool
+    /// The rule's date this page stands for, which a repeating page's move or delete of one
+    /// date is keyed by: the head's own day, or a projected block's original date.
+    let occurrenceDate: String?
 
     init(_ page: PageSummary) {
         id = page.id
@@ -30,6 +33,7 @@ struct PageFacts: Identifiable, Hashable {
         scheduledEnd = page.scheduledEnd
         isRecurring = page.isRecurring
         scheduleLocked = page.scheduleLocked
+        occurrenceDate = page.scheduledStart.map { String($0.prefix(10)) }
     }
 
     init(_ page: Page) {
@@ -43,10 +47,11 @@ struct PageFacts: Identifiable, Hashable {
         scheduledEnd = page.scheduledEnd
         isRecurring = page.isRecurring
         scheduleLocked = page.scheduleLocked
+        occurrenceDate = page.scheduledStart.map { String($0.prefix(10)) }
     }
 
-    /// From a calendar block. The dates are the block's own, a projected occurrence's rather than
-    /// the head's, which is fine since the schedule sheet is withheld from a repeating page.
+    /// From a calendar block. The dates are the block's own, so a projected occurrence's rather
+    /// than the head's: a move or delete from the block is of that one date.
     init(_ entry: CalendarEntry) {
         id = entry.pageId
         title = entry.title
@@ -58,13 +63,34 @@ struct PageFacts: Identifiable, Hashable {
         scheduledEnd = entry.scheduledEnd
         isRecurring = entry.isRecurring
         scheduleLocked = entry.scheduleLocked
+        occurrenceDate = entry.originalDate ?? String(entry.scheduledStart.prefix(10))
+    }
+
+    init(_ hit: SearchHit) {
+        id = hit.pageId
+        title = hit.title
+        folderId = hit.folderId
+        priority = hit.priority
+        tags = hit.tags
+        status = hit.status
+        scheduledStart = hit.scheduledStart
+        scheduledEnd = hit.scheduledEnd
+        isRecurring = hit.isRecurring
+        scheduleLocked = hit.scheduleLocked
+        occurrenceDate = hit.scheduledStart.map { String($0.prefix(10)) }
     }
 
     var isDone: Bool { status == "done" }
+
+    /// A repeating page is sent to a day one date at a time; a calendar's page belongs to the
+    /// calendar.
+    var canSendToDay: Bool { !scheduleLocked }
 }
 
-/// What a page menu has asked the screen to show. Held by the screen as a binding so the
-/// sheets are declared once, on a view that stays put, which a menu is not.
+/// What a page menu has asked the screen to show.
+///
+/// Held by the screen and handed to the menu as a binding: a `.sheet` wants a view that stays
+/// put, and a menu is not one.
 struct PageActionState {
     enum Sheet: Identifiable {
         case schedule(PageFacts)
@@ -100,39 +126,54 @@ struct PageActionState {
 
     init() {}
 
-    /// Bound to the page's presence so the two can't disagree about whether the alert is up.
+    /// Delete from the hold menu, a row's swipe and a calendar block. A series goes with every
+    /// date it has left, so it asks first. A calendar's series doesn't: its dates are upstream's,
+    /// and there is no one date to delete here.
+    @MainActor
+    mutating func delete(_ page: PageFacts, in store: WorkspaceStore, afterDelete: @escaping () -> Void = {}) {
+        let asksAboutSeries = page.isRecurring && !page.scheduleLocked
+        if asksAboutSeries {
+            deletingSeries = SeriesDeletion(page: page, afterDelete: afterDelete)
+            return
+        }
+
+        Task {
+            await store.trash(pageId: page.id, title: page.title)
+            afterDelete()
+        }
+    }
+
+    /// Bound to the presence of a page, so the flag and the page cannot disagree.
     var isRenaming: Bool {
         get { renaming != nil }
         set { if !newValue { renaming = nil } }
     }
 }
 
-/// The long press menu: the desktop's right-click menu, likeliest changes first. Also the
-/// editor's page menu and a calendar block's, so a page offers the same verbs wherever held.
+/// The long press menu: the desktop's right-click menu, with the likeliest changes first.
 ///
-/// What a calendar owns is withheld from its pages. The title, dates and placement of a mirror
-/// belong upstream and the workspace refuses all three, so an entry here would only ever produce
-/// an error alert. Tags and priority stay: they are user-layer, and the lock covers what a meeting
-/// is, not what somebody files it under. Delete stays too: a mirror can be removed locally, and
-/// that path already knows to keep the tombstone.
+/// Also the editor's page menu and a calendar block's, so a page offers the same verbs wherever
+/// it is held. The top row finishes the page or sends it to today or tomorrow.
+///
+/// What a calendar owns is withheld from its pages: a mirror's title, dates and placement
+/// belong upstream and the workspace refuses all three. Tags, priority and Delete stay; a
+/// mirror can be removed locally, and that path keeps the tombstone.
 struct PageActionsMenu: View {
     let page: PageFacts
     @Binding var state: PageActionState
     /// Off in the editor, where the title is edited in place.
     var showsRename = true
-    /// Runs after the page is trashed. The list needs nothing, its refresh removes the row, but
-    /// an editor showing the page has to leave.
+    /// The page's reminders, which only the editor has loaded; a menu without them offers no Reminder.
+    var reminders: Binding<PageReminders>?
+    /// Runs after the page has been moved to the trash, so an editor showing the page can leave.
     var afterDelete: () -> Void = {}
 
     @Environment(WorkspaceStore.self) private var store
 
-    /// A repeating page's date belongs to its rule, so it is sent to a day only through the sheet.
-    private var canSendToDay: Bool { !page.scheduleLocked && !page.isRecurring }
-
     private func offers(_ action: PageActionRules.Action) -> Bool {
         PageActionRules.offers(
             action, isRecurring: page.isRecurring, scheduleLocked: page.scheduleLocked,
-            hasDate: page.scheduledStart != nil)
+            hasDate: !(page.scheduledStart ?? "").isEmpty)
     }
 
     var body: some View {
@@ -142,7 +183,7 @@ struct PageActionsMenu: View {
             } label: {
                 Label(page.isDone ? "Reopen" : "Complete", systemImage: page.isDone ? "arrow.uturn.backward" : "checkmark.circle")
             }
-            if canSendToDay {
+            if page.canSendToDay {
                 ForEach([WhenChoice.today, .tomorrow]) { choice in
                     Button {
                         Task { await store.send(page, to: choice) }
@@ -153,7 +194,7 @@ struct PageActionsMenu: View {
             }
         }
 
-        // A submenu rather than `PriorityPalette`; see why on its declaration.
+        // A submenu rather than a palette, which stops a draggable row lifting.
         Picker(
             selection: Binding(
                 get: { PagePriority(stored: page.priority)?.stored ?? 0 },
@@ -169,16 +210,7 @@ struct PageActionsMenu: View {
 
         if !page.scheduleLocked {
             Menu {
-                if canSendToDay {
-                    WhenMenuItems(
-                        choices: [.thisWeekend, .nextWeek],
-                        onChoose: { choice in Task { await store.send(page, to: choice) } },
-                        onPickDate: { state.sheet = .schedule(page) },
-                        onClear: offers(.clearDate)
-                            ? { Task { await store.clearDate(pageId: page.id) } } : nil)
-                } else {
-                    WhenMenuItems(choices: [], onChoose: { _ in }, onPickDate: { state.sheet = .schedule(page) })
-                }
+                PageWhenItems(page: page, choices: [.thisWeekend, .nextWeek], state: $state)
             } label: {
                 Label("When", systemImage: "calendar")
             }
@@ -220,6 +252,15 @@ struct PageActionsMenu: View {
             }
         }
 
+        if let reminders, let start = page.scheduledStart {
+            Menu {
+                ReminderMenuItems(
+                    pageId: page.id, isAllDay: CalendarGeometry.isAllDay(start), reminders: reminders)
+            } label: {
+                Label("Reminder", systemImage: "bell")
+            }
+        }
+
         Divider()
 
         if showsRename && offers(.rename) {
@@ -232,16 +273,7 @@ struct PageActionsMenu: View {
         }
 
         Button(role: .destructive) {
-            // A series goes with every date it has left, so it asks first. A calendar's series
-            // doesn't: its dates are upstream's, and there is no one date to skip here.
-            if page.isRecurring && !page.scheduleLocked {
-                state.deletingSeries = PageActionState.SeriesDeletion(page: page, afterDelete: afterDelete)
-                return
-            }
-            Task {
-                await store.trash(pageId: page.id, title: page.title)
-                afterDelete()
-            }
+            state.delete(page, in: store, afterDelete: afterDelete)
         } label: {
             Label("Delete", systemImage: "trash")
         }
@@ -253,10 +285,38 @@ struct PageActionsMenu: View {
     }
 }
 
-/// The four priorities, paired with the numbers they are stored as. Low number first (1
-/// urgent through 4 low), opposite to the names. Written out rather than derived so the menu
-/// order, column meaning and row colour can't drift apart. Colours follow the desktop's
-/// `PRIORITY_COLORS` through its tokens.
+/// Where a page can be sent: the hold menu's When and a list row's date, so both offer the same days.
+struct PageWhenItems: View {
+    let page: PageFacts
+    let choices: [WhenChoice]
+    @Binding var state: PageActionState
+
+    @Environment(WorkspaceStore.self) private var store
+
+    var body: some View {
+        let offersClear = PageActionRules.offers(
+            .clearDate, isRecurring: page.isRecurring, scheduleLocked: page.scheduleLocked,
+            hasDate: !(page.scheduledStart ?? "").isEmpty)
+        let clear: (() -> Void)? = offersClear ? { Task { await store.clearDate(page) } } : nil
+        if page.canSendToDay {
+            WhenMenuItems(
+                choices: choices,
+                onChoose: { choice in Task { await store.send(page, to: choice) } },
+                onPickDate: { state.sheet = .schedule(page) },
+                onClear: clear)
+        } else {
+            WhenMenuItems(
+                choices: [], onChoose: { _ in }, onPickDate: { state.sheet = .schedule(page) },
+                onClear: clear)
+        }
+    }
+}
+
+/// The four priorities, paired with the numbers they are stored as and the colour each one
+/// shows in.
+///
+/// Low number first, 1 urgent through 4 low, the opposite way to the names. Written out rather
+/// than derived so the menu's order, the column's meaning and the row's colour cannot drift.
 enum PagePriority: Int64, CaseIterable, Identifiable {
     case urgent = 1
     case high = 2
@@ -297,7 +357,7 @@ enum PagePriority: Int64, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
-        case .urgent: return .statusOverdue
+        case .urgent: return .priorityUrgent
         case .high: return .statusDueSoon
         case .medium: return Color(PikosToken.yellow500)
         case .low: return .statusOpen
@@ -309,38 +369,54 @@ enum PagePriority: Int64, CaseIterable, Identifiable {
         self == .high ? .textDueSoon : color
     }
 
-    /// The priority a stored number names, or nil for none and out of range: a value this build
-    /// does not know shows as nothing, not the nearest colour.
+    /// The priority a stored number names, or nil for none and anything out of range, which is
+    /// shown as nothing rather than as the nearest colour.
     init?(stored: Int64) {
         self.init(rawValue: stored)
     }
 }
 
 extension View {
-    /// Attach the sheets and the rename alert a `PageActionsMenu` can ask for, once per hosting
-    /// screen, on a view that stays put.
+    /// Attach the sheets and the rename alert a `PageActionsMenu` can ask for, once per screen,
+    /// on a view that stays put while the menu comes and goes.
     func pageActionSheets(_ state: Binding<PageActionState>) -> some View {
         modifier(PageActionSheets(state: state))
     }
 }
 
-/// Where to file a page, chosen in one tap: the sheet closes on the choice and the notice offers
-/// the old folder back.
+/// Where to file a page, chosen in one tap: the sheet closes on the choice. The search field
+/// also names a new folder, as the desktop's "Search or create…" does.
 private struct FolderPickerSheet: View {
     let page: PageFacts
 
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
+    @State private var query = ""
+
     var body: some View {
         NavigationStack {
             List {
+                if let newName {
+                    Button {
+                        create(named: newName)
+                    } label: {
+                        Label("Create “\(newName)”", systemImage: "folder.badge.plus")
+                    }
+                }
                 Picker("Folder", selection: choice) {
-                    FolderChoices(folders: store.fileableFolders)
+                    if trimmedQuery.isEmpty {
+                        FolderChoices(folders: store.fileableFolders)
+                    } else {
+                        FolderChoices(folders: matches, showsInbox: Self.inbox.localizedStandardContains(trimmedQuery))
+                    }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
+            .searchable(
+                text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Search or create…")
             .navigationTitle("Move to folder")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -350,6 +426,26 @@ private struct FolderPickerSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(.surfaceElevated)
+    }
+
+    private static let inbox = String(localized: "Inbox")
+
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var matches: [Folder] {
+        store.fileableFolders.filter { $0.name.localizedStandardContains(trimmedQuery) }
+    }
+
+    /// What the search would make, unless a folder already has that name.
+    private var newName: String? {
+        let name = trimmedQuery
+        let names = [Self.inbox] + store.fileableFolders.map(\.name)
+        let isTaken = names.contains { $0.localizedCaseInsensitiveCompare(name) == .orderedSame }
+        return name.isEmpty || isTaken ? nil : name
     }
 
     private var choice: Binding<String?> {
@@ -359,6 +455,15 @@ private struct FolderPickerSheet: View {
                 dismiss()
                 Task { await store.file(page, toFolder: folderId) }
             })
+    }
+
+    private func create(named name: String) {
+        dismiss()
+        Task {
+            guard let folder = await store.createFolder(named: name) else { return }
+
+            await store.file(page, toFolder: folder.id)
+        }
     }
 }
 
@@ -376,13 +481,12 @@ private struct PageActionSheets: ViewModifier {
                 case .folder(let page): FolderPickerSheet(page: page)
                 }
             }
-            // Calendar's question: this date is a skip, which undoes, and all of them is the delete.
             .confirmationDialog(
                 deletionTitle, isPresented: $state.isAskingAboutSeries, titleVisibility: .visible,
                 presenting: state.deletingSeries
             ) { deletion in
-                Button("Skip This Date") {
-                    Task { await store.skipCurrentDate(of: deletion.page) }
+                Button("Delete This Date", role: .destructive) {
+                    Task { await store.deleteDate(of: deletion.page) }
                 }
                 Button("Delete All Dates", role: .destructive) {
                     Task {
@@ -392,10 +496,10 @@ private struct PageActionSheets: ViewModifier {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
-                Text("It repeats. Skip just this date, or delete it and every date it has left.")
+                Text("It repeats. Delete just this date, or every date it has left.")
             }
-            // An alert rather than an inline edit: a row that becomes editable on tap competes with
-            // the tap that opens the page, and a phone has no hover to disambiguate.
+            // An alert rather than an inline edit: an editable row competes with the tap that
+            // opens the page, and a phone has no hover to disambiguate.
             .alert("Rename page", isPresented: $state.isRenaming) {
                 TextField("Title", text: $state.renameText)
                 Button("Cancel", role: .cancel) { state.renaming = nil }

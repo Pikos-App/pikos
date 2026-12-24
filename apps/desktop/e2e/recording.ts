@@ -3,79 +3,175 @@
 // pointer never paints into the video, so every move a viewer should see goes
 // through `window.__moveCursor` as well as the real mouse.
 
-import { writeFileSync } from "fs";
+import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
+import { setTimeout } from "timers/promises";
 
-import type { Browser, Locator, Page } from "@playwright/test";
+import type { Browser, CDPSession, Locator, Page } from "@playwright/test";
 
 import { mod } from "./fixtures";
 
 const RECORDINGS_DIR = join(import.meta.dirname, "..", "recordings");
 
 /**
- * Monday 11 am. The marketing seeds lay the week out from day 0, and at 11 the "now"
- * line sits at the bottom edge of Monday's 9–11 Roadmap planning block, the meeting
- * that just wrapped. The seeds read only the date part, so the hour moves no event.
+ * Monday 11 am. The marketing seeds lay the week out from day 0 and read only the date
+ * part, so the hour moves no event.
  */
 export const RECORDING_DATE = new Date("2026-03-16T11:00:00");
 
 export type Theme = "dark" | "light";
 
+const PIXELS_PER_POINT = 2;
+const PNG_WIDTH_OFFSET = 16;
 const DEFAULT_CURSOR_TRAVEL_MS = 350;
+const DEFAULT_HOUR_HEIGHT = 64;
 const cursorTravel = new WeakMap<Page, number>();
 
+export interface Take {
+  /** The calendar's hour height in px, one of the app's density steps; the app's default if unset. */
+  hourHeight?: number;
+  /** The mocked clock, on the recording week's Monday; `RECORDING_DATE` if unset. */
+  now?: Date;
+  /** The recordings/ folder its frames go in, and the name scripts/record.sh encodes them under. */
+  name: string;
+  theme: Theme;
+  viewport: { height: number; width: number };
+}
+
+/** Wall-clock moments of a take, in ms. */
+export interface TakeCuts {
+  /** An ffmpeg filter for a take that moves in on part of the window, timed from `opensAt`. */
+  camera?: string;
+  opensAt: number;
+  /** The moment the poster shows. */
+  posterAt: number;
+}
+
+interface Frame {
+  file: string;
+  shownAt: number;
+  size: string;
+}
+
 /**
- * Record one take of `flow` into recordings/<take>/, which scripts/record.sh encodes.
- * `flow` returns the wall-clock moment the finished video should open on.
+ * Record one take of `flow` into recordings/<name>/ as PNG frames and their timings, which
+ * scripts/record.sh encodes.
  *
- * Each take writes its own measured prefix beside the .webm rather than the script
- * applying a fixed cut: the first take waits on a cold Vite server, and a fixed cut
- * fitted to the light video shipped two seconds of white on the dark one.
+ * Frames come from Chrome's screencast at two pixels a point. Playwright's own `recordVideo`
+ * captures at one and compresses as it goes, which blurs text on a Retina screen.
  */
 export async function recordTake(
   browser: Browser,
-  take: string,
-  theme: Theme,
-  flow: (page: Page) => Promise<number>
+  { hourHeight, name, now = RECORDING_DATE, theme, viewport }: Take,
+  flow: (page: Page) => Promise<TakeCuts>
 ): Promise<void> {
-  const videoDir = join(RECORDINGS_DIR, take);
-  const ctx = await browser.newContext({
-    recordVideo: {
-      dir: videoDir,
-      size: { height: 800, width: 1280 },
-    },
-    viewport: { height: 800, width: 1280 },
-  });
+  const takeDir = join(RECORDINGS_DIR, name);
+  mkdirSync(takeDir, { recursive: true });
 
-  const captureStartedAt = Date.now();
-
+  const ctx = await browser.newContext({ deviceScaleFactor: PIXELS_PER_POINT, viewport });
   const page = await ctx.newPage();
+  const cdp = await ctx.newCDPSession(page);
+  await fitWindowAround(cdp, viewport);
   await page.addInitScript(`localStorage.setItem('pikos-theme', '${theme}')`);
+  if (hourHeight) {
+    await page.addInitScript(`localStorage.setItem('pikos:calendarDensity', '${hourHeight}')`);
+  }
 
-  await page.clock.install({ time: RECORDING_DATE });
+  await page.clock.install({ time: now });
   await page.clock.resume();
 
   await page.goto("/");
   await page.waitForSelector('[role="main"][aria-label="Workspace"]', { timeout: 10000 });
+  // Chrome underlines a lowercase weekday as a misspelling.
+  await page.evaluate(() => {
+    document.documentElement.spellcheck = false;
+  });
   await page.waitForTimeout(500);
 
-  const cutAt = await flow(page);
+  const frames: Frame[] = [];
+  cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
+    const file = `${String(frames.length).padStart(5, "0")}.png`;
+    const png = Buffer.from(data, "base64");
+    writeFileSync(join(takeDir, file), png);
+    frames.push({
+      file,
+      shownAt: metadata.timestamp! * 1000,
+      size: `${png.readUInt32BE(PNG_WIDTH_OFFSET)}x${png.readUInt32BE(PNG_WIDTH_OFFSET + 4)}`,
+    });
+    void cdp.send("Page.screencastFrameAck", { sessionId });
+  });
+  await cdp.send("Page.startScreencast", {
+    format: "png",
+    maxHeight: viewport.height * PIXELS_PER_POINT,
+    maxWidth: viewport.width * PIXELS_PER_POINT,
+  });
 
+  const { camera = "null", opensAt, posterAt } = await flow(page);
+  const endsAt = Date.now();
+  // A frame still arriving at close would ack a closed page, and that rejection fails the take.
+  await cdp.send("Page.stopScreencast");
   await ctx.close();
 
-  const videoPath = await page.video()!.path();
-  writeFileSync(`${videoPath}.trim`, String((cutAt - captureStartedAt) / 1000));
+  const expectedSize = `${viewport.width * PIXELS_PER_POINT}x${viewport.height * PIXELS_PER_POINT}`;
+  const misfit = frames.find(({ shownAt, size }) => shownAt >= opensAt && size !== expectedSize);
+  if (misfit) {
+    throw new Error(`${name}/${misfit.file} is ${misfit.size}, not ${expectedSize}: record again`);
+  }
+
+  writeFileSync(join(takeDir, "camera"), camera);
+  writeFileSync(join(takeDir, "frames.ffconcat"), frameList(frames, opensAt, endsAt));
+  writeFileSync(join(takeDir, "poster-at"), String((posterAt - opensAt) / 1000));
 }
 
 /**
- * Switch to the week calendar, frame the morning, and return the moment the
+ * The screencast crops to the window, which Playwright sizes to the viewport with Chrome's toolbar
+ * inside it. Resizing the window drops the viewport and its pixel ratio, so both are set again.
+ */
+async function fitWindowAround(cdp: CDPSession, viewport: Take["viewport"]) {
+  const { windowId } = await cdp.send("Browser.getWindowForTarget");
+  await cdp.send("Browser.setWindowBounds", {
+    bounds: { height: viewport.height + 200, width: viewport.width + 50 },
+    windowId,
+  });
+  // The resize lands after its reply, and would undo an override sent at once.
+  await setTimeout(500);
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    ...viewport,
+    deviceScaleFactor: PIXELS_PER_POINT,
+    mobile: false,
+  });
+}
+
+/** The frames as an ffmpeg concat list. Chrome sends one only when something changes, so each holds until the next. */
+function frameList(frames: Frame[], opensAt: number, endsAt: number): string {
+  const held = frames
+    .map(({ file, shownAt }, i) => ({
+      file,
+      from: Math.max(shownAt, opensAt),
+      to: frames[i + 1]?.shownAt ?? endsAt,
+    }))
+    .filter(({ from, to }) => to > from);
+  const entries = held.map(
+    ({ file, from, to }) => `file ${file}\nduration ${((to - from) / 1000).toFixed(3)}`
+  );
+
+  // ffmpeg drops the last entry's duration unless its file is named once more.
+  return ["ffconcat version 1.0", ...entries, `file ${held[held.length - 1]!.file}`, ""].join("\n");
+}
+
+/**
+ * Switch to the week calendar with `topHour` at the top, and return the moment the
  * finished video opens on: calendar framed, nothing selected, cursor parked
  * off-screen. A take ends in that same state so its last frame matches its first.
  * `cursorTravelMs` is how long the fake cursor takes to glide to each target.
  */
 export async function openFramedWeek(
   page: Page,
-  cursorTravelMs = DEFAULT_CURSOR_TRAVEL_MS
+  {
+    cursorTravelMs = DEFAULT_CURSOR_TRAVEL_MS,
+    hourHeight = DEFAULT_HOUR_HEIGHT,
+    topHour,
+  }: { cursorTravelMs?: number; hourHeight?: number; topHour: number }
 ): Promise<number> {
   cursorTravel.set(page, cursorTravelMs);
   await page.evaluate(injectCursor(cursorTravelMs));
@@ -83,25 +179,26 @@ export async function openFramedWeek(
 
   await page.keyboard.press(mod("Mod+Shift+c"));
   await page.waitForTimeout(900);
-  await frameMorning(page);
+  await frameFromHour(page, topHour, hourHeight);
 
-  // Capture starts when the browser context is created, so everything before this
-  // is about:blank and the app painting in.
   await page.waitForTimeout(400);
   return Date.now();
 }
 
 /**
- * Put 8 AM at the top of the time grid. The 11 am clock auto-scrolls "now" near the
- * top, which pushes the morning above the fold. 40px (collapsed 0–6am band) + 2 ×
- * 64px (6–8am) = 168, leaving 9am ~64px down and the 11am now-line ~192px below.
+ * Put `hour` at the top of the time grid. The 11 am clock auto-scrolls "now" near the
+ * top, which pushes the morning above the fold. 40px is the collapsed 0–6am band,
+ * `hourHeight` an hour after it, and 12px keeps the hour's own label whole.
  */
-export async function frameMorning(page: Page) {
+export async function frameFromHour(page: Page, hour: number, hourHeight = DEFAULT_HOUR_HEIGHT) {
   await weekRegion(page)
     .locator('[aria-label="Time grid"]')
-    .evaluate((el) => {
-      el.scrollTop = 168;
-    });
+    .evaluate(
+      (el, scrollTop) => {
+        el.scrollTop = scrollTop;
+      },
+      40 + (hour - 6) * hourHeight - 12
+    );
 }
 
 export function weekRegion(page: Page): Locator {

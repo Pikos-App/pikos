@@ -20,8 +20,10 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function makeClickEvent(): ReactMouseEvent {
+/** `detail` is the click count the system gives: 1, 2 for the second of a double-click, 0 from a key. */
+function makeClickEvent(detail = 1): ReactMouseEvent {
   return {
+    detail,
     preventDefault: vi.fn(),
     stopPropagation: vi.fn(),
   } as unknown as ReactMouseEvent;
@@ -56,18 +58,38 @@ describe("useCalendarBlockPopover — auto-open", () => {
     expect(result.current.popoverOpen).toBe(true);
   });
 
-  it("invokes onAutoOpenConsumed when auto-opened popover closes", () => {
+  it("a dismissed auto-open is consumed and dismissed", () => {
     const onAutoOpenConsumed = vi.fn();
+    const onAutoOpenDismissed = vi.fn();
     const { result } = renderHookWithProviders(() =>
       useCalendarBlockPopover({
         autoOpenPopover: true,
         onAutoOpenConsumed,
+        onAutoOpenDismissed,
         onDoubleClick: vi.fn(),
       })
     );
 
     act(() => result.current.handlePopoverOpenChange(false));
     expect(onAutoOpenConsumed).toHaveBeenCalledTimes(1);
+    expect(onAutoOpenDismissed).toHaveBeenCalledTimes(1);
+  });
+
+  it("an auto-open closed by an action on the block is consumed, not dismissed", () => {
+    const onAutoOpenConsumed = vi.fn();
+    const onAutoOpenDismissed = vi.fn();
+    const { result } = renderHookWithProviders(() =>
+      useCalendarBlockPopover({
+        autoOpenPopover: true,
+        onAutoOpenConsumed,
+        onAutoOpenDismissed,
+        onDoubleClick: vi.fn(),
+      })
+    );
+
+    act(() => result.current.setPopoverOpen(false));
+    expect(onAutoOpenConsumed).toHaveBeenCalledTimes(1);
+    expect(onAutoOpenDismissed).not.toHaveBeenCalled();
   });
 
   it("does NOT invoke onAutoOpenConsumed when manually opened popover closes", () => {
@@ -118,8 +140,8 @@ describe("useCalendarBlockPopover — click discrimination", () => {
     const onDoubleClick = vi.fn();
     const { result } = renderHookWithProviders(() => useCalendarBlockPopover({ onDoubleClick }));
 
-    act(() => result.current.handleClick(makeClickEvent()));
-    act(() => result.current.handleClick(makeClickEvent()));
+    act(() => result.current.handleClick(makeClickEvent(1)));
+    act(() => result.current.handleClick(makeClickEvent(2)));
     expect(onDoubleClick).toHaveBeenCalledTimes(1);
 
     await act(() => vi.advanceTimersByTime(CLICK_DELAY * 2));
@@ -138,6 +160,39 @@ describe("useCalendarBlockPopover — click discrimination", () => {
     act(() => result.current.handlePopoverOpenChange(false));
     act(() => result.current.handleClick(makeClickEvent()));
     await act(() => vi.advanceTimersByTime(CLICK_DELAY));
+    expect(onDoubleClick).not.toHaveBeenCalled();
+    expect(result.current.popoverOpen).toBe(true);
+  });
+
+  it("a double-click the system counts after the popover opened opens the page", async () => {
+    const onDoubleClick = vi.fn();
+    const { result } = renderHookWithProviders(() => useCalendarBlockPopover({ onDoubleClick }));
+
+    act(() => result.current.handleClick(makeClickEvent(1)));
+    await act(() => vi.advanceTimersByTime(CLICK_DELAY + 150));
+    expect(result.current.popoverOpen).toBe(true);
+
+    act(() => result.current.handleClick(makeClickEvent(2)));
+    expect(onDoubleClick).toHaveBeenCalledTimes(1);
+    expect(result.current.popoverOpen).toBe(false);
+  });
+
+  it("two quick clicks the system counts as singles open no page", async () => {
+    const onDoubleClick = vi.fn();
+    const { result } = renderHookWithProviders(() => useCalendarBlockPopover({ onDoubleClick }));
+
+    act(() => result.current.handleClick(makeClickEvent(1)));
+    act(() => result.current.handleClick(makeClickEvent(1)));
+    await act(() => vi.advanceTimersByTime(CLICK_DELAY));
+    expect(onDoubleClick).not.toHaveBeenCalled();
+    expect(result.current.popoverOpen).toBe(true);
+  });
+
+  it("a click from the keyboard opens the popover at once, not the page", () => {
+    const onDoubleClick = vi.fn();
+    const { result } = renderHookWithProviders(() => useCalendarBlockPopover({ onDoubleClick }));
+
+    act(() => result.current.handleClick(makeClickEvent(0)));
     expect(onDoubleClick).not.toHaveBeenCalled();
     expect(result.current.popoverOpen).toBe(true);
   });

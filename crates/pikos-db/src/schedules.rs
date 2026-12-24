@@ -69,8 +69,9 @@ pub struct NewPageSchedule {
 #[ts(export, optional_fields = nullable)]
 pub struct PageScheduleUpdate {
     pub scheduled_start: Option<String>,
+    #[serde(default, deserialize_with = "crate::pages::deserialize_nullable")]
     #[ts(type = "string | null", optional)]
-    pub scheduled_end: Option<serde_json::Value>, // Value::Null clears it
+    pub scheduled_end: Option<serde_json::Value>,
     #[ts(type = "'not_started' | 'done' | 'skipped'", optional)]
     pub status: Option<String>,
 }
@@ -106,10 +107,23 @@ pub struct PageRecurrenceRule {
     pub created_at: String,
 }
 
+/// A rule's stored `rrule_exdates`. The error names the rule and says where the JSON broke,
+/// without quoting it.
+pub(crate) fn stored_exdates(rule_id: &str, raw: &str) -> AppResult<Vec<String>> {
+    serde_json::from_str(raw).map_err(|e| {
+        AppError::Internal(format!(
+            "rule {rule_id}: rrule_exdates is not a JSON array of dates ({})",
+            AppError::from(e).log_summary()
+        ))
+    })
+}
+
 impl From<RecurrenceRuleRow> for PageRecurrenceRule {
     fn from(row: RecurrenceRuleRow) -> Self {
-        let rrule_exdates: Vec<String> =
-            serde_json::from_str(&row.rrule_exdates).unwrap_or_default();
+        let rrule_exdates = stored_exdates(&row.id, &row.rrule_exdates).unwrap_or_else(|e| {
+            log::warn!("{e}; read as none");
+            Vec::new()
+        });
         PageRecurrenceRule {
             id: row.id,
             page_id: row.page_id,
@@ -144,8 +158,9 @@ pub struct RecurrenceRuleUpdate {
     pub rrule: Option<String>,
     pub rrule_exdates: Option<Vec<String>>,
     pub scheduled_start: Option<String>,
+    #[serde(default, deserialize_with = "crate::pages::deserialize_nullable")]
     #[ts(type = "string | null", optional)]
-    pub scheduled_end: Option<serde_json::Value>, // Value::Null clears it
+    pub scheduled_end: Option<serde_json::Value>,
     pub timezone: Option<String>,
 }
 
@@ -245,7 +260,7 @@ async fn fetch_schedule(pool: &sqlx::SqlitePool, id: &str) -> AppResult<PageSche
         .map(PageSchedule::from)
 }
 
-async fn fetch_rule(pool: &sqlx::SqlitePool, id: &str) -> AppResult<PageRecurrenceRule> {
+pub(crate) async fn fetch_rule(pool: &sqlx::SqlitePool, id: &str) -> AppResult<PageRecurrenceRule> {
     sqlx::query_as::<_, RecurrenceRuleRow>("SELECT * FROM page_recurrence_rules WHERE id = ?")
         .bind(id)
         .fetch_optional(pool)
@@ -289,7 +304,7 @@ pub async fn create_page_schedule_impl(
     data: NewPageSchedule,
 ) -> AppResult<PageSchedule> {
     crate::sync::ensure_page_schedule_unlocked(pool, &data.page_id).await?;
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = crate::fresh::id();
     let now = now_iso();
 
     crate::tx::retry_on_busy(|| async {
@@ -466,7 +481,7 @@ pub async fn create_recurrence_rule_impl(
     data: NewRecurrenceRule,
 ) -> AppResult<PageRecurrenceRule> {
     crate::sync::ensure_page_schedule_unlocked(pool, &data.page_id).await?;
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = crate::fresh::id();
     let now = now_iso();
     let exdates_json =
         serde_json::to_string(&data.rrule_exdates).unwrap_or_else(|_| "[]".to_string());
@@ -590,7 +605,7 @@ pub(crate) async fn merge_rule_exdates_tx(
             .fetch_optional(&mut *tx)
             .await?
             .ok_or_else(|| AppError::NotFound(format!("Recurrence rule not found: {rule_id}")))?;
-    let mut exdates: Vec<String> = serde_json::from_str(&current).unwrap_or_default();
+    let mut exdates = stored_exdates(rule_id, &current)?;
     for d in add {
         if !exdates.contains(d) {
             exdates.push(d.clone());
@@ -643,8 +658,7 @@ pub async fn remove_rule_exdate_impl(
                 .fetch_optional(&mut *tx)
                 .await?
                 .ok_or_else(|| AppError::NotFound(format!("Recurrence rule not found: {id}")))?;
-        let exdates: Vec<String> = serde_json::from_str::<Vec<String>>(&current)
-            .unwrap_or_default()
+        let exdates: Vec<String> = stored_exdates(&id, &current)?
             .into_iter()
             .filter(|d| d != &date)
             .collect();
@@ -662,26 +676,42 @@ pub async fn remove_rule_exdate_impl(
     fetch_rule(pool, &id).await
 }
 
-/// Deletes a recurrence rule and hands `pages.scheduled_start` back to the one-off denorm in
-/// one transaction. Split in two, a concurrent denorm refresh could read the lingering rule
-/// row (`has_rule` still true) and skip, leaving the head pinned at the orphaned rule anchor.
+/// Deletes a recurrence rule, leaving the page scheduled once on the date its repeat had reached,
+/// and hands `pages.scheduled_start` back to the one-off denorm in one transaction. A page created
+/// already repeating has no schedule of its own, so one is made here. Split in two, a concurrent
+/// denorm refresh could read the lingering rule row (`has_rule` still true) and skip, leaving the
+/// head pinned at the orphaned rule anchor.
 pub async fn delete_recurrence_rule_impl(pool: &sqlx::SqlitePool, id: &str) -> AppResult<()> {
     ensure_rule_row_unlocked(pool, id).await?;
     let page_id = rule_page_id(pool, id).await?;
     crate::tx::retry_on_busy(|| async {
         let mut tx = pool.begin().await?;
-        // The head is snapshotted before the rule goes, to carry onto the surviving anchor.
-        let head: Option<(Option<String>, Option<String>)> =
-            sqlx::query_as("SELECT scheduled_start, scheduled_end FROM pages WHERE id = ?")
-                .bind(&page_id)
-                .fetch_optional(&mut *tx)
-                .await?;
+        // The head is snapshotted before the rule goes, to carry onto the page's own schedule.
+        let head: Option<(Option<String>, Option<String>, String)> = sqlx::query_as(
+            "SELECT p.scheduled_start, p.scheduled_end, r.timezone
+             FROM page_recurrence_rules r JOIN pages p ON p.id = r.page_id
+             WHERE r.id = ?",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+
         sqlx::query("DELETE FROM page_recurrence_rules WHERE id = ?")
             .bind(id)
             .execute(&mut *tx)
             .await?;
-        if let Some((Some(start), end)) = head {
-            sqlx::query(
+
+        if let Some((Some(start), end, timezone)) = head {
+            let moved: Vec<String> = sqlx::query_scalar(
+                "SELECT id FROM page_schedules
+                 WHERE page_id = ? AND rule_id IS NULL AND scheduled_start != ?",
+            )
+            .bind(&page_id)
+            .bind(&start)
+            .fetch_all(&mut *tx)
+            .await?;
+
+            let carried = sqlx::query(
                 "UPDATE page_schedules SET scheduled_start = ?, scheduled_end = ?
                  WHERE page_id = ? AND rule_id IS NULL",
             )
@@ -690,7 +720,34 @@ pub async fn delete_recurrence_rule_impl(pool: &sqlx::SqlitePool, id: &str) -> A
             .bind(&page_id)
             .execute(&mut *tx)
             .await?;
+
+            // Only a moved date re-arms: one that stayed put has already reminded.
+            for schedule_id in &moved {
+                crate::notification_log::clear_reminder_log_tx(&mut tx, schedule_id).await?;
+            }
+
+            let has_own_schedule = carried.rows_affected() > 0;
+            if !has_own_schedule {
+                // Takes the page's id, so two devices that each stop the repeat make one row, not
+                // two. The rule's id differs between devices.
+                sqlx::query(
+                    "INSERT INTO page_schedules
+                     (id, page_id, scheduled_start, scheduled_end, timezone, status, created_at)
+                     VALUES (?, ?, ?, ?, ?, 'not_started', ?)",
+                )
+                .bind(&page_id)
+                .bind(&page_id)
+                .bind(&start)
+                .bind(&end)
+                .bind(&timezone)
+                .bind(now_iso())
+                .execute(&mut *tx)
+                .await?;
+                // The same id may have fired before, on a date since cleared.
+                crate::notification_log::clear_reminder_log_tx(&mut tx, &page_id).await?;
+            }
         }
+
         refresh_schedule_denorm_conn(&mut tx, &page_id).await?;
         tx.commit().await?;
         Ok(())

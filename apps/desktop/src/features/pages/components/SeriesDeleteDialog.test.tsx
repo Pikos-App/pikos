@@ -68,8 +68,9 @@ async function setup() {
   await screen.findByRole("button", { name: "Delete the series" });
 }
 
-// While the dialog is up, everything behind it is aria-hidden.
-const toasts = () => within(screen.getByRole("list", { hidden: true, name: "Toasts" }));
+// While the dialog is up, everything behind it is aria-hidden, which also blanks the list's
+// accessible name, so it is found by its label instead.
+const toasts = () => within(screen.getByLabelText("Toasts"));
 
 describe("SeriesDeleteDialog", () => {
   afterEach(cleanup);
@@ -81,33 +82,43 @@ describe("SeriesDeleteDialog", () => {
 
     const dialog = screen.getByRole("alertdialog", { name: "Delete “Standup”?" });
     expect(
-      within(dialog).getByText(
-        "It repeats. Skip just this date, or delete it and every date it has left."
-      )
+      within(dialog).getByText("It repeats. Delete just this date, or every date it has left.")
     ).toBeInTheDocument();
-    for (const name of ["Skip This Date", "Delete All Dates", "Cancel"]) {
+    for (const name of ["Delete this date", "Delete all dates", "Cancel"]) {
       expect(within(dialog).getByRole("button", { name })).toBeInTheDocument();
     }
     expect(toasts().queryAllByRole("listitem", { hidden: true })).toHaveLength(0);
   });
 
-  it("skips one date with Undo on Skip This Date", async () => {
+  it("fills only Delete this date in red, and leaves Return on Cancel", async () => {
     await setup();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete the series" }));
-    fireEvent.click(screen.getByRole("button", { name: "Skip This Date" }));
+
+    const dialog = screen.getByRole("alertdialog", { name: "Delete “Standup”?" });
+    const button = (name: string) => within(dialog).getByRole("button", { name });
+    expect(button("Delete this date")).toHaveAttribute("data-variant", "destructive");
+    expect(button("Delete all dates")).toHaveAttribute("data-variant", "default");
+    expect(button("Cancel")).toHaveFocus();
+  });
+
+  it("deletes one date with Undo on Delete this date", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete the series" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete this date" }));
 
     await waitFor(() =>
-      expect(toasts().getByText("Deleted one day of “Standup”")).toBeInTheDocument()
+      expect(toasts().getByText("Deleted this date of “Standup”")).toBeInTheDocument()
     );
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
-  it("deletes the series with Undo on Delete All Dates", async () => {
+  it("deletes the series with Undo on Delete all dates", async () => {
     await setup();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete the series" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete All Dates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete all dates" }));
 
     expect(toasts().getByText("Deleted “Standup”")).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();

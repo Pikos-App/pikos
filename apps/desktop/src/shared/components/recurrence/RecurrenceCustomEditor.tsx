@@ -1,11 +1,20 @@
 import type { RecurrenceFreq, RecurrenceOptions, RecurrenceWeekday } from "@pikos/core";
-import { Check, ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { MenuItemCheck } from "@/shared/components/MenuItemCheck";
+import { SettingsBlock, SettingsRow } from "@/shared/components/SettingsGroup";
 
-import { FREQ_UNIT_LABELS, WEEKDAYS } from "./recurrenceConstants";
+import { FREQ_UNIT_LABELS, RECURRENCE_FIELD_CLASS, WEEKDAYS } from "./recurrenceConstants";
+
+const RAISED_BUTTON_CLASS = buttonVariants({ variant: "raised" });
 
 export interface RecurrenceCustomEditorProps {
   options: RecurrenceOptions | null;
@@ -21,6 +30,7 @@ export interface RecurrenceCustomEditorProps {
   onToggleWeekday: (day: RecurrenceWeekday) => void;
 }
 
+/** The custom rule's rows, under the Custom… row in its card. */
 export function RecurrenceCustomEditor({
   intervalDisplay,
   onIntervalCancel,
@@ -31,16 +41,14 @@ export function RecurrenceCustomEditor({
   onToggleWeekday,
   options,
 }: RecurrenceCustomEditorProps) {
-  const [unitMenuOpen, setUnitMenuOpen] = useState(false);
   const hasRule = options !== null;
 
   return (
-    <div className="space-y-3 border-t border-border/40 px-3 py-3">
-      <div className="flex items-center gap-1.5 text-xs text-foreground/80">
-        <span>Every</span>
+    <>
+      <SettingsRow dense label="Every">
         <input
           aria-label="Recurrence interval"
-          className="w-8 rounded border border-border/60 bg-transparent py-0.5 text-center text-xs text-foreground transition-colors outline-none focus:border-primary/60"
+          className={cn(RECURRENCE_FIELD_CLASS, "w-[calc(40px*var(--ui-text-scale,1))]")}
           inputMode="numeric"
           onBlur={onIntervalCommit}
           onChange={(event) => onIntervalChange(event.target.value.replace(/\D/g, "").slice(0, 3))}
@@ -59,10 +67,13 @@ export function RecurrenceCustomEditor({
           value={intervalDisplay}
         />
 
-        <Popover onOpenChange={setUnitMenuOpen} open={unitMenuOpen}>
-          <PopoverTrigger asChild>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <button
-              className="inline-flex items-center gap-1 rounded border border-border/60 px-1.5 py-0.5 text-xs text-foreground transition-colors hover:border-primary/60 focus:outline-none"
+              className={cn(
+                RAISED_BUTTON_CLASS,
+                "gap-[calc(5px*var(--ui-text-scale,1))] pr-[calc(6px*var(--ui-text-scale,1))] pl-[calc(8px*var(--ui-text-scale,1))] text-base font-normal"
+              )}
               type="button"
             >
               <span>
@@ -72,42 +83,38 @@ export function RecurrenceCustomEditor({
                     : FREQ_UNIT_LABELS[options.freq].plural
                   : "Week"}
               </span>
-              <ChevronDown aria-hidden="true" size={10} />
+              <ChevronDown aria-hidden="true" className="size-3 text-text-tertiary" />
             </button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-[120px] p-1">
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            className="w-max min-w-[calc(120px*var(--ui-text-scale,1))]"
+          >
             {(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"] as RecurrenceFreq[]).map((freq) => {
-              const isActive = options?.freq === freq;
+              const isCurrent = options?.freq === freq;
+
               return (
-                <button
-                  className={cn(
-                    "flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs transition-colors",
-                    isActive
-                      ? "text-action"
-                      : "text-foreground/75 hover:bg-accent hover:text-foreground"
-                  )}
+                <DropdownMenuItem
+                  aria-checked={isCurrent}
                   key={freq}
-                  onClick={() => {
-                    onSelectFreq(freq);
-                    setUnitMenuOpen(false);
-                  }}
-                  type="button"
+                  onSelect={() => onSelectFreq(freq)}
+                  role="menuitemradio"
                 >
+                  <MenuItemCheck checked={isCurrent} />
                   <span>
                     {options?.interval === 1 || !options
                       ? FREQ_UNIT_LABELS[freq].singular
                       : FREQ_UNIT_LABELS[freq].plural}
                   </span>
-                  {isActive && <Check aria-hidden="true" size={11} strokeWidth={2.5} />}
-                </button>
+                </DropdownMenuItem>
               );
             })}
-          </PopoverContent>
-        </Popover>
-      </div>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SettingsRow>
 
       {hasRule && options.freq === "WEEKLY" && (
-        <div className="flex gap-1">
+        <SettingsBlock className="flex gap-[calc(4px*var(--ui-text-scale,1))]" dense>
           {WEEKDAYS.map(({ full, short, value }) => {
             const isActive = options.byweekday?.includes(value) ?? false;
             return (
@@ -115,10 +122,10 @@ export function RecurrenceCustomEditor({
                 aria-label={full}
                 aria-pressed={isActive}
                 className={cn(
-                  "h-6 w-6 rounded-full text-xs transition-colors",
+                  "size-[calc(26px*var(--ui-text-scale,1))] rounded-full text-sm font-medium focus-ring transition-colors",
                   isActive
-                    ? "bg-primary/20 font-medium text-action"
-                    : "text-subtle hover:bg-accent hover:text-foreground"
+                    ? "bg-action text-text-inverse"
+                    : "text-text-secondary hover:bg-surface-popover-hover hover:text-foreground"
                 )}
                 key={value}
                 onClick={() => onToggleWeekday(value)}
@@ -128,8 +135,8 @@ export function RecurrenceCustomEditor({
               </button>
             );
           })}
-        </div>
+        </SettingsBlock>
       )}
-    </div>
+    </>
   );
 }

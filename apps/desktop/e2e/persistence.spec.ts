@@ -6,7 +6,7 @@ appTest(
   async ({ app }) => {
     await app.keyboard.press(mod("Mod+Shift+c"));
     await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
-    await expect(app.getByRole("button", { name: "Calendar view" })).toHaveAttribute(
+    await expect(app.getByRole("button", { name: "Show calendar" })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
@@ -15,11 +15,11 @@ appTest(
     await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
 
     await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
-    await expect(app.getByRole("button", { name: "Calendar view" })).toHaveAttribute(
+    await expect(app.getByRole("button", { name: "Show calendar" })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
-    await expect(app.getByRole("button", { name: "Editor view" })).toHaveAttribute(
+    await expect(app.getByRole("button", { name: "Show page" })).toHaveAttribute(
       "aria-pressed",
       "false"
     );
@@ -27,21 +27,21 @@ appTest(
 );
 
 appTest("sidebar collapsed state persists across reload", async ({ app }) => {
-  const collapseBtn = app.getByRole("button", { name: "Collapse sidebar" });
+  const collapseBtn = app.getByRole("button", { name: "Hide sidebar" });
   await expect(collapseBtn).toBeVisible();
   await collapseBtn.click();
 
-  await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
 
   await app.reload();
   await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
 
-  await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
-  await expect(app.getByRole("button", { name: "Collapse sidebar" })).not.toBeVisible();
+  await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Hide sidebar" })).not.toBeVisible();
 });
 
 appTest("calendar reference week persists across reload", async ({ app }) => {
-  const calendarBtn = app.getByRole("button", { name: "Calendar view" });
+  const calendarBtn = app.getByRole("button", { name: "Show calendar" });
   await calendarBtn.click();
   await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
 
@@ -68,15 +68,15 @@ appTest("calendar reference week persists across reload", async ({ app }) => {
 appTest("per-view sort mode persists across reload", async ({ app }) => {
   // Inbox is the default view; Today suppresses the sort menu. The chip's accessible name
   // carries the mode, so the order itself isn't inspected.
-  const sortBtn = app.getByRole("button", { name: /^Sort:/ });
+  const sortBtn = app.getByRole("button", { name: /^Sort (by|manually)/ });
   await expect(sortBtn).toBeVisible();
   // The default sort label varies by build, so set it explicitly.
   await sortBtn.click();
-  await app.getByRole("menuitem", { name: "Title" }).click();
-  await expect(app.getByRole("button", { name: "Sort: title" })).toBeVisible();
+  await app.getByRole("menuitemradio", { name: "Title" }).click();
+  await expect(app.getByRole("button", { name: "Sort by title" })).toBeVisible();
 
   await app.reload();
   await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
 
-  await expect(app.getByRole("button", { name: "Sort: title" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Sort by title" })).toBeVisible();
 });

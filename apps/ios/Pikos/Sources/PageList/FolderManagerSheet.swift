@@ -110,17 +110,17 @@ struct FolderManagerSheet: View {
                 .submitLabel(.done)
                 .onSubmit { Task { await commitRename(folder) } }
                 .accessibilityLabel(accessibleLabel(folder))
-                // A hold on the name selects its text, so the folder's menu also has a button.
-                Menu {
-                    menu(for: folder)
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .foregroundStyle(.textTertiary)
-                        .frame(width: 36, height: 36)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("More for \(folder.name)")
             }
+            // A hold on the name selects its text, so the folder's menu also has a button.
+            Menu {
+                menu(for: folder)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(.textTertiary)
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("More for \(folder.name)")
         }
         .contextMenu { menu(for: folder) }
         .swipeActions(edge: .trailing) {
@@ -141,14 +141,32 @@ struct FolderManagerSheet: View {
         }
     }
 
-    /// The colour dot, which is also the colour control: a menu on the dot, not a detail screen,
-    /// since recolouring is a glance-and-tap.
     private func swatch(_ folder: Folder) -> some View {
+        Circle()
+            .fill(Color(hex: folder.color) ?? Color.textTertiary.opacity(0.25))
+            .frame(width: 14, height: 14)
+            .overlay(
+                Circle().strokeBorder(Color.textTertiary.opacity(0.35), lineWidth: folder.color == nil ? 1 : 0)
+            )
+            .accessibilityHidden(true)
+    }
+
+    /// A calendar's folder is offered Color alone: its name and existence are the calendar's.
+    @ViewBuilder
+    private func menu(for folder: Folder) -> some View {
+        if !folder.isExternalCalendar {
+            Button {
+                focusedFolder = folder.id
+            } label: {
+                Label("Rename", systemImage: "pencil")
+            }
+        }
+
         Menu {
             // A palette of real swatches, each still named for VoiceOver and for anyone who
             // cannot tell two of them apart.
             Picker(
-                "Colour",
+                "Color",
                 selection: Binding(
                     get: { folder.color ?? "" },
                     set: { value in Task { await store.setFolderColor(id: folder.id, to: value) } })
@@ -162,30 +180,15 @@ struct FolderManagerSheet: View {
             .pickerStyle(.palette)
             if folder.color != nil {
                 Divider()
-                Button("No colour") {
+                Button("No color") {
                     Task { await store.setFolderColor(id: folder.id, to: nil) }
                 }
             }
         } label: {
-            Circle()
-                .fill(Color(hex: folder.color) ?? Color.textTertiary.opacity(0.25))
-                .frame(width: 14, height: 14)
-                .overlay(
-                    Circle().strokeBorder(Color.textTertiary.opacity(0.35), lineWidth: folder.color == nil ? 1 : 0)
-                )
+            Label("Color", systemImage: "paintpalette")
         }
-        .accessibilityLabel("Colour of \(folder.name)")
-    }
 
-    @ViewBuilder
-    private func menu(for folder: Folder) -> some View {
         if !folder.isExternalCalendar {
-            Button {
-                focusedFolder = folder.id
-            } label: {
-                Label("Rename", systemImage: "pencil")
-            }
-
             Divider()
 
             Button(role: .destructive) {

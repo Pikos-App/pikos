@@ -1,26 +1,38 @@
 import { type ReactNode, useState } from "react";
 
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { scrollByWheel } from "@/shared/utils/scrollByWheel";
+
+import { FIELD_CLASS } from "./field";
+import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "./floatingPanel";
+import { MenuItemCheck } from "./MenuItemCheck";
+import { type AnchoredOpen, PickerTrigger } from "./PickerTrigger";
 
 interface SearchablePopoverProps {
+  /** The popover's accessible name; a dialog without one is announced as just "dialog". */
+  label: string;
   trigger: ReactNode;
   placeholder?: string;
   align?: "start" | "center" | "end";
   className?: string;
   onQueryChange?: (query: string) => void;
+  /** Called on Enter keypress in the search input. Receives the trimmed query. */
   onEnter?: (query: string) => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Intercepts Radix's focus-restore on close: when set, the default trigger-refocus is cancelled
-   * and this fires instead (QuickAdd chips bounce focus back to the dialog's main input). */
+  anchored?: AnchoredOpen;
+  /** Cancels Radix's focus-restore on close and calls this instead. */
   onCloseAutoFocus?: () => void;
   children: (opts: { query: string; close: () => void; clearQuery: () => void }) => ReactNode;
 }
 
 export function SearchablePopover({
   align = "start",
+  anchored,
   children,
-  className = "w-52",
+  className = "w-[calc(220px*var(--ui-text-scale,1))]",
+  label,
   onCloseAutoFocus,
   onEnter,
   onOpenChange,
@@ -32,12 +44,13 @@ export function SearchablePopover({
   const [internalOpen, setInternalOpen] = useState(false);
   const [query, setQuery] = useState("");
 
-  const open = controlledOpen ?? internalOpen;
+  const open = anchored !== undefined || (controlledOpen ?? internalOpen);
 
   function handleOpenChange(next: boolean) {
     if (!next) setQuery("");
     setInternalOpen(next);
     onOpenChange?.(next);
+    if (!next) anchored?.onClose();
   }
 
   function close() {
@@ -51,11 +64,12 @@ export function SearchablePopover({
 
   return (
     <Popover onOpenChange={handleOpenChange} open={open}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PickerTrigger anchored={anchored}>{trigger}</PickerTrigger>
 
       <PopoverContent
         align={align}
-        className={`${className} p-0`}
+        aria-label={label}
+        className={`${className} p-[4px]`}
         {...(onCloseAutoFocus && {
           onCloseAutoFocus: (e: Event) => {
             e.preventDefault();
@@ -63,27 +77,27 @@ export function SearchablePopover({
           },
         })}
       >
-        <div className="p-1.5">
-          <input
-            autoCapitalize="off"
-            autoComplete="off"
-            autoCorrect="off"
-            autoFocus
-            className="w-full bg-transparent px-2 py-1 text-xs text-foreground outline-none placeholder:text-subtle"
-            onChange={(e) => handleQueryChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") close();
-              if (e.key === "Enter" && query.trim()) {
-                onEnter?.(query.trim());
-                setQuery("");
-              }
-            }}
-            placeholder={placeholder}
-            value={query}
-          />
-        </div>
+        <input
+          autoCapitalize="off"
+          autoComplete="off"
+          autoCorrect="off"
+          autoFocus
+          className={cn(FIELD_CLASS, "w-full")}
+          onChange={(e) => handleQueryChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") close();
+            if (e.key === "Enter" && query.trim()) {
+              onEnter?.(query.trim());
+              setQuery("");
+            }
+          }}
+          placeholder={placeholder}
+          value={query}
+        />
 
-        <div className="max-h-48 overflow-y-auto border-t border-border/40 py-1">
+        <div className={MENU_SEPARATOR_CLASS} role="separator" />
+
+        <div className="max-h-48 overflow-y-auto" ref={scrollByWheel}>
           {children({ clearQuery: () => setQuery(""), close, query })}
         </div>
       </PopoverContent>
@@ -100,22 +114,18 @@ export function SearchablePopoverItem({
   children: ReactNode;
   className?: string;
   onClick: () => void;
-  /** Marks the current value. `data-selected` is also what a list scrolls to when it opens, so pass
-   *  it even where the styling is not wanted. */
+  /** Marks the current value with `MenuItemCheck`, and with `aria-pressed` for VoiceOver.
+   *  `data-selected` is also what a list scrolls to when it opens. */
   selected?: boolean;
 }) {
   return (
     <button
-      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent ${
-        selected === undefined
-          ? ""
-          : selected
-            ? "font-medium text-foreground"
-            : "text-muted-foreground"
-      } ${className ?? ""}`}
+      aria-pressed={selected}
+      className={cn(MENU_ITEM_CLASS, "hover:bg-accent", className)}
       data-selected={selected}
       onClick={onClick}
     >
+      <MenuItemCheck checked={!!selected} />
       {children}
     </button>
   );

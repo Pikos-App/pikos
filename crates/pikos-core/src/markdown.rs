@@ -12,10 +12,10 @@
 use serde_json::Value;
 
 pub fn prosemirror_to_markdown(doc: &Value) -> String {
-    let mut out = String::new();
-    if let Some(content) = doc.get("content").and_then(|c| c.as_array()) {
-        render_blocks(&mut out, content, 0);
-    }
+    let out = match doc.get("content").and_then(|c| c.as_array()) {
+        Some(content) => block_pieces(content).concat(),
+        None => String::new(),
+    };
     let trimmed = out.trim_end();
     if trimmed.is_empty() {
         String::new()
@@ -66,44 +66,44 @@ fn with_alternate_marker(list: &str, family: ListFamily) -> String {
         })
 }
 
-fn render_blocks(out: &mut String, nodes: &[Value], depth: usize) {
+/// Each block's markdown with the blank line that parts it from the next, so the pieces join into
+/// the markdown of the run, its trailing blank lines not yet trimmed.
+pub(crate) fn block_pieces(nodes: &[Value]) -> Vec<String> {
     let len = nodes.len();
+    let mut pieces = Vec::with_capacity(len);
     let mut previous: Option<(ListFamily, bool)> = None;
     for (i, node) in nodes.iter().enumerate() {
-        match (depth, list_family(node)) {
-            (0, Some(family)) => {
+        let mut piece = String::new();
+        match list_family(node) {
+            Some(family) => {
                 let alternate = previous.is_some_and(|(f, alt)| f == family && !alt);
-                let mut list = String::new();
-                render_block(&mut list, node, depth);
+                render_block(&mut piece, node, "");
                 if alternate {
-                    list = with_alternate_marker(&list, family);
+                    piece = with_alternate_marker(&piece, family);
                 }
-                out.push_str(&list);
                 previous = Some((family, alternate));
             }
-            _ => {
-                render_block(out, node, depth);
+            None => {
+                render_block(&mut piece, node, "");
                 if !is_empty_paragraph(node) {
                     previous = None;
                 }
             }
         }
-        // An empty paragraph is the importer's blank line and already renders as its own '\n'.
-        // A separator on either side would amplify blank runs on a markdown → import → export round
-        // trip (1 → 3 → 7), so it is suppressed there.
-        if depth == 0
-            && i + 1 < len
-            && !is_empty_paragraph(node)
-            && !is_empty_paragraph(&nodes[i + 1])
-        {
-            out.push('\n');
+        // A block's separator is the blank line that parts it from the next; each empty paragraph
+        // after it renders as one more blank line, which the importer reads back as that paragraph.
+        if i + 1 < len && !is_empty_paragraph(node) {
+            piece.push('\n');
         }
+        pieces.push(piece);
     }
+
+    pieces
 }
 
-/// True for a paragraph with no inline content, the importer's shape for a blank line.
-/// It gets no inter-block separator (see `render_blocks`).
-fn is_empty_paragraph(node: &Value) -> bool {
+/// True for a paragraph with no inline content, the importer's shape for a blank line
+/// past the separating one. It gets no separator of its own (see `block_pieces`).
+pub(crate) fn is_empty_paragraph(node: &Value) -> bool {
     node.get("type").and_then(|t| t.as_str()) == Some("paragraph")
         && node
             .get("content")
@@ -111,7 +111,8 @@ fn is_empty_paragraph(node: &Value) -> bool {
             .is_none_or(|a| a.is_empty())
 }
 
-fn render_block(out: &mut String, node: &Value, depth: usize) {
+/// `indent` is what each line of a block nested in a list opens with: its parents' markers' widths.
+fn render_block(out: &mut String, node: &Value, indent: &str) {
     let node_type = node.get("type").and_then(|t| t.as_str()).unwrap_or("");
     match node_type {
         "paragraph" => {
@@ -140,7 +141,14 @@ fn render_block(out: &mut String, node: &Value, depth: usize) {
             out.push_str("```");
             out.push_str(lang);
             out.push('\n');
-            render_inline_content(out, node);
+            for child in node
+                .get("content")
+                .and_then(|c| c.as_array())
+                .into_iter()
+                .flatten()
+            {
+                out.push_str(child.get("text").and_then(|t| t.as_str()).unwrap_or(""));
+            }
             if !out.ends_with('\n') {
                 out.push('\n');
             }
@@ -154,7 +162,7 @@ fn render_block(out: &mut String, node: &Value, depth: usize) {
         "bulletList" => {
             if let Some(items) = node.get("content").and_then(|c| c.as_array()) {
                 for item in items {
-                    render_list_item(out, item, depth, None);
+                    render_list_item(out, item, indent, None);
                 }
             }
         }
@@ -166,14 +174,14 @@ fn render_block(out: &mut String, node: &Value, depth: usize) {
                 .unwrap_or(1) as usize;
             if let Some(items) = node.get("content").and_then(|c| c.as_array()) {
                 for (i, item) in items.iter().enumerate() {
-                    render_list_item(out, item, depth, Some(start + i));
+                    render_list_item(out, item, indent, Some(start + i));
                 }
             }
         }
         "taskList" => {
             if let Some(items) = node.get("content").and_then(|c| c.as_array()) {
                 for item in items {
-                    render_task_item(out, item, depth);
+                    render_task_item(out, item, indent);
                 }
             }
         }
@@ -197,7 +205,7 @@ fn render_block(out: &mut String, node: &Value, depth: usize) {
                                     if pi > 0 {
                                         cell_out.push_str("<br>");
                                     }
-                                    render_inline_content(&mut cell_out, para);
+                                    render_inline_within(&mut cell_out, para, Within::Cell);
                                 }
                             }
                             cell_texts.push(cell_out);
@@ -271,8 +279,7 @@ fn render_block(out: &mut String, node: &Value, depth: usize) {
 /// Every line of a quote carries the marker, blank ones included, so a second
 /// paragraph, a list or a code block stays inside it when read back.
 fn render_quote(out: &mut String, content: &[Value]) {
-    let mut inner = String::new();
-    render_blocks(&mut inner, content, 0);
+    let inner = block_pieces(content).concat();
     for line in inner.trim_end().lines() {
         if line.is_empty() {
             out.push_str(">\n");
@@ -284,28 +291,29 @@ fn render_quote(out: &mut String, content: &[Value]) {
     }
 }
 
-fn render_list_item(out: &mut String, item: &Value, depth: usize, ordered_index: Option<usize>) {
-    let indent = "  ".repeat(depth);
+fn render_list_item(out: &mut String, item: &Value, indent: &str, ordered_index: Option<usize>) {
     let bullet = match ordered_index {
         Some(n) => format!("{}. ", n),
         None => "- ".to_string(),
     };
+    // Under the marker's text, or markdown reads a list there as one beside this item.
+    let nested = format!("{indent}{}", " ".repeat(bullet.len()));
 
     if let Some(content) = item.get("content").and_then(|c| c.as_array()) {
         for (i, child) in content.iter().enumerate() {
             let child_type = child.get("type").and_then(|t| t.as_str()).unwrap_or("");
             if i == 0 {
-                out.push_str(&indent);
+                out.push_str(indent);
                 out.push_str(&bullet);
                 render_inline_content(out, child);
                 out.push('\n');
             } else {
                 match child_type {
                     "bulletList" | "orderedList" | "taskList" => {
-                        render_block(out, child, depth + 1);
+                        render_block(out, child, &nested);
                     }
                     _ => {
-                        out.push_str(&indent);
+                        out.push_str(indent);
                         out.push_str(&" ".repeat(bullet.len()));
                         render_inline_content(out, child);
                         out.push('\n');
@@ -316,8 +324,7 @@ fn render_list_item(out: &mut String, item: &Value, depth: usize, ordered_index:
     }
 }
 
-fn render_task_item(out: &mut String, item: &Value, depth: usize) {
-    let indent = "  ".repeat(depth);
+fn render_task_item(out: &mut String, item: &Value, indent: &str) {
     let checked = item
         .get("attrs")
         .and_then(|a| a.get("checked"))
@@ -329,17 +336,17 @@ fn render_task_item(out: &mut String, item: &Value, depth: usize) {
         for (i, child) in content.iter().enumerate() {
             let child_type = child.get("type").and_then(|t| t.as_str()).unwrap_or("");
             if i == 0 {
-                out.push_str(&indent);
+                out.push_str(indent);
                 out.push_str(checkbox);
                 render_inline_content(out, child);
                 out.push('\n');
             } else {
                 match child_type {
                     "bulletList" | "orderedList" | "taskList" => {
-                        render_block(out, child, depth + 1);
+                        render_block(out, child, &format!("{indent}  "));
                     }
                     _ => {
-                        out.push_str(&indent);
+                        out.push_str(indent);
                         out.push_str(&" ".repeat(checkbox.len()));
                         render_inline_content(out, child);
                         out.push('\n');
@@ -351,20 +358,37 @@ fn render_task_item(out: &mut String, item: &Value, depth: usize) {
 }
 
 fn render_inline_content(out: &mut String, node: &Value) {
-    if let Some(content) = node.get("content").and_then(|c| c.as_array()) {
-        for child in content {
-            render_inline(out, child);
-        }
+    render_inline_within(out, node, Within::Block);
+}
+
+/// Where inline text is written, which decides what in it markdown would read as syntax.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Within {
+    Block,
+    /// A table cell, where a `|` would end the cell.
+    Cell,
+}
+
+fn render_inline_within(out: &mut String, node: &Value, within: Within) {
+    let mut line_start = true;
+    for child in node
+        .get("content")
+        .and_then(|c| c.as_array())
+        .into_iter()
+        .flatten()
+    {
+        render_inline(out, child, line_start, within);
+        line_start = child.get("type").and_then(|t| t.as_str()) == Some("hardBreak");
     }
 }
 
-fn render_inline(out: &mut String, node: &Value) {
+fn render_inline(out: &mut String, node: &Value, line_start: bool, within: Within) {
     let node_type = node.get("type").and_then(|t| t.as_str()).unwrap_or("");
     match node_type {
         "text" => {
             let text = node.get("text").and_then(|t| t.as_str()).unwrap_or("");
             let marks = node.get("marks").and_then(|m| m.as_array());
-            render_marked_text(out, text, marks);
+            render_marked_text(out, text, marks, line_start, within);
         }
         "hardBreak" => {
             out.push_str("  \n");
@@ -372,6 +396,10 @@ fn render_inline(out: &mut String, node: &Value) {
         "pageLink" => {
             out.push_str("[[");
             out.push_str(crate::page_links::link_title(node));
+            if let Some(label) = crate::page_links::link_label(node) {
+                out.push('|');
+                out.push_str(label);
+            }
             out.push_str("]]");
         }
         _ => {
@@ -382,11 +410,99 @@ fn render_inline(out: &mut String, node: &Value) {
     }
 }
 
-fn render_marked_text(out: &mut String, text: &str, marks: Option<&Vec<Value>>) {
+/// `text` with a backslash before each character markdown would read as syntax where it is
+/// written, so it reads back as typed. A character that is syntax only in some places, like `_`
+/// inside a word, `<` before a space or `#` past the start of a line, stays as typed.
+fn escaped(text: &str, line_start: bool, within: Within) -> String {
+    let opens_a_block = if line_start {
+        block_syntax_at(text)
+    } else {
+        None
+    };
+    let has_strike_pair = text.matches('~').count() > 1;
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let mut out = String::with_capacity(text.len() + 4);
+
+    for (i, &(at, c)) in chars.iter().enumerate() {
+        let prev = i.checked_sub(1).map(|p| chars[p].1);
+        let next = chars.get(i + 1).map(|&(_, n)| n);
+        let rest = &text[at + c.len_utf8()..];
+        let is_syntax = match c {
+            '\\' => next.is_none_or(|n| n.is_ascii_punctuation()),
+            '*' | '`' => true,
+            '~' => has_strike_pair,
+            '_' => {
+                !(prev.is_some_and(char::is_alphanumeric)
+                    && next.is_some_and(char::is_alphanumeric))
+            }
+            '<' => next.is_some_and(|n| n.is_ascii_alphabetic() || matches!(n, '/' | '!' | '?')),
+            ']' => next == Some('(') || (next == Some(':') && line_start && text.starts_with('[')),
+            '&' => starts_an_entity(rest),
+            '|' => within == Within::Cell,
+            _ => false,
+        };
+        if is_syntax || opens_a_block == Some(at) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+
+    out
+}
+
+/// Where a line opening with `text` would start a heading, quote, list, task or rule, as the byte
+/// to escape.
+fn block_syntax_at(text: &str) -> Option<usize> {
+    let ends_marker = |rest: &str| rest.is_empty() || rest.starts_with([' ', '\t']);
+    let hashes = text.bytes().take_while(|&b| b == b'#').count();
+    let digits = text.bytes().take_while(u8::is_ascii_digit).count();
+    let is_rule = |mark: char| !text.is_empty() && text.chars().all(|c| c == mark || c == ' ');
+
+    if (1..=6).contains(&hashes) && ends_marker(&text[hashes..]) {
+        return Some(0);
+    }
+    if text.starts_with('>') || is_rule('-') || is_rule('=') {
+        return Some(0);
+    }
+    if (text.starts_with('-') || text.starts_with('+')) && ends_marker(&text[1..]) {
+        return Some(0);
+    }
+    if ["[ ]", "[x]", "[X]"].iter().any(|t| text.starts_with(t)) && ends_marker(&text[3..]) {
+        return Some(0);
+    }
+    let is_numbered = (1..=9).contains(&digits)
+        && text[digits..].starts_with(['.', ')'])
+        && ends_marker(&text[digits + 1..]);
+    is_numbered.then_some(digits)
+}
+
+/// True when `rest`, following a `&`, would read as an HTML entity like `&amp;` or `&#38;`.
+fn starts_an_entity(rest: &str) -> bool {
+    let Some(end) = rest.find(';') else {
+        return false;
+    };
+    let name = &rest[..end];
+    let is_named = name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && name.chars().all(|c| c.is_ascii_alphanumeric());
+    let is_numbered = name
+        .strip_prefix('#')
+        .map(|n| n.strip_prefix(['x', 'X']).unwrap_or(n))
+        .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_hexdigit()));
+
+    is_named || is_numbered
+}
+
+fn render_marked_text(
+    out: &mut String,
+    text: &str,
+    marks: Option<&Vec<Value>>,
+    line_start: bool,
+    within: Within,
+) {
     let marks = match marks {
         Some(m) if !m.is_empty() => m,
         _ => {
-            out.push_str(text);
+            out.push_str(&escaped(text, line_start, within));
             return;
         }
     };
@@ -438,17 +554,19 @@ fn render_marked_text(out: &mut String, text: &str, marks: Option<&Vec<Value>>) 
         suffix.insert_str(0, "~~");
     }
 
+    let opens_line = line_start && prefix.is_empty() && link_href.is_none();
+    let text = escaped(text, opens_line, within);
     if let Some(href) = link_href {
         out.push('[');
         out.push_str(&prefix);
-        out.push_str(text);
+        out.push_str(&text);
         out.push_str(&suffix);
         out.push_str("](");
         out.push_str(href);
         out.push(')');
     } else {
         out.push_str(&prefix);
-        out.push_str(text);
+        out.push_str(&text);
         out.push_str(&suffix);
     }
 }

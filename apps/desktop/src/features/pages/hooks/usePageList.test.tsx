@@ -1,4 +1,4 @@
-import type { Page } from "@pikos/core";
+import type { Page, PageSummary } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { act, waitFor } from "@testing-library/react";
 import { format } from "date-fns";
@@ -337,36 +337,6 @@ describe("usePageList — handleToggleStatus", () => {
 });
 
 describe("usePageList — handlers", () => {
-  it("handlePriorityChange writes priority through to workspace", async () => {
-    const hook = setup();
-    await init(hook);
-    const page = await makePage(hook, { title: "Plain" });
-
-    act(() => hook.result.current.pageList.handlePriorityChange(page.id, 1));
-
-    await waitFor(() => {
-      const updated = hook.result.current.pages.pages.find((p) => p.id === page.id);
-      expect(updated?.priority).toBe(1);
-    });
-  });
-
-  it("handleMoveToFolder updates folderId", async () => {
-    const hook = setup();
-    await init(hook);
-
-    let work!: { id: string };
-    await act(async () => {
-      work = await hook.result.current.pages.createFolder({ name: "Work" });
-    });
-    const page = await makePage(hook, { folderId: null, title: "P" });
-
-    act(() => hook.result.current.pageList.handleMoveToFolder(page.id, work.id));
-
-    await waitFor(() => {
-      expect(hook.result.current.pages.pages.find((p) => p.id === page.id)?.folderId).toBe(work.id);
-    });
-  });
-
   it("handleRenameCommit writes the title and clears renamingId", async () => {
     const hook = setup();
     await init(hook);
@@ -426,5 +396,71 @@ describe("usePageList — handlers", () => {
     act(() => hook.result.current.pageList.handleDeleteRequest(page));
 
     expect(hook.result.current.undo.toastItems.length).toBeGreaterThan(0);
+  });
+
+  it("handleRenameChange writes each keystroke's title and keeps the rename open", async () => {
+    const hook = setup();
+    await init(hook);
+    const page = await makePage(hook, { title: "Old" });
+
+    act(() => hook.result.current.pageList.setRenamingId(page.id));
+    act(() => hook.result.current.pageList.handleRenameChange(page.id, "Ne"));
+
+    await waitFor(() => {
+      expect(hook.result.current.pages.pages.find((p) => p.id === page.id)?.title).toBe("Ne");
+    });
+    expect(hook.result.current.pageList.renamingId).toBe(page.id);
+  });
+});
+
+describe("usePageList — requestDeleteMany", () => {
+  async function repeating(hook: ReturnType<typeof setup>, title: string): Promise<PageSummary> {
+    const page = await makePage(hook, { title });
+    await act(async () => {
+      await hook.result.current.pages.scheduleOnce(page.id, "2099-01-05T09:00:00");
+      await hook.result.current.pages.createRecurrence({
+        pageId: page.id,
+        rrule: "FREQ=WEEKLY;BYDAY=MO",
+        scheduledStart: "2099-01-05T09:00:00",
+        timezone: "America/New_York",
+      });
+    });
+    return hook.result.current.pages.pages.find((p) => p.id === page.id)!;
+  }
+
+  it("one repeating page asks which dates before deleting anything", async () => {
+    const hook = setup();
+    await init(hook);
+    const page = await repeating(hook, "Weekly");
+
+    act(() => hook.result.current.pageList.requestDeleteMany([page], 1));
+
+    expect(hook.result.current.pageList.deletingSeries?.id).toBe(page.id);
+    expect(hook.result.current.undo.toastItems).toHaveLength(0);
+  });
+
+  it("several pages, a repeating one among them, go to the trash together without asking", async () => {
+    const hook = setup();
+    await init(hook);
+    const weekly = await repeating(hook, "Weekly");
+    const plain = await makePage(hook, { title: "Plain" });
+
+    act(() => hook.result.current.pageList.requestDeleteMany([weekly, plain], 2));
+
+    expect(hook.result.current.pageList.deletingSeries).toBeNull();
+    expect(hook.result.current.undo.toastItems).toHaveLength(1);
+    expect(hook.result.current.undo.hiddenIds.has(weekly.id)).toBe(true);
+    expect(hook.result.current.undo.hiddenIds.has(plain.id)).toBe(true);
+  });
+
+  it("one plain page goes straight to the trash", async () => {
+    const hook = setup();
+    await init(hook);
+    const page = await makePage(hook, { title: "Plain" });
+
+    act(() => hook.result.current.pageList.requestDeleteMany([page], 1));
+
+    expect(hook.result.current.pageList.deletingSeries).toBeNull();
+    expect(hook.result.current.undo.hiddenIds.has(page.id)).toBe(true);
   });
 });

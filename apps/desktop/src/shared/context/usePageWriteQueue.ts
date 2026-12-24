@@ -4,14 +4,15 @@
 // optimistic-write shape every mutation uses: patch state now, write, and on failure restore the
 // state and surface the error.
 
-import type { PageUpdate, StorageAdapter, StorageError } from "@pikos/core";
+import type { Page, PageUpdate, StorageAdapter, StorageError } from "@pikos/core";
 import { storageErrorUserMessage, toPageSummary, toStorageError } from "@pikos/core";
 import { useEffect, useRef, useState } from "react";
 
+import { IS_TEST_MODE } from "@/shared/constants/testMode";
 import { postNotice } from "@/shared/events/noticeBus";
 import type { WorkspaceEventBus } from "@/shared/events/workspaceEvents";
 import { createLogger } from "@/shared/logger";
-import { flushPendingWrites, onDrainPending } from "@/shared/pendingWrites";
+import { flushPendingProducers, flushPendingWrites, onDrainPending } from "@/shared/pendingWrites";
 import type { WriteMirror } from "@/shared/viewCache/writeMirror";
 
 const log = createLogger("PageWriteQueue");
@@ -164,7 +165,19 @@ export function usePageWriteQueue({
       rethrow,
       rollback: () => {},
       write: async () => {
-        const updated = await adapter.updatePage(id, patch);
+        let updated: Page;
+        try {
+          updated = await adapter.updatePage(id, patch);
+        } catch (err: unknown) {
+          // Sync or another window can delete a page while an edit to it waits. The edit has
+          // nowhere to land, so it isn't a failure to roll back or report.
+          const isPageGone = toStorageError(err).kind === "NotFound";
+          if (!isPageGone) throw err;
+
+          log.info(`page write for ${id} dropped: the page is gone`);
+          return;
+        }
+
         if (adoptEcho) {
           const summary = toPageSummary(updated);
           mirror.confirmRow(summary);
@@ -242,6 +255,7 @@ export function usePageWriteQueue({
   async function flushPage(id: string): Promise<void> {
     const accumulated = takePendingPatch(id);
     if (!accumulated) {
+      // eslint-disable-next-line pikos/no-silent-catch -- the write that failed reported itself; a flush only waits for it to settle
       await mutationQueues.current.get(id)?.catch(() => undefined);
       return;
     }
@@ -272,6 +286,25 @@ export function usePageWriteQueue({
     await Promise.allSettled(Array.from(mutationQueues.current.values()));
   }
 
+  /** Every pending write committed now, through the path its timer would have taken, so the cache
+   *  and listeners see it land. drainAll skips both, which is right only on the way out. */
+  async function flushAllThroughQueue(): Promise<void> {
+    await flushPendingProducers();
+    const ids = new Set([...pendingPatches.current.keys(), ...mutationQueues.current.keys()]);
+    await Promise.allSettled([...ids].map((id) => flushPage(id)));
+  }
+
+  // A test waits on this instead of sleeping past both debounces.
+  useEffect(() => {
+    if (!IS_TEST_MODE) return;
+
+    const hook = globalThis as { __PIKOS_E2E_FLUSH_WRITES__?: () => Promise<void> };
+    hook.__PIKOS_E2E_FLUSH_WRITES__ = flushAllThroughQueue;
+    return () => {
+      delete hook.__PIKOS_E2E_FLUSH_WRITES__;
+    };
+  }, [adapter, emit, mirror]);
+
   useEffect(() => {
     if (import.meta.env["VITE_TEST_MODE"] === "true") return;
 
@@ -295,7 +328,15 @@ export function usePageWriteQueue({
 
   // The close above and an update relaunch both reach the queue through this, after
   // the editor has fed it, so neither has to know what a write queue is.
-  useEffect(() => onDrainPending(drainAll), [adapter]);
+  useEffect(() => {
+    const stopDraining = onDrainPending(drainAll);
+    return () => {
+      stopDraining();
+      // Waiting edits are written as the queue goes, to the workspace they were made in. A timer
+      // left running would write later, after a switch, and report into state that is gone.
+      void drainAll();
+    };
+  }, [adapter]);
 
   return {
     cancelPendingWrite,

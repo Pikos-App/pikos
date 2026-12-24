@@ -17,6 +17,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { FIELD_CLASS } from "@/shared/components/field";
 
 export interface TypedConfirmDialogProps {
   open: boolean;
@@ -29,7 +30,7 @@ export interface TypedConfirmDialogProps {
   inputLabel?: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
-  variant?: "default" | "destructive";
+  variant?: "primary" | "destructive";
   /** When true, dialog stays open and buttons are disabled while async work runs. */
   busy?: boolean;
   onConfirm: () => void;
@@ -56,7 +57,7 @@ function TypedConfirmBody({
   confirmPhrase: string;
   inputLabel: ReactNode | undefined;
   onConfirm: () => void;
-  variant: "default" | "destructive";
+  variant: "primary" | "destructive";
 }) {
   const [typed, setTyped] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -83,38 +84,26 @@ function TypedConfirmBody({
             </>
           )}
         </label>
-        {/* Bare input matching the app's idiom (SearchPalette, QuickAdd):
-            transparent background, no native outline, container border supplies
-            the visual frame, focus state is a subtle border-color change.
-            Avoids the shadcn Input's 3px focus ring which doesn't match. */}
-        <div
-          className={cn(
-            "flex items-center rounded-md border border-input bg-transparent px-3 transition-colors",
-            "focus-within:border-ring",
-            busy && "opacity-50"
-          )}
-        >
-          <input
-            autoCapitalize="off"
-            autoComplete="off"
-            autoCorrect="off"
-            className="h-9 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-subtle disabled:cursor-not-allowed"
-            disabled={busy}
-            id={inputId}
-            onChange={(e) => setTyped(e.target.value)}
-            onKeyDown={(e) => {
-              // Enter on a matching input commits the action — same affordance
-              // as a normal form-submit, gated by the typed match.
-              if (e.key === "Enter" && canConfirm) {
-                e.preventDefault();
-                onConfirm();
-              }
-            }}
-            ref={inputRef}
-            type="text"
-            value={typed}
-          />
-        </div>
+        <input
+          autoCapitalize="off"
+          autoComplete="off"
+          autoCorrect="off"
+          className={cn(FIELD_CLASS, "w-full")}
+          disabled={busy}
+          id={inputId}
+          onChange={(e) => setTyped(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter on a matching input commits the action — same affordance
+            // as a normal form-submit, gated by the typed match.
+            if (e.key === "Enter" && canConfirm) {
+              e.preventDefault();
+              onConfirm();
+            }
+          }}
+          ref={inputRef}
+          type="text"
+          value={typed}
+        />
       </div>
 
       <AlertDialogFooter>

@@ -22,15 +22,15 @@ AI never gets in your way: Pikos opens to your page, not a chat box. If you want
 - **Built-in calendar.** One to seven days, or a month, alongside the editor. Drag pages to schedule them. Click a time slot to create a page.
 - **Calendar sync.** Read-only, opt-in sync from iCloud, Google Calendar, or any CalDAV server. Your events arrive as pages you can take notes on. Nothing you write is sent back, and credentials go to the OS keychain.
 - **Full-text search.** FTS5-powered search across all page content, with ranked results and previews.
-- **Quick capture.** Natural language input: "Call dentist tomorrow high priority #health" creates a page with title, date, priority, and tag set automatically.
+- **Quick capture.** Natural language input: "Call dentist tomorrow !high #health" creates a page with title, date, priority, and tag set automatically.
 - **Keyboard-first.** Every action has a shortcut.
-- **Private by default.** Everything is stored locally in SQLite. No accounts, no telemetry. Two network requests, both visible: an update check at launch, which you can turn off, and calendar sync once you connect a calendar. Updates are never installed without your approval.
+- **Private by default.** Everything is stored locally in SQLite. No accounts, no telemetry. Two network requests, both visible: an update check, at most once a day, which you can turn off, and calendar sync once you connect a calendar. Updates are never installed without your approval.
 - **Export.** SQLite backup, Markdown folder, CSV, or an `.ics` calendar of your scheduled pages, at any time.
 - **Command line and MCP.** `pikos` reads and writes the same workspace file, and `pikos mcp` serves it to an AI agent over the Model Context Protocol. Local, no account, no listening socket.
 
 ## Command line and MCP server
 
-`brew install pikos-app/tap/pikos-cli` puts `pikos` on your PATH. It opens the same workspace file the desktop app uses, so `pikos today`, `pikos add "Email Sam tomorrow 2pm #work"`, and `pikos search` work against your real notes.
+`brew install pikos-app/tap/pikos-cli` puts `pikos` on your PATH. It opens the same workspace file the desktop app uses, so `pikos today`, `pikos add 'Email Sam tomorrow 2pm #work'`, and `pikos search` work against your real notes.
 
 `pikos mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio, so an agent can search, read, create, and update your pages. It opens no network socket, so nothing reaches your notes except the assistant that started it. Deleting only moves a page to the trash, and the server never migrates your workspace on its own. Setup and the full reference: [`crates/pikos-cli/README.md`](crates/pikos-cli/README.md) and [pikos.app/cli](https://pikos.app/cli).
 

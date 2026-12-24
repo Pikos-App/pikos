@@ -1,5 +1,8 @@
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+// A plain query is one FTS5 search; an operator query is a structured listPages filter. These
+// specs pin which path answers which.
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { addDays, format } from "date-fns";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -151,9 +154,24 @@ describe("SearchPalette — plain queries", () => {
     expect(await findRow("alpha report")).toBeInTheDocument();
     expect(queryRow("alpha archive")).toBeNull();
 
-    fireEvent.click(await screen.findByText("Show completed (1)"));
+    fireEvent.click(await screen.findByRole("button", { name: "Show completed · 1" }));
 
     expect(await findRow("alpha archive")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide completed · 1" })).toBeInTheDocument();
+  });
+
+  it("offers no completed toggle once a search with it on matches nothing completed", async () => {
+    await setup([{ title: "alpha report" }, { done: true, title: "alpha archive" }]);
+    type("alpha");
+    fireEvent.click(await screen.findByRole("button", { name: "Show completed · 1" }));
+    await findRow("alpha archive");
+
+    type("report");
+
+    await waitFor(() => {
+      expect(queryRow("alpha archive")).toBeNull();
+    });
+    expect(screen.queryByText(/completed/i)).toBeNull();
   });
 });
 
@@ -306,6 +324,7 @@ describe("SearchPalette — command mode", () => {
     Keyboard.unregister("test-gated");
     Keyboard.unregister("test-scattered");
     Keyboard.unregister("test-word");
+    Keyboard.unregister("test-off-palette");
   });
 
   function registerCommand(handler: () => void) {
@@ -349,7 +368,7 @@ describe("SearchPalette — command mode", () => {
     expect(await screen.findByRole("button", { name: /Do the thing/ })).toBeInTheDocument();
 
     type(">zzz");
-    expect(await screen.findByText("No matching commands")).toBeInTheDocument();
+    expect(await screen.findByText("No commands found")).toBeInTheDocument();
   });
 
   it("runs the binding and closes on Enter", async () => {
@@ -399,6 +418,23 @@ describe("SearchPalette — command mode", () => {
 
     expect(await screen.findByRole("button", { name: /Do the thing/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Gated away/ })).toBeNull();
+  });
+
+  it("leaves out a command kept off the palette", async () => {
+    await setup();
+    registerCommand(() => undefined);
+    Keyboard.register({
+      combo: "Escape",
+      handler: () => undefined,
+      id: "test-off-palette",
+      inPalette: false,
+      label: "Step back",
+    });
+
+    type(">");
+
+    expect(await screen.findByRole("button", { name: /Do the thing/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Step back/ })).toBeNull();
   });
 
   it("never opens on a destructive command, so Enter straight after > can't run one", async () => {
@@ -457,7 +493,7 @@ describe("SearchPalette — command mode", () => {
 
     type(">undo");
 
-    expect(await screen.findByText("No matching commands")).toBeInTheDocument();
+    expect(await screen.findByText("No commands found")).toBeInTheDocument();
   });
 });
 
@@ -513,5 +549,77 @@ describe("SearchPalette — when a search runs", () => {
       for (let i = 0; i < 4; i++) await Promise.resolve();
     });
     expect(search.mock.calls.map(([q]) => q)).toEqual(["ze", "zep"]);
+  });
+});
+
+describe("SearchPalette — moving a result", () => {
+  async function pageNamed(title: string) {
+    const pages = await api().workspace.storage!.listPages();
+    return pages.find((p) => p.title === title)!;
+  }
+
+  it("sends a found page to tomorrow from its right-click menu, keeping its time", async () => {
+    await setup([{ scheduledStart: "2026-01-05T09:30:00", title: "alpha report" }]);
+    type("alpha");
+
+    fireEvent.contextMenu(await findRow("alpha report"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Tomorrow" }));
+
+    const tomorrow = format(addDays(new Date(), 1), "yyyy-MM-dd");
+    await waitFor(async () =>
+      expect((await pageNamed("alpha report")).scheduledStart).toBe(`${tomorrow}T09:30:00`)
+    );
+    expect(screen.queryByPlaceholderText(/Search pages/)).toBeNull();
+  });
+
+  it("moves a found page to a day picked from its right-click menu, keeping its time", async () => {
+    await setup([{ scheduledStart: "2026-01-05T09:30:00", title: "alpha report" }]);
+    type("alpha");
+
+    fireEvent.contextMenu(await findRow("alpha report"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "When…" }));
+    const picker = await screen.findByRole("dialog", { name: "Schedule picker" });
+    fireEvent.click(within(picker).getByRole("button", { name: "Tomorrow" }));
+
+    const tomorrow = format(addDays(new Date(), 1), "yyyy-MM-dd");
+    await waitFor(async () =>
+      expect((await pageNamed("alpha report")).scheduledStart).toBe(`${tomorrow}T09:30:00`)
+    );
+    expect(screen.queryByPlaceholderText(/Search pages/)).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Schedule picker" })).toBeNull();
+  });
+
+  it("files a found page in a folder from its right-click menu", async () => {
+    const folders = await setup([{ title: "alpha report" }], ["Work"]);
+    type("alpha");
+
+    fireEvent.contextMenu(await findRow("alpha report"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Move to folder" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Work" }));
+
+    await waitFor(async () =>
+      expect((await pageNamed("alpha report")).folderId).toBe(folders["Work"])
+    );
+  });
+
+  it("offers an overdue repeating page Today and no other day, as a list does", async () => {
+    await setup([{ scheduledStart: "2026-01-05T09:30:00", title: "alpha standup" }]);
+    const page = await pageNamed("alpha standup");
+    await act(async () => {
+      await api().pages.createRecurrence({
+        pageId: page.id,
+        rrule: "FREQ=DAILY",
+        rruleExdates: [],
+        scheduledStart: "2026-01-05T09:30:00",
+        timezone: "UTC",
+      });
+    });
+    type("alpha");
+
+    fireEvent.contextMenu(await findRow("alpha standup"));
+
+    expect(await screen.findByRole("menuitem", { name: "Move to folder" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Today" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Tomorrow" })).toBeNull();
   });
 });

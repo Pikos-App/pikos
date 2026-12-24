@@ -3,6 +3,9 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { FLOATING_DIALOG_CLASS, FLOATING_OVERLAY_CLASS } from "@/shared/components/floatingPanel";
+
+import { useReturnFocus } from "./return-focus";
 
 function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
@@ -25,7 +28,8 @@ function AlertDialogOverlay({
   return (
     <AlertDialogPrimitive.Overlay
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 z-50 ease-out data-[state=closed]:animate-out data-[state=closed]:duration-(--motion-quick) data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--motion-base) data-[state=open]:fade-in-0",
+        FLOATING_OVERLAY_CLASS,
         className
       )}
       data-slot="alert-dialog-overlay"
@@ -36,22 +40,28 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  onCloseAutoFocus,
+  onOpenAutoFocus,
   size = "default",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: "default" | "sm";
 }) {
+  const returnFocus = useReturnFocus({ onCloseAutoFocus, onOpenAutoFocus });
+
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
         className={cn(
-          "group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 data-[size=sm]:max-w-xs data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[size=default]:sm:max-w-lg",
+          "group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 p-6 ease-out data-[size=sm]:max-w-xs data-[state=closed]:animate-out data-[state=closed]:duration-(--motion-quick) data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--motion-slow) data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-96 data-[size=default]:sm:max-w-lg",
+          FLOATING_DIALOG_CLASS,
           className
         )}
         data-size={size}
         data-slot="alert-dialog-content"
         {...props}
+        {...returnFocus}
       />
     </AlertDialogPortal>
   );
@@ -105,7 +115,7 @@ function AlertDialogDescription({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Description>) {
   return (
     <AlertDialogPrimitive.Description
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("text-base text-pretty text-muted-foreground", className)}
       data-slot="alert-dialog-description"
       {...props}
     />
@@ -125,6 +135,7 @@ function AlertDialogMedia({ className, ...props }: React.ComponentProps<"div">) 
   );
 }
 
+/** Bordered unless told otherwise, so an extra answer never passes for the dialog's one fill. */
 function AlertDialogAction({
   className,
   size = "default",
@@ -146,7 +157,7 @@ function AlertDialogAction({
 function AlertDialogCancel({
   className,
   size = "default",
-  variant = "outline",
+  variant = "default",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel> &
   Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {

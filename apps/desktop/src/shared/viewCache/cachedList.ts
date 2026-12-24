@@ -48,7 +48,7 @@ function sectionsOf(viewId: string, views: CachedView[], today: string): Section
       },
       {
         // Headed only beside an Overdue section; see `buildCachedList`.
-        header: { collapsible: false, label: "Today" },
+        header: { collapsible: false, label: "Scheduled" },
         holds: (p) => isOpen(p) && startDay(p) === today,
         key: "today",
       },

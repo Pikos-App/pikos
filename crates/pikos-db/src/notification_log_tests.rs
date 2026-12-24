@@ -21,8 +21,8 @@ fn window_ending(end_utc: chrono::DateTime<chrono::Utc>) -> ReminderWindow {
 async fn insert_page(pool: &sqlx::SqlitePool, id: &str, status: &str, created_at: &str) {
     sqlx::query(
         "INSERT INTO pages
-         (id, title, content, content_text, status, priority, tags, sort_order, created_at, updated_at)
-         VALUES (?, ?, '{}', '', ?, 0, '[]', 0, ?, ?)",
+         (id, title, content_text, status, priority, tags, sort_order, created_at, updated_at)
+         VALUES (?, ?, '', ?, 0, '[]', 0, ?, ?)",
     )
     .bind(id)
     .bind(id)
@@ -476,6 +476,28 @@ async fn today_count_dedups_pages_and_includes_all_day() {
 }
 
 #[tokio::test]
+async fn neither_count_names_a_page_set_to_never_remind() {
+    let pool = test_pool().await;
+    insert_page(&pool, "quiet", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "q1", "quiet", "2026-05-25T10:00:00", "not_started").await;
+    insert_page(&pool, "late", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "l1", "late", "2026-05-25T08:00:00", "not_started").await;
+    insert_page(&pool, "series", "not_started", "2026-05-01T00:00:00").await;
+    insert_rule(&pool, "series", "2026-05-01T07:00:00").await;
+    for page in ["quiet", "late", "series"] {
+        crate::create_page_reminder(&pool, page, crate::NO_REMINDERS)
+            .await
+            .unwrap();
+    }
+    insert_page(&pool, "loud", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "o1", "loud", "2026-05-25T08:30:00", "not_started").await;
+
+    assert_eq!(today_scheduled_count(&pool, "2026-05-25").await.unwrap(), 1);
+    let overdue = overdue_count(&pool, NOW_TS, STALE_CUTOFF, now_utc());
+    assert_eq!(overdue.await.unwrap(), 1);
+}
+
+#[tokio::test]
 async fn today_count_enumerates_the_rule_not_the_head() {
     let pool = test_pool().await;
     // Nothing advances the head but completion, so a series left running for days
@@ -596,6 +618,128 @@ async fn today_count_reads_every_schedule_of_a_non_recurring_page() {
     set_page_start(&pool, "two_blocks", "2026-05-24T09:00:00").await;
 
     assert_eq!(today_scheduled_count(&pool, "2026-05-25").await.unwrap(), 1);
+}
+
+// qa: NOTIF-17:5
+#[tokio::test]
+async fn the_first_page_ahead_is_the_earliest_open_timed_one_still_to_come_today() {
+    let pool = test_pool().await;
+    insert_page(&pool, "earlier", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "e1", "earlier", "2026-05-25T08:00:00", "not_started").await;
+    insert_page(&pool, "allday", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "a1", "allday", "2026-05-25", "not_started").await;
+    insert_page(&pool, "done", "done", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "d1", "done", "2026-05-25T09:15:00", "not_started").await;
+    insert_page(&pool, "quiet", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "q1", "quiet", "2026-05-25T09:20:00", "not_started").await;
+    crate::create_page_reminder(&pool, "quiet", crate::NO_REMINDERS)
+        .await
+        .unwrap();
+    insert_page(&pool, "standup", "not_started", "2026-05-25T00:00:00").await;
+    insert_schedule(&pool, "s1", "standup", "2026-05-25T09:30:00", "not_started").await;
+    insert_page(&pool, "lunch", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "l1", "lunch", "2026-05-25T12:00:00", "not_started").await;
+    insert_page(&pool, "tomorrow", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(
+        &pool,
+        "t1",
+        "tomorrow",
+        "2026-05-26T08:00:00",
+        "not_started",
+    )
+    .await;
+
+    let first = first_timed_page_ahead(&pool, NOW_TS)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(first.title, "standup");
+    assert_eq!(first.start, "2026-05-25T09:30:00");
+}
+
+// qa: NOTIF-17:5
+#[tokio::test]
+async fn the_first_page_ahead_can_be_a_series_occurrence_or_one_moved_onto_today() {
+    let pool = test_pool().await;
+    insert_page(&pool, "series", "not_started", "2026-05-01T00:00:00").await;
+    insert_rule(&pool, "series", "2026-05-01T10:00:00").await;
+    set_page_start(&pool, "series", "2026-05-20T10:00:00").await;
+    insert_page(&pool, "standup", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "s1", "standup", "2026-05-25T11:00:00", "not_started").await;
+
+    let first = first_timed_page_ahead(&pool, NOW_TS)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (first.title.as_str(), first.start.as_str()),
+        ("series", "2026-05-25T10:00:00")
+    );
+
+    insert_override(
+        &pool,
+        "ovr",
+        "series",
+        "2026-05-25T09:45:00",
+        "2026-05-25T10:00:00",
+        "not_started",
+    )
+    .await;
+
+    let first = first_timed_page_ahead(&pool, NOW_TS)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(first.start, "2026-05-25T09:45:00");
+}
+
+#[tokio::test]
+async fn a_synced_series_from_another_zone_is_ahead_by_the_viewer_s_clock() {
+    // The device is UTC here, so 13:00 in Berlin is 11:00, and 10:30 there has already started.
+    let pool = test_pool().await;
+    for (id, start) in [
+        ("started", "2026-05-01T10:30:00"),
+        ("team sync", "2026-05-01T13:00:00"),
+    ] {
+        insert_page(&pool, id, "not_started", "2026-05-01T00:00:00").await;
+        insert_rule(&pool, id, start).await;
+        sqlx::query(
+            "UPDATE page_recurrence_rules SET timezone = 'Europe/Berlin' WHERE page_id = ?",
+        )
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        crate::pool::insert_test_page_sync(&pool, id, "active")
+            .await
+            .unwrap();
+    }
+
+    let first = first_timed_page_ahead(&pool, NOW_TS)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(
+        (first.title.as_str(), first.start.as_str()),
+        ("team sync", "2026-05-25T11:00:00")
+    );
+}
+
+// qa: NOTIF-17:5
+#[tokio::test]
+async fn no_page_is_ahead_once_today_s_timed_pages_have_started() {
+    let pool = test_pool().await;
+    insert_page(&pool, "earlier", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "e1", "earlier", "2026-05-25T08:00:00", "not_started").await;
+    insert_page(&pool, "allday", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "a1", "allday", "2026-05-25", "not_started").await;
+
+    assert!(first_timed_page_ahead(&pool, NOW_TS)
+        .await
+        .unwrap()
+        .is_none());
 }
 
 #[tokio::test]
@@ -2034,5 +2178,79 @@ async fn overdue_count_judges_a_zoned_synced_start_by_its_instant() {
             .await
             .unwrap(),
         0
+    );
+}
+
+async fn fired_for(pool: &sqlx::SqlitePool, page_id: &str, schedule_id: &str) -> String {
+    log_reminder_fired(pool, page_id, schedule_id, NOW_TS)
+        .await
+        .unwrap()
+}
+
+async fn withdrawn(pool: &sqlx::SqlitePool, delivered: &[&String]) -> Vec<String> {
+    let delivered: Vec<String> = delivered.iter().map(|id| id.to_string()).collect();
+    let mut ids = withdrawn_notification_ids(pool, &delivered).await.unwrap();
+    ids.sort();
+    ids
+}
+
+#[tokio::test]
+async fn a_reminder_for_an_open_page_and_the_daily_summary_stay_delivered() {
+    let pool = test_pool().await;
+    insert_page(&pool, "open", "not_started", "2026-05-01T00:00:00").await;
+    let reminder = fired_for(&pool, "open", "s1#10").await;
+    let summary = log_daily_summary(&pool, NOW_TS).await.unwrap();
+
+    assert!(withdrawn(&pool, &[&reminder, &summary]).await.is_empty());
+}
+
+#[tokio::test]
+async fn reminders_for_a_done_trashed_or_deleted_page_are_withdrawn() {
+    let pool = test_pool().await;
+    insert_page(&pool, "done", "done", "2026-05-01T00:00:00").await;
+    insert_page(&pool, "trashed", "not_started", "2026-05-01T00:00:00").await;
+    insert_page(&pool, "gone", "not_started", "2026-05-01T00:00:00").await;
+    let done = fired_for(&pool, "done", "s1").await;
+    let trashed = fired_for(&pool, "trashed", "s2").await;
+    let gone = fired_for(&pool, "gone", "s3").await;
+    soft_delete_page(&pool, "trashed").await;
+    crate::pages::hard_delete_page_impl(&pool, "gone")
+        .await
+        .unwrap();
+
+    let mut expected = vec![done.clone(), trashed.clone(), gone.clone()];
+    expected.sort();
+    assert_eq!(withdrawn(&pool, &[&done, &trashed, &gone]).await, expected);
+}
+
+#[tokio::test]
+async fn a_reminder_for_a_rescheduled_page_is_withdrawn() {
+    let pool = test_pool().await;
+    insert_page(&pool, "moved", "not_started", "2026-05-01T00:00:00").await;
+    insert_schedule(&pool, "s1", "moved", "2026-05-25T09:00:00", "not_started").await;
+    let reminder = fired_for(&pool, "moved", "s1#10").await;
+
+    let mut conn = pool.acquire().await.unwrap();
+    clear_reminder_log_tx(&mut conn, "s1").await.unwrap();
+    drop(conn);
+
+    assert_eq!(withdrawn(&pool, &[&reminder]).await, [reminder]);
+}
+
+#[tokio::test]
+async fn only_the_ticked_or_skipped_occurrences_reminder_is_withdrawn() {
+    let pool = test_pool().await;
+    insert_page(&pool, "series", "not_started", "2026-05-01T00:00:00").await;
+    let ticked = fired_for(&pool, "series", "series@2026-05-25T09:00:00#10").await;
+    let skipped = fired_for(&pool, "series", "series@2026-05-26T09:00:00#10").await;
+    let next = fired_for(&pool, "series", "series@2026-05-27T09:00:00#10").await;
+    set_completed(&pool, "series", "2026-05-25").await;
+    set_skipped(&pool, "series", "2026-05-26").await;
+
+    let mut expected = vec![ticked.clone(), skipped.clone()];
+    expected.sort();
+    assert_eq!(
+        withdrawn(&pool, &[&ticked, &skipped, &next]).await,
+        expected
     );
 }

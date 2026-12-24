@@ -1,0 +1,42 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index d52a5260a7b9924b2865053ea1e8c6484225277b..03c578ba5e914a9e50168cd603cb9cd23bcf9c28 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -4246,7 +4246,16 @@ function withoutNulls(array) {
+ function buildTree(spans, node, offset, options) {
+   var children = [],
+     hasNulls = false;
++  // Patched in Pikos: a child no span reaches is skipped without scanning every span, which on a
++  // document of tens of thousands of top-level blocks cost tens of milliseconds per build.
++  var spansFrom = Infinity,
++    spansTo = -Infinity;
++  for (var i = 0; i < spans.length; i++) {
++    spansFrom = Math.min(spansFrom, spans[i].from);
++    spansTo = Math.max(spansTo, spans[i].to);
++  }
+   node.forEach(function (childNode, localStart) {
++    if (localStart + offset >= spansTo || localStart + offset + childNode.nodeSize <= spansFrom) return;
+     var found = takeSpansForNode(spans, childNode, localStart + offset);
+     if (found) {
+       hasNulls = true;
+diff --git a/dist/index.js b/dist/index.js
+index dc0d117b85e1da3eae915b4d8ff8e5e604683861..38f1857b9f3f20361e44535b8c94435c45a5dc1c 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -4574,7 +4574,16 @@ function withoutNulls(array) {
+ // for recursive calls).
+ function buildTree(spans, node, offset, options) {
+     let children = [], hasNulls = false;
++    // Patched in Pikos: a child no span reaches is skipped without scanning every span, which on a
++    // document of tens of thousands of top-level blocks cost tens of milliseconds per build.
++    let spansFrom = Infinity, spansTo = -Infinity;
++    for (let i = 0; i < spans.length; i++) {
++        spansFrom = Math.min(spansFrom, spans[i].from);
++        spansTo = Math.max(spansTo, spans[i].to);
++    }
+     node.forEach((childNode, localStart) => {
++        if (localStart + offset >= spansTo || localStart + offset + childNode.nodeSize <= spansFrom)
++            return;
+         let found = takeSpansForNode(spans, childNode, localStart + offset);
+         if (found) {
+             hasNulls = true;

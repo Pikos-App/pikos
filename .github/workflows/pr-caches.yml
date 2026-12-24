@@ -1,0 +1,31 @@
+# A pull request's caches can only be read by that pull request, so once it closes they are dead
+# weight counted against the repo's 10 GB, and GitHub evicts main's caches first to make room.
+name: Pull request caches
+
+on:
+  pull_request:
+    types: [closed]
+
+jobs:
+  delete:
+    name: Delete the closed pull request's caches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete every cache saved under its merge ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: |
+          ids=$(gh cache list --ref "$REF" --limit 100 --json id --jq '.[].id')
+          if [ -z "$ids" ]; then
+            echo "No caches under $REF."
+            exit 0
+          fi
+          for id in $ids; do
+            gh cache delete "$id"
+          done
+          echo "Deleted $(wc -w <<<"$ids" | tr -d ' ') caches under $REF."

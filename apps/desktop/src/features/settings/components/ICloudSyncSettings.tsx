@@ -1,43 +1,95 @@
+import { Check, CircleAlert, Copy, ExternalLink } from "lucide-react";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import {
+  SettingsCard,
+  SettingsGroup,
+  SettingsRow,
+  SettingsRowStatus,
+  SettingsView,
+} from "@/shared/components/SettingsGroup";
+import { getPlatform } from "@/shared/platform";
 
-import { type ICloudSyncAction, useICloudSync } from "../hooks/useICloudSync";
-import { SettingsSection } from "./SettingsSection";
+import { ICLOUD_ACTION_LABELS, useICloudSync } from "../hooks/useICloudSync";
 
-const ACTION_LABELS: Record<Exclude<ICloudSyncAction, "none">, string> = {
-  uploadAgain: "Upload this Mac's pages again",
-  useThisAccount: "Sync with this account",
-};
+const PRIVACY_NOTE =
+  "Sync stays off until you turn it on. Apple can read what syncs unless Advanced Data Protection is on for your Apple ID.";
+const ADVANCED_DATA_PROTECTION_URL = "https://support.apple.com/en-us/108756";
 
 export function ICloudSyncSettings() {
-  const { act, error, setOn, state } = useICloudSync();
-  const action = state && state.action !== "none" ? ACTION_LABELS[state.action] : null;
+  const { act, copyReport, error, setOn, state } = useICloudSync();
+  const [copied, setCopied] = useState(false);
+  const action = state && state.action !== "none" ? ICLOUD_ACTION_LABELS[state.action] : null;
+
+  async function handleCopyReport() {
+    const isCopied = await copyReport();
+    if (!isCopied) return;
+
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
 
   return (
-    <SettingsSection
-      description="Keeps your pages the same on every device signed in to your iCloud account."
+    <SettingsView
+      intro="Keeps your pages the same on every device signed in to your iCloud account."
       title="iCloud"
     >
-      <div className="flex items-center justify-between gap-3 border-b border-border py-3">
-        <label className="text-sm font-medium" htmlFor="icloud-sync">
-          Sync with iCloud
-        </label>
-        <Switch
-          checked={state?.on ?? false}
-          disabled={state === null}
-          id="icloud-sync"
-          onCheckedChange={(on) => void setOn(on)}
-        />
-      </div>
-      {state && <p className="mt-3 text-xs text-muted-foreground">{state.text}</p>}
-      {action && (
-        <button
-          className="mt-3 inline-flex items-center rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent"
-          onClick={() => void act()}
-        >
-          {action}
-        </button>
-      )}
-      {error && <p className="mt-3 text-xs text-destructive">{error}</p>}
-    </SettingsSection>
+      <SettingsGroup
+        footer={
+          <p className="px-[calc(14px*var(--ui-text-scale,1))] text-sm leading-[calc(17px*var(--ui-text-scale,1))] text-text-tertiary">
+            {PRIVACY_NOTE}{" "}
+            <Button
+              onClick={() => void getPlatform().openExternal(ADVANCED_DATA_PROTECTION_URL)}
+              variant="link"
+            >
+              How to turn on Advanced Data Protection <ExternalLink />
+            </Button>
+          </p>
+        }
+      >
+        <SettingsCard>
+          <SettingsRow description={state?.text} htmlFor="icloud-sync" label="Sync with iCloud">
+            <Switch
+              checked={state?.on ?? false}
+              disabled={state === null}
+              id="icloud-sync"
+              onCheckedChange={(on) => void setOn(on)}
+            />
+          </SettingsRow>
+          {error && (
+            <SettingsRowStatus icon={<CircleAlert className="size-3.5" />}>
+              {error}
+            </SettingsRowStatus>
+          )}
+          {action && (
+            <div className="px-[calc(14px*var(--ui-text-scale,1))] pb-[10px]">
+              <Button onClick={() => void act()} variant="raised">
+                {action}
+              </Button>
+            </div>
+          )}
+        </SettingsCard>
+      </SettingsGroup>
+
+      <SettingsGroup>
+        <SettingsCard>
+          <SettingsRow
+            description="Copies this Mac’s sync state and log, with no page titles or text, to paste into a message."
+            label="Sync report"
+          >
+            <Button onClick={() => void handleCopyReport()} variant="raised">
+              {copied ? (
+                <Check className="size-3.5 text-text-secondary" />
+              ) : (
+                <Copy className="size-3.5 text-text-secondary" />
+              )}
+              {copied ? "Copied" : "Copy"}
+            </Button>
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsGroup>
+    </SettingsView>
   );
 }

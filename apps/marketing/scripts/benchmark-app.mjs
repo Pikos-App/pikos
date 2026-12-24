@@ -2,7 +2,7 @@
 //
 //   node apps/marketing/scripts/benchmark-app.mjs [--launches N] [--sizes 2000,20000]
 //     [--out <file>] [--baseline <file>] [--dir <scratch dir>] [--build | --skip-build]
-//     [--app-proxy <url>]
+//     [--app-proxy <url>] [--reports <file>]
 //
 //   node apps/marketing/scripts/benchmark-app.mjs --quick [--only open,switch] [--sizes 200000]
 //
@@ -10,12 +10,16 @@
 // printed beside the last quick run's. --only times just those areas: switch, open, search,
 // scroll, edit, calendar, capture and ipc. The app is rebuilt when its source is newer than the
 // last build. --app-proxy points the launched app, and nothing else this script runs, at a proxy:
-// `scripts/check-egress.mjs` uses it to see every host the app reaches.
+// `scripts/check-egress.mjs` uses it to see every host the app reaches. --reports writes what every
+// launch reported, errors included, for a script that checks the session rather than its medians.
+// Three areas run only when named: calendarframes, pageframes and textframes, for `scripts/check-frames.mjs`.
 //
 // Builds the desktop app with the in-app benchmark compiled in (a separate identity, so it never
 // reads or writes your own app's settings), then launches it against each scratch workspace. Each
 // launch times start-up, opening pages, searching and switching views in the real window, writes
-// what it saw, and quits. The CLI's `pikos stress bench` times the database alone.
+// what it saw, and quits. The CLI's `pikos stress bench` times the database alone. Long pages get
+// launches of their own on the 2,000-page workspace: opening a page of 20,000 to 500,000 words,
+// a letter and Enter mid-page, and Find's first letter, the bars 0.6.0 holds.
 //
 // Every launch starts from an untouched copy of its workspace, sizes take turns so a slow hour
 // lands on all of them, and the first round is a discarded warm-up. Each size is then compared
@@ -36,6 +40,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { isBenchApp, stampBenchApp, unreportedSizes } from "./lib/bench-app.mjs";
 import {
   appCorpus,
   arg,
@@ -60,9 +65,15 @@ const sizes = arg("--sizes", quick ? "2000,200000" : SIZES.join(","))
   .split(",")
   .map(Number);
 const only = arg("--only", "");
+const areas = only ? only.split(",") : null;
+/** The size launches never time long pages: one costs the same in any workspace, so long pages get
+ *  launches of their own on the 2,000-page workspace. */
+const sizeAreas = areas ? areas.filter((a) => a !== "longpage").join(",") : "";
+const timesSizes = !areas || sizeAreas !== "";
 const samples = arg("--samples", quick ? "5" : "");
 const appProxy = arg("--app-proxy", null);
 const baselinePath = arg("--baseline", null);
+const reportsPath = arg("--reports", null);
 const LAST_QUICK = join(dir, "last-quick.json");
 /** A launch that hasn't reported by then has hung, which is itself the result. */
 const LAUNCH_TIMEOUT_MS = 10 * 60_000;
@@ -106,9 +117,15 @@ function newestSource() {
 }
 
 const built = existsSync(APP) ? statSync(APP).mtimeMs : 0;
+const benchApp = isBenchApp(APP);
+const skipBuild = process.argv.includes("--skip-build");
+if (skipBuild && !benchApp) {
+  console.error(`${APP} isn't the bench app: another build replaced it. Run without --skip-build.`);
+  process.exit(1);
+}
+
 const build =
-  process.argv.includes("--build") ||
-  (!process.argv.includes("--skip-build") && newestSource() > built);
+  process.argv.includes("--build") || (!skipBuild && (!benchApp || newestSource() > built));
 run("cargo", ["build", "--release", "-p", "pikos-cli"], { cwd: ROOT, stdio: "ignore" });
 if (build) {
   console.log("building the bench app");
@@ -129,6 +146,7 @@ if (build) {
       stdio: "inherit",
     }
   );
+  stampBenchApp(APP);
 }
 
 function quantile(samples, p) {
@@ -192,7 +210,7 @@ function webContentPids() {
   }
 }
 
-function launch(pages, template, label) {
+function launch(pages, template, label, area = sizeAreas) {
   const db = join(dir, `launch-${pages}.db`);
   for (const suffix of ["", "-wal", "-shm"]) rmSync(`${db}${suffix}`, { force: true });
   copyFileSync(template, db, constants.COPYFILE_FICLONE);
@@ -205,7 +223,7 @@ function launch(pages, template, label) {
       ...process.env,
       PIKOS_BENCH_DB: db,
       PIKOS_BENCH_KNOWN_WEBKIT: webContentPids(),
-      PIKOS_BENCH_ONLY: only,
+      PIKOS_BENCH_ONLY: area,
       PIKOS_BENCH_OUT: report,
       PIKOS_BENCH_SAMPLES: samples,
       ...(appProxy
@@ -233,7 +251,7 @@ const templates = new Map(
 );
 const reports = new Map(sizes.map((pages) => [pages, []]));
 let first = true;
-for (let round = 1 - warmUps; round <= launches; round++) {
+for (let round = 1 - warmUps; timesSizes && round <= launches; round++) {
   // Each round starts one size further along, so no size always follows the heaviest one.
   const order = sizes.map((_, i) => sizes[(i + round + sizes.length) % sizes.length]);
   for (const pages of order) {
@@ -247,6 +265,45 @@ for (let round = 1 - warmUps; round <= launches; round++) {
     if (round > 0) reports.get(pages).push(report);
   }
 }
+
+const longPageReports = [];
+if ((!areas || areas.includes("longpage")) && templates.has(REFERENCE_PAGES)) {
+  for (let round = 1 - warmUps; round <= launches; round++) {
+    if (!first) rest(restSeconds);
+    first = false;
+    const label = `long pages, ${round === 0 ? "warm-up" : `${round} of ${launches}`}`;
+    const report = launch(REFERENCE_PAGES, templates.get(REFERENCE_PAGES), label, "longpage");
+    if (report.error) console.log(`  ${report.error}`);
+    if (round > 0) longPageReports.push(report);
+  }
+}
+
+if (reportsPath) {
+  const session = { longPage: longPageReports, sizes: Object.fromEntries(reports) };
+  writeFileSync(reportsPath, `${JSON.stringify(session, null, 2)}\n`);
+}
+
+/** Each long page's samples from every launch, by shape and length. */
+const LONG_PAGE_METRICS = ["open", "key", "enter", "findFirst"];
+const longPages = [];
+for (const report of longPageReports) {
+  for (const page of report.longPage ?? []) {
+    let row = longPages.find((p) => p.shape === page.shape && p.words === page.words);
+    if (!row) {
+      row = { shape: page.shape, words: page.words, samples: {} };
+      longPages.push(row);
+    }
+    for (const m of LONG_PAGE_METRICS) {
+      row.samples[m] = [...(row.samples[m] ?? []), ...(page[`${m}Ms`] ?? [])];
+    }
+  }
+}
+const longPage = longPages.map(({ shape, words, samples }) => ({
+  shape,
+  words,
+  ...Object.fromEntries(LONG_PAGE_METRICS.map((m) => [m, summary(samples[m] ?? [])])),
+}));
+const longPageErrors = longPageReports.filter((r) => r.error).map((r) => r.error);
 
 const launchMedians = (pages, metric) =>
   (reports.get(pages) ?? [])
@@ -307,12 +364,24 @@ if (baselinePath) {
   }
 }
 
-const record = { ...conditions(), launches, warmUps, sizes: results };
+const record = {
+  ...conditions(),
+  launches,
+  warmUps,
+  sizes: results,
+  ...(longPageReports.length > 0 ? { longPage, longPageErrors } : {}),
+};
 const previous =
   quick && existsSync(LAST_QUICK) ? JSON.parse(readFileSync(LAST_QUICK, "utf8")) : null;
 if (quick) {
   writeFileSync(LAST_QUICK, `${JSON.stringify(record, null, 2)}\n`);
 } else {
+  const unreported = timesSizes ? unreportedSizes(reports) : [];
+  if (unreported.length > 0) {
+    const named = unreported.map((p) => p.toLocaleString("en-US")).join(", ");
+    console.error(`No launch reported at ${named} pages, so ${out} is left as it was.`);
+    process.exit(1);
+  }
   writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
   console.log(`wrote ${out}`);
 }
@@ -330,6 +399,17 @@ for (const s of results) {
     const was = before?.[m] ? Math.round(before[m].ms) : null;
     console.log(
       `  ${m.padEnd(16)} ${String(now).padStart(7)}${was == null ? "" : `   was ${was}`}`
+    );
+  }
+}
+
+if (longPage.length > 0) {
+  console.log(`\nLong pages${longPageErrors.length ? ` (${longPageErrors.length} errors)` : ""}`);
+  console.log("  shape   words      open   key  enter  find");
+  for (const p of longPage) {
+    const ms = (m) => String(p[m] == null ? "-" : Math.round(p[m].ms)).padStart(5);
+    console.log(
+      `  ${p.shape.padEnd(5)} ${String(p.words).padStart(7)}  ${ms("open")} ${ms("key")}  ${ms("enter")} ${ms("findFirst")}`
     );
   }
 }

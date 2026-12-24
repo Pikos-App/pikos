@@ -11,8 +11,9 @@ import {
   mapHourToY,
   mapYToDate,
   remapBlocksForCollapse,
+  TITLE_MIN_WIDTH_PX,
 } from "@pikos/core";
-import { isSameDay } from "date-fns";
+import { format, isSameDay } from "date-fns";
 import { Check } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
@@ -20,7 +21,14 @@ import { cn } from "@/lib/utils";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 
-import { BLOCK_TIME_TEXT_CLASS, chipFolderStyle } from "../utils/calendarColors";
+import { blockKeys } from "../utils/blockKeys";
+import { SPOKEN_DAY_FORMAT } from "../utils/blockLabel";
+import {
+  BAR_EDGE_CLASSES,
+  BLOCK_TIME_TEXT_CLASS,
+  chipFolderStyle,
+  WEEKEND_TINT_CLASS,
+} from "../utils/calendarColors";
 import { NowIndicator } from "./NowIndicator";
 import { OverflowPill } from "./OverflowPill";
 import { PageBlock } from "./PageBlock";
@@ -32,7 +40,7 @@ const PILL_OUTER_EDGE_PAD = 2;
  * Pills hug the band's outer edge, leaving its inner edge clear for straddling blocks to intrude.
  */
 function makeCollapsedBandPill(
-  pageIds: string[],
+  blocks: CalendarBlock[],
   bandTop: number,
   bandHeight: number,
   edge: "top" | "bottom"
@@ -42,7 +50,7 @@ function makeCollapsedBandPill(
     edge === "top"
       ? bandTop + PILL_OUTER_EDGE_PAD
       : bandTop + bandHeight - pillHeight - PILL_OUTER_EDGE_PAD;
-  return { countOnly: false, height: pillHeight, leftPct: 0, pageIds, top, widthPct: 100 };
+  return { blocks, countOnly: false, height: pillHeight, leftPct: 0, top, widthPct: 100 };
 }
 
 export interface BlockDragStartInfo {
@@ -86,13 +94,18 @@ interface DayColumnProps {
   isCurrentWeek: boolean;
   isDropTarget: boolean;
   now: Date;
+  /** The key each done copy takes over from its open occurrence, from `occurrenceKeys`. */
+  occurrences: Map<string, string>;
   onBlockDragStart: (info: BlockDragStartInfo) => void;
   onBlockResizeStart: (info: BlockResizeStartInfo) => void;
+  onBlockSettled: () => void;
   onAutoOpenConsumed: () => void;
+  onAutoOpenDismissed: () => void;
   onCreatePage: (day: Date, start: Date, end?: Date) => Promise<void> | void;
   onPageDoubleClick: (pageId: string) => void;
   pages: PageSummary[];
   resizeGhost: ResizeGhost | null;
+  settlingPageId: string | null;
 }
 
 export function DayColumn({
@@ -104,13 +117,17 @@ export function DayColumn({
   isCurrentWeek,
   isDropTarget,
   now,
+  occurrences,
   onAutoOpenConsumed,
+  onAutoOpenDismissed,
   onBlockDragStart,
   onBlockResizeStart,
+  onBlockSettled,
   onCreatePage,
   onPageDoubleClick,
   pages,
   resizeGhost,
+  settlingPageId,
 }: DayColumnProps) {
   const { folders } = usePages();
   const {
@@ -128,11 +145,11 @@ export function DayColumn({
 
   const rawBlocks = buildDayBlocks(pages, day, metrics);
   const {
-    bottomCollapsedPageIds,
-    topCollapsedPageIds,
+    bottomCollapsed,
+    topCollapsed,
     visible: blocks,
   } = remapBlocksForCollapse(rawBlocks, geometry, metrics.compactBlockHeight);
-  const showNowIndicator = isCurrentWeek && isSameDay(now, day);
+  const isToday = isSameDay(now, day);
   const weekend = day.getDay() === 0 || day.getDay() === 6;
 
   const minDragHeight = metrics.minResizeHeight;
@@ -164,9 +181,10 @@ export function DayColumn({
     blocks,
     columnWidth,
     metrics.compactBlockHeight,
-    metrics.zoom
+    metrics.zoom,
+    geometry.config.bottomCollapsed ? geometry.middleEnd : geometry.totalHeight
   );
-  const pagesById = new Map(pages.map((p) => [p.id, p]));
+  const blockKeyList = blockKeys(visibleBlocks, occurrences);
 
   const [draft, setDraft] = useState<{ startY: number; endY: number } | null>(null);
 
@@ -258,10 +276,12 @@ export function DayColumn({
 
   return (
     <div
+      aria-label={format(day, SPOKEN_DAY_FORMAT)}
       className={cn(
-        "relative min-w-0 flex-1 border-l border-border/50 first:border-l-0",
-        weekend ? "bg-white/[0.012]" : ""
+        "relative min-w-0 flex-1 border-l border-border-grid first:border-l-0",
+        weekend && WEEKEND_TINT_CLASS
       )}
+      role="group"
     >
       <div aria-hidden className="pointer-events-none absolute inset-0">
         {collapse.topCollapsed && (
@@ -276,21 +296,15 @@ export function DayColumn({
             style={{ height: geometry.bottomBandHeight, top: geometry.middleEnd }}
           />
         )}
-        {hours.map((hour) => (
-          <div
-            className="absolute inset-x-0"
-            key={hour}
-            style={{ height: metrics.hourHeight, top: mapHourToY(hour, geometry) }}
-          >
-            {hour !== GRID_START_HOUR && (
-              <div className="absolute inset-x-0 top-0 border-t border-border/40" />
-            )}
+        {hours
+          .filter((hour) => hour !== GRID_START_HOUR)
+          .map((hour) => (
             <div
-              className="absolute inset-x-0 border-t border-border/20"
-              style={{ top: metrics.hourHeight / 2 }}
+              className="absolute inset-x-0 border-t border-border-grid"
+              key={hour}
+              style={{ top: mapHourToY(hour, geometry) }}
             />
-          </div>
-        ))}
+          ))}
       </div>
 
       {/* Drag-to-create is pointer-only; the keyboard equivalent is Cmd+N (Quick Add). Can't use
@@ -308,7 +322,7 @@ export function DayColumn({
           <button
             aria-label="Expand collapsed early-morning hours"
             className={cn(
-              "absolute inset-x-0 top-0 cursor-pointer",
+              "absolute inset-x-0 top-0",
               hoveredBand === "top" && "bg-foreground/[0.04]"
             )}
             data-cal-no-create
@@ -325,10 +339,7 @@ export function DayColumn({
         {collapse.bottomCollapsed && (
           <button
             aria-label="Expand collapsed late-evening hours"
-            className={cn(
-              "absolute inset-x-0 cursor-pointer",
-              hoveredBand === "bottom" && "bg-foreground/[0.04]"
-            )}
+            className={cn("absolute inset-x-0", hoveredBand === "bottom" && "bg-foreground/[0.04]")}
             data-cal-no-create
             onClick={(e) => {
               e.stopPropagation();
@@ -341,12 +352,12 @@ export function DayColumn({
           />
         )}
 
-        {showNowIndicator && <NowIndicator now={now} />}
+        {isCurrentWeek && isToday && <NowIndicator now={now} />}
 
         {draft && (
           <div
             aria-hidden
-            className="pointer-events-none absolute rounded-sm border-l-2 opacity-75"
+            className={cn("pointer-events-none absolute opacity-75", BAR_EDGE_CLASSES)}
             style={{
               ...chipFolderStyle(),
               height: Math.max(draft.endY - draft.startY, metrics.compactBlockHeight),
@@ -360,41 +371,25 @@ export function DayColumn({
         {dragGhost && (
           <div
             aria-hidden
-            className={cn(
-              "pointer-events-none absolute overflow-hidden rounded-sm border-l-2 opacity-80",
-              dragGhost.isCompact
-                ? "flex items-center gap-1 px-1.5"
-                : "flex flex-col items-start px-1.5 py-0.5"
-            )}
+            className="pointer-events-none absolute"
             data-drag-ghost
-            style={{
-              height: dragGhost.height,
-              left: 2,
-              right: 2,
-              top: dragGhost.top,
-              ...chipFolderStyle(dragGhost.folderColor),
-            }}
+            style={{ height: dragGhost.height, left: 2, right: 2, top: dragGhost.top }}
           >
-            {dragGhost.isCompact ? (
-              <>
-                <span
-                  className={cn(
-                    "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[2px] border",
-                    dragGhost.isDone ? "border-foreground/40 bg-foreground/10" : "border-current/30"
-                  )}
-                >
-                  {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
-                </span>
-                <span className="type-body-sm min-w-0 truncate font-medium text-foreground">
-                  {dragGhost.title || "Untitled"}
-                </span>
-              </>
-            ) : (
-              <>
-                <div className="flex w-full min-w-0 items-center gap-1">
+            <div
+              className={cn(
+                "h-full w-full overflow-hidden opacity-80",
+                BAR_EDGE_CLASSES,
+                dragGhost.isCompact
+                  ? "flex items-center gap-1 px-1.5"
+                  : "flex flex-col items-start px-1.5 py-0.5"
+              )}
+              style={chipFolderStyle(dragGhost.folderColor)}
+            >
+              {dragGhost.isCompact ? (
+                <>
                   <span
                     className={cn(
-                      "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[2px] border",
+                      "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
                       dragGhost.isDone
                         ? "border-foreground/40 bg-foreground/10"
                         : "border-current/30"
@@ -402,51 +397,71 @@ export function DayColumn({
                   >
                     {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
                   </span>
-                  <p className="type-body-sm min-w-0 truncate font-medium text-foreground">
+                  <span className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
                     {dragGhost.title || "Untitled"}
-                  </p>
-                </div>
-                {dragGhost.height >= 40 && (
-                  <p className={cn("type-ui-sm mt-0.5 truncate", BLOCK_TIME_TEXT_CLASS)}>
-                    {formatTimeRange(
-                      mapYToDate(dragGhost.top, day, geometry),
-                      mapYToDate(dragGhost.top + dragGhost.height, day, geometry)
-                    )}
-                  </p>
-                )}
-              </>
-            )}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <div className="flex w-full min-w-0 items-center gap-1">
+                    <span
+                      className={cn(
+                        "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
+                        dragGhost.isDone
+                          ? "border-foreground/40 bg-foreground/10"
+                          : "border-current/30"
+                      )}
+                    >
+                      {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
+                    </span>
+                    <p className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
+                      {dragGhost.title || "Untitled"}
+                    </p>
+                  </div>
+                  {dragGhost.height >= 40 && (
+                    <p className={cn("type-ui-sm mt-0.5 truncate", BLOCK_TIME_TEXT_CLASS)}>
+                      {formatTimeRange(
+                        mapYToDate(dragGhost.top, day, geometry),
+                        mapYToDate(dragGhost.top + dragGhost.height, day, geometry)
+                      )}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         )}
 
-        {visibleBlocks.map((block) => {
+        {visibleBlocks.map((block, i) => {
           const folderColor = block.page.folderId
             ? folderColorMap.get(block.page.folderId)
             : undefined;
           const autoOpen = autoOpenPageId === block.page.id;
           const isBeingDragged = draggingPageId === block.page.id;
-          const isCompactWidth =
-            columnWidth > 0 && (block.widthPct / 100) * columnWidth < COMPACT_MODE_WIDTH_PX;
+          const blockWidthPx = (block.widthPct / 100) * columnWidth;
+          const isMeasured = columnWidth > 0;
+          const isCompactWidth = isMeasured && blockWidthPx < COMPACT_MODE_WIDTH_PX;
+          const hyphenatesTitle = isMeasured && blockWidthPx < COMPACT_MODE_WIDTH_PX * metrics.zoom;
+          const hasRoomForTitle = !isMeasured || blockWidthPx >= TITLE_MIN_WIDTH_PX * metrics.zoom;
 
           const resizeHeight =
             resizeGhost?.pageId === block.page.id && resizeGhost.dayIndex === dayIndex
               ? Math.max(resizeGhost.bottom - block.top, 0)
               : undefined;
 
-          // Virtual and override occurrences share the series page id, so a moved override and a same-day
-          // occurrence would collide on a bare id key: disambiguate by occurrence date.
-          const occDate = (block.page as { originalDate?: string }).originalDate;
-          const blockKey = occDate ? `${block.page.id}:${occDate}` : block.page.id;
-
           return (
             <PageBlock
               autoOpenPopover={autoOpen}
               block={block}
               folderColor={folderColor}
+              hasRoomForTitle={hasRoomForTitle}
+              hyphenatesTitle={hyphenatesTitle}
               isCompactWidth={isCompactWidth}
               isDragging={isBeingDragged}
-              key={blockKey}
+              isSettling={settlingPageId === block.page.id}
+              key={blockKeyList[i]}
               onAutoOpenConsumed={onAutoOpenConsumed}
+              onAutoOpenDismissed={onAutoOpenDismissed}
               onDoubleClick={onPageDoubleClick}
               onDragStart={(_clientX, clientY) => {
                 const virtual = block.page as { originalDate?: string };
@@ -468,32 +483,38 @@ export function DayColumn({
                   ...(virtual.originalDate && { originalDate: virtual.originalDate }),
                 });
               }}
+              onSettled={onBlockSettled}
               {...(resizeHeight !== undefined ? { resizeHeight } : {})}
             />
           );
         })}
-        {pills.map((pill) => (
+        {pills.map((pill, i) => (
+          // Keyed by place, so ticking, deleting or renaming a page in its open list, the first one
+          // included, keeps the list open.
           <OverflowPill
-            key={pill.pageIds[0]}
+            folderColors={folderColorMap}
+            key={i}
+            occurrences={occurrences}
             onOpen={onPageDoubleClick}
-            pagesById={pagesById}
             pill={pill}
           />
         ))}
 
-        {topCollapsedPageIds.length > 0 && (
+        {topCollapsed.length > 0 && (
           <OverflowPill
+            folderColors={folderColorMap}
+            occurrences={occurrences}
             onOpen={onPageDoubleClick}
-            pagesById={pagesById}
-            pill={makeCollapsedBandPill(topCollapsedPageIds, 0, geometry.topBandHeight, "top")}
+            pill={makeCollapsedBandPill(topCollapsed, 0, geometry.topBandHeight, "top")}
           />
         )}
-        {bottomCollapsedPageIds.length > 0 && (
+        {bottomCollapsed.length > 0 && (
           <OverflowPill
+            folderColors={folderColorMap}
+            occurrences={occurrences}
             onOpen={onPageDoubleClick}
-            pagesById={pagesById}
             pill={makeCollapsedBandPill(
-              bottomCollapsedPageIds,
+              bottomCollapsed,
               geometry.middleEnd,
               geometry.bottomBandHeight,
               "bottom"

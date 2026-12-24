@@ -1,67 +1,116 @@
-import { getLocalTimezone } from "@pikos/core";
+import {
+  formatDateOnly,
+  linkTargets,
+  parseInput,
+  STARTER_FOLDER,
+  STARTER_PAGES,
+  type StarterPage,
+} from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { describe, expect, it } from "vitest";
+import { addDays } from "date-fns";
+import { describe, expect, it, vi } from "vitest";
 
-import { seedTutorial } from "./tutorial";
+import { REPEATING_EXAMPLE, seedTutorial, TIMED_EXAMPLES } from "./tutorial";
+
+function startOf({ date }: StarterPage): string | null {
+  if (!date) return null;
+  return `${formatDateOnly(addDays(new Date(), date.day))}T${date.start}:00`;
+}
 
 describe("seedTutorial", () => {
-  it("creates the Start here folder with 3 pages", async () => {
+  it("plants the pages both apps share, in their order", async () => {
     const adapter = new MockStorageAdapter();
-    const result = await seedTutorial(adapter);
-
-    expect(result).not.toBeNull();
-    const { folderId, welcomePageId } = result!;
+    const plantedFolderId = await seedTutorial(adapter);
 
     const folders = await adapter.listFolders();
-    expect(folders).toHaveLength(1);
-    expect(folders[0]!.name).toBe("Start here");
-    expect(folders[0]!.id).toBe(folderId);
-
+    expect(plantedFolderId).toBe(folders[0]!.id);
     const pages = await adapter.listPages();
-    expect(pages).toHaveLength(3);
-    expect(pages.every((p) => p.folderId === folderId)).toBe(true);
 
-    const welcomePage = pages.find((p) => p.id === welcomePageId);
-    expect(welcomePage).toBeDefined();
-    expect(welcomePage!.title).toMatch(/Welcome to Pikos/);
+    expect(folders.map(({ color, name }) => ({ color, name }))).toEqual([STARTER_FOLDER]);
+    expect(pages.every((page) => page.folderId === folders[0]!.id)).toBe(true);
+    const inListOrder = [...pages].sort((a, b) => a.sortOrder - b.sortOrder);
+    expect(
+      inListOrder.map((page) => ({
+        date: page.scheduledStart ?? null,
+        lesson: page.subtitle,
+        tags: page.tags,
+        title: page.title,
+      }))
+    ).toEqual(
+      STARTER_PAGES.map((page) => ({
+        date: startOf(page),
+        lesson: page.lesson,
+        tags: page.tags,
+        title: page.title,
+      }))
+    );
   });
 
-  it("creates page schedules for the welcome and how-it-works pages", async () => {
+  it("puts some pages on tomorrow's calendar, none today, and none of them reminds", async () => {
+    const adapter = new MockStorageAdapter();
+    await seedTutorial(adapter);
+
+    const dated = (await adapter.listPages()).filter((page) => page.scheduledStart);
+    const tomorrow = formatDateOnly(addDays(new Date(), 1));
+    expect(dated.length).toBeGreaterThan(0);
+    for (const page of dated) {
+      expect(page.scheduledStart!.slice(0, 10)).toBe(tomorrow);
+      const reminders = await adapter.listPageReminders(page.id);
+      expect(reminders.map((r) => r.minutesBefore)).toEqual([-1]);
+    }
+  });
+
+  it("links one page to the welcome page", async () => {
     const adapter = new MockStorageAdapter();
     await seedTutorial(adapter);
 
     const pages = await adapter.listPages();
-    const welcomePage = pages.find((p) => p.title.startsWith("Welcome to Pikos"))!;
-    const howPage = pages.find((p) => p.title === "How it works")!;
+    const idOf = (title: string) => pages.find((page) => page.title === title)!.id;
+    const linking = await adapter.getPage(idOf("Link this page to another"));
 
-    const welcomeSchedules = await adapter.listPageSchedules(welcomePage.id);
-    expect(welcomeSchedules).toHaveLength(1);
-
-    const howSchedules = await adapter.listPageSchedules(howPage.id);
-    expect(howSchedules).toHaveLength(1);
+    expect(linkTargets(JSON.parse(linking!.content))).toEqual([idOf("Welcome to Pikos")]);
   });
 
-  it("uses the local timezone for schedules", async () => {
+  it.each([
+    [true, "Your pages stay on this device unless you turn on iCloud sync."],
+    [false, "Your pages stay on this device."],
+  ])("says where pages are kept when the build's iCloud sync is %s", async (hasSync, line) => {
+    vi.stubGlobal("__PIKOS_ICLOUD_SYNC__", hasSync);
     const adapter = new MockStorageAdapter();
     await seedTutorial(adapter);
+    vi.unstubAllGlobals();
 
-    const localTz = getLocalTimezone();
-    const pages = await adapter.listPages();
-    const welcomePage = pages.find((p) => p.title.startsWith("Welcome to Pikos"))!;
-    const [schedule] = await adapter.listPageSchedules(welcomePage.id);
+    const listed = (await adapter.listPages()).find((page) => page.title === "Welcome to Pikos");
+    const welcome = await adapter.getPage(listed!.id);
 
-    expect(schedule!.timezone).toBe(localTz);
+    expect(welcome!.content).toContain(line);
   });
 
-  it("is idempotent — returns null on second call", async () => {
-    const adapter = new MockStorageAdapter();
-    const first = await seedTutorial(adapter);
-    expect(first).not.toBeNull();
+  it.each(TIMED_EXAMPLES)("gives “%s” a time when it's typed in", (line) => {
+    const withTime = { scheduledStart: expect.stringMatching(/T\d\d:\d\d/) as string };
 
-    const second = await seedTutorial(adapter);
-    expect(second).toBeNull();
+    expect(parseInput(line)).toMatchObject({ input: withTime, type: "single" });
+  });
+
+  it("makes the repeating example repeat when it's typed in", () => {
+    expect(parseInput(REPEATING_EXAMPLE).type).toBe("recurring");
+  });
+
+  it("plants nothing in a workspace that already has pages", async () => {
+    const adapter = new MockStorageAdapter();
+    await adapter.createPage({
+      content: "",
+      folderId: null,
+      priority: 0,
+      status: "not_started",
+      tags: [],
+      title: "My own page",
+    });
+
+    expect(await seedTutorial(adapter)).toBeNull();
 
     const pages = await adapter.listPages();
-    expect(pages).toHaveLength(3);
+    expect(pages.map((p) => p.title)).toEqual(["My own page"]);
+    expect(await adapter.listFolders()).toEqual([]);
   });
 });

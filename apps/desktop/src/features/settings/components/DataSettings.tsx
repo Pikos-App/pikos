@@ -1,27 +1,51 @@
 import type { WorkspaceExportFormat } from "@pikos/core";
-import { formatTimeAgo, storageErrorUserMessage, toStorageError } from "@pikos/core";
-import { Download, Trash2 } from "lucide-react";
+import { storageErrorUserMessage, toStorageError } from "@pikos/core";
+import { Download, Loader2, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { TypedConfirmDialog } from "@/components/ui/typed-confirm-dialog";
-import { ImportSection } from "@/features/import";
-import type { ImportState, LastImportResult } from "@/features/import";
+import {
+  ImportSection,
+  ImportShortfallNote,
+  ImportSupportLink,
+  LastImportNote,
+} from "@/features/import";
+import type { ImportButton, ImportState, LastImportResult } from "@/features/import";
 import { deleteAllData } from "@/lib/data/deleteAllData";
+import {
+  SettingsCard,
+  SettingsGroup,
+  SettingsRow,
+  SettingsView,
+} from "@/shared/components/SettingsGroup";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { useStillGoing } from "@/shared/hooks/useStillGoing";
 import { createLogger } from "@/shared/logger";
 import { getPlatform } from "@/shared/platform";
 
+import { useICloudSync } from "../hooks/useICloudSync";
 import { RestoreSection } from "./RestoreSection";
-import { SettingsSection } from "./SettingsSection";
 import { UsageStats } from "./UsageStats";
 import type { UsageStatsData } from "./UsageStats";
 
 const log = createLogger("DataSettings");
+
+/** Worded as the phone's, so the two apps warn the same way. */
+const DELETE_ALL_WARNING =
+  "Deletes every page, folder, tag, setting and calendar connection on this device for good, so back up first if you want a copy.";
+
+/** Mounted only in a build with iCloud sync, since reading the state fails in one without it. */
+function ICloudCopyStays() {
+  const { state } = useICloudSync();
+  if (!state?.on) return null;
+
+  return " The copy in iCloud stays, and iCloud sync turns off on this device until you turn it on again.";
+}
 
 type ExportState =
   | { status: "idle" }
@@ -44,43 +68,48 @@ function ExportRow({
 }) {
   const saving = state.status === "saving";
   const done = state.status === "done";
+  const stillSaving = useStillGoing(saving);
 
   return (
-    <div className="flex items-center justify-between gap-6 border-b border-border py-3 last:border-0">
-      <div className="min-w-0">
-        <p className="text-sm font-medium">{label}</p>
-        {done ? (
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">Saved to Downloads</p>
+    <SettingsRow
+      description={
+        saving ? (
+          <span className="flex items-center gap-[5px]" role="status">
+            <Loader2 className="size-3.5 shrink-0 animate-spin" />
+            {stillSaving
+              ? "Still saving to Downloads. A large workspace takes a while."
+              : "Saving to Downloads…"}
+          </span>
+        ) : done ? (
+          <span className="block truncate">Saved to Downloads</span>
         ) : state.status === "error" ? (
-          <p className="mt-0.5 text-xs text-destructive">{state.message}</p>
+          <span className="text-overdue">{state.message}</span>
         ) : (
-          <p className="text-xs text-muted-foreground">{description}</p>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        {done && (
-          <button
-            className="rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            onClick={() => void getPlatform().revealInDir(state.path)}
-          >
-            Show in Finder
-          </button>
-        )}
-        <button
-          aria-label={label}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
-          disabled={disabled || saving}
-          onClick={onExport}
-        >
-          <Download className="h-3.5 w-3.5" />
-          Export
-        </button>
-      </div>
-    </div>
+          description
+        )
+      }
+      label={label}
+    >
+      {done && (
+        <Button onClick={() => void getPlatform().revealInDir(state.path)} variant="ghost">
+          Show in Finder
+        </Button>
+      )}
+      <Button
+        aria-label={`Export ${label}`}
+        disabled={disabled || saving}
+        onClick={onExport}
+        variant="raised"
+      >
+        <Download className="size-3.5 text-text-secondary" />
+        Export
+      </Button>
+    </SettingsRow>
   );
 }
 
 interface DataSettingsProps {
+  claimImportReturnFocus: (button: ImportButton) => boolean;
   importState: ImportState;
   lastImportResult: LastImportResult | null;
   onClearImport: () => void;
@@ -92,6 +121,7 @@ interface DataSettingsProps {
 }
 
 export function DataSettings({
+  claimImportReturnFocus,
   importState,
   lastImportResult,
   onClearImport,
@@ -124,9 +154,10 @@ export function DataSettings({
     await new Promise((r) => setTimeout(r, 800));
     try {
       await deleteAllData(storage);
+      // On success, deleteAllData calls relaunch — no further UI needed.
     } catch (e) {
       log.error("deleteAllData failed", e);
-      showNotice("Couldn't delete data. Check disk permissions and try again.", 6000);
+      showNotice("Couldn’t delete data. Check disk permissions and try again.", 6000);
       setDeleting(false);
     }
   }
@@ -140,6 +171,7 @@ export function DataSettings({
     try {
       setState({ path: await produce(), status: "done" });
     } catch (e: unknown) {
+      log.error(`${verb} failed`, e);
       setState({ message: storageErrorUserMessage(toStorageError(e), verb), status: "error" });
     }
   }
@@ -156,62 +188,52 @@ export function DataSettings({
   }
 
   return (
-    <div className="max-w-settings">
-      <SettingsSection
-        description="Your data is stored locally and never leaves your device."
-        title="Your Workspace"
+    <SettingsView title="Your data">
+      <SettingsGroup
+        description={
+          __PIKOS_ICLOUD_SYNC__
+            ? "Your pages stay on this device unless you turn on iCloud sync."
+            : "Your pages stay on this device."
+        }
+        title="Your workspace"
       >
         <UsageStats notificationsEnabled={notificationsEnabled} stats={usageStats} />
-      </SettingsSection>
+      </SettingsGroup>
 
-      <SettingsSection description="Bring your data from other apps into Pikos." title="Import">
+      <SettingsGroup
+        description={
+          <>
+            Bring your data from other apps into Pikos. <ImportSupportLink />
+          </>
+        }
+        title="Import"
+      >
+        <ImportShortfallNote onDismiss={resetImport} state={importState} />
         {lastImportResult && (
-          <div className="mb-4 flex items-center justify-between rounded-lg border border-green-500/20 bg-green-500/5 px-4 py-3">
-            <div>
-              <p className="text-sm text-green-700 dark:text-green-400">
-                Imported {lastImportResult.pageCount} page
-                {lastImportResult.pageCount !== 1 ? "s" : ""}
-                {lastImportResult.folderCount > 0 &&
-                  ` into ${lastImportResult.folderCount} folder${lastImportResult.folderCount !== 1 ? "s" : ""}`}
-              </p>
-              <p className="mt-0.5 text-2xs text-muted-foreground">
-                via {lastImportResult.source === "markdown" ? "Markdown" : "CSV"} ·{" "}
-                {formatTimeAgo(lastImportResult.importedAt)}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                className="rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                onClick={() => void onUndoImport()}
-              >
-                Undo import
-              </button>
-              <button
-                className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                onClick={onClearImport}
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
+          <LastImportNote
+            onDismiss={onClearImport}
+            onUndo={onUndoImport}
+            result={lastImportResult}
+          />
         )}
         <ImportSection
+          claimReturnFocus={claimImportReturnFocus}
           parseCSVFile={parseCSVFile}
           parseMarkdownDir={parseMarkdownDir}
           reset={resetImport}
           state={importState}
         />
-      </SettingsSection>
+      </SettingsGroup>
 
-      {/* Renders nothing until there is a backup to put back */}
+      {/* Renders nothing until there is a backup to put back. */}
       <RestoreSection storage={storage} />
 
-      <SettingsSection description="Download your data in different formats." title="Export">
-        <div className="rounded-lg border border-border bg-card px-4">
+      <SettingsGroup description="Download your data in different formats." title="Export">
+        <SettingsCard>
           <ExportRow
-            description="Full database backup. Best for restoring data."
+            description="Your whole workspace as one SQLite file. Best for restoring data."
             disabled={!workspace}
-            label="Export as SQLite"
+            label="SQLite backup"
             onExport={() =>
               void runExport(setSqliteExport, "exporting your SQLite backup", () => {
                 if (!storage) throw new Error("Workspace not ready");
@@ -223,82 +245,75 @@ export function DataSettings({
           <ExportRow
             description="Spreadsheet of all pages with metadata. Re-importable."
             disabled={!workspace}
-            label="Export as CSV"
+            label="CSV"
             onExport={() => exportAs("csv", setCsvExport, "exporting your CSV")}
             state={csvExport}
           />
           <ExportRow
             description="Markdown files with YAML frontmatter. Obsidian-compatible."
             disabled={!workspace}
-            label="Export as Markdown"
+            label="Markdown"
             onExport={() => exportAs("markdown", setMarkdownExport, "exporting your Markdown")}
             state={markdownExport}
           />
           <ExportRow
             description="Scheduled pages as an .ics file. Opens in any calendar app."
             disabled={!workspace}
-            label="Export as Calendar"
+            label="Calendar (.ics)"
             onExport={() => exportAs("ics", setIcsExport, "exporting your calendar")}
             state={icsExport}
           />
           {hasSyncedCalendar && (
-            <div className="flex items-center justify-between gap-6 py-3">
-              <div className="min-w-0">
-                <label className="text-sm font-medium" htmlFor="export-include-synced">
-                  Include synced calendar events
-                </label>
-                <p className="text-xs text-muted-foreground">
-                  Adds events Pikos reads in from your connected calendars to the Markdown, CSV and
-                  Calendar exports. Ones you've completed or edited are always included.
-                </p>
-              </div>
+            <SettingsRow
+              description="Adds events Pikos reads in from your connected calendars to the Markdown, CSV and calendar exports. Ones you’ve completed or edited are always included."
+              htmlFor="export-include-synced"
+              label="Include synced calendar events"
+            >
               <Switch
                 checked={includeSynced}
                 id="export-include-synced"
                 onCheckedChange={setIncludeSynced}
               />
-            </div>
+            </SettingsRow>
           )}
-        </div>
-      </SettingsSection>
+        </SettingsCard>
+      </SettingsGroup>
 
-      {/* Lives here, not General, beside Export: back up before you wipe. Inline because it owns local dialog and in-flight state. */}
-      <section className="mt-12 border-t border-destructive/30 pt-6">
-        <h2 className="mb-4 text-base font-semibold text-destructive">Danger Zone</h2>
-        <div className="rounded-lg border border-destructive/30 bg-card p-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">Delete All Data</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Permanently deletes all pages, folders, tags, and settings on this device, and
-                disconnects any calendar account you've connected. This cannot be undone.
-              </p>
-            </div>
+      {/* Lives here, not General: it sits next to Export (back up before you wipe). Quiet, as one red
+          word, since the typed confirmation is what guards it. */}
+      <SettingsGroup title="Danger zone">
+        <SettingsCard>
+          <SettingsRow description={DELETE_ALL_WARNING} label="Delete all data">
             <Button
+              className="text-destructive-raised"
               disabled={deleting}
               onClick={() => setDeleteOpen(true)}
-              size="sm"
-              variant="destructive"
+              variant="raised"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="size-3.5" />
               Delete
             </Button>
-          </div>
-        </div>
-      </section>
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsGroup>
 
       <TypedConfirmDialog
         busy={deleting}
         cancelLabel="Cancel"
-        confirmLabel="Delete Everything"
+        confirmLabel="Delete all data"
         confirmPhrase="delete"
-        description="This will permanently delete all pages, folders, tags, and settings on this device, and disconnect any calendar account you've connected. Your data is stored locally and cannot be recovered after deletion."
+        description={
+          <>
+            {DELETE_ALL_WARNING}
+            {__PIKOS_ICLOUD_SYNC__ && <ICloudCopyStays />}
+          </>
+        }
         onConfirm={() => void handleDeleteAll()}
         onOpenChange={setDeleteOpen}
         open={deleteOpen}
-        title="Delete all Pikos data?"
+        title="Delete all data on this device?"
         variant="destructive"
       />
-    </div>
+    </SettingsView>
   );
 }

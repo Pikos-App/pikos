@@ -6,9 +6,9 @@ import { test as appTest, createFolder, expect, mod, quickAdd } from "./fixtures
 
 appTest("create → search → open → edit → revisit, keyboard only", async ({ app }) => {
   await app.keyboard.press(mod("Mod+n"));
-  const quickAdd = app.getByRole("dialog", { name: "Quick add" });
+  const quickAdd = app.getByRole("dialog", { name: "Quick Add" });
   await expect(quickAdd).toBeVisible();
-  await expect(app.getByRole("textbox", { name: "Quick add input" })).toBeFocused();
+  await expect(app.getByRole("textbox", { name: "Quick Add input" })).toBeFocused();
   await app.keyboard.type("keyboard target");
   await app.keyboard.press("Enter");
   await expect(quickAdd).not.toBeVisible();
@@ -76,9 +76,9 @@ appTest("settings opens via Cmd+, and Escape returns control", async ({ app }) =
 
   // Cmd+N must still open Quick Add, proving no modal trap is left.
   await app.keyboard.press(mod("Mod+n"));
-  await expect(app.getByRole("dialog", { name: "Quick add" })).toBeVisible();
+  await expect(app.getByRole("dialog", { name: "Quick Add" })).toBeVisible();
   await app.keyboard.press("Escape");
-  await expect(app.getByRole("dialog", { name: "Quick add" })).not.toBeVisible();
+  await expect(app.getByRole("dialog", { name: "Quick Add" })).not.toBeVisible();
 });
 
 // Cmd+Z is gated on allowInInputs:false, so editor undo (Tiptap) is unaffected.
@@ -145,7 +145,9 @@ appTest("Arrow Up/Down navigates the page list off-list focus", async ({ app }) 
 async function deleteMiddlePageAndStep(app: Page, key: "ArrowDown" | "ArrowUp") {
   const list = app.locator("[data-page-list-item]");
   await expect(list).toHaveCount(3);
-  const before = await list.evaluateAll((rows) => rows.map((row) => row.ariaLabel ?? ""));
+  const before = await list.evaluateAll((rows) =>
+    rows.map((row) => row.getAttribute("data-page-id") ?? "")
+  );
 
   await list.nth(1).click();
   await app.getByRole("button", { name: "Page title" }).click();
@@ -154,7 +156,10 @@ async function deleteMiddlePageAndStep(app: Page, key: "ArrowDown" | "ArrowUp") 
 
   await app.keyboard.press(key);
   const expected = key === "ArrowDown" ? before[2] : before[0];
-  await expect(app.getByLabel("Page title")).toHaveText(expected!);
+  await expect(app.locator("[data-page-list-item][data-active='true']")).toHaveAttribute(
+    "data-page-id",
+    expected!
+  );
 }
 
 appTest(
@@ -211,6 +216,22 @@ appTest("Space toggles completion of the active page off-list focus", async ({ a
   await expect(item).not.toBeVisible();
 });
 
+appTest(
+  "holding Space completes one date of a repeating page, not one after another",
+  async ({ app }) => {
+    await quickAdd(app, "Stretch every day");
+    await app.locator("[data-page-list-item]").filter({ hasText: "Stretch" }).click();
+    await app.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+    await app.keyboard.down("Space");
+    await app.keyboard.down("Space");
+    await app.keyboard.down("Space");
+    await app.keyboard.up("Space");
+
+    await expect(app.getByRole("alert").filter({ hasText: "Back" })).toHaveText(/^Back tomorrow/);
+  }
+);
+
 // Plain Cmd+Backspace is eaten by the OS line-delete in an input; the Shift alias keeps allowInInputs and
 // preventDefault so the page can be deleted while editing its title.
 
@@ -245,11 +266,11 @@ appTest(
     await expect(item).toHaveAttribute("data-active", "true");
 
     await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await expect(dialog).toBeVisible();
 
     // Type something so an OS line-delete has a target.
-    const input = app.getByRole("textbox", { name: "Quick add input" });
+    const input = app.getByRole("textbox", { name: "Quick Add input" });
     await input.fill("scratch text");
     await app.keyboard.press(mod("Mod+Shift+Backspace"));
 
@@ -275,7 +296,7 @@ appTest("Arrow keys drive a focused dropdown, not the page list", async ({ app }
     .focus();
   await app.keyboard.press("ArrowDown");
 
-  const alphabetical = app.getByRole("menuitem", { name: /Alphabetical/ });
+  const alphabetical = app.getByRole("menuitemradio", { name: /Alphabetical/ });
   await expect(alphabetical).toBeVisible();
   await expect(active).toHaveAttribute("data-page-id", activeIdBefore!);
 

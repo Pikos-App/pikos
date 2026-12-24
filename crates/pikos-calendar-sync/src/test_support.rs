@@ -2,9 +2,6 @@
 //! the `event`/`delta` value constructors, the account+calendar seed SQL, and the
 //! in-memory keychain.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-
 use sqlx::SqlitePool;
 
 use pikos_db::sync_delta::{
@@ -13,46 +10,10 @@ use pikos_db::sync_delta::{
 use pikos_db::{insert_test_folder, now_iso};
 
 use crate::keychain::{CredentialStore, Keychain, KeychainError};
-
-/// In-memory stand-in for the OS keychain. keyring's own mock backend can't be
-/// used: it doesn't share state across `Entry` instances, so a store-then-load
-/// round-trip never sees its own write. Cloneable so a test can still inspect the
-/// backing map after `Keychain` has taken ownership of its box.
-#[derive(Clone, Default)]
-pub(crate) struct MemoryStore(Arc<Mutex<HashMap<String, String>>>);
-
-impl CredentialStore for MemoryStore {
-    fn set(&self, key: &str, secret: &str) -> Result<(), KeychainError> {
-        self.0
-            .lock()
-            .unwrap()
-            .insert(key.to_string(), secret.to_string());
-        Ok(())
-    }
-
-    fn get(&self, key: &str) -> Result<String, KeychainError> {
-        self.0
-            .lock()
-            .unwrap()
-            .get(key)
-            .cloned()
-            .ok_or(KeychainError::NotFound)
-    }
-
-    fn delete(&self, key: &str) -> Result<(), KeychainError> {
-        self.0.lock().unwrap().remove(key);
-        Ok(())
-    }
-}
-
-impl MemoryStore {
-    pub(crate) fn is_empty(&self) -> bool {
-        self.0.lock().unwrap().is_empty()
-    }
-}
+pub(crate) use crate::memory_store::MemoryStore;
 
 pub(crate) fn memory_keychain() -> Keychain {
-    Keychain::with_store(Box::new(MemoryStore::default()))
+    MemoryStore::default().keychain()
 }
 
 /// A keychain that refuses every write, as a Linux session with no Secret Service does.
@@ -66,6 +27,9 @@ pub(crate) fn refusing_keychain() -> Keychain {
             Err(KeychainError::NotFound)
         }
         fn delete(&self, _: &str) -> Result<(), KeychainError> {
+            Ok(())
+        }
+        fn delete_all(&self) -> Result<(), KeychainError> {
             Ok(())
         }
     }

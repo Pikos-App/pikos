@@ -1,11 +1,33 @@
 import "@testing-library/jest-dom/vitest";
 
-import { beforeEach } from "vitest";
+import { cleanup } from "@testing-library/react";
+import { afterEach, beforeEach } from "vitest";
+
+// Without vitest globals Testing Library can't unmount after each test itself, and a tree left
+// mounted keeps its providers subscribed: a view-cache refresh landing after the file's window is
+// gone then throws "window is not defined" and fails the run (src/test/cleanup.test.tsx).
+afterEach(() => {
+  cleanup();
+});
 
 // jsdom has no ResizeObserver, and Radix measures its floating layers on mount.
 globalThis.ResizeObserver ??= class {
   disconnect() {}
   observe() {}
+  unobserve() {}
+};
+
+// jsdom has no IntersectionObserver either, which the page uses to tell when its title scrolls away.
+globalThis.IntersectionObserver ??= class {
+  readonly root = null;
+  readonly rootMargin = "";
+  readonly scrollMargin = "";
+  readonly thresholds = [];
+  disconnect() {}
+  observe() {}
+  takeRecords() {
+    return [];
+  }
   unobserve() {}
 };
 

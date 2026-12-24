@@ -18,8 +18,8 @@ extension TierOneTests {
         XCTAssertFalse(app.buttons["List"].exists, "and the bar has no pane to switch")
 
         calendarTitle.tap()
-        XCTAssertTrue(app.buttons["3 Days"].firstMatch.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Day"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["Three days"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["One day"].firstMatch.exists)
         XCTAssertFalse(app.buttons["Week"].exists, "seven columns are not offered in 400 points of height")
         calendarTitle.tap()
 
@@ -30,6 +30,25 @@ extension TierOneTests {
         assertRowExists("Trip notes")
         app.staticTexts["Trip notes"].firstMatch.tap()
         XCTAssertTrue(textInput("Title").waitForExistence(timeout: Self.timeout), "a page opens from the list beside the calendar")
+    }
+
+    // qa: IOS-81
+    func testAPageAddedToTodayBesideTheCalendarLandsOnTheDayTheCalendarShows() throws {
+        try requirePhone()
+        rotate(to: .landscapeLeft)
+        XCTAssertTrue(visibleDays.waitForHittable())
+
+        app.buttons["Next"].firstMatch.tap()
+        quickAdd("Water the plants")
+
+        let tomorrow = Calendar.current.dateComponents(
+            [.year, .month, .day], from: Calendar.current.date(byAdding: .day, value: 1, to: Date())!)
+        let expected = String(format: "%04d-%02d-%02d", tomorrow.year!, tomorrow.month!, tomorrow.day!)
+
+        let isScheduled = NSPredicate { _, _ in self.scheduledStart(titled: "Water the plants") != nil }
+        expectation(for: isScheduled, evaluatedWith: nil)
+        waitForExpectations(timeout: Self.timeout)
+        XCTAssertEqual(scheduledStart(titled: "Water the plants"), expected, "the day on the calendar, not today")
     }
 
     func testTheUprightPhoneShowsOnePaneAtATime() throws {
@@ -43,7 +62,7 @@ extension TierOneTests {
         XCTAssertTrue(visibleDays.waitForHittable())
         XCTAssertFalse(switcher.isHittable, "and takes the whole screen when chosen")
         visibleDays.tap()
-        XCTAssertTrue(app.buttons["3 Days"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Three days"].firstMatch.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["Week"].exists)
     }
 

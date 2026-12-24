@@ -1,0 +1,296 @@
+{
+  "cases": [
+    {
+      "day": "2026-09-15",
+      "first": {
+        "start": "2026-09-15T09:30:00",
+        "title": "Daily standup"
+      },
+      "overdue": 2,
+      "total": 7,
+      "is24Hour": false,
+      "summary": {
+        "body": "Daily standup at 9:30am first, and 6 more. 2 overdue.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": {
+        "start": "2026-09-15T09:30:00",
+        "title": "Daily standup"
+      },
+      "overdue": 2,
+      "total": 7,
+      "is24Hour": true,
+      "summary": {
+        "body": "Daily standup at 09:30 first, and 6 more. 2 overdue.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": {
+        "start": "2026-09-15T09:30:00",
+        "title": "Daily standup"
+      },
+      "overdue": 0,
+      "total": 7,
+      "is24Hour": false,
+      "summary": {
+        "body": "Daily standup at 9:30am first, and 6 more.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": {
+        "start": "2026-09-15T09:30:00",
+        "title": "Daily standup"
+      },
+      "overdue": 0,
+      "total": 7,
+      "is24Hour": true,
+      "summary": {
+        "body": "Daily standup at 09:30 first, and 6 more.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": {
+        "start": "2026-09-15T14:05:00",
+        "title": "Review"
+      },
+      "overdue": 1,
+      "total": 1,
+      "is24Hour": false,
+      "summary": {
+        "body": "Review at 2:05pm. 1 overdue.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": {
+        "start": "2026-09-15T14:05:00",
+        "title": "Review"
+      },
+      "overdue": 1,
+      "total": 1,
+      "is24Hour": true,
+      "summary": {
+        "body": "Review at 14:05. 1 overdue.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": {
+        "start": "2026-09-15T07:00:00",
+        "title": ""
+      },
+      "overdue": 0,
+      "total": 2,
+      "is24Hour": false,
+      "summary": {
+        "body": "Untitled at 7:00am first, and 1 more.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": {
+        "start": "2026-09-15T07:00:00",
+        "title": ""
+      },
+      "overdue": 0,
+      "total": 2,
+      "is24Hour": true,
+      "summary": {
+        "body": "Untitled at 07:00 first, and 1 more.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": null,
+      "overdue": 2,
+      "total": 7,
+      "is24Hour": false,
+      "summary": {
+        "body": "7 pages today. 2 overdue.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": null,
+      "overdue": 2,
+      "total": 7,
+      "is24Hour": true,
+      "summary": {
+        "body": "7 pages today. 2 overdue.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": null,
+      "overdue": 0,
+      "total": 1,
+      "is24Hour": false,
+      "summary": {
+        "body": "1 page today.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": null,
+      "overdue": 0,
+      "total": 1,
+      "is24Hour": true,
+      "summary": {
+        "body": "1 page today.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": null,
+      "overdue": 2,
+      "total": 0,
+      "is24Hour": false,
+      "summary": {
+        "body": "2 overdue.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": null,
+      "overdue": 2,
+      "total": 0,
+      "is24Hour": true,
+      "summary": {
+        "body": "2 overdue.",
+        "title": "Tuesday, September 15"
+      }
+    },
+    {
+      "day": "2026-09-15",
+      "first": null,
+      "overdue": 0,
+      "total": 0,
+      "is24Hour": false,
+      "summary": null
+    },
+    {
+      "day": "2026-09-15",
+      "first": null,
+      "overdue": 0,
+      "total": 0,
+      "is24Hour": true,
+      "summary": null
+    },
+    {
+      "day": "2026-02-28",
+      "first": {
+        "start": "2026-02-28T12:00:00",
+        "title": "Lunch"
+      },
+      "overdue": 0,
+      "total": 3,
+      "is24Hour": false,
+      "summary": {
+        "body": "Lunch at 12:00pm first, and 2 more.",
+        "title": "Saturday, February 28"
+      }
+    },
+    {
+      "day": "2026-02-28",
+      "first": {
+        "start": "2026-02-28T12:00:00",
+        "title": "Lunch"
+      },
+      "overdue": 0,
+      "total": 3,
+      "is24Hour": true,
+      "summary": {
+        "body": "Lunch at 12:00 first, and 2 more.",
+        "title": "Saturday, February 28"
+      }
+    },
+    {
+      "day": "2026-12-31",
+      "first": {
+        "start": "2026-12-31T00:15:00",
+        "title": "Fireworks"
+      },
+      "overdue": 0,
+      "total": 2,
+      "is24Hour": false,
+      "summary": {
+        "body": "Fireworks at 12:15am first, and 1 more.",
+        "title": "Thursday, December 31"
+      }
+    },
+    {
+      "day": "2026-12-31",
+      "first": {
+        "start": "2026-12-31T00:15:00",
+        "title": "Fireworks"
+      },
+      "overdue": 0,
+      "total": 2,
+      "is24Hour": true,
+      "summary": {
+        "body": "Fireworks at 00:15 first, and 1 more.",
+        "title": "Thursday, December 31"
+      }
+    }
+  ],
+  "meta": {
+    "generatedBy": "packages/core/scripts/gen-parity-corpus.ts",
+    "note": "Golden output of the TypeScript reference implementation. Regenerate with `pnpm --filter @pikos/core gen:parity` after any intentional behaviour change, and review the diff — an unexpected line here is a regression, not a rebase.",
+    "references": [
+      {
+        "id": "sun_noon",
+        "iso": "2026-03-15T12:00:00",
+        "note": "suite NOW — Sunday, midday"
+      },
+      {
+        "id": "wed_noon",
+        "iso": "2026-03-18T12:00:00",
+        "note": "midweek — forward-date rollover differs"
+      },
+      {
+        "id": "mon_morning",
+        "iso": "2026-03-16T08:00:00",
+        "note": "before 9am — 'today vs tomorrow' flips"
+      },
+      {
+        "id": "sat_late",
+        "iso": "2026-03-21T22:30:00",
+        "note": "after 8pm — 'tonight' rolls to tomorrow"
+      },
+      {
+        "id": "dst_eve",
+        "iso": "2026-03-28T12:00:00",
+        "note": "eve of EU DST change"
+      },
+      {
+        "id": "leap_day",
+        "iso": "2024-02-29T09:00:00",
+        "note": "leap day"
+      },
+      {
+        "id": "year_end",
+        "iso": "2026-12-31T23:00:00",
+        "note": "year boundary"
+      }
+    ],
+    "timezone": "UTC"
+  }
+}

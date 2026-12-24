@@ -12,7 +12,7 @@
 //   crates   all | space-separated workspace packages | empty
 //   desktop  1 when the desktop crate (apps/desktop/src-tauri) needs its gates
 //   swift    1 when the committed Swift bindings need regenerating and comparing
-//   bridge   1 when pikos-cli is selected, whose tests run the parser bridge bundle
+//   wasm     1 when the committed recurrence wasm package needs rebuilding and comparing
 //   summary  one line for the hook to print
 
 import { execFileSync } from "node:child_process";
@@ -32,6 +32,7 @@ const EVERYTHING = [
   /^rust-toolchain(\.toml)?$/,
   /^\.?rustfmt\.toml$/,
   /^clippy\.toml$/,
+  /^scripts\/clippy\.sh$/,
   /^\.husky\/pre-push$/,
   /^scripts\/rust-affected\.mjs$/,
 ];
@@ -49,11 +50,6 @@ const READ_ACROSS = [
   [/^apps\/apple\/PikosSync\//, ["pikos-db", DESKTOP]],
   // The desktop crate's IPC tests read the read-command list out of the adapter.
   [/^apps\/desktop\/src\/shared\/adapters\/TauriSQLiteAdapter\.ts$/, [DESKTOP]],
-  // pikos-cli's tests drive the parser bridge bundle, which esbuild builds from these.
-  [
-    /^(packages\/(pikos-bridge|core|recurrence-wasm)\/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$)/,
-    ["pikos-cli"],
-  ],
 ];
 
 // The bindings check compares generated output with what is committed, so a change to either
@@ -62,6 +58,10 @@ const SWIFT_INPUTS = [
   /^apps\/ios\/PikosCore\/(Sources|generated)\//,
   /^scripts\/gen-swift-bindings\.sh$/,
 ];
+
+// The same for the committed wasm package, which CI rebuilds in a pinned container and compares.
+const WASM_INPUTS = [/^packages\/recurrence-wasm\/pkg\//, /^scripts\/build-recurrence-wasm\.sh$/];
+const WASM_CRATE = "pikos-recurrence-wasm";
 
 function metadata(manifest) {
   const out = execFileSync(
@@ -94,7 +94,7 @@ export function select(paths, graph) {
     crates: "all",
     desktop: true,
     swift: true,
-    bridge: true,
+    wasm: true,
     summary: `Rust gates: every crate, because ${path} changed`,
   });
   const workspace = [...graph.keys()].filter((name) => name !== DESKTOP);
@@ -102,9 +102,11 @@ export function select(paths, graph) {
 
   const changed = new Set();
   let swift = false;
+  let wasm = false;
   for (const path of paths) {
     if (EVERYTHING.some((re) => re.test(path))) return everything(path);
     if (SWIFT_INPUTS.some((re) => re.test(path))) swift = true;
+    if (WASM_INPUTS.some((re) => re.test(path))) wasm = true;
     for (const [re, names] of READ_ACROSS) if (re.test(path)) names.forEach((n) => changed.add(n));
 
     if (path.startsWith(`${DESKTOP_DIR}/`)) changed.add(DESKTOP);
@@ -132,6 +134,7 @@ export function select(paths, graph) {
   const crates = workspace.filter((n) => selected.has(n));
   const desktop = selected.has(DESKTOP);
   swift ||= selected.has("pikos-ffi");
+  wasm ||= selected.has(WASM_CRATE);
   const chosen = desktop ? [...crates, DESKTOP] : crates;
   const skipped = graph.size - chosen.length;
   const summary =
@@ -146,7 +149,7 @@ export function select(paths, graph) {
     crates: crates.length === workspace.length ? "all" : crates.join(" "),
     desktop,
     swift,
-    bridge: crates.includes("pikos-cli"),
+    wasm,
     summary,
   };
 }
@@ -158,6 +161,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   line("crates", s.crates);
   line("desktop", s.desktop ? 1 : 0);
   line("swift", s.swift ? 1 : 0);
-  line("bridge", s.bridge ? 1 : 0);
+  line("wasm", s.wasm ? 1 : 0);
   line("summary", s.summary);
 }

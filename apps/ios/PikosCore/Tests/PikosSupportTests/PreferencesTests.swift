@@ -2,9 +2,9 @@ import XCTest
 
 @testable import PikosSupport
 
-/// Pins what happens when a stored value is not what this build expects (a case
-/// renamed since it was written, a preference never set), where the wrong
-/// answer looks like working code.
+/// The preference store's edges: what happens when a stored value is not what this build expects
+/// (a case renamed since it was written, a preference never set), since each has a wrong answer
+/// that looks like working code.
 final class PreferencesTests: XCTestCase {
     private let suiteName = "app.pikos.tests.preferences"
     private var suite: UserDefaults!
@@ -12,6 +12,7 @@ final class PreferencesTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        // A throwaway suite, so a run never touches the device's real defaults.
         UserDefaults().removePersistentDomain(forName: suiteName)
         suite = UserDefaults(suiteName: suiteName)
         preferences = Preferences(store: suite)
@@ -29,12 +30,12 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(preferences.listDensity, .cozy)
         XCTAssertEqual(preferences.calendarDensity, .normal)
         XCTAssertNil(preferences.defaultFolderID)
+        // On, and ten minutes: the desktop's defaults.
         XCTAssertTrue(preferences.remindersEnabled)
         XCTAssertEqual(preferences.defaultReminderMinutes, 10)
     }
 
-    /// A stored `false` read back as the default `true` would ring a reminder
-    /// the user switched off.
+    /// A stored `false` read back as the default `true` would ring a reminder the user switched off.
     func testReminderChoicesSurviveIncludingTheOffAndNeverValues() {
         preferences.remindersEnabled = false
         preferences.defaultReminderMinutes = -1
@@ -58,14 +59,14 @@ final class PreferencesTests: XCTestCase {
         preferences.calendarDensity = .spacious
         preferences.defaultFolderID = "folder-1"
 
-        // A second instance over the same suite is what the widget sees.
+        // A second instance over the same suite: what the widget would see.
         let reread = Preferences(store: suite)
         XCTAssertEqual(reread.theme, .dark)
         XCTAssertEqual(reread.calendarDensity, .spacious)
         XCTAssertEqual(reread.defaultFolderID, "folder-1")
     }
 
-    /// Renaming an enum case leaves the old spelling in users' defaults.
+    /// Renaming an enum case leaves the old spelling in every user's defaults.
     func testAValueThisBuildDoesNotRecogniseReadsAsTheDefault() {
         suite.set("neon", forKey: "pikos.theme")
         suite.set("roomy", forKey: "pikos.listDensity")
@@ -73,7 +74,7 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(preferences.listDensity, .cozy)
     }
 
-    /// Once chosen, the choice wins even when it matches the region.
+    /// Unset is not set-to-something: once chosen, the choice wins even when it matches the region.
     func testWeekStartFollowsTheDeviceUntilItIsChosen() {
         XCTAssertEqual(
             preferences.weekStart.rawValue, Calendar.current.firstWeekday,
@@ -91,8 +92,7 @@ final class PreferencesTests: XCTestCase {
         XCTAssertNil(Preferences(store: suite).defaultFolderID)
     }
 
-    /// `removePersistentDomain`, the obvious implementation, would wipe a
-    /// neighbour's state in the same App Group.
+    /// `removePersistentDomain` is the obvious implementation and would wipe a neighbour's state.
     func testResetForgetsOnlyItsOwnKeys() {
         preferences.theme = .dark
         preferences.weekStart = .sunday
@@ -106,14 +106,11 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(suite.string(forKey: "somethingElse"), "not mine")
     }
 
-    /// By name, not number, so inserting a case can't reassign everybody's choice.
     func testDensitiesAreStoredByName() {
         XCTAssertEqual(Preferences.ListDensity.cozy.rawValue, "cozy")
         XCTAssertEqual(Preferences.CalendarDensity.spacious.rawValue, "spacious")
     }
 
-    /// The desktop's 0/1 scale is off by one from `Calendar.firstWeekday`'s, so a
-    /// dropped conversion would shift the calendar by a day unnoticed.
     func testWeekStartUsesFoundationsNumbering() {
         XCTAssertEqual(Preferences.WeekStart.sunday.rawValue, 1)
         XCTAssertEqual(Preferences.WeekStart.monday.rawValue, 2)
@@ -133,7 +130,6 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(Set(padding).count, padding.count)
     }
 
-    /// A missing label shows as an empty picker row.
     func testEveryChoiceIsLabelled() {
         for theme in Preferences.Theme.allCases { XCTAssertFalse(theme.label.isEmpty) }
         for density in Preferences.ListDensity.allCases { XCTAssertFalse(density.label.isEmpty) }
@@ -149,6 +145,12 @@ final class PreferencesTests: XCTestCase {
         preferences.setListSort(.priority, for: "inbox")
         XCTAssertEqual(preferences.listSort(for: "inbox"), .priority)
         XCTAssertEqual(preferences.listSort(for: "work"), .manual, "another view is untouched")
+    }
+
+    // qa: CLOUD-71:2
+    func testACalendarFolderSortIsKeptInThisDevicesOwnDefaultsNotTheWorkspace() {
+        preferences.setListSort(.title, for: "calendar-folder")
+        XCTAssertEqual(suite.string(forKey: "pikos.listSort.calendar-folder"), "title")
     }
 
     func testAnUnknownStoredSortReadsAsTheFallback() {

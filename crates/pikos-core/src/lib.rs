@@ -5,15 +5,19 @@
 //! may be deleted. No `pikos-db` dependency: pure logic with no I/O is what makes this
 //! testable against a fixture corpus and cheap to bind from Swift.
 
+pub mod body_edit;
 pub mod body_merge;
 pub mod body_section;
 pub mod calendar;
+pub mod chunks;
 pub mod colors;
 pub mod dates;
 pub mod deep_link;
 pub mod focus;
+pub mod hash;
 pub mod markdown;
 pub mod markdown_import;
+pub mod morning;
 pub mod nlp;
 pub mod now;
 pub mod overdue;

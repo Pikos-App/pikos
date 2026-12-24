@@ -77,6 +77,46 @@ describe("useLeftNavToggle — large layout (xl/lg/md)", () => {
   });
 });
 
+describe("useLeftNavToggle — the pane whose header holds the button", () => {
+  function renderToggle() {
+    return renderHookWithProviders(() => ({ nav: useLeftNavToggle(), ui: useUI() }));
+  }
+
+  it("is the sidebar while it shows", () => {
+    setWidth(1480);
+    const { result } = renderToggle();
+
+    expect(result.current.nav.host).toBe("sidebar");
+  });
+
+  it("is the page list when the window is too narrow for the sidebar", () => {
+    setWidth(900);
+    const { result } = renderToggle();
+
+    expect(result.current.nav.host).toBe("pageList");
+  });
+
+  it("is the right panel once the sidebar and list are hidden, or in focus mode", () => {
+    setWidth(1480);
+    const { result } = renderToggle();
+
+    act(() => result.current.ui.setSidebarCollapsed(true));
+    expect(result.current.nav.host).toBe("rightPanel");
+
+    act(() => result.current.ui.setSidebarCollapsed(false));
+    act(() => result.current.ui.setFocusZen(true));
+    expect(result.current.nav.host).toBe("rightPanel");
+  });
+
+  it("is the right panel when the list is a drawer", () => {
+    setWidth(600);
+    const { result } = renderToggle();
+
+    act(() => result.current.ui.setPageListDrawerOpen(true));
+    expect(result.current.nav.host).toBe("rightPanel");
+  });
+});
+
 describe("useLeftNavToggle — small layout (sm)", () => {
   it("isOpen mirrors pageListDrawerOpen at sm", () => {
     setWidth(600);

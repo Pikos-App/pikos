@@ -35,6 +35,32 @@
     },
     {
       "action": {
+        "folderId": "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+        "type": "folder"
+      },
+      "url": "pikos://folder/3f2504e0-4f89-41d3-9a0c-0305e82c3301"
+    },
+    {
+      "action": {
+        "folderId": "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+        "type": "folder"
+      },
+      "url": "pikos://folder/3f2504e0-4f89-41d3-9a0c-0305e82c3301/"
+    },
+    {
+      "action": null,
+      "url": "pikos://folder/3f2504e0-4f89-41d3-9a0c-0305e82c3301/extra"
+    },
+    {
+      "action": null,
+      "url": "pikos://folder/not-a-uuid"
+    },
+    {
+      "action": null,
+      "url": "pikos://folder"
+    },
+    {
+      "action": {
         "type": "view",
         "viewId": "today"
       },

@@ -43,7 +43,11 @@ async fn exclusion_union(
     rule_id: &str,
     legacy_exdates_json: &str,
 ) -> AppResult<Vec<String>> {
-    let mut union: Vec<String> = serde_json::from_str(legacy_exdates_json).unwrap_or_default();
+    let mut union =
+        crate::schedules::stored_exdates(rule_id, legacy_exdates_json).unwrap_or_else(|e| {
+            warn_once(rule_id, "exdates", || format!("{e}; read as none"));
+            Vec::new()
+        });
     let rows: Vec<String> = sqlx::query_scalar(
         "SELECT occurrence_date FROM completed_set WHERE page_id = ?1
          UNION
@@ -61,6 +65,7 @@ async fn exclusion_union(
 }
 
 fn derive_oldest_open(
+    page_id: &str,
     rule: &RuleRow,
     exclusions: &[String],
     floor: Option<&str>,
@@ -72,7 +77,12 @@ fn derive_oldest_open(
         exclusions,
         floor,
     )
-    .map_err(|e| AppError::Internal(format!("recurrence derivation failed: {e}")))
+    .map_err(|e| {
+        AppError::Internal(format!(
+            "recurrence derivation failed for rule {} on page {page_id}: {e}",
+            rule.id
+        ))
+    })
 }
 
 /// Upper bound for expanding a whole series, reached only on one already found exhausted,
@@ -87,16 +97,23 @@ fn last_open_occurrence(
     rule: &RuleRow,
     exclusions: &[String],
 ) -> Option<pikos_recurrence::Occurrence> {
-    pikos_recurrence::occurrences_in_window(
+    match pikos_recurrence::occurrences_in_window(
         &rule.rrule,
         &rule.base_start,
         rule.base_end.as_deref(),
         &rule.base_start,
         SERIES_END,
         exclusions,
-    )
-    .ok()?
-    .pop()
+    ) {
+        Ok(mut occurrences) => occurrences.pop(),
+        Err(e) => {
+            log::warn!(
+                "rule {}: its last occurrence can't be found ({e}), the head stays",
+                rule.id
+            );
+            None
+        }
+    }
 }
 
 /// Lower bound on a synced series' head: the day the page was first synced. Without it the
@@ -172,6 +189,16 @@ pub async fn recompute_recurring_schedule(
     let Some(rule) = load_rule(tx, page_id).await? else {
         return Ok(());
     };
+    let unread = pikos_recurrence::unread_parts(&rule.rrule);
+    if !unread.is_empty() {
+        warn_once(&rule.id, "unread", || {
+            format!(
+                "rule {} on page {page_id}: ignoring the unreadable {}",
+                rule.id,
+                unread.join(", ")
+            )
+        });
+    }
     let excl = exclusion_union(tx, page_id, &rule.id, &rule.rrule_exdates).await?;
     let floor = synced_head_floor(tx, page_id).await?;
 
@@ -276,7 +303,7 @@ pub async fn oldest_open_for_page(
     };
     let excl = exclusion_union(&mut conn, page_id, &rule.id, &rule.rrule_exdates).await?;
     let floor = synced_head_floor(&mut conn, page_id).await?;
-    derive_oldest_open(&rule, &excl, floor.as_deref())
+    derive_oldest_open(page_id, &rule, &excl, floor.as_deref())
 }
 
 #[derive(sqlx::FromRow)]
@@ -287,6 +314,7 @@ struct WindowSeries {
     rrule_exdates: String,
     base_start: String,
     base_end: Option<String>,
+    synced_zone: Option<String>,
 }
 
 /// Distinct pages whose rule yields an open occurrence starting inside the inclusive
@@ -309,10 +337,38 @@ pub(crate) async fn recurring_pages_in_window(
     timed_only: bool,
     created_before: Option<&str>,
 ) -> AppResult<Vec<String>> {
+    let starts = recurring_starts_in_window(pool, lo, hi, timed_only, created_before).await?;
+    let mut pages: Vec<String> = starts.into_iter().map(|s| s.page_id).collect();
+    // One series' occurrences come together, and a page has one rule.
+    pages.dedup();
+    Ok(pages)
+}
+
+/// One open occurrence of a series.
+pub(crate) struct SeriesStart {
+    pub page_id: String,
+    /// On the rule's own clock.
+    pub start: String,
+    /// The rule's zone while its calendar is synced, whose clock isn't the viewer's; `None` for a
+    /// native series.
+    pub zone: Option<String>,
+}
+
+/// Every open occurrence starting in the window, whose bounds are on each rule's own clock.
+pub(crate) async fn recurring_starts_in_window(
+    pool: &SqlitePool,
+    lo: &str,
+    hi: &str,
+    timed_only: bool,
+    created_before: Option<&str>,
+) -> AppResult<Vec<SeriesStart>> {
     // CROSS JOIN fixes the order, rules first, with or without statistics: `gather_statistics`.
     let series: Vec<WindowSeries> = sqlx::query_as(
         "SELECT r.id AS rule_id, r.page_id, r.rrule, r.rrule_exdates,
-                r.scheduled_start AS base_start, r.scheduled_end AS base_end
+                r.scheduled_start AS base_start, r.scheduled_end AS base_end,
+                CASE WHEN EXISTS(SELECT 1 FROM page_sync sy
+                                 WHERE sy.page_id = r.page_id AND sy.sync_state = 'active')
+                     THEN r.timezone END AS synced_zone
          FROM page_recurrence_rules r
          CROSS JOIN pages p ON p.id = r.page_id
          WHERE p.deleted_at IS NULL
@@ -325,7 +381,7 @@ pub(crate) async fn recurring_pages_in_window(
     .fetch_all(pool)
     .await?;
 
-    let mut pages = Vec::new();
+    let mut starts = Vec::new();
     for s in series {
         let mut conn = pool.acquire().await?;
         let excl = exclusion_union(&mut conn, &s.page_id, &s.rule_id, &s.rrule_exdates).await?;
@@ -347,15 +403,18 @@ pub(crate) async fn recurring_pages_in_window(
                 continue;
             }
         };
-        if occurrences.iter().any(|o| {
+        let open = occurrences.into_iter().filter(|o| {
             floor
                 .as_deref()
                 .is_none_or(|f| o.original_date.as_str() >= f)
-        }) {
-            pages.push(s.page_id);
-        }
+        });
+        starts.extend(open.map(|o| SeriesStart {
+            page_id: s.page_id.clone(),
+            start: o.scheduled_start,
+            zone: s.synced_zone.clone(),
+        }));
     }
-    Ok(pages)
+    Ok(starts)
 }
 
 #[derive(sqlx::FromRow)]
@@ -422,7 +481,12 @@ pub async fn occurrences_with_reminders_firing_in(
                     window.start_utc().with_timezone(&tz).naive_local(),
                     window.end_utc().with_timezone(&tz).naive_local(),
                 ),
-                Err(_) => continue,
+                Err(e) => {
+                    warn_once(&s.rule_id, "zone", || {
+                        format!("reminder enumeration skipping series {}: {e}", s.rule_id)
+                    });
+                    continue;
+                }
             }
         } else {
             (window.start_local(), window.end_local())
@@ -503,18 +567,25 @@ fn enumerate_window(
     )
 }
 
-/// Rule ids already warned about, so a rejected series logs once per process, not every tick.
+/// Rule ids already warned about, by what was wrong, so a damaged series logs once per process,
+/// not every tick.
 static WARNED_RULES: LazyLock<Mutex<HashSet<String>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
 
-fn warn_unsupported_series_once(rule_id: &str, err: &pikos_recurrence::RecurrenceError) {
+fn warn_once(rule_id: &str, what: &str, message: impl FnOnce() -> String) {
     let first = WARNED_RULES
         .lock()
-        .map(|mut seen| seen.insert(rule_id.to_string()))
+        .map(|mut seen| seen.insert(format!("{rule_id}/{what}")))
         .unwrap_or(true);
     if first {
-        log::warn!("reminder enumeration skipping series {rule_id}: unsupported rule ({err})");
+        log::warn!("{}", message());
     }
+}
+
+fn warn_unsupported_series_once(rule_id: &str, err: &pikos_recurrence::RecurrenceError) {
+    warn_once(rule_id, "unsupported", || {
+        format!("reminder enumeration skipping series {rule_id}: unsupported rule ({err})")
+    });
 }
 
 /// A reminder lead for a series: its minutes, and whether it came from an explicit

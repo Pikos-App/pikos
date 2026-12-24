@@ -1,32 +1,30 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# record.sh — Record one marketing take (dark + light mode).
+# record.sh — Record one marketing recording, in every take its spec makes.
 #
-# 1. Runs the take's Playwright recording to capture .webm videos
-# 2. Converts them to optimized .mp4 (H.264, silent, web-ready) + a .jpg poster
-# 3. For the hero only, copies the output to the marketing site's public/ directory
+# 1. Runs the Playwright recording, which leaves each take's frames in recordings/<name>/
+# 2. Encodes each to recordings/pikos-<name>.mp4 (H.264, silent, web-ready) + a .jpg poster
 #
-# Data is auto-seeded by the take's seed — no setup appears in the video.
+# Nothing is copied to the marketing site: a take is watched before it's published.
 #
-# The server is started by playwright.record.config.ts on its own port, with the
-# take's seed and reuse disabled. Setting VITE_SEED here instead was the old way
-# and it silently did nothing whenever a dev server was already listening:
-# Playwright handed that one back and the recording ran against an empty calendar.
+# Data is auto-seeded by the take's seed — no setup appears in the video. The server is
+# started by playwright.record.config.ts on its own port, with that seed and reuse disabled.
 #
 # Prerequisites:
 #   - ffmpeg installed (brew install ffmpeg)
+#   - Google Chrome installed
 #
 # Usage:
 #   ./scripts/record.sh hero            # pnpm record:hero
 #   ./scripts/record.sh calendar-sync   # pnpm record:calendar-sync
+#   ./scripts/record.sh features        # pnpm record:features, the home page's stills
 
 TAKE="${1:-}"
 case "$TAKE" in
-  hero) PUBLISH=true ;;
-  calendar-sync) PUBLISH=false ;;
+  hero | calendar-sync | features) ;;
   *)
-    echo "Usage: $0 <hero|calendar-sync>"
+    echo "Usage: $0 <hero|calendar-sync|features>"
     exit 1
     ;;
 esac
@@ -34,107 +32,84 @@ esac
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DESKTOP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 RECORDINGS_DIR="$DESKTOP_DIR/recordings"
-TAKE_DIR="$RECORDINGS_DIR/$TAKE"
-MARKETING_PUBLIC="$DESKTOP_DIR/../marketing/public"
+LOOP_FADE_SECONDS=0.5
 
-# Check ffmpeg is available
 if ! command -v ffmpeg &>/dev/null; then
   echo "Error: ffmpeg is not installed. Run: brew install ffmpeg"
   exit 1
 fi
 
-# Clean this take's previous recordings, and only this take's.
-rm -rf "$TAKE_DIR"
-rm -f "$RECORDINGS_DIR/pikos-$TAKE-"{dark,light}.{mp4,jpg}
-mkdir -p "$TAKE_DIR"
+# Clean this recording's previous takes, and only this recording's.
+rm -rf "$RECORDINGS_DIR/$TAKE" "$RECORDINGS_DIR/$TAKE-"*
+rm -f "$RECORDINGS_DIR/pikos-$TAKE-"*.{mp4,jpg}
 
-echo "Recording $TAKE videos..."
+crop() { # <window shot> <ffmpeg filter> <picture>
+  ffmpeg -v error -y -i "$SHOTS_DIR/$1.png" -vf "$2:flags=lanczos" -q:v 3 "$SHOTS_DIR/site/$3.jpg"
+}
+
+# The windows are 1040x650 points at 3x. Quick Add and search open centred, so theirs keep the full
+# width, cut just above 2 PM; a phone gets the dialog alone, cut to its own edges.
+crop_features() {
+  SHOTS_DIR="$RECORDINGS_DIR/features"
+  mkdir -p "$SHOTS_DIR/site"
+  for theme in light dark; do
+    crop "write-$theme" "scale=1440:900" "write-$theme"
+    crop "write-$theme" "scale=960:600" "write-phone-$theme"
+    for shot in capture search; do
+      crop "$shot-$theme" "crop=3120:1131:0:0,scale=2184:-2" "$shot-crop-$theme"
+    done
+    crop "capture-$theme" "crop=1920:252:600:450,scale=1296:-2" "capture-crop-phone-$theme"
+    crop "search-$theme" "crop=1920:474:600:450,scale=1296:-2" "search-crop-phone-$theme"
+    crop "meeting-$theme" "crop=2580:1131:540:0,scale=2150:-2" "meeting-crop-$theme"
+    crop "meeting-$theme" "crop=1860:750:1260:240,scale=1296:-2" "meeting-crop-phone-$theme"
+  done
+  echo "  $SHOTS_DIR/site"
+}
+
+echo "Recording $TAKE..."
 echo ""
 
 cd "$DESKTOP_DIR"
 RECORD_TAKE="$TAKE" pnpm exec playwright test --config playwright.record.config.ts --reporter=list
 
-echo ""
-echo "Converting .webm → .mp4..."
-echo ""
-
-# Find the recorded .webm files (sorted by modification time, oldest first)
-WEBM_FILES=()
-while IFS= read -r f; do WEBM_FILES+=("$f"); done < <(ls -tr "$TAKE_DIR"/*.webm 2>/dev/null)
-
-if [ ${#WEBM_FILES[@]} -lt 2 ]; then
-  echo "Error: Expected 2 .webm files, found ${#WEBM_FILES[@]}"
-  echo "Files in $TAKE_DIR:"
-  ls -la "$TAKE_DIR/" 2>/dev/null || true
-  exit 1
+if [ "$TAKE" = features ]; then
+  crop_features
+  exit 0
 fi
 
-convert_to_mp4() {
-  local input="$1"
-  local output="$2"
+encode_take() {
+  local take_dir="$1"
+  local output
+  output="$RECORDINGS_DIR/pikos-$(basename "$take_dir").mp4"
 
-  echo "  Converting: $(basename "$input") → $(basename "$output")"
+  local camera length fade_at
+  camera=$(<"$take_dir/camera")
+  length=$(awk '$1 == "duration" { total += $2 } END { print total }' "$take_dir/frames.ffconcat")
+  fade_at=$(awk -v length_s="$length" -v fade="$LOOP_FADE_SECONDS" 'BEGIN { print length_s - fade }')
 
-  # Each take writes its own measured prefix beside the .webm: page load, the
-  # inbox flash and the view switch, up to the frame the video should open on.
-  # That frame matches the final one, which is what makes the loop read as a
-  # restart rather than a jump. 3.0 is the old fixed guess, kept only so a
-  # missing sidecar still produces something.
-  local trim=3.0
-  if [ -f "$input.trim" ]; then
-    trim=$(<"$input.trim")
-  else
-    echo "  Warning: no $input.trim — falling back to a fixed ${trim}s cut"
-  fi
-
-  # H.264, no audio, web-optimized (faststart moves moov atom to front).
-  # setpts zeroes the first frame's timestamp. The cut lands between two captured
-  # frames, and without it the mp4 opens on a 40 ms empty edit that players paint black.
-  ffmpeg -y -ss "$trim" -i "$input" \
+  # The last frame fades into the first, so the loop doesn't jump.
+  ffmpeg -y -i "$take_dir/frames.ffconcat" \
+    -filter_complex "
+      fps=30,$camera,split[story][copy];
+      [copy]trim=end_frame=1,loop=loop=-1:size=1,setpts=N/30/TB,fps=30,trim=duration=${LOOP_FADE_SECONDS}[opening];
+      [story][opening]xfade=duration=$LOOP_FADE_SECONDS:offset=$fade_at,format=yuv420p" \
     -c:v libx264 \
-    -preset slow \
-    -crf 23 \
+    -preset veryslow \
+    -crf 26 \
     -an \
-    -pix_fmt yuv420p \
-    -vf "setpts=PTS-STARTPTS,scale=1280:-2:flags=lanczos" \
     -movflags +faststart \
     "$output" \
     -loglevel warning
 
-  # The poster fronts the video before it plays, under reduced motion, and if it
-  # fails to load. Taking it from the finished mp4's own first frame is what stops
-  # the two drifting: the pair it replaces were four months older than the video.
-  ffmpeg -y -i "$output" -frames:v 1 -update 1 -q:v 4 "${output%.mp4}.jpg" -loglevel warning
+  # Taken from the finished mp4, so the poster can't drift from the video it fronts.
+  ffmpeg -y -ss "$(<"$take_dir/poster-at")" -i "$output" \
+    -frames:v 1 -update 1 -vf "scale='min(1440,iw)':-2:flags=lanczos" -q:v 7 "${output%.mp4}.jpg" -loglevel warning
 
-  local size
-  size=$(du -h "$output" | cut -f1)
-  echo "  → $output ($size)"
+  echo "  $output ($(du -h "$output" | cut -f1)) + .jpg"
 }
 
-DARK_MP4="$RECORDINGS_DIR/pikos-$TAKE-dark.mp4"
-LIGHT_MP4="$RECORDINGS_DIR/pikos-$TAKE-light.mp4"
-
-convert_to_mp4 "${WEBM_FILES[0]}" "$DARK_MP4"
-convert_to_mp4 "${WEBM_FILES[1]}" "$LIGHT_MP4"
-
-if [ "$PUBLISH" != true ]; then
-  echo ""
-  echo "Done! Videos and posters are at:"
-  echo "  $DARK_MP4 + .jpg"
-  echo "  $LIGHT_MP4 + .jpg"
-  exit 0
-fi
-
-# Copy to marketing site
 echo ""
-echo "Copying to marketing site..."
-mkdir -p "$MARKETING_PUBLIC"
-cp "$DARK_MP4" "$MARKETING_PUBLIC/pikos-hero-dark.mp4"
-cp "$LIGHT_MP4" "$MARKETING_PUBLIC/pikos-hero-light.mp4"
-cp "${DARK_MP4%.mp4}.jpg" "$MARKETING_PUBLIC/pikos-hero-dark.jpg"
-cp "${LIGHT_MP4%.mp4}.jpg" "$MARKETING_PUBLIC/pikos-hero-light.jpg"
-
-echo ""
-echo "Done! Videos and posters are at:"
-echo "  $MARKETING_PUBLIC/pikos-hero-dark.mp4 + .jpg"
-echo "  $MARKETING_PUBLIC/pikos-hero-light.mp4 + .jpg"
+echo "Encoding..."
+for take_dir in "$RECORDINGS_DIR/$TAKE-"*/; do
+  encode_take "${take_dir%/}"
+done

@@ -10,25 +10,29 @@ export function SeriesDeleteDialog() {
 
   return (
     <ConfirmDialog
-      alternative={{
-        label: "Skip This Date",
+      action={{
+        label: "Delete this date",
         onSelect: () => {
           dismissSeriesDelete();
           if (deletingSeries) skipDate(deletingSeries);
         },
+        tone: "destructive",
       }}
-      confirmLabel="Delete All Dates"
-      description="It repeats. Skip just this date, or delete it and every date it has left."
-      onConfirm={() => {
-        dismissSeriesDelete();
-        if (deletingSeries) handleDeleteRequest(deletingSeries);
-      }}
+      alternatives={[
+        {
+          label: "Delete all dates",
+          onSelect: () => {
+            dismissSeriesDelete();
+            if (deletingSeries) handleDeleteRequest(deletingSeries);
+          },
+        },
+      ]}
+      description="It repeats. Delete just this date, or every date it has left."
       onOpenChange={(open) => {
         if (!open) dismissSeriesDelete();
       }}
       open={deletingSeries !== null}
       title={`Delete “${deletingSeries?.title || "Untitled"}”?`}
-      variant="destructive"
     />
   );
 }

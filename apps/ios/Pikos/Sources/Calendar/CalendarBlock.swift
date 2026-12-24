@@ -17,8 +17,6 @@ struct CalendarBlockView: View {
     var squaredBottom = false
     var onToggle: (() -> Void)?
 
-    @Environment(\.colorScheme) private var colorScheme
-
     private var isCompact: Bool { height < 34 }
 
     var body: some View {
@@ -51,7 +49,7 @@ struct CalendarBlockView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             shape.fill(.surfacePrimary)
-            shape.fill(tint.opacity(colorScheme == .dark ? 0.24 : 0.2))
+            shape.fill(tint.opacity(0.24))
         }
         .overlay(alignment: .leading) {
             Rectangle().fill(tint).frame(width: 2)

@@ -34,10 +34,13 @@ digests="$WORK/digests"
 gh release view "$TAG" --repo "$REPO" --json assets \
   --jq '.assets[] | "\(.name) \(.digest)"' > "$digests"
 
-python3 - "$WORK/tap" "$VERSION" "$digests" "$(cd "$(dirname "$0")" && pwd)/lib/newest-version.py" <<'PY'
+python3 - "$WORK/tap" "$VERSION" "$digests" "$(cd "$(dirname "$0")" && pwd)/lib" <<'PY'
 import pathlib, re, subprocess, sys
 
-tap, version, digests, newest_version = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+tap, version, digests, lib = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+newest_version = f"{lib}/newest-version.py"
+sys.path.insert(0, lib)
+import cli_formula
 sha = {}
 for line in open(digests):
     name, digest = line.split()
@@ -68,18 +71,13 @@ else:
     ).stdout.strip()
     if newest == version:
         cask(beta)
+    # Past 0.5.1 the tarball holds no bridge/, so the same push drops Node and the bridge from the
+    # formula (scripts/lib/cli_formula.py), or every install would fail.
     formula = tap / "Formula/pikos-cli.rb"
-    lines = formula.read_text().split("\n")
-    for i, line in enumerate(lines):
-        url = re.search(r'pikos-cli-[^/"]+?-((?:aarch64|x86_64)-[a-z0-9_-]+)\.tar\.gz', line)
-        if not url:
-            continue
-        target = url.group(1)
-        lines[i] = re.sub(r"/v[^/]+/pikos-cli-[^/\"]+\.tar\.gz",
-                          f"/v{version}/pikos-cli-{version}-{target}.tar.gz", line)
-        lines[i + 1] = re.sub(r'sha256 "[0-9a-f]{64}"',
-                              f'sha256 "{need(f"pikos-cli-{version}-{target}.tar.gz")}"', lines[i + 1])
-    formula.write_text("\n".join(lines))
+    try:
+        formula.write_text(cli_formula.bump(formula.read_text(), version, need))
+    except ValueError as error:
+        sys.exit(f"Formula/pikos-cli.rb: {error}")
 PY
 
 cd "$WORK/tap"

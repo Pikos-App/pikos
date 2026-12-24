@@ -19,6 +19,7 @@ import {
   typeSlowly,
   weekRegion,
 } from "./recording";
+import type { TakeCuts } from "./recording";
 
 // Paced for a viewer seeing the app for the first time, muted, in a feed: each
 // change gets a beat to land before the cursor moves on.
@@ -35,7 +36,7 @@ async function step(page: Page, name: string | RegExp, exact = false) {
 
 async function connectTeamCalendar(page: Page) {
   await step(page, "Open settings");
-  await step(page, "Calendar sync", true);
+  await step(page, "Calendar accounts", true);
   await step(page, "Add account");
   await step(page, /CalDAV/);
 
@@ -58,8 +59,8 @@ async function connectTeamCalendar(page: Page) {
   await clickLocator(page, page.getByRole("button", { name: "Close settings" }));
 }
 
-async function recordCalendarSync(page: Page): Promise<number> {
-  const cutAt = await openFramedWeek(page, CURSOR_TRAVEL_MS);
+async function recordCalendarSync(page: Page): Promise<TakeCuts> {
+  const opensAt = await openFramedWeek(page, { cursorTravelMs: CURSOR_TRAVEL_MS, topHour: 8 });
   await page.waitForTimeout(1200);
 
   await connectTeamCalendar(page);
@@ -89,11 +90,15 @@ async function recordCalendarSync(page: Page): Promise<number> {
   await parkCursor(page);
   await page.waitForTimeout(2500);
 
-  return cutAt;
+  return { opensAt, posterAt: opensAt };
 }
 
 for (const theme of ["dark", "light"] as const) {
   test(`record calendar sync, ${theme} mode @recording-sync`, async ({ browser }) => {
-    await recordTake(browser, "calendar-sync", theme, recordCalendarSync);
+    await recordTake(
+      browser,
+      { name: `calendar-sync-${theme}`, theme, viewport: { height: 800, width: 1280 } },
+      recordCalendarSync
+    );
   });
 }

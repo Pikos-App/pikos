@@ -1,8 +1,14 @@
+import { withLinkScheme } from "@pikos/core";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { Check, Copy, ExternalLink, Pencil, Unlink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { FIELD_CLASS } from "@/shared/components/field";
+import { FLOATING_CLASS } from "@/shared/components/floatingPanel";
+import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { createLogger } from "@/shared/logger";
 import { getPlatform } from "@/shared/platform";
 
@@ -59,25 +65,26 @@ function computePopoverPos(
   isLink: boolean,
   _selectionFrom: number,
   _posVersion: number
-): { top: number; left: number } | null {
+): { top: number; left: number; isAbove: boolean } | null {
   if (!isVisible) return null;
   const rect = getAnchorRect(editor, isLink);
   if (!rect) return null;
   const POPOVER_WIDTH = 320;
+  // The edit row's height, input and padding included; the view row is shorter.
+  const POPOVER_HEIGHT = 48;
   const EDGE_PADDING = 8;
+  const GAP = 6;
   let left = rect.left;
   if (left + POPOVER_WIDTH > window.innerWidth - EDGE_PADDING) {
     left = window.innerWidth - POPOVER_WIDTH - EDGE_PADDING;
   }
   if (left < EDGE_PADDING) left = EDGE_PADDING;
-  return { left, top: rect.bottom + 6 };
-}
 
-function ensureProtocol(url: string): string {
-  const trimmed = url.trim();
-  if (!trimmed) return trimmed;
-  if (/^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
+  // Above the line, so the popover never covers the lines that follow the link.
+  const fitsAbove = rect.top - GAP - POPOVER_HEIGHT >= EDGE_PADDING;
+  if (fitsAbove) return { isAbove: true, left, top: rect.top - GAP };
+
+  return { isAbove: false, left, top: rect.bottom + GAP };
 }
 
 function truncateUrl(url: string, max = 40): string {
@@ -182,7 +189,7 @@ export function LinkPopover({ editor, isAddingLink, onAddingLinkChange }: LinkPo
   }, [showEditMode, editor, close]);
 
   const handleApply = () => {
-    const href = ensureProtocol(urlValue);
+    const href = withLinkScheme(urlValue);
     if (!href) return;
 
     if (isLink) {
@@ -257,12 +264,16 @@ export function LinkPopover({ editor, isAddingLink, onAddingLinkChange }: LinkPo
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- preventDefault on mousedown is the standard pattern for preventing editor blur; popover content provides its own keyboard surface
     <div
-      className="link-popover"
+      className={cn("link-popover", FLOATING_CLASS)}
       onMouseDown={(e) => {
         e.preventDefault();
       }}
       ref={popoverRef}
-      style={{ left: pos.left, top: pos.top }}
+      style={{
+        left: pos.left,
+        top: pos.top,
+        transform: pos.isAbove ? "translateY(-100%)" : undefined,
+      }}
     >
       {showEditMode ? (
         <div className="flex items-center gap-1.5">
@@ -270,7 +281,7 @@ export function LinkPopover({ editor, isAddingLink, onAddingLinkChange }: LinkPo
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            className="link-popover-input"
+            className={cn(FIELD_CLASS, "min-w-[200px] flex-1")}
             onChange={(e) => setUrlValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -284,37 +295,47 @@ export function LinkPopover({ editor, isAddingLink, onAddingLinkChange }: LinkPo
             type="url"
             value={urlValue}
           />
-          <button
-            className="link-popover-btn link-popover-btn-primary"
+          <TooltipIconButton
+            className="text-action hover:text-action"
+            icon={<Check size={16} />}
+            label="Apply"
             onClick={handleApply}
-            title="Apply"
-          >
-            <Check size={14} />
-          </button>
+          />
           {isLink && (
-            <button className="link-popover-btn" onClick={handleUnlink} title="Remove link">
-              <Unlink size={14} />
-            </button>
+            <TooltipIconButton
+              icon={<Unlink size={16} />}
+              label="Remove link"
+              onClick={handleUnlink}
+            />
           )}
         </div>
       ) : (
         <div className="flex items-center gap-1">
-          <button className="link-popover-url" onClick={handleOpen} title={linkHref}>
-            {truncateUrl(linkHref)}
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button className="link-popover-url" onClick={handleOpen} type="button">
+                {truncateUrl(linkHref)}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{linkHref}</TooltipContent>
+          </Tooltip>
           <div className="link-popover-divider" />
-          <button className="link-popover-btn" onClick={handleOpen} title="Open link">
-            <ExternalLink size={13} />
-          </button>
-          <button className="link-popover-btn" onClick={() => void handleCopy()} title="Copy URL">
-            {copied ? <Check size={13} /> : <Copy size={13} />}
-          </button>
-          <button className="link-popover-btn" onClick={handleEdit} title="Edit link">
-            <Pencil size={13} />
-          </button>
-          <button className="link-popover-btn" onClick={handleUnlink} title="Remove link">
-            <Unlink size={13} />
-          </button>
+          <TooltipIconButton
+            icon={<ExternalLink size={16} />}
+            label="Open link"
+            onClick={handleOpen}
+          />
+          <TooltipIconButton
+            icon={copied ? <Check size={16} /> : <Copy size={16} />}
+            label="Copy URL"
+            onClick={() => void handleCopy()}
+          />
+          <TooltipIconButton icon={<Pencil size={16} />} label="Edit link" onClick={handleEdit} />
+          <TooltipIconButton
+            icon={<Unlink size={16} />}
+            label="Remove link"
+            onClick={handleUnlink}
+          />
         </div>
       )}
     </div>

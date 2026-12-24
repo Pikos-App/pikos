@@ -394,6 +394,39 @@ async fn update_start_refreshes_denorm() {
 }
 
 #[tokio::test]
+async fn an_update_sent_with_a_null_end_clears_the_end() {
+    let pool = test_pool().await;
+    insert_test_page(&pool, TestPage::new("p1", "Task"))
+        .await
+        .unwrap();
+    let s = create_page_schedule_impl(
+        &pool,
+        NewPageSchedule {
+            page_id: "p1".into(),
+            scheduled_start: "2026-10-26".into(),
+            scheduled_end: Some("2026-10-26".into()),
+            timezone: None,
+            rule_id: None,
+            original_date: None,
+        },
+    )
+    .await
+    .unwrap();
+
+    let moved: PageScheduleUpdate = serde_json::from_value(serde_json::json!({
+        "scheduledStart": "2026-10-27",
+        "scheduledEnd": null,
+    }))
+    .unwrap();
+    update_page_schedule_impl(&pool, s.id, moved).await.unwrap();
+
+    assert_eq!(
+        page_denorm(&pool, "p1").await,
+        (Some("2026-10-27".to_string()), None)
+    );
+}
+
+#[tokio::test]
 async fn update_clears_reminder_log_when_start_changes() {
     let pool = test_pool().await;
     insert_test_page(&pool, TestPage::new("p1", "Task"))
@@ -828,6 +861,147 @@ async fn delete_recurrence_rule_cascades_to_generated_schedules() {
 }
 
 #[tokio::test]
+async fn delete_recurrence_rule_keeps_the_date_of_a_page_created_repeating() {
+    let pool = test_pool().await;
+    insert_test_page(&pool, TestPage::new("p1", "Yoga"))
+        .await
+        .unwrap();
+    let rule = create_recurrence_rule_impl(
+        &pool,
+        NewRecurrenceRule {
+            scheduled_end: Some("2099-03-16T08:00:00".into()),
+            ..new_rule("p1", "2099-03-16T07:00:00")
+        },
+    )
+    .await
+    .unwrap();
+
+    delete_recurrence_rule_impl(&pool, &rule.id).await.unwrap();
+
+    assert_eq!(
+        page_denorm(&pool, "p1").await,
+        (
+            Some("2099-03-16T07:00:00".into()),
+            Some("2099-03-16T08:00:00".into())
+        )
+    );
+    let schedules = list_page_schedules_impl(&pool, "p1").await.unwrap();
+    assert_eq!(schedules.len(), 1);
+    assert_eq!(schedules[0].scheduled_start, "2099-03-16T07:00:00");
+    assert_eq!(schedules[0].rule_id, None);
+}
+
+#[tokio::test]
+async fn stopping_a_repeat_again_re_arms_a_reminder_fired_for_the_date_it_left_before() {
+    let pool = test_pool().await;
+    insert_test_page(&pool, TestPage::new("p1", "Yoga"))
+        .await
+        .unwrap();
+    let first = create_recurrence_rule_impl(&pool, new_rule("p1", "2099-03-16T07:00:00"))
+        .await
+        .unwrap();
+    delete_recurrence_rule_impl(&pool, &first.id).await.unwrap();
+    let left = list_page_schedules_impl(&pool, "p1").await.unwrap();
+    sqlx::query(
+        "INSERT INTO notification_log (id, page_id, schedule_id, type, fired_at)
+         VALUES ('n1', 'p1', ?, 'reminder', '2099-03-16T06:45:00Z')",
+    )
+    .bind(&left[0].id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    delete_page_schedule_impl(&pool, left[0].id.clone())
+        .await
+        .unwrap();
+
+    let second = create_recurrence_rule_impl(&pool, new_rule("p1", "2099-03-23T07:00:00"))
+        .await
+        .unwrap();
+    delete_recurrence_rule_impl(&pool, &second.id)
+        .await
+        .unwrap();
+
+    let fired: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notification_log")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(fired, 0);
+}
+
+/// Dates a page on 2099-03-16, logs the reminder for that date as fired, sets the page repeating,
+/// and returns the rule's id.
+async fn reminded_once_then_set_repeating(pool: &sqlx::SqlitePool) -> String {
+    insert_test_page(pool, TestPage::new("p1", "Yoga"))
+        .await
+        .unwrap();
+    let own = create_page_schedule_impl(
+        pool,
+        NewPageSchedule {
+            page_id: "p1".into(),
+            scheduled_start: "2099-03-16T07:00:00".into(),
+            scheduled_end: None,
+            timezone: None,
+            rule_id: None,
+            original_date: None,
+        },
+    )
+    .await
+    .unwrap();
+    crate::notification_log::log_reminder_fired(pool, "p1", &own.id, "2099-03-16 07:00:00")
+        .await
+        .unwrap();
+
+    create_recurrence_rule_impl(pool, new_rule("p1", "2099-03-16T07:00:00"))
+        .await
+        .unwrap()
+        .id
+}
+
+async fn reminders_due_at(
+    pool: &sqlx::SqlitePool,
+    at: &str,
+) -> Vec<crate::notification_log::DueReminder> {
+    let at: chrono::NaiveDateTime = at.parse().unwrap();
+    crate::notification_log::due_default_reminders(
+        pool,
+        0,
+        &crate::notification_log::ReminderWindow::for_test(at, at.and_utc()),
+    )
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn stopping_a_repeat_reminds_for_the_date_it_had_reached() {
+    let pool = test_pool().await;
+    let rule_id = reminded_once_then_set_repeating(&pool).await;
+    sqlx::query("UPDATE pages SET scheduled_start = '2099-03-23T07:00:00' WHERE id = 'p1'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    delete_recurrence_rule_impl(&pool, &rule_id).await.unwrap();
+
+    assert_eq!(
+        reminders_due_at(&pool, "2099-03-23T07:00:00").await.len(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn stopping_a_repeat_that_never_moved_does_not_remind_twice() {
+    let pool = test_pool().await;
+    let rule_id = reminded_once_then_set_repeating(&pool).await;
+
+    delete_recurrence_rule_impl(&pool, &rule_id).await.unwrap();
+
+    assert_eq!(
+        reminders_due_at(&pool, "2099-03-16T07:00:00").await.len(),
+        0
+    );
+}
+
+#[tokio::test]
 async fn list_recurrence_rules_skips_soft_deleted_pages() {
     let pool = test_pool().await;
     insert_test_page(&pool, TestPage::new("alive", "Alive"))
@@ -900,6 +1074,58 @@ async fn exdate_merge_ops_preserve_interleaved_writes() {
         vec!["2026-06-11".to_string()],
         "undo removes only its own date — the interleaved exdate survives"
     );
+}
+
+#[tokio::test]
+async fn exdate_ops_refuse_a_stored_list_that_is_not_json_rather_than_replace_it() {
+    let pool = test_pool().await;
+    insert_test_page(&pool, TestPage::new("head", "Series"))
+        .await
+        .unwrap();
+    let rule = create_recurrence_rule_impl(
+        &pool,
+        NewRecurrenceRule {
+            page_id: "head".into(),
+            rrule: "FREQ=DAILY".into(),
+            rrule_exdates: vec![],
+            scheduled_start: "2026-06-10".into(),
+            scheduled_end: None,
+            timezone: "America/Los_Angeles".into(),
+        },
+    )
+    .await
+    .unwrap();
+    let damaged = "[\"2026-06-10\",";
+    sqlx::query("UPDATE page_recurrence_rules SET rrule_exdates = ? WHERE id = ?")
+        .bind(damaged)
+        .bind(&rule.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let add_err = add_rule_exdates_impl(&pool, rule.id.clone(), vec!["2026-06-11".into()])
+        .await
+        .unwrap_err();
+    let remove_err = remove_rule_exdate_impl(&pool, rule.id.clone(), "2026-06-12".into())
+        .await
+        .unwrap_err();
+    for err in [add_err, remove_err] {
+        let AppError::Internal(why) = err else {
+            panic!("expected Internal, got {err:?}");
+        };
+        assert!(
+            why.contains(&rule.id) && why.contains("rrule_exdates"),
+            "{why}"
+        );
+    }
+
+    let stored: String =
+        sqlx::query_scalar("SELECT rrule_exdates FROM page_recurrence_rules WHERE id = ?")
+            .bind(&rule.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(stored, damaged, "the stored list is left for repair");
 }
 
 #[tokio::test]
@@ -1083,7 +1309,7 @@ async fn order_start(pool: &sqlx::SqlitePool, page_id: &str) -> Option<String> {
 }
 
 #[tokio::test]
-async fn order_start_reads_every_stored_start_as_a_full_wall_clock() {
+async fn order_start_reads_a_time_as_a_full_wall_clock_and_all_day_as_the_end_of_its_day() {
     let pool = test_pool().await;
     for (id, start) in [
         ("all-day", Some("2026-06-15")),
@@ -1098,7 +1324,7 @@ async fn order_start_reads_every_stored_start_as_a_full_wall_clock() {
     }
     assert_eq!(
         order_start(&pool, "all-day").await.as_deref(),
-        Some("2026-06-15T00:00:00")
+        Some("2026-06-15T24:00:00")
     );
     assert_eq!(
         order_start(&pool, "minutes").await.as_deref(),

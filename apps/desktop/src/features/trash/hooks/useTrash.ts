@@ -4,6 +4,7 @@
 // toast takes the same path).
 
 import type { TrashedPage } from "@pikos/core";
+import { storageErrorUserMessage, toStorageError } from "@pikos/core";
 import { useEffect, useRef, useState } from "react";
 
 import { usePages } from "@/shared/context/PagesContext";
@@ -12,16 +13,24 @@ import { createLogger } from "@/shared/logger";
 
 const log = createLogger("Trash");
 
+/** Each open trash's re-read. Emptying runs from more than one place (the Trash view's button and
+ *  the sidebar's menu), and a purge announces nothing the way a delete does, so whichever empties
+ *  tells the others here. */
+const openTrashes = new Set<() => void>();
+
 export interface TrashState {
   entries: TrashedPage[];
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
-  restore: (id: string) => Promise<void>;
+  /** Resolves true when the page came back, false when the write failed and `error` says why. */
+  restore: (id: string) => Promise<boolean>;
   /** Destroy one page. Only ever called for a row the backend will actually
-   *  destroy — a mirror keeps its tombstone, so the UI does not offer this. */
-  deleteForever: (id: string) => Promise<void>;
-  emptyTrash: () => Promise<number>;
+   *  destroy — a mirror keeps its tombstone, so the UI does not offer this.
+   *  Resolves as `restore` does. */
+  deleteForever: (id: string) => Promise<boolean>;
+  /** Resolves as `restore` does. */
+  emptyTrash: () => Promise<boolean>;
 }
 
 /** `active` gates the fetch: the trash lives behind a dialog, so a closed one
@@ -51,7 +60,7 @@ export function useTrash(active: boolean): TrashState {
     } catch (e) {
       if (asked !== askedRef.current) return;
       log.error("listTrashedPages failed", e);
-      setError({ from: "read", message: "Couldn't read the trash." });
+      setError({ from: "read", message: "Couldn’t read the trash." });
     } finally {
       if (asked === askedRef.current) setLoading(false);
     }
@@ -74,43 +83,50 @@ export function useTrash(active: boolean): TrashState {
     const offFolder = on("folder:deleted", () => {
       void refresh();
     });
+    const reread = () => void refresh();
+    openTrashes.add(reread);
     return () => {
       offPage();
       offFolder();
+      openTrashes.delete(reread);
     };
   }, [active, on, storage]);
 
   /** Run a write, then re-read: the backend decides what survives (a mirror is
    *  kept), so the list is refetched rather than patched from the outcome. */
-  async function mutate(label: string, write: () => Promise<void>): Promise<void> {
+  async function mutate(label: string, verb: string, write: () => Promise<void>): Promise<boolean> {
+    let landed = false;
     try {
       await write();
       setError(null);
+      landed = true;
     } catch (e) {
       log.error(`${label} failed`, e);
-      setError({ from: "write", message: "That didn't work. Try again." });
+      setError({ from: "write", message: storageErrorUserMessage(toStorageError(e), verb) });
     }
     await refresh();
+
+    return landed;
   }
 
-  async function restore(id: string): Promise<void> {
-    await mutate("restorePage", () => restorePage(id));
+  function restore(id: string): Promise<boolean> {
+    return mutate("restorePage", "restoring the page", () => restorePage(id));
   }
 
-  async function deleteForever(id: string): Promise<void> {
-    await mutate("deletePage", () => deletePage(id));
+  function deleteForever(id: string): Promise<boolean> {
+    return mutate("deletePage", "deleting the page", () => deletePage(id));
   }
 
-  async function emptyTrash(): Promise<number> {
-    if (!storage) return 0;
-    let purged = 0;
-    await mutate("purgeTrashedPages", async () => {
-      purged = await storage.purgeTrashedPages(0);
+  async function emptyTrash(): Promise<boolean> {
+    if (!storage) return false;
+
+    return mutate("purgeTrashedPages", "emptying the trash", async () => {
+      const purged = await storage.purgeTrashedPages(0);
       // Destructive and user-initiated: the count (never a title) is what makes
       // a "where did my pages go" report readable afterwards.
       log.info(`trash emptied — ${purged} page(s) destroyed`);
+      for (const reread of openTrashes) reread();
     });
-    return purged;
   }
 
   return {

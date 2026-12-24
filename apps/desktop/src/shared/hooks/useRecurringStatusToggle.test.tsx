@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   maybeUncompleteRecurringClone: vi.fn<(page: PageSummary, next: PageStatus) => boolean>(),
   recurrenceRules: [] as PageRecurrenceRule[],
   requestComplete: vi.fn(),
+  requestUndoableAction: vi.fn<(id: string, label: string, undo: () => void) => void>(),
   uncompleteRecurringOrFlip: vi.fn(),
   updatePage: vi.fn<(id: string, patch: PageUpdate) => void>(),
 }));
@@ -27,6 +28,10 @@ vi.mock("@/shared/context/PagesContext", () => ({
 
 vi.mock("@/shared/context/RecurringGapDialogContext", () => ({
   useRecurringGapDialog: () => ({ requestComplete: mocks.requestComplete }),
+}));
+
+vi.mock("@/shared/context/UndoDeleteContext", () => ({
+  useUndoDelete: () => ({ requestUndoableAction: mocks.requestUndoableAction }),
 }));
 
 const PAGE = { id: "p1" } as PageSummary;
@@ -95,5 +100,27 @@ describe("useRecurringStatusToggle", () => {
     expect(mocks.requestComplete).not.toHaveBeenCalled();
     expect(mocks.uncompleteRecurringOrFlip).not.toHaveBeenCalled();
     expect(mocks.updatePage).not.toHaveBeenCalled();
+  });
+
+  it("offers Undo for a plain tick, which puts back the status and time it had", () => {
+    const done = { ...PAGE, completedAt: "2026-06-01T08:00:00", status: "done" } as PageSummary;
+
+    toggle()(done, "not_started");
+
+    const [, label, undo] = mocks.requestUndoableAction.mock.calls[0]!;
+    expect(label).toBe("Reopened 1 page");
+    undo();
+    expect(mocks.updatePage).toHaveBeenLastCalledWith("p1", {
+      completedAt: "2026-06-01T08:00:00",
+      status: "done",
+    });
+  });
+
+  it("leaves a recurring tick's Undo to the gap dialog", () => {
+    mocks.recurrenceRules = [ruleFor("p1")];
+
+    toggle()(PAGE, "done");
+
+    expect(mocks.requestUndoableAction).not.toHaveBeenCalled();
   });
 });

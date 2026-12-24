@@ -17,6 +17,7 @@
 
 use std::io::{BufRead, Write};
 
+use pikos_core::body_edit::BodyEdit;
 use pikos_db::SearchCursor;
 use serde_json::{json, Value};
 use sqlx::SqlitePool;
@@ -24,9 +25,10 @@ use sqlx::SqlitePool;
 use crate::error::CliError;
 use crate::occurrences;
 use crate::ops::{
-    add_reminder, cmd_add, create_folder, list_folders, list_pages, list_reminders, list_tags,
-    list_trash, mark_done, parse_only, read_page, remove_reminder, rename_folder, restore,
-    restore_folder, search, set_status, trash, trash_folder, update_page, ListQuery, PageEdit,
+    add_reminder, cmd_add, create_folder, edit_page, list_folders, list_pages, list_reminders,
+    list_tags, list_trash, mark_done, parse_only, read_page, remove_reminder, rename_folder,
+    restore, restore_folder, search, set_status, trash, trash_folder, update_page, write_page,
+    ListQuery, PageEdit,
 };
 use crate::workspace::open_workspace;
 
@@ -129,10 +131,10 @@ fn initialize_result(params: &Value) -> Value {
         "protocolVersion": version,
         "capabilities": { "tools": { "listChanged": false } },
         "serverInfo": { "name": "pikos", "version": env!("CARGO_PKG_VERSION") },
-        "instructions": "Reads and writes the local Pikos workspace. Pages are tasks and \
-                         notes; create_page takes natural language (\"Email Sam tomorrow 2pm \
-                         #work !high\") and parses dates, tags, priority and folder out of it. \
-                         delete_page only trashes — restore_page undoes it."
+        "instructions": "Pikos pages are markdown: headings, lists, `- [ ]` checklists, tables, \
+                         and `[[Page title]]` for a link to another page. Dates belong in a \
+                         page's details, not its title. To change part of a page, prefer \
+                         `edit_page`."
     })
 }
 
@@ -149,7 +151,40 @@ fn tool_content(payload: &Value, is_error: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
 }
 
-fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> Value {
+/// What a tool does to the workspace, sent as its MCP annotations.
+///
+/// Every tool declares one, because the protocol's defaults for a tool with no
+/// annotations are a write that may destroy data and reach the outside world, so
+/// a client warned that `read_page` was destructive. No tool here touches the
+/// network, so `openWorldHint` is always false.
+#[derive(Clone, Copy)]
+enum Effect {
+    Reads,
+    /// Writes that another tool can take back: a trash has its restore, a tick
+    /// its set_status, a skip its unskip.
+    Changes,
+    /// Can replace what's there with nothing kept to restore: write_page swaps the
+    /// whole body.
+    Overwrites,
+}
+
+fn tool(
+    name: &str,
+    description: &str,
+    effect: Effect,
+    properties: Value,
+    required: &[&str],
+) -> Value {
+    let annotations = match effect {
+        Effect::Reads => json!({ "readOnlyHint": true, "openWorldHint": false }),
+        Effect::Changes => {
+            json!({ "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false })
+        }
+        Effect::Overwrites => {
+            json!({ "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false })
+        }
+    };
+
     json!({
         "name": name,
         "description": description,
@@ -157,7 +192,9 @@ fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> 
             "type": "object",
             "properties": properties,
             "required": required,
-        }
+            "additionalProperties": false,
+        },
+        "annotations": annotations,
     })
 }
 
@@ -172,6 +209,7 @@ fn tool_definitions() -> Vec<Value> {
             "Full-text search across every page, ranked by relevance. A page must hold every word; \
              when none does, the search falls back to pages holding any of them and says so with \
              anyWord. Results show a short preview; read_page returns the whole page.",
+            Effect::Reads,
             json!({
                 "query": string_prop("Words to search for. One or two distinctive words work best."),
                 "anyWord": { "type": "boolean", "description": "Match pages holding any of the words rather than all. Pass it with a cursor from an anyWord result." },
@@ -183,16 +221,51 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "read_page",
-            "Read one page's metadata and its body as markdown, by id. To change part of the body, \
-             pass update_page an append, insert or replaceSection under a heading; to rewrite it \
-             all, edit the markdown and pass it as content.",
-            json!({ "id": string_prop("The page id.") }),
+            "Read a page as markdown, with its details and version.",
+            Effect::Reads,
+            json!({ "id": { "type": "string" } }),
             &["id"],
+        ),
+        tool(
+            "edit_page",
+            "Edit a page's text. `old` must appear exactly once.",
+            Effect::Changes,
+            json!({
+                "id": { "type": "string" },
+                "edits": {
+                    "type": "array",
+                    "description": "Applied in order, all or none. Each is {old, new} or {section, new}.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "old": { "type": "string" },
+                            "section": string_prop("Replace everything under this heading. A repeated heading is named by its path, like \"Dec 18 > Decisions\"."),
+                            "new": { "type": "string" },
+                        },
+                        "required": ["new"],
+                        "additionalProperties": false,
+                    },
+                },
+                "append": string_prop("Markdown added at the end."),
+            }),
+            &["id"],
+        ),
+        tool(
+            "write_page",
+            "Replace a page's whole body.",
+            Effect::Overwrites,
+            json!({
+                "id": { "type": "string" },
+                "markdown": { "type": "string" },
+                "version": string_prop("From read_page. Refused if the page has changed since."),
+            }),
+            &["id", "markdown", "version"],
         ),
         tool(
             "list_pages",
             "List pages, filtered by folder, status, priority, text, tags, due date, when they were \
              created or completed, whether they repeat or have reminders, or whether they are scheduled.",
+            Effect::Reads,
             json!({
                 "created": string_prop("Created on a day (YYYY-MM-DD) or in an inclusive range (YYYY-MM-DD..YYYY-MM-DD)."),
                 "completed": string_prop("Completed on a day or in an inclusive range, same forms as created."),
@@ -214,6 +287,7 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "create_page",
             "Create pages from natural language, parsing dates, tags, priority, folder, repetition and reminders out of the text.",
+            Effect::Changes,
             json!({
                 "text": string_prop("What to create, e.g. \"Email Sam tomorrow 2pm #work !high ~projects remind 30m before // what to ask him\" — everything after \" // \" becomes the page body, as markdown."),
                 "dryRun": { "type": "boolean", "description": "Return the parse for review and write nothing." },
@@ -222,16 +296,12 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "update_page",
-            "Change a page's title, subtitle, body, status, priority, tags, schedule or folder.",
+            "Change a page's details.",
+            Effect::Changes,
             json!({
-                "id": string_prop("The page id."),
-                "title": string_prop("New title."),
-                "content": string_prop("New body, as markdown: headings, lists, - [ ] tasks, links, **bold**, `code`, quotes, tables. It replaces the whole body. Raw HTML is refused. To change one part, use append, insert or replaceSection instead."),
-                "append": string_prop("Markdown to add at the end of the page, or at the end of section when one is named. The rest of the body is left as it is."),
-                "insert": string_prop("Markdown to add straight under section's heading."),
-                "replaceSection": string_prop("Markdown that replaces everything under section's heading, up to the next heading of the same or a higher level. The heading stays."),
-                "section": string_prop("The heading append, insert or replaceSection works under, by its text, e.g. \"Notes\". A heading that isn't on the page, or is there twice, is refused."),
-                "status": { "type": "string", "enum": ["not_started", "done"], "description": "New state." },
+                "id": { "type": "string" },
+                "title": { "type": "string" },
+                "status": { "type": "string", "enum": ["not_started", "done"], "description": "New state. done on a repeating page ticks off its oldest open occurrence, as complete_page does." },
                 "due": string_prop("Move the page: YYYY-MM-DDTHH:MM:SS, or YYYY-MM-DD if it is not already timed."),
                 "allDay": string_prop("Make the page all-day on YYYY-MM-DD — the only way to drop an existing time."),
                 "end": string_prop("When the page ends, in the page's own shape. Valid on its own."),
@@ -248,6 +318,7 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "set_status",
             "Set a page to done or not_started.",
+            Effect::Changes,
             json!({
                 "id": string_prop("The page id."),
                 "status": { "type": "string", "enum": ["not_started", "done"], "description": "The state to set." },
@@ -258,6 +329,7 @@ fn tool_definitions() -> Vec<Value> {
             "complete_page",
             "Mark a page done. On a repeating page this ticks off one occurrence, the oldest \
              open one unless date names another, and the page moves on to the next.",
+            Effect::Changes,
             json!({
                 "id": string_prop("The page id."),
                 "date": string_prop("On a repeating page, the occurrence to tick off, YYYY-MM-DD. A series made in Pikos takes only its oldest open one; a calendar's takes any since it was connected."),
@@ -267,6 +339,7 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "skip_occurrence",
             "Skip one occurrence of a repeating page, named by its date. unskip_occurrence brings it back.",
+            Effect::Changes,
             json!({
                 "id": string_prop("The repeating page's id."),
                 "date": string_prop("The occurrence's date, YYYY-MM-DD."),
@@ -276,6 +349,7 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "unskip_occurrence",
             "Bring back an occurrence skip_occurrence skipped.",
+            Effect::Changes,
             json!({
                 "id": string_prop("The repeating page's id."),
                 "date": string_prop("The skipped occurrence's date, YYYY-MM-DD."),
@@ -287,6 +361,7 @@ fn tool_definitions() -> Vec<Value> {
             "Move one occurrence of a repeating page, keeping its length unless end says otherwise. \
              The rest of the series stays put. To reopen a ticked-off occurrence, set_status its \
              done page to not_started.",
+            Effect::Changes,
             json!({
                 "id": string_prop("The repeating page's id."),
                 "date": string_prop("The occurrence's date, YYYY-MM-DD."),
@@ -299,42 +374,49 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "delete_page",
             "Move a page to the trash, where restore_page can bring it back. Never destroys anything.",
+            Effect::Changes,
             json!({ "id": string_prop("The page id.") }),
             &["id"],
         ),
         tool(
             "restore_page",
             "Bring a trashed page back.",
+            Effect::Changes,
             json!({ "id": string_prop("The page id.") }),
             &["id"],
         ),
         tool(
             "list_trash",
             "List trashed pages, newest first, with their ids for restore_page.",
+            Effect::Reads,
             json!({}),
             &[],
         ),
         tool(
             "list_tags",
             "List the tags on open pages, most used first, with how many pages carry each.",
+            Effect::Reads,
             json!({}),
             &[],
         ),
         tool(
             "list_folders",
             "List the workspace's folders with their page counts.",
+            Effect::Reads,
             json!({}),
             &[],
         ),
         tool(
             "create_folder",
             "Create a folder. Pages are filed into it with create_page's ~folder or update_page's folder.",
+            Effect::Changes,
             json!({ "name": string_prop("The folder's name.") }),
             &["name"],
         ),
         tool(
             "rename_folder",
             "Rename a folder. A folder that mirrors a connected calendar follows its calendar's name and is refused.",
+            Effect::Changes,
             json!({
                 "folder": string_prop("The folder's id or its whole current name."),
                 "name": string_prop("The new name."),
@@ -344,33 +426,38 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "delete_folder",
             "Move a folder and every page in it to the trash. restore_folder brings both back; never destroys anything.",
+            Effect::Changes,
             json!({ "folder": string_prop("The folder's id or its whole name.") }),
             &["folder"],
         ),
         tool(
             "restore_folder",
             "Bring a trashed folder back, with the pages that were trashed along with it.",
+            Effect::Changes,
             json!({ "id": string_prop("The folder id delete_folder returned.") }),
             &["id"],
         ),
         tool(
             "list_reminders",
             "List one page's reminders. To find which pages have reminders, use list_pages with hasReminders.",
+            Effect::Reads,
             json!({ "pageId": string_prop("The page id.") }),
             &["pageId"],
         ),
         tool(
             "add_reminder",
             "Add a reminder a given number of minutes before a page's scheduled start.",
+            Effect::Changes,
             json!({
                 "pageId": string_prop("The page id."),
-                "minutes": { "type": "integer", "description": "Minutes before the start; 0 fires at the start." },
+                "minutes": { "type": "integer", "description": "Minutes before the start; 0 fires at the start. An all-day page has no start time, so its one reminder is -2: 9am the day before. -1 turns the page's reminders off." },
             }),
             &["pageId", "minutes"],
         ),
         tool(
             "remove_reminder",
             "Remove one reminder by its own id.",
+            Effect::Changes,
             json!({ "reminderId": string_prop("The reminder id.") }),
             &["reminderId"],
         ),
@@ -393,6 +480,7 @@ async fn call_tool(
     cache: &mut Option<SqlitePool>,
     db_override: &Option<String>,
 ) -> Result<Value, CliError> {
+    check_arguments(name, args)?;
     if name == "create_page" && flag(args, "dryRun") {
         return parse_only(&require_str(args, "text")?);
     }
@@ -418,7 +506,7 @@ async fn call_tool(
         }
         "read_page" => {
             // The editor's JSON is the body again and can't be written back; markdown alone is
-            // what update_page takes.
+            // what write_page takes.
             let mut read = to_value(&read_page(pool, &require_str(args, "id")?).await?)?;
             if let Some(fields) = read.as_object_mut() {
                 fields.remove("content");
@@ -452,17 +540,46 @@ async fn call_tool(
             let created = cmd_add(pool, &require_str(args, "text")?).await?;
             to_value(&json!({ "created": created }))
         }
+        "edit_page" => {
+            let mut edits = edits(args)?;
+            if let Some(append) = text(args, "append") {
+                edits.push(BodyEdit::Append(append));
+            }
+            if edits.is_empty() {
+                return Err(CliError::usage(
+                    "edit_page needs edits, an append, or both.",
+                ));
+            }
+            to_value(&edit_page(pool, &require_str(args, "id")?, &edits).await?)
+        }
+        "write_page" => {
+            // Not `require_str`: an empty string clears a page on purpose, a missing one never does.
+            let Some(markdown) = args.get("markdown").and_then(Value::as_str) else {
+                return Err(CliError::usage(
+                    "write_page needs markdown, the page's whole new body. An empty string clears the page.",
+                ));
+            };
+            to_value(
+                &write_page(
+                    pool,
+                    &require_str(args, "id")?,
+                    markdown,
+                    &require_str(args, "version")?,
+                )
+                .await?,
+            )
+        }
         "update_page" => {
             let page = update_page(
                 pool,
                 &require_str(args, "id")?,
                 PageEdit {
                     title: text(args, "title"),
-                    content: text(args, "content"),
-                    append: text(args, "append"),
-                    insert: text(args, "insert"),
-                    replace_section: text(args, "replaceSection"),
-                    section: text(args, "section"),
+                    content: None,
+                    append: None,
+                    insert: None,
+                    replace_section: None,
+                    section: None,
                     status: text(args, "status"),
                     due: text(args, "due"),
                     all_day: text(args, "allDay"),
@@ -480,7 +597,12 @@ async fn call_tool(
                 },
             )
             .await?;
-            to_value(&page)
+            Ok(json!({
+                "id": page.id,
+                "title": page.title,
+                "version": page.updated_at,
+                "changed": changed_fields(args),
+            }))
         }
         "set_status" => {
             let page = set_status(
@@ -566,8 +688,138 @@ async fn call_tool(
     }
 }
 
+/// Refuses an argument the tool's schema doesn't declare, or one of the wrong type. The readers
+/// below take a missing key and a mistyped one alike as absent, so without this a misspelt key
+/// is dropped and the call reports success for a change it never made.
+///
+/// Null and the empty string pass as absent, as [`text`] reads them, for clients that send
+/// every key.
+fn check_arguments(name: &str, args: &Value) -> Result<(), CliError> {
+    let Some(definition) = tool_definitions().into_iter().find(|t| t["name"] == name) else {
+        return Ok(());
+    };
+    let properties = definition["inputSchema"]["properties"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    let Some(given) = args.as_object() else {
+        return Err(CliError::usage(format!(
+            "{name} takes its arguments as an object of named values (got {args})."
+        )));
+    };
+
+    for (key, value) in given {
+        let Some(schema) = properties.get(key) else {
+            let accepted: Vec<&str> = properties.keys().map(String::as_str).collect();
+            let takes = if accepted.is_empty() {
+                "It takes no arguments.".to_string()
+            } else {
+                format!("It takes: {}.", accepted.join(", "))
+            };
+            return Err(CliError::usage(format!(
+                "{name} doesn't take \"{key}\". {takes}"
+            )));
+        };
+        let is_absent = value.is_null() || value.as_str() == Some("");
+        if is_absent || fits(schema, value) {
+            continue;
+        }
+        let description = schema["description"].as_str().unwrap_or_default();
+        return Err(CliError::usage(format!(
+            "{name}'s \"{key}\" takes {}, not {value}. {description}",
+            expected(schema)
+        )));
+    }
+    Ok(())
+}
+
+fn fits(schema: &Value, value: &Value) -> bool {
+    match schema["type"].as_str() {
+        Some("string") => match (value.as_str(), schema["enum"].as_array()) {
+            (Some(s), Some(allowed)) => allowed.iter().any(|a| a == s),
+            (Some(_), None) => true,
+            (None, _) => false,
+        },
+        Some("integer") => value.is_i64() || value.is_u64(),
+        Some("boolean") => value.is_boolean(),
+        Some("array") => value
+            .as_array()
+            .is_some_and(|items| items.iter().all(|item| fits(&schema["items"], item))),
+        Some("object") => value.as_object().is_some_and(|fields| {
+            fields.iter().all(|(key, field)| {
+                schema["properties"]
+                    .get(key)
+                    .is_some_and(|declared| fits(declared, field))
+            })
+        }),
+        _ => true,
+    }
+}
+
+fn expected(schema: &Value) -> String {
+    match (schema["type"].as_str(), schema["enum"].as_array()) {
+        (Some("string"), Some(allowed)) => {
+            let names: Vec<String> = allowed.iter().map(Value::to_string).collect();
+            format!("one of {}", names.join(", "))
+        }
+        (Some("string"), None) => "text".to_string(),
+        (Some("integer"), _) => "a whole number".to_string(),
+        (Some("boolean"), _) => "true or false".to_string(),
+        (Some("array"), _) if schema["items"]["type"] == "object" => {
+            let keys: Vec<&str> = schema["items"]["properties"]
+                .as_object()
+                .map(|p| p.keys().map(String::as_str).collect())
+                .unwrap_or_default();
+            format!("a list of objects with only {}", keys.join(", "))
+        }
+        (Some("array"), _) => "a list of text".to_string(),
+        _ => "another kind of value".to_string(),
+    }
+}
+
+/// edit_page's `edits`, each `{old, new}` or `{section, new}`.
+fn edits(args: &Value) -> Result<Vec<BodyEdit>, CliError> {
+    let given = args.get("edits").and_then(Value::as_array);
+    given
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .map(|(i, edit)| {
+            let field = |key: &str| edit.get(key).and_then(Value::as_str).map(str::to_string);
+            let n = i + 1;
+            let Some(new) = field("new") else {
+                return Err(CliError::usage(format!(
+                    "edit {n} has no \"new\": the text to put in place of old or the section."
+                )));
+            };
+            match (field("old"), field("section")) {
+                (Some(old), None) => Ok(BodyEdit::Replace { old, new }),
+                (None, Some(section)) => Ok(BodyEdit::Section { section, new }),
+                _ => Err(CliError::usage(format!(
+                    "edit {n} names old, the text to replace, or section, a heading: one of them."
+                ))),
+            }
+        })
+        .collect()
+}
+
+/// The fields an update_page call set, by the names it gave them.
+fn changed_fields(args: &Value) -> Vec<String> {
+    let given = args.as_object().into_iter().flatten();
+    given
+        .filter(|(key, value)| {
+            let clears_subtitle = key.as_str() == "subtitle" && value.as_str() == Some("");
+            let is_set =
+                !value.is_null() && value.as_bool() != Some(false) && value.as_str() != Some("");
+            key.as_str() != "id" && (is_set || clears_subtitle)
+        })
+        .map(|(key, _)| key.clone())
+        .collect()
+}
+
 fn to_value<T: serde::Serialize>(value: &T) -> Result<Value, CliError> {
-    serde_json::to_value(value).map_err(|_| CliError::internal("could not serialize the result"))
+    serde_json::to_value(value)
+        .map_err(|e| CliError::internal(format!("could not serialize the result: {e}")))
 }
 
 fn require_str(args: &Value, key: &str) -> Result<String, CliError> {
@@ -638,11 +890,52 @@ mod tests {
     }
 
     #[test]
+    fn every_argument_has_a_type_the_check_knows() {
+        for t in tool_definitions() {
+            let name = t["name"].as_str().unwrap();
+            assert_eq!(t["inputSchema"]["additionalProperties"], false, "{name}");
+            for (key, schema) in t["inputSchema"]["properties"].as_object().unwrap() {
+                let kind = schema["type"].as_str().unwrap_or_default();
+                assert!(
+                    ["string", "integer", "boolean", "array"].contains(&kind),
+                    "{name}.{key} is a {kind:?}, which check_arguments would let through unchecked"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn only_a_body_overwrite_is_destructive_and_reads_declare_themselves() {
+        let destructive: Vec<String> = tool_definitions()
+            .iter()
+            .filter(|t| t["annotations"]["destructiveHint"] == true)
+            .map(|t| t["name"].as_str().unwrap().to_string())
+            .collect();
+
+        assert_eq!(destructive, ["write_page"]);
+
+        for t in tool_definitions() {
+            let name = t["name"].as_str().unwrap();
+            let is_read = name.starts_with("search_")
+                || name.starts_with("read_")
+                || name.starts_with("list_");
+
+            assert_eq!(t["annotations"]["readOnlyHint"], is_read, "{name}");
+            assert_eq!(t["annotations"]["openWorldHint"], false, "{name}");
+            if !is_read {
+                assert!(t["annotations"]["destructiveHint"].is_boolean(), "{name}");
+            }
+        }
+    }
+
+    #[test]
     fn the_tool_surface_covers_the_subcommands() {
         let names = names();
         for expected in [
             "search_pages",
             "read_page",
+            "edit_page",
+            "write_page",
             "list_pages",
             "create_page",
             "update_page",

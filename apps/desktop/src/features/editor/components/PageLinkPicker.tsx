@@ -3,15 +3,25 @@ import { PluginKey } from "@tiptap/pm/state";
 import { ReactRenderer } from "@tiptap/react";
 import Suggestion from "@tiptap/suggestion";
 import type { SuggestionKeyDownProps, SuggestionProps } from "@tiptap/suggestion";
+import { FileText } from "lucide-react";
 import { forwardRef, useImperativeHandle, useState } from "react";
 import tippy from "tippy.js";
 import type { Instance as TippyInstance } from "tippy.js";
 
+import { cn } from "@/lib/utils";
+import {
+  MENU_EMPTY_CLASS,
+  MENU_ITEM_CLASS,
+  MENU_ITEM_DETAIL_CLASS,
+  MENU_ITEM_TWO_LINE_CLASS,
+  MENU_PANEL_CLASS,
+} from "@/shared/components/floatingPanel";
 import { Keyboard } from "@/shared/keyboard/registry";
 
 export interface LinkTarget {
   id: string;
   title: string;
+  detail: string;
 }
 
 export type FindLinkTargets = (query: string) => Promise<LinkTarget[]>;
@@ -75,18 +85,22 @@ export const PageLinkList = forwardRef<PageLinkListRef, PageLinkListProps>(
 
     if (items.length === 0) {
       return (
-        <div className="slash-menu-empty" role="status">
-          No pages match
+        <div className={cn("slash-menu-empty", MENU_PANEL_CLASS)} role="status">
+          <p className={MENU_EMPTY_CLASS}>No pages found</p>
         </div>
       );
     }
 
     return (
-      <div aria-label="Link to page" className="slash-menu" role="listbox">
+      <div aria-label="Link to page" className={cn("slash-menu", MENU_PANEL_CLASS)} role="listbox">
         {items.map((item, index) => (
           <button
             aria-selected={index === selectedIndex}
-            className="slash-menu-item"
+            className={cn(
+              MENU_ITEM_CLASS,
+              item.detail && MENU_ITEM_TWO_LINE_CLASS,
+              "hover:bg-accent"
+            )}
             data-selected={index === selectedIndex}
             key={item.id}
             onMouseDown={(e) => {
@@ -96,7 +110,11 @@ export const PageLinkList = forwardRef<PageLinkListRef, PageLinkListProps>(
             role="option"
             tabIndex={-1}
           >
-            <span className="slash-menu-item-title">{item.title || "Untitled"}</span>
+            <FileText aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{item.title || "Untitled"}</span>
+              {item.detail && <span className={MENU_ITEM_DETAIL_CLASS}>{item.detail}</span>}
+            </span>
           </button>
         ))}
       </div>
@@ -148,7 +166,9 @@ function renderPopup() {
 
       popup = tippy(document.body, {
         appendTo: () => document.body,
+        arrow: false,
         content: renderer.element,
+        duration: 0,
         getReferenceClientRect: props.clientRect as () => DOMRect,
         interactive: true,
         placement: "bottom-start",

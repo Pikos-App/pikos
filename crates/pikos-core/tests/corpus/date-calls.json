@@ -162,10 +162,50 @@
       "text": "12345"
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-15T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "2 hour"
+      },
+      "text": "2 hour workshop Dec 16 at 2pm"
+    },
+    {
       "input": "3rd draft review",
       "ref": "sun_noon",
       "result": null,
       "text": "3rd draft review"
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-15T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "5 min"
+      },
+      "text": "5 min break tomorrow 3pm"
     },
     {
       "input": "Buy a gift // remember #blue and ~folder !urgent tomorrow",
@@ -178,6 +218,43 @@
       "ref": "sun_noon",
       "result": null,
       "text": "Call"
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-15T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "Call Sam in five min"
+    },
+    {
+      "input": "Call fri 9:15am",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-20T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
     },
     {
       "input": "Call mom !r30",
@@ -223,6 +300,32 @@
       "text": "Call mom tomorrow at 3pm  "
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "sun_noon",
+      "result": null,
+      "text": "Call mom  "
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-15T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for five minutes"
+      },
+      "text": "Call mum for five minutes"
+    },
+    {
       "input": "Call mum.",
       "ref": "sun_noon",
       "result": null,
@@ -244,6 +347,191 @@
         "text": "on Thursday at 3:30pm"
       },
       "text": "Coffee with Jordan on Thursday at 3:30pm."
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
     },
     {
       "input": "Dentist tomorrow !r30",
@@ -295,6 +583,86 @@
       "text": "Evening review today 8pm"
     },
     {
+      "input": "Five min",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-15T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min"
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-15T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Dec 16, 2026 at 2pm  "
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-15T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Jan 2 at 9am"
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-15T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five minute"
+      },
+      "text": "Five minute journal"
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "sun_noon",
       "result": {
@@ -312,6 +680,48 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "sun_noon",
+      "result": null,
+      "text": "Gym    "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-19T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-16T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -380,6 +790,56 @@
       "ref": "sun_noon",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-03-20T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-16T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-03-20T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-16T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28"
+      },
+      "text": "Party Dec 28 until 11"
     },
     {
       "input": "Pay rent by May 1",
@@ -578,6 +1038,65 @@
       "text": "Review on May 24"
     },
     {
+      "input": "Review the week",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 7,
+        "start": "2026-03-22T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "the week"
+      },
+      "text": "Review the week"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-03-26T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-19T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-03-26T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-19T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
+    },
+    {
       "input": "STANDUP EVERY MONDAY at 9am",
       "ref": "sun_noon",
       "result": {
@@ -649,6 +1168,22 @@
       "text": "Standup  Apr 13 2026  4pm"
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 10,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4  "
+      },
+      "text": "Standup   Jan 4  "
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "sun_noon",
       "result": {
@@ -696,10 +1231,105 @@
       "text": "Submit timesheet  Mar 31 2026 "
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-12-29T09:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month"
+        ],
+        "index": 17,
+        "start": "2026-12-22T09:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 22 to Dec 29 at 9am"
+      },
+      "text": "Take antibiotics Dec 22 to Dec 29 at 9am"
+    },
+    {
       "input": "Task //",
       "ref": "sun_noon",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2027-01-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28 to Jan 3"
+      },
+      "text": "Trip and/or Dec 28 to Jan 3"
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "sun_noon",
+      "result": {
+        "end": "2026-04-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2026-03-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Mar 28 to Apr 3"
+      },
+      "text": "Trip and/or Mar 28 to Apr 3"
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-22T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for a week"
+      },
+      "text": "Vacation for a week"
     },
     {
       "input": "a // b // c",
@@ -973,6 +1603,26 @@
       "text": "call in 1 hour"
     },
     {
+      "input": "call in five min",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-15T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "call in five min"
+    },
+    {
       "input": "call last monday",
       "ref": "sun_noon",
       "result": {
@@ -1214,6 +1864,26 @@
         "text": "tomorrow"
       },
       "text": "check https://example.com/a//b tomorrow"
+    },
+    {
+      "input": "check within an hour",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-15T13:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "within an hour"
+      },
+      "text": "check within an hour"
     },
     {
       "input": "checkup every 6 months",
@@ -3096,6 +3766,84 @@
       "text": "team sync   at 4pm"
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-15T12:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-15T12:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-18T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-15T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
+    },
+    {
       "input": "the 1st time we met",
       "ref": "sun_noon",
       "result": null,
@@ -3736,10 +4484,50 @@
       "text": "12345"
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-18T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "2 hour"
+      },
+      "text": "2 hour workshop Dec 16 at 2pm"
+    },
+    {
       "input": "3rd draft review",
       "ref": "wed_noon",
       "result": null,
       "text": "3rd draft review"
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-18T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "5 min"
+      },
+      "text": "5 min break tomorrow 3pm"
     },
     {
       "input": "Buy a gift // remember #blue and ~folder !urgent tomorrow",
@@ -3752,6 +4540,43 @@
       "ref": "wed_noon",
       "result": null,
       "text": "Call"
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-18T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "Call Sam in five min"
+    },
+    {
+      "input": "Call fri 9:15am",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-20T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
     },
     {
       "input": "Call mom !r30",
@@ -3797,6 +4622,32 @@
       "text": "Call mom tomorrow at 3pm  "
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "wed_noon",
+      "result": null,
+      "text": "Call mom  "
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-18T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for five minutes"
+      },
+      "text": "Call mum for five minutes"
+    },
+    {
       "input": "Call mum.",
       "ref": "wed_noon",
       "result": null,
@@ -3818,6 +4669,191 @@
         "text": "on Thursday at 3:30pm"
       },
       "text": "Coffee with Jordan on Thursday at 3:30pm."
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
     },
     {
       "input": "Dentist tomorrow !r30",
@@ -3869,6 +4905,86 @@
       "text": "Evening review today 8pm"
     },
     {
+      "input": "Five min",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-18T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min"
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-18T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Dec 16, 2026 at 2pm  "
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-18T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Jan 2 at 9am"
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-18T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five minute"
+      },
+      "text": "Five minute journal"
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "wed_noon",
       "result": {
@@ -3886,6 +5002,48 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "wed_noon",
+      "result": null,
+      "text": "Gym    "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-19T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-19T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -3954,6 +5112,56 @@
       "ref": "wed_noon",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-03-27T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-23T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-03-27T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-23T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28"
+      },
+      "text": "Party Dec 28 until 11"
     },
     {
       "input": "Pay rent by May 1",
@@ -4152,6 +5360,65 @@
       "text": "Review on May 24"
     },
     {
+      "input": "Review the week",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 7,
+        "start": "2026-03-25T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "the week"
+      },
+      "text": "Review the week"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-03-19T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-19T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-03-19T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-19T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
+    },
+    {
       "input": "STANDUP EVERY MONDAY at 9am",
       "ref": "wed_noon",
       "result": {
@@ -4223,6 +5490,22 @@
       "text": "Standup  Apr 13 2026  4pm"
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 10,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4  "
+      },
+      "text": "Standup   Jan 4  "
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "wed_noon",
       "result": {
@@ -4270,10 +5553,105 @@
       "text": "Submit timesheet  Mar 31 2026 "
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-12-29T09:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month"
+        ],
+        "index": 17,
+        "start": "2026-12-22T09:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 22 to Dec 29 at 9am"
+      },
+      "text": "Take antibiotics Dec 22 to Dec 29 at 9am"
+    },
+    {
       "input": "Task //",
       "ref": "wed_noon",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2027-01-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28 to Jan 3"
+      },
+      "text": "Trip and/or Dec 28 to Jan 3"
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "wed_noon",
+      "result": {
+        "end": "2026-04-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2026-03-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Mar 28 to Apr 3"
+      },
+      "text": "Trip and/or Mar 28 to Apr 3"
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-25T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for a week"
+      },
+      "text": "Vacation for a week"
     },
     {
       "input": "a // b // c",
@@ -4547,6 +5925,26 @@
       "text": "call in 1 hour"
     },
     {
+      "input": "call in five min",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-18T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "call in five min"
+    },
+    {
       "input": "call last monday",
       "ref": "wed_noon",
       "result": {
@@ -4788,6 +6186,26 @@
         "text": "tomorrow"
       },
       "text": "check https://example.com/a//b tomorrow"
+    },
+    {
+      "input": "check within an hour",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-18T13:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "within an hour"
+      },
+      "text": "check within an hour"
     },
     {
       "input": "checkup every 6 months",
@@ -6670,6 +8088,84 @@
       "text": "team sync   at 4pm"
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-18T12:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-18T12:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-21T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-18T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
+    },
+    {
       "input": "the 1st time we met",
       "ref": "wed_noon",
       "result": null,
@@ -7310,10 +8806,50 @@
       "text": "12345"
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-16T10:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "2 hour"
+      },
+      "text": "2 hour workshop Dec 16 at 2pm"
+    },
+    {
       "input": "3rd draft review",
       "ref": "mon_morning",
       "result": null,
       "text": "3rd draft review"
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-16T08:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "5 min"
+      },
+      "text": "5 min break tomorrow 3pm"
     },
     {
       "input": "Buy a gift // remember #blue and ~folder !urgent tomorrow",
@@ -7326,6 +8862,43 @@
       "ref": "mon_morning",
       "result": null,
       "text": "Call"
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-16T08:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "Call Sam in five min"
+    },
+    {
+      "input": "Call fri 9:15am",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-20T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
     },
     {
       "input": "Call mom !r30",
@@ -7371,6 +8944,32 @@
       "text": "Call mom tomorrow at 3pm  "
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "mon_morning",
+      "result": null,
+      "text": "Call mom  "
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-16T08:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for five minutes"
+      },
+      "text": "Call mum for five minutes"
+    },
+    {
       "input": "Call mum.",
       "ref": "mon_morning",
       "result": null,
@@ -7392,6 +8991,191 @@
         "text": "on Thursday at 3:30pm"
       },
       "text": "Coffee with Jordan on Thursday at 3:30pm."
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
     },
     {
       "input": "Dentist tomorrow !r30",
@@ -7443,6 +9227,86 @@
       "text": "Evening review today 8pm"
     },
     {
+      "input": "Five min",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-16T08:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min"
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-16T08:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Dec 16, 2026 at 2pm  "
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-16T08:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Jan 2 at 9am"
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-16T08:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five minute"
+      },
+      "text": "Five minute journal"
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "mon_morning",
       "result": {
@@ -7460,6 +9324,48 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "mon_morning",
+      "result": null,
+      "text": "Gym    "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-19T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-17T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -7528,6 +9434,56 @@
       "ref": "mon_morning",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-03-20T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-16T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-03-20T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-16T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28"
+      },
+      "text": "Party Dec 28 until 11"
     },
     {
       "input": "Pay rent by May 1",
@@ -7726,6 +9682,65 @@
       "text": "Review on May 24"
     },
     {
+      "input": "Review the week",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 7,
+        "start": "2026-03-23T08:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "the week"
+      },
+      "text": "Review the week"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-03-19T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-19T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-03-19T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-19T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
+    },
+    {
       "input": "STANDUP EVERY MONDAY at 9am",
       "ref": "mon_morning",
       "result": {
@@ -7797,6 +9812,22 @@
       "text": "Standup  Apr 13 2026  4pm"
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 10,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4  "
+      },
+      "text": "Standup   Jan 4  "
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "mon_morning",
       "result": {
@@ -7844,10 +9875,105 @@
       "text": "Submit timesheet  Mar 31 2026 "
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-12-29T09:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month"
+        ],
+        "index": 17,
+        "start": "2026-12-22T09:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 22 to Dec 29 at 9am"
+      },
+      "text": "Take antibiotics Dec 22 to Dec 29 at 9am"
+    },
+    {
       "input": "Task //",
       "ref": "mon_morning",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2027-01-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28 to Jan 3"
+      },
+      "text": "Trip and/or Dec 28 to Jan 3"
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "mon_morning",
+      "result": {
+        "end": "2026-04-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2026-03-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Mar 28 to Apr 3"
+      },
+      "text": "Trip and/or Mar 28 to Apr 3"
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-23T08:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for a week"
+      },
+      "text": "Vacation for a week"
     },
     {
       "input": "a // b // c",
@@ -8121,6 +10247,26 @@
       "text": "call in 1 hour"
     },
     {
+      "input": "call in five min",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-16T08:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "call in five min"
+    },
+    {
       "input": "call last monday",
       "ref": "mon_morning",
       "result": {
@@ -8381,6 +10527,26 @@
         "text": "tomorrow"
       },
       "text": "check https://example.com/a//b tomorrow"
+    },
+    {
+      "input": "check within an hour",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-16T09:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "within an hour"
+      },
+      "text": "check within an hour"
     },
     {
       "input": "checkup every 6 months",
@@ -10263,6 +12429,84 @@
       "text": "team sync   at 4pm"
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-16T08:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-16T08:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-19T08:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-16T08:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
+    },
+    {
       "input": "the 1st time we met",
       "ref": "mon_morning",
       "result": null,
@@ -10903,10 +13147,50 @@
       "text": "12345"
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-22T00:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "2 hour"
+      },
+      "text": "2 hour workshop Dec 16 at 2pm"
+    },
+    {
       "input": "3rd draft review",
       "ref": "sat_late",
       "result": null,
       "text": "3rd draft review"
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-21T22:35:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "5 min"
+      },
+      "text": "5 min break tomorrow 3pm"
     },
     {
       "input": "Buy a gift // remember #blue and ~folder !urgent tomorrow",
@@ -10919,6 +13203,43 @@
       "ref": "sat_late",
       "result": null,
       "text": "Call"
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-21T22:35:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "Call Sam in five min"
+    },
+    {
+      "input": "Call fri 9:15am",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-27T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
     },
     {
       "input": "Call mom !r30",
@@ -10964,6 +13285,32 @@
       "text": "Call mom tomorrow at 3pm  "
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "sat_late",
+      "result": null,
+      "text": "Call mom  "
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-21T22:35:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for five minutes"
+      },
+      "text": "Call mum for five minutes"
+    },
+    {
       "input": "Call mum.",
       "ref": "sat_late",
       "result": null,
@@ -10985,6 +13332,191 @@
         "text": "on Thursday at 3:30pm"
       },
       "text": "Coffee with Jordan on Thursday at 3:30pm."
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "sat_late",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
     },
     {
       "input": "Dentist tomorrow !r30",
@@ -11036,6 +13568,86 @@
       "text": "Evening review today 8pm"
     },
     {
+      "input": "Five min",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-21T22:35:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min"
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-21T22:35:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Dec 16, 2026 at 2pm  "
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-21T22:35:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Jan 2 at 9am"
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-21T22:35:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five minute"
+      },
+      "text": "Five minute journal"
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "sat_late",
       "result": {
@@ -11053,6 +13665,48 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "sat_late",
+      "result": null,
+      "text": "Gym    "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-26T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-22T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -11121,6 +13775,56 @@
       "ref": "sat_late",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-03-27T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-23T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-03-27T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-23T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28"
+      },
+      "text": "Party Dec 28 until 11"
     },
     {
       "input": "Pay rent by May 1",
@@ -11319,6 +14023,65 @@
       "text": "Review on May 24"
     },
     {
+      "input": "Review the week",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 7,
+        "start": "2026-03-28T22:30:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "the week"
+      },
+      "text": "Review the week"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-04-02T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-26T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-04-02T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-03-26T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
+    },
+    {
       "input": "STANDUP EVERY MONDAY at 9am",
       "ref": "sat_late",
       "result": {
@@ -11390,6 +14153,22 @@
       "text": "Standup  Apr 13 2026  4pm"
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 10,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4  "
+      },
+      "text": "Standup   Jan 4  "
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "sat_late",
       "result": {
@@ -11437,10 +14216,105 @@
       "text": "Submit timesheet  Mar 31 2026 "
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-12-29T09:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month"
+        ],
+        "index": 17,
+        "start": "2026-12-22T09:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 22 to Dec 29 at 9am"
+      },
+      "text": "Take antibiotics Dec 22 to Dec 29 at 9am"
+    },
+    {
       "input": "Task //",
       "ref": "sat_late",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "sat_late",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "sat_late",
+      "result": {
+        "end": "2027-01-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28 to Jan 3"
+      },
+      "text": "Trip and/or Dec 28 to Jan 3"
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "sat_late",
+      "result": {
+        "end": "2026-04-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2026-03-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Mar 28 to Apr 3"
+      },
+      "text": "Trip and/or Mar 28 to Apr 3"
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-28T22:30:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for a week"
+      },
+      "text": "Vacation for a week"
     },
     {
       "input": "a // b // c",
@@ -11714,6 +14588,26 @@
       "text": "call in 1 hour"
     },
     {
+      "input": "call in five min",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-21T22:35:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "call in five min"
+    },
+    {
       "input": "call last monday",
       "ref": "sat_late",
       "result": {
@@ -11917,6 +14811,26 @@
         "text": "tomorrow"
       },
       "text": "check https://example.com/a//b tomorrow"
+    },
+    {
+      "input": "check within an hour",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-21T23:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "within an hour"
+      },
+      "text": "check within an hour"
     },
     {
       "input": "checkup every 6 months",
@@ -13799,6 +16713,84 @@
       "text": "team sync   at 4pm"
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-21T22:42:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-21T22:42:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-24T22:30:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-21T22:35:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
+    },
+    {
       "input": "the 1st time we met",
       "ref": "sat_late",
       "result": null,
@@ -14439,10 +17431,50 @@
       "text": "12345"
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-28T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "2 hour"
+      },
+      "text": "2 hour workshop Dec 16 at 2pm"
+    },
+    {
       "input": "3rd draft review",
       "ref": "dst_eve",
       "result": null,
       "text": "3rd draft review"
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-28T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "5 min"
+      },
+      "text": "5 min break tomorrow 3pm"
     },
     {
       "input": "Buy a gift // remember #blue and ~folder !urgent tomorrow",
@@ -14455,6 +17487,43 @@
       "ref": "dst_eve",
       "result": null,
       "text": "Call"
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-28T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "Call Sam in five min"
+    },
+    {
+      "input": "Call fri 9:15am",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-04-03T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
     },
     {
       "input": "Call mom !r30",
@@ -14500,6 +17569,32 @@
       "text": "Call mom tomorrow at 3pm  "
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "dst_eve",
+      "result": null,
+      "text": "Call mom  "
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-03-28T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for five minutes"
+      },
+      "text": "Call mum for five minutes"
+    },
+    {
       "input": "Call mum.",
       "ref": "dst_eve",
       "result": null,
@@ -14521,6 +17616,191 @@
         "text": "on Thursday at 3:30pm"
       },
       "text": "Coffee with Jordan on Thursday at 3:30pm."
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
     },
     {
       "input": "Dentist tomorrow !r30",
@@ -14572,6 +17852,86 @@
       "text": "Evening review today 8pm"
     },
     {
+      "input": "Five min",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-28T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min"
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-28T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Dec 16, 2026 at 2pm  "
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-28T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Jan 2 at 9am"
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-03-28T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five minute"
+      },
+      "text": "Five minute journal"
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "dst_eve",
       "result": {
@@ -14589,6 +17949,48 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "dst_eve",
+      "result": null,
+      "text": "Gym    "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-04-02T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-29T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -14657,6 +18059,56 @@
       "ref": "dst_eve",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-04-03T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-30T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-04-03T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2026-03-30T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28"
+      },
+      "text": "Party Dec 28 until 11"
     },
     {
       "input": "Pay rent by May 1",
@@ -14855,6 +18307,65 @@
       "text": "Review on May 24"
     },
     {
+      "input": "Review the week",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 7,
+        "start": "2026-04-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "the week"
+      },
+      "text": "Review the week"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-04-09T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-04-02T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-04-09T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2026-04-02T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
+    },
+    {
       "input": "STANDUP EVERY MONDAY at 9am",
       "ref": "dst_eve",
       "result": {
@@ -14926,6 +18437,22 @@
       "text": "Standup  Apr 13 2026  4pm"
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 10,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4  "
+      },
+      "text": "Standup   Jan 4  "
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "dst_eve",
       "result": {
@@ -14973,10 +18500,105 @@
       "text": "Submit timesheet  Mar 31 2026 "
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-12-29T09:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month"
+        ],
+        "index": 17,
+        "start": "2026-12-22T09:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 22 to Dec 29 at 9am"
+      },
+      "text": "Take antibiotics Dec 22 to Dec 29 at 9am"
+    },
+    {
       "input": "Task //",
       "ref": "dst_eve",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2027-01-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28 to Jan 3"
+      },
+      "text": "Trip and/or Dec 28 to Jan 3"
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "dst_eve",
+      "result": {
+        "end": "2026-04-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2026-03-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Mar 28 to Apr 3"
+      },
+      "text": "Trip and/or Mar 28 to Apr 3"
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-04-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for a week"
+      },
+      "text": "Vacation for a week"
     },
     {
       "input": "a // b // c",
@@ -15250,6 +18872,26 @@
       "text": "call in 1 hour"
     },
     {
+      "input": "call in five min",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-28T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "call in five min"
+    },
+    {
       "input": "call last monday",
       "ref": "dst_eve",
       "result": {
@@ -15491,6 +19133,26 @@
         "text": "tomorrow"
       },
       "text": "check https://example.com/a//b tomorrow"
+    },
+    {
+      "input": "check within an hour",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2026-03-28T13:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "within an hour"
+      },
+      "text": "check within an hour"
     },
     {
       "input": "checkup every 6 months",
@@ -17373,6 +21035,84 @@
       "text": "team sync   at 4pm"
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-28T12:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-28T12:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-31T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-28T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
+    },
+    {
       "input": "the 1st time we met",
       "ref": "dst_eve",
       "result": null,
@@ -18013,10 +21753,50 @@
       "text": "12345"
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2024-02-29T11:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "2 hour"
+      },
+      "text": "2 hour workshop Dec 16 at 2pm"
+    },
+    {
       "input": "3rd draft review",
       "ref": "leap_day",
       "result": null,
       "text": "3rd draft review"
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2024-02-29T09:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "5 min"
+      },
+      "text": "5 min break tomorrow 3pm"
     },
     {
       "input": "Buy a gift // remember #blue and ~folder !urgent tomorrow",
@@ -18029,6 +21809,43 @@
       "ref": "leap_day",
       "result": null,
       "text": "Call"
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2024-02-29T09:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "Call Sam in five min"
+    },
+    {
+      "input": "Call fri 9:15am",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2024-03-01T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
     },
     {
       "input": "Call mom !r30",
@@ -18074,6 +21891,32 @@
       "text": "Call mom tomorrow at 3pm  "
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "leap_day",
+      "result": null,
+      "text": "Call mom  "
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2024-02-29T09:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for five minutes"
+      },
+      "text": "Call mum for five minutes"
+    },
+    {
       "input": "Call mum.",
       "ref": "leap_day",
       "result": null,
@@ -18095,6 +21938,191 @@
         "text": "on Thursday at 3:30pm"
       },
       "text": "Coffee with Jordan on Thursday at 3:30pm."
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "leap_day",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2024-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2024-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "leap_day",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "leap_day",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2024-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "leap_day",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
     },
     {
       "input": "Dentist tomorrow !r30",
@@ -18146,6 +22174,86 @@
       "text": "Evening review today 8pm"
     },
     {
+      "input": "Five min",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2024-02-29T09:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min"
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2024-02-29T09:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Dec 16, 2026 at 2pm  "
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2024-02-29T09:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Jan 2 at 9am"
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2024-02-29T09:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five minute"
+      },
+      "text": "Five minute journal"
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "leap_day",
       "result": {
@@ -18163,6 +22271,48 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "leap_day",
+      "result": null,
+      "text": "Gym    "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2024-02-29T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2024-03-01T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -18231,6 +22381,56 @@
       "ref": "leap_day",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-03-08T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2024-03-04T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-03-08T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2024-03-04T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2024-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28"
+      },
+      "text": "Party Dec 28 until 11"
     },
     {
       "input": "Pay rent by May 1",
@@ -18429,6 +22629,65 @@
       "text": "Review on May 24"
     },
     {
+      "input": "Review the week",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 7,
+        "start": "2024-03-07T09:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "the week"
+      },
+      "text": "Review the week"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-02-29T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2024-02-29T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-02-29T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2024-02-29T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
+    },
+    {
       "input": "STANDUP EVERY MONDAY at 9am",
       "ref": "leap_day",
       "result": {
@@ -18500,6 +22759,22 @@
       "text": "Standup  Mar 13 2024  4pm"
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 10,
+        "start": "2025-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4  "
+      },
+      "text": "Standup   Jan 4  "
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "leap_day",
       "result": {
@@ -18547,10 +22822,105 @@
       "text": "Submit timesheet  Feb 29 2024 "
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-12-29T09:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month"
+        ],
+        "index": 17,
+        "start": "2024-12-22T09:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 22 to Dec 29 at 9am"
+      },
+      "text": "Take antibiotics Dec 22 to Dec 29 at 9am"
+    },
+    {
       "input": "Task //",
       "ref": "leap_day",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "leap_day",
+      "result": {
+        "end": "2025-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2025-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "leap_day",
+      "result": {
+        "end": "2025-01-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2024-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28 to Jan 3"
+      },
+      "text": "Trip and/or Dec 28 to Jan 3"
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "leap_day",
+      "result": {
+        "end": "2024-04-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2024-03-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Mar 28 to Apr 3"
+      },
+      "text": "Trip and/or Mar 28 to Apr 3"
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2024-03-07T09:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for a week"
+      },
+      "text": "Vacation for a week"
     },
     {
       "input": "a // b // c",
@@ -18824,6 +23194,26 @@
       "text": "call in 1 hour"
     },
     {
+      "input": "call in five min",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2024-02-29T09:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "call in five min"
+    },
+    {
       "input": "call last monday",
       "ref": "leap_day",
       "result": {
@@ -19065,6 +23455,26 @@
         "text": "tomorrow"
       },
       "text": "check https://example.com/a//b tomorrow"
+    },
+    {
+      "input": "check within an hour",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2024-02-29T10:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "within an hour"
+      },
+      "text": "check within an hour"
     },
     {
       "input": "checkup every 6 months",
@@ -20934,6 +25344,84 @@
       "text": "team sync   at 4pm"
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2024-02-29T09:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2024-02-29T09:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2024-03-03T09:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2024-02-29T09:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
+    },
+    {
       "input": "the 1st time we met",
       "ref": "leap_day",
       "result": null,
@@ -21574,10 +26062,50 @@
       "text": "12345"
     },
     {
+      "input": "2 hour workshop Dec 16 at 2pm",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2027-01-01T01:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "2 hour"
+      },
+      "text": "2 hour workshop Dec 16 at 2pm"
+    },
+    {
       "input": "3rd draft review",
       "ref": "year_end",
       "result": null,
       "text": "3rd draft review"
+    },
+    {
+      "input": "5 min break tomorrow 3pm",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-12-31T23:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "5 min"
+      },
+      "text": "5 min break tomorrow 3pm"
     },
     {
       "input": "Buy a gift // remember #blue and ~folder !urgent tomorrow",
@@ -21590,6 +26118,43 @@
       "ref": "year_end",
       "result": null,
       "text": "Call"
+    },
+    {
+      "input": "Call Sam in five min",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-12-31T23:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "Call Sam in five min"
+    },
+    {
+      "input": "Call fri 9:15am",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2027-01-01T09:15:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "fri 9:15am"
+      },
+      "text": "Call fri 9:15am"
     },
     {
       "input": "Call mom !r30",
@@ -21635,6 +26200,32 @@
       "text": "Call mom tomorrow at 3pm  "
     },
     {
+      "input": "Call mom until Friday",
+      "ref": "year_end",
+      "result": null,
+      "text": "Call mom  "
+    },
+    {
+      "input": "Call mum for five minutes",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2026-12-31T23:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for five minutes"
+      },
+      "text": "Call mum for five minutes"
+    },
+    {
       "input": "Call mum.",
       "ref": "year_end",
       "result": null,
@@ -21656,6 +26247,191 @@
         "text": "on Thursday at 3:30pm"
       },
       "text": "Coffee with Jordan on Thursday at 3:30pm."
+    },
+    {
+      "input": "Conference Dec 14 2026 through Dec 18 2026",
+      "ref": "year_end",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Dec 14 2026 to Dec 18 2026"
+    },
+    {
+      "input": "Conference Dec 14 till Dec 18",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2027-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18"
+      },
+      "text": "Conference Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Dec 14 until Dec 18 #work !high",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2027-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 14 to Dec 18    "
+      },
+      "text": "Conference Dec 14 to Dec 18    "
+    },
+    {
+      "input": "Conference Dec 14, 2026 through 18",
+      "ref": "year_end",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14 to 18 2026"
+      },
+      "text": "Conference Dec 14 to 18 2026"
+    },
+    {
+      "input": "Conference Dec 14, 2026 – Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 14, 2026 – Dec 18, 2026"
+      },
+      "text": "Conference Dec 14, 2026 – Dec 18, 2026"
+    },
+    {
+      "input": "Conference Dec 28, 2026 through Jan 2, 2027",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-01-02T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Dec 28 2026 to Jan 2 2027"
+      },
+      "text": "Conference Dec 28 2026 to Jan 2 2027"
+    },
+    {
+      "input": "Conference December 14, 2026 through December 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "December 14 2026 to December 18 2026"
+      },
+      "text": "Conference December 14 2026 to December 18 2026"
+    },
+    {
+      "input": "Conference Mon Dec 14 through Fri Dec 18",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 11,
+        "start": "2027-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "weekday"
+        ],
+        "text": "Mon Dec 14 to Dec 18"
+      },
+      "text": "Conference Mon Dec 14 to Dec 18"
+    },
+    {
+      "input": "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      "ref": "year_end",
+      "result": {
+        "end": "2026-12-18T12:00:00",
+        "endCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "index": 11,
+        "start": "2026-12-14T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "Monday, Dec 14 2026 to Dec 18 2026"
+      },
+      "text": "Conference Monday, Dec 14 2026 to Dec 18 2026"
     },
     {
       "input": "Dentist tomorrow !r30",
@@ -21707,6 +26483,86 @@
       "text": "Evening review today 8pm"
     },
     {
+      "input": "Five min",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-12-31T23:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min"
+    },
+    {
+      "input": "Five min Dec 16, 2026 at 2pm for 5m",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-12-31T23:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Dec 16, 2026 at 2pm  "
+    },
+    {
+      "input": "Five min Jan 2 at 9am",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-12-31T23:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five min"
+      },
+      "text": "Five min Jan 2 at 9am"
+    },
+    {
+      "input": "Five minute journal",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 0,
+        "start": "2026-12-31T23:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "Five minute"
+      },
+      "text": "Five minute journal"
+    },
+    {
       "input": "Groceries for 2h tomorrow at 3pm remind 30 minutes before",
       "ref": "year_end",
       "result": {
@@ -21724,6 +26580,48 @@
         "text": "tomorrow at 3pm"
       },
       "text": "Groceries   tomorrow at 3pm  \u0000\u0001\u0000 "
+    },
+    {
+      "input": "Gym daily through friday",
+      "ref": "year_end",
+      "result": null,
+      "text": "Gym    "
+    },
+    {
+      "input": "Lunch thursday 2:30pm",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2027-01-07T14:30:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 2:30pm"
+      },
+      "text": "Lunch thursday 2:30pm"
+    },
+    {
+      "input": "Lunch tomorrow at 2pm for an hour",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2027-01-01T14:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "tomorrow at 2pm"
+      },
+      "text": "Lunch tomorrow at 2pm  "
     },
     {
       "input": "MEETING TOMORROW AT 2PM",
@@ -21792,6 +26690,56 @@
       "ref": "year_end",
       "result": null,
       "text": "Notes"
+    },
+    {
+      "input": "Offsite Mon through Fri",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Mon to Fri"
+      },
+      "text": "Offsite Mon to Fri"
+    },
+    {
+      "input": "Offsite Monday until Friday",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "weekday"
+        ],
+        "index": 8,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "weekday"
+        ],
+        "text": "Monday to Friday"
+      },
+      "text": "Offsite Monday to Friday"
+    },
+    {
+      "input": "Party Dec 28 until 11",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2027-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28"
+      },
+      "text": "Party Dec 28 until 11"
     },
     {
       "input": "Pay rent by May 1",
@@ -21990,6 +26938,65 @@
       "text": "Review on May 24"
     },
     {
+      "input": "Review the week",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 7,
+        "start": "2027-01-07T23:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "the week"
+      },
+      "text": "Review the week"
+    },
+    {
+      "input": "Review thursday 3 to 4pm",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-01-14T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2027-01-07T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3 to 4pm"
+      },
+      "text": "Review thursday 3 to 4pm"
+    },
+    {
+      "input": "Review thursday 3-4pm",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-01-14T16:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "index": 7,
+        "start": "2027-01-07T15:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "weekday"
+        ],
+        "text": "thursday 3-4pm"
+      },
+      "text": "Review thursday 3-4pm"
+    },
+    {
       "input": "STANDUP EVERY MONDAY at 9am",
       "ref": "year_end",
       "result": {
@@ -22061,6 +27068,22 @@
       "text": "Standup  Jan 13 2027  4pm"
     },
     {
+      "input": "Standup m/w/f Jan 4 until Jan 15",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 10,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4  "
+      },
+      "text": "Standup   Jan 4  "
+    },
+    {
       "input": "Stretch in the evening",
       "ref": "year_end",
       "result": {
@@ -22108,10 +27131,105 @@
       "text": "Submit timesheet  Dec 31 2026 "
     },
     {
+      "input": "Take antibiotics Dec 22 until Dec 29 at 9am",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-12-29T09:00:00",
+        "endCertain": [
+          "hour",
+          "minute",
+          "day",
+          "month"
+        ],
+        "index": 17,
+        "start": "2027-12-22T09:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 22 to Dec 29 at 9am"
+      },
+      "text": "Take antibiotics Dec 22 to Dec 29 at 9am"
+    },
+    {
       "input": "Task //",
       "ref": "year_end",
       "result": null,
       "text": "Task"
+    },
+    {
+      "input": "Trip Jan 4 until Jan 8",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-01-08T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 5,
+        "start": "2027-01-04T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Jan 4 to Jan 8"
+      },
+      "text": "Trip Jan 4 to Jan 8"
+    },
+    {
+      "input": "Trip and/or Dec 28 until Jan 3",
+      "ref": "year_end",
+      "result": {
+        "end": "2028-01-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2027-12-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Dec 28 to Jan 3"
+      },
+      "text": "Trip and/or Dec 28 to Jan 3"
+    },
+    {
+      "input": "Trip and/or Mar 28 until Apr 3",
+      "ref": "year_end",
+      "result": {
+        "end": "2027-04-03T12:00:00",
+        "endCertain": [
+          "day",
+          "month"
+        ],
+        "index": 12,
+        "start": "2027-03-28T12:00:00",
+        "startCertain": [
+          "day",
+          "month"
+        ],
+        "text": "Mar 28 to Apr 3"
+      },
+      "text": "Trip and/or Mar 28 to Apr 3"
+    },
+    {
+      "input": "Vacation for a week",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 9,
+        "start": "2027-01-07T23:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "for a week"
+      },
+      "text": "Vacation for a week"
     },
     {
       "input": "a // b // c",
@@ -22385,6 +27503,26 @@
       "text": "call in 1 hour"
     },
     {
+      "input": "call in five min",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-12-31T23:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in five min"
+      },
+      "text": "call in five min"
+    },
+    {
       "input": "call last monday",
       "ref": "year_end",
       "result": {
@@ -22588,6 +27726,26 @@
         "text": "tomorrow"
       },
       "text": "check https://example.com/a//b tomorrow"
+    },
+    {
+      "input": "check within an hour",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 6,
+        "start": "2027-01-01T00:00:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "within an hour"
+      },
+      "text": "check within an hour"
     },
     {
       "input": "checkup every 6 months",
@@ -24468,6 +29626,84 @@
         "text": "at 4pm"
       },
       "text": "team sync   at 4pm"
+    },
+    {
+      "input": "test in 12 minutes for 1h",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-12-31T23:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-12-31T23:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2027-01-03T23:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-12-31T23:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
     },
     {
       "input": "the 1st time we met",

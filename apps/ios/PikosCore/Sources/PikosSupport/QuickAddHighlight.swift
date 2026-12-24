@@ -38,28 +38,57 @@ public enum QuickAddHighlight {
         let kept = commonSubsequence(lineWords, titleWords)
 
         for (index, word) in considered.enumerated() where !kept.contains(index) {
+            if let previous = tokens.last, previous.range.upperBound == word.range.lowerBound {
+                tokens[tokens.count - 1] = Token(
+                    range: previous.range.lowerBound..<word.range.upperBound, kind: previous.kind)
+                continue
+            }
+
             tokens.append(Token(range: word.range, kind: kind(of: line[word.range])))
         }
         return tokens.sorted { $0.range.lowerBound < $1.range.lowerBound }
+    }
+
+    /// The line without the words read as a date or a time, for a date the controls hold instead.
+    /// A repeat's or a reminder's words are `when` too, so a caller with either keeps the line.
+    public static func removingWhen(from line: String, title: String) -> String {
+        var kept = ""
+        var from = line.startIndex
+        for token in tokens(in: line, title: title) where token.kind == .when {
+            kept += line[from..<token.range.lowerBound]
+            from = line[token.range.upperBound...].firstIndex { !$0.isWhitespace } ?? line.endIndex
+        }
+
+        return kept + line[from...]
     }
 
     private struct Word {
         let range: Range<String.Index>
     }
 
+    /// Each end mark is a word of its own, because the parser moves one left behind by a token onto
+    /// the word before it: "dentist thursday !" is titled "dentist!".
     private static func split(_ text: String) -> [Word] {
         var words: [Word] = []
         var start: String.Index?
         for index in text.indices {
             if text[index].isWhitespace {
-                if let begun = start { words.append(Word(range: begun..<index)) }
+                if let begun = start { words += splitEndMarks(text, begun..<index) }
                 start = nil
             } else if start == nil {
                 start = index
             }
         }
-        if let begun = start { words.append(Word(range: begun..<text.endIndex)) }
+        if let begun = start { words += splitEndMarks(text, begun..<text.endIndex) }
         return words
+    }
+
+    private static func splitEndMarks(_ text: String, _ range: Range<String.Index>) -> [Word] {
+        let marks = text[range].reversed().prefix { ".!?".contains($0) }.count
+        let bodyEnd = text.index(range.upperBound, offsetBy: -marks)
+        let body = bodyEnd > range.lowerBound ? [Word(range: range.lowerBound..<bodyEnd)] : []
+
+        return body + text[bodyEnd..<range.upperBound].indices.map { Word(range: $0..<text.index(after: $0)) }
     }
 
     private static func normalised(_ word: String) -> String {

@@ -1,80 +1,223 @@
-import type { OverflowPill as OverflowPillData, PageSummary } from "@pikos/core";
-import { formatTimeRange, parseLocalISO, viewerEnd, viewerStart } from "@pikos/core";
+import type {
+  CalendarBlock,
+  OverflowPill as OverflowPillData,
+  VirtualOccurrence,
+} from "@pikos/core";
+import { DEFAULT_EVENT_COLOR, formatTimeRange, isDone } from "@pikos/core";
+import { Repeat2 } from "lucide-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
+import { RepeatMark, TaskCheckbox } from "@/shared/components/TaskCheckbox";
+import { usePages } from "@/shared/context/PagesContext";
+
+import { useBlockHighlight } from "../hooks/useBlockHighlight";
+import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
+import { useRecurringActions } from "../hooks/useRecurringActions";
+import { blockKeys } from "../utils/blockKeys";
+import { repeatsPhrase, timedBlockLabel } from "../utils/blockLabel";
+import { chipFolderStyle, DONE_BLOCK_CLASS } from "../utils/calendarColors";
+import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
+import { BlockPopoverContent } from "./BlockPopoverContent";
+import { CalendarBlockMenu } from "./CalendarBlockMenu";
+import { PageBlockPopover } from "./PageBlockPopover";
+import { VirtualPageBlockPopover } from "./VirtualPageBlockPopover";
 
 interface OverflowPillProps {
   pill: OverflowPillData;
-  pagesById: Map<string, PageSummary>;
+  folderColors: Map<string, string>;
+  /** The key each done copy takes over from its open occurrence, from `occurrenceKeys`. */
+  occurrences: Map<string, string>;
   onOpen: (pageId: string) => void;
 }
 
-export function OverflowPill({ onOpen, pagesById, pill }: OverflowPillProps) {
-  const items = pill.pageIds
-    .map((id) => pagesById.get(id))
-    .filter((p): p is PageSummary => p != null);
+/** What a pill and its list call their pages: "3 more at 9am", or "3 more" for a collapsed band. */
+function moreLabel(pill: OverflowPillData): string {
+  const count = pill.blocks.length;
+  return pill.when ? `${count} more ${pill.when}` : `${count} more`;
+}
+
+export function OverflowPill({ folderColors, occurrences, onOpen, pill }: OverflowPillProps) {
+  const pages = pill.blocks.map((b) => b.page);
+  const { highlightRef, isHighlighted } = useBlockHighlight(pages);
+  const count = pill.blocks.length;
+  const titles = pages.map((p) => p.title || "Untitled").join(", ");
+  const noun = count === 1 ? "page" : "pages";
+  const spokenWhen = pill.when ? ` ${pill.when}` : "";
+  // Keyed as their blocks are, so a ticked row stays the same element and fades where it is.
+  const rowKeys = blockKeys(pill.blocks, occurrences);
 
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
-          aria-label={`${pill.pageIds.length} more events`}
+          aria-label={`${count} more ${noun}${spokenWhen}: ${titles}`}
           className={cn(
-            "absolute z-30 flex cursor-pointer items-center justify-center overflow-hidden select-none",
-            "type-ui-sm border border-dashed border-border/60 bg-background px-1.5 pb-px leading-none whitespace-nowrap text-subtle",
+            "absolute z-30 flex items-center justify-center overflow-hidden select-none",
+            "type-ui-sm border border-dashed border-border/60 bg-background px-1 pb-px leading-none whitespace-nowrap text-subtle tabular-nums",
             "transition-colors hover:border-border/80 hover:bg-accent hover:text-foreground",
-            "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            "focus-ring",
+            isHighlighted && "animate-highlight-flash"
           )}
           data-cal-no-create
           onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
+          ref={highlightRef}
           style={{
             height: pill.height,
             left: `${pill.leftPct}%`,
             top: pill.top,
-            width: `calc(${pill.widthPct}% - 2px)`,
+            width: `${pill.widthPct}%`,
           }}
         >
-          +{pill.pageIds.length}
-          {!pill.countOnly && " more"}
+          +{count}
+          {!pill.countOnly && ` ${pill.when ?? "more"}`}
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-1.5" side="bottom" sideOffset={4}>
-        <div className="type-ui-sm px-2 py-1 text-subtle">{items.length} events hidden</div>
-        <div className="flex flex-col">
-          {items.map((p) => {
-            // The cell placed these in the viewer's zone; the times listed under
-            // it have to agree or the popover contradicts the grid behind it.
-            const startIso = viewerStart(p);
-            const endIso = viewerEnd(p);
-            const start = startIso ? parseLocalISO(startIso) : null;
-            const end = endIso ? parseLocalISO(endIso) : null;
-            const time =
-              start && end
-                ? formatTimeRange(start, end)
-                : start
-                  ? formatTimeRange(start, start)
-                  : "";
-            return (
-              <button
-                className="flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-accent"
-                key={p.id}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpen(p.id);
-                }}
-                onMouseDown={(e) => e.stopPropagation()}
-              >
-                <span className="type-body-sm min-w-0 truncate font-medium text-foreground">
-                  {p.title || "Untitled"}
-                </span>
-                <span className="type-ui-sm shrink-0 text-subtle">{time}</span>
-              </button>
-            );
-          })}
+        <div className="type-ui-sm px-2 py-1 text-subtle">{moreLabel(pill)}</div>
+        <div aria-label={moreLabel(pill)} className="flex flex-col" data-overflow-list role="group">
+          {pill.blocks.map((block, i) => (
+            <OverflowRow
+              block={block}
+              folderColor={block.page.folderId ? folderColors.get(block.page.folderId) : undefined}
+              key={rowKeys[i]}
+              onOpen={onOpen}
+            />
+          ))}
         </div>
       </PopoverContent>
+    </Popover>
+  );
+}
+
+interface OverflowRowProps {
+  block: CalendarBlock;
+  folderColor: string | undefined;
+  onOpen: (pageId: string) => void;
+}
+
+/** Moves focus to the row `step` away in the same list, stopping at either end. */
+function focusRow(from: HTMLElement, step: 1 | -1) {
+  const rows = [
+    ...(from
+      .closest("[data-overflow-list]")
+      ?.querySelectorAll<HTMLElement>("[data-overflow-row]") ?? []),
+  ];
+  rows[rows.indexOf(from) + step]?.focus();
+}
+
+/** One folded page in the overflow list, acting as its block would: tick, popover, menu, open. */
+function OverflowRow({ block, folderColor, onOpen }: OverflowRowProps) {
+  const { endDate, page, startDate } = block;
+  const { recurrenceRules } = usePages();
+  const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
+  const {
+    handleClick,
+    handlePopoverOpenChange,
+    popoverOpen,
+    setPopoverOpen,
+    suppressPendingClick,
+  } = useCalendarBlockPopover({ onDoubleClick: () => onOpen(page.id) });
+  const done = isDone(page);
+  const time = formatTimeRange(startDate, endDate);
+  const label = timedBlockLabel(page, startDate, time, repeatsPhrase(page, recurrenceRules));
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
+    const isDelete = e.key === "Backspace" && (e.metaKey || e.ctrlKey);
+    const isArrow = e.key === "ArrowDown" || e.key === "ArrowUp";
+    const isOurs = e.key === " " || e.key === "Enter" || isDelete || isArrow;
+    if (!isOurs) return;
+
+    // The list's keys, not the page list's behind it.
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === " " && showsCheckbox) toggleStatus();
+    if (e.key === "Enter") onOpen(page.id);
+    if (isDelete) deleteBlock();
+    if (isArrow) focusRow(e.currentTarget, e.key === "ArrowDown" ? 1 : -1);
+  }
+
+  function handleCheckboxClick(e: React.MouseEvent) {
+    e.stopPropagation();
+    suppressPendingClick();
+    toggleStatus();
+  }
+
+  function handleDelete() {
+    setPopoverOpen(false);
+    deleteBlock();
+  }
+
+  return (
+    <Popover onOpenChange={handlePopoverOpenChange} open={popoverOpen}>
+      <CalendarBlockMenu
+        onOpen={() => {
+          suppressPendingClick();
+          setPopoverOpen(false);
+        }}
+        onRename={() => setPopoverOpen(true)}
+        page={page}
+      >
+        <PopoverTrigger asChild>
+          <button
+            aria-label={label}
+            className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left outline-none select-none hover:bg-accent focus-visible:bg-accent"
+            data-overflow-row
+            onClick={handleClick}
+            onKeyDown={handleKeyDown}
+            onMouseDown={(e) => e.stopPropagation()}
+            type="button"
+          >
+            <span
+              className={cn("flex min-w-0 flex-1 items-center gap-2", done && DONE_BLOCK_CLASS)}
+            >
+              {showsCheckbox ? (
+                <TaskCheckbox
+                  as="span"
+                  borderColor={folderColor ?? DEFAULT_EVENT_COLOR}
+                  checked={done}
+                  onChange={handleCheckboxClick}
+                  size="sm"
+                />
+              ) : (
+                <RepeatMark className="text-subtle" size="sm" />
+              )}
+              <span
+                aria-hidden
+                className="w-[3px] shrink-0 self-stretch rounded-full bg-(--event-color)"
+                style={chipFolderStyle(folderColor)}
+              />
+              <span className="type-body-sm min-w-0 flex-1 truncate font-medium! text-foreground">
+                {page.title || "Untitled"}
+              </span>
+              {page.isRecurring && showsCheckbox && (
+                <Repeat2 aria-hidden className="size-3 shrink-0 text-subtle" strokeWidth={2} />
+              )}
+              <SyncSourceIcon className="h-3 w-3 shrink-0" syncState={page.syncState} />
+              <span className="type-ui-sm shrink-0 text-subtle tabular-nums">{time}</span>
+            </span>
+          </button>
+        </PopoverTrigger>
+      </CalendarBlockMenu>
+      <BlockPopoverContent align="start" side="right" sideOffset={8}>
+        {isVirtual ? (
+          <VirtualPageBlockPopover
+            onClose={() => setPopoverOpen(false)}
+            onDelete={handleDelete}
+            page={page as VirtualOccurrence}
+          />
+        ) : (
+          <PageBlockPopover
+            onClose={() => setPopoverOpen(false)}
+            onDelete={handleDelete}
+            onRemoveDate={() => setPopoverOpen(false)}
+            page={page}
+          />
+        )}
+        {popoverOpen && <BlockDeleteShortcut onDelete={handleDelete} />}
+      </BlockPopoverContent>
     </Popover>
   );
 }

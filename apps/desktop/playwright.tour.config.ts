@@ -9,7 +9,8 @@ import { resolve } from "node:path";
  * and a third with a calendar's mirrors, none of which the suite's shared server
  * on 1421 can be.
  *
- * Usage: scripts/desktop-screen-tour.sh, or pnpm --filter @pikos/desktop screen:tour
+ * Usage: scripts/desktop-screen-tour.sh, or pnpm --filter @pikos/desktop screen:tour.
+ * PIKOS_TOUR_CONTRAST=more shoots both themes as macOS's Increase Contrast draws them.
  */
 
 const TOUR_PORT = 1424;
@@ -33,6 +34,7 @@ export default defineConfig({
     use: {
       ...devices["Desktop Safari"],
       colorScheme: theme,
+      contrast: process.env["PIKOS_TOUR_CONTRAST"] === "more" ? "more" : "no-preference",
       deviceScaleFactor: 2,
       viewport: { height: 900, width: 1440 },
     },

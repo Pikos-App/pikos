@@ -2,6 +2,7 @@ import { format, isValid, parse } from "date-fns";
 
 import { NLP_PRIORITY_MAP } from "../constants/priorities";
 import type { PagePriority, PageStatus } from "../types";
+import { counted } from "./counted";
 import type {
   ImageRef,
   ImportFolder,
@@ -51,12 +52,27 @@ function parseDate(raw: string): string | null {
 }
 
 interface Frontmatter {
+  /** Null when the file has none, as an Obsidian note doesn't; a Pikos export always writes one. */
+  title: string | null;
   tags: string[];
   status: PageStatus;
   priority: PagePriority;
   scheduled: string | null;
+  scheduledEnd: string | null;
   created: string | null;
   modified: string | null;
+}
+
+/** A YAML scalar's text. Inside double quotes only the two escapes a Pikos export writes, `\\`
+ * and `\"`, are undone; inside single quotes `''` is a quote. */
+function yamlScalar(raw: string): string {
+  const s = raw.trim();
+  const isQuoted = (quote: string) => s.length >= 2 && s.startsWith(quote) && s.endsWith(quote);
+
+  if (isQuoted('"')) return s.slice(1, -1).replace(/\\(["\\])/g, "$1");
+  if (isQuoted("'")) return s.slice(1, -1).replace(/''/g, "'");
+
+  return s;
 }
 
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
@@ -69,8 +85,10 @@ export function parseFrontmatter(raw: string): { frontmatter: Frontmatter; body:
     modified: null,
     priority: 0,
     scheduled: null,
+    scheduledEnd: null,
     status: "not_started",
     tags: [],
+    title: null,
   };
 
   if (!match || !match[1]) return { body: raw, frontmatter: fm };
@@ -88,19 +106,19 @@ export function parseFrontmatter(raw: string): { frontmatter: Frontmatter; body:
     if (colonIdx === -1) continue;
 
     const key = trimmed.slice(0, colonIdx).trim().toLowerCase();
-    const value = trimmed
-      .slice(colonIdx + 1)
-      .trim()
-      .replace(/^["']|["']$/g, "");
+    const rawValue = trimmed.slice(colonIdx + 1).trim();
+    const value = yamlScalar(rawValue);
 
     switch (key) {
+      case "title": {
+        // A bare `title:` is a property left blank; an untitled Pikos page writes `title: ""`.
+        const isBlank = rawValue === "";
+        fm.title = isBlank ? null : value;
+        break;
+      }
       case "tags": {
         if (value.startsWith("[")) {
-          fm.tags = value
-            .slice(1, -1)
-            .split(",")
-            .map((t) => t.trim().replace(/^["']|["']$/g, ""))
-            .filter(Boolean);
+          fm.tags = value.slice(1, -1).split(",").map(yamlScalar).filter(Boolean);
         } else if (value) {
           fm.tags = value
             .split(",")
@@ -113,12 +131,7 @@ export function parseFrontmatter(raw: string): { frontmatter: Frontmatter; body:
             for (let i = tagLineIdx + 1; i < lines.length; i++) {
               const tl = lines[i]?.trim() ?? "";
               if (tl.startsWith("- ")) {
-                fm.tags.push(
-                  tl
-                    .slice(2)
-                    .trim()
-                    .replace(/^["']|["']$/g, "")
-                );
+                fm.tags.push(yamlScalar(tl.slice(2)));
               } else {
                 break;
               }
@@ -147,10 +160,17 @@ export function parseFrontmatter(raw: string): { frontmatter: Frontmatter; body:
         break;
       }
       case "due":
-      case "scheduled":
-      case "scheduled_start": {
+      case "scheduled": {
         const parsed = parseDate(value);
         if (parsed) fm.scheduled = parsed.slice(0, 10);
+        break;
+      }
+      case "scheduled_start": {
+        fm.scheduled = parseDate(value);
+        break;
+      }
+      case "scheduled_end": {
+        fm.scheduledEnd = parseDate(value);
         break;
       }
       case "created":
@@ -344,7 +364,7 @@ export function parseMarkdownVault(files: VaultFile[]): ImportPlan {
 
     const parts = file.path.split("/");
     const filename = parts[parts.length - 1]!;
-    const title = filename.replace(/\.md$/i, "");
+    const title = frontmatter.title ?? filename.replace(/\.md$/i, "");
 
     let folderKey: string | null = null;
     if (parts.length > 1) {
@@ -379,7 +399,7 @@ export function parseMarkdownVault(files: VaultFile[]): ImportPlan {
       priority: frontmatter.priority,
       reminderMinutes: [],
       rrule: null,
-      scheduledEnd: null,
+      scheduledEnd: frontmatter.scheduledEnd,
       scheduledStart: frontmatter.scheduled,
       sourceId: null,
       sourceParentId: null,
@@ -396,7 +416,8 @@ export function parseMarkdownVault(files: VaultFile[]): ImportPlan {
     transformations: [],
   };
 
-  if (folderMap.size > 0) {
+  const hasNestedFolder = mdFiles.some((f) => f.path.split("/").length > 2);
+  if (hasNestedFolder) {
     meta.transformations.push(
       "Nested folder paths flattened (e.g. Projects/Work → Projects / Work)"
     );
@@ -404,7 +425,9 @@ export function parseMarkdownVault(files: VaultFile[]): ImportPlan {
 
   const wikilinkPages = pages.filter((p) => p.wikilinks.length > 0).length;
   if (wikilinkPages > 0) {
-    meta.transformations.push(`Wikilinks in ${wikilinkPages} pages preserved as text`);
+    meta.transformations.push(
+      `[[Links]] in ${counted(wikilinkPages, "page")} link to the page of that title, where there is one`
+    );
   }
 
   return {

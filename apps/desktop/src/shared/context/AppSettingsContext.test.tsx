@@ -1,8 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AppSettingsProvider, useAppSettings } from "./AppSettingsContext";
+import { AppSettingsProvider, localeWeekStart, useAppSettings } from "./AppSettingsContext";
 
 function wrapper({ children }: { children: ReactNode }) {
   return <AppSettingsProvider>{children}</AppSettingsProvider>;
@@ -17,11 +17,38 @@ beforeEach(() => {
 });
 afterEach(() => {
   localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe("localeWeekStart", () => {
+  it("is Sunday where the region's week starts on Sunday", () => {
+    expect(localeWeekStart("en-US")).toBe(0);
+  });
+
+  it("is Monday where the region's week starts on Monday", () => {
+    expect(localeWeekStart("en-GB")).toBe(1);
+  });
+
+  it("is Monday where the region's week starts on Saturday", () => {
+    expect(localeWeekStart("ar-EG")).toBe(1);
+  });
 });
 
 describe("weekStart", () => {
-  it("defaults to 1 (Monday)", () => {
+  it("follows the region's first day until one is chosen", () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+    expect(setup().result.current.weekStart).toBe(0);
+
+    vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
+    expect(setup().result.current.weekStart).toBe(1);
+  });
+
+  it("keeps a chosen week start over the region's", () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+    localStorage.setItem("pikos:weekStart", "1");
+
     const { result } = setup();
+
     expect(result.current.weekStart).toBe(1);
   });
 

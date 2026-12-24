@@ -56,14 +56,14 @@ export function useDragGhost({
     el.style.top = `${top}px`;
     el.style.width = `${colW - 4}px`;
     el.style.height = `${height}px`;
+    const day = days[dayIndex];
+    if (!day) return;
+
     if (ghostTimeLabelRef.current) {
-      const day = days[dayIndex];
-      if (day) {
-        ghostTimeLabelRef.current.textContent = formatTimeRange(
-          mapYToDate(top, day, geometry),
-          mapYToDate(top + height, day, geometry)
-        );
-      }
+      ghostTimeLabelRef.current.textContent = formatTimeRange(
+        mapYToDate(top, day, geometry),
+        mapYToDate(top + height, day, geometry)
+      );
     }
   }
 
@@ -81,11 +81,17 @@ export function useDragGhost({
 
   function ghostRefCallback(el: HTMLDivElement | null) {
     ghostElRef.current = el;
+    if (!el) return;
+
     const pending = pendingPositionRef.current;
-    if (el && pending) {
+    if (pending) {
       positionGhost(pending.dayIndex, pending.top, pending.height);
       pendingPositionRef.current = null;
+      return;
     }
+
+    // Unpositioned, it would draw in the first column until the next positionGhost.
+    hideGhost();
   }
 
   function ghostTimeLabelRefCallback(el: HTMLParagraphElement | null) {

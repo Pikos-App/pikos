@@ -8,10 +8,32 @@ import type {
   SuggestionOptions,
   SuggestionProps,
 } from "@tiptap/suggestion";
+import {
+  Code,
+  Heading1,
+  Heading2,
+  Heading3,
+  Image,
+  List,
+  ListOrdered,
+  ListTodo,
+  type LucideIcon,
+  Minus,
+  Quote,
+  Table,
+} from "lucide-react";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import tippy from "tippy.js";
 import type { Instance as TippyInstance } from "tippy.js";
 
+import { cn } from "@/lib/utils";
+import {
+  MENU_EMPTY_CLASS,
+  MENU_ITEM_CLASS,
+  MENU_ITEM_DETAIL_CLASS,
+  MENU_ITEM_TWO_LINE_CLASS,
+  MENU_PANEL_CLASS,
+} from "@/shared/components/floatingPanel";
 import { Keyboard } from "@/shared/keyboard/registry";
 
 import { insertImageFromDialog } from "../extensions/PikosImage";
@@ -20,95 +42,111 @@ interface SlashCommand {
   title: string;
   description: string;
   aliases?: string[];
-  icon: string;
+  icon: LucideIcon;
   command: (editor: Editor) => void;
 }
 
-const COMMANDS: SlashCommand[] = [
+/**
+ * A table typed into an empty list item takes that item's place, lifted out to the page body.
+ * Inserted in place, it would nest under a blank bullet, since a list item must open with a
+ * paragraph.
+ */
+function insertTableOnBody(editor: Editor) {
+  editor.commands.focus();
+  let isInEmptyListItem = editor.state.selection.$from.parent.content.size === 0;
+
+  while (isInEmptyListItem) {
+    isInEmptyListItem =
+      editor.commands.liftListItem("listItem") || editor.commands.liftListItem("taskItem");
+  }
+
+  editor.commands.insertTable({ cols: 3, rows: 3, withHeaderRow: true });
+}
+
+export const SLASH_COMMANDS: SlashCommand[] = [
   {
     aliases: ["h1", "heading1"],
     command: (editor) => editor.chain().focus().toggleHeading({ level: 1 }).run(),
     description: "Large section heading",
-    icon: "H1",
+    icon: Heading1,
     title: "Heading 1",
   },
   {
     aliases: ["h2", "heading2"],
     command: (editor) => editor.chain().focus().toggleHeading({ level: 2 }).run(),
     description: "Medium section heading",
-    icon: "H2",
+    icon: Heading2,
     title: "Heading 2",
   },
   {
     aliases: ["h3", "heading3"],
     command: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run(),
     description: "Small section heading",
-    icon: "H3",
+    icon: Heading3,
     title: "Heading 3",
   },
   {
     aliases: ["ul", "unordered", "list"],
     command: (editor) => editor.chain().focus().toggleBulletList().run(),
     description: "Unordered list of items",
-    icon: "•—",
-    title: "Bullet List",
+    icon: List,
+    title: "Bullet list",
   },
   {
     aliases: ["ol", "numbered", "list"],
     command: (editor) => editor.chain().focus().toggleOrderedList().run(),
     description: "Numbered list of items",
-    icon: "1.",
-    title: "Ordered List",
+    icon: ListOrdered,
+    title: "Numbered list",
   },
   {
     aliases: ["todo", "check", "checkbox"],
     command: (editor) => editor.chain().focus().toggleTaskList().run(),
     description: "Interactive checkboxes",
-    icon: "☑",
-    title: "Task List",
+    icon: ListTodo,
+    title: "Task list",
   },
   {
     aliases: ["code", "pre", "codeblock"],
     command: (editor) => editor.chain().focus().toggleCodeBlock().run(),
     description: "Monospaced code block",
-    icon: "</>",
-    title: "Code Block",
+    icon: Code,
+    title: "Code block",
   },
   {
     aliases: ["quote", "bq"],
     command: (editor) => editor.chain().focus().toggleBlockquote().run(),
     description: "Indented quote block",
-    icon: "❝",
-    title: "Blockquote",
+    icon: Quote,
+    title: "Quote",
   },
   {
     aliases: ["hr", "divider", "separator"],
     command: (editor) => editor.chain().focus().setHorizontalRule().run(),
     description: "Divider between sections",
-    icon: "—",
-    title: "Horizontal Rule",
+    icon: Minus,
+    title: "Horizontal rule",
   },
   {
     aliases: ["grid", "spreadsheet"],
-    command: (editor) =>
-      editor.chain().focus().insertTable({ cols: 3, rows: 3, withHeaderRow: true }).run(),
+    command: insertTableOnBody,
     description: "Insert a data table",
-    icon: "⊞",
+    icon: Table,
     title: "Table",
   },
   {
     aliases: ["img", "picture", "photo", "upload"],
     command: (editor) => void insertImageFromDialog(editor.view),
     description: "Upload an image from your files",
-    icon: "🖼",
+    icon: Image,
     title: "Image",
   },
 ];
 
 function filterCommands(query: string): SlashCommand[] {
   const q = query.toLowerCase().trim();
-  if (!q) return COMMANDS;
-  return COMMANDS.filter(
+  if (!q) return SLASH_COMMANDS;
+  return SLASH_COMMANDS.filter(
     (cmd) =>
       cmd.title.toLowerCase().includes(q) ||
       cmd.description.toLowerCase().includes(q) ||
@@ -173,8 +211,8 @@ const SlashMenuList = forwardRef<SlashMenuListRef, SlashMenuListProps>(
 
     if (items.length === 0) {
       return (
-        <div className="slash-menu-empty" role="status">
-          No commands match
+        <div className={cn("slash-menu-empty", MENU_PANEL_CLASS)} role="status">
+          <p className={MENU_EMPTY_CLASS}>No blocks found</p>
         </div>
       );
     }
@@ -183,7 +221,7 @@ const SlashMenuList = forwardRef<SlashMenuListRef, SlashMenuListProps>(
       // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- listbox keyboard nav is handled by Tiptap suggestion (ArrowUp/Down/Enter intercepted from the editor); tabindex/focus on the container is the post-launch listbox refactor
       <div
         aria-label="Slash commands"
-        className="slash-menu"
+        className={cn("slash-menu", MENU_PANEL_CLASS)}
         onMouseMove={() => {
           ignoreMouseUntilMove.current = false;
         }}
@@ -193,7 +231,7 @@ const SlashMenuList = forwardRef<SlashMenuListRef, SlashMenuListProps>(
         {items.map((item, index) => (
           <button
             aria-selected={index === selectedIndex}
-            className="slash-menu-item"
+            className={cn(MENU_ITEM_CLASS, MENU_ITEM_TWO_LINE_CLASS, "hover:bg-accent")}
             data-selected={index === selectedIndex}
             key={item.title}
             onMouseDown={(e) => {
@@ -208,10 +246,10 @@ const SlashMenuList = forwardRef<SlashMenuListRef, SlashMenuListProps>(
             role="option"
             tabIndex={-1}
           >
-            <span className="slash-menu-item-icon">{item.icon}</span>
-            <span className="slash-menu-item-text">
-              <span className="slash-menu-item-title">{item.title}</span>
-              <span className="slash-menu-item-description">{item.description}</span>
+            <item.icon aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{item.title}</span>
+              <span className={MENU_ITEM_DETAIL_CLASS}>{item.description}</span>
             </span>
           </button>
         ))}
@@ -282,7 +320,9 @@ function buildSuggestionConfig(): SlashSuggestionOptions {
 
           popup = tippy("body", {
             appendTo: () => document.body,
+            arrow: false,
             content: renderer.element,
+            duration: 0,
             getReferenceClientRect: props.clientRect as () => DOMRect,
             interactive: true,
             placement: "bottom-start",

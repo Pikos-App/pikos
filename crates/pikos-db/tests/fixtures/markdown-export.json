@@ -176,7 +176,7 @@
       "blocks": [{ "type": "blockquote", "text": "Quoted" }]
     },
     {
-      "name": "one blank line between paragraphs stays one blank line",
+      "name": "an empty line between paragraphs is a second blank line",
       "doc": {
         "type": "doc",
         "content": [
@@ -185,11 +185,64 @@
           { "type": "paragraph", "content": [{ "type": "text", "text": "b" }] }
         ]
       },
-      "markdown": "a\n\nb\n",
+      "markdown": "a\n\n\nb\n",
       "blocks": [
         { "type": "paragraph", "text": "a" },
         { "type": "paragraph", "text": "b" }
       ]
-    }
+    },
+    {
+      "name": "characters that read as inline markdown are escaped and read back as typed",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              { "type": "text", "text": "2 * 3 * 4, _private_, `not code` and ~~not struck~~" }
+            ]
+          }
+        ]
+      },
+      "markdown": "2 \\* 3 \\* 4, \\_private\\_, \\`not code\\` and \\~\\~not struck\\~\\~\n",
+      "blocks": [
+        { "type": "paragraph", "text": "2 * 3 * 4, _private_, `not code` and ~~not struck~~" }
+      ]
+    },
+    {
+      "name": "a line that would open a heading, list or quote stays a paragraph",
+      "doc": {
+        "type": "doc",
+        "content": [
+          { "type": "paragraph", "content": [{ "type": "text", "text": "# not a heading" }] },
+          { "type": "paragraph", "content": [{ "type": "text", "text": "- not a list" }] },
+          { "type": "paragraph", "content": [{ "type": "text", "text": "1. not a list" }] },
+          { "type": "paragraph", "content": [{ "type": "text", "text": "> not a quote" }] }
+        ]
+      },
+      "markdown": "\\# not a heading\n\n\\- not a list\n\n1\\. not a list\n\n\\> not a quote\n",
+      "blocks": [
+        { "type": "paragraph", "text": "# not a heading" },
+        { "type": "paragraph", "text": "- not a list" },
+        { "type": "paragraph", "text": "1. not a list" },
+        { "type": "paragraph", "text": "> not a quote" }
+      ]
+    },
+    {
+      "name": "a tag, an entity or a link written as text stays text",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [{ "type": "text", "text": "<b>not html</b> &amp; [not](a link)" }]
+          }
+        ]
+      },
+      "markdown": "\\<b>not html\\</b> \\&amp; [not\\](a link)\n",
+      "blocks": [{ "type": "paragraph", "text": "<b>not html</b> &amp; [not](a link)" }]
+    },
+    {"name": "a list under a numbered item sits under its text, so it stays nested", "doc": {"type": "doc", "content": [{"type": "orderedList", "attrs": {"start": 9}, "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "nine"}]}, {"type": "bulletList", "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "sub a"}]}]}]}]}, {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "ten"}]}, {"type": "bulletList", "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "sub b"}]}]}]}]}]}]}, "markdown": "9. nine\n   - sub a\n10. ten\n    - sub b\n", "blocks": [{"type": "orderedList", "text": "ninesub a\ntensub b"}]},
+    {"name": "a line that would define a link stays text", "doc": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "[Docs]: https://pikos.app"}]}]}, "markdown": "[Docs\\]: https://pikos.app\n", "blocks": [{"type": "paragraph", "text": "[Docs]: https://pikos.app"}]}
   ]
 }

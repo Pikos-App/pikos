@@ -74,7 +74,7 @@ pub async fn create_page_reminder(
             Some(row) => PageReminder::from(row),
             None => {
                 let reminder = PageReminder {
-                    id: uuid::Uuid::new_v4().to_string(),
+                    id: crate::fresh::id(),
                     page_id: page_id.to_string(),
                     minutes_before,
                     created_at: now_iso(),
@@ -110,6 +110,17 @@ pub async fn list_page_reminders(
     .fetch_all(pool)
     .await?;
     Ok(rows.into_iter().map(PageReminder::from).collect())
+}
+
+pub async fn get_page_reminder(
+    pool: &sqlx::SqlitePool,
+    id: &str,
+) -> AppResult<Option<PageReminder>> {
+    let row = sqlx::query_as::<_, PageReminderRow>("SELECT * FROM page_reminders WHERE id = ?")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+    Ok(row.map(PageReminder::from))
 }
 
 pub async fn delete_page_reminder(pool: &sqlx::SqlitePool, id: &str) -> AppResult<()> {

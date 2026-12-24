@@ -167,11 +167,15 @@ async fn page_content_text(pool: &sqlx::SqlitePool, page_id: &str) -> String {
 }
 
 async fn page_content(pool: &sqlx::SqlitePool, page_id: &str) -> String {
-    sqlx::query_scalar("SELECT content FROM pages WHERE id = ?")
-        .bind(page_id)
-        .fetch_one(pool)
-        .await
-        .unwrap()
+    let body = crate::page_chunks::body_sql("pages.id");
+    // sql-ok: body_sql is built from a compile-time constant
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT {body} FROM pages WHERE id = ?"
+    )))
+    .bind(page_id)
+    .fetch_one(pool)
+    .await
+    .unwrap()
 }
 
 /// (seeded_description_hash, seeded_description_hash_version, pending_description).
@@ -2740,7 +2744,7 @@ async fn teardown_re_drains_a_link_inserted_below_the_cursor() {
     .await
     .unwrap();
     // sql-ok: ACCOUNT is a test-local constant
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "CREATE TRIGGER late_link AFTER UPDATE OF sync_state ON page_sync
          WHEN NOT EXISTS (SELECT 1 FROM page_sync WHERE id = 'aaa-late')
          BEGIN
@@ -2750,7 +2754,7 @@ async fn teardown_re_drains_a_link_inserted_below_the_cursor() {
            VALUES ('aaa-late', 'late-page', '{ACCOUNT}', 'caldav', 'cal', '/late.ics',
                    'uid-late', 'active', '2026-01-01T00:00:00Z');
          END"
-    ))
+    )))
     .execute(&pool)
     .await
     .unwrap();
@@ -4530,7 +4534,7 @@ fn one_off_on(days: i64, etag: &str) -> UpsertItem {
     )
 }
 
-// qa: SYNC-39:1
+// qa: SYNC-39:3
 #[tokio::test]
 async fn a_one_off_over_before_the_window_gets_no_page_from_a_resumed_cursor() {
     let pool = setup().await;
@@ -4562,7 +4566,7 @@ async fn a_one_off_inside_the_window_still_gets_its_page() {
     assert_eq!(page_count(&pool).await, 1);
 }
 
-// qa: SYNC-39:2
+// qa: SYNC-39:3
 #[tokio::test]
 async fn a_stored_one_off_that_has_since_aged_out_still_takes_a_change() {
     let pool = setup().await;
@@ -5019,10 +5023,12 @@ async fn upgrading_links_the_addresses_in_a_seed_left_as_written() {
         serde_json::json!({ "type": "paragraph", "content": [{ "type": "text", "text": line }] })
     }).collect::<Vec<_>>() })
     .to_string();
-    sqlx::query("UPDATE pages SET content = ?, updated_at = '2026-01-01T00:00:00Z' WHERE id = ?")
-        .bind(&unlinked)
+    sqlx::query("UPDATE pages SET updated_at = '2026-01-01T00:00:00Z' WHERE id = ?")
         .bind(&untouched)
         .execute(&pool)
+        .await
+        .unwrap();
+    crate::page_chunks::write_body(&pool, &untouched, &unlinked)
         .await
         .unwrap();
 
@@ -5046,25 +5052,46 @@ async fn upgrading_a_seed_is_not_sent_to_other_devices_as_an_edit() {
         serde_json::json!({ "type": "paragraph", "content": [{ "type": "text", "text": line }] })
     }).collect::<Vec<_>>() })
     .to_string();
-    sqlx::query("UPDATE pages SET content = ? WHERE id = ?")
-        .bind(&unlinked)
-        .bind(&untouched)
-        .execute(&pool)
+    crate::page_chunks::write_body(&pool, &untouched, &unlinked)
         .await
         .unwrap();
-    sqlx::query("DELETE FROM replica_ops")
-        .execute(&pool)
-        .await
-        .unwrap();
+    let phone = crate::replica::two_devices::device().await;
+    crate::replica::two_devices::send(&pool, &phone).await;
 
     rebuild_seeded_bodies(&pool).await.unwrap();
+    let applied = crate::replica::two_devices::send(&pool, &phone).await;
 
-    let pending: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM replica_ops")
-        .fetch_one(&pool)
+    assert_eq!(hrefs(&page_content(&pool, &untouched).await).len(), 3);
+    assert_eq!(
+        applied,
+        Default::default(),
+        "the calendar's own page stays on its device"
+    );
+}
+
+#[tokio::test]
+async fn upgrading_a_detached_seed_links_its_addresses_on_the_other_device_too() {
+    use crate::replica::two_devices::{converge, device, link_state};
+    let mac = setup().await;
+    crate::replica::start(&mac).await.unwrap();
+    let page_id = seed_invite(&mac).await;
+    link_state(&mac, &page_id, "detached").await;
+    let unlinked = serde_json::json!({ "type": "doc", "content": INVITE.split('\n').map(|line| {
+        serde_json::json!({ "type": "paragraph", "content": [{ "type": "text", "text": line }] })
+    }).collect::<Vec<_>>() })
+    .to_string();
+    crate::page_chunks::write_body(&mac, &page_id, &unlinked)
         .await
         .unwrap();
-    assert_eq!(hrefs(&page_content(&pool, &untouched).await).len(), 3);
-    assert_eq!(pending, 0, "every device runs the upgrade itself");
+    let phone = device().await;
+    converge(&mac, &phone).await;
+
+    rebuild_seeded_bodies(&mac).await.unwrap();
+    converge(&mac, &phone).await;
+
+    let on_phone = page_content(&phone, &page_id).await;
+    assert_eq!(hrefs(&on_phone).len(), 3);
+    assert_eq!(on_phone, page_content(&mac, &page_id).await);
 }
 
 #[tokio::test]
@@ -5072,10 +5099,7 @@ async fn upgrading_leaves_a_body_the_person_edited_as_it_is() {
     let pool = setup().await;
     let page_id = seed_invite(&pool).await;
     let edited = r#"{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Mine: https://example.com/plan"}]}]}"#;
-    sqlx::query("UPDATE pages SET content = ? WHERE id = ?")
-        .bind(edited)
-        .bind(&page_id)
-        .execute(&pool)
+    crate::page_chunks::write_body(&pool, &page_id, edited)
         .await
         .unwrap();
     simulate_user_body_edit(&pool, &page_id, "Mine: https://example.com/plan").await;
@@ -5164,15 +5188,16 @@ async fn seed_agenda_as_dashed_paragraphs(pool: &sqlx::SqlitePool) -> String {
         .unwrap();
     let (page_id, _, _) = only_page_sync(pool).await;
     sqlx::query(
-        "UPDATE pages SET content = ?, content_text = ?, updated_at = '2026-01-01T00:00:00Z'
-         WHERE id = ?",
+        "UPDATE pages SET content_text = ?, updated_at = '2026-01-01T00:00:00Z' WHERE id = ?",
     )
-    .bind(crate::build_tiptap_doc(AGENDA))
     .bind(AGENDA)
     .bind(&page_id)
     .execute(pool)
     .await
     .unwrap();
+    crate::page_chunks::write_body(pool, &page_id, &crate::build_tiptap_doc(AGENDA))
+        .await
+        .unwrap();
     sqlx::query(
         "UPDATE page_sync SET seeded_description_hash = ?, seeded_description_hash_version = 1
          WHERE page_id = ?",

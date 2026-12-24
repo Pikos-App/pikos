@@ -1,9 +1,10 @@
-import type { Page } from "@pikos/core";
+import { formatClockTime, type Page } from "@pikos/core";
 import type { Editor } from "@tiptap/react";
-import { format, formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow, getHours, getMinutes } from "date-fns";
 import { Info } from "lucide-react";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import { useIdleWordCount } from "../hooks/useIdleWordCount";
@@ -16,7 +17,9 @@ interface PageInfoPopoverProps {
 
 function formatDate(iso: string): string {
   const date = new Date(iso);
-  return format(date, "MMM d, yyyy 'at' h:mm a");
+  const time = formatClockTime(getHours(date), getMinutes(date));
+
+  return `${format(date, "MMM d, yyyy")} at ${time}`;
 }
 
 function relativeDate(iso: string): string {
@@ -43,15 +46,12 @@ export function PageInfoPopover({ editor, page }: PageInfoPopoverProps) {
   return (
     <Popover onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <button
-          aria-label="Page info"
-          className="flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-border hover:bg-surface-secondary"
-        >
+        <Button aria-label="Page info" className="gap-1.5 px-2 text-xs font-normal" variant="ghost">
           <Info className="size-3.5" />
           <span>
             {words.toLocaleString()} word{words !== 1 ? "s" : ""}
           </span>
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-3" side="top" sideOffset={4}>
         <div className="space-y-3">
@@ -64,7 +64,7 @@ export function PageInfoPopover({ editor, page }: PageInfoPopoverProps) {
             </div>
           )}
 
-          <div className="border-t border-border pt-3" />
+          <div className="border-t border-border" />
 
           <div className="space-y-1.5 text-xs">
             <InfoRow label="Created" value={relativeDate(page.createdAt)} />

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { formatLocalISO } from "./dates";
 import { resolveSyncedInstant, viewerEnd, viewerStart, viewerWallClock } from "./syncedTime";
 
-// Vitest pins TZ=UTC, so a Date's UTC fields are the viewer-zone wall clock.
+/** The wall clock an instant shows in the zone the suite runs in, which is the viewer's. */
+const inViewerZone = (instant: string) => formatLocalISO(new Date(instant));
+
 describe("resolveSyncedInstant", () => {
   it("resolves a PT wall-clock to its absolute instant (shifts +7h for a UTC viewer)", () => {
     const instant = resolveSyncedInstant("2026-06-15T15:00:00", "America/Los_Angeles");
@@ -25,9 +28,9 @@ describe("resolveSyncedInstant", () => {
 });
 
 describe("viewerWallClock", () => {
-  it("re-expresses a timed zoned occurrence in the viewer's zone (UTC runner)", () => {
+  it("re-expresses a timed zoned occurrence in the viewer's zone", () => {
     expect(viewerWallClock("2026-06-15T15:00:00", "America/Los_Angeles")).toBe(
-      "2026-06-15T22:00:00"
+      inViewerZone("2026-06-15T22:00:00Z")
     );
   });
 
@@ -60,8 +63,8 @@ describe("viewerStart / viewerEnd", () => {
       scheduleLocked: true,
       timezone: "America/Los_Angeles",
     };
-    expect(viewerStart(page)).toBe("2026-06-15T22:00:00");
-    expect(viewerEnd(page)).toBe("2026-06-15T23:00:00");
+    expect(viewerStart(page)).toBe(inViewerZone("2026-06-15T22:00:00Z"));
+    expect(viewerEnd(page)).toBe(inViewerZone("2026-06-15T23:00:00Z"));
   });
 
   it("floats a detached page, which unlocks and keeps a device-zone wall-clock", () => {

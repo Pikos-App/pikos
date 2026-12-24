@@ -59,7 +59,30 @@ function upcoming(views: CachedView[]) {
   });
 }
 
+function todayList(overdue: PageSummary[], todays: PageSummary[]) {
+  return buildCachedList({
+    hiddenIds: new Set(),
+    occurrences: [],
+    pages: [],
+    today: TODAY,
+    viewId: "today",
+    views: [dayList("2026-06-14", overdue), dayList(TODAY, todays)],
+  });
+}
+
 describe("buildCachedList", () => {
+  it("heads today's pages Scheduled under Overdue, so Today isn't said twice", () => {
+    const list = todayList([page("late", "2026-06-14")], [page("due", TODAY)]);
+
+    expect(list.sections.map((s) => s.header?.label)).toEqual(["Overdue", "Scheduled"]);
+  });
+
+  it("leaves today's pages unheaded when nothing is overdue", () => {
+    const list = todayList([], [page("due", TODAY)]);
+
+    expect(list.sections[1]?.header).toBeNull();
+  });
+
   it("draws a view of several lists only once every list has its first rows", () => {
     const first = [page("a", "2026-06-15")];
     const second = [page("b", "2026-06-16")];

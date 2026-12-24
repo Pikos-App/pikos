@@ -11,11 +11,16 @@ use pikos_recurrence::{zoned, WallClock};
 use sqlx::SqlitePool;
 
 /// Recurrence-derivation failures reach the scheduler as a content-free `sqlx::Error`
-/// (see the module doc); a real DB error carries through as itself.
+/// (see the module doc); a real DB error carries through as itself. The scheduler logs only the
+/// class of any other, so it is logged here with what failed.
 fn derivation_error(e: crate::error::AppError) -> sqlx::Error {
     match e {
         crate::error::AppError::Db(e) => e,
-        _ => sqlx::Error::Protocol("recurrence derivation failed".into()),
+        other => {
+            let summary = other.log_summary();
+            log::warn!("recurrence derivation failed: {summary}");
+            sqlx::Error::Protocol(format!("recurrence derivation failed: {summary}"))
+        }
     }
 }
 
@@ -215,7 +220,7 @@ pub async fn due_day_before_reminders(
 ) -> Result<Vec<DueReminder>, sqlx::Error> {
     let (window_start, now_ts) = window.wall_bounds();
     // sql-ok: DAY_BEFORE_MINUTES and DAY_BEFORE_HOUR are compile-time constants
-    sqlx::query_as(&format!(
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT ps.id || '#' || pr.minutes_before AS schedule_id, ps.page_id, p.title,
                 ps.scheduled_start, pr.minutes_before
          FROM page_schedules ps
@@ -237,7 +242,7 @@ pub async fn due_day_before_reminders(
              WHERE nl.schedule_id = ps.id || '#' || pr.minutes_before
                AND nl.type = 'reminder'
            )"
-    ))
+    )))
     .bind(&window_start)
     .bind(&now_ts)
     .fetch_all(pool)
@@ -561,7 +566,8 @@ pub async fn daily_summary_fired_on(pool: &SqlitePool, date: &str) -> Result<boo
     Ok(count.0 > 0)
 }
 
-/// Count of distinct pages scheduled on `date` (timed or all-day), not done.
+/// Count of distinct pages scheduled on `date` (timed or all-day), not done, and not set to never
+/// remind.
 ///
 /// A recurring page counts when its rule yields an occurrence on `date`
 /// ([`crate::recurrence_derive::recurring_pages_in_window`]) or a materialised override
@@ -599,7 +605,107 @@ pub async fn today_scheduled_count(pool: &SqlitePool, date: &str) -> Result<i64,
         .await
         .map_err(derivation_error)?,
     );
+    count_ringable(pool, pages).await
+}
+
+/// How many of `pages` may be named in a notification: a page set to never remind is left out
+/// of the daily summary too, so a page that asks for quiet never brings the summary, or the
+/// system's permission prompt, on its own.
+async fn count_ringable(pool: &SqlitePool, mut pages: HashSet<String>) -> Result<i64, sqlx::Error> {
+    for page_id in never_remind_pages(pool).await? {
+        pages.remove(&page_id);
+    }
     Ok(pages.len() as i64)
+}
+
+async fn never_remind_pages(pool: &SqlitePool) -> Result<HashSet<String>, sqlx::Error> {
+    let quiet: Vec<String> =
+        sqlx::query_scalar("SELECT page_id FROM page_reminders WHERE minutes_before = ?")
+            .bind(crate::NO_REMINDERS)
+            .fetch_all(pool)
+            .await?;
+    Ok(quiet.into_iter().collect())
+}
+
+/// The page the daily summary names first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FirstTimedPage {
+    pub title: String,
+    /// The viewer's wall clock, `YYYY-MM-DDTHH:MM:SS`.
+    pub start: String,
+}
+
+/// The earliest open timed page starting at or after `now_ts` on its day, among the pages
+/// [`today_scheduled_count`] counts. Started pages are left out, so a summary deferred past
+/// quiet hours names what is still to come.
+pub async fn first_timed_page_ahead(
+    pool: &SqlitePool,
+    now_ts: &str,
+) -> Result<Option<FirstTimedPage>, sqlx::Error> {
+    let now = to_the_second(now_ts);
+    let date = &now[..10];
+    let day_end = format!("{date}T23:59:59");
+
+    let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
+        "SELECT ps.page_id, ps.scheduled_start, ps.timezone
+         FROM page_schedules ps
+         JOIN pages p ON p.id = ps.page_id
+         WHERE p.status != 'done'
+           AND p.deleted_at IS NULL
+           AND ps.status != 'done'
+           AND ps.scheduled_start LIKE '%T%'
+           AND date(ps.scheduled_start) BETWEEN date(?1, '-1 day') AND date(?1, '+1 day')
+           AND (ps.rule_id IS NOT NULL
+                OR NOT EXISTS (SELECT 1 FROM page_recurrence_rules r WHERE r.page_id = p.id))",
+    )
+    .bind(date)
+    .fetch_all(pool)
+    .await?;
+    let mut starts: Vec<(String, String)> = rows
+        .into_iter()
+        .map(|(page_id, start, zone)| {
+            let local = to_the_second(&crate::sync::viewer_wall_clock(&start, zone.as_deref()));
+            (local, page_id)
+        })
+        .filter(|(local, _)| local.as_str() >= now.as_str() && local.as_str() <= day_end.as_str())
+        .collect();
+
+    // A day either side here too: a synced rule's own clock can put today on another date.
+    let (lo, hi): (String, String) = sqlx::query_as(
+        "SELECT date(?1, '-1 day') || 'T00:00:00', date(?1, '+1 day') || 'T23:59:59'",
+    )
+    .bind(date)
+    .fetch_one(pool)
+    .await?;
+    let series = crate::recurrence_derive::recurring_starts_in_window(pool, &lo, &hi, true, None)
+        .await
+        .map_err(derivation_error)?;
+    starts.extend(
+        series
+            .into_iter()
+            .map(|s| {
+                let local = crate::sync::viewer_wall_clock(&s.start, s.zone.as_deref());
+                (to_the_second(&local), s.page_id)
+            })
+            .filter(|(local, _)| {
+                local.as_str() >= now.as_str() && local.as_str() <= day_end.as_str()
+            }),
+    );
+
+    let quiet = never_remind_pages(pool).await?;
+    let Some((start, page_id)) = starts
+        .into_iter()
+        .filter(|(_, page_id)| !quiet.contains(page_id))
+        .min()
+    else {
+        return Ok(None);
+    };
+
+    let title: String = sqlx::query_scalar("SELECT title FROM pages WHERE id = ?")
+        .bind(&page_id)
+        .fetch_one(pool)
+        .await?;
+    Ok(Some(FirstTimedPage { title, start }))
 }
 
 /// `YYYY-MM-DDTHH:MM:SS`, so two wall-clock values compare as their instants do whether they
@@ -617,7 +723,8 @@ fn to_the_second(wall: &str) -> String {
 /// connect lands dozens of past-dated events at once, overdue to no one.
 const IMPORT_SKIP_MINUTES: i64 = 5;
 
-/// Count of distinct timed, not-done pages overdue in `[stale_cutoff, now_ts)`,
+/// Count of distinct timed, not-done pages overdue in `[stale_cutoff, now_ts)`, not set to never
+/// remind,
 /// excluding pages created within [`IMPORT_SKIP_MINUTES`] of `now_utc`.
 ///
 /// The window bounds are local wall-clock, matching `scheduled_start`; `now_utc` is the
@@ -680,7 +787,7 @@ pub async fn overdue_count(
         .await
         .map_err(derivation_error)?,
     );
-    Ok(pages.len() as i64)
+    count_ringable(pool, pages).await
 }
 
 /// How long a calendar can go without syncing before its events may have moved or gone.
@@ -723,7 +830,7 @@ pub async fn log_reminder_fired(
     schedule_id: &str,
     fired_at: &str,
 ) -> Result<String, sqlx::Error> {
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = crate::fresh::id();
     sqlx::query(
         "INSERT INTO notification_log (id, page_id, schedule_id, type, fired_at)
          VALUES (?, ?, ?, 'reminder', ?)",
@@ -789,7 +896,7 @@ pub async fn log_reminder_not_shown(
         "INSERT INTO notification_log (id, page_id, schedule_id, type, fired_at)
          VALUES (?, ?, ?, ?, ?)",
     )
-    .bind(uuid::Uuid::new_v4().to_string())
+    .bind(crate::fresh::id())
     .bind(page_id)
     .bind(schedule_id)
     .bind(reason.log_type())
@@ -864,10 +971,51 @@ pub(crate) async fn clear_reminder_log_tx(
     Ok(())
 }
 
+/// Of the notifications still in Notification Center, named by their log row ids, the ones
+/// to take down because they now remind about nothing: the page is done, trashed or gone,
+/// the occurrence they named was ticked or skipped, or the row itself is gone, which is how
+/// a rescheduled page reads, since moving a schedule clears its rows
+/// ([`clear_reminder_log_tx`]). The daily summary names no page and stays.
+pub async fn withdrawn_notification_ids(
+    pool: &SqlitePool,
+    delivered: &[String],
+) -> Result<Vec<String>, sqlx::Error> {
+    let delivered = serde_json::to_string(delivered)
+        .map_err(|e| sqlx::Error::Protocol(format!("encoding delivered ids: {e}")))?;
+    sqlx::query_scalar(
+        "SELECT d.value FROM json_each(?) d
+         WHERE NOT EXISTS (
+           SELECT 1 FROM notification_log nl
+           LEFT JOIN pages p ON p.id = nl.page_id
+           WHERE nl.id = d.value
+             AND (
+               nl.page_id IS NULL
+               OR (
+                 p.status != 'done'
+                 AND p.deleted_at IS NULL
+                 AND NOT EXISTS (
+                   SELECT 1 FROM completed_set cs
+                   WHERE cs.page_id = nl.page_id
+                     AND nl.schedule_id LIKE nl.page_id || '@' || cs.occurrence_date || '%'
+                 )
+                 AND NOT EXISTS (
+                   SELECT 1 FROM skip_set sk
+                   WHERE sk.page_id = nl.page_id
+                     AND nl.schedule_id LIKE nl.page_id || '@' || sk.occurrence_date || '%'
+                 )
+               )
+             )
+         )",
+    )
+    .bind(delivered)
+    .fetch_all(pool)
+    .await
+}
+
 /// Inserts the daily-summary marker (one per local day) and returns its id, as
 /// [`log_reminder_fired`] does. The summary names no page, so a click opens the calendar.
 pub async fn log_daily_summary(pool: &SqlitePool, fired_at: &str) -> Result<String, sqlx::Error> {
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = crate::fresh::id();
     sqlx::query(
         "INSERT INTO notification_log (id, page_id, schedule_id, type, fired_at)
          VALUES (?, NULL, NULL, 'overdue', ?)",

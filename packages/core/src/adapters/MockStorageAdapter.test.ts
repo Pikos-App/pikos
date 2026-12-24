@@ -288,6 +288,17 @@ describe("searchPages", () => {
     expect(results[0]!.excerpt).toContain("findme");
   });
 
+  it("cuts an excerpt at whole words and keeps a page's lines apart, as the database does", async () => {
+    const body = "Price is good after delivery\nMeasure the alcove\nOrder the desktop top";
+    await createTestPage({ body: "word ".repeat(30) + body, title: "other" });
+
+    const { results } = await adapter.searchPages("desk");
+
+    expect(results[0]!.excerpt).toMatch(/^\u2026\S/);
+    expect(results[0]!.excerpt).toContain("the alcove \u00B7 Order the desktop top");
+    expect(results[0]!.excerpt).not.toMatch(/\u2026r /);
+  });
+
   it("excludes completed pages by default, counts them", async () => {
     await createTestPage({ status: "done", title: "done task" });
     await createTestPage({ title: "active task" });
@@ -646,6 +657,16 @@ describe("trash", () => {
     const trash = await adapter.listTrashedPages();
     expect(trash.map((t) => t.title)).toEqual(["Standup"]);
     expect(trash[0]!.isSynced).toBe(true);
+  });
+
+  it("destroys a detached page like a native one", async () => {
+    const detached = await createTestPage({ title: "Severed standup" });
+    adapter.markPageSynced(detached.id, { state: "detached" });
+    await adapter.softDeletePage(detached.id);
+
+    expect((await adapter.listTrashedPages())[0]!.isSynced).toBe(false);
+    expect(await adapter.purgeTrashedPages(0)).toBe(1);
+    expect(await adapter.listTrashedPages()).toHaveLength(0);
   });
 });
 
@@ -1376,6 +1397,37 @@ describe("schedule and rule updates", () => {
     expect(await adapter.getRecurrenceRule(page.id)).toBeNull();
   });
 
+  it("deleteRecurrenceRule keeps the date of a page that has no schedule of its own", async () => {
+    const page = await createTestPage();
+    const rule = await adapter.createRecurrenceRule({
+      pageId: page.id,
+      rrule: "FREQ=DAILY",
+      scheduledStart: "2026-01-01T09:00:00",
+      timezone: "America/Los_Angeles",
+    });
+
+    await adapter.deleteRecurrenceRule(rule.id);
+
+    expect((await adapter.getPage(page.id))?.scheduledStart).toBe("2026-01-01T09:00:00");
+    expect(await adapter.listPageSchedules(page.id)).toHaveLength(1);
+  });
+
+  it("deleteRecurrenceRule leaves a page with its own schedule on the date its repeat reached", async () => {
+    const page = await createTestPage();
+    await adapter.createPageSchedule({ pageId: page.id, scheduledStart: "2026-01-01T09:00:00" });
+    const rule = await adapter.createRecurrenceRule({
+      pageId: page.id,
+      rrule: "FREQ=DAILY",
+      scheduledStart: "2026-01-01T09:00:00",
+      timezone: "America/Los_Angeles",
+    });
+    await adapter.completeRecurringPage({ pageId: page.id });
+
+    await adapter.deleteRecurrenceRule(rule.id);
+
+    expect((await adapter.getPage(page.id))?.scheduledStart).toBe("2026-01-02T09:00:00");
+  });
+
   it("completeRecurringPage records the set and leaves rule exdates untouched", async () => {
     const page = await createTestPage();
     await adapter.updatePage(page.id, { scheduledStart: "2026-01-01T09:00:00" });
@@ -1789,15 +1841,10 @@ describe("markPageSynced (test seam)", () => {
 });
 
 describe("calendar sync — connect / disconnect dormancy", () => {
-  const conn = (displayName: string) => ({
-    baseUrl: "https://x",
-    displayName,
-    password: "pw",
-    username: "me",
-  });
+  const conn = (username: string, baseUrl: string) => ({ baseUrl, password: "pw", username });
 
   it("connect returns canned calendars and lists the account", async () => {
-    const acc = await adapter.connectCaldavAccount(conn("me · https://x"));
+    const acc = await adapter.connectCaldavAccount(conn("me", "https://x"));
     expect(acc.calendars.map((c) => c.displayName)).toEqual(["Personal", "Work"]);
     const status = await adapter.getSyncStatus();
     expect(status).toHaveLength(1);
@@ -1805,16 +1852,16 @@ describe("calendar sync — connect / disconnect dormancy", () => {
   });
 
   it("disconnect goes dormant — hidden from status, not deleted", async () => {
-    const acc = await adapter.connectCaldavAccount(conn("me · https://x"));
+    const acc = await adapter.connectCaldavAccount(conn("me", "https://x"));
     await adapter.disconnectSyncAccount(acc.id);
     expect(await adapter.getSyncStatus()).toHaveLength(0);
   });
 
   it("reconnecting the same account reuses the dormant row — no duplicate", async () => {
-    const first = await adapter.connectCaldavAccount(conn("me · https://x"));
+    const first = await adapter.connectCaldavAccount(conn("me", "https://x"));
     await adapter.disconnectSyncAccount(first.id);
 
-    const again = await adapter.connectCaldavAccount(conn("me · https://x"));
+    const again = await adapter.connectCaldavAccount(conn("me", "https://x"));
     expect(again.id).toBe(first.id);
     expect(again.calendars).toHaveLength(2);
     const status = await adapter.getSyncStatus();
@@ -1823,10 +1870,10 @@ describe("calendar sync — connect / disconnect dormancy", () => {
   });
 
   it("a different account after a disconnect is a new row, not the dormant one", async () => {
-    const first = await adapter.connectCaldavAccount(conn("me · https://x"));
+    const first = await adapter.connectCaldavAccount(conn("me", "https://x"));
     await adapter.disconnectSyncAccount(first.id);
 
-    const other = await adapter.connectCaldavAccount(conn("someone · https://y"));
+    const other = await adapter.connectCaldavAccount(conn("someone", "https://y"));
     expect(other.id).not.toBe(first.id);
     const status = await adapter.getSyncStatus();
     expect(status).toHaveLength(1);
@@ -1834,8 +1881,8 @@ describe("calendar sync — connect / disconnect dormancy", () => {
   });
 
   it("connecting an account that is still active reuses it rather than duplicating", async () => {
-    const first = await adapter.connectCaldavAccount(conn("me · https://x"));
-    const again = await adapter.connectCaldavAccount(conn("me · https://x"));
+    const first = await adapter.connectCaldavAccount(conn("me", "https://x"));
+    const again = await adapter.connectCaldavAccount(conn("me", "https://x"));
 
     expect(again.id).toBe(first.id);
     expect(await adapter.getSyncStatus()).toHaveLength(1);
@@ -1846,7 +1893,6 @@ describe("calendar sync — connect / disconnect dormancy", () => {
 describe("calendar sync — teardown keeps the user's work", () => {
   const conn = {
     baseUrl: "https://x",
-    displayName: "me · https://x",
     password: "pw",
     username: "me",
   };
@@ -1975,7 +2021,6 @@ describe("calendar sync — teardown keeps the user's work", () => {
 describe("calendar sync — a staged CalDAV server", () => {
   const conn = {
     baseUrl: "https://x",
-    displayName: "me · https://x",
     password: "pw",
     username: "me",
   };

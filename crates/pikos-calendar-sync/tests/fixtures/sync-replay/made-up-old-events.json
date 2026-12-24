@@ -1,0 +1,94 @@
+{
+  "recorded": "2026-11-27",
+  "origins": [
+    "http://127.0.0.1:5232"
+  ],
+  "exchanges": [
+    {
+      "method": "PROPFIND",
+      "path": "/.well-known/caldav",
+      "status": 301,
+      "headers": {
+        "location": "/",
+        "content-type": "text/plain; charset=utf-8"
+      },
+      "body": "Redirected to /"
+    },
+    {
+      "method": "PROPFIND",
+      "path": "/",
+      "status": 207,
+      "headers": {
+        "dav": "1, 2, 3, calendar-access",
+        "content-type": "text/xml; charset=utf-8"
+      },
+      "body": "<?xml version='1.0' encoding='utf-8'?>\n<multistatus xmlns=\"DAV:\"><response><href>/</href><propstat><prop><current-user-principal><href>/pikos/</href></current-user-principal></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"
+    },
+    {
+      "method": "PROPFIND",
+      "path": "/pikos/",
+      "status": 207,
+      "headers": {
+        "dav": "1, 2, 3, calendar-access",
+        "content-type": "text/xml; charset=utf-8"
+      },
+      "body": "<?xml version='1.0' encoding='utf-8'?>\n<multistatus xmlns=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\"><response><href>/pikos/</href><propstat><prop><C:calendar-home-set><href>/pikos/</href></C:calendar-home-set></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"
+    },
+    {
+      "method": "PROPFIND",
+      "path": "/pikos/",
+      "status": 207,
+      "headers": {
+        "dav": "1, 2, 3, calendar-access",
+        "content-type": "text/xml; charset=utf-8"
+      },
+      "body": "<?xml version='1.0' encoding='utf-8'?>\n<multistatus xmlns=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\"><response><href>/pikos/</href><propstat><prop><resourcetype><principal /><collection /></resourcetype></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/pikos/home/</href><propstat><prop><resourcetype><C:calendar /><collection /></resourcetype><displayname>Home</displayname><C:supported-calendar-component-set><C:comp name=\"VEVENT\" /></C:supported-calendar-component-set></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"
+    },
+    {
+      "method": "PROPFIND",
+      "path": "/pikos/home/",
+      "status": 207,
+      "headers": {
+        "dav": "1, 2, 3, calendar-access",
+        "content-type": "text/xml; charset=utf-8"
+      },
+      "body": "<?xml version='1.0' encoding='utf-8'?>\n<multistatus xmlns=\"DAV:\" xmlns:CS=\"http://calendarserver.org/ns/\"><response><href>/pikos/home/</href><propstat><prop><CS:getctag>\"ctag-1\"</CS:getctag></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"
+    },
+    {
+      "method": "REPORT",
+      "path": "/pikos/home/",
+      "status": 207,
+      "headers": {
+        "content-type": "text/xml; charset=utf-8"
+      },
+      "body": "<?xml version='1.0' encoding='utf-8'?>\n<multistatus xmlns=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\"><response><href>/pikos/home/weekly-review.ics</href><propstat><prop><getetag>\"review-1\"</getetag><C:calendar-data>BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//pikos made-up account//EN\r\nBEGIN:VEVENT\r\nUID:weekly-review@made-up\r\nDTSTART:20190107T090000\r\nDTEND:20190107T093000\r\nDTSTAMP:20190101T120000Z\r\nRRULE:FREQ=WEEKLY;BYDAY=MO\r\nSUMMARY:Weekly review\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n</C:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"
+    },
+    {
+      "method": "REPORT",
+      "path": "/pikos/home/",
+      "status": 207,
+      "headers": {
+        "content-type": "text/xml; charset=utf-8"
+      },
+      "body": "<?xml version='1.0' encoding='utf-8'?>\n<multistatus xmlns=\"DAV:\"><sync-token>http://made-up/ns/sync/1</sync-token><response><href>/pikos/home/weekly-review.ics</href><propstat><prop><getetag>\"review-1\"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/pikos/home/anniversary-dinner.ics</href><propstat><prop><getetag>\"dinner-1\"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/pikos/home/book-club.ics</href><propstat><prop><getetag>\"club-1\"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"
+    },
+    {
+      "method": "REPORT",
+      "path": "/pikos/home/",
+      "status": 207,
+      "headers": {
+        "content-type": "text/xml; charset=utf-8"
+      },
+      "body": "<?xml version='1.0' encoding='utf-8'?>\n<multistatus xmlns=\"DAV:\"><sync-token>http://made-up/ns/sync/2</sync-token><response><href>/pikos/home/anniversary-dinner.ics</href><propstat><prop><getetag>\"dinner-2\"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/pikos/home/book-club.ics</href><propstat><prop><getetag>\"club-2\"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"
+    },
+    {
+      "method": "REPORT",
+      "path": "/pikos/home/",
+      "status": 207,
+      "headers": {
+        "content-type": "text/xml; charset=utf-8"
+      },
+      "body": "<?xml version='1.0' encoding='utf-8'?>\n<multistatus xmlns=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\"><response><href>/pikos/home/anniversary-dinner.ics</href><propstat><prop><getetag>\"dinner-2\"</getetag><C:calendar-data>BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//pikos made-up account//EN\r\nBEGIN:VEVENT\r\nUID:anniversary-dinner@made-up\r\nDTSTART:20200314T190000\r\nDTEND:20200314T210000\r\nDTSTAMP:20261120T120000Z\r\nSUMMARY:Anniversary dinner\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n</C:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/pikos/home/book-club.ics</href><propstat><prop><getetag>\"club-2\"</getetag><C:calendar-data>BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//pikos made-up account//EN\r\nBEGIN:VEVENT\r\nUID:book-club@made-up\r\nDTSTART:20210105T183000\r\nDTEND:20210105T200000\r\nDTSTAMP:20261120T120000Z\r\nRRULE:FREQ=MONTHLY;BYDAY=1TU;UNTIL=20211231T235959\r\nSUMMARY:Book club\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n</C:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"
+    }
+  ]
+}

@@ -38,7 +38,10 @@ export interface RecurringWrites {
     pageId: string,
     head?: PageSummary
   ) => Promise<CompleteRecurringResult | null>;
-  completeRecurringToToday: (pageId: string, opts?: GapRunOptions) => Promise<void>;
+  completeRecurringToToday: (
+    pageId: string,
+    opts?: GapRunOptions
+  ) => Promise<PageSummary | undefined>;
   completeSyncedOccurrence: (input: {
     pageId: string;
     occurrenceDate: string;
@@ -57,13 +60,17 @@ export interface RecurringWrites {
   overridesVersion: number;
   /** Adopt the head the backend derivation produced. Also reached from the one-off schedule write. */
   patchRecomputedHead: (pageId: string, dropCloneId?: string) => Promise<void>;
+  /** The page the occurrence became, or null when it moved in place as an override row or the
+   *  guard swallowed the call. */
   rescheduleVirtualOccurrence: (
     ruleId: string,
     originalDate: string,
     start: string,
     end?: string
-  ) => Promise<void>;
-  skipOccurrences: (pageId: string, dates: string[]) => Promise<() => void>;
+  ) => Promise<PageSummary | null>;
+  skipOccurrences: (pageId: string, dates: string[]) => Promise<() => Promise<void>>;
+  splitSeries: (ruleId: string, originalDate: string, start: string, end?: string) => Promise<void>;
+  uncompleteRecurringClone: (seriesId: string, occurrenceDate: string) => Promise<void>;
   uncompleteRecurringHead: (pageId: string) => Promise<boolean>;
   uncompleteRecurringOrFlip: (pageId: string) => Promise<void>;
   updateRecurrence: (ruleId: string, updates: RecurrenceRuleUpdate) => Promise<PageRecurrenceRule>;
@@ -80,6 +87,7 @@ function upsertPage(pages: PageSummary[], page: PageSummary): PageSummary[] {
 
 export function useRecurringWrites({
   adapter,
+  adoptCreated,
   enqueue,
   pagesRef,
   recurrenceRulesRef,
@@ -88,6 +96,9 @@ export function useRecurringWrites({
   updatePage,
 }: {
   adapter: StorageAdapter;
+  /** Holds a page the write made and puts it on the calendar range on screen, which a page held
+   *  only through `setPages` joins at the next refetch. */
+  adoptCreated: (page: PageSummary) => void;
   enqueue: <T>(pageId: string, fn: () => Promise<T>) => Promise<T>;
   pagesRef: RefObject<PageSummary[]>;
   recurrenceRulesRef: RefObject<PageRecurrenceRule[]>;
@@ -190,9 +201,9 @@ export function useRecurringWrites({
     originalDate: string,
     start: string,
     end?: string
-  ): Promise<void> {
+  ): Promise<PageSummary | null> {
     const guardKey = `${ruleId}|${originalDate}`;
-    if (reschedulingVirtualRef.current.has(guardKey)) return;
+    if (reschedulingVirtualRef.current.has(guardKey)) return null;
     reschedulingVirtualRef.current.add(guardKey);
     try {
       // One backend transaction, so a mid-sequence failure can't leave both the clone and the
@@ -216,9 +227,35 @@ export function useRecurringWrites({
       setRecurrenceRules((prev) =>
         prev.map((r) => (r.id === ruleId ? { ...r, rruleExdates: result.ruleExdates } : r))
       );
+
+      return clone;
     } finally {
       reschedulingVirtualRef.current.delete(guardKey);
     }
+  }
+
+  /** This and following: the series ends before `originalDate` and a copy repeats from the moved
+   *  date. Both rules and the new page come back from the one backend transaction. */
+  async function splitSeries(
+    ruleId: string,
+    originalDate: string,
+    start: string,
+    end?: string
+  ): Promise<void> {
+    const result = await adapter.splitSeries({
+      originalDate,
+      ruleId,
+      scheduledStart: start,
+      timezone: getLocalTimezone(),
+      ...(end !== undefined && { scheduledEnd: end }),
+    });
+
+    setPages((prev) => upsertPage(prev, result.page));
+    setRecurrenceRules((prev) => [
+      ...prev.map((r) => (r.id === ruleId ? result.endedRule : r)),
+      result.restRule,
+    ]);
+    await patchRecomputedHead(result.endedRule.pageId);
   }
 
   function listOverridesForRules(ruleIds: string[]) {
@@ -289,32 +326,41 @@ export function useRecurringWrites({
       throw err;
     }
 
-    setPages((prev) =>
-      upsertPage(
-        prev.map((p) => (p.id === pageId ? result.head : p)),
-        result.clone
-      )
-    );
+    adoptCompletion(pageId, result);
     return result;
   }
 
+  /** The advanced head and its done copy land in the same task, so the calendar draws the swap as
+   *  one frame. Held through `setPages` alone, the copy would join the range only at the refetch,
+   *  and until then the day would be a page short and the pages beside it re-split the column. */
+  function adoptCompletion(pageId: string, result: CompleteRecurringResult): void {
+    setPages((prev) => prev.map((p) => (p.id === pageId ? result.head : p)));
+    adoptCreated(result.clone);
+  }
+
   /** Each step is the ordinary single completion, so the client never computes a date. Stops when
-   * the recomputed head reaches today, stops advancing, or the step budget runs out. */
-  async function completeRecurringToToday(pageId: string, opts: GapRunOptions = {}): Promise<void> {
+   * the recomputed head reaches today, stops advancing, or the step budget runs out, and returns
+   * the head it stopped on. */
+  async function completeRecurringToToday(
+    pageId: string,
+    opts: GapRunOptions = {}
+  ): Promise<PageSummary | undefined> {
     const todayKey = formatDateOnly(new Date());
     const budget = opts.maxSteps ?? Number.MAX_SAFE_INTEGER;
     let head = opts.fromHead ?? pagesRef.current.find((p) => p.id === pageId);
     for (let step = 0; step < budget; step++) {
       const start = head?.scheduledStart;
-      if (!head || !start || head.status === "done") return;
-      if (dateKey(start) >= todayKey) return;
+      if (!head || !start || head.status === "done") return head;
+      if (dateKey(start) >= todayKey) return head;
       const result = await completeRecurringPage(pageId, head);
-      if (!result || result.head.scheduledStart === start) return;
+      if (!result || result.head.scheduledStart === start) return head;
       head = result.head;
     }
+
+    return head;
   }
 
-  async function skipOccurrences(pageId: string, dates: string[]): Promise<() => void> {
+  async function skipOccurrences(pageId: string, dates: string[]): Promise<() => Promise<void>> {
     // Skips are per-occurrence state in the skip-set, not rule EXDATEs. The head is adopted from the
     // recompute because a bulk dismissal can cover the head's own date.
     for (const date of dates) {
@@ -329,25 +375,21 @@ export function useRecurringWrites({
     );
     await patchRecomputedHead(pageId);
 
-    return () => {
-      void (async () => {
-        for (const date of dates) {
-          await adapter.undoSkipOccurrence({ occurrenceDate: date, pageId });
-        }
-        setPages((prev) =>
-          prev.map((p) =>
-            p.id === pageId
-              ? {
-                  ...p,
-                  skippedOccurrences: (p.skippedOccurrences ?? []).filter(
-                    (d) => !dates.includes(d)
-                  ),
-                }
-              : p
-          )
-        );
-        await patchRecomputedHead(pageId);
-      })();
+    return async () => {
+      for (const date of dates) {
+        await adapter.undoSkipOccurrence({ occurrenceDate: date, pageId });
+      }
+      setPages((prev) =>
+        prev.map((p) =>
+          p.id === pageId
+            ? {
+                ...p,
+                skippedOccurrences: (p.skippedOccurrences ?? []).filter((d) => !dates.includes(d)),
+              }
+            : p
+        )
+      );
+      await patchRecomputedHead(pageId);
     };
   }
 
@@ -377,12 +419,7 @@ export function useRecurringWrites({
     } finally {
       completingSyncedRef.current.delete(key);
     }
-    setPages((prev) =>
-      upsertPage(
-        prev.map((p) => (p.id === input.pageId ? result.head : p)),
-        result.clone
-      )
-    );
+    adoptCompletion(input.pageId, result);
     return result;
   }
 
@@ -419,6 +456,8 @@ export function useRecurringWrites({
     patchRecomputedHead,
     rescheduleVirtualOccurrence,
     skipOccurrences,
+    splitSeries,
+    uncompleteRecurringClone,
     uncompleteRecurringHead,
     uncompleteRecurringOrFlip,
     updateRecurrence,

@@ -11,11 +11,13 @@
     "dev:marketing": "pnpm --filter @pikos/marketing dev",
     "build": "turbo build",
     "test": "turbo test",
+    "test:e2e:linux": "bash scripts/e2e-linux.sh",
     "prepare": "husky",
     "verify": "bash scripts/verify.sh",
     "preflight": "bash scripts/validate.sh",
     "cleanup": "bash scripts/cleanup-builds.sh",
     "cleanup:merged": "node scripts/clean-merged-work.mjs",
+    "qa:app": "node scripts/run-app-checks.mjs",
     "qa:build": "bash scripts/qa-build.sh",
     "ios:device": "bash scripts/ios-device.sh",
     "ios:speed": "bash scripts/ios-speed.sh",
@@ -30,6 +32,7 @@
     "qa:release": "node scripts/qa-release-copy.mjs",
     "fix:notifications": "bash scripts/reset-launch-services.sh",
     "audit:source": "bash scripts/source-audit.sh",
+    "knip": "knip --no-exit-code",
     "check:ios-ffi": "python3 scripts/check-swift-ffi-usage.py",
     "release": "bash scripts/release.sh",
     "release:retry": "bash scripts/release-retry.sh"
@@ -44,6 +47,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "husky": "^9.1.7",
+    "knip": "6.45.1",
     "lint-staged": "^16.3.3",
     "prettier": "^3.8.1",
     "prettier-plugin-tailwindcss": "^0.7.2",
@@ -51,11 +55,7 @@
     "typescript-eslint": "^8.57.0"
   },
   "lint-staged": {
-    "*.{ts,tsx}": [
-      "prettier --write --log-level warn",
-      "eslint --fix"
-    ],
-    "*.{js,json,css,md}": "prettier --write --log-level warn"
+    "*": "prettier --write --ignore-unknown --log-level warn"
   },
   "devEngines": {
     "runtime": {

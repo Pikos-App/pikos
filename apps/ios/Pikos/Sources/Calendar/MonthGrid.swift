@@ -11,6 +11,8 @@ struct MonthGrid: View {
     let days: [String]
     /// `YYYY-MM`, so days padded in from either side can be drawn quieter.
     let month: String
+    /// The day the bar's + adds on, marked as the week strip marks its day.
+    let selected: String
     let today: String
     let entries: [CalendarEntry]
     let folderColors: [String: Color]
@@ -65,21 +67,23 @@ struct MonthGrid: View {
     }
 
     private func cell(_ day: String, entries: [CalendarEntry]) -> some View {
+        let isSelected = day == selected
         let isToday = day == today
         let inMonth = day.hasPrefix(month)
+        let unselectedInk = isToday ? Color.textAction : (inMonth ? Color.textPrimary : Color.textDisabled)
         return Button {
             onOpenDay(day)
         } label: {
             VStack(spacing: 4) {
                 Text(Self.dayNumber(day))
-                    .font(.system(.subheadline, weight: isToday ? .semibold : .regular))
+                    .font(.system(.subheadline, weight: isSelected || isToday ? .semibold : .regular))
                     .monospacedDigit()
-                    .foregroundStyle(
-                        isToday ? Color.textInverse : (inMonth ? Color.textPrimary : Color.textDisabled)
-                    )
+                    .foregroundStyle(isSelected ? Color.textInverse : unselectedInk)
                     .frame(width: 28, height: 28)
                     .background {
-                        if isToday { Circle().fill(.textAction) }
+                        if isSelected {
+                            Circle().fill(isToday ? Color.textAction : Color.textPrimary)
+                        }
                     }
                 VStack(spacing: 3) {
                     ForEach(entries.prefix(Self.barLimit), id: \.key) { entry in
@@ -104,6 +108,7 @@ struct MonthGrid: View {
         }
         .buttonStyle(PressableRowStyle())
         .accessibilityLabel(Self.accessibleLabel(day, count: entries.count, isToday: isToday))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private static func dayNumber(_ day: String) -> String {

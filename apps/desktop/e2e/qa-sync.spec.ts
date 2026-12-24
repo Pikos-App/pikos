@@ -1,15 +1,21 @@
 import type { Locator, Page } from "@playwright/test";
 
 import {
+  answerMove,
   test as appTest,
   bridgeCall,
+  centreInView,
+  dayLabel,
   expect,
+  flushWrites,
+  hourLineY,
   mod,
   openCalendarMode,
   quickAdd,
   seedSynced,
+  sidebarCalendarRow,
+  sidebarRow,
   stamp,
-  WRITE_QUEUE_DEBOUNCE_MS,
 } from "./fixtures";
 
 appTest.use({ timezoneId: "America/New_York" });
@@ -21,15 +27,12 @@ function rows(app: Page, title: string) {
 }
 
 function dateLabel(row: Locator) {
-  return row.getByRole("button", { name: /^Toggle date format:/ });
+  return row.getByRole("button", { name: /^Date:/ });
 }
 
-/** A calendar folder in the sidebar. The realistic seed has ordinary folders of the same names,
- *  and those are the sortable ones. */
+/** A calendar folder in the sidebar. The realistic seed has ordinary folders of the same names. */
 function calendarFolder(app: Page, name: string) {
-  return app
-    .getByRole("group", { name: "Views and folders" })
-    .locator(`[aria-label="${name}"]:not([aria-roledescription="sortable"])`);
+  return sidebarCalendarRow(app.getByRole("group", { name: "Views and folders" }), name);
 }
 
 async function openCalendarFolder(app: Page, name: string) {
@@ -38,23 +41,6 @@ async function openCalendarFolder(app: Page, name: string) {
     await folder.click();
     await expect(folder).toHaveAttribute("aria-current", "true", { timeout: 500 });
   }).toPass();
-}
-
-/** A date `offset` days from today, as the app prints it in the shape asked for. */
-async function dayLabel(app: Page, offset: number, shape: "list" | "gap"): Promise<string> {
-  return app.evaluate(
-    ([days, kind]) => {
-      const d = new Date();
-      d.setDate(d.getDate() + days);
-      const month = d.toLocaleDateString("en-US", { month: "short" });
-      const day = d.getDate();
-      const isAnotherYear = d.getFullYear() !== new Date().getFullYear();
-      if (kind === "list")
-        return isAnotherYear ? `${month} ${day}, ${d.getFullYear()}` : `${month} ${day}`;
-      return `${d.toLocaleDateString("en-US", { weekday: "short" })} ${month} ${day}`;
-    },
-    [offset, shape] as const
-  );
 }
 
 /** Change what the calendar server holds and run the poll that would notice. The reload
@@ -66,8 +52,8 @@ async function upstream(app: Page, command: string, args: Record<string, unknown
 }
 
 async function openSyncPanel(app: Page) {
-  await app.getByRole("button", { name: "Open settings" }).click();
-  await app.getByRole("button", { exact: true, name: "Calendar sync" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
 }
 
 async function dragBy(app: Page, from: { x: number; y: number }, dx: number, dy: number) {
@@ -97,10 +83,10 @@ appTest(
 
     await appTest.step("SYNC-11 the list row, week block and popover all read 6pm", async () => {
       await openCalendarFolder(app, "Personal");
-      await expect(rows(app, "Design review (LA team)")).toContainText("6:00pm");
+      await expect(rows(app, "Design review (LA team)")).toContainText(/6:00pm|Now/);
       await openCalendarMode(app);
-      await app.getByRole("button", { name: "Design review (LA team), 6–7 PM" }).click();
-      await expect(app.getByRole("dialog")).toContainText("Today 6:00pm · 1h");
+      await app.getByRole("button", { name: "Design review (LA team), 6–7pm" }).click();
+      await expect(app.getByRole("dialog")).toContainText(/Today 6:00pm · 1h|Now, until 7:00pm/);
       await app.keyboard.press("Escape");
     });
 
@@ -115,8 +101,10 @@ appTest(
 
           return new Date(tokyoTenAm).getHours() - 12;
         });
-        await app.getByRole("button", { name: `Tokyo sync, ${hour}–${hour}:30 PM` }).click();
-        await expect(app.getByRole("dialog")).toContainText(`Today ${hour}:00pm · 30m`);
+        await app.getByRole("button", { name: `Tokyo sync, ${hour}–${hour}:30pm` }).click();
+        await expect(app.getByRole("dialog")).toContainText(
+          new RegExp(`Today ${hour}:00pm · 30m|Now, until ${hour}:30pm`)
+        );
         await app.keyboard.press("Escape");
       }
     );
@@ -148,17 +136,17 @@ appTest(
 
     await appTest.step("SYNC-12 date, time, repeat and folder offer no control", async () => {
       await expect(app.getByText("Today 11:00am · 30m")).toBeVisible();
-      for (const name of [/^Scheduled: /, /^Folder: /, "Set recurrence", /^Repeats/]) {
+      for (const name of [/^Scheduled: /, /^Folder: /, "Set repeat", /^Repeat: /]) {
         await expect(app.getByRole("button", { name })).toHaveCount(0);
       }
     });
 
     await appTest.step(
-      "SYNC-12 the context menu has no Move to folder, No date or Rename",
+      "SYNC-12 the context menu has no Move to folder, When or Rename",
       async () => {
         await standup.click({ button: "right" });
         await expect(app.getByRole("menuitem", { name: "Delete" })).toBeVisible();
-        for (const name of ["Move to folder", "No date", "Rename"]) {
+        for (const name of ["Move to folder", "When", "Rename"]) {
           await expect(app.getByRole("menuitem", { name })).toHaveCount(0);
         }
         await app.keyboard.press("Escape");
@@ -176,22 +164,24 @@ appTest(
         );
 
         await app.getByRole("button", { name: "Tags: none" }).click();
-        await app.getByPlaceholder("Search or create…").fill("meetings");
+        await app.getByPlaceholder("Search or add a tag…").fill("meetings");
         await app.keyboard.press("Enter");
         await app.keyboard.press("Escape");
         await expect(app.getByRole("button", { name: "Tags: meetings" })).toBeVisible();
 
         await app.getByRole("button", { name: /^Priority: / }).click();
-        await app.getByRole("menuitem", { name: /High/ }).click();
+        await app.getByRole("menuitemradio", { name: /High/ }).click();
         await expect(app.getByRole("button", { name: "Priority: High" })).toBeVisible();
 
-        await app.getByRole("button", { name: "Page reminders" }).click();
-        const lead = app.getByRole("menu").getByRole("menuitemcheckbox", { name: "30 min before" });
+        await app.getByRole("button", { name: /^Reminder:/ }).click();
+        const lead = app
+          .getByRole("menu")
+          .getByRole("menuitemcheckbox", { name: "30 minutes before" });
         await lead.click();
         await expect(lead).toBeChecked();
         await app.keyboard.press("Escape");
 
-        await standup.getByRole("checkbox", { name: "Mark done" }).click();
+        await standup.getByRole("checkbox", { name: /^Complete / }).click();
         await expect(standup).toHaveCount(0);
         await expect(app.getByText(/read-only/i)).toHaveCount(0);
       }
@@ -315,7 +305,7 @@ appTest(
     await appTest.step("SYNC-17 they are in their calendar folder, in date order", async () => {
       await openCalendarFolder(app, "Personal");
       for (const title of mirrors) await expect(rows(app, title).first()).toBeVisible();
-      await expect(app.getByRole("button", { name: "Sort: date" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Sort by date" })).toBeVisible();
     });
   }
 );
@@ -338,7 +328,7 @@ appTest(
         .toMatch(/^rgb/);
       return color;
     };
-    const panelSwatch = () => app.getByRole("button", { name: "Colour for Personal" });
+    const panelSwatch = () => app.getByRole("button", { name: "Color for Personal" });
     const same = async () => {
       const icon = await readSidebarColor();
       await openSyncPanel(app);
@@ -349,7 +339,7 @@ appTest(
     await appTest.step("SYNC-18 recolouring from the sidebar shows in the Sync panel", async () => {
       await calendarFolder(app, "Personal").click({ button: "right" });
       await app.getByRole("menuitem", { name: "Color" }).click();
-      await app.getByRole("menuitem", { name: "Lavender" }).click();
+      await app.getByRole("menuitemradio", { name: "Lavender" }).click();
       await same();
     });
 
@@ -400,18 +390,17 @@ appTest(
     await seedSynced(app);
     await openCalendarFolder(app, "Personal");
     const series = rows(app, "Weekly 1:1 (London)");
-    const open = series.filter({ has: app.getByRole("checkbox", { name: "Mark done" }) });
-    const done = series.filter({ has: app.getByRole("checkbox", { name: "Mark not done" }) });
+    const open = series.filter({
+      has: app.getByRole("checkbox", { name: /^Complete / }),
+    });
+    const done = series.filter({ has: app.getByRole("checkbox", { name: /^Reopen / }) });
     const today = await dateLabel(open).getAttribute("aria-label");
 
     await appTest.step(
       "SYNC-19 the tick leaves one done clone and the head a week on",
       async () => {
-        await open.getByRole("checkbox", { name: "Mark done" }).click();
-        await expect(dateLabel(open)).toHaveAttribute(
-          "aria-label",
-          `Toggle date format: ${await dayLabel(app, 7, "list")}`
-        );
+        await open.getByRole("checkbox", { name: /^Complete / }).click();
+        await expect(dateLabel(open)).toHaveText(await dayLabel(app, 7, "list"));
         await expect(app.getByText(/read-only/i)).toHaveCount(0);
         await app.getByRole("button", { exact: true, name: "Completed" }).click();
         await expect(done).toHaveCount(1);
@@ -419,7 +408,7 @@ appTest(
     );
 
     await appTest.step("SYNC-19 unticking the clone puts the head back", async () => {
-      await done.getByRole("checkbox", { name: "Mark not done" }).click();
+      await done.getByRole("checkbox", { name: /^Reopen / }).click();
       await expect(done).toHaveCount(0);
       await expect(dateLabel(open)).toHaveAttribute("aria-label", today!);
     });
@@ -437,12 +426,12 @@ appTest(
         const popover = app.getByRole("dialog");
         await expect(popover.getByRole("img", { name: LOCK_HINT })).toBeVisible();
         await expect(popover.getByRole("textbox")).toHaveCount(0);
-        await popover.getByRole("button", { name: "Mark done" }).click();
+        await popover.getByRole("button", { exact: true, name: "Complete" }).click();
         await expect(app.getByText(/read-only/i)).toHaveCount(0);
         await app.keyboard.press("Escape");
         await moved.click();
         await expect(
-          app.getByRole("dialog").getByRole("button", { name: "Mark not done" })
+          app.getByRole("dialog").getByRole("button", { exact: true, name: "Reopen" })
         ).toBeVisible();
       }
     );
@@ -457,18 +446,17 @@ appTest(
     await seedSynced(app);
     await openCalendarFolder(app, "Personal");
     const series = rows(app, "Weekly 1:1 (London)");
-    const open = series.filter({ has: app.getByRole("checkbox", { name: "Mark done" }) });
-    const done = series.filter({ has: app.getByRole("checkbox", { name: "Mark not done" }) });
+    const open = series.filter({
+      has: app.getByRole("checkbox", { name: /^Complete / }),
+    });
+    const done = series.filter({ has: app.getByRole("checkbox", { name: /^Reopen / }) });
     const dueIn = async (days: number) =>
-      expect(dateLabel(open)).toHaveAttribute(
-        "aria-label",
-        `Toggle date format: ${await dayLabel(app, days, "list")}`
-      );
+      expect(dateLabel(open)).toHaveText(await dayLabel(app, days, "list"));
 
     await appTest.step("SYNC-36 tick this week's and next week's", async () => {
-      await open.getByRole("checkbox", { name: "Mark done" }).click();
+      await open.getByRole("checkbox", { name: /^Complete / }).click();
       await dueIn(7);
-      await open.getByRole("checkbox", { name: "Mark done" }).click();
+      await open.getByRole("checkbox", { name: /^Complete / }).click();
       await dueIn(14);
     });
 
@@ -509,7 +497,7 @@ appTest(
 
 appTest(
   "a resumed sync brings no page for a one-off that was over before the window",
-  { tag: ["@SYNC-39"] },
+  { tag: ["@SYNC-39:3"] },
   async ({ app, storage }) => {
     appTest.skip(storage !== "bridge", "needs the bridge's scripted calendar server");
     await seedSynced(app);
@@ -541,7 +529,7 @@ appTest(
 
 appTest(
   "a calendar whose credentials are refused says so over the editor and the calendar",
-  { tag: ["@SYNC-37"] },
+  { tag: ["@SYNC-37:5"] },
   async ({ app, storage }) => {
     appTest.skip(storage !== "bridge", "needs the bridge's scripted calendar server");
     await seedSynced(app);
@@ -561,7 +549,7 @@ appTest(
     });
 
     await appTest.step("SYNC-37 Reconnect opens the account's reconnect dialog", async () => {
-      await banner.getByRole("button", { name: "Reconnect" }).click();
+      await banner.getByRole("button", { name: "Reconnect…" }).click();
       const dialog = app.getByRole("dialog", { name: "Reconnect Mock Calendar (dev)" });
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -587,12 +575,12 @@ appTest(
       for (let i = 0; i < 3; i++) await nextWeek();
       const virtual = app.getByRole("button", { name: /Weekly 1:1 \(London\)/ }).first();
       await virtual.click();
-      await app.getByRole("dialog").getByRole("button", { name: "Mark done" }).click();
+      await app.getByRole("dialog").getByRole("button", { exact: true, name: "Complete" }).click();
       await expect(app.getByText(/read-only/i)).toHaveCount(0);
       await app.keyboard.press("Escape");
       await virtual.click();
       await expect(
-        app.getByRole("dialog").getByRole("button", { name: "Mark not done" })
+        app.getByRole("dialog").getByRole("button", { exact: true, name: "Reopen" })
       ).toBeVisible();
       await app.keyboard.press("Escape");
       await nextWeek();
@@ -601,7 +589,7 @@ appTest(
         .first()
         .click();
       await expect(
-        app.getByRole("dialog").getByRole("button", { name: "Mark done" })
+        app.getByRole("dialog").getByRole("button", { exact: true, name: "Complete" })
       ).toBeVisible();
       await app.keyboard.press("Escape");
     });
@@ -609,14 +597,14 @@ appTest(
     await appTest.step(
       "SYNC-20 a moved instance's delete names the local copy and takes only it",
       async () => {
-        await app.getByRole("button", { name: "Jump to current week" }).click();
+        await app.getByRole("button", { name: "Go to today" }).click();
         const moved = app.getByRole("button", { name: /Recurring review, 3/ });
         for (let i = 0; i < 6 && (await moved.count()) === 0; i++) {
           await nextWeek();
           await app.waitForTimeout(400);
         }
         await moved.click();
-        await app.getByRole("button", { name: "Remove this occurrence from Pikos" }).click();
+        await app.getByRole("button", { name: "Remove this date from Pikos" }).click();
         await expect(moved).toHaveCount(0);
         await nextWeek();
         await expect(app.getByRole("button", { name: /Recurring review, 10/ })).toBeVisible();
@@ -636,7 +624,7 @@ appTest(
       await expect(app.getByRole("button", { name: "Page title" })).toBeVisible();
       await expect(app.getByRole("button", { name: /^Folder: / })).toBeVisible();
       await expect(app.getByRole("button", { name: /^Scheduled: / })).toBeVisible();
-      await expect(app.getByRole("button", { name: "Set recurrence" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Set repeat" })).toBeVisible();
       await expect(app.getByRole("img", { name: LOCK_HINT })).toHaveCount(0);
     };
 
@@ -719,6 +707,24 @@ appTest(
   }
 );
 
+appTest("a mirror in the trash dims Delete forever and says why under it", async ({ app }) => {
+  await seedSynced(app);
+  await openCalendarFolder(app, "Personal");
+  const review = rows(app, "Design review (LA team)");
+  await review.click({ button: "right" });
+  await app.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(review).toHaveCount(0);
+
+  await app.getByRole("button", { exact: true, name: "Trash" }).click();
+  await app.getByRole("button", { name: "More actions for Design review (LA team)" }).click();
+  const reason =
+    "This event comes from a connected calendar. Delete it there, or disconnect the calendar first.";
+  const item = app.getByRole("menuitem", { name: "Delete forever…" });
+  await expect(item).toBeDisabled();
+  await expect(item).toHaveAccessibleDescription(reason);
+  await expect(app.getByRole("menu").getByText(reason)).toBeVisible();
+});
+
 appTest(
   "a synced series' backlog opens the gap dialog, starting at the connect day",
   { tag: ["@SYNC-26"] },
@@ -726,30 +732,29 @@ appTest(
     await seedSynced(app);
     await openCalendarFolder(app, "Work");
     const series = rows(app, "Release countdown");
-    const head = series.filter({ has: app.getByRole("checkbox", { name: "Mark done" }) });
+    const head = series.filter({
+      has: app.getByRole("checkbox", { name: /^Complete / }),
+    });
 
     await appTest.step("SYNC-26 the head sits on the connect day, nothing earlier", async () => {
-      await expect(dateLabel(head)).toHaveAttribute(
-        "aria-label",
-        `Toggle date format: ${await dayLabel(app, -5, "list")}`
-      );
+      await expect(dateLabel(head)).toHaveText(await dayLabel(app, -5, "list"));
     });
 
     await appTest.step(
       "SYNC-26 the tick asks, listing only days since the connect day",
       async () => {
-        await head.getByRole("checkbox", { name: "Mark done" }).click();
-        const dialog = app.getByRole("dialog", { name: "Mark “Release countdown” done?" });
+        await head.getByRole("checkbox", { name: /^Complete / }).click();
+        const headDay = await dayLabel(app, -5, "gap");
+        const dialog = app.getByRole("dialog", {
+          name: `Complete “Release countdown” for ${headDay}?`,
+        });
         await expect(dialog).toContainText(
-          `4 other days are still open: ${await dayLabel(app, -4, "gap")}, ${await dayLabel(app, -3, "gap")}, and 2 more.`
+          `5 days before today are still open: ${headDay}, ${await dayLabel(app, -4, "gap")}, and 3 more.`
         );
-        await dialog.getByRole("button", { name: /This and everything before today/ }).click();
+        await dialog.getByRole("button", { name: /All \d+ open days/ }).click();
         await expect(dialog).not.toBeVisible();
         await expect(app.getByText(/read-only/i)).toHaveCount(0);
-        await expect(dateLabel(head)).toHaveAttribute(
-          "aria-label",
-          /Toggle date format: \d{1,2}:\d{2}[ap]m/
-        );
+        await expect(dateLabel(head)).toHaveAttribute("aria-label", /Date: \d{1,2}:\d{2}[ap]m/);
       }
     );
   }
@@ -797,7 +802,7 @@ appTest(
       await open("Team standup");
       await expect(notice).toBeVisible();
       await expect(body).toHaveText("My prep: land the calendar-sync PR before we demo.");
-      await app.getByRole("button", { exact: true, name: "View" }).click();
+      await app.getByRole("button", { exact: true, name: "Show" }).click();
       await expect(app.getByText("Agenda two: blockers first.", { exact: false })).toBeVisible();
     });
 
@@ -815,7 +820,7 @@ appTest(
     await appTest.step(
       "SYNC-16 a later change is parked again, and Dismiss leaves the body alone",
       async () => {
-        await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+        await flushWrites(app);
         await upstream(app, "upstream_sync", {
           calendar: "Personal",
           events: [{ description: "Agenda three: cancelled.", title: "Team standup" }],
@@ -917,10 +922,10 @@ appTest(
         await app.getByRole("textbox", { name: "Page content" }).click();
         await app.keyboard.type("Bring flowers.");
         await rows(app, "Swim meet").click();
-        await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+        await flushWrites(app);
         await turnOff("Family");
 
-        await expect(app.getByRole("button", { exact: true, name: "Family" })).toBeVisible();
+        await expect(sidebarRow(app, "Family")).toBeVisible();
         await openFromSearch(app, "School play");
         await expect(
           app.getByText("The Family calendar is turned off. Turn it back on and this page rejoins.")
@@ -937,7 +942,7 @@ appTest(
       "SYNC-06 a calendar with nothing kept takes its folder with it",
       async () => {
         await turnOff("Holidays");
-        await expect(app.getByRole("button", { exact: true, name: "Holidays" })).toHaveCount(0);
+        await expect(sidebarRow(app, "Holidays")).toHaveCount(0);
       }
     );
 
@@ -966,6 +971,8 @@ async function findBlock(app: Page, name: RegExp) {
     await app.getByRole("button", { name: "Next week" }).click();
   }
   await expect(block).toHaveCount(1);
+  await centreInView(block);
+
   return block;
 }
 
@@ -987,15 +994,15 @@ appTest(
     await appTest.step(
       "SYNC-25 completing it records that occurrence, not the series",
       async () => {
-        await app.getByRole("button", { name: "Mark done" }).click();
+        await app.getByRole("button", { exact: true, name: "Complete" }).click();
         await app.keyboard.press("Escape");
         await moved.click();
-        await expect(app.getByRole("button", { name: "Mark not done" })).toBeVisible();
+        await expect(app.getByRole("button", { exact: true, name: "Reopen" })).toBeVisible();
         await app.keyboard.press("Escape");
         await openCalendarFolder(app, "Work");
         await expect(
           rows(app, "Detached sprint").filter({
-            has: app.getByRole("checkbox", { name: "Mark done" }),
+            has: app.getByRole("checkbox", { name: /^Complete / }),
           })
         ).toHaveCount(1);
       }
@@ -1011,13 +1018,16 @@ appTest(
     await seedSynced(app);
     await openCalendarMode(app);
     const at3 = /Detached sprint, 3/;
-    const at4 = /Detached sprint, 4/;
+    const at6 = /Detached sprint, 6/;
 
     await appTest.step("SYNC-25 moving it while detached leaves one block", async () => {
       const moved = await findBlock(app, at3);
       const box = (await moved.boundingBox())!;
-      await dragBy(app, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 0, 60);
-      await expect(app.getByRole("button", { name: at4 })).toHaveCount(1);
+      // Six is clear of the sample data on every weekday; a shared hour can fold the block into a "+1".
+      const toSix = (await hourLineY(app, 18)) - box.y;
+      await dragBy(app, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 0, toSix);
+      await answerMove(app, "This date");
+      await expect(app.getByRole("button", { name: at6 })).toHaveCount(1);
       await expect(app.getByRole("button", { name: at3 })).toHaveCount(0);
     });
 
@@ -1046,7 +1056,7 @@ appTest(
         });
         await openCalendarMode(app);
         const back = await findBlock(app, at3);
-        await expect(app.getByRole("button", { name: at4 })).toHaveCount(0);
+        await expect(app.getByRole("button", { name: at6 })).toHaveCount(0);
         await back.click();
         await expect(app.getByRole("dialog").getByRole("img", { name: LOCK_HINT })).toBeVisible();
       }

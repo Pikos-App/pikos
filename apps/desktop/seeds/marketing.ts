@@ -1,7 +1,7 @@
-// Marketing seed — generic, relatable data for hero recordings.
+// Marketing seed: one person's ordinary week, work and life together, for the hero recording.
 // Called automatically when VITE_SEED=marketing is set.
 
-import type { StorageAdapter } from "@pikos/core";
+import type { NewPage, StorageAdapter } from "@pikos/core";
 import type { MockStorageAdapter } from "@pikos/core";
 import { addDays } from "date-fns";
 
@@ -17,11 +17,13 @@ export async function seedMarketing(adapter: StorageAdapter): Promise<void> {
   await connectTeamCalendar(adapter);
 }
 
+const ZONE = "America/Los_Angeles";
+
 /** The week's own pages and folders, with no calendar connected. */
 export async function seedMarketingNative(adapter: StorageAdapter): Promise<void> {
   // Clear any existing data to prevent duplicates on re-mount
   (adapter as MockStorageAdapter).clear();
-  const { fri, mon, thu, tue, wed } = marketingWeek();
+  const { fri, mon, tue, wed } = marketingWeek();
 
   const work = await adapter.createFolder({ color: "#6366f1", name: "Work", parentId: null });
   const personal = await adapter.createFolder({
@@ -32,333 +34,139 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
   const notes = await adapter.createFolder({ color: "#f59e0b", name: "Notes", parentId: null });
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // SCHEDULE MAP — knowledge-worker week, no overlaps.
+  // SCHEDULE MAP: a light week, so the one block the hero recording adds is the
+  // only thing that moves. Titles stay short enough to read whole in a narrow
+  // weekday column.
   //
-  // The hero recording (e2e/record-hero.spec.ts) interacts with three pages:
-  //   • "Roadmap planning" Mon 9–11am — prepopulated 2-hour block with rich
-  //     content (the just-ended planning meeting). The demo opens its popover
-  //     and marks it done.
-  //   • "Send recap" — created live during the recording by clicking the Tue
-  //     10am calendar slot. The natural follow-up to the planning meeting.
-  //   • "Write proposal" — dragged from the inbox list onto Thu 9am,
-  //     resized to a 1-hour block, then double-clicked open and edited inline.
-  // Tue 10am and Thu 9am are intentionally empty so the recorded interactions
-  // read cleanly.
+  // The hero recording (e2e/record-hero.spec.ts) types "Call the dentist tomorrow 3pm" on
+  // Monday, so Tuesday at 3 stays empty and nothing else here mentions a dentist. It ticks
+  // Monday's swim, which has just finished.
   //
   // Blocks marked ° come from the connected calendar, and are read-only in the app.
   //
   //         MON            TUE            WED            THU            FRI
   //         ─────────────  ─────────────  ─────────────  ─────────────  ─────────────
-  //  [all-day Thu: Dentist]
+  //  [all-day Fri: Dad's birthday]
   //
-  //   9:00  Roadmap        Standup                       (Write         Deep work
-  //  10:00  planning       (Send recap    Partner call°   dragged)
-  //  11:00                  recorded)                    Sam 1:1        Coffee°
-  //  12:00
-  //   1:00  Email
-  //   2:00                 Design         Focus                         Budget
-  //   3:00  Vendor demo°   review         time           Hiring panel°
-  //   4:00                                Demo
-  //   5:00                                Walk
+  //  11:00  Write the      Team meeting°                 Team meeting°
+  //  12:00  report                        Lunch with Jo
+  //   1:00  Swim
+  //   2:00                                                              Haircut
+  //   3:00                 (recorded)
+  //   4:00                 School pickup  Piano lesson                  Call home
   // ═══════════════════════════════════════════════════════════════════════════
 
-  // ── Work — Mon ───────────────────────────────────────────────────────────
-
-  // The star page. Rich content reads like a real planning doc so anyone who
-  // downloads the app sees substantive seed data, not lorem ipsum.
-  const roadmap = await adapter.createPage({
+  await scheduledPage(adapter, {
     content: doc(
-      h2("Roadmap planning — notes"),
-      p(
-        "Two-hour kickoff with eng leads and design. Goal: pick the three bets we commit to this quarter and the risks that could sink them."
-      ),
-      h3("Themes"),
+      p("The quarterly report for Thursday's review. Numbers are in, it needs the story."),
+      h3("Still to do"),
       bullets(
-        "Reduce time-to-first-value for new users",
-        "Pay down platform debt in the search and sync paths",
-        "Open up the API for power users and integrations"
-      ),
-      h3("Bets"),
-      bullets(
-        "Onboarding v2 — Maya leads, eng support from Jamie",
-        "Search relevance overhaul — Sam owns; proposal due next week",
-        "Public API beta — Priya scopes, target invite list by EOM"
-      ),
-      h3("Risks"),
-      bullets(
-        "Sam is out the last two weeks of Q2 — search bet has key-person risk",
-        "API beta depends on auth refactor that hasn't started"
-      ),
-      h3("Decisions"),
-      bullets(
-        "Drop the editor extensions bet — defer to Q3",
-        "Move weekly demo from Friday to Wednesday so async folks see it"
-      ),
-      h3("Next steps"),
-      bullets(
-        "I send the recap with decisions and owners — by Tuesday EOD",
-        "Maya schedules the onboarding design review for next week"
+        "Summary at the top, three lines at most",
+        "Charts for sign-ups and churn",
+        "Ask Priya to read it before it goes out"
       )
     ),
-    folderId: work.id,
-    priority: 1,
-    status: "not_started",
-    subtitle: "Pick the three bets and the risks that could sink them",
-    tags: ["planning"],
-    title: "Roadmap planning",
-  });
-  await adapter.createPageSchedule({
-    pageId: roadmap.id,
-    scheduledEnd: `${mon}T11:00:00`,
-    scheduledStart: `${mon}T09:00:00`,
-    timezone: "America/Los_Angeles",
-  });
-
-  const emails = await adapter.createPage({
-    content: doc(
-      p("A few threads that need a response. Nothing urgent but don't let them pile up.")
-    ),
-    folderId: work.id,
-    priority: 3,
-    status: "not_started",
-    subtitle: "Clear the inbox before lunch",
-    tags: ["admin"],
-    title: "Email",
-  });
-  await adapter.createPageSchedule({
-    pageId: emails.id,
-    scheduledEnd: `${mon}T13:30:00`,
-    scheduledStart: `${mon}T13:00:00`,
-    timezone: "America/Los_Angeles",
-  });
-
-  // ── Work — Tue ───────────────────────────────────────────────────────────
-
-  const standup = await adapter.createPage({
-    content: doc(
-      h3("What I'm working on"),
-      bullets(
-        "Roadmap recap going out today",
-        "Reviewing Sam's search proposal before Friday",
-        "Unblocking Jamie on the onboarding spec"
-      ),
-      h3("Blockers"),
-      p("None this week.")
-    ),
+    end: `${mon}T12:30:00`,
     folderId: work.id,
     priority: 2,
-    status: "not_started",
-    subtitle: "Quick async post in #team",
-    tags: ["meetings"],
-    title: "Standup",
-  });
-  await adapter.createPageSchedule({
-    pageId: standup.id,
-    scheduledEnd: `${tue}T09:30:00`,
-    scheduledStart: `${tue}T09:00:00`,
-    timezone: "America/Los_Angeles",
+    start: `${mon}T11:00:00`,
+    subtitle: "Due Thursday",
+    tags: ["writing"],
+    title: "Write the report",
   });
 
-  const designReview = await adapter.createPage({
-    content: doc(
-      p(
-        "Walk through Maya's onboarding v2 mocks. Focus: empty states and the first-page experience."
-      ),
-      h3("Things to flag"),
-      bullets(
-        "The empty Today view still feels punishing",
-        "Hover affordances on the calendar blocks need work",
-        "Settings nav is buried"
-      )
-    ),
-    folderId: work.id,
+  await scheduledPage(adapter, {
+    content: doc(p("Twenty laps, then the sauna if there's time.")),
+    end: `${mon}T13:30:00`,
+    folderId: personal.id,
+    priority: 0,
+    start: `${mon}T12:30:00`,
+    subtitle: "Lunchtime lanes",
+    tags: ["exercise"],
+    title: "Swim",
+  });
+
+  await scheduledPage(adapter, {
+    content: doc(p("Gate 3. Remember the spare sweater, it's soccer after.")),
+    end: `${tue}T16:30:00`,
+    folderId: personal.id,
+    priority: 0,
+    start: `${tue}T16:00:00`,
+    subtitle: "Gate 3",
+    tags: ["family"],
+    title: "School pickup",
+  });
+
+  await scheduledPage(adapter, {
+    content: doc(p("The new place on Elm Street. Jo's choosing.")),
+    end: `${wed}T13:00:00`,
+    folderId: personal.id,
+    priority: 0,
+    start: `${wed}T12:00:00`,
+    subtitle: "The new place on Elm",
+    tags: ["friends"],
+    title: "Lunch with Jo",
+  });
+
+  await scheduledPage(adapter, {
+    content: doc(p("Practice the left hand on the second page before this.")),
+    end: `${wed}T17:00:00`,
+    folderId: personal.id,
+    priority: 0,
+    start: `${wed}T16:00:00`,
+    subtitle: "Bring the new book",
+    tags: ["music"],
+    title: "Piano lesson",
+  });
+
+  await scheduledPage(adapter, {
+    content: doc(p("Short on top, same as last time.")),
+    end: `${fri}T15:00:00`,
+    folderId: personal.id,
+    priority: 0,
+    start: `${fri}T14:00:00`,
+    subtitle: "Same as last time",
+    tags: [],
+    title: "Haircut",
+  });
+
+  await scheduledPage(adapter, {
+    content: doc(p("Sing first, then ask if the present came.")),
+    end: `${fri}T16:30:00`,
+    folderId: personal.id,
     priority: 2,
-    status: "not_started",
-    subtitle: "Onboarding v2 mocks — Maya driving",
-    tags: ["design"],
-    title: "Design review",
-  });
-  await adapter.createPageSchedule({
-    pageId: designReview.id,
-    scheduledEnd: `${tue}T15:00:00`,
-    scheduledStart: `${tue}T14:00:00`,
-    timezone: "America/Los_Angeles",
+    start: `${fri}T16:00:00`,
+    subtitle: "It's Dad's birthday",
+    tags: ["family"],
+    title: "Call home",
   });
 
-  // ── Work — Wed ───────────────────────────────────────────────────────────
-
-  const focus = await adapter.createPage({
-    content: doc(
-      p("Block this for the proposal. No meetings, no Slack."),
-      h3("Sections to draft"),
-      bullets(
-        "Problem statement — what's broken about today's ranking",
-        "Options considered — BM25 tweaks vs. learning-to-rank",
-        "Decision criteria and rough cost",
-        "Migration plan — index rebuild risk"
-      )
-    ),
-    folderId: work.id,
-    priority: 1,
-    status: "not_started",
-    subtitle: "Get a first draft of the proposal done",
-    tags: ["deep work"],
-    title: "Focus time",
-  });
-  await adapter.createPageSchedule({
-    pageId: focus.id,
-    scheduledEnd: `${wed}T15:30:00`,
-    scheduledStart: `${wed}T14:00:00`,
-    timezone: "America/Los_Angeles",
-  });
-
-  const sprintDemo = await adapter.createPage({
-    content: doc(
-      h3("Demoing this week"),
-      bullets(
-        "Onboarding v2 — first-run state behind a flag",
-        "Search relevance — early A/B results",
-        "Calendar drag-to-schedule polish"
-      ),
-      p("Keep each demo under 3 minutes. Questions in the thread, not live.")
-    ),
-    folderId: work.id,
-    priority: 2,
-    status: "not_started",
-    subtitle: "Weekly demo — async-friendly",
-    tags: ["meetings"],
-    title: "Demo",
-  });
-  await adapter.createPageSchedule({
-    pageId: sprintDemo.id,
-    scheduledEnd: `${wed}T16:30:00`,
-    scheduledStart: `${wed}T16:00:00`,
-    timezone: "America/Los_Angeles",
-  });
-
-  // ── Work — Thu ───────────────────────────────────────────────────────────
-
-  const oneOnOne = await adapter.createPage({
-    content: doc(
-      h3("Topics"),
-      bullets(
-        "Q2 priorities — is search the right second bet?",
-        "Sam's PTO at end of quarter — coverage plan",
-        "Career conversation — staff promo timeline"
-      ),
-      h3("From last time"),
-      bullets("Follow up on the design crit feedback", "Confirm the eng candidate offer is out")
-    ),
-    folderId: work.id,
-    priority: 2,
-    status: "not_started",
-    subtitle: "Weekly with manager",
-    tags: ["meetings"],
-    title: "Sam 1:1",
-  });
-  await adapter.createPageSchedule({
-    pageId: oneOnOne.id,
-    scheduledEnd: `${thu}T11:30:00`,
-    scheduledStart: `${thu}T11:00:00`,
-    timezone: "America/Los_Angeles",
-  });
-
-  // ── Work — Fri ───────────────────────────────────────────────────────────
-
-  const deepWork = await adapter.createPage({
-    content: doc(
-      p("Final push on the onboarding doc. Aim to get the walkthrough and FAQ sections done.")
-    ),
-    folderId: work.id,
-    priority: 1,
-    status: "not_started",
-    subtitle: "Finish the onboarding documentation",
-    tags: ["deep work"],
-    title: "Deep work",
-  });
-  await adapter.createPageSchedule({
-    pageId: deepWork.id,
-    scheduledEnd: `${fri}T10:30:00`,
-    scheduledStart: `${fri}T09:00:00`,
-    timezone: "America/Los_Angeles",
-  });
-
-  const budget = await adapter.createPage({
-    content: doc(
-      h2("Q1 budget actuals"),
-      p("Walk through team spend vs. plan. Flag anything trending over for Q2 reforecast."),
-      h3("Categories to review"),
-      bullets(
-        "Cloud infra — 8% over, mostly egress",
-        "Vendor tools — under, after consolidating two products",
-        "Headcount — on plan",
-        "Travel — under (a lot of conferences slipped)"
-      )
-    ),
-    folderId: work.id,
-    priority: 2,
-    status: "not_started",
-    subtitle: "Q1 actuals vs. plan — flag what's drifting",
-    tags: ["finance"],
-    title: "Budget",
-  });
-  await adapter.createPageSchedule({
-    pageId: budget.id,
-    scheduledEnd: `${fri}T14:45:00`,
-    scheduledStart: `${fri}T14:00:00`,
-    timezone: "America/Los_Angeles",
-  });
-
-  // ── Personal ─────────────────────────────────────────────────────────────
-
-  const walk = await adapter.createPage({
-    content: doc(p("Just walk. Clear the head after a long day.")),
+  const birthday = await adapter.createPage({
+    content: doc(p("Card is in the drawer. Flowers ordered for the morning.")),
     folderId: personal.id,
     priority: 0,
     status: "not_started",
-    subtitle: "30 minutes, no phone",
-    tags: ["exercise"],
-    title: "Walk",
+    subtitle: "Card's in the drawer",
+    tags: ["family"],
+    title: "Dad's birthday",
   });
-  await adapter.createPageSchedule({
-    pageId: walk.id,
-    scheduledEnd: `${wed}T17:30:00`,
-    scheduledStart: `${wed}T17:00:00`,
-    timezone: "America/Los_Angeles",
-  });
+  await adapter.createPageSchedule({ pageId: birthday.id, scheduledStart: fri });
 
-  // ── All-day events ───────────────────────────────────────────────────────
-
-  const dentist = await adapter.createPage({
-    content: doc(p("Address is in the calendar invite. Arrive 10 minutes early.")),
-    folderId: personal.id,
-    priority: 2,
-    status: "not_started",
-    subtitle: "10:30am — confirmed",
-    tags: ["health"],
-    title: "Dentist",
-  });
-  await adapter.createPageSchedule({
-    pageId: dentist.id,
-    scheduledStart: thu,
-  });
-
-  // ── Notes — unscheduled reference pages ─────────────────────────────────
+  // ── Notes: unscheduled pages to keep ────────────────────────────────────
 
   await adapter.createPage({
     content: doc(
       h2("To read"),
       bullets(
-        "Thinking in Systems — a good intro to systems thinking",
-        "Four Thousand Weeks — about making peace with limited time",
-        "The Creative Act — on the creative process, not just for artists",
-        "Range — why generalists triumph in a specialized world"
+        "Four Thousand Weeks, about making peace with limited time",
+        "The Creative Act, on making things",
+        "Range, on why generalists do well"
       )
     ),
     folderId: notes.id,
     priority: 4,
     status: "not_started",
-    subtitle: "Books people have mentioned recently",
+    subtitle: "Books people have mentioned",
     tags: ["reading"],
     title: "Books to read",
   });
@@ -366,60 +174,71 @@ export async function seedMarketingNative(adapter: StorageAdapter): Promise<void
   await adapter.createPage({
     content: doc(
       bullets(
-        "Better at writing — design docs, proposals, postmortems",
-        "More fluent in SQL window functions",
-        "Get comfortable enough with Rust to read the codebase"
+        "Dad: new gloves for the garden",
+        "Sam: the cookbook from the market",
+        "Jo: something for the new apartment"
       )
     ),
     folderId: notes.id,
     priority: 4,
     status: "not_started",
-    subtitle: "Skills worth investing in this year",
-    tags: ["growth"],
-    title: "Things to learn this year",
+    subtitle: "Birthdays this year",
+    tags: ["family"],
+    title: "Gift ideas",
   });
 
-  // ── Inbox — unscheduled work items ──────────────────────────────────────
+  // ── Inbox: unscheduled, with one done so Completed has a row to open on ──
 
   await adapter.createPage({
-    content: doc(
-      p("First pass before Sam's review on Friday. Focus on the migration risk section.")
-    ),
+    content: doc(p("Chocolate, enough for twelve. Pick it up Saturday morning.")),
     folderId: null,
     priority: 2,
     status: "not_started",
-    subtitle: "First pass before Sam reviews",
-    tags: ["writing"],
-    title: "Write proposal",
+    subtitle: "For Jo's party in the garden",
+    tags: ["friends"],
+    title: "Order the cake",
   });
 
   await adapter.createPage({
-    content: doc(p("Send a follow-up if we haven't heard back by Wednesday.")),
+    content: doc(p("Photos taken, the form's filled in. Mailed on Friday.")),
     folderId: null,
     priority: 3,
-    status: "not_started",
-    subtitle: "Final round Wed",
-    tags: ["hiring"],
-    title: "Review candidate",
+    status: "done",
+    subtitle: "Mailed Friday",
+    tags: [],
+    title: "Renew passport",
+  });
+}
+
+type ScheduledPage = Pick<NewPage, "content" | "priority" | "subtitle" | "tags" | "title"> & {
+  end: string;
+  folderId: string;
+  start: string;
+};
+
+async function scheduledPage(
+  adapter: StorageAdapter,
+  { end, start, ...page }: ScheduledPage
+): Promise<void> {
+  const created = await adapter.createPage({ ...page, status: "not_started" });
+  await adapter.createPageSchedule({
+    pageId: created.id,
+    scheduledEnd: end,
+    scheduledStart: start,
+    timezone: ZONE,
   });
 }
 
 // Google, not CalDAV: the mock's canned CalDAV calendars are Personal and Work,
 // both of which this sidebar already has as native folders.
 async function connectTeamCalendar(adapter: StorageAdapter): Promise<void> {
-  const { fri, mon, thu, wed } = marketingWeek();
+  const { thu, tue } = marketingWeek();
   const mock = adapter as MockStorageAdapter;
   const account = await adapter.connectGoogleAccount();
   const team = account.calendars.find((c) => c.displayName === "Team")!;
   const teamFolder = (await adapter.toggleSyncCalendar(team.id, true, "#0ea5e9")).folderId!;
 
-  async function syncedEvent(
-    title: string,
-    body: string,
-    start: string,
-    end: string,
-    location: string
-  ): Promise<void> {
+  async function syncedEvent(title: string, body: string, start: string, end: string) {
     const page = await mock.seedMirrorPage({
       content: doc(p(body)),
       folderId: teamFolder,
@@ -430,40 +249,20 @@ async function connectTeamCalendar(adapter: StorageAdapter): Promise<void> {
       tags: [],
       title,
     });
-    mock.markPageSynced(page.id, {
-      location,
-      state: "active",
-      timezone: "America/Los_Angeles",
-    });
+    mock.markPageSynced(page.id, { location: "Zoom", state: "active", timezone: ZONE });
   }
 
   await syncedEvent(
-    "Vendor demo",
-    "They're walking through the analytics integration. Bring the pricing questions.",
-    `${mon}T15:00:00`,
-    `${mon}T16:00:00`,
-    "Zoom"
+    "Team meeting",
+    "Weekly. Bring one thing that went well.",
+    `${tue}T11:00:00`,
+    `${tue}T12:00:00`
   );
   await syncedEvent(
-    "Partner call",
-    "Quarterly check-in. Renewal comes up in six weeks.",
-    `${wed}T10:00:00`,
-    `${wed}T11:00:00`,
-    "Zoom"
-  );
-  await syncedEvent(
-    "Hiring panel",
-    "Final round for the platform role. Focus on the systems design round.",
-    `${thu}T15:00:00`,
-    `${thu}T16:00:00`,
-    "Room 2A"
-  );
-  await syncedEvent(
-    "Coffee with Priya",
-    "Catch up on the API beta scoping.",
-    `${fri}T11:00:00`,
-    `${fri}T11:30:00`,
-    "Blue Bottle"
+    "Team meeting",
+    "Report review. Send it around the night before.",
+    `${thu}T11:00:00`,
+    `${thu}T12:00:00`
   );
 }
 

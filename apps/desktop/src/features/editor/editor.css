@@ -5,7 +5,7 @@
 
 .editor-content {
   outline: none;
-  font-size: var(--editor-font-size, 14px);
+  font-size: var(--editor-font-size, 15px);
   line-height: 1.6;
   color: var(--text-primary);
   caret-color: var(--interactive-primary);
@@ -67,6 +67,12 @@
 
 /* ─── Lists ────────────────────────────────────────────────────────────────── */
 
+/* Nothing in a list item gets a render layer of its own: no position other than static, no
+   transform or translate, no opacity below 1. WebKit visits every layer on the page each frame,
+   on screen or not, so a page with thousands of items paid for all of them on every keystroke.
+   The bullet dot is a float and the checkbox is offset by its margins for that reason, and a test
+   in e2e/editor.spec.ts holds it. */
+
 .editor-content ul {
   list-style-type: disc;
   padding-left: 24px;
@@ -81,16 +87,15 @@
 
 .editor-content ul:not([data-type="taskList"]) > li {
   list-style: none;
-  position: relative;
 }
 
+/* A float whose margin box is zero wide: it sits 16px left of the text and moves nothing. */
 .editor-content ul:not([data-type="taskList"]) > li::before {
   content: "";
-  position: absolute;
-  left: -16px;
-  top: 0.65em;
+  float: left;
   width: 5px;
   height: 5px;
+  margin: 0.65em 11px 0 -16px;
   border-radius: 50%;
   background: var(--text-tertiary);
 }
@@ -130,27 +135,31 @@
 
 .editor-content ul[data-type="taskList"] li > label {
   flex-shrink: 0;
-  /* Optical alignment: nudge the checkbox down to sit on the text baseline */
-  translate: 0 0.15em;
   line-height: 1;
 }
 
-/* Hide native checkbox — render a custom one via appearance:none */
+/* TipTap puts the checkbox's name in an absolutely positioned, visually hidden span. The input's
+   aria-label already carries the same name, and each span cost a render layer, so it goes. */
+.editor-content ul[data-type="taskList"] li > label > span {
+  display: none;
+}
+
+/* Hide native checkbox — render a custom one via appearance:none. The margins nudge it 0.15em
+   down onto the text baseline without moving the label's own baseline. */
 .editor-content ul[data-type="taskList"] li > label input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
-  cursor: pointer;
   width: 1em;
   height: 1em;
+  margin: 0.15em 0 -0.15em;
   border: 1.5px solid var(--border-control);
   border-radius: var(--radius-sm);
   background: transparent;
   display: block;
   flex-shrink: 0;
   transition:
-    background var(--transition-fast),
-    border-color var(--transition-fast);
-  position: relative;
+    background var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out);
 }
 
 .editor-content ul[data-type="taskList"] li > label input[type="checkbox"]:hover {
@@ -162,18 +171,13 @@
   outline-offset: 1px;
 }
 
+/* The checkmark is a background image over the fill, so no pseudo-element needs positioning. */
 .editor-content ul[data-type="taskList"] li > label input[type="checkbox"]:checked {
-  background: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
+  background:
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 10 10' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2 5.5 L4.5 8 L8 3' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 0.714em no-repeat,
+    color-mix(in srgb, var(--muted-foreground) 40%, transparent);
   border-color: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
-}
-
-/* Checkmark drawn with a pseudo-element */
-.editor-content ul[data-type="taskList"] li > label input[type="checkbox"]:checked::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 10 10' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2 5.5 L4.5 8 L8 3' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    center / 0.714em no-repeat;
 }
 
 .editor-content ul[data-type="taskList"] li > div {
@@ -241,8 +245,10 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
-  font: var(--text-ui-sm);
-  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: calc(11px * var(--ui-text-scale, 1));
+  font-weight: 500;
+  line-height: 1.3;
 }
 
 .editor-content pre .code-block-language:hover,
@@ -324,6 +330,11 @@
   text-align: left;
 }
 
+/* Dark's inset fill sits below the page, which read as a hole rather than a header. */
+.dark .editor-content th {
+  background: var(--surface-hover);
+}
+
 .editor-content td > p,
 .editor-content th > p {
   margin: 0;
@@ -388,6 +399,12 @@
   cursor: pointer;
 }
 
+.editor-content .page-link-input {
+  border: none;
+  outline: none;
+  cursor: text;
+}
+
 .editor-content .page-link:hover {
   background: color-mix(in srgb, var(--primary) 18%, transparent);
 }
@@ -398,8 +415,9 @@
   font-weight: 600;
 }
 
+/* Faded by its colour, not opacity, which would give every struck run a render layer. */
 .editor-content s {
-  opacity: 0.6;
+  color: color-mix(in srgb, currentColor 60%, transparent);
 }
 
 /* ─── Placeholder ──────────────────────────────────────────────────────────── */
@@ -433,13 +451,29 @@
 /* ─── Find-in-page highlights ─────────────────────────────────────────────── */
 
 .find-match {
-  background: oklch(0.75 0.15 85 / 0.3);
-  border-radius: 2px;
+  background: var(--surface-find-match);
+  border-radius: var(--radius-sm);
 }
 
 .find-match-active {
-  background: oklch(0.75 0.15 85 / 0.55);
-  box-shadow: 0 0 0 1px oklch(0.75 0.15 85 / 0.7);
+  background: var(--surface-find-match-active);
+  box-shadow: 0 0 0 1px var(--border-find-match-active);
+}
+
+/* Once, where a search result opens the page: from a wider, stronger mark down to the active one. */
+@keyframes find-flash {
+  from {
+    background: var(--border-find-match-active);
+    box-shadow: 0 0 0 4px var(--surface-find-match);
+  }
+}
+.find-match-flash {
+  animation: find-flash var(--motion-slow) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .find-match-flash {
+    animation: none;
+  }
 }
 
 /* ─── Selection ────────────────────────────────────────────────────────────── */
@@ -456,84 +490,52 @@
 
 /* ─── Bubble format toolbar ────────────────────────────────────────────────── */
 
+/* Its surface is the floating one, from floatingPanel.ts; this is only its layout. */
 .bubble-toolbar {
   display: flex;
   align-items: center;
-  gap: 1px;
-  background: var(--popover);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow:
-    0 4px 6px -1px oklch(0 0 0 / 0.3),
-    0 2px 4px -1px oklch(0 0 0 / 0.2);
-  padding: 3px 4px;
+  gap: 2px;
+  padding: 4px;
 }
 
 .bubble-toolbar-divider {
   width: 1px;
   height: 16px;
-  background: var(--border);
+  background: var(--border-hairline);
   flex-shrink: 0;
   margin: 0 3px;
 }
 
-.bubble-toolbar-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--text-tertiary);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.bubble-toolbar-btn:hover {
-  background: var(--surface-hover);
-  color: var(--text-secondary);
-}
-
-.bubble-toolbar-btn.is-active {
-  background: var(--surface-active);
-  color: var(--text-secondary);
-}
-
-.bubble-toolbar-btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
 /* ─── Link popover ─────────────────────────────────────────────────────────── */
 
+/* Its surface is the floating one, from floatingPanel.ts; this is only its layout. */
 .link-popover {
   position: fixed;
   z-index: 50;
   display: flex;
   align-items: center;
-  background: var(--popover);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow:
-    0 4px 6px -1px oklch(0 0 0 / 0.3),
-    0 2px 4px -1px oklch(0 0 0 / 0.2);
-  padding: 4px 6px;
-  animation: link-popover-in 120ms ease-out;
+  padding: 4px;
+  /* The point on the link, whether the popover sits above or below it: the `scale` property
+     applies after the inline translateY(-100%), so this origin is the moved box's corner. */
+  transform-origin: top left;
+  animation: link-popover-in var(--motion-base) var(--ease-out);
 }
 
+/* Grows from the link as a popover does; under Reduce Motion only the fade plays. */
 @keyframes link-popover-in {
   from {
     opacity: 0;
-    translate: 0 -4px;
+    scale: 0.96;
   }
-  to {
-    opacity: 1;
-    translate: 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .link-popover {
+    animation-name: link-popover-fade;
+  }
+}
+@keyframes link-popover-fade {
+  from {
+    opacity: 0;
   }
 }
 
@@ -560,60 +562,8 @@
 .link-popover-divider {
   width: 1px;
   height: 16px;
-  background: var(--border);
+  background: var(--border-hairline);
   flex-shrink: 0;
-}
-
-.link-popover-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition:
-    background 100ms ease,
-    color 100ms ease;
-}
-
-.link-popover-btn:hover {
-  background: var(--accent);
-  color: var(--foreground);
-}
-
-.link-popover-btn-primary {
-  color: var(--text-action);
-}
-
-.link-popover-btn-primary:hover {
-  color: var(--text-action);
-}
-
-.link-popover-input {
-  flex: 1;
-  min-width: 200px;
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  color: var(--foreground);
-  font-size: 12px;
-  line-height: 1.3;
-  outline: none;
-  padding: 5px 8px;
-}
-
-.link-popover-input:focus {
-  border-color: var(--primary);
-}
-
-.link-popover-input::placeholder {
-  color: var(--muted-foreground);
-  opacity: 0.6;
 }
 
 /* ─── Slash command menu ───────────────────────────────────────────────────── */
@@ -630,82 +580,14 @@
   padding: 0;
 }
 
+/* The slash and page-link menus draw as every other menu, from floatingPanel.ts; this is only
+   their size. */
 .slash-menu {
-  background: var(--popover);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow:
-    0 4px 6px -1px oklch(0 0 0 / 0.3),
-    0 2px 4px -1px oklch(0 0 0 / 0.2);
   max-height: 320px;
   overflow-y: auto;
-  padding: 4px;
   width: 260px;
 }
 
 .slash-menu-empty {
-  background: var(--popover);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow:
-    0 4px 6px -1px oklch(0 0 0 / 0.3),
-    0 2px 4px -1px oklch(0 0 0 / 0.2);
-  color: var(--muted-foreground);
-  font-size: 13px;
-  padding: 12px 14px;
   width: 260px;
-}
-
-.slash-menu-item {
-  align-items: center;
-  background-color: transparent;
-  border: none;
-  border-radius: 5px;
-  color: var(--foreground);
-  cursor: pointer;
-  display: flex;
-  gap: 10px;
-  padding: 6px 8px;
-  text-align: left;
-  transition: background-color var(--transition-fast);
-  width: 100%;
-}
-
-.slash-menu-item:hover,
-.slash-menu-item[data-selected="true"] {
-  background-color: var(--accent);
-}
-
-.slash-menu-item-icon {
-  align-items: center;
-  background: var(--muted);
-  border-radius: 4px;
-  color: var(--muted-foreground);
-  display: flex;
-  flex-shrink: 0;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  height: 28px;
-  justify-content: center;
-  width: 28px;
-}
-
-.slash-menu-item-text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.slash-menu-item-title {
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.3;
-}
-
-.slash-menu-item-description {
-  color: var(--muted-foreground);
-  font-size: 11px;
-  line-height: 1.3;
 }

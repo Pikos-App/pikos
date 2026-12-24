@@ -1,9 +1,16 @@
-//! The date-grouped views, Today and Upcoming: membership, ordering and grouping.
+//! The date-grouped views — Today and Upcoming.
 //!
-//! Each section carries its `YYYY-MM-DD` and the shell writes the label in the reader's own
-//! locale, so no locale code lives here.
+//! Port of the membership, ordering and grouping halves of
+//! `packages/core/src/pages/pageFilters.ts` and `packages/core/src/pages/upcoming.ts`.
 //!
-//! "Today" and "now" are parameters, never the clock, so a test can stand on both boundaries.
+//! Their order is derived from the schedule and rendered as sections, so a user-chosen sort
+//! has nothing to act on. Only membership and order are ported. The day label is not: a Rust
+//! copy of the TypeScript `toLocaleDateString` would be a second locale implementation that
+//! disagrees with the platform's, so each section carries its `YYYY-MM-DD` and the shell
+//! writes the label.
+//!
+//! Everything takes "today" and "now" as parameters rather than reading the clock, so a test
+//! can stand on either boundary.
 
 use crate::dates::{format_date_only, is_all_day_iso, parse_local_iso};
 use chrono::{Duration, NaiveDateTime};
@@ -11,10 +18,12 @@ use chrono::{Duration, NaiveDateTime};
 /// How many days Upcoming spans, counting today as day one.
 pub const UPCOMING_WINDOW_DAYS: i64 = 7;
 
-/// The day part of a schedule string, for both `YYYY-MM-DD` and `YYYY-MM-DDTHH:MM:SS`.
+/// The day part of a schedule string, for both `YYYY-MM-DD` and
+/// `YYYY-MM-DDTHH:MM:SS`.
 ///
-/// A slice rather than a parse, so a window check is a text comparison. A string shorter
-/// than a date comes back whole and fails the test rather than panicking.
+/// A slice, not a parse: `YYYY-MM-DD` compares correctly as text, so a window check needs no
+/// calendar arithmetic. Returns the whole string when it is shorter than a date, so a malformed
+/// value fails a window test rather than panicking.
 pub fn day_key(iso: &str) -> &str {
     if iso.len() >= 10 && iso.is_char_boundary(10) {
         &iso[..10]
@@ -25,8 +34,7 @@ pub fn day_key(iso: &str) -> &str {
 
 /// The last day Upcoming reaches, inclusive.
 ///
-/// Adds days to a date rather than 6 × 86,400 seconds, which lands on the wrong date
-/// across a DST boundary.
+/// Built by adding days to a date, not 6 × 86,400 seconds: a DST day isn't 24 hours long.
 pub fn upcoming_window_end(today: &str) -> Option<String> {
     let start = parse_local_iso(today)?;
     Some(format_date_only(
@@ -34,8 +42,10 @@ pub fn upcoming_window_end(today: &str) -> Option<String> {
     ))
 }
 
-/// Whether a page belongs to Today by its schedule alone: today or earlier, so what
-/// slipped is still due. Completion is the caller's, via [`crate::page::is_open`].
+/// Whether a page belongs to Today by its schedule alone.
+///
+/// Today and earlier, since something that slipped is still due. Says nothing about
+/// completion; compose with [`crate::page::is_open`].
 pub fn belongs_to_today(scheduled_start: Option<&str>, today: &str) -> bool {
     match scheduled_start {
         Some(start) => day_key(start) <= today,
@@ -45,8 +55,10 @@ pub fn belongs_to_today(scheduled_start: Option<&str>, today: &str) -> bool {
 
 /// Whether a page belongs to Upcoming by its schedule alone.
 ///
-/// The window opens at today and does not reach back; the overdue backlog is Today's alone.
-/// A page dated today is deliberately in both views.
+/// The window opens at today and doesn't reach back: the overdue backlog is Today's job.
+///
+/// A page dated today is in both views on purpose: Today asks what is due, Upcoming asks what
+/// the week holds, and today is its first day.
 pub fn belongs_to_upcoming(scheduled_start: Option<&str>, today: &str) -> bool {
     let Some(start) = scheduled_start else {
         return false;
@@ -60,33 +72,43 @@ pub fn belongs_to_upcoming(scheduled_start: Option<&str>, today: &str) -> bool {
 
 /// Whether a page was scheduled on an earlier day than `today`.
 ///
-/// Compares days, never the moment: grouping on the moment moved a page to Overdue the
-/// minute its time passed and filled the section with the day's own plan.
+/// Days, never the passing moment: a page set for 9am stays under Today at 2pm. Grouping on
+/// the moment would fill Overdue with the day's own plan.
 pub fn is_overdue(scheduled_start: &str, today: &str) -> bool {
     day_key(scheduled_start) < today
 }
 
 /// Where a page sorts within a date-grouped section, soonest first.
 ///
-/// An all-day item dated today sorts at `now`, not midnight, so "sometime today" sits between
-/// what has passed and what has not. Other all-day items sort at their day's midnight. An
-/// unparseable value sorts at `now` too, so it stays mid-list rather than looking deliberate.
-pub fn schedule_sort_key(scheduled_start: &str, today: &str, now: &NaiveDateTime) -> NaiveDateTime {
-    if is_all_day_iso(scheduled_start) && scheduled_start == today {
+/// An all-day page sorts at the last instant of its day, after that day's timed pages.
+///
+/// An unparseable value sorts at `now`, mid-list, where it won't look deliberate.
+pub fn schedule_sort_key(scheduled_start: &str, now: &NaiveDateTime) -> NaiveDateTime {
+    let Some(start) = parse_local_iso(scheduled_start) else {
         return *now;
+    };
+    if is_all_day_iso(scheduled_start) {
+        return start
+            .date()
+            .and_hms_nano_opt(23, 59, 59, 999_999_999)
+            .unwrap_or(start);
     }
-    parse_local_iso(scheduled_start).unwrap_or(*now)
+    start
 }
 
+/// Today's two sections, in the order they are drawn.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TodayGroups<T> {
+    /// Already slipped. First, because it is the part worth acting on.
     pub overdue: Vec<T>,
+    /// Due today and not yet passed.
     pub today: Vec<T>,
 }
 
+/// One day of Upcoming.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpcomingDay<T> {
-    /// `YYYY-MM-DD`; the shell turns it into a label.
+    /// `YYYY-MM-DD`. The row key, and what the shell turns into a label.
     pub date: String,
     pub pages: Vec<T>,
 }
@@ -94,8 +116,9 @@ pub struct UpcomingDay<T> {
 /// Split Today's pages into overdue and due-today, each in schedule order.
 ///
 /// Generic over the row type because this crate sits below the one that defines a page.
-/// The sort is stable on purpose: same-time rows keep the caller's `sort_order` instead of
-/// shuffling on every redraw.
+///
+/// The sort is stable on purpose: pages sharing a scheduled time keep the caller's
+/// `sort_order`, and an unstable sort would shuffle them on every redraw.
 pub fn group_today<T>(
     pages: Vec<T>,
     today: &str,
@@ -107,7 +130,7 @@ pub fn group_today<T>(
         .partition(|page| start_of(page).is_some_and(|start| is_overdue(start, today)));
     let key = |page: &T| {
         start_of(page)
-            .map(|start| schedule_sort_key(start, today, now))
+            .map(|start| schedule_sort_key(start, now))
             .unwrap_or(*now)
     };
     overdue.sort_by_key(&key);
@@ -118,12 +141,15 @@ pub fn group_today<T>(
     }
 }
 
-/// Group Upcoming's pages by scheduled day, ascending, each day in schedule order.
+/// Group Upcoming's pages by scheduled day, ascending, each day in schedule
+/// order.
 ///
-/// Only days holding something get a section. A page with no schedule is dropped.
+/// Only days holding something get a section.
+///
+/// A page with no schedule can't be placed on a day and is dropped; [`belongs_to_upcoming`]
+/// already excludes those.
 pub fn group_upcoming<T>(
     pages: Vec<T>,
-    today: &str,
     now: &NaiveDateTime,
     start_of: impl Fn(&T) -> Option<&str>,
 ) -> Vec<UpcomingDay<T>> {
@@ -144,7 +170,7 @@ pub fn group_upcoming<T>(
     for day in &mut days {
         let key = |page: &T| {
             start_of(page)
-                .map(|start| schedule_sort_key(start, today, now))
+                .map(|start| schedule_sort_key(start, now))
                 .unwrap_or(*now)
         };
         day.pages.sort_by_key(key);
@@ -166,6 +192,8 @@ mod tests {
         assert_eq!(day_key("2026-09-13T14:30:00"), "2026-09-13");
     }
 
+    /// A short or mangled value must not panic a list that is only trying to
+    /// decide which day it is on.
     #[test]
     fn day_key_hands_back_anything_too_short_to_slice() {
         assert_eq!(day_key(""), "");
@@ -181,6 +209,8 @@ mod tests {
         );
     }
 
+    /// Across a month end, which is where naive arithmetic on day numbers goes
+    /// wrong.
     #[test]
     fn the_window_crosses_a_month_boundary() {
         assert_eq!(
@@ -209,6 +239,8 @@ mod tests {
         );
     }
 
+    /// The two views must not both claim a page, and the boundary where they
+    /// could is today itself.
     #[test]
     fn upcoming_starts_at_today_and_never_reaches_back() {
         let today = "2026-09-13";
@@ -252,28 +284,38 @@ mod tests {
     }
 
     #[test]
-    fn an_all_day_item_today_sorts_at_now_rather_than_at_midnight() {
-        let today = "2026-09-13";
+    fn an_all_day_item_today_sorts_after_todays_timed_ones_whatever_the_time() {
         let now = at("2026-09-13T10:00:00");
-
-        let all_day = schedule_sort_key("2026-09-13", today, &now);
-        assert_eq!(all_day, now);
-        assert!(schedule_sort_key("2026-09-13T09:00:00", today, &now) < all_day);
-        assert!(schedule_sort_key("2026-09-13T11:00:00", today, &now) > all_day);
+        let all_day = schedule_sort_key("2026-09-13", &now);
+        assert!(schedule_sort_key("2026-09-13T09:00:00", &now) < all_day);
+        assert!(schedule_sort_key("2026-09-13T23:59:59", &now) < all_day);
+        assert!(all_day < schedule_sort_key("2026-09-14T00:00:00", &now));
     }
 
     #[test]
-    fn an_all_day_item_on_another_day_sorts_at_that_days_midnight() {
+    fn an_all_day_item_on_another_day_sorts_after_that_days_timed_ones() {
         let now = at("2026-09-13T10:00:00");
+        let all_day = schedule_sort_key("2026-09-14", &now);
+        assert!(schedule_sort_key("2026-09-14T23:59:59", &now) < all_day);
+        assert!(all_day < schedule_sort_key("2026-09-15T00:00:00", &now));
+    }
+
+    // qa: LIST-21:4
+    #[test]
+    fn todays_section_puts_all_day_pages_last() {
+        let pages = vec!["2026-09-13", "2026-09-13T18:00:00", "2026-09-13T08:00:00"];
+        let groups = group_today(pages, "2026-09-13", &at("2026-09-13T12:00:00"), |p| {
+            Some(*p)
+        });
         assert_eq!(
-            schedule_sort_key("2026-09-14", "2026-09-13", &now),
-            at("2026-09-14T00:00:00")
+            groups.today,
+            ["2026-09-13T08:00:00", "2026-09-13T18:00:00", "2026-09-13"]
         );
     }
 
     #[test]
     fn an_unreadable_schedule_sorts_where_it_stays_visible() {
         let now = at("2026-09-13T10:00:00");
-        assert_eq!(schedule_sort_key("banana", "2026-09-13", &now), now);
+        assert_eq!(schedule_sort_key("banana", &now), now);
     }
 }

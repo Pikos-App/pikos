@@ -1,10 +1,11 @@
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { Keyboard } from "@/shared/keyboard/registry";
 import { renderHookWithProviders } from "@/test/renderWithProviders";
 
 import { useUndoDelete } from "./UndoDeleteContext";
@@ -141,14 +142,14 @@ describe("requestDeletePages", () => {
     expect([...hook.result.current.undo.hiddenPageIds]).toEqual([pageId, otherId]);
     const items = hook.result.current.undo.toastItems;
     expect(items).toHaveLength(1);
-    expect(items[0]!.label).toBe("2 pages moved to Trash");
+    expect(items[0]!.label).toBe("Deleted 2 pages");
 
     act(() => items[0]!.action?.onClick());
 
     expect(hook.result.current.undo.hiddenPageIds.size).toBe(0);
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
-    expect(restoreSpy).toHaveBeenCalledWith(pageId);
-    expect(restoreSpy).toHaveBeenCalledWith(otherId);
+    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(pageId));
+    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(otherId));
   });
 
   it("reads as a single delete when the selection holds one page", async () => {
@@ -187,7 +188,7 @@ describe("requestDeleteFolder", () => {
     const items = hook.result.current.undo.toastItems;
     expect(items).toHaveLength(1);
     expect(items[0]!.id).toBe(`folder:${folderId}`);
-    expect(items[0]!.label).toBe("Deleted “Work” and 1 page");
+    expect(items[0]!.label).toBe("Deleted “Work” and its 1 page");
     expect(items[0]!.duration).toBe(16000);
     expect(items[0]!.action?.label).toBe("Undo");
   });
@@ -200,7 +201,7 @@ describe("requestDeleteFolder", () => {
       hook.result.current.undo.requestDeleteFolder(folder, 3);
     });
 
-    expect(hook.result.current.undo.toastItems[0]!.label).toBe("Deleted “Work” and 3 pages");
+    expect(hook.result.current.undo.toastItems[0]!.label).toBe("Deleted “Work” and its 3 pages");
   });
 
   it("omits suffix when page count is 0", async () => {
@@ -300,7 +301,7 @@ describe("undo action", () => {
 
     expect(hook.result.current.undo.hiddenPageIds.size).toBe(0);
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
-    expect(restoreSpy).toHaveBeenCalledWith(pageId);
+    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(pageId));
   });
 
   it("restores a folder — removes from hidden set and calls restoreFolder", async () => {
@@ -317,7 +318,41 @@ describe("undo action", () => {
 
     expect(hook.result.current.undo.hiddenFolderIds.size).toBe(0);
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
-    expect(restoreSpy).toHaveBeenCalledWith(folderId);
+    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(folderId));
+  });
+});
+
+describe("showNoticeWithAction", () => {
+  it("runs its action and goes", async () => {
+    const { hook } = await setup();
+    const onClick = vi.fn();
+    act(() => {
+      hook.result.current.undo.showNoticeWithAction("Added to Work", { label: "View", onClick });
+    });
+
+    act(() => hook.result.current.undo.toastItems[0]!.action!.onClick());
+
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(hook.result.current.undo.toastItems).toHaveLength(0);
+  });
+
+  it("is passed over by Cmd+Z for the delete under it", async () => {
+    const { hook, pageId } = await setup();
+    const onClick = vi.fn();
+    act(() => {
+      hook.result.current.undo.requestDeletePage({ id: pageId, title: "Test Page" });
+      hook.result.current.undo.showNoticeWithAction("Added to Work", { label: "View", onClick });
+    });
+
+    const isUndoOffered = () => Keyboard.listCommands().some((c) => c.label === "Undo delete");
+    expect(isUndoOffered()).toBe(true);
+    act(() => Keyboard.runCommand("Undo delete"));
+
+    expect(onClick).not.toHaveBeenCalled();
+    expect(hook.result.current.undo.toastItems.map((item) => item.label)).toEqual([
+      "Added to Work",
+    ]);
+    expect(isUndoOffered()).toBe(false);
   });
 });
 
@@ -358,5 +393,38 @@ describe("showNotice", () => {
     });
 
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
+  });
+});
+
+describe("requestMoveUndo", () => {
+  it("replaces its notice under the same id, keeping the first Undo for the same page", async () => {
+    const { hook, pageId } = await setup();
+    const firstUndo = vi.fn();
+    const laterUndo = vi.fn();
+
+    act(() => hook.result.current.undo.requestMoveUndo([pageId], "moved to Feb 1", firstUndo));
+    const [first] = hook.result.current.undo.toastItems;
+    act(() => hook.result.current.undo.requestMoveUndo([pageId], "moved to Feb 2", laterUndo));
+
+    const items = hook.result.current.undo.toastItems;
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: first?.id, label: "moved to Feb 2" });
+    act(() => items[0]?.action?.onClick());
+    expect(firstUndo).toHaveBeenCalledTimes(1);
+    expect(laterUndo).not.toHaveBeenCalled();
+  });
+
+  it("keeps the id for another page's move, whose Undo is its own", async () => {
+    const { hook, pageId } = await setup();
+    const otherUndo = vi.fn();
+
+    act(() => hook.result.current.undo.requestMoveUndo([pageId], "moved", vi.fn()));
+    const [first] = hook.result.current.undo.toastItems;
+    act(() => hook.result.current.undo.requestMoveUndo(["other"], "other moved", otherUndo));
+
+    const [item] = hook.result.current.undo.toastItems;
+    expect(item?.id).toBe(first?.id);
+    act(() => item?.action?.onClick());
+    expect(otherUndo).toHaveBeenCalledTimes(1);
   });
 });

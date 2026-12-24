@@ -36,9 +36,45 @@ pub fn markdown_to_prosemirror(markdown: &str) -> Result<Value, Refused> {
         // Tiptap's trailing node: a document never ends on anything but a paragraph.
         blocks.push(json!({ "type": "paragraph" }));
     }
-    let mut doc = json!({ "type": "doc", "content": blank_line_paragraphs(markdown, blocks) });
+    let extra = extra_blank_lines_between_blocks(markdown, &reader.events);
+    let mut doc = json!({ "type": "doc", "content": blank_line_paragraphs(blocks, &extra) });
     with_indent_default(&mut doc);
     Ok(doc)
+}
+
+/// The importer's `extraBlankLinesBetweenBlocks`: the blank lines past the first between each
+/// two top-level blocks, read from each block's source range, so a blank line inside a list, a
+/// quote or a code block stays the block's own.
+fn extra_blank_lines_between_blocks(
+    markdown: &str,
+    events: &[(Event, std::ops::Range<usize>)],
+) -> Vec<usize> {
+    let mut blocks = Vec::new();
+    let mut depth = 0usize;
+    for (event, range) in events {
+        match event {
+            Event::Start(_) => {
+                if depth == 0 {
+                    blocks.push(range.clone());
+                }
+                depth += 1;
+            }
+            Event::End(_) => depth -= 1,
+            Event::Rule if depth == 0 => blocks.push(range.clone()),
+            _ => {}
+        }
+    }
+
+    blocks
+        .windows(2)
+        .map(|pair| {
+            // A list's range runs past the blank lines after it, so a block ends at its last text.
+            let end = pair[0].start + markdown[pair[0].clone()].trim_end().len();
+            let line_endings = markdown[end..pair[1].start].matches('\n').count();
+
+            line_endings.saturating_sub(2)
+        })
+        .collect()
 }
 
 /// The `indent` the editor's TabIndent gives every paragraph and heading, at any depth.
@@ -56,35 +92,17 @@ fn with_indent_default(node: &mut Value) {
     }
 }
 
-/// The importer's `insertBlankLineParagraphs`, quirks included: it counts every run of
-/// blank lines in the source, nested ones too, and spends them on the top-level gaps in
-/// order, one blank line wherever the count runs out.
-fn blank_line_paragraphs(markdown: &str, blocks: Vec<Value>) -> Vec<Value> {
-    if blocks.len() < 2 {
-        return blocks;
-    }
-    let mut separators = Vec::new();
-    let mut run = 0usize;
-    for c in markdown.chars().chain(std::iter::once('\0')) {
-        if c == '\n' {
-            run += 1;
-        } else {
-            if run >= 2 {
-                separators.push(run - 1);
-            }
-            run = 0;
-        }
-    }
-    let last = blocks.len() - 1;
+/// The importer's `insertBlankLineParagraphs`: `extra[i]` empty paragraphs after the `i`th
+/// block, none wherever the counts run out.
+fn blank_line_paragraphs(blocks: Vec<Value>, extra: &[usize]) -> Vec<Value> {
     let mut out = Vec::new();
     for (i, block) in blocks.into_iter().enumerate() {
         out.push(block);
-        if i < last {
-            for _ in 0..separators.get(i).copied().unwrap_or(1) {
-                out.push(json!({ "type": "paragraph" }));
-            }
+        for _ in 0..extra.get(i).copied().unwrap_or(0) {
+            out.push(json!({ "type": "paragraph" }));
         }
     }
+
     out
 }
 
@@ -131,7 +149,7 @@ impl<'a> Reader<'a> {
                 Event::Start(Tag::Paragraph) => out.push(self.paragraph(scope)?),
                 Event::Start(Tag::Heading { level, .. }) => {
                     if scope == Scope::ListItem {
-                        return refuse("a heading inside a list item doesn't survive the editor — put it above the list.");
+                        return refuse("a heading inside a list item doesn’t survive the editor — put it above the list.");
                     }
                     out.push(self.heading(level)?);
                 }
@@ -167,7 +185,7 @@ impl<'a> Reader<'a> {
                     })?;
                     out.push(paragraph_of(content));
                 }
-                _ => return refuse("this markdown uses something a Pikos page can't hold."),
+                _ => return refuse("this markdown uses something a Pikos page can’t hold."),
             }
         }
         Ok(out)
@@ -273,14 +291,14 @@ impl<'a> Reader<'a> {
                     tasks.push(checked);
                     items.push(content);
                 }
-                _ => return refuse("this list holds something a Pikos list can't."),
+                _ => return refuse("this list holds something a Pikos list can’t."),
             }
         }
         let task_count = tasks.iter().filter(|t| t.is_some()).count();
         if task_count > 0 {
             if start.is_some() {
                 return refuse(
-                    "a numbered list can't hold checkboxes — use - [ ] for a task list.",
+                    "a numbered list can’t hold checkboxes — use - [ ] for a task list.",
                 );
             }
             if task_count != tasks.len() {
@@ -341,7 +359,7 @@ impl<'a> Reader<'a> {
                     let cells = self.cells("tableCell", TagEnd::TableRow)?;
                     rows.push(json!({ "type": "tableRow", "content": cells }));
                 }
-                _ => return refuse("this table holds something a Pikos table can't."),
+                _ => return refuse("this table holds something a Pikos table can’t."),
             }
         }
         Ok(json!({ "type": "table", "content": rows }))
@@ -362,7 +380,7 @@ impl<'a> Reader<'a> {
                         "content": [paragraph_of(content)],
                     }));
                 }
-                _ => return refuse("this table holds something a Pikos table can't."),
+                _ => return refuse("this table holds something a Pikos table can’t."),
             }
         }
         Ok(cells)
@@ -435,7 +453,7 @@ impl<'a> Reader<'a> {
                 Event::Start(Tag::Image { .. }) => {
                     return refuse("an image has to sit on a line of its own.")
                 }
-                _ => return refuse("this markdown uses something a Pikos page can't hold."),
+                _ => return refuse("this markdown uses something a Pikos page can’t hold."),
             }
         }
         Ok(out)

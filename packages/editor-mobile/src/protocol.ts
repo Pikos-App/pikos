@@ -32,6 +32,10 @@ export const HOST_TO_WEBVIEW = {
     doc: "Release focus and dismiss the keyboard.",
     fields: {},
   },
+  flush: {
+    doc: "Send typing still inside the docChanged debounce now, before the host stores the body.",
+    fields: {},
+  },
   focus: {
     doc: "Put the caret in the editor and raise the keyboard.",
     fields: {},
@@ -44,9 +48,17 @@ export const HOST_TO_WEBVIEW = {
     doc: "Replace the editor's contents with a page's document.",
     fields: { doc: "json", pageId: "string" },
   },
+  reload: {
+    doc: "Show a newer body of the open page in place, keeping the caret in the text it was in. `changesSeen` is how many docChanged the host has had since the page loaded. The editor refuses the body while it holds typing the host hasn't had, which the body would wipe from the screen, and answers with reloadResult either way.",
+    fields: { changesSeen: "integer", doc: "json", pageId: "string" },
+  },
   setEditable: {
     doc: "Make the document read-only or editable. The host sends false for a page written by a newer schema than it can save, so the surface refuses input instead of accepting keystrokes it will never persist.",
     fields: { editable: "boolean" },
+  },
+  setLink: {
+    doc: "Link the selection, or the whole link under the caret, to `href`; an empty `href` removes that link. With nothing selected and no link under the caret, the address goes in as its own linked text. An address with no scheme gets https://, as on the desktop.",
+    fields: { href: "string" },
   },
   setTheme: {
     doc: "Apply the host's colour scheme so the editor matches the app around it.",
@@ -84,13 +96,27 @@ export const WEBVIEW_TO_HOST = {
     doc: "The editor has mounted and can accept messages. Carries the protocol version the webview was built against so the host can refuse a mismatch loudly rather than misbehave quietly.",
     fields: { protocolVersion: "integer" },
   },
+  reloadResult: {
+    doc: "Whether the editor showed the body a reload sent. One for every reload, in order, so the host knows which body later typing was typed over.",
+    fields: { applied: "boolean", pageId: "string" },
+  },
   requestImagePicker: {
     doc: "The user asked to insert an image. The host presents a picker and replies with insertImage.",
     fields: {},
   },
   selectionChanged: {
-    doc: "The selection moved. Drives the native formatting toolbar, so it fires on every selection change and must stay cheap.",
-    fields: { isEmpty: "boolean", marks: "stringArray", nodeType: "string" },
+    doc: "The selection moved. Drives the native formatting toolbar, so it fires on every selection change and must stay cheap. `headingLevel` is 0 outside a heading; `linkHref` is empty outside a link.",
+    fields: {
+      headingLevel: "integer",
+      isEmpty: "boolean",
+      linkHref: "string",
+      marks: "stringArray",
+      nodeType: "string",
+    },
+  },
+  wordCount: {
+    doc: "How many words the open page holds, counted as the desktop counts them. Sent when a page loads or a newer body is shown, and with each docChanged.",
+    fields: { words: "integer" },
   },
 } as const satisfies Record<string, MessageSpec>;
 

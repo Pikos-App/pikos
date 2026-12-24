@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { comboLabel } from "@/shared/keyboard/formatCombo";
 import { Keyboard } from "@/shared/keyboard/registry";
 
 import { ShortcutsSettings } from "./ShortcutsSettings";
@@ -12,8 +13,7 @@ afterEach(() => {
 });
 
 function group(label: string): HTMLElement {
-  const heading = screen.getByText(label);
-  const section = heading.parentElement;
+  const section = screen.getByRole("heading", { name: label }).closest("section");
   if (!section) throw new Error(`group ${label} has no section`);
   return section;
 }
@@ -32,8 +32,7 @@ describe("ShortcutsSettings", () => {
 
     const section = group("Page list");
     expect(within(section).getByText("Yank the page")).toBeInTheDocument();
-    expect(within(section).getByText("⇧")).toBeInTheDocument();
-    expect(within(section).getByText("Y")).toBeInTheDocument();
+    expect(within(section).getByText(comboLabel("Mod+Shift+Y"))).toBeInTheDocument();
   });
 
   it("keeps a shortcut listed after its component unregisters it", () => {

@@ -329,8 +329,8 @@ describe("synced recurring completion routing", () => {
     const { hook, pageId } = await setupRecurringPage();
     const storage = hook.result.current.workspace.storage as MockStorageAdapter;
     await act(async () => {
-      // Tokyo, not London: the runner is pinned to UTC, so a January London source converts to itself
-      // and an unconverted wall-clock would read as correct.
+      // Tokyo, not London: on a UTC runner a January London source converts to itself, and an
+      // unconverted wall-clock would read as correct.
       storage.markPageSynced(pageId, { state: "active", timezone: "Asia/Tokyo" });
       await hook.result.current.workspace.reload();
     });
@@ -347,7 +347,7 @@ describe("synced recurring completion routing", () => {
     expect(completeSpy.mock.calls[0]?.[0]).toMatchObject({
       occurrenceDate: "2099-01-05",
       pageId,
-      scheduledStart: "2099-01-05T00:00:00",
+      scheduledStart: formatLocalISO(resolveSyncedInstant("2099-01-05T09:00:00", "Asia/Tokyo")),
     });
   });
 });
@@ -357,14 +357,13 @@ describe("skipOccurrences", () => {
   it("preserves a skip written between the skip and its undo", async () => {
     const { hook, pageId } = await setupRecurringPage();
 
-    let undo!: () => void;
+    let undo!: () => Promise<void>;
     await act(async () => {
       undo = await hook.result.current.pages.skipOccurrences(pageId, ["2099-01-12"]);
       await hook.result.current.pages.skipOccurrences(pageId, ["2099-01-19"]);
     });
     await act(async () => {
-      undo();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await undo();
     });
 
     const page = hook.result.current.pages.pages.find((p) => p.id === pageId);
@@ -390,13 +389,12 @@ describe("skipOccurrences", () => {
   it("undoing a bulk dismissal restores the head with the dates", async () => {
     const { hook, pageId } = await setupRecurringPage();
 
-    let undo!: () => void;
+    let undo!: () => Promise<void>;
     await act(async () => {
       undo = await hook.result.current.pages.skipOccurrences(pageId, ["2099-01-05", "2099-01-06"]);
     });
     await act(async () => {
-      undo();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await undo();
     });
 
     expect(head(hook, pageId).scheduledStart).toBe("2099-01-05T09:00:00");

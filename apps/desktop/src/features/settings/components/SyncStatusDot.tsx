@@ -14,11 +14,12 @@ export function SyncStatusDot({ label, state }: SyncDotMeta) {
       aria-label={label}
       className={cn(
         "inline-block size-2 shrink-0 rounded-full",
-        state === "active" && "bg-emerald-500",
-        state === "stale" && "bg-amber-500",
+        state === "active" && "bg-status-done",
+        state === "stale" && "bg-status-due-soon",
         state === "off" && "border border-muted-foreground/60 bg-transparent"
       )}
       role="img"
+      title={label}
     />
   );
 }

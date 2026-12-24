@@ -5,6 +5,10 @@ import { cn } from "@/lib/utils";
 
 import { KeyboardShortcut } from "./KeyboardShortcut";
 
+/** The title bar's icon button: the 24pt box, for a 16pt glyph. */
+export const ICON_BUTTON_CLASS =
+  "focus-ring ui-control flex shrink-0 items-center justify-center rounded-md text-text-tertiary transition-[background-color,color] hover:bg-surface-content-hover hover:text-text-secondary disabled:opacity-30";
+
 interface TooltipIconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   shortcut?: string;
@@ -25,10 +29,7 @@ export function TooltipIconButton({
       <TooltipTrigger asChild>
         <button
           aria-label={label}
-          className={cn(
-            "flex shrink-0 items-center justify-center rounded p-1 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-hover hover:text-text-secondary",
-            className
-          )}
+          className={cn(ICON_BUTTON_CLASS, className)}
           type="button"
           {...props}
         >

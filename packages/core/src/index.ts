@@ -1,6 +1,9 @@
-// Type only, deliberately. This index is what the production entry chunk pulls in, so a value
-// re-export of the MockStorageAdapter test double would pin the whole class (and the recurrence
-// engine it reaches for) into that chunk. Tests import the class from "@pikos/core/testing".
+// @pikos/core — pure TS: types, parsers, storage interface
+// Zero Tauri / React / DOM dependencies
+
+// Type only: this index feeds the production entry chunk, and a value re-export would pin the
+// whole test double (and the recurrence engine) into it. Import the class from
+// "@pikos/core/testing".
 export type { MockStorageAdapter } from "./adapters/MockStorageAdapter";
 export * from "./adapters/NoopPlatformAdapter";
 export { evict } from "./cache/eviction";
@@ -10,6 +13,7 @@ export type { WriteOutcome } from "./cache/pageStore";
 export { ViewCache, viewName } from "./cache/viewCache";
 export type { FetchToken, ViewEntry } from "./cache/viewCache";
 export {
+  allDayExtraDays,
   assignAllDayRows,
   assignStableAllDayRows,
   barPositionStyle,
@@ -41,12 +45,12 @@ export {
   HOUR_HEIGHT,
   MAX_BOTTOM_HOUR,
   MAX_TOP_HOUR,
-  MAX_VISIBLE_CASCADE_DEPTH,
   MIN_BOTTOM_HOUR,
   MIN_TIMED_MINUTES,
   MIN_TOP_HOUR,
   MIN_VISIBLE_HOURS,
   OVERFLOW_MIN_WIDTH_PX,
+  TITLE_MIN_WIDTH_PX,
   VISIBLE_HOURS,
 } from "./calendar/calendarConstants";
 export type { CalendarCollapseConfig } from "./calendar/calendarConstants";
@@ -84,9 +88,14 @@ export {
   timedPagesInRange,
   collapseUnderWidth,
   remapBlocksForCollapse,
+  setUnplaceablePageReporter,
 } from "./calendar/calendarLayout";
-export type { CalendarBlock, OverflowPill, RemappedBlocks } from "./calendar/calendarLayout";
-export { formatMultiDayTimeRange, formatTimeRange } from "./calendar/calendarTimeFormat";
+export type {
+  CalendarBlock,
+  OverflowPill,
+  RemappedBlocks,
+  UnplaceablePageReporter,
+} from "./calendar/calendarLayout";
 export {
   CALENDAR_DENSITY_STEPS,
   clampDayCount,
@@ -119,11 +128,12 @@ export {
   PRIORITY_LABELS,
 } from "./constants/priorities";
 export * from "./errors";
-export { caldavAccountIdentity, caldavBaseUrl } from "./format/caldavIdentity";
+export { caldavSendsPasswordInClear } from "./format/caldavIdentity";
 export {
   computeEndTimeLabel,
   DAYS_PRESETS,
   DURATION_PRESETS,
+  formatDayAndTime,
   formatDurationLabel,
   formatTriggerLabel,
   parseCustomDurationStr,
@@ -133,18 +143,31 @@ export {
   toISODateTime,
 } from "./format/dateTimePicker";
 export type { TimeSlot } from "./format/dateTimePicker";
+export { finishedDayLines } from "./format/finishedDay";
+export type { TomorrowStart } from "./format/finishedDay";
 export { formatElapsed, formatSessionLength, MIN_SESSION_S } from "./format/focusDuration";
 export { formatDateRange } from "./format/formatDateRange";
-export { formatClockTime, formatTime12h, formatTime12hParts } from "./format/formatTime";
 export {
+  formatClockTime,
+  formatHourLine,
+  formatMultiDayTimeRange,
+  formatTimeRange,
+  setClockIs24Hour,
+} from "./format/formatTime";
+export {
+  formatComesBack,
   formatCompactTime,
   formatLongDate,
+  formatNowUntil,
   formatPageDate,
-  formatPageRelativeTime,
   isDueSoon,
+  nextDueTodayId,
+  nowUntil,
+  rowDateTone,
 } from "./format/pageDateLabel";
-export type { PageDateLabel } from "./format/pageDateLabel";
+export type { DatedRow, PageDateLabel, RowDateTone } from "./format/pageDateLabel";
 export { syncedScheduleLabel } from "./format/syncedScheduleLabel";
+export { counted } from "./import/counted";
 export {
   applyMappings,
   detectUniqueValues,
@@ -155,6 +178,8 @@ export {
   suggestValueMappings,
 } from "./import/csv";
 export type { PreparedCSV, SuggestedMappings } from "./import/csv";
+export { importLinkResolver } from "./import/links";
+export type { TitledPage } from "./import/links";
 export {
   extractImageRefs,
   imageRefCandidates,
@@ -176,7 +201,7 @@ export type {
   PikosFieldKey,
   ValueMapping,
 } from "./import/types";
-export { cleanTitle, formatSchedule, formatTimeAgo } from "./import/utils";
+export { bodyWithTitleLinks, cleanTitle, formatSchedule, formatTimeAgo } from "./import/utils";
 export * from "./kv";
 export {
   BREAKPOINTS,
@@ -202,8 +227,12 @@ export { quickAddHighlightTokens } from "./nlp/quickAddHighlight";
 export type { QuickAddHighlightKind, QuickAddHighlightToken } from "./nlp/quickAddHighlight";
 export { buildSearchFilter, parseSearchQuery } from "./nlp/searchQuery";
 export type { ParsedSearchQuery, SearchFilterBuild } from "./nlp/searchQuery";
-export { moveOverdueToTodayLabel, planMoveOverdueToToday } from "./pages/moveOverdueToToday";
-export type { OverdueMove, OverdueMovePlan } from "./pages/moveOverdueToToday";
+export {
+  moveOverdueToTodayLabel,
+  planMoveOverdueToToday,
+  planSeriesCatchUp,
+} from "./pages/moveOverdueToToday";
+export type { OverdueMove, OverdueMovePlan, SeriesCatchUp } from "./pages/moveOverdueToToday";
 export { deleteAsksWhichDates, pageActions } from "./pages/pageActions";
 export type { PageAction, PageActionId, PageActionRefusal } from "./pages/pageActions";
 export {
@@ -222,7 +251,9 @@ export {
   upcomingWindowEnd,
 } from "./pages/pageFilters";
 export type { SmartViewId, SortMode } from "./pages/pageFilters";
-export { computeScheduleTransition, normalizeEndInput } from "./pages/schedule";
+export { computeScheduleTransition, moveScheduleToDay, normalizeEndInput } from "./pages/schedule";
+export { STARTER_FOLDER, STARTER_PAGES } from "./pages/starterPages";
+export type { StarterPage, StarterPageDate } from "./pages/starterPages";
 export { withTodayOccurrences } from "./pages/todayOccurrences";
 export { partitionToggleSelection } from "./pages/toggleSelection";
 export type { ToggleSelectionGroups } from "./pages/toggleSelection";
@@ -267,6 +298,7 @@ export {
 } from "./utils/dates";
 export { extractText } from "./utils/extractText";
 export { fuzzyMatchFolder } from "./utils/fuzzyMatchFolder";
+export { withLinkScheme } from "./utils/linkAddress";
 export {
   deriveTags,
   findRecurringOccurrenceClone,
@@ -275,7 +307,7 @@ export {
   isOpen,
   toPageSummary,
 } from "./utils/page";
-export { linkTargets } from "./utils/pageLinks";
+export { linkTargets, resolveWikilinks, wikilinkTitles } from "./utils/pageLinks";
 export {
   alignWeeklyRuleToAnchor,
   buildRrule,

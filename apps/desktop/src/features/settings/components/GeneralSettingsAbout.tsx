@@ -1,78 +1,93 @@
-import { AlertCircle, CheckCircle, ExternalLink, Loader2 } from "lucide-react";
+import { CircleAlert, CircleCheck, ExternalLink, Loader2 } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { SettingsCard, SettingsGroup, SettingsRow } from "@/shared/components/SettingsGroup";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { useUpdate } from "@/shared/context/UpdateContext";
 import { getPlatform } from "@/shared/platform";
 
-import { SettingsSection } from "./SettingsSection";
-
 export function GeneralSettingsAbout() {
   const updater = useUpdate();
   const { autoUpdateEnabled, setAutoUpdateEnabled } = useAppSettings();
+  const { status } = updater;
 
   return (
-    <SettingsSection title="About">
-      <div className="rounded-lg border border-border bg-card px-4">
-        <div className="flex items-start justify-between gap-4 border-b border-border py-3">
-          <div className="min-w-0">
-            <p className="text-sm font-medium">Pikos</p>
-            <p className="text-xs text-muted-foreground">
-              Version {__APP_VERSION__}
-              {import.meta.env.DEV && " (dev)"}
-            </p>
-            {updater.status.state === "checking" ? (
-              <div className="mt-1.5 flex items-center gap-1.5">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
-                <p className="text-xs text-muted-foreground">Checking for updates…</p>
-              </div>
-            ) : updater.status.state === "up-to-date" ? (
-              <div className="mt-1.5 flex items-center gap-1.5">
-                <CheckCircle className="h-3.5 w-3.5 text-green-500" />
-                <p className="text-xs text-muted-foreground">You’re on the latest version</p>
-              </div>
-            ) : updater.status.state === "error" ? (
-              <div className="mt-1.5 flex items-start gap-1.5">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
-                <p className="text-xs text-destructive">{updater.status.message}</p>
-              </div>
-            ) : null}
-          </div>
-        </div>
-        <div className="flex items-center justify-between gap-3 border-b border-border py-3">
-          <label className="text-sm font-medium" htmlFor="general-auto-updates">
-            Check for updates automatically
-          </label>
-          <div className="flex items-center gap-3">
-            <button
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={updater.status.state === "checking"}
-              onClick={() => updater.checkForUpdates()}
-            >
-              Check now
-            </button>
-            <Switch
-              checked={autoUpdateEnabled}
-              id="general-auto-updates"
-              onCheckedChange={setAutoUpdateEnabled}
+    <SettingsGroup
+      footer={
+        <>
+          <FooterLink href="https://pikos.app">Website</FooterLink>
+          <FooterLink href="https://pikos.app/release-notes">Release notes</FooterLink>
+        </>
+      }
+      title="About"
+    >
+      <SettingsCard>
+        <SettingsRow
+          className="gap-[12px]"
+          description={
+            <>
+              <p>
+                Version {__APP_VERSION__}
+                {import.meta.env.DEV && " (dev)"}
+              </p>
+              {status.state === "checking" ? (
+                <p className="mt-[4px] flex items-center gap-[6px]">
+                  <Loader2 className="size-3.5 animate-spin text-text-tertiary" />
+                  Checking for updates…
+                </p>
+              ) : status.state === "up-to-date" ? (
+                <p className="mt-[4px] flex items-center gap-[6px]">
+                  <CircleCheck className="size-3.5 text-status-done" />
+                  You’re on the latest version
+                </p>
+              ) : status.state === "error" ? (
+                <p className="mt-[4px] flex items-start gap-[6px] text-overdue">
+                  <CircleAlert className="mt-[1.5px] size-3.5 shrink-0" />
+                  {status.message}
+                </p>
+              ) : null}
+            </>
+          }
+          label="Pikos"
+          leading={
+            <img
+              alt=""
+              className="size-[calc(32px*var(--ui-text-scale,1))] shrink-0 rounded-lg dark:shadow-[0_0_0_0.5px_var(--border-hairline-strong)]"
+              src="/pikos-app-icon.svg"
             />
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-          <button
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-            onClick={() => void getPlatform().openExternal("https://pikos.app")}
+          }
+        >
+          <Button
+            disabled={status.state === "checking"}
+            onClick={() => updater.checkForUpdates()}
+            variant="raised"
           >
-            Website <ExternalLink className="h-3 w-3" />
-          </button>
-          <button
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-            onClick={() => void getPlatform().openExternal("https://pikos.app/release-notes")}
-          >
-            Release Notes <ExternalLink className="h-3 w-3" />
-          </button>
-        </div>
-      </div>
-    </SettingsSection>
+            Check now
+          </Button>
+        </SettingsRow>
+        <SettingsRow htmlFor="general-auto-updates" label="Check for updates automatically">
+          <Switch
+            checked={autoUpdateEnabled}
+            id="general-auto-updates"
+            onCheckedChange={setAutoUpdateEnabled}
+          />
+        </SettingsRow>
+      </SettingsCard>
+    </SettingsGroup>
+  );
+}
+
+/** A quiet link under the card rather than a row in it, since it leaves the app. */
+function FooterLink({ children, href }: { children: string; href: string }) {
+  return (
+    <Button
+      className="font-normal first:ml-[calc(4px*var(--ui-text-scale,1))]"
+      onClick={() => void getPlatform().openExternal(href)}
+      variant="ghost"
+    >
+      {children}
+      <ExternalLink className="size-3.5 text-text-tertiary" />
+    </Button>
   );
 }

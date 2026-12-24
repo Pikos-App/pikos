@@ -7,6 +7,7 @@ import {
   format,
   getDaysInMonth,
   isBefore,
+  roundToNearestMinutes,
   set,
   startOfDay,
 } from "date-fns";
@@ -33,6 +34,20 @@ const DATE_OR_TIME_COMPONENTS: readonly chrono.Component[] = [
   "hour",
   "minute",
 ];
+
+/**
+ * A whole chrono match that is a length of time not led by "in" or "within": "Five min", "the
+ * week", "for a week". forwardDate makes chrono's "in" optional, so it reads these as that long
+ * from now, but in a quick-add line they are a length or part of a name, and stay in the title.
+ * The words are chrono's own for its time-unit parser. Mirrored by the Rust port's
+ * `bare_duration`.
+ */
+const DURATION_AMOUNT =
+  "(?:(?:about|around)\\s*)?(?:[0-9]+(?:\\.[0-9]+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half(?:\\s*an?)?|an?(?![0-9A-Za-z_])(?:\\s*few)?|few|several|the|a?\\s*couple(?:\\s*of)?)\\s*(?:s|sec|seconds?|m|min|mins|minutes?|h|hr|hrs|hours?|d|days?|w|weeks?|mo|mon|mos|months?|qtr|quarters?|y|yr|years?)";
+const BARE_DURATION = new RegExp(
+  `^(?:for\\s*)?(?:(?:about|around|roughly|approximately|just)\\s*(?:~\\s*)?)?${DURATION_AMOUNT}(?:\\s*,?(?:\\s*and)?\\s*${DURATION_AMOUNT})*$`,
+  "i"
+);
 
 export interface ParsedInput {
   title: string;
@@ -156,6 +171,11 @@ function untilFromLocalDate(d: Date, endOfDay: boolean): string {
   return `${date}T${time}`;
 }
 
+const WEEKDAY =
+  "(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
+const SLASH_DAY =
+  "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su|m|t|w|f)";
+
 /** Date phrases chrono misreads or can't read, rewritten into forms it can. */
 function rewriteDatePhrases(input: string, ref: Date): string {
   let text = input;
@@ -246,23 +266,59 @@ function rewriteDatePhrases(input: string, ref: Date): string {
       return target ? ` ${format(target, "MMM d yyyy")} ` : match;
     }
   );
-  // Guarded against a leading "every" so "every friday ..." isn't consumed here.
+  // Guarded against a leading "every" so "every friday ..." isn't consumed here, and against a
+  // number that starts a time ("thursday 2:30pm", "thursday 3-4pm"), which chrono reads itself.
   text = text.replace(
-    /(?<!\bevery\s)\b(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?\b/gi,
+    /(?<!\bevery\s)\b(?:mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?\b(?!:\d|\s*[ap]\.?m\b|\s*(?:-|–|to)\s*\d{1,2}(?::\d{2})?\s*[ap]\.?m?\b)/gi,
     (match, dayStr: string) => {
       const target = resolveDayOfMonth(parseInt(dayStr, 10));
       return target ? ` ${format(target, "MMM d yyyy")} ` : match;
     }
   );
 
-  // chrono reads "May 2 through 10" as the time range 2-10 am. The window parser consumes
-  // "through <word>" for bounded recurrence but bare "through <digit>" falls to chrono, so it
-  // becomes "to", leaving cadence uses ("every monday through april 30") alone.
-  text = text.replace(
-    /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(st|nd|rd|th)?\s+(?:through|thru)\s+((?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+)?(\d{1,2})(st|nd|rd|th)?\b/gi,
-    (_, m1: string, d1: string, _s1: string | undefined, m2: string | undefined, d2: string) =>
-      m2 ? `${m1} ${d1} to ${m2}${d2}` : `${m1} ${d1} to ${d2}`
+  // "through", "until" and "till" after a date are a range like "to", but the window rule would
+  // read them as a repeat's end, and chrono reads "May 2 through 10" as 2-10am. So between two
+  // dates they become "to", leaving a cadence's end ("every monday through april 30") alone. A
+  // year with no month after it moves to the end, where chrono reads it ("Dec 14 to 18, 2026").
+  const MONTH =
+    "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+  const RANGE_WORD = "(?:through|thru|until|till)";
+  // With a cadence the date after "until" is the repeat's end, as in "gym every monday from Jan 4
+  // until Mar 29" or "every tuesday and thursday till friday".
+  const CADENCE =
+    "every|daily|weekly|biweekly|fortnightly|monthly|bimonthly|yearly|annually|weekdays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays";
+  const hasCadence = new RegExp(`\\b(?:${CADENCE}|${SLASH_DAY}(?:\\/${SLASH_DAY})+)\\b`, "i").test(
+    text
   );
+  text = text.replace(
+    new RegExp(
+      `\\b(${MONTH})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\s+${RANGE_WORD}\\s+(?:${WEEKDAY},?\\s+)?(${MONTH}\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{4})\\b)?`,
+      "gi"
+    ),
+    (
+      match,
+      m1: string,
+      d1: string,
+      y1: string | undefined,
+      m2: string | undefined,
+      d2: string,
+      y2: string | undefined
+    ) => {
+      if (hasCadence && m2) return match.replace(/\bthru\b/i, "through");
+      // "Dec 28 until 11" names an hour, not the 11th.
+      if (!m2 && Number(d2) <= Number(d1)) return match;
+
+      const endYear = y2 ?? (m2 ? undefined : y1);
+      const startYear = m2 ? y1 : undefined;
+      return `${m1} ${d1}${startYear ? ` ${startYear}` : ""} to ${m2 ?? ""}${d2}${endYear ? ` ${endYear}` : ""}`;
+    }
+  );
+  if (!hasCadence) {
+    text = text.replace(
+      new RegExp(`\\b(${WEEKDAY})\\s+${RANGE_WORD}\\s+(${WEEKDAY})\\b`, "gi"),
+      "$1 to $2"
+    );
+  }
 
   return text;
 }
@@ -380,6 +436,11 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
   );
 
   let durationMinutes: number | undefined;
+  text = text.replace(/\bfor\s+(half\s+)?an\s+hour\b/gi, (match, half: string | undefined) => {
+    if (rename) return match;
+    durationMinutes = half ? 30 : 60;
+    return " ";
+  });
   text = text.replace(
     /\bfor\s+(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)\b/gi,
     (match, num: string, unit: string) => {
@@ -425,9 +486,12 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
   );
 
   text = text.replace(
-    /\b(?:through|until|till)\s+([a-z]+\s*\d*(?:st|nd|rd|th)?)/gi,
+    /\b(?:through|until|till)\s+([a-z]+\s*\d*(?:st|nd|rd|th)?(?:,?\s+\d{4}\b)?)/gi,
     (match, dateStr: string) => {
-      const parsed = chrono.parseDate(dateStr, ref);
+      // A weekday is the next one, or "until friday" on a Monday ends last week. A month date stays
+      // as named, so a window that has already closed isn't pushed a year on.
+      const isWeekday = new RegExp(`^${WEEKDAY}\\b`, "i").test(dateStr);
+      const parsed = chrono.parseDate(dateStr, ref, { forwardDate: isWeekday });
       if (parsed) {
         windowSpec = { date: parsed, kind: "until" };
         return " ";
@@ -559,8 +623,6 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
 
   // Slash-separated days (m/w/f, mon/wed/fri), word/word with no spaces. A leading "every " or an
   // existing infinite-weekly spec makes the list BYDAY on an infinite rule; otherwise it's finite.
-  const SLASH_DAY =
-    "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|mo|tu|we|th|fr|sa|su|m|t|w|f)";
   const slashDaysRe = new RegExp(`(\\bevery\\s+)?\\b((?:${SLASH_DAY}\\/)+${SLASH_DAY})\\b`, "gi");
   text = text.replace(slashDaysRe, (match, everyPrefix: string | undefined, slashStr: string) => {
     const parts = slashStr.toLowerCase().split("/");
@@ -642,14 +704,22 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
     ? undefined
     : chrono
         .parse(text, ref, { forwardDate: true })
-        .find((r) => DATE_OR_TIME_COMPONENTS.some((c) => r.start.isCertain(c)));
+        .find(
+          (r) =>
+            DATE_OR_TIME_COMPONENTS.some((c) => r.start.isCertain(c)) &&
+            !BARE_DURATION.test(r.text.trim())
+        );
   if (result) {
     const parsed = result.date();
 
     if (result.end) {
-      if (result.end.isCertain("hour") || result.end.isCertain("minute")) {
+      const startHasTime = result.start.isCertain("hour") || result.start.isCertain("minute");
+      const endHasTime = result.end.isCertain("hour") || result.end.isCertain("minute");
+      const endHasDate = result.end.isCertain("day") || result.end.isCertain("weekday");
+      // "Dec 22 until Dec 29 at 9am" keeps its days; a time on the end alone has nothing to pair with.
+      if (endHasTime && (startHasTime || !endHasDate)) {
         chronoEnd = result.end.date();
-      } else if (result.end.isCertain("day") || result.end.isCertain("weekday")) {
+      } else if (endHasDate) {
         chronoEndDate = result.end.date();
       }
     }
@@ -692,7 +762,8 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
         }
       }
     } else if (hasDate && hasTime) {
-      scheduledStart = formatLocalISO(parsed);
+      // "in 12m" counts from the current second, and a reminder due mid-minute goes out a minute late.
+      scheduledStart = formatLocalISO(roundToNearestMinutes(parsed));
     } else if (hasDate) {
       scheduledStart = formatDateOnly(parsed);
     }
@@ -857,7 +928,23 @@ export function parseInput(raw: string, now?: Date, options: ParseOptions = {}):
         const dtstart = scheduledStart
           ? new Date(isAllDayIso(scheduledStart) ? scheduledStart + "T00:00:00" : scheduledStart)
           : ref;
-        boundary = addDays(dtstart, win.count - 1);
+        const windowEnd = addDays(dtstart, win.count - 1);
+        // Ends on the last occurrence inside the window, not the window's last day, so
+        // "every saturday for 8 weeks" reads as ending on a Saturday. A rule here fires at
+        // most daily, so the window's day count bounds the expansion.
+        const inWindow = listOccurrences(
+          serializeRrule({
+            byweekday: spec.byday,
+            freq: spec.freq,
+            interval: spec.interval,
+            until: untilFromLocalDate(windowEnd, true),
+          }),
+          formatLocalISO(dtstart),
+          win.count
+        );
+        const lastInWindow = inWindow[inWindow.length - 1];
+
+        boundary = lastInWindow ? parseLocalISO(lastInWindow) : windowEnd;
       }
       until = untilFromLocalDate(boundary, true);
     }

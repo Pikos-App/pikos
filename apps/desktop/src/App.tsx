@@ -1,8 +1,10 @@
-import { DEFAULT_CALENDAR_DENSITY, toStorageError } from "@pikos/core";
+import { type CalendarViewMode, DEFAULT_CALENDAR_DENSITY, toStorageError } from "@pikos/core";
 import { lazy, Suspense, useEffect, useRef } from "react";
 
+import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { RecurringGapDialog } from "@/features/calendar/components/RecurringGapDialog";
+import { type PageMenuId, runPageMenuCommand } from "@/features/editor";
 import { ThreePanelLayout } from "@/features/layout";
 import { QuickAddDialog, UNDO_TOAST_DURATION_MS } from "@/features/pages";
 import { SearchPalette } from "@/features/search";
@@ -31,6 +33,7 @@ import { InterfaceSettingsProvider } from "@/shared/context/InterfaceSettingsCon
 import { PagesProvider, usePages } from "@/shared/context/PagesContext";
 import { RecurringGapDialogProvider } from "@/shared/context/RecurringGapDialogContext";
 import { SelectionProvider } from "@/shared/context/SelectionContext";
+import { SeriesMoveProvider } from "@/shared/context/SeriesMoveContext";
 import { ThemeProvider } from "@/shared/context/ThemeContext";
 import { UIProvider, useUI } from "@/shared/context/UIContext";
 import { UndoDeleteProvider, useUndoDelete } from "@/shared/context/UndoDeleteContext";
@@ -43,6 +46,7 @@ import { useExternalChangeReload } from "@/shared/hooks/useExternalChangeReload"
 import { useSyncAppliedReload } from "@/shared/hooks/useSyncAppliedReload";
 import { Keyboard } from "@/shared/keyboard/registry";
 import { useKeyboardListener, useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
+import { isScreenMenuId, runScreenMenu, type ScreenMenuId } from "@/shared/menu/screenMenu";
 import { getPlatform } from "@/shared/platform";
 
 function useTrackPageOpened() {
@@ -65,15 +69,46 @@ type MenuEventId =
   | "new_page"
   | "close_page"
   | "settings"
-  | "toggle_sidebar"
   | "toggle_calendar"
+  | keyof typeof CALENDAR_VIEW_MENU_ITEMS
   | "check_updates"
   | "keyboard_shortcuts"
   | "go_back"
   | "go_forward"
   | "calendar_density_up"
   | "calendar_density_down"
-  | "calendar_density_reset";
+  | "calendar_density_reset"
+  | "import"
+  | keyof typeof COMMAND_MENU_ITEMS
+  | ScreenMenuId
+  | PageMenuId;
+
+/** View's calendar spans, which show the calendar as well as switching it, so they work from the
+ *  editor too, where the calendar's own keys don't. */
+const CALENDAR_VIEW_MENU_ITEMS = {
+  calendar_day_view: "day",
+  calendar_month_view: "month",
+  calendar_week_view: "time",
+} as const satisfies Record<string, CalendarViewMode>;
+
+function isCalendarViewMenuItem(id: MenuEventId): id is keyof typeof CALENDAR_VIEW_MENU_ITEMS {
+  return id in CALENDAR_VIEW_MENU_ITEMS;
+}
+
+/** Menu items that stand for a command a screen binds to a key, by that command's label. */
+export const COMMAND_MENU_ITEMS = {
+  delete_page: "Delete page",
+  export_page: "Export page as Markdown",
+  run_command: "Run a command",
+  search: "Search pages",
+  text_actual_size: "Reset text size",
+  text_bigger: "Increase text size",
+  text_smaller: "Decrease text size",
+};
+
+function isCommandMenuItem(id: MenuEventId): id is keyof typeof COMMAND_MENU_ITEMS {
+  return id in COMMAND_MENU_ITEMS;
+}
 
 declare global {
   interface Window {
@@ -81,10 +116,10 @@ declare global {
   }
 }
 
-function useMenuEvents() {
+export function useMenuEvents() {
   const ui = useUI();
   const updater = useUpdate();
-  const { setRightPanel, setSidebarCollapsed } = ui;
+  const { setRightPanel } = ui;
   const stateRef = useRef({ rightPanel: ui.rightPanel });
   const updaterRef = useRef(updater);
   const calendar = useCalendarSettings();
@@ -108,9 +143,6 @@ function useMenuEvents() {
         case "settings":
           ui.setSettingsOpen(true);
           break;
-        case "toggle_sidebar":
-          setSidebarCollapsed((prev: boolean) => !prev);
-          break;
         case "toggle_calendar": {
           const current = stateRef.current.rightPanel;
           setRightPanel(current === "calendar" ? "editor" : "calendar");
@@ -121,6 +153,10 @@ function useMenuEvents() {
           break;
         case "keyboard_shortcuts":
           ui.setSettingsSection("shortcuts");
+          ui.setSettingsOpen(true);
+          break;
+        case "import":
+          ui.setSettingsSection("data");
           ui.setSettingsOpen(true);
           break;
         case "go_back":
@@ -138,14 +174,23 @@ function useMenuEvents() {
         case "calendar_density_reset":
           calendarRef.current.setDensity(DEFAULT_CALENDAR_DENSITY);
           break;
+        default:
+          if (isCalendarViewMenuItem(id)) {
+            calendarRef.current.setViewMode(CALENDAR_VIEW_MENU_ITEMS[id]);
+            setRightPanel("calendar");
+          } else if (isCommandMenuItem(id)) Keyboard.runCommand(COMMAND_MENU_ITEMS[id]);
+          else if (isScreenMenuId(id)) runScreenMenu(id);
+          else runPageMenuCommand(id);
       }
     };
     return () => {
       delete window.__onMenuEvent;
     };
-  }, [setSidebarCollapsed, setRightPanel]);
+  }, [setRightPanel]);
 }
 
+/** The mouse's back and forward buttons, by the number the web view gives them. On the Mac the
+ *  native layer catches them first (src-tauri/src/side_buttons.rs), so this serves the others. */
 const HISTORY_BUTTONS: Partial<Record<number, -1 | 1>> = { 3: -1, 4: 1 };
 
 function useMouseHistoryButtons() {
@@ -170,7 +215,7 @@ function useMouseHistoryButtons() {
   }, []);
 }
 
-function useGlobalShortcuts() {
+export function useGlobalShortcuts() {
   const {
     rightPanel,
     setActivePage,
@@ -208,12 +253,12 @@ function useGlobalShortcuts() {
 
   useKeyboardShortcut("Mod+,", () => setSettingsOpen(!settingsOpen), {
     allowInInputs: true,
-    group: "Navigation",
+    group: "Panels and app",
     label: "Settings",
   });
   useKeyboardShortcut("Mod+W", () => setActivePage(null), {
     allowInInputs: true,
-    group: "Navigation",
+    group: "Pages",
     label: "Close page",
   });
   useKeyboardShortcut("Mod+[", () => void stepHistory(-1), {
@@ -233,7 +278,7 @@ function useGlobalShortcuts() {
       setSettingsSection("shortcuts");
       setSettingsOpen(true);
     },
-    { allowInInputs: true, group: "Navigation", label: "Keyboard shortcuts" }
+    { allowInInputs: true, group: "Panels and app", label: "Keyboard shortcuts" }
   );
 
   // Allowed in inputs because the surface being sized is often one itself.
@@ -387,7 +432,7 @@ function WorkspaceLoadError({ error }: { error: unknown }) {
             ? "Your workspace file is damaged"
             : tooNew
               ? "This workspace needs a newer Pikos"
-              : "Couldn't open your workspace"}
+              : "Couldn’t open your workspace"}
         </p>
         {tooNew ? (
           <p className="mt-1 text-sm text-muted-foreground">
@@ -400,19 +445,16 @@ function WorkspaceLoadError({ error }: { error: unknown }) {
               Pikos keeps a snapshot before anything that rewrites your workspace. Putting one back
               is the way out of this, and it takes a moment.
             </p>
-            <button
-              className="mt-4 inline-flex items-center rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent"
-              onClick={() => void getPlatform().openBackupsDir()}
-            >
-              Show me the backups
-            </button>
+            <Button className="mt-4" onClick={() => void getPlatform().openBackupsDir()}>
+              Show backups
+            </Button>
             <div className="mt-6">
               <RestoreSection storage={adapter} />
             </div>
           </>
         ) : (
           <p className="mt-1 text-sm text-muted-foreground">
-            Quit and relaunch the app. If this keeps happening, file a bug. It is usually a path or
+            Quit and relaunch Pikos. If this keeps happening, file a bug. It is usually a path or
             permission problem on disk.
           </p>
         )}
@@ -454,20 +496,22 @@ export default function App() {
                             <InterfaceSettingsProvider>
                               <UndoDeleteProvider>
                                 <RecurringGapDialogProvider>
-                                  <TooltipProvider delayDuration={400}>
-                                    <WorkspaceGate />
-                                    <ErrorBoundary
-                                      fallback={({ error, reset }) => (
-                                        <PaneErrorFallback
-                                          error={error}
-                                          label="Recurring page dialog"
-                                          onReset={reset}
-                                        />
-                                      )}
-                                    >
-                                      <RecurringGapDialog />
-                                    </ErrorBoundary>
-                                  </TooltipProvider>
+                                  <SeriesMoveProvider>
+                                    <TooltipProvider delayDuration={400}>
+                                      <WorkspaceGate />
+                                      <ErrorBoundary
+                                        fallback={({ error, reset }) => (
+                                          <PaneErrorFallback
+                                            error={error}
+                                            label="Recurring page dialog"
+                                            onReset={reset}
+                                          />
+                                        )}
+                                      >
+                                        <RecurringGapDialog />
+                                      </ErrorBoundary>
+                                    </TooltipProvider>
+                                  </SeriesMoveProvider>
                                 </RecurringGapDialogProvider>
                               </UndoDeleteProvider>
                             </InterfaceSettingsProvider>

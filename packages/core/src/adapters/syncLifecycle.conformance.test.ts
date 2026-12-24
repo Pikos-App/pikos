@@ -158,10 +158,9 @@ async function apply(adapter: MockStorageAdapter, world: World, step: Step): Pro
   switch (step.op) {
     case "connect": {
       const account = await adapter.connectCaldavAccount({
-        baseUrl: "https://caldav.example.com",
-        displayName: step.displayName!,
+        baseUrl: "",
         password: "app-password",
-        username: "you",
+        username: step.displayName!,
       });
       world.accountId = account.id;
       for (const cal of account.calendars) world.calendars.set(cal.displayName, cal.id);

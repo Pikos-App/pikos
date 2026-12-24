@@ -65,7 +65,7 @@ struct CalendarSyncScreen: View {
             }
             .pikosFormRows()
         }
-        .navigationTitle("Calendars")
+        .navigationTitle("Calendar accounts")
         .pikosFormStyle()
         .navigationBarTitleDisplayMode(.inline)
         .task { await sync.load() }

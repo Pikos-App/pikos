@@ -230,8 +230,8 @@ export function rruleToLabel(rruleStr: string): string {
 }
 
 /**
- * Compact label for tight bylines: "Weekly", "Every 2 weeks", "Weekly × 10", "Weekly thru Jun 28".
- * BYDAY is dropped because the date chip beside it already shows the anchor weekday.
+ * Compact label for tight bylines: "Weekly", "Weekdays", "Tue, Thu", "Every 2 weeks",
+ * "Weekly × 10", "Weekly until Jun 28". The shared engine owns the wording.
  */
 export function rruleToShortLabel(rruleStr: string): string {
   return engine.rruleToShortLabel(rruleStr);

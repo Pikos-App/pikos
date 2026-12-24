@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 
 import { pikosCli } from "./cli";
-import { test as appTest, expect, quickAdd, quitApp, WRITE_QUEUE_DEBOUNCE_MS } from "./fixtures";
+import { test as appTest, expect, flushWrites, quickAdd, quitApp } from "./fixtures";
 
 appTest(
   "a workspace a newer build migrated opens to an update message, and the CLI exits 6",
@@ -12,7 +12,7 @@ appTest(
       "UPD-04 marks the real writer's file as migrated by a newer build"
     );
     await quickAdd(app, "Kept safe");
-    await app.waitForTimeout(2 * WRITE_QUEUE_DEBOUNCE_MS);
+    await flushWrites(app);
     const file = await quitApp(app);
     execFileSync("sqlite3", [
       file,

@@ -1,12 +1,20 @@
 import { parseLocalISO, type RecurrenceOptions } from "@pikos/core";
 import { format } from "date-fns";
-import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { rowValueClass } from "@/shared/components/popoverRow";
+import { RowValueChevron } from "@/shared/components/RowValueChevron";
+import {
+  CARD_SEGMENT_CLASS,
+  SEGMENT_TRACK_ON_CARD_CLASS,
+  segmentClass,
+} from "@/shared/components/segmented";
+import { SettingsCard, SettingsRow } from "@/shared/components/SettingsGroup";
 
 import { MiniCalendar } from "../MiniCalendar";
+import { RECURRENCE_FIELD_CLASS } from "./recurrenceConstants";
 
 export type RecurrenceEndType = "never" | "until" | "count";
 
@@ -27,6 +35,12 @@ export interface RecurrenceEndsEditorProps {
   onSelectEnd: (type: RecurrenceEndType) => void;
   onUntilSelect: (date: Date) => void;
 }
+
+const END_TYPES: readonly (readonly [RecurrenceEndType, string])[] = [
+  ["never", "Never"],
+  ["until", "On"],
+  ["count", "After"],
+];
 
 function formatEndDateLabel(iso: string | undefined): string {
   if (!iso) return "Pick date";
@@ -58,74 +72,69 @@ export function RecurrenceEndsEditor({
   }
 
   return (
-    <div className="space-y-1.5 border-t border-border/40 px-3 py-2.5">
-      <div className="flex items-center gap-1.5">
-        <span className="mr-1 text-xs text-subtle">Ends</span>
-        {(["never", "until", "count"] as const).map((t) => {
-          const isActive = endType === t;
-          return (
-            <button
-              aria-pressed={isActive}
-              className={cn(
-                "rounded px-2 py-0.5 text-xs transition-colors",
-                isActive
-                  ? "bg-primary/15 font-medium text-action"
-                  : "text-subtle hover:bg-accent hover:text-foreground"
-              )}
-              key={t}
-              onClick={() => onSelectEnd(t)}
-              type="button"
-            >
-              {t === "never" ? "Never" : t === "until" ? "On" : "After"}
-            </button>
-          );
-        })}
-      </div>
+    <SettingsCard className="mt-[calc(6px*var(--ui-text-scale,1))]" dense>
+      <SettingsRow dense label="Ends">
+        <div aria-label="Ends" className={SEGMENT_TRACK_ON_CARD_CLASS} role="group">
+          {END_TYPES.map(([type, label]) => {
+            const isActive = endType === type;
+            return (
+              <button
+                aria-pressed={isActive}
+                className={cn(segmentClass(isActive), CARD_SEGMENT_CLASS)}
+                key={type}
+                onClick={() => onSelectEnd(type)}
+                type="button"
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </SettingsRow>
 
       {endType === "until" && (
-        <Popover onOpenChange={setUntilCalendarOpen} open={untilCalendarOpen}>
-          <PopoverTrigger asChild>
-            <button
-              className="inline-flex items-center gap-1.5 rounded border border-border/60 px-2 py-1 text-xs text-foreground transition-colors hover:border-primary/60 focus:outline-none"
-              type="button"
-            >
-              <CalendarDays aria-hidden="true" size={11} />
-              <span>{formatEndDateLabel(options.until)}</span>
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-[240px] p-3">
-            <MiniCalendar
-              month={untilViewMonth}
-              onNext={() => {
-                if (untilViewMonth === 11) {
-                  onUntilViewMonthChange(0);
-                  onUntilViewYearChange(untilViewYear + 1);
-                } else {
-                  onUntilViewMonthChange(untilViewMonth + 1);
-                }
-              }}
-              onPrev={() => {
-                if (untilViewMonth === 0) {
-                  onUntilViewMonthChange(11);
-                  onUntilViewYearChange(untilViewYear - 1);
-                } else {
-                  onUntilViewMonthChange(untilViewMonth - 1);
-                }
-              }}
-              onSelect={handleUntilSelect}
-              selectedDate={options.until ? parseLocalISO(options.until) : null}
-              weekStartsOn={weekStartsOn}
-              year={untilViewYear}
-            />
-          </PopoverContent>
-        </Popover>
+        <SettingsRow dense label="End date">
+          <Popover onOpenChange={setUntilCalendarOpen} open={untilCalendarOpen}>
+            <PopoverTrigger asChild>
+              <button className={rowValueClass(true)} type="button">
+                <span>{formatEndDateLabel(options.until)}</span>
+                <RowValueChevron />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-[calc(240px*var(--ui-text-scale,1))] p-3">
+              <MiniCalendar
+                month={untilViewMonth}
+                onNext={() => {
+                  if (untilViewMonth === 11) {
+                    onUntilViewMonthChange(0);
+                    onUntilViewYearChange(untilViewYear + 1);
+                  } else {
+                    onUntilViewMonthChange(untilViewMonth + 1);
+                  }
+                }}
+                onPrev={() => {
+                  if (untilViewMonth === 0) {
+                    onUntilViewMonthChange(11);
+                    onUntilViewYearChange(untilViewYear - 1);
+                  } else {
+                    onUntilViewMonthChange(untilViewMonth - 1);
+                  }
+                }}
+                onSelect={handleUntilSelect}
+                selectedDate={options.until ? parseLocalISO(options.until) : null}
+                weekStartsOn={weekStartsOn}
+                year={untilViewYear}
+              />
+            </PopoverContent>
+          </Popover>
+        </SettingsRow>
       )}
+
       {endType === "count" && (
-        <div className="flex items-center gap-1.5 text-xs text-foreground/80">
-          <span>after</span>
+        <SettingsRow dense label={options.count === 1 ? "Time" : "Times"}>
           <input
-            aria-label="Occurrence count"
-            className="w-12 rounded border border-border/60 bg-transparent py-0.5 text-center text-xs text-foreground transition-colors outline-none placeholder:text-subtle focus:border-primary/60"
+            aria-label="Number of times"
+            className={cn(RECURRENCE_FIELD_CLASS, "w-[calc(48px*var(--ui-text-scale,1))]")}
             inputMode="numeric"
             onBlur={onCountCommit}
             onChange={(event) => onCountChange(event.target.value.replace(/\D/g, "").slice(0, 4))}
@@ -144,9 +153,8 @@ export function RecurrenceEndsEditor({
             placeholder={String(options.count ?? 10)}
             value={countDisplay}
           />
-          <span>{options.count === 1 ? "time" : "times"}</span>
-        </div>
+        </SettingsRow>
       )}
-    </div>
+    </SettingsCard>
   );
 }

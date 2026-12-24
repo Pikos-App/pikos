@@ -49,6 +49,10 @@ pub struct Applied {
     /// Records this device sends again whole, re-stamped, because a write here outlived another
     /// device's purge of them.
     pub resent: BTreeSet<String>,
+    /// Images held because the transport's download was gone before the file could be kept, as a
+    /// retry's is: a held record keeps only the download's path. Only the transport can fetch them
+    /// again with a fresh one.
+    pub refetch: Vec<RecordName>,
 }
 
 pub fn shape(entity: &EntityMap) -> Vec<(&'static str, usize)> {
@@ -70,6 +74,10 @@ enum Hold {
     /// Retried by [`retry_held`] once an update can read it.
     NewerFormat,
     Unreadable,
+    /// Its write here failed, with the error: an image file that couldn't be written, say. Failing
+    /// the batch instead would roll back every other record in it, and the next launch would fetch
+    /// the same batch and fail the same way.
+    Failed(String),
 }
 
 impl Hold {
@@ -79,13 +87,21 @@ impl Hold {
             Hold::DeletedParent(_) => "deleted_parent",
             Hold::NewerFormat => "newer_format",
             Hold::Unreadable => "unreadable",
+            Hold::Failed(_) => "failed",
         }
     }
 
     fn awaits(&self) -> Option<&str> {
         match self {
             Hold::UnknownParent(parent) | Hold::DeletedParent(parent) => Some(parent),
-            Hold::NewerFormat | Hold::Unreadable => None,
+            Hold::NewerFormat | Hold::Unreadable | Hold::Failed(_) => None,
+        }
+    }
+
+    fn error(&self) -> Option<&str> {
+        match self {
+            Hold::Failed(error) => Some(error),
+            _ => None,
         }
     }
 }
@@ -100,9 +116,55 @@ enum Outcome {
 /// Merges `records` into the workspace in one transaction, with any held record whose parent
 /// arrives among them.
 pub async fn apply(pool: &SqlitePool, records: &[(RecordName, FieldMap)]) -> AppResult<Applied> {
+    apply_with_unnamed(pool, records, &[]).await
+}
+
+/// [`apply`] for records as a transport fetched them, named as their sender wrote. A name this
+/// build can't parse is a record type from a newer Pikos: it's held under that name, as a newer
+/// format is, rather than failing the batch, which every launch would fetch and fail again.
+pub async fn apply_fetched(
+    pool: &SqlitePool,
+    records: &[(String, FieldMap)],
+) -> AppResult<Applied> {
+    let mut named = Vec::with_capacity(records.len());
+    let mut unnamed = Vec::new();
+    for (name, map) in records {
+        match name.parse::<RecordName>() {
+            Ok(parsed) => named.push((parsed, map.clone())),
+            Err(_) => unnamed.push((name.clone(), map.clone())),
+        }
+    }
+
+    let applied = apply_with_unnamed(pool, &named, &unnamed).await?;
+
+    if !records.is_empty() {
+        sqlx::query("UPDATE replica_meta SET last_received_at = ? WHERE id = 1")
+            .bind(crate::pool::now_iso())
+            .execute(pool)
+            .await?;
+    }
+
+    Ok(applied)
+}
+
+async fn apply_with_unnamed(
+    pool: &SqlitePool,
+    records: &[(RecordName, FieldMap)],
+    unnamed: &[(String, FieldMap)],
+) -> AppResult<Applied> {
+    let records = records
+        .iter()
+        .map(|(name, map)| Ok((name.clone(), super::oversize::take_back(name, map.clone())?)))
+        .collect::<AppResult<Vec<_>>>()?;
+    let records = &records;
     crate::tx::retry_on_busy(|| async {
         let mut tx = Uncaptured::begin(pool).await?;
-        let applied = apply_in(&mut tx, records, false).await?;
+        for (name, map) in unnamed {
+            pen(tx.conn(), name, map, &Hold::NewerFormat, None).await?;
+        }
+
+        let mut applied = apply_in(&mut tx, records, false).await?;
+        applied.held += unnamed.len();
         tx.commit().await?;
         Ok(applied)
     })
@@ -161,13 +223,20 @@ async fn apply_in(
                             newest = newest
                                 .max(record.row.newest())
                                 .max(record.row.tomb.unwrap_or(Hlc::ZERO));
-                            apply_record(tx, entity, &record, &mut touched, &mut applied)
-                                .await
-                                .map_err(|e| naming(e, name))?
+                            apply_alone(tx, entity, &record, &mut touched, &mut applied).await?
                         }
                         None => match super::images::apply(tx.conn(), &record, map).await {
-                            Ok(true) => Outcome::Changed,
-                            Ok(false) => Outcome::Unchanged,
+                            Ok(Ok(true)) => Outcome::Changed,
+                            Ok(Ok(false)) => Outcome::Unchanged,
+                            Ok(Err(e)) => {
+                                let download_gone = e.kind() == std::io::ErrorKind::NotFound;
+                                if download_gone {
+                                    applied.refetch.push(name.clone());
+                                }
+
+                                log::warn!("replica: holding {name}: {e}");
+                                Outcome::Held(Hold::Failed(e.to_string()))
+                            }
                             Err(e) => return Err(naming(e, name)),
                         },
                     },
@@ -194,6 +263,7 @@ async fn apply_in(
     // Rederiving captures edits, which must be stamped later than the records that caused them.
     observe(tx.conn(), newest).await?;
     touched.rederive(tx).await?;
+    super::images::queue_arrived(tx.conn(), &touched.bodies, newest).await?;
     for name in &applied.resent {
         let name: RecordName = name
             .parse()
@@ -203,12 +273,57 @@ async fn apply_in(
     Ok(applied)
 }
 
-/// Names the record an apply failed on. A busy database stays as it is, so the write is retried.
+/// Applies one record inside a savepoint, so a write that fails partway is undone and the record
+/// is held rather than failing the batch. A busy database still fails it, so the whole apply is
+/// retried.
+async fn apply_alone(
+    tx: &mut Uncaptured<'_>,
+    entity: &EntityMap,
+    record: &Record,
+    touched: &mut Touched,
+    applied: &mut Applied,
+) -> AppResult<Outcome> {
+    sqlx::query("SAVEPOINT apply_record")
+        .execute(tx.conn())
+        .await?;
+    let outcome = match apply_record(tx, entity, record, touched, applied).await {
+        Err(e) if crate::tx::is_retryable_busy(&e) => return Err(e),
+        Err(e) => {
+            sqlx::query("ROLLBACK TO apply_record")
+                .execute(tx.conn())
+                .await?;
+            log::warn!("replica: holding {}: {e}", record.name);
+            Outcome::Held(Hold::Failed(e.to_string()))
+        }
+        Ok(outcome) => outcome,
+    };
+
+    sqlx::query("RELEASE apply_record")
+        .execute(tx.conn())
+        .await?;
+    Ok(outcome)
+}
+
+/// Names the record an apply failed on, keeping the error's kind. A busy database stays as it is,
+/// so the write is retried.
 fn naming(error: AppError, name: &RecordName) -> AppError {
     if crate::tx::is_retryable_busy(&error) {
-        error
-    } else {
-        AppError::Internal(format!("applying {name}: {error}"))
+        return error;
+    }
+    let at = |why: String| format!("applying {}: {why}", shown(name.entity, &name.key));
+    match error {
+        AppError::NotFound(why) => AppError::NotFound(at(why)),
+        AppError::Conflict(why) => AppError::Conflict(at(why)),
+        AppError::Invalid(why) => AppError::Invalid(at(why)),
+        AppError::Network(why) => AppError::Network(at(why)),
+        AppError::Corrupt(why) => AppError::Corrupt(at(why)),
+        AppError::Internal(why) => AppError::Internal(at(why)),
+        AppError::Io(e) => AppError::Io(std::io::Error::new(e.kind(), at(e.to_string()))),
+        // A sqlx or serde error can't carry the name without losing its class.
+        other => {
+            log::warn!("replica: {}", at(other.log_summary()));
+            other
+        }
     }
 }
 
@@ -218,6 +333,9 @@ struct Touched {
     /// Records this round created or brought back, which held records may be waiting on.
     arrived: Vec<String>,
     bodies: BTreeSet<String>,
+    /// Pages whose record changed without their body. `links` syncs as a page field, so a link
+    /// one device added can win here over the body this device kept, which no longer has it.
+    page_rows: BTreeSet<String>,
     tags: BTreeSet<String>,
     reminders: BTreeSet<String>,
     schedules: BTreeSet<String>,
@@ -227,15 +345,33 @@ struct Touched {
 
 impl Touched {
     async fn rederive(&self, tx: &mut Uncaptured<'_>) -> AppResult<()> {
+        let body = crate::page_chunks::body_sql("pages.id");
+        // sql-ok: body_sql is built from a compile-time constant
+        let read_body = format!("SELECT {body} FROM pages WHERE id = ?");
         for page in &self.bodies {
             let content: Option<String> =
-                sqlx::query_scalar("SELECT content FROM pages WHERE id = ?")
+                sqlx::query_scalar(sqlx::AssertSqlSafe(read_body.as_str()))
                     .bind(page)
                     .fetch_optional(tx.conn())
                     .await?;
             if let Some(content) = content {
-                sqlx::query("UPDATE pages SET content_text = ? WHERE id = ?")
+                sqlx::query("UPDATE pages SET content_text = ?, links = ? WHERE id = ?")
                     .bind(crate::pool::extract_text_from_tiptap(&content))
+                    .bind(crate::pages::links_of(&content))
+                    .bind(page)
+                    .execute(tx.conn())
+                    .await?;
+            }
+        }
+        for page in self.page_rows.difference(&self.bodies) {
+            let content: Option<String> =
+                sqlx::query_scalar(sqlx::AssertSqlSafe(read_body.as_str()))
+                    .bind(page)
+                    .fetch_optional(tx.conn())
+                    .await?;
+            if let Some(content) = content {
+                sqlx::query("UPDATE pages SET links = ? WHERE id = ?")
+                    .bind(crate::pages::links_of(&content))
                     .bind(page)
                     .execute(tx.conn())
                     .await?;
@@ -359,14 +495,17 @@ async fn take_held(
     };
     let mut taken = Vec::with_capacity(rows.len());
     for (name, record, since) in rows {
+        // A type this build still can't read stays held.
+        let Ok(parsed) = name.parse::<RecordName>() else {
+            continue;
+        };
+
         sqlx::query("DELETE FROM replica_pen WHERE name = ?")
             .bind(&name)
             .execute(&mut *conn)
             .await?;
-        let name = name
-            .parse()
-            .map_err(|e| AppError::Internal(format!("held record name: {e}")))?;
-        taken.push((name, map_from_json(&record)?, Some(since)));
+        let fields = map_from_json(&shown(parsed.entity, &parsed.key), &record)?;
+        taken.push((parsed, fields, Some(since)));
     }
     Ok(taken)
 }
@@ -390,21 +529,37 @@ async fn hold_record(
             .fetch_optional(&mut *conn)
             .await?;
     let merged = match already {
-        Some(held) => merge_held(name, &map_from_json(&held)?, map),
+        Some(held) => merge_held(
+            name,
+            &map_from_json(&shown(name.entity, &name.key), &held)?,
+            map,
+        ),
         None => None,
     };
     let map = merged.as_ref().unwrap_or(map);
 
+    pen(conn, &name.to_string(), map, hold, since).await
+}
+
+/// Writes a held record under `name` as it is, replacing any held there before.
+async fn pen(
+    conn: &mut SqliteConnection,
+    name: &str,
+    map: &FieldMap,
+    hold: &Hold,
+    since: Option<&str>,
+) -> AppResult<()> {
     sqlx::query(
-        "INSERT INTO replica_pen (name, record, reason, awaits, since)
-         VALUES (?, ?, ?, ?, COALESCE(?, pikos_hlc_next('00000000000000000000', pikos_now_ms())))
+        "INSERT INTO replica_pen (name, record, reason, awaits, error, since)
+         VALUES (?, ?, ?, ?, ?, COALESCE(?, pikos_hlc_next('00000000000000000000', pikos_now_ms())))
          ON CONFLICT (name) DO UPDATE SET record = excluded.record, reason = excluded.reason,
-           awaits = excluded.awaits",
+           awaits = excluded.awaits, error = excluded.error",
     )
-    .bind(name.to_string())
+    .bind(name)
     .bind(map_to_json(map))
     .bind(hold.reason())
     .bind(hold.awaits())
+    .bind(hold.error())
     .bind(since)
     .execute(&mut *conn)
     .await?;
@@ -415,8 +570,16 @@ async fn hold_record(
 /// case the newer arrival is kept.
 fn merge_held(name: &RecordName, held: &FieldMap, arrived: &FieldMap) -> Option<FieldMap> {
     let shape = shape(entity_map(name.entity)?);
-    let held = codec::decode(name.clone(), held, &shape).ok()?;
-    let arrived = codec::decode(name.clone(), arrived, &shape).ok()?;
+    let decoded = |side: &str, map: &FieldMap| match codec::decode(name.clone(), map, &shape) {
+        Ok(record) => Some(record),
+        Err(e) => {
+            let whose = shown(name.entity, &name.key);
+            log::warn!("replica: holding the arrived {whose} unmerged, the {side} copy: {e}");
+            None
+        }
+    };
+    let held = decoded("held", held)?;
+    let arrived = decoded("arrived", arrived)?;
     let record = Record {
         name: name.clone(),
         row: merge::merge(Some(&held.row), &arrived.row).row,
@@ -441,13 +604,24 @@ fn map_to_json(map: &FieldMap) -> String {
     serde_json::Value::Object(object).to_string()
 }
 
-fn map_from_json(text: &str) -> AppResult<FieldMap> {
-    let bad = || AppError::Internal("held record is unreadable".into());
+/// A held record's fields back from the pen. The error names the record and the field, never a
+/// value, which can be anything the person wrote.
+fn map_from_json(name: &str, text: &str) -> AppResult<FieldMap> {
     let object: serde_json::Map<String, serde_json::Value> =
-        serde_json::from_str(text).map_err(|_| bad())?;
+        serde_json::from_str(text).map_err(|e| {
+            AppError::Internal(format!(
+                "held {name} is unreadable: {}",
+                AppError::from(e).log_summary()
+            ))
+        })?;
     object
         .into_iter()
         .map(|(k, v)| {
+            let bad = || {
+                AppError::Internal(format!(
+                    "held {name} is unreadable: field {k} isn't a tagged value"
+                ))
+            };
             let value = match &v {
                 serde_json::Value::Null => Value::Null,
                 serde_json::Value::Object(o) => match o.iter().next() {
@@ -539,9 +713,9 @@ async fn known(
     entity: Entity,
     id: &str,
 ) -> AppResult<Known> {
-    let present: bool = sqlx::query_scalar(&format!(
+    let present: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT EXISTS (SELECT 1 FROM {table} WHERE id = ?)"
-    )) // sql-ok: table names are literals from this module
+    ))) // sql-ok: table names are literals from this module
     .bind(id)
     .fetch_one(&mut *conn)
     .await?;
@@ -552,7 +726,9 @@ async fn known(
     .bind(id)
     .fetch_optional(&mut *conn)
     .await?;
-    let tomb: Option<Hlc> = tomb.and_then(|t| t.parse().ok());
+    let tomb = tomb
+        .map(|t| stored_clock(&shown(entity, id), &t))
+        .transpose()?;
     Ok(match (present, tomb) {
         (true, tomb) => Known::Present(tomb),
         (false, Some(tomb)) => Known::Tombstoned(tomb),
@@ -582,7 +758,7 @@ async fn detach_references(
                 entity.key
             )
             .replace("{row}", "t");
-            let keys: Vec<String> = sqlx::query_scalar(&sql)
+            let keys: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
                 .bind(id)
                 .fetch_all(&mut *conn)
                 .await?;
@@ -648,7 +824,7 @@ async fn reattach_references(
             entity.table, entity.table, entity.key
         )
         .replace("{row}", "t");
-        sqlx::query(&sql)
+        sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(id)
             .bind(&key)
             .execute(&mut *conn)
@@ -679,9 +855,9 @@ async fn project_links(
         };
         let missing = match &row.fields[f].values[c] {
             Value::Text(id) => {
-                let here: bool = sqlx::query_scalar(&format!(
+                let here: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
                     "SELECT EXISTS (SELECT 1 FROM {target_table} WHERE id = ?)"
-                )) // sql-ok: table names are literals from the manifest
+                ))) // sql-ok: table names are literals from the manifest
                 .bind(id)
                 .fetch_one(&mut *conn)
                 .await?;
@@ -760,6 +936,7 @@ async fn apply_record(
 
     let local_row = read_row(tx.conn(), entity, &record.name.key).await?;
     let clocks = read_clocks(tx.conn(), entity, &record.name.key).await?;
+    let own_tomb = clocks.as_ref().and_then(|(_, _, tomb)| *tomb);
     let local = match (&local_row, clocks) {
         (Some(values), clocks) => {
             let (born, slots, tomb) = match clocks {
@@ -800,13 +977,14 @@ async fn apply_record(
                 tomb: Some(tomb),
             })
         }
-        // Removed by its parent's purge, its clocks newer than any delete of its own. While the
-        // parent is gone its records are held above, so one that gets here came with the parent
-        // brought back, and is taken as new.
+        // Removed by its parent's purge, or by its own purge dated before its last write, as
+        // emptying the trash is dated to the trashing. Taken as new, but a purge of its own still
+        // stands: the other devices haven't heard of it, and its cascade has already run here.
         (None, _) => None,
     };
 
-    let merged = merge::merge(local.as_ref(), &remote);
+    let mut merged = merge::merge(local.as_ref(), &remote);
+    merged.row.tomb = merged.row.tomb.max(own_tomb);
     let was_live = local_row.is_some();
     let now_live = merged.row.is_live();
     let writes_row = now_live && (merged.taken != 0 || !was_live);
@@ -838,8 +1016,7 @@ async fn apply_record(
         }
         delete_row(tx.conn(), entity, &record.name.key).await?;
     }
-    let local_tomb = local.as_ref().and_then(|l| l.tomb);
-    let purge_news = remote.tomb.filter(|t| Some(*t) > local_tomb);
+    let purge_news = remote.tomb.filter(|t| Some(*t) > own_tomb);
     if let (true, true, Some(tomb)) = (
         now_live,
         super::capture::is_purge_target(entity),
@@ -923,6 +1100,9 @@ fn note_touched(
 ) {
     let page = page_of(record).or_else(|| before.and_then(|row| page_in_row(entity, row)));
     match record.name.entity {
+        Entity::Page => {
+            touched.page_rows.extend(page.clone());
+        }
         Entity::Body => {
             touched.bodies.extend(page.clone());
         }
@@ -1010,7 +1190,7 @@ async fn prune_purged_children(
             entity.key, entity.table
         )
         .replace("{row}", "t");
-        let keys: Vec<String> = sqlx::query_scalar(&sql)
+        let keys: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(page)
             .fetch_all(&mut *conn)
             .await?;
@@ -1025,7 +1205,46 @@ async fn prune_purged_children(
             }
         }
     }
-    Ok(())
+
+    reset_purged_body(conn, page, tomb).await
+}
+
+/// `pages.content_schema_version`'s column default, which a page row an apply creates holds until
+/// its body record arrives.
+const BODY_VERSION_UNSENT: i64 = 1;
+
+/// A body written no later than the purge went with the page on the devices that purged it, and
+/// nobody sends it again, so here it becomes what a page row rebuilt from its record holds: no
+/// chunks, the column's version, and clocks of zero so a body written since still wins.
+async fn reset_purged_body(conn: &mut SqliteConnection, page: &str, tomb: Hlc) -> AppResult<()> {
+    let Some(body) = entity_map(Entity::Body) else {
+        return Ok(());
+    };
+    let super::build::Read::Row(row) = super::build::read(conn, body, page, false).await? else {
+        return Ok(());
+    };
+    let outlived_purge = row.newest() > tomb;
+    if outlived_purge {
+        return Ok(());
+    }
+
+    sqlx::query("DELETE FROM page_chunks WHERE page_id = ?")
+        .bind(page)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query(
+        "UPDATE pages SET content_schema_version = ?, content_text = '', body_rev = body_rev + 1
+         WHERE id = ?",
+    )
+    .bind(BODY_VERSION_UNSENT)
+    .bind(page)
+    .execute(&mut *conn)
+    .await?;
+
+    let Some(page_map) = entity_map(Entity::Page) else {
+        return Ok(());
+    };
+    unstamp_parts(conn, page_map, page).await
 }
 
 /// Queues a record to send whole with the clocks it has.
@@ -1079,7 +1298,7 @@ async fn hold_newer_children(conn: &mut SqliteConnection, page: &str, tomb: Hlc)
             entity.key, entity.table
         )
         .replace("{row}", "t");
-        let keys: Vec<String> = sqlx::query_scalar(&sql)
+        let keys: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(page)
             .fetch_all(&mut *conn)
             .await?;
@@ -1118,7 +1337,7 @@ async fn out_of_scope_here(
         entity.key
     )
     .replace("{row}", "t");
-    let out: Option<bool> = sqlx::query_scalar(&sql)
+    let out: Option<bool> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(key)
         .fetch_optional(&mut *conn)
         .await?;
@@ -1131,19 +1350,14 @@ async fn read_row(
     entity: &EntityMap,
     key: &str,
 ) -> AppResult<Option<Vec<Vec<Value>>>> {
-    let columns: String = entity
-        .fields
-        .iter()
-        .flat_map(|f| f.columns.iter())
-        .map(|c| format!(", quote(t.{c})"))
-        .collect();
+    let columns = super::manifest::quoted_values(entity);
     let covers = entity.covers.unwrap_or("1");
     let sql = format!(
         "SELECT 1{columns} FROM {} AS t WHERE ({covers}) AND {} = ?",
         entity.table, entity.key
     )
     .replace("{row}", "t");
-    let Some(row) = sqlx::query(&sql)
+    let Some(row) = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(key)
         .fetch_optional(&mut *conn)
         .await?
@@ -1194,25 +1408,44 @@ async fn read_clocks(
     let Some((packed, tomb)) = row else {
         return Ok(None);
     };
-    let parse = |s: &str| -> AppResult<Hlc> {
-        s.parse()
-            .map_err(|e| AppError::Invalid(format!("replica clocks for {key}: {e}")))
-    };
-    let slots = packed
-        .as_bytes()
-        .chunks(20)
-        .map(|c| parse(std::str::from_utf8(c).unwrap_or("")))
-        .collect::<AppResult<Vec<Hlc>>>()?;
+    let whose = shown(entity.entity, key);
+    let slots = unpack_clocks(&whose, &packed)?;
     let (born, fields) = slots
         .split_first()
-        .ok_or_else(|| AppError::Invalid(format!("replica clocks for {key} are empty")))?;
+        .ok_or_else(|| AppError::Invalid(format!("replica clocks for {whose} are empty")))?;
     let mut fields = fields.to_vec();
     fields.resize(entity.fields.len(), *born);
     Ok(Some((
         *born,
         fields,
-        tomb.as_deref().map(parse).transpose()?,
+        tomb.as_deref()
+            .map(|t| stored_clock(&whose, t))
+            .transpose()?,
     )))
+}
+
+/// A record named for an error or a log line. A tag's key is the tag itself, so only its kind
+/// shows.
+pub(crate) fn shown(entity: Entity, key: &str) -> String {
+    match entity {
+        Entity::Tag | Entity::PageTag => format!("a {} record", entity.prefix()),
+        _ => format!("{}:{key}", entity.prefix()),
+    }
+}
+
+pub(crate) fn stored_clock(whose: &str, text: &str) -> AppResult<Hlc> {
+    text.parse()
+        .map_err(|e| AppError::Invalid(format!("replica clocks for {whose}: {e}")))
+}
+
+/// A `replica_clocks` row's packed slots, every one read: one skipped would move each later
+/// clock onto the wrong field.
+pub(crate) fn unpack_clocks(whose: &str, packed: &str) -> AppResult<Vec<Hlc>> {
+    packed
+        .as_bytes()
+        .chunks(20)
+        .map(|c| stored_clock(whose, &String::from_utf8_lossy(c)))
+        .collect()
 }
 
 async fn base_clock(conn: &mut SqliteConnection) -> AppResult<Hlc> {
@@ -1220,7 +1453,7 @@ async fn base_clock(conn: &mut SqliteConnection) -> AppResult<Hlc> {
         sqlx::query_scalar("SELECT base_clock FROM replica_meta WHERE id = 1")
             .fetch_one(&mut *conn)
             .await?;
-    Ok(base.and_then(|b| b.parse().ok()).unwrap_or(Hlc::ZERO))
+    base.map_or(Ok(Hlc::ZERO), |b| stored_clock("the base", &b))
 }
 
 async fn write_clocks(
@@ -1259,9 +1492,9 @@ async fn write_packed(
 }
 
 fn bind_value<'q>(
-    query: sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments<'q>>,
+    query: sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments>,
     value: &Value,
-) -> sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments<'q>> {
+) -> sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments> {
     match value {
         Value::Null => query.bind(None::<String>),
         Value::Integer(i) => query.bind(*i),
@@ -1304,14 +1537,11 @@ async fn write_row(
         Entity::Schedule | Entity::Reminder | Entity::FocusSession => {
             (vec!["id"], vec![key.to_owned()])
         }
-        Entity::Tag => (
-            vec!["id", "name"],
-            vec![uuid::Uuid::new_v4().to_string(), key.to_owned()],
-        ),
+        Entity::Tag => (vec!["id", "name"], vec![crate::fresh::id(), key.to_owned()]),
         Entity::Rule => {
             let id = local_rule(conn, key)
                 .await?
-                .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+                .unwrap_or_else(crate::fresh::id);
             (vec!["id", "page_id"], vec![id, key.to_owned()])
         }
         Entity::Override => {
@@ -1329,7 +1559,7 @@ async fn write_row(
             (
                 vec!["id", "page_id", "rule_id", "original_date"],
                 vec![
-                    id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
+                    id.unwrap_or_else(crate::fresh::id),
                     page.to_owned(),
                     rule,
                     date.to_owned(),
@@ -1346,7 +1576,7 @@ async fn write_row(
         Entity::PageTag => {
             let (page, tag) = split_key(key);
             sqlx::query("INSERT OR IGNORE INTO tags (id, name) VALUES (?, ?)")
-                .bind(uuid::Uuid::new_v4().to_string())
+                .bind(crate::fresh::id())
                 .bind(tag)
                 .execute(&mut *conn)
                 .await?;
@@ -1358,12 +1588,19 @@ async fn write_row(
             return Ok(());
         }
         Entity::Body => {
-            let sql = "UPDATE pages SET content = ?, content_schema_version = ? WHERE id = ?";
-            let mut query = sqlx::query(sql);
-            for value in &values {
-                query = bind_value(query, value);
-            }
-            query.bind(key).execute(&mut *conn).await?;
+            let [content, version] = values[..] else {
+                return Err(AppError::Internal(format!("body {key} has no version")));
+            };
+            let query = sqlx::query("UPDATE pages SET content_schema_version = ? WHERE id = ?");
+            bind_value(query, version)
+                .bind(key)
+                .execute(&mut *conn)
+                .await?;
+            let content = match content {
+                Value::Text(content) => content.as_str(),
+                _ => "",
+            };
+            crate::page_chunks::write_body(&mut *conn, key, content).await?;
             return Ok(());
         }
         Entity::Asset => return Ok(()),
@@ -1396,7 +1633,7 @@ async fn write_row(
         all_columns.join(", "),
         vec!["?"; all_columns.len()].join(", "),
     );
-    let mut query = sqlx::query(&sql);
+    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
     for value in &identity_values {
         query = query.bind(value.clone());
     }
@@ -1414,7 +1651,10 @@ async fn delete_row(conn: &mut SqliteConnection, entity: &EntityMap, key: &str) 
         entity.table, entity.table, entity.key
     )
     .replace("{row}", "t");
-    sqlx::query(&sql).bind(key).execute(&mut *conn).await?;
+    sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .bind(key)
+        .execute(&mut *conn)
+        .await?;
     Ok(())
 }
 
@@ -1440,7 +1680,7 @@ async fn revive(conn: &mut SqliteConnection, name: &RecordName) -> AppResult<()>
             entity.key, entity.table
         )
         .replace("{row}", "t");
-        let keys: Vec<String> = sqlx::query_scalar(&sql)
+        let keys: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(&name.key)
             .fetch_all(&mut *conn)
             .await?;

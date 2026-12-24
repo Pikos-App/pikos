@@ -2,8 +2,10 @@ import XCTest
 
 @testable import PikosEditorBridge
 
-/// Covers the hand-written encoding and decoding; the generated field names are not re-tested.
+/// The wire protocol is generated from packages/editor-mobile/src/protocol.ts, so these do not
+/// re-test field names; they cover the encoding and decoding around it, which is hand-written.
 final class EditorBridgeProtocolTests: XCTestCase {
+
     func testOutgoingMessagesEncodeAsVersionedEnvelopes() throws {
         let json = try EditorBridge.Outgoing
             .load(.init(doc: #"{"type":"doc"}"#, pageId: "page-1"))
@@ -17,14 +19,15 @@ final class EditorBridgeProtocolTests: XCTestCase {
         XCTAssertEqual(payload?["pageId"] as? String, "page-1")
     }
 
-    /// The encoded message is interpolated into a JavaScript call, so anything
-    /// escaping its string literal would be evaluated as code.
+    /// Documents routinely contain quotes, backslashes and newlines, and the encoded message is
+    /// interpolated into a JavaScript call, so anything escaping its string literal would run as code.
     func testDocumentContentCannotEscapeItsEncoding() throws {
         let hostile = #"{"text":"\" ; window.evil() ; \"","newline":"a\nb"}"#
         let json = try EditorBridge.Outgoing
             .load(.init(doc: hostile, pageId: "p"))
             .encoded()
 
+        // Round-trips to exactly what went in: no interpretation happened along the way.
         let parsed = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
         let payload = parsed?["payload"] as? [String: Any]
         XCTAssertEqual(payload?["doc"] as? String, hostile)
@@ -40,7 +43,8 @@ final class EditorBridgeProtocolTests: XCTestCase {
     func testSetEditableEncodesABareBoolean() throws {
         let locked = try EditorBridge.Outgoing.setEditable(.init(editable: false)).encoded()
         XCTAssertTrue(locked.contains("\"type\":\"setEditable\""))
-        // A JSON boolean: the webview flips `contenteditable` on it, and "false" is truthy.
+        // A JSON boolean, not a string or a number: the webview flips
+        // `contenteditable` on exactly this value, and "false" is truthy.
         XCTAssertTrue(locked.contains("\"editable\":false"))
     }
 
@@ -53,11 +57,13 @@ final class EditorBridgeProtocolTests: XCTestCase {
             .toggleBlock(.init(headingLevel: 2, nodeType: "heading"))
             .encoded()
         XCTAssertTrue(block.contains("\"nodeType\":\"heading\""))
-        // Declared `integer`, so it must not encode as 2.0.
+        // An Int, not a Double: the field is declared `integer` in the protocol,
+        // so this must not encode as 2.0.
         XCTAssertTrue(block.contains("\"headingLevel\":2"))
     }
 
-    /// The webview silently drops names outside its allowlist, which looks like a dead button.
+    /// The webview refuses marks outside its allowlist, and a silently dropped name looks like a
+    /// dead button.
     func testEveryControllerMarkIsOneTheEditorAccepts() {
         let accepted: Set<String> = ["bold", "italic", "underline", "strike", "code"]
         for mark in EditorController.Mark.allCases {
@@ -86,7 +92,20 @@ final class EditorBridgeProtocolTests: XCTestCase {
         XCTAssertEqual(payload.plainText, "hi")
     }
 
-    /// An app update can replace the native shell while a webview is still live.
+    func testAnEditorsAnswerToANewerBodyDecodes() throws {
+        let data = Data(#"{"v":1,"type":"reloadResult","payload":{"applied":true,"pageId":"p"}}"#.utf8)
+        guard case .reloadResult(let payload) = try JSONDecoder().decode(
+            EditorBridge.Incoming.self, from: data)
+        else {
+            return XCTFail("expected reloadResult")
+        }
+        XCTAssertTrue(payload.applied)
+        XCTAssertEqual(payload.pageId, "p")
+    }
+
+    /// An app update can replace the native shell while a webview is still
+    /// live. Acting on a message from a version this build does not understand
+    /// is worse than dropping it.
     func testMismatchedProtocolVersionIsRejected() {
         let data = Data(#"{"v":99,"type":"ready","payload":{"protocolVersion":99}}"#.utf8)
         XCTAssertThrowsError(try JSONDecoder().decode(EditorBridge.Incoming.self, from: data)) {
@@ -113,7 +132,12 @@ private final class RecordingSink: EditorMessageSink {
         delivered.append(message)
     }
 
-    /// Type names only: the assertions are about routing, and payloads are covered above.
+    func deliverAndWait(_ message: EditorBridge.Outgoing) async {
+        delivered.append(message)
+    }
+
+    /// The message types that arrived, in order. Type names rather than payloads, so assertions
+    /// stay about routing, which the controller decides.
     var types: [String] {
         delivered.compactMap { message -> String? in
             guard let json = try? message.encoded(),
@@ -125,18 +149,21 @@ private final class RecordingSink: EditorMessageSink {
     }
 }
 
-/// A toolbar button that does nothing looks like an editor bug, not a routing one.
+/// `EditorController` decides whether a command goes anywhere, and wrong routing looks like a bug
+/// in the editor: a toolbar button that does nothing.
 @MainActor
 final class EditorControllerTests: XCTestCase {
+
     func testCommandsAreDroppedWithNoEditorAttached() {
         let controller = EditorController()
         XCTAssertFalse(controller.isReady)
-        // Passes if it does not trap.
+        // The bar is that this does not trap; there is nowhere for it to go.
         controller.toggleMark(.bold)
         controller.focus()
     }
 
-    /// Sending before ready would reach a `window.pikosEditor` that does not exist yet.
+    /// The editor is mounted but still loading: sending now would reach a `window.pikosEditor` that
+    /// does not exist yet, and the command would be lost silently.
     func testCommandsAreDroppedUntilTheEditorReports() {
         let sink = RecordingSink()
         let controller = EditorController()
@@ -161,9 +188,37 @@ final class EditorControllerTests: XCTestCase {
         controller.focus()
         controller.blur()
         controller.insertImage(assetPath: "assets/a.png")
+        controller.setLink("https://example.com")
 
         XCTAssertEqual(
-            sink.types, ["toggleMark", "toggleBlock", "focus", "blur", "insertImage"])
+            sink.types, ["toggleMark", "toggleBlock", "focus", "blur", "insertImage", "setLink"])
+    }
+
+    func testAFlushWaitsForAnEditorThatHasLoaded() async {
+        let sink = RecordingSink()
+        let controller = EditorController()
+        controller.attach(sink)
+
+        await controller.flush()
+        XCTAssertEqual(sink.delivered.count, 0)
+
+        sink.isReady = true
+        await controller.flush()
+        XCTAssertEqual(sink.types, ["flush"])
+    }
+
+    /// Every reload delivered gets one answer, and the host pairs answers with bodies in order, so
+    /// it has to know which bodies went nowhere.
+    func testANewerBodySaysWhetherAnEditorTookIt() {
+        let sink = RecordingSink()
+        let controller = EditorController()
+        controller.attach(sink)
+
+        XCTAssertFalse(controller.reload(pageId: "p", doc: "{}", changesSeen: 0))
+
+        sink.isReady = true
+        XCTAssertTrue(controller.reload(pageId: "p", doc: "{}", changesSeen: 2))
+        XCTAssertEqual(sink.types, ["reload"])
     }
 
     func testDetachingStopsDelivery() {
@@ -178,6 +233,8 @@ final class EditorControllerTests: XCTestCase {
         XCTAssertFalse(controller.isReady)
     }
 
+    /// The controller holds the sink weakly, so a torn-down editor is not kept alive by a controller
+    /// the screen still holds.
     func testTheSinkIsNotRetained() {
         let controller = EditorController()
         do {
@@ -190,8 +247,8 @@ final class EditorControllerTests: XCTestCase {
     }
 }
 
-/// The handler is the webview's only route to the filesystem, and its paths come
-/// from user content, so these cover the boundary.
+/// The scheme handler is the webview's only route to the filesystem, and the paths it receives
+/// come out of user content, so these cover the boundary rather than the happy path.
 final class EditorAssetSchemeHandlerTests: XCTestCase {
     private var root: URL!
     private var bundle: URL!
@@ -227,12 +284,16 @@ final class EditorAssetSchemeHandlerTests: XCTestCase {
         XCTAssertEqual(resolve("pikos-asset://app/index.html"), bundle)
     }
 
+    /// The app host serves exactly one document by name. If it resolved paths
+    /// instead, a request there would reach the filesystem.
     func testAppHostServesNothingElse() {
         XCTAssertNil(resolve("pikos-asset://app/other.html"))
         XCTAssertNil(resolve("pikos-asset://app/../../etc/passwd"))
     }
 
-    /// Refused rather than sanitised, since sanitising invites an escape the filter did not anticipate.
+    /// Asset paths come from documents, and a document is user content. A path
+    /// aimed out of the workspace must be refused rather than sanitised, since
+    /// sanitising invites an escape the filter did not anticipate.
     func testRefusesPathTraversal() {
         for hostile in [
             "pikos-asset://asset/../secret",
@@ -256,14 +317,16 @@ final class EditorAssetSchemeHandlerTests: XCTestCase {
             resolve("pikos-asset://asset/my%20photo.png")?.lastPathComponent, "my photo.png")
     }
 
-    /// `URL.path` decodes once already; decoding again broke an image named `50%.png`.
+    /// `URL.path` decodes once already. Decoding again turned the percent sign in `50%.png` into an
+    /// escape sequence, so the image silently failed to load.
     func testPercentSignsInFilenamesSurvive() throws {
         try Data("x".utf8).write(to: root.appendingPathComponent("50%.png"))
         XCTAssertEqual(
             resolve("pikos-asset://asset/50%25.png")?.lastPathComponent, "50%.png")
     }
 
-    /// Read literally, as a directory named `%2e%2e` inside the root, not decoded into `..`.
+    /// A doubly-encoded traversal is read literally: a directory named `%2e%2e`, still inside the
+    /// root, rather than decoded into `..` and left to the root check.
     func testDoublyEncodedTraversalIsTakenLiterally() throws {
         let resolved = resolve("pikos-asset://asset/%252e%252e/secret")
         XCTAssertEqual(resolved?.pathComponents.suffix(2).joined(separator: "/"), "%2e%2e/secret")
@@ -272,10 +335,11 @@ final class EditorAssetSchemeHandlerTests: XCTestCase {
             "still inside the asset root")
     }
 
-    /// Delivering to a stopped task makes WebKit raise `NSInternalInconsistencyException`.
+    /// WebKit raises `NSInternalInconsistencyException` if a response is delivered to a task it has
+    /// already stopped, which happens whenever a load is cancelled while a read is in flight.
     func testAStoppedTaskIsNotDeliveredTo() {
-        // Held for the whole test: `ObjectIdentifier` is an address, and a freed
-        // one can be reused by the next allocation, making this pass by luck.
+        // Held for the whole test: `ObjectIdentifier` is an address, and a freed one can be handed
+        // to the next allocation, making this pass or fail by luck.
         let task = NSObject()
         withExtendedLifetime(task) {
             let token = ObjectIdentifier(task)
@@ -302,6 +366,8 @@ final class EditorAssetSchemeHandlerTests: XCTestCase {
         }
     }
 
+    /// Anything not recognised is served as binary, so an unexpected file
+    /// cannot be coaxed into executing as script inside the editor's origin.
     func testUnknownExtensionsAreServedAsBinary() {
         XCTAssertEqual(EditorAssetSchemeHandler.mimeType(for: "js"), "application/octet-stream")
         XCTAssertEqual(EditorAssetSchemeHandler.mimeType(for: "html"), "text/html")

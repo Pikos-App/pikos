@@ -7,9 +7,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { propertyChipClass } from "@/shared/components/propertyChip";
 import { useUI } from "@/shared/context/UIContext";
 
-/** How many pages link here, in the byline after the tags; opens a list of them. */
+/** How many pages link here, in the properties row after the tags; opens a list of them. */
 export function BacklinksButton({ backlinks }: { backlinks: PageSummary[] }) {
   const { openPage } = useUI();
 
@@ -17,12 +18,7 @@ export function BacklinksButton({ backlinks }: { backlinks: PageSummary[] }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          aria-label={label}
-          className="inline-flex shrink-0 items-center gap-1 rounded transition-colors hover:text-muted-foreground focus:outline-none"
-          title={label}
-          type="button"
-        >
+        <button aria-label={label} className={propertyChipClass(true)} title={label} type="button">
           <Link2 aria-hidden="true" size={13} />
           {backlinks.length}
         </button>

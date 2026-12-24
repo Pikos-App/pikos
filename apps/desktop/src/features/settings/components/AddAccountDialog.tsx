@@ -1,8 +1,8 @@
 import type { NewCaldavConnection } from "@pikos/core";
-import { caldavAccountIdentity, caldavBaseUrl } from "@pikos/core";
-import { CalendarDays, Loader2, Server } from "lucide-react";
+import { CalendarDays, Cloud, Loader2, Server } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -10,8 +10,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ChoiceCard } from "@/shared/components/ChoiceCard";
+import { createLogger } from "@/shared/logger";
 
+import { calendarErrorMessage } from "../utils/calendarErrorMessage";
+import { ICLOUD_CALENDAR_SERVER } from "./accountForm";
 import { CaldavCredentialForm } from "./CaldavCredentialForm";
+
+const log = createLogger("AddAccountDialog");
 
 /**
  * What the dialog is waiting on, which decides whether it may be dismissed. `connecting` is writing an
@@ -21,6 +27,16 @@ import { CaldavCredentialForm } from "./CaldavCredentialForm";
  * its port.
  */
 type Progress = { kind: "idle" } | { kind: "connecting" } | { kind: "awaitingGoogle" };
+
+type Provider = "icloud" | "other" | "pick";
+
+const DESCRIPTIONS: Record<Provider, string> = {
+  icloud:
+    "Pikos reads your iCloud calendar and never changes it. Your password is stored in the system keychain, never in the database.",
+  other:
+    "Pikos reads your calendar over CalDAV. Your password is stored in the system keychain, never in the database.",
+  pick: "Connect an external calendar to see its events in Pikos.",
+};
 
 interface AddAccountDialogProps {
   open: boolean;
@@ -37,7 +53,7 @@ export function AddAccountDialog({
   onOpenChange,
   open,
 }: AddAccountDialogProps) {
-  const [provider, setProvider] = useState<"caldav" | "pick">("pick");
+  const [provider, setProvider] = useState<Provider>("pick");
   const [serverUrl, setServerUrl] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -45,6 +61,7 @@ export function AddAccountDialog({
   const [error, setError] = useState<string | null>(null);
   const googleAttempt = useRef(0);
   const busy = progress.kind !== "idle";
+  const isICloud = provider === "icloud";
 
   function reset() {
     setProvider("pick");
@@ -53,6 +70,13 @@ export function AddAccountDialog({
     setPassword("");
     setError(null);
     setProgress({ kind: "idle" });
+  }
+
+  /** The password goes too, so one typed for iCloud can't be sent to another server. */
+  function backToPicker() {
+    setProvider("pick");
+    setPassword("");
+    setError(null);
   }
 
   function close(next: boolean) {
@@ -65,22 +89,17 @@ export function AddAccountDialog({
   async function submit() {
     setProgress({ kind: "connecting" });
     setError(null);
-    // One spelling for the server, used for both the connection and the identity
-    // that decides whether this is a new account — see `caldavBaseUrl`.
-    const baseUrl = caldavBaseUrl(serverUrl);
     try {
       await onConnect({
-        baseUrl,
-        displayName: caldavAccountIdentity(username, baseUrl),
+        baseUrl: isICloud ? ICLOUD_CALENDAR_SERVER : serverUrl,
         password,
-        username: username.trim(),
+        username,
       });
       reset();
       onOpenChange(false);
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Could not connect. Check the server and password."
-      );
+      log.warn("connecting a CalDAV account failed", e);
+      setError(calendarErrorMessage(e, "connecting the account"));
       setProgress({ kind: "idle" });
     }
   }
@@ -99,7 +118,8 @@ export function AddAccountDialog({
       onOpenChange(false);
     } catch (e) {
       if (googleAttempt.current !== attempt) return;
-      setError(e instanceof Error ? e.message : "Could not connect to Google. Try again.");
+      log.warn("connecting a Google account failed", e);
+      setError(calendarErrorMessage(e, "connecting to Google"));
       setProgress({ kind: "idle" });
     }
   }
@@ -109,67 +129,71 @@ export function AddAccountDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add calendar account</DialogTitle>
-          <DialogDescription>
-            {provider === "caldav"
-              ? "Pikos reads your calendar over CalDAV. Your password is stored in the system keychain, never in the database."
-              : "Connect an external calendar to see its events in Pikos."}
-          </DialogDescription>
+          <DialogDescription>{DESCRIPTIONS[provider]}</DialogDescription>
         </DialogHeader>
 
         {provider === "pick" ? (
           <div className="flex flex-col gap-2">
-            <button
-              className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-left transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+            <ChoiceCard
               disabled={busy}
-              onClick={() => setProvider("caldav")}
-            >
-              <Server className="size-4 text-muted-foreground" />
-              <div>
-                <p className="text-sm font-medium">CalDAV</p>
-                <p className="text-xs text-muted-foreground">iCloud or any CalDAV server</p>
-              </div>
-            </button>
-            <button
-              className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-left transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+              helper="Sign in with your Apple Account email and an app password"
+              icon={<Cloud aria-hidden className="size-4 shrink-0 text-text-secondary" />}
+              onClick={() => setProvider("icloud")}
+              title="iCloud"
+            />
+            <ChoiceCard
               disabled={!googleAvailable || busy}
+              helper={
+                !googleAvailable
+                  ? "Not available in this build"
+                  : busy
+                    ? "Waiting for your browser. Finish signing in there, or cancel to stop waiting."
+                    : "Sign in with your Google account"
+              }
+              icon={
+                busy ? (
+                  <Loader2
+                    aria-hidden
+                    className="size-4 shrink-0 animate-spin text-text-secondary"
+                  />
+                ) : (
+                  <CalendarDays aria-hidden className="size-4 shrink-0 text-text-secondary" />
+                )
+              }
               onClick={() => void submitGoogle()}
-            >
-              {busy ? (
-                <Loader2 className="size-4 animate-spin text-muted-foreground" />
-              ) : (
-                <CalendarDays className="size-4 text-muted-foreground" />
-              )}
-              <div>
-                <p className="text-sm font-medium">Google Calendar</p>
-                <p className="text-xs text-muted-foreground">
-                  {!googleAvailable
-                    ? "Not available in this build"
-                    : busy
-                      ? "Waiting for your browser. Finish signing in there, or close this to stop waiting."
-                      : "Sign in with your Google account"}
-                </p>
-              </div>
-            </button>
+              title="Google Calendar"
+            />
+            <ChoiceCard
+              disabled={busy}
+              helper="Fastmail, Nextcloud or any CalDAV server"
+              icon={<Server aria-hidden className="size-4 shrink-0 text-text-secondary" />}
+              onClick={() => setProvider("other")}
+              title="Other calendar"
+            />
 
             {error && <p className="text-xs text-destructive">{error}</p>}
+
+            <div className="mt-1 flex justify-end">
+              <Button disabled={progress.kind === "connecting"} onClick={() => close(false)}>
+                Cancel
+              </Button>
+            </div>
           </div>
         ) : (
           <CaldavCredentialForm
             busy={busy}
             busyLabel="Connecting…"
             error={error}
+            isICloud={isICloud}
+            onCancel={() => close(false)}
             onPasswordChange={setPassword}
-            onSecondary={() => setProvider("pick")}
+            onSecondary={backToPicker}
             onSubmit={() => void submit()}
             password={password}
             secondaryLabel="Back"
-            server={{
-              onUrlChange: setServerUrl,
-              onUsernameChange: setUsername,
-              url: serverUrl,
-              username,
-            }}
+            {...(!isICloud && { server: { onUrlChange: setServerUrl, url: serverUrl } })}
             submitLabel="Connect"
+            user={{ name: username, onNameChange: setUsername }}
           />
         )}
       </DialogContent>

@@ -1,13 +1,16 @@
 import { cn } from "@/lib/utils";
+import { SEGMENT_TRACK_ON_CARD_CLASS, segmentClass } from "@/shared/components/segmented";
+import { SettingsRow } from "@/shared/components/SettingsGroup";
 
 interface SettingChoiceProps<T extends string | number> {
   label: string;
-  description: string;
+  description?: string;
   options: readonly { id: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
 }
 
+/** A row whose few choices sit in the toolbar's segmented control, 24pt tall like a button. */
 export function SettingChoice<T extends string | number>({
   description,
   label,
@@ -16,32 +19,22 @@ export function SettingChoice<T extends string | number>({
   value,
 }: SettingChoiceProps<T>) {
   return (
-    <div className="flex items-center justify-between border-b border-border py-ui-lg last:border-b-0">
-      <div>
-        <p className="text-sm font-medium">{label}</p>
-        <p className="text-xs text-muted-foreground">{description}</p>
-      </div>
-      <div
-        aria-label={label}
-        className="flex shrink-0 gap-1 rounded-md border border-border bg-background p-0.5"
-        role="group"
-      >
+    <SettingsRow description={description} label={label}>
+      <div aria-label={label} className={SEGMENT_TRACK_ON_CARD_CLASS} role="group">
         {options.map((opt) => (
           <button
             aria-pressed={value === opt.id}
             className={cn(
-              "rounded-sm px-ui-md py-ui-xs text-xs font-medium transition-colors",
-              value === opt.id
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:text-foreground"
+              segmentClass(value === opt.id),
+              "px-[calc(9px*var(--ui-text-scale,1))] text-sm font-medium"
             )}
             key={String(opt.id)}
             onClick={() => onChange(opt.id)}
           >
-            {opt.label}
+            <span className="label-lift">{opt.label}</span>
           </button>
         ))}
       </div>
-    </div>
+    </SettingsRow>
   );
 }

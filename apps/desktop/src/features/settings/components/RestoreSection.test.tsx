@@ -60,6 +60,15 @@ describe("RestoreSection", () => {
     expect(screen.getByText(/Everything you have now is kept/)).toBeInTheDocument();
   });
 
+  it("warns that a synced workspace is replaced on every device, not just this Mac", async () => {
+    await render();
+    await waitFor(() => expect(screen.getByText("Before an import")).toBeInTheDocument());
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^Restore the backup/ })[0]!);
+
+    expect(screen.getByText(/replaces it on every device that syncs it/)).toBeInTheDocument();
+  });
+
   // qa: EXP-09:3
   it("restores the chosen snapshot once confirmed", async () => {
     const restore = vi

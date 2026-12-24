@@ -55,8 +55,12 @@
 }
 
 /* Identity token — terracotta. Swaps on dark. Use for nav mark, CTA, headline accent. */
-:root { --brand-identity: var(--color-brand-500); }
-html.dark { --brand-identity: var(--color-brand-400); }
+:root {
+  --brand-identity: var(--color-brand-500);
+}
+html.dark {
+  --brand-identity: var(--color-brand-400);
+}
 
 html {
   scroll-behavior: smooth;

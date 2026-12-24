@@ -2,27 +2,30 @@
 
 import type { ColumnMapping, CSVMappingConfig, PikosFieldKey, ValueMapping } from "@pikos/core";
 import { detectUniqueValues, suggestValueMappings } from "@pikos/core";
-import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+import { ImportStepHeader } from "./ImportStepHeader";
 
 const PIKOS_FIELDS: { key: PikosFieldKey; label: string }[] = [
   { key: "title", label: "Title" },
-  { key: "body", label: "Body / Content" },
+  { key: "body", label: "Body / content" },
   { key: "folder", label: "Folder" },
   { key: "status", label: "Status" },
   { key: "priority", label: "Priority" },
   { key: "tags", label: "Tags" },
-  { key: "scheduledStart", label: "Scheduled Start" },
-  { key: "scheduledEnd", label: "Scheduled End" },
-  { key: "createdAt", label: "Created Date" },
-  { key: "completedAt", label: "Completed Date" },
-  { key: "updatedAt", label: "Updated Date" },
+  { key: "scheduledStart", label: "Scheduled start" },
+  { key: "scheduledEnd", label: "Scheduled end" },
+  { key: "createdAt", label: "Created date" },
+  { key: "completedAt", label: "Completed date" },
+  { key: "updatedAt", label: "Updated date" },
   { key: "sourceId", label: "Source ID" },
   { key: "sourceParentId", label: "Parent ID" },
   { key: "reminder", label: "Reminder" },
-  { key: "repeat", label: "Recurrence" },
+  { key: "repeat", label: "Repeat" },
   { key: "skip", label: "Skip" },
 ];
 
@@ -32,7 +35,7 @@ const STATUS_OPTIONS = [
 ];
 
 const PRIORITY_OPTIONS = [
-  { label: "None", value: "0" },
+  { label: "No priority", value: "0" },
   { label: "Urgent", value: "1" },
   { label: "High", value: "2" },
   { label: "Medium", value: "3" },
@@ -127,29 +130,16 @@ export function CSVColumnMappingPage({
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-3 border-b border-border px-8 py-4">
-        <button
-          aria-label="Cancel import"
-          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          onClick={onCancel}
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold">Map CSV Columns</h2>
-          <p className="text-sm text-muted-foreground">
-            {initialConfig.detectedSource
-              ? `Auto-detected as ${initialConfig.detectedSource}. `
-              : ""}
-            {mappedCount} of {headers.length} columns mapped
-            {!hasTitleMapped && <span className="ml-2 text-yellow-500">Title is required</span>}
-          </p>
-        </div>
-      </div>
+      <ImportStepHeader onCancel={onCancel} title="Map CSV columns" />
 
-      <div className="flex-1 overflow-y-auto px-8 py-4">
+      <div className="flex-1 overflow-y-auto px-8 py-6">
+        <p className="mb-6 text-sm text-muted-foreground">
+          {initialConfig.detectedSource ? `Auto-detected as ${initialConfig.detectedSource}. ` : ""}
+          {mappedCount} of {headers.length} columns mapped
+          {!hasTitleMapped && <span className="ml-2 text-due-soon">Title is required</span>}
+        </p>
         <div className="mb-6">
-          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Sample Data</h3>
+          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Sample data</h3>
           <div className="overflow-x-auto rounded-md border border-border">
             <table className="w-full text-xs">
               <thead>
@@ -183,7 +173,7 @@ export function CSVColumnMappingPage({
         </div>
 
         <div className="mb-6">
-          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Column Mapping</h3>
+          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Column mapping</h3>
           <div className="space-y-1">
             {columnMappings.map((cm) => (
               <div
@@ -220,7 +210,7 @@ export function CSVColumnMappingPage({
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
                 </div>
               </div>
             ))}
@@ -248,20 +238,11 @@ export function CSVColumnMappingPage({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border px-8 py-4">
-        <button
-          className="rounded-md px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          onClick={onCancel}
-        >
-          Cancel
-        </button>
-        <button
-          className="rounded-md bg-interactive-fill px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-interactive-fill/90 disabled:pointer-events-none disabled:opacity-50"
-          disabled={!hasTitleMapped}
-          onClick={handleConfirm}
-        >
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-8 py-4">
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button disabled={!hasTitleMapped} onClick={handleConfirm} variant="primary">
           Continue
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -310,7 +291,7 @@ function ValueMappingSection({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
+              <ChevronDown className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             </div>
           </div>
         ))}

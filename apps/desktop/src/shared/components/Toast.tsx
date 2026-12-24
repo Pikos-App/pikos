@@ -1,7 +1,15 @@
+import { MOTION } from "@pikos/ui";
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import type { FocusEvent } from "react";
+import { useEffect, useRef } from "react";
 
-interface ToastAction {
+import { Button } from "@/components/ui/button";
+import { type Countdown, startCountdown } from "@/shared/motion/countdown";
+import { tween } from "@/shared/motion/tween";
+
+import { FLOATING_CLASS } from "./floatingPanel";
+
+export interface ToastAction {
   label: string;
   onClick: () => void;
 }
@@ -29,71 +37,66 @@ function SingleToast({
   onDismiss: (id: string) => void;
 }) {
   const duration = item.duration ?? defaultDuration;
-  const [progress, setProgress] = useState(1);
-  const stateRef = useRef({
-    dismissed: false,
-    hovering: false,
-    raf: null as number | null,
-    remaining: duration,
-    startTime: null as number | null,
+  const barRef = useRef<HTMLDivElement>(null);
+  const countdownRef = useRef<Countdown | null>(null);
+  const heldRef = useRef({ focused: false, hovering: false });
+
+  const callbacksRef = useRef({ onDismiss });
+  useEffect(() => {
+    callbacksRef.current = { onDismiss };
   });
 
-  const callbacksRef = useRef({ action: item.action, onDismiss });
-  useEffect(() => {
-    callbacksRef.current = { action: item.action, onDismiss };
-  });
+  function countDown() {
+    const bar = barRef.current;
+    if (!bar) return;
 
-  useEffect(() => {
-    const s = stateRef.current;
-
-    function tick(now: number) {
-      if (s.dismissed) return;
-
-      if (s.hovering) {
-        s.startTime = null;
-        s.raf = requestAnimationFrame(tick);
-        return;
-      }
-
-      if (s.startTime === null) s.startTime = now;
-      const elapsed = now - s.startTime;
-      const left = s.remaining - elapsed;
-
-      if (left <= 0) {
-        setProgress(0);
-        s.dismissed = true;
-        callbacksRef.current.onDismiss(item.id);
-        return;
-      }
-
-      setProgress(left / duration);
-      s.raf = requestAnimationFrame(tick);
-    }
-
-    s.raf = requestAnimationFrame(tick);
-    return () => {
-      if (s.raf !== null) cancelAnimationFrame(s.raf);
-    };
-  }, []);
-
-  function handleMouseEnter() {
-    const s = stateRef.current;
-    s.hovering = true;
-    s.remaining = duration;
-    s.startTime = null;
-    setProgress(1);
+    countdownRef.current = startCountdown(bar, duration, () => {
+      countdownRef.current = null;
+      callbacksRef.current.onDismiss(item.id);
+    });
   }
 
-  function handleMouseLeave() {
-    stateRef.current.hovering = false;
-    stateRef.current.startTime = null;
+  useEffect(() => {
+    countDown();
+    return () => countdownRef.current?.stop();
+  }, []);
+
+  // A toast replaced under its id keeps its place and counts down again from full. One whose
+  // countdown has ended can come back as it fades out, as a page deleted again just after Undo.
+  const shownItemRef = useRef(item);
+  useEffect(() => {
+    const isReplaced = shownItemRef.current !== item;
+    shownItemRef.current = item;
+    if (!isReplaced) return;
+
+    if (countdownRef.current) countdownRef.current.restart();
+    else countDown();
+  }, [item]);
+
+  function hold(reason: keyof typeof heldRef.current) {
+    heldRef.current[reason] = true;
+    countdownRef.current?.hold();
+  }
+
+  function release(reason: keyof typeof heldRef.current) {
+    heldRef.current[reason] = false;
+    const isStillHeld = heldRef.current.focused || heldRef.current.hovering;
+    if (!isStillHeld) countdownRef.current?.release();
+  }
+
+  function handleBlur(event: FocusEvent<HTMLDivElement>) {
+    const isFocusStayingInside = event.currentTarget.contains(event.relatedTarget);
+    if (isFocusStayingInside) return;
+
+    release("focused");
   }
 
   function handleAction() {
-    const s = stateRef.current;
-    if (s.dismissed) return;
-    s.dismissed = true;
-    if (s.raf !== null) cancelAnimationFrame(s.raf);
+    const countdown = countdownRef.current;
+    if (!countdown) return;
+
+    countdownRef.current = null;
+    countdown.stop();
     item.action?.onClick();
   }
 
@@ -101,31 +104,25 @@ function SingleToast({
 
   return (
     <motion.div
-      animate={{ opacity: 1, y: 0 }}
+      animate={{ opacity: 1, transition: tween(MOTION.base), y: 0 }}
       aria-label={item.label}
-      className="relative flex w-80 items-center gap-3 overflow-hidden rounded-lg border border-border bg-popover px-3 py-2.5 shadow-lg"
-      exit={{ opacity: 0, y: 8 }}
+      className={`relative flex w-[calc(20rem*var(--ui-text-scale,1))] items-center gap-3 overflow-hidden px-3 py-2.5 ${FLOATING_CLASS}`}
+      exit={{ opacity: 0, transition: tween(MOTION.quick), y: 4 }}
       initial={{ opacity: 0, y: 8 }}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      onBlur={handleBlur}
+      onFocus={() => hold("focused")}
+      onMouseEnter={() => hold("hovering")}
+      onMouseLeave={() => release("hovering")}
       role={action ? "alert" : "status"}
-      transition={{ duration: 0.18 }}
     >
-      <span className="flex-1 truncate text-sm text-foreground">{item.label}</span>
+      <span className="min-w-0 flex-1 text-sm break-words text-foreground">{item.label}</span>
       {action && (
-        <button
-          aria-label={action.label}
-          className="shrink-0 text-xs font-medium text-action hover:text-action/80"
-          onClick={handleAction}
-        >
+        <Button className="shrink-0" onClick={handleAction} variant="link">
           {action.label}
-        </button>
+        </Button>
       )}
       <div className="absolute bottom-0 left-0 h-[2px] w-full bg-primary/20">
-        <div
-          className="h-full bg-primary/50 transition-none"
-          style={{ width: `${progress * 100}%` }}
-        />
+        <div className="h-full origin-left bg-primary/50" data-toast-countdown ref={barRef} />
       </div>
     </motion.div>
   );
@@ -136,9 +133,14 @@ export function Toast({ duration = 5000, items, onDismiss }: ToastProps) {
     <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2">
       <AnimatePresence mode="popLayout">
         {items.map((item) => (
-          <div className="pointer-events-auto" key={item.id}>
+          <motion.div
+            className="pointer-events-auto"
+            key={item.id}
+            layout="position"
+            transition={tween(MOTION.base)}
+          >
             <SingleToast duration={duration} item={item} onDismiss={onDismiss} />
-          </div>
+          </motion.div>
         ))}
       </AnimatePresence>
     </div>

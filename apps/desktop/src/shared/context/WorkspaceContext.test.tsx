@@ -1393,7 +1393,7 @@ describe("skipOccurrences", () => {
       });
     });
 
-    let undo!: () => void;
+    let undo!: () => Promise<void>;
     await act(async () => {
       undo = await hook.result.current.skipOccurrences(page.id, ["2026-03-09"]);
     });
@@ -1403,9 +1403,7 @@ describe("skipOccurrences", () => {
     ]);
 
     await act(async () => {
-      undo();
-      // Undo is fire-and-forget; let the adapter promise settle.
-      await Promise.resolve();
+      await undo();
     });
 
     const restored = hook.result.current.pages.find((p) => p.id === page.id);
@@ -1447,6 +1445,17 @@ describe("skipOccurrences", () => {
 });
 
 describe("initial load", () => {
+  it("asks for the tags only once the workspace is open", async () => {
+    const listTags = vi.spyOn(MockStorageAdapter.prototype, "listTags");
+    const firstOpenCall = vi.spyOn(MockStorageAdapter.prototype, "recomputeRecurringSchedules");
+
+    await setup();
+
+    expect(listTags.mock.invocationCallOrder[0]).toBeGreaterThan(
+      firstOpenCall.mock.invocationCallOrder[0]!
+    );
+  });
+
   it("does not pull completed pages into the pages array on reload", async () => {
     // Completed sections lazy-paginate and the calendar loads its own range, so init must not
     // bulk-load completed pages.
