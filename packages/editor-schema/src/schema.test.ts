@@ -238,6 +238,27 @@ describe("document schema", () => {
     expect(e.getText()).toBe("the plan");
   });
 
+  it.each([
+    ["tight", "- [ ] Book the train\n- [x] Renew **passport**"],
+    ["loose", "- [ ] Book the train\n\n- [x] Renew **passport**"],
+    ["starting with a mark", "- [ ] **Book** the train\n- [x] _Renew_ passport"],
+  ])("inserts a %s Markdown task list without the space after each checkbox", (_name, markdown) => {
+    const e = editor();
+    e.commands.insertContent(markdown);
+
+    const items: { checked: unknown; text: string }[] = [];
+    e.state.doc.descendants((node) => {
+      if (node.type.name === "taskItem") {
+        items.push({ checked: node.attrs["checked"], text: node.textContent });
+      }
+    });
+
+    expect(items).toEqual([
+      { checked: false, text: "Book the train" },
+      { checked: true, text: "Renew passport" },
+    ]);
+  });
+
   it("keeps the stored src free of platform-specific URLs", () => {
     // A resolver URL leaking into getJSON() would break on every other device.
     const e = editor();
