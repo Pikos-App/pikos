@@ -146,7 +146,9 @@ export const PRIMITIVE_GROUPS: readonly TokenGroup[] = [
     ],
   },
   {
-    comment: ["Folder / category palette (fixed set, user-assignable)"],
+    comment: [
+      "Folder / category palette (fixed set, user-assignable), and grey for a page in no folder",
+    ],
     tokens: scale("folder", [
       ["red", "#d9577a"],
       ["orange", "#e09b4a"],
@@ -156,6 +158,7 @@ export const PRIMITIVE_GROUPS: readonly TokenGroup[] = [
       ["blue", "#539bf5"],
       ["purple", "#9b8ae8"],
       ["pink", "#db6c9e"],
+      ["none", "#908f8a"],
     ]),
   },
   {

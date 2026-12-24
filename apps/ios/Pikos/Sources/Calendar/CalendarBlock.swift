@@ -79,7 +79,7 @@ struct CalendarBlockView: View {
 
 enum CalendarPalette {
     /// The desktop's `DEFAULT_EVENT_COLOR`, for a page in no coloured folder.
-    static var unfiled: Color { Color(PikosToken.blue500) }
+    static var unfiled: Color { Color(PikosToken.folderNone) }
 
     static func tint(folderId: String?, colors: [String: Color]) -> Color {
         folderId.flatMap { colors[$0] } ?? unfiled

@@ -47,6 +47,7 @@ public enum PikosToken {
     public static let folderBlue = TokenColor(light: 0x539BF5FF, dark: 0x539BF5FF)
     public static let folderPurple = TokenColor(light: 0x9B8AE8FF, dark: 0x9B8AE8FF)
     public static let folderPink = TokenColor(light: 0xDB6C9EFF, dark: 0xDB6C9EFF)
+    public static let folderNone = TokenColor(light: 0x908F8AFF, dark: 0x908F8AFF)
 
     public static let red400 = TokenColor(light: 0xF87171FF, dark: 0xF87171FF)
     public static let red500 = TokenColor(light: 0xEF4444FF, dark: 0xEF4444FF)
