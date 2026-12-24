@@ -375,13 +375,25 @@ Task body`,
     expect(plan.meta.transformations.some((t) => t.includes("flattened"))).toBe(true);
   });
 
+  it("leaves the flattening note out when no folder sits inside another", () => {
+    const plan = parseMarkdownVault([
+      { content: "content", path: "note.md" },
+      { content: "content", path: "Trips/note.md" },
+    ]);
+
+    expect(plan.folders).toHaveLength(1);
+    expect(plan.meta.transformations).toEqual([]);
+  });
+
   it("adds wikilink count to meta transformations", () => {
     const files: VaultFile[] = [
       { content: "See [[Other]]", path: "note.md" },
       { content: "No links", path: "plain.md" },
     ];
     const plan = parseMarkdownVault(files);
-    expect(plan.meta.transformations.some((t) => t.includes("[[Links]] in 1 pages"))).toBe(true);
+    expect(plan.meta.transformations.some((t) => t.includes("[[Links]] in 1 page link"))).toBe(
+      true
+    );
   });
 
   it("sets updatedAt from modified frontmatter", () => {

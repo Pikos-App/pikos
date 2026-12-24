@@ -158,6 +158,21 @@ function wrapPlainText(text: string): string {
 }
 
 /**
+ * The files a reference's image may be, as vault-root paths, most likely first: each place it may
+ * be as written, then with common image extensions (Obsidian allows extensionless embeds like
+ * ![[Screenshot 2026-04-13 at 7.41.23 PM]]).
+ */
+function imageFileCandidates(ref: ImageRef): string[] {
+  const hasExt = /\.\w+$/.test(ref.sourcePath);
+
+  return imageRefCandidates(ref).flatMap((path) =>
+    hasExt
+      ? [path]
+      : [path, ...["png", "jpg", "jpeg", "gif", "webp", "svg"].map((e) => `${path}.${e}`)]
+  );
+}
+
+/**
  * Resolve image references in a markdown body, copy files to workspace assets,
  * and rewrite the body with their stored paths. `missing` is each image path, as
  * written, that no candidate resolved; its reference is dropped from the body. `copyError` is
@@ -185,18 +200,7 @@ export async function resolveImportImages(
     }
 
     const sep = vaultRoot.endsWith("/") ? "" : "/";
-    // Each place the image may be as written first, then with common image extensions
-    // (Obsidian allows extensionless embeds like ![[Screenshot 2026-04-13 at 7.41.23 PM]])
-    const hasExt = /\.\w+$/.test(ref.sourcePath);
-    const candidates = imageRefCandidates(ref).flatMap((inVault) => {
-      const basePath = `${vaultRoot}${sep}${inVault}`;
-      return hasExt
-        ? [basePath]
-        : [
-            basePath,
-            ...["png", "jpg", "jpeg", "gif", "webp", "svg"].map((e) => `${basePath}.${e}`),
-          ];
-    });
+    const candidates = imageFileCandidates(ref).map((inVault) => `${vaultRoot}${sep}${inVault}`);
 
     let saved = false;
     let lastError: unknown = null;
@@ -280,6 +284,8 @@ async function workspacePagesTitled(
 
 interface VaultReadResult {
   files: VaultFile[];
+  /** Vault-root paths of the files that are neither notes nor drawings. */
+  otherFiles: string[];
   skipped: { count: number; reason: string }[];
 }
 
@@ -293,13 +299,13 @@ async function readVaultFiles(dirPath: string): Promise<VaultReadResult> {
       }
     ).__PIKOS_TEST_VAULT__;
     if (injected && injected.path === dirPath) {
-      return { files: injected.files, skipped: [] };
+      return { files: injected.files, otherFiles: [], skipped: [] };
     }
   }
 
   const files: VaultFile[] = [];
   let excalidrawCount = 0;
-  let otherCount = 0;
+  const otherFiles: string[] = [];
 
   async function walk(path: string, prefix: string): Promise<void> {
     const entries = await getPlatform().readDir(path);
@@ -319,7 +325,7 @@ async function readVaultFiles(dirPath: string): Promise<VaultReadResult> {
         const content = await getPlatform().readTextFile(fullPath);
         files.push({ content, path: relativePath });
       } else if (!entry.name.startsWith(".")) {
-        otherCount++;
+        otherFiles.push(relativePath);
       }
     }
   }
@@ -327,11 +333,31 @@ async function readVaultFiles(dirPath: string): Promise<VaultReadResult> {
   await walk(dirPath, "");
 
   const skipped: { count: number; reason: string }[] = [];
-  if (excalidrawCount > 0) skipped.push({ count: excalidrawCount, reason: "Excalidraw drawings" });
-  if (otherCount > 0)
-    skipped.push({ count: otherCount, reason: "non-Markdown files (images, PDFs, etc.)" });
+  if (excalidrawCount > 0) {
+    skipped.push({
+      count: excalidrawCount,
+      reason: `Excalidraw drawing${excalidrawCount === 1 ? "" : "s"}`,
+    });
+  }
 
-  return { files, skipped };
+  return { files, otherFiles, skipped };
+}
+
+/** How many of `otherFiles` no note shows as an image, so the import leaves them behind. */
+function countUnusedFiles(otherFiles: string[], pages: ImportPage[]): number {
+  // A Mac finds a file whatever case or accent form its link is written in.
+  const asFound = (path: string) => path.normalize("NFC").toLowerCase();
+  const present = new Set(otherFiles.map(asFound));
+
+  const used = new Set<string>();
+  for (const ref of pages.flatMap((p) => p.imageRefs)) {
+    const image = imageFileCandidates(ref)
+      .map(asFound)
+      .find((path) => present.has(path));
+    if (image !== undefined) used.add(image);
+  }
+
+  return present.size - used.size;
 }
 
 export interface MissingImage {
@@ -379,13 +405,20 @@ export function useImport() {
   async function parseMarkdownDir(dirPath: string) {
     setState({ step: "parsing" });
     try {
-      const { files, skipped } = await readVaultFiles(dirPath);
+      const { files, otherFiles, skipped } = await readVaultFiles(dirPath);
       if (files.length === 0) {
         setState({ message: "No .md files found in the selected folder.", step: "error" });
         return;
       }
       const plan = parseMarkdownVault(files);
       plan.meta.skipped.push(...skipped);
+      const unusedCount = countUnusedFiles(otherFiles, plan.pages);
+      if (unusedCount > 0) {
+        plan.meta.skipped.push({
+          count: unusedCount,
+          reason: `non-Markdown file${unusedCount === 1 ? "" : "s"} (images, PDFs, etc.)`,
+        });
+      }
       plan.vaultRoot = dirPath;
       setState({ plan, step: "preview" });
     } catch (e) {

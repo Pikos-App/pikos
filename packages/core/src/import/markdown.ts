@@ -2,6 +2,7 @@ import { format, isValid, parse } from "date-fns";
 
 import { NLP_PRIORITY_MAP } from "../constants/priorities";
 import type { PagePriority, PageStatus } from "../types";
+import { counted } from "./counted";
 import type {
   ImageRef,
   ImportFolder,
@@ -415,7 +416,8 @@ export function parseMarkdownVault(files: VaultFile[]): ImportPlan {
     transformations: [],
   };
 
-  if (folderMap.size > 0) {
+  const hasNestedFolder = mdFiles.some((f) => f.path.split("/").length > 2);
+  if (hasNestedFolder) {
     meta.transformations.push(
       "Nested folder paths flattened (e.g. Projects/Work → Projects / Work)"
     );
@@ -424,7 +426,7 @@ export function parseMarkdownVault(files: VaultFile[]): ImportPlan {
   const wikilinkPages = pages.filter((p) => p.wikilinks.length > 0).length;
   if (wikilinkPages > 0) {
     meta.transformations.push(
-      `[[Links]] in ${wikilinkPages} pages link to the page of that title, where there is one`
+      `[[Links]] in ${counted(wikilinkPages, "page")} link to the page of that title, where there is one`
     );
   }
 

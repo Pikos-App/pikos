@@ -10,6 +10,7 @@ import {
 } from "../utils/dates";
 import { isDone } from "../utils/page";
 import { parseRrule } from "../utils/recurrence";
+import { counted } from "./counted";
 import type {
   ColumnMapping,
   CSVMappingConfig,
@@ -672,7 +673,9 @@ export function applyMappings(
   const skippedColumns = config.columnMappings.filter((cm) => cm.pikosField === "skip").length;
   const meta = {
     skipped: [
-      ...(skippedCount > 0 ? [{ count: skippedCount, reason: "rows without a title" }] : []),
+      ...(skippedCount > 0
+        ? [{ count: skippedCount, reason: `row${skippedCount !== 1 ? "s" : ""} without a title` }]
+        : []),
       ...(skippedColumns > 0
         ? [{ count: skippedColumns, reason: `column${skippedColumns !== 1 ? "s" : ""} not mapped` }]
         : []),
@@ -688,17 +691,17 @@ export function applyMappings(
 
   const doneCount = pages.filter(isDone).length;
   if (doneCount > 0) {
-    meta.transformations.push(`${doneCount} tasks marked as completed`);
+    meta.transformations.push(`${counted(doneCount, "task")} marked as completed`);
   }
 
   const parentCount = pages.filter((p) => p.sourceParentId).length;
   if (parentCount > 0) {
-    meta.transformations.push(`${parentCount} subtasks linked to parent pages`);
+    meta.transformations.push(`${counted(parentCount, "subtask")} linked to parent pages`);
   }
 
   const recurringCount = pages.filter((p) => p.rrule).length;
   if (recurringCount > 0) {
-    meta.transformations.push(`${recurringCount} recurring rules imported`);
+    meta.transformations.push(`${counted(recurringCount, "recurring rule")} imported`);
   }
 
   const skippedMappings = config.columnMappings.filter((cm) => cm.pikosField === "skip");

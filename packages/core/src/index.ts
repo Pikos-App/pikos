@@ -167,6 +167,7 @@ export {
 } from "./format/pageDateLabel";
 export type { DatedRow, PageDateLabel, RowDateTone } from "./format/pageDateLabel";
 export { syncedScheduleLabel } from "./format/syncedScheduleLabel";
+export { counted } from "./import/counted";
 export {
   applyMappings,
   detectUniqueValues,
