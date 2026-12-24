@@ -14,7 +14,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { mod } from "./fixtures";
+import { gutterLabel, mod } from "./fixtures";
 import {
   clickLocator,
   dragLocatorTo,
@@ -156,8 +156,8 @@ async function dragOntoThursday(page: Page, title: string) {
     .getByRole("button", { name: /^Team meeting/ })
     .nth(1)
     .boundingBox();
-  const twoPm = await week.getByText("2 PM", { exact: true }).boundingBox();
-  if (!thursday || !twoPm) throw new Error("Thursday's meeting or the 2 PM label isn't on screen");
+  const twoPm = await gutterLabel(page, 14).boundingBox();
+  if (!thursday || !twoPm) throw new Error("Thursday's meeting or the 2pm label isn't on screen");
 
   const source = page.getByRole("group", { name: "Inbox" }).getByText(title, { exact: true });
   await dragLocatorTo(
