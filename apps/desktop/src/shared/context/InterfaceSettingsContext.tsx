@@ -1,8 +1,7 @@
+import type { ListDensity } from "@/shared/components/listRow";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { createSettingsContext } from "@/shared/context/createSettingsContext";
 import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
-
-export type ListDensity = "compact" | "cozy" | "spacious";
 
 /** Multipliers on the whole interface type scale, ascending. Not px, because this scales a scale:
  *  every area keeps its relative sizes and they move together. The top is 2× so text that starts

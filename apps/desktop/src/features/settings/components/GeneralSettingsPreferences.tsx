@@ -3,6 +3,7 @@ import { Inbox } from "lucide-react";
 
 import { FolderMenuItem } from "@/shared/components/FolderChip";
 import { FolderSwatch } from "@/shared/components/FolderSwatch";
+import type { ListDensity } from "@/shared/components/listRow";
 import { SearchablePopover } from "@/shared/components/SearchablePopover";
 import { SettingsCard, SettingsGroup, SettingsRow } from "@/shared/components/SettingsGroup";
 import { IS_LINUX } from "@/shared/constants/platform";
@@ -14,7 +15,6 @@ import {
   type InterfaceTextScale,
   useInterfaceSettings,
 } from "@/shared/context/InterfaceSettingsContext";
-import type { ListDensity } from "@/shared/context/InterfaceSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import type { ThemeMode } from "@/shared/context/ThemeContext";
 import { useTheme } from "@/shared/context/ThemeContext";

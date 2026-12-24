@@ -30,7 +30,7 @@ import { type Step, useStepPage } from "@/features/pages/hooks/useStepPage";
 import { cn } from "@/lib/utils";
 import { FolderChip } from "@/shared/components/FolderChip";
 import { InsertionLine } from "@/shared/components/InsertionLine";
-import { LIST_ROW_SLOT } from "@/shared/components/listRow";
+import { LIST_ROW_SLOT, listRowHeight } from "@/shared/components/listRow";
 import { PaneResizeHandle } from "@/shared/components/PaneResizeHandle";
 import { RollingCount } from "@/shared/components/RollingCount";
 import { ScrollEdge } from "@/shared/components/ScrollEdge";
@@ -61,8 +61,6 @@ import { PageListHeader, viewName } from "./PageListHeader";
 /** Rows past the last one on screen that a cached list loads ahead of scrolling. */
 const PRELOAD_ROWS = 30;
 
-/** A row not loaded yet takes a subtitle row's height, the taller kind, so loading it shrinks the
- *  list below the screen rather than pushing what's on screen down. */
 /** A section header is a line of text 26pt tall with 10pt above it. Its label starts at one x
  *  whether or not the section folds, so a fold's chevron follows the label and count. Padding
  *  rather than margin, so the virtualizer measures the gap. */
@@ -84,10 +82,8 @@ function SectionChevron({ expanded }: { expanded: boolean }) {
   );
 }
 
-function placeholderHeight(density: string): number {
-  if (density === "compact") return 44;
-  return density === "spacious" ? 76 : 72;
-}
+/** A section header or toggle at 100% text: its line, and the space above it. */
+const SECTION_HEADER_HEIGHT = 36;
 
 /** "Tuesday, September 15". */
 function todaySubtitle(now: Date): string {
@@ -168,7 +164,9 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const sortMode = useActiveSortMode();
   const { canStep, stepPage } = useStepPage(cached?.single ?? null);
   const sidebarHidden = shouldHideSidebar(useLayoutMode());
-  const { density } = useInterfaceSettings();
+  const { density, textScale } = useInterfaceSettings();
+  /** A row not loaded yet, whose subtitle isn't known. */
+  const placeholderHeight = listRowHeight(density, textScale);
   const [overdueCollapsed, setOverdueCollapsed] = useLocalStorage(
     STORAGE_KEYS.overdueCollapsed,
     true
@@ -301,20 +299,17 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         case "section-header":
         case "completed-toggle":
         case "load-more":
-          return 33;
+          return SECTION_HEADER_HEIGHT * textScale;
         case "empty-state":
           return 200;
         case "empty-completed":
           return 40;
         case "placeholder":
-          return placeholderHeight(density);
+          return placeholderHeight;
         case "tail":
-          return row.count * placeholderHeight(density);
-        case "page": {
-          if (density === "compact") return 44;
-          const base = row.page.subtitle ? 72 : 56;
-          return density === "spacious" ? base + 4 : base;
-        }
+          return row.count * placeholderHeight;
+        case "page":
+          return listRowHeight(density, textScale, row.page.subtitle);
       }
     },
     getItemKey: (index) => rows[index]?.key ?? String(index),
@@ -329,7 +324,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const lastVisible = visibleItems[visibleItems.length - 1]?.index ?? 0;
   const scrollTop = virtualizer.scrollOffset ?? 0;
   // Coarse, so scrolling inside one tail block re-checks every few rows rather than every pixel.
-  const scrolledRows = Math.floor(scrollTop / placeholderHeight(density));
+  const scrolledRows = Math.floor(scrollTop / placeholderHeight);
   const isTitleScrolledAway = titleHeight > 0 && scrollTop >= titleHeight;
   // A lone empty state, with no completed pages or offers under it, sits in the middle of the view.
   const isLoneEmptyState = isEmptyView && rows.length === 1 && !isStarterFolder;
@@ -341,7 +336,6 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       if (span) span.last = Math.max(span.last, last);
       else spans.set(section, { first, last });
     };
-    const rowHeight = placeholderHeight(density);
     const viewport = listRef.current?.clientHeight ?? 0;
     for (const item of virtualizer.getVirtualItems()) {
       const row = rows[item.index];
@@ -353,10 +347,10 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         reach(row.slot.section, row.slot.index, row.slot.index + PRELOAD_ROWS);
         continue;
       }
-      const from = Math.max(0, Math.floor((scrollTop - item.start) / rowHeight));
+      const from = Math.max(0, Math.floor((scrollTop - item.start) / placeholderHeight));
       const to = Math.min(
         row.count - 1,
-        Math.floor((scrollTop + viewport - item.start) / rowHeight) + PRELOAD_ROWS
+        Math.floor((scrollTop + viewport - item.start) / placeholderHeight) + PRELOAD_ROWS
       );
       if (to >= from) reach(row.slot.section, row.slot.index + from, row.slot.index + to);
     }
@@ -915,10 +909,10 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         );
 
       case "placeholder":
-        return <div aria-hidden style={{ height: placeholderHeight(density) }} />;
+        return <div aria-hidden style={{ height: placeholderHeight }} />;
 
       case "tail":
-        return <div aria-hidden style={{ height: row.count * placeholderHeight(density) }} />;
+        return <div aria-hidden style={{ height: row.count * placeholderHeight }} />;
     }
   }
 
