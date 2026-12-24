@@ -256,6 +256,8 @@ appTest(
   "Overdue holds only earlier days, and Move to today moves plain and repeating pages and names what it leaves",
   { tag: ["@LIST-04"] },
   async ({ app }) => {
+    // Three pages dated through the picker take most of 30 seconds on a CI runner.
+    appTest.slow();
     await seedSynced(app);
     await quickAdd(app, "call the landlord");
     await scheduleOnPickerDay(app, "call the landlord", -1);
