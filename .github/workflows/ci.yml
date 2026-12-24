@@ -205,17 +205,16 @@ jobs:
 
   # ── Mac bundle ─────────────────────────────────────────────────────────────
   # The packaged Mac app, built as a release builds it but unsigned and for this runner's chip
-  # alone. Bundling compiles the macOS 26 icon with Xcode's actool, and until this ran a broken
-  # icon or bundle step was first seen on a release tag, the one build that bundled. On pushes
-  # and the schedule only, not on every pull request: it is the second macOS runner, and the
-  # push that merges a pull request runs it.
-  # The bundle reports an icon failure only as "failed to run actool". This compiles the icon the
-  # way tauri does and prints actool's own reason, in about a minute with no build, so it runs on
-  # pull requests too and the bundle waits on it.
+  # alone. Without it a broken icon or bundle step is first seen on a release tag. On pushes and
+  # the schedule only, not on every pull request: the push that merges a pull request runs it.
+  # The bundle reports an icon failure only as "failed to run actool". The icon script compiles it
+  # the way tauri does and prints actool's own reason, in about a minute with no build. The bundle
+  # runs it first, and a pull request, which has no bundle, runs it alone. Not both on a push:
+  # GitHub is short of Macs and drops a job that waits 15 minutes for one.
   mac-icon:
     name: Mac icon
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request'
     runs-on: macos-26
     timeout-minutes: 10
     permissions:
@@ -228,7 +227,7 @@ jobs:
 
   mac-bundle:
     name: Mac bundle (unsigned)
-    needs: [changes, mac-icon]
+    needs: changes
     if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
     runs-on: macos-26
     timeout-minutes: 60
@@ -239,6 +238,9 @@ jobs:
 
       - name: Show Xcode
         run: xcodebuild -version
+
+      - name: Compile the app icon
+        run: bash scripts/compile-mac-icon.sh
 
       - uses: pnpm/action-setup@v5
         with:
@@ -268,7 +270,7 @@ jobs:
       # No signing identity or notary key, so Tauri skips both; the updater archive needs the
       # signing key, so it is turned off here rather than given one. --verbose has Tauri print the
       # output of the tools it runs, since without it a failed actool reads only "failed to run
-      # actool" while the same icon compiles in the Mac icon job.
+      # actool" while the same icon compiles in the first step.
       - name: Bundle the app
         working-directory: apps/desktop
         run: pnpm tauri build --verbose --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}' </dev/null
