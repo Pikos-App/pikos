@@ -11,6 +11,7 @@ import {
   centreInView,
   expect,
   gutterLabel,
+  isMacBrowser,
   mod,
   openCalendarMode,
   openEditorForPage,
@@ -282,7 +283,7 @@ appTest(
       .getByPlaceholder("Search pages, or > for commands…")
       .fill(">calendar");
     // Registered as Mod+Shift+C; the Mac writes ⇧ before ⌘, elsewhere Ctrl comes first.
-    const label = process.platform === "darwin" ? "⇧⌘C" : "Ctrl+Shift+C";
+    const label = isMacBrowser ? "⇧⌘C" : "Ctrl+Shift+C";
     const keys = app.getByRole("dialog").locator("kbd", { hasText: label }).first();
     await expect(keys).toBeVisible();
 

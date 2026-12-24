@@ -4,7 +4,11 @@ import type { Locator, Page } from "@playwright/test";
 import { BRIDGE_ORIGIN } from "../bridge/origin";
 import { ensureLargeTemplate, LARGE_TOKEN_SUFFIX } from "./largeWorkspace";
 
-const MOD = process.platform === "darwin" ? "Meta" : "Control";
+/** Set by `pnpm test:e2e:linux`, whose browser runs in CI's Linux container. */
+const isLinuxBrowser = Boolean(process.env["PW_TEST_CONNECT_WS_ENDPOINT"]);
+/** Whether the page runs in a Mac browser, whose shortcuts and Tab order are the Mac's. */
+export const isMacBrowser = process.platform === "darwin" && !isLinuxBrowser;
+const MOD = isMacBrowser ? "Meta" : "Control";
 
 /** The page write queue's debounce (see `PagesContext`). An edit reaches the writer
  *  only after it, and a reload inside it loses the edit: a known gap, not a row's.

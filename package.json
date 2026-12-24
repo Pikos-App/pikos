@@ -11,6 +11,7 @@
     "dev:marketing": "pnpm --filter @pikos/marketing dev",
     "build": "turbo build",
     "test": "turbo test",
+    "test:e2e:linux": "bash scripts/e2e-linux.sh",
     "prepare": "husky",
     "verify": "bash scripts/verify.sh",
     "preflight": "bash scripts/validate.sh",

@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import {
   test as appTest,
   expect,
+  isMacBrowser,
   mod,
   openCalendarMode,
   quickAdd,
@@ -44,7 +45,7 @@ appTest(
 
 /** The key that steps through every control. macOS skips buttons on a bare Tab unless Full
  *  Keyboard Access is on, and Option-Tab is its way to reach them. */
-const NEXT_CONTROL = process.platform === "darwin" ? "Alt+Tab" : "Tab";
+const NEXT_CONTROL = isMacBrowser ? "Alt+Tab" : "Tab";
 
 /** Where focus is: on an element inside `surface` that draws a ring or outline, on one that
  *  doesn't, outside it, or out of the page, naming the element for a failure. Stepping past the

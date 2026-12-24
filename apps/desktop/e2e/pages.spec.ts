@@ -6,6 +6,7 @@ import {
   bridgeCall,
   createFolder,
   flushWrites,
+  isMacBrowser,
   mod,
   openEditorForPage,
   quickAdd,
@@ -537,10 +538,10 @@ appTest.describe("with lists loaded a window at a time", () => {
       const list = app.locator("[data-page-list-item]");
       const row = (title: string) => list.filter({ hasText: title });
       await row("keep me").click({
-        modifiers: [process.platform === "darwin" ? "Meta" : "Control"],
+        modifiers: [isMacBrowser ? "Meta" : "Control"],
       });
       await row("trash me").click({
-        modifiers: [process.platform === "darwin" ? "Meta" : "Control"],
+        modifiers: [isMacBrowser ? "Meta" : "Control"],
       });
       await expect(app.locator("[data-selected]")).toHaveCount(2);
 
