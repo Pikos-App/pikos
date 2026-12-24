@@ -10,6 +10,8 @@ onlyBuiltDependencies:
 minimumReleaseAge: 10080
 
 overrides:
+  # css-select 6, which the site build reaches through astro, asks for a domutils with two CPU-exhaustion bugs.
+  domutils: ^4.1.2
   http-cache-semantics: ^4.3.0
 
 # Each patch says at its change why it's there. An upgrade that no longer applies one fails the

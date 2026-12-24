@@ -89,6 +89,7 @@ export async function recordTake(
   await page.waitForTimeout(500);
 
   const frames: Frame[] = [];
+  const acks: Promise<unknown>[] = [];
   cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
     const file = `${String(frames.length).padStart(5, "0")}.png`;
     const png = Buffer.from(data, "base64");
@@ -98,7 +99,7 @@ export async function recordTake(
       shownAt: metadata.timestamp! * 1000,
       size: `${png.readUInt32BE(PNG_WIDTH_OFFSET)}x${png.readUInt32BE(PNG_WIDTH_OFFSET + 4)}`,
     });
-    void cdp.send("Page.screencastFrameAck", { sessionId });
+    acks.push(cdp.send("Page.screencastFrameAck", { sessionId }));
   });
   await cdp.send("Page.startScreencast", {
     format: "png",
@@ -108,8 +109,9 @@ export async function recordTake(
 
   const { camera = "null", opensAt, posterAt } = await flow(page);
   const endsAt = Date.now();
-  // A frame still arriving at close would ack a closed page, and that rejection fails the take.
+  // An ack still unanswered when the page closes rejects, and that fails the take.
   await cdp.send("Page.stopScreencast");
+  await Promise.all(acks);
   await ctx.close();
 
   const expectedSize = `${viewport.width * PIXELS_PER_POINT}x${viewport.height * PIXELS_PER_POINT}`;
