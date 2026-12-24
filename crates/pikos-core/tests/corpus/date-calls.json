@@ -3766,6 +3766,84 @@
       "text": "team sync   at 4pm"
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-15T12:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-15T12:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-18T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "sun_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-15T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
+    },
+    {
       "input": "the 1st time we met",
       "ref": "sun_noon",
       "result": null,
@@ -8008,6 +8086,84 @@
         "text": "at 4pm"
       },
       "text": "team sync   at 4pm"
+    },
+    {
+      "input": "test in 12 minutes for 1h",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-18T12:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-18T12:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-21T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "wed_noon",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-18T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
     },
     {
       "input": "the 1st time we met",
@@ -12273,6 +12429,84 @@
       "text": "team sync   at 4pm"
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-16T08:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-16T08:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-19T08:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "mon_morning",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-16T08:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
+    },
+    {
       "input": "the 1st time we met",
       "ref": "mon_morning",
       "result": null,
@@ -16477,6 +16711,84 @@
         "text": "at 4pm"
       },
       "text": "team sync   at 4pm"
+    },
+    {
+      "input": "test in 12 minutes for 1h",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-21T22:42:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-21T22:42:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-24T22:30:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "sat_late",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-21T22:35:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
     },
     {
       "input": "the 1st time we met",
@@ -20723,6 +21035,84 @@
       "text": "team sync   at 4pm"
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-28T12:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-28T12:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-31T12:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "dst_eve",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-03-28T12:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
+    },
+    {
       "input": "the 1st time we met",
       "ref": "dst_eve",
       "result": null,
@@ -24954,6 +25344,84 @@
       "text": "team sync   at 4pm"
     },
     {
+      "input": "test in 12 minutes for 1h",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2024-02-29T09:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2024-02-29T09:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2024-03-03T09:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "leap_day",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2024-02-29T09:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
+    },
+    {
       "input": "the 1st time we met",
       "ref": "leap_day",
       "result": null,
@@ -29158,6 +29626,84 @@
         "text": "at 4pm"
       },
       "text": "team sync   at 4pm"
+    },
+    {
+      "input": "test in 12 minutes for 1h",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-12-31T23:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12 minutes"
+      },
+      "text": "test in 12 minutes  "
+    },
+    {
+      "input": "test in 12m",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-12-31T23:12:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 12m"
+      },
+      "text": "test in 12m"
+    },
+    {
+      "input": "test in 3 days",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2027-01-03T23:00:00",
+        "startCertain": [
+          "day",
+          "month",
+          "year",
+          "weekday"
+        ],
+        "text": "in 3 days"
+      },
+      "text": "test in 3 days"
+    },
+    {
+      "input": "test in 5 min",
+      "ref": "year_end",
+      "result": {
+        "end": null,
+        "endCertain": [],
+        "index": 5,
+        "start": "2026-12-31T23:05:00",
+        "startCertain": [
+          "hour",
+          "minute",
+          "second",
+          "day",
+          "month",
+          "year"
+        ],
+        "text": "in 5 min"
+      },
+      "text": "test in 5 min"
     },
     {
       "input": "the 1st time we met",
