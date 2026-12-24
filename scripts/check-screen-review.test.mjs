@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { screenReviewProblem } from "./check-screen-review.mjs";
+import { screenReviewProblem, unsettledReviewProblem } from "./check-screen-review.mjs";
 
 const record = { desktop: { commit: "aaaaaaaaaa", date: "2026-11-26" } };
 const nothingChanged = () => [];
@@ -41,4 +41,26 @@ test("no review for the platform refuses the release", () => {
     screenReviewProblem(null, "desktop", "bbbbbbbbbb", nothingChanged),
     /no desktop screen review/
   );
+});
+
+test("a finding nobody settled refuses the release and names it", () => {
+  const review = {
+    before: "v0.5.1",
+    open: [
+      { finding: "| bug | Today | a |", settled: "C12" },
+      { finding: "| blocker | Icons | b |" },
+    ],
+  };
+  assert.match(unsettledReviewProblem(review, "desktop"), /^1 finding\(s\) .*Icons/);
+  review.open[1].settled = "fixed";
+  assert.equal(unsettledReviewProblem(review, "desktop"), null);
+});
+
+test("a desktop review that skipped the last release's screens refuses the release", () => {
+  assert.match(unsettledReviewProblem({ before: "", open: [] }, "desktop"), /last release/);
+  assert.equal(unsettledReviewProblem({ before: "", open: [] }, "ios"), null);
+});
+
+test("a review from before findings were listed refuses the release", () => {
+  assert.match(unsettledReviewProblem({ before: "v0.5.1" }, "desktop"), /doesn't list/);
 });
