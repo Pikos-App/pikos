@@ -21,39 +21,35 @@ interface SeenAnimation {
   row: string | null;
 }
 
-/** Records, each frame, every scripted animation running on a ticked row's copy or on a row of the list. */
+/** Records every scripted animation started on a ticked row's copy or on a row of the list. It
+ *  listens at the call that starts one, since a slow frame can outlast a quick animation and a look
+ *  each frame misses it. */
 async function watchMotion(app: Page) {
   await app.evaluate(() => {
     const seen: SeenAnimation[] = [];
-    const known = new WeakSet<Animation>();
     (window as unknown as { __motion: SeenAnimation[] }).__motion = seen;
 
-    function frame() {
-      for (const animation of document.getAnimations()) {
-        const target = (animation.effect as KeyframeEffect | null)?.target;
-        const isScripted = !(
-          animation instanceof CSSAnimation || animation instanceof CSSTransition
-        );
-        if (!(target instanceof HTMLElement) || !isScripted || known.has(animation)) continue;
-
-        const kind = target.hasAttribute("data-tick-copy")
-          ? "copy"
-          : target.hasAttribute("data-row-key")
-            ? "glide"
-            : null;
-        if (!kind) continue;
-        known.add(animation);
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the element below
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      const animation = animate.call(this, keyframes, options);
+      const kind = this.hasAttribute("data-tick-copy")
+        ? "copy"
+        : this.hasAttribute("data-row-key")
+          ? "glide"
+          : null;
+      if (kind) {
         const timing = animation.effect?.getTiming();
         seen.push({
           delay: Number(timing?.delay ?? 0),
           duration: Number(timing?.duration ?? 0),
           kind,
-          row: target.getAttribute("data-row-key"),
+          row: this.getAttribute("data-row-key"),
         });
       }
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
+
+      return animation;
+    };
   });
 }
 
@@ -169,13 +165,15 @@ appTest(
     await openCalendarMode(app);
     const dot = app.locator("[data-now-dot]");
     await expect(dot).toBeVisible();
+    await app.evaluate(() => {
+      const w = window as unknown as { __ripples: number };
+      w.__ripples = 0;
+      document.addEventListener("animationstart", ({ animationName }) => {
+        if (animationName === "now-ping") w.__ripples += 1;
+      });
+    });
     const ripples = () =>
-      dot.evaluate(
-        (el) =>
-          el
-            .getAnimations({ subtree: true })
-            .filter((a) => a instanceof CSSAnimation && a.animationName === "now-ping").length
-      );
+      app.evaluate(() => (window as unknown as { __ripples: number }).__ripples);
 
     await app.getByRole("button", { name: "Next week" }).click();
     await expect(dot).toHaveCount(0);
@@ -185,28 +183,24 @@ appTest(
 
     await app.getByRole("button", { name: "Next week" }).click();
     await app.getByRole("button", { name: "Go to today" }).click();
-    await expect(dot).toHaveClass(/animate-now-ping/);
-    expect(await ripples()).toBe(1);
-    await expect.poll(ripples).toBe(0);
-
-    await app.keyboard.press("t");
     await expect.poll(ripples).toBe(1);
+    await app.keyboard.press("t");
+    await expect.poll(ripples).toBe(2);
   }
 );
 
-/** Records, each frame, the name of every CSS animation playing on a closing menu or its items. */
+/** Records the name of every CSS animation that starts on a closing menu or its items. */
 async function watchMenuExit(app: Page) {
   await app.evaluate(() => {
     const seen = new Set<string>();
-    const watch = () => {
-      for (const menu of document.querySelectorAll('[role="menu"][data-state="closed"]')) {
-        for (const a of menu.getAnimations({ subtree: true })) {
-          if (a instanceof CSSAnimation) seen.add(a.animationName);
-        }
-      }
-      requestAnimationFrame(watch);
-    };
-    requestAnimationFrame(watch);
+    document.addEventListener(
+      "animationstart",
+      ({ animationName, target }) => {
+        const isClosing = (target as Element).closest('[role="menu"][data-state="closed"]');
+        if (isClosing) seen.add(animationName);
+      },
+      { capture: true }
+    );
     (window as unknown as { menuExit: Set<string> }).menuExit = seen;
   });
 }
