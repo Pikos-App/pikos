@@ -2,7 +2,7 @@
 //
 //   node apps/marketing/scripts/benchmark-app.mjs [--launches N] [--sizes 2000,20000]
 //     [--out <file>] [--baseline <file>] [--dir <scratch dir>] [--build | --skip-build]
-//     [--app-proxy <url>]
+//     [--app-proxy <url>] [--reports <file>]
 //
 //   node apps/marketing/scripts/benchmark-app.mjs --quick [--only open,switch] [--sizes 200000]
 //
@@ -10,7 +10,9 @@
 // printed beside the last quick run's. --only times just those areas: switch, open, search,
 // scroll, edit, calendar, capture and ipc. The app is rebuilt when its source is newer than the
 // last build. --app-proxy points the launched app, and nothing else this script runs, at a proxy:
-// `scripts/check-egress.mjs` uses it to see every host the app reaches.
+// `scripts/check-egress.mjs` uses it to see every host the app reaches. --reports writes what every
+// launch reported, errors included, for a script that checks the session rather than its medians.
+// Three areas run only when named: calendarframes, pageframes and textframes, for `scripts/check-frames.mjs`.
 //
 // Builds the desktop app with the in-app benchmark compiled in (a separate identity, so it never
 // reads or writes your own app's settings), then launches it against each scratch workspace. Each
@@ -71,6 +73,7 @@ const timesSizes = !areas || sizeAreas !== "";
 const samples = arg("--samples", quick ? "5" : "");
 const appProxy = arg("--app-proxy", null);
 const baselinePath = arg("--baseline", null);
+const reportsPath = arg("--reports", null);
 const LAST_QUICK = join(dir, "last-quick.json");
 /** A launch that hasn't reported by then has hung, which is itself the result. */
 const LAUNCH_TIMEOUT_MS = 10 * 60_000;
@@ -273,6 +276,11 @@ if ((!areas || areas.includes("longpage")) && templates.has(REFERENCE_PAGES)) {
     if (report.error) console.log(`  ${report.error}`);
     if (round > 0) longPageReports.push(report);
   }
+}
+
+if (reportsPath) {
+  const session = { longPage: longPageReports, sizes: Object.fromEntries(reports) };
+  writeFileSync(reportsPath, `${JSON.stringify(session, null, 2)}\n`);
 }
 
 /** Each long page's samples from every launch, by shape and length. */
