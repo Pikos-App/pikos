@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# qa: INST-02, UPD-03, CLI-01
+# qa: INST-02, INST-07:3, UPD-03, CLI-01
 # Installs a published release the three ways a person does, on a Mac that has never had Pikos,
 # and fails when one of them doesn't work:
 #
@@ -7,6 +7,7 @@
 #   CLI-01   brew install pikos-app/tap/pikos-cli installs this release, and pikos --help runs
 #   INST-02  the .dmg, quarantined as a browser download is and copied out as a drag does, is
 #            accepted by Gatekeeper as notarized, and the app in it starts
+#   INST-07  that app goes by Pikos and wears the released icon
 #
 #   scripts/published-install-check.sh [tag]     the latest stable release when no tag is given
 #
@@ -104,6 +105,9 @@ else
     else
       failed "INST-02 Gatekeeper's verdict on the dragged app: $verdict"
     fi
+
+    # INST-07
+    node "$(dirname "$0")/check-app-identity.mjs" stable "$app" || fail=1
 
     # A quarantined app waits on the first-open prompt, which a person answers with Open.
     xattr -dr com.apple.quarantine "$app"

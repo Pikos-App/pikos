@@ -9,7 +9,7 @@
 //   #[tokio::test]
 // or the same annotation above a unit test's `it(` or `test(`, which every commit and CI run,
 // or above an iPhone test's `func test…`, which the iOS workflow runs, or anywhere in a
-// `scripts/*.mjs` check that `release.sh` runs before every tag, or, as `# qa: ROW`, in a
+// `scripts/*.mjs` check that `release.sh` runs before a tag, or, as `# qa: ROW`, in a
 // `scripts/*.sh` check a workflow runs when a release is published.
 // A row that takes N tests together says so on each of them, `@GOLD-01:2` or `qa: GOLD-01:2`,
 // counted across both kinds. The release copy's automated marks are built from this output,
@@ -26,14 +26,19 @@
 // only shrinks. `pnpm verify` runs it that way. The master is shared by every branch, so a row whose
 // test waits on an unmerged local branch is named in the output and isn't this branch's failure.
 //
+// It fails too on a claimed row, or its section, watching a path no file matches: the code moved, so
+// a change to it would never flag the row.
+//
 // Reads the master from the working tree, so it runs where the release is cut,
 // not in CI.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, matchesGlob, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { readMaster as readSections } from "./lib/qa-rows.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -192,10 +197,14 @@ function swiftClaims() {
   return claims;
 }
 
-/** Release gates that claim a row, from a `// qa:` line in a script under `scripts/`. A gate runs
- *  on the real app before every tag, so the claim holds only while `release.sh` runs the script. */
+/** Release gates that claim a row, from a `// qa:` line in a script under `scripts/`. The claim holds
+ *  only while `release.sh` runs the script, itself or through `run-app-checks.mjs`. */
 function gateClaims() {
-  const release = readFileSync(join(ROOT, "scripts/release.sh"), "utf8");
+  const gate = readFileSync(join(ROOT, "scripts/release.sh"), "utf8");
+  const appChecks = "scripts/run-app-checks.mjs";
+  const release = gate.includes(appChecks)
+    ? gate + readFileSync(join(ROOT, appChecks), "utf8")
+    : gate;
   const claims = [];
   for (const name of readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs"))) {
     const file = `scripts/${name}`;
@@ -379,6 +388,21 @@ if (checkOwed) {
       failures.push(`${row} is claimed now; take it off scripts/qa-owed-tests.json`);
     else if (rows.get(row).manualForGood)
       failures.push(`${row} is manual for good now; take it off scripts/qa-owed-tests.json`);
+  }
+}
+
+if (checkOwed) {
+  const files = git("ls-files", "--cached", "--others", "--exclude-standard").split("\n");
+  const isStale = (glob) => !files.some((file) => matchesGlob(file, glob));
+  for (const section of readSections().sections) {
+    const claimed = section.rows.filter((row) => automated[row.id]);
+    const watched = claimed.flatMap((row) => (row.paths ?? []).map(({ glob }) => [row.id, glob]));
+    if (claimed.length > 0) watched.push(...section.globs.map((glob) => [section.key, glob]));
+    for (const [who, glob] of watched.filter(([, g]) => isStale(g))) {
+      failures.push(
+        `${who} watches \`${glob}\`, which matches no file; point it at the code's new place`
+      );
+    }
   }
 }
 

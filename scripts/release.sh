@@ -147,17 +147,17 @@ else
   RECORD+=("$SYNC_LINE")
 fi
 
-# The QA rows Pikos Verify drives, which the release copy marks automated from each script's qa:
-# line. SKIP_VERIFY_ROWS="<why>" lets a release through and records why.
+# The QA rows a script drives on the real app, which the release copy marks automated from each
+# script's qa: line. Only the checks whose rows changed since the last release run, and all of them
+# for a major release (PKOS-0264). SKIP_VERIFY_ROWS="<why>" lets a release through and records why.
 if [ -n "${SKIP_VERIFY_ROWS:-}" ]; then
-  RECORD+=("Bypass: SKIP_VERIFY_ROWS, the rows Pikos Verify drives weren't driven: ${SKIP_VERIFY_ROWS}")
+  RECORD+=("Bypass: SKIP_VERIFY_ROWS, the rows driven on the real app weren't driven: ${SKIP_VERIFY_ROWS}")
 else
-  node "$ROOT/scripts/verify-restart-rows.mjs" || exit 1
-  node "$ROOT/scripts/verify-window-rows.mjs" || exit 1
-  node "$ROOT/scripts/verify-relaunch-rows.mjs" || exit 1
-  node "$ROOT/scripts/verify-outside-write-rows.mjs" || exit 1
-  node "$ROOT/scripts/verify-menu-rows.mjs" || exit 1
-  RECORD+=("Pikos Verify drove the rows that restart the app, those about its process and window, those that quit and relaunch it, the CLI writing while it's open, and the menu bar, the log and Google sign-in, and they passed.")
+  APP_CHECKS=(--since "v$CURRENT")
+  [ "$BUMP" = major ] && APP_CHECKS=(--all)
+  APP_LINE=$(node "$ROOT/scripts/run-app-checks.mjs" "${APP_CHECKS[@]}") || exit 1
+  [ -n "$APP_LINE" ] || { echo "The real-app checks printed nothing, so they didn't run." >&2; exit 1; }
+  RECORD+=("$APP_LINE")
 fi
 
 # One agent reads the release's diff for what no gate checks: sync and data loss, behaviour without

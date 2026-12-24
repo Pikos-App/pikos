@@ -23,6 +23,8 @@
 //! {"cmd":"windowState","mode":"minimized"|"fullscreen"|"normal"?}
 //!                              -> {"ok":true,"minimized":…,"fullscreen":…,"minWidth":…,"minHeight":…}
 //!                                 after asking for the mode when one is given
+//! {"cmd":"windowButtons"}      -> {"ok":true,"buttons":[{"name":"close","x":…,"y":…,"width":…,"height":…,"shown":…}]}
+//!                                 close, minimise and zoom, in points from the window's top left
 //! {"cmd":"menuBar"}            -> {"ok":true,"menus":[{"title":…,"key":…,"modifiers":[…],"enabled":…,"items":[…]?}]}
 //! {"cmd":"menuItem","path":["View","Show Calendar"]}
 //!                              -> {"ok":true,"windows":[{"title":…,"text":[…]}]}   chooses the
@@ -67,6 +69,7 @@ enum Request {
     Screenshot,
     Window { bounds: Option<Bounds> },
     WindowState { mode: Option<WindowMode> },
+    WindowButtons,
     OtherMouse { button: i64 },
     MenuBar,
     MenuItem { path: Vec<String> },
@@ -213,6 +216,7 @@ fn answer(app: &AppHandle, request: Request, data_dir: &Path) -> Result<Value, S
         }),
         Request::Window { bounds } => window_bounds(app, bounds),
         Request::WindowState { mode } => window_state(app, mode),
+        Request::WindowButtons => window_buttons(app),
         Request::OtherMouse { button } => other_mouse_click(app, button).map(|()| json!({})),
         Request::MenuBar => menu_bar(app),
         Request::MenuItem { path } => choose_menu_item(app, path),
@@ -298,6 +302,48 @@ fn window_state(app: &AppHandle, mode: Option<WindowMode>) -> Result<Value, Stri
         "minWidth": min_width,
         "minHeight": min_height,
     }))
+}
+
+/// Where AppKit draws the close, minimise and zoom buttons, from the window's top left, so they
+/// compare with the page's own rectangles: the web view fills the whole window. `shown` is false
+/// when AppKit hides a button or has moved it out of this window, as full screen does.
+fn window_buttons(app: &AppHandle) -> Result<Value, String> {
+    use objc2_app_kit::{NSWindow, NSWindowButton};
+
+    let ns_window = window(app)?
+        .ns_window()
+        .map_err(|e| format!("reaching the window failed: {e}"))? as usize;
+    on_main_thread(app, "read the window's buttons", move |_mtm| {
+        // SAFETY: Tauri's ns_window is the live NSWindow behind the main window, and this runs on
+        // the main thread.
+        let ns_window = unsafe { &*(ns_window as *const NSWindow) };
+        let height = ns_window.frame().size.height;
+        let buttons = [
+            ("close", NSWindowButton::CloseButton),
+            ("minimise", NSWindowButton::MiniaturizeButton),
+            ("zoom", NSWindowButton::ZoomButton),
+        ]
+        .into_iter()
+        .map(|(name, kind)| {
+            let button = ns_window
+                .standardWindowButton(kind)
+                .ok_or_else(|| format!("the window has no {name} button"))?;
+            let rect = button.convertRect_toView(button.bounds(), None);
+            let in_this_window = button
+                .window()
+                .is_some_and(|w| w.windowNumber() == ns_window.windowNumber());
+            Ok(json!({
+                "name": name,
+                "x": rect.origin.x,
+                "y": height - rect.origin.y - rect.size.height,
+                "width": rect.size.width,
+                "height": rect.size.height,
+                "shown": in_this_window && !button.isHiddenOrHasHiddenAncestor(),
+            }))
+        })
+        .collect::<Result<Vec<Value>, String>>()?;
+        Ok(json!({ "buttons": buttons }))
+    })
 }
 
 /// The menu bar as AppKit holds it: each item's title, key equivalent, modifiers and whether it is

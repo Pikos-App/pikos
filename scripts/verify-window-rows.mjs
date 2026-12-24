@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// qa: INST-03, INST-06, WIN-01, WIN-05, WIN-08
+// qa: CAL-28, INST-03, INST-06, WIN-01, WIN-05, WIN-08
 // Drives the QA rows about the app's process, its first launch and its window, on Pikos Verify:
 //
 //   WIN-01   sized down and up, the window's layout fits it and the week shows as many days as the
@@ -11,6 +11,8 @@
 //            its empty state with nothing panicking
 //   WIN-05   Close Page, which Cmd+W and File → Close Page both send, closes the open page and
 //            leaves the window
+//   CAL-28   out of sight for a minute and a half, the week's current-time line is at the current time in
+//            the first frame the window shows again
 //   WIN-08   `open pikos-verify://today` brings the running window forward on Today
 //
 //   node scripts/verify-window-rows.mjs
@@ -67,6 +69,29 @@ function layout() {
   );
 }
 
+/** Notes where the line is and what time it is, two frames after the window next shows: one to run
+ *  in, and the one it drew. */
+const NOTE_LINE_ON_RETURN = `
+window.__lineOnReturn = null;
+document.addEventListener("visibilitychange", function noted() {
+  if (document.visibilityState !== "visible") return;
+  document.removeEventListener("visibilitychange", noted);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    window.__lineOnReturn = lineNow();
+  }));
+});`;
+const LINE_NOW = `const lineNow = () => {
+  const at = new Date();
+  const line = document.querySelector('[aria-label="Current time"]');
+  return { minute: at.getHours() * 60 + at.getMinutes(), top: line ? parseFloat(line.style.top) : null };
+};`;
+
+function pageIsOpen() {
+  return (
+    drive("eval", `return !!document.querySelector('[aria-label="Page content"]');`) === "true"
+  );
+}
+
 function logText() {
   return existsSync(LOG) ? readFileSync(LOG, "utf8") : "";
 }
@@ -94,10 +119,12 @@ runRows(() => {
   // WIN-05
   drive("menu", "new_page");
   drive("type", "WIN-05 marker");
+  drive("key", "Enter");
+  drive("click", "WIN-05 marker", "link");
   check(
     "WIN-05",
     "a page is open before Close Page",
-    eventually(() => !drive("read").includes(NO_PAGE_OPEN))
+    eventually(() => pageIsOpen())
   );
   drive("menu", "close_page");
   check(
@@ -152,7 +179,7 @@ runRows(() => {
 
   // WIN-01. Each width is a layout breakpoint's, and the week's days follow it down and back up.
   const [x, y] = drive("window").split(" ").map(Number);
-  drive("menu", "toggle_calendar");
+  drive("click", "Show calendar", "button");
   for (const [width, columns] of [
     [1480, 7],
     [1100, 5],
@@ -202,6 +229,10 @@ runRows(() => {
     eventually(() => layout().width === 1480)
   );
 
+  // AppKit ignores a minimise until the window has finished leaving full screen, which is a moment
+  // after it has its new size.
+  const FINISH_ANIMATING_SECONDS = "2";
+  spawnSync("sleep", [FINISH_ANIMATING_SECONDS]);
   windowState("minimized");
   check(
     "WIN-01",
@@ -228,4 +259,33 @@ runRows(() => {
     })
   );
   check("WIN-01", "the same process kept going", pidOf(drive("wait")) === pid);
+
+  // CAL-28
+  const SECONDS_AWAY = 90;
+  const before = JSON.parse(drive("eval", `${LINE_NOW} return lineNow();`));
+  check("CAL-28", "the week shows the current-time line", before.top !== null);
+  drive("eval", `${LINE_NOW} ${NOTE_LINE_ON_RETURN}`);
+  windowState("minimized");
+  check(
+    "CAL-28",
+    "the window is out of sight",
+    eventually(() => !layout().visible)
+  );
+  spawnSync("sleep", [String(SECONDS_AWAY)]);
+  windowState("normal");
+  let after = null;
+  eventually(() => {
+    after = JSON.parse(drive("eval", "return window.__lineOnReturn;"));
+    return after !== null;
+  });
+  // The line is where a fresh reading of the clock would put it once the page has settled.
+  const settled = JSON.parse(drive("eval", `await settle(); ${LINE_NOW} return lineNow();`));
+  check("CAL-28", "a minute turned while it was away", after?.minute > before.minute);
+  const moved = (after?.top ?? 0) - before.top;
+  const perMinute = (settled.top - before.top) / (settled.minute - before.minute);
+  check(
+    "CAL-28",
+    `the line had moved ${after?.minute - before.minute} minutes in the first frame back`,
+    perMinute > 0 && Math.abs(moved - perMinute * (after.minute - before.minute)) < perMinute / 2
+  );
 });

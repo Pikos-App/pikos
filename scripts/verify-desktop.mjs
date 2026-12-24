@@ -27,6 +27,9 @@
 //                                                       minimised, full screen and the minimum size
 //                                                       a drag can reach, as JSON, after asking for
 //                                                       the mode when given
+//   node scripts/verify-desktop.mjs window-buttons      where macOS draws the close, minimise and zoom
+//                                                       buttons, in points from the window's top left,
+//                                                       as JSON
 //   node scripts/verify-desktop.mjs menu-bar            the menu bar as AppKit holds it, as JSON: each
 //                                                       item's title, key, modifiers and enabled
 //   node scripts/verify-desktop.mjs choose <menu> <item> [<item>…]
@@ -660,6 +663,13 @@ return el.innerText;`,
     if (!reply.ok) fail(reply.error);
     const { fullscreen, minHeight, minimized, minWidth } = reply;
     print(JSON.stringify({ fullscreen, minHeight, minimized, minWidth }));
+    break;
+  }
+  case "window-buttons": {
+    await confirmedInfo();
+    const reply = await send({ cmd: "windowButtons" });
+    if (!reply.ok) fail(reply.error);
+    print(JSON.stringify(reply.buttons));
     break;
   }
   case "menu-bar": {

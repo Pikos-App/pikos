@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// qa: SET-08, PROD-06, INST-01
+// qa: SET-08, PROD-06, INST-01, INST-07:3
 // Drives the QA rows about the menu bar, the log and the build's Google sign-in, on Pikos Verify,
 // through AppKit's own menu:
 //
@@ -11,6 +11,8 @@
 //   PROD-06  Settings → General → Open log file opens pikos.log in the app macOS gives .log files
 //   INST-01  built with the Google client in the shell, as qa:build and the release build are, Add
 //            account offers Google Calendar enabled. Nothing here signs in.
+//   INST-07  About names the build, Pikos Verify here, and Quit says Pikos. The names and icon of
+//            the builds people open are scripts/check-app-identity.mjs's.
 //
 //   node scripts/verify-menu-rows.mjs
 //
@@ -153,20 +155,22 @@ runRows(() => {
   check(
     "SET-08",
     "the first launch opens on its invitation",
-    eventually(() => drive("read").includes("Try it"))
+    eventually(() => drive("read").includes("Add a page"))
   );
   drive("click", "Start here", "button");
   drive("click", WELCOME_PAGE, "link");
   check(
     "SET-08",
     "the welcome page opens",
-    eventually(() => editorText().includes("Everything stays on your device"))
+    eventually(() => editorText().includes("Your pages stay on this device"))
   );
 
   // SET-08. Each item the row names, under its key.
   const bar = menuBar();
   const about = bar.find((entry) => entry.title === "Pikos")?.items[0]?.title ?? "";
   check("SET-08", "the Pikos menu opens with About Pikos", about.startsWith("About Pikos"));
+  check("INST-07", `About names the build: ${about}`, about === "About Pikos Verify");
+  check("INST-07", "Quit says Pikos", itemsTitled(bar, "Pikos", "Quit Pikos").length === 1);
   for (const [menu, title, key] of ROW_ITEMS) {
     const items = itemsTitled(bar, menu, title);
     check(
@@ -266,7 +270,7 @@ runRows(() => {
   check(
     "SET-08",
     "Hide Sidebar hides it",
-    eventually(() => hasControl("Expand sidebar"))
+    eventually(() => hasControl("Show sidebar"))
   );
   check(
     "SET-08",
@@ -277,7 +281,7 @@ runRows(() => {
   check(
     "SET-08",
     "Show Sidebar brings it back",
-    eventually(() => hasControl("Collapse sidebar"))
+    eventually(() => hasControl("Hide sidebar"))
   );
 
   choose("View", "Show Calendar");
@@ -298,19 +302,23 @@ runRows(() => {
     eventually(() => !calendarShows())
   );
 
-  // Full screen animates, and AppKit ignores a second toggle until the first has finished.
+  // Full screen animates, and AppKit ignores a second toggle, or a minimise, until it has finished,
+  // which is a moment after the window has its new size.
+  const FINISH_ANIMATING_SECONDS = "2";
   choose("Window", "Toggle Full Screen");
   check(
     "SET-08",
     "Toggle Full Screen fills the screen",
     eventually(() => windowState().fullscreen && fillsScreen())
   );
+  spawnSync("sleep", [FINISH_ANIMATING_SECONDS]);
   choose("Window", "Toggle Full Screen");
   check(
     "SET-08",
     "choosing it again leaves full screen",
     eventually(() => !windowState().fullscreen && !fillsScreen())
   );
+  spawnSync("sleep", [FINISH_ANIMATING_SECONDS]);
   choose("Window", "Minimize");
   check(
     "SET-08",
@@ -338,7 +346,7 @@ runRows(() => {
     "Pikos Verify is in front first",
     eventually(() => frontApp().pid === pid)
   );
-  drive("click", "Open", "button");
+  drive("click", "Open log", "button");
   check(
     "PROD-06",
     "another app comes to the front with the log",
