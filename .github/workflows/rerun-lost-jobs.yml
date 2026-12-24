@@ -1,0 +1,28 @@
+name: Re-run lost jobs
+
+# Runs from `main` whatever branch the CI run was on, as every workflow_run does.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun:
+    name: Ask again for jobs GitHub found no machine for
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/rerun-lost-jobs.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Re-run them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: bash scripts/rerun-lost-jobs.sh "$RUN"
