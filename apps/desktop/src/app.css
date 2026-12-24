@@ -919,6 +919,8 @@ html.dragging-resize * {
      is not. */
   .lucide,
   .color-dot {
+    /* 0.25rem at the 13px root. Older WebKit doesn't zoom rem, so an icon sized in it stays small. */
+    --spacing: 3.25px;
     zoom: var(--ui-text-scale, 1);
   }
 
