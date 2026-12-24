@@ -392,7 +392,17 @@ function rowOf(settings: Locator, label: string) {
 /** The colour a card is drawn as: its translucent fill laid over the first opaque ground behind it. */
 async function drawnBackground(locator: Locator): Promise<[number, number, number]> {
   return locator.evaluate((el) => {
-    const channels = (css: string) => (css.match(/[\d.]+/g) ?? []).map(Number);
+    const paint = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const channels = (css: string) => {
+      if (css.startsWith("rgb")) return (css.match(/[\d.]+/g) ?? []).map(Number);
+
+      // A Tailwind opacity step computes to oklab(), which only painting it turns into sRGB.
+      paint.clearRect(0, 0, 1, 1);
+      paint.fillStyle = css;
+      paint.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+      return [r!, g!, b!, a! / 255];
+    };
     const layers: number[][] = [];
     for (let node: Element | null = el; node; node = node.parentElement) {
       const [r = 0, g = 0, b = 0, a = 1] = channels(getComputedStyle(node).backgroundColor);
@@ -666,4 +676,31 @@ appTest("a list row's title keeps its descenders without growing its row", async
   // The system font's descenders reach just under a fifth of its size below a line-height of 1.
   expect(measured.descender).toBeGreaterThanOrEqual(0.18);
   expect(measured.outer).toBeCloseTo(measured.size, 0);
+});
+
+const rgbOf = (css: string) => (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+
+appTest("an empty page's prompt and a month's outer days are readable", async ({ app }) => {
+  await quickAdd(app, "Contrast check");
+  await openEditorForPage(app, "Contrast check");
+  const prompt = app.locator(".editor-content p.is-editor-empty").first();
+  const promptInk = await prompt.evaluate((el) => getComputedStyle(el, "::before").color);
+  expect(contrastRatio(rgbOf(promptInk), await drawnBackground(prompt))).toBeGreaterThanOrEqual(
+    4.5
+  );
+
+  await openCalendarMode(app);
+  await app.keyboard.press("m");
+  const month = app.getByRole("region", { name: "Month calendar" });
+  await expect(month).toBeVisible();
+  const numbers = month.getByRole("button", { name: /^Go to / });
+  const inks = await numbers.evaluateAll((els) => els.map((el) => getComputedStyle(el).color));
+  // A month holds its 10th in its second or third week, well inside the grid.
+  const inner = inks[(await numbers.allTextContents()).indexOf("10")];
+  const outer = inks.findIndex((ink) => ink !== inner);
+  expect(outer, "every month shows a day outside it").toBeGreaterThanOrEqual(0);
+  expect(inks[outer], "an ink of its own, not one thinned by opacity").toMatch(/^rgb\(/);
+  expect(
+    contrastRatio(rgbOf(inks[outer]!), await drawnBackground(numbers.nth(outer)))
+  ).toBeGreaterThanOrEqual(4.5);
 });

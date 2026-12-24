@@ -105,7 +105,7 @@ export function MonthGrid({
                     aria-label={`Go to ${format(cell.date, "EEEE MMMM d, yyyy")}`}
                     className={cn(
                       "type-ui-sm mx-auto my-0.5 flex h-[calc(24px*var(--ui-text-scale,1))] min-w-[calc(24px*var(--ui-text-scale,1))] shrink-0 items-center justify-center rounded-full px-1 tabular-nums focus-ring transition-colors hover:bg-accent",
-                      cell.inMonth ? "text-foreground" : "text-muted-foreground/60",
+                      cell.inMonth ? "text-foreground" : "text-subtle",
                       cell.isToday && "bg-interactive-fill font-semibold text-white"
                     )}
                     onClick={(e) => {

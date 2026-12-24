@@ -425,7 +425,7 @@
 .editor-content p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
-  color: var(--text-disabled);
+  color: var(--text-tertiary);
   pointer-events: none;
   height: 0;
 }
