@@ -49,6 +49,7 @@ jobs:
       push_run: ${{ steps.push.outputs.run }}
       ios: ${{ github.event_name == 'schedule' || steps.filter.outputs.ios == 'true' }}
       audits: ${{ github.event_name == 'schedule' || steps.filter.outputs.locks == 'true' }}
+      icon: ${{ steps.filter.outputs.icon }}
     steps:
       - uses: actions/checkout@v5
         if: github.event_name != 'schedule'
@@ -133,6 +134,9 @@ jobs:
         with:
           base: ${{ steps.base.outputs.sha }}
           filters: |
+            icon:
+              - 'apps/desktop/src-tauri/icons/**/*.icon/**'
+              - 'scripts/compile-mac-icon.sh'
             ios:
               - 'apps/ios/**'
               - 'apps/apple/**'
@@ -209,12 +213,13 @@ jobs:
   # the schedule only, not on every pull request: the push that merges a pull request runs it.
   # The bundle reports an icon failure only as "failed to run actool". The icon script compiles it
   # the way tauri does and prints actool's own reason, in about a minute with no build. The bundle
-  # runs it first, and a pull request, which has no bundle, runs it alone. Not both on a push:
-  # GitHub is short of Macs and drops a job that waits 15 minutes for one.
+  # runs it first, and a pull request that changes an icon, which has no bundle, runs it alone.
+  # Not on every pull request, nor both on a push: GitHub is short of Macs and fails a job that
+  # waits 15 minutes for one.
   mac-icon:
     name: Mac icon
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.icon == 'true' && github.event_name == 'pull_request'
     runs-on: macos-26
     timeout-minutes: 10
     permissions:
