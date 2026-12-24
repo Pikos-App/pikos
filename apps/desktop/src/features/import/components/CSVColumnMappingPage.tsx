@@ -2,11 +2,13 @@
 
 import type { ColumnMapping, CSVMappingConfig, PikosFieldKey, ValueMapping } from "@pikos/core";
 import { detectUniqueValues, suggestValueMappings } from "@pikos/core";
-import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+import { ImportStepHeader } from "./ImportStepHeader";
 
 const PIKOS_FIELDS: { key: PikosFieldKey; label: string }[] = [
   { key: "title", label: "Title" },
@@ -128,23 +130,14 @@ export function CSVColumnMappingPage({
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-3 border-b border-border px-8 py-4">
-        <Button aria-label="Cancel import" autoFocus onClick={onCancel} size="icon" variant="ghost">
-          <ArrowLeft />
-        </Button>
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold">Map CSV columns</h2>
-          <p className="text-sm text-muted-foreground">
-            {initialConfig.detectedSource
-              ? `Auto-detected as ${initialConfig.detectedSource}. `
-              : ""}
-            {mappedCount} of {headers.length} columns mapped
-            {!hasTitleMapped && <span className="ml-2 text-due-soon">Title is required</span>}
-          </p>
-        </div>
-      </div>
+      <ImportStepHeader onCancel={onCancel} title="Map CSV columns" />
 
-      <div className="flex-1 overflow-y-auto px-8 py-4">
+      <div className="flex-1 overflow-y-auto px-8 py-6">
+        <p className="mb-6 text-sm text-muted-foreground">
+          {initialConfig.detectedSource ? `Auto-detected as ${initialConfig.detectedSource}. ` : ""}
+          {mappedCount} of {headers.length} columns mapped
+          {!hasTitleMapped && <span className="ml-2 text-due-soon">Title is required</span>}
+        </p>
         <div className="mb-6">
           <h3 className="mb-2 text-xs font-medium text-muted-foreground">Sample data</h3>
           <div className="overflow-x-auto rounded-md border border-border">

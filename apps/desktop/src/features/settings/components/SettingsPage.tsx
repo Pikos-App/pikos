@@ -133,11 +133,16 @@ export function SettingsPage() {
     >
       <SettingsNav active={section} isLocked={isImportOnScreen} onNavigate={setSettingsSection} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
         {/* The title bar over the content, level with the nav's top row: on the Mac it drags the
-            window. Close sits at its end, where a pane's own actions sit. */}
+            window. Close sits at its end, where a pane's own actions sit. An import step's header
+            takes the row itself, so there only Close is drawn over it. */}
         <div
-          className={cn(TITLE_BAR_ROW, "flex shrink-0 items-center justify-end px-3")}
+          className={cn(
+            TITLE_BAR_ROW,
+            "flex shrink-0 items-center justify-end px-3",
+            (showingMapping || showingPreview) && "absolute top-0 right-0"
+          )}
           data-tauri-drag-region={windowButtonsOverlay || undefined}
         >
           <TooltipIconButton

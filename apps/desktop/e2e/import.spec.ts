@@ -28,6 +28,34 @@ const VAULT_FILES = [
   },
 ];
 
+appTest(
+  "the import preview's title sits in the window's top row, clear of Close",
+  async ({ app }) => {
+    await app.evaluate((path) => {
+      (window as unknown as Record<string, unknown>)["__PIKOS_TEST_VAULT__"] = {
+        files: [{ content: "Paris", path: "Trips/Paris.md" }],
+        path,
+      };
+    }, VAULT_PATH);
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
+    await app.getByRole("button", { name: /Select folder/ }).click();
+
+    const title = app.getByRole("heading", { name: "Import preview" });
+    await expect(title).toBeVisible();
+    await expect(
+      app.getByText("Markdown / Obsidian: 1 page in 1 folder", { exact: true })
+    ).toBeVisible();
+    await expect(app.getByText("Import notes")).toBeHidden();
+    const close = app.getByRole("button", { name: "Close settings" });
+    const [titleBox, closeBox] = [(await title.boundingBox())!, (await close.boundingBox())!];
+    expect(titleBox.y).toBeLessThan(closeBox.y + closeBox.height);
+
+    await close.click();
+    await expect(title).toBeHidden();
+  }
+);
+
 appTest("markdown import: folder pick → preview → commit", async ({ app }) => {
   const errors: string[] = [];
   app.on("pageerror", (e) => errors.push(e.message));
@@ -155,7 +183,7 @@ appTest(
     // The plan has 1 completed page (Quarterly Report) of 4; the button shows the full count until the toggle flips.
     await expect(app.getByRole("button", { name: /Import 4 pages/ })).toBeVisible();
 
-    await app.getByRole("checkbox", { name: /Skip 1 completed/ }).check();
+    await app.getByRole("switch", { name: /Skip 1 completed/ }).check();
 
     await expect(app.getByRole("button", { name: /Import 3 pages/ })).toBeVisible();
     await expect(app.getByRole("button", { name: /Import 4 pages/ })).not.toBeVisible();
@@ -205,8 +233,8 @@ appTest(
     await expect(app.getByText(/2 pages in 2 folders/)).toBeVisible();
 
     // Exact-name match avoids unrelated text containing the substrings.
-    await expect(app.getByRole("button", { name: "Projects / Work (1)" })).toBeVisible();
-    await expect(app.getByRole("button", { name: "Personal / Travel (1)" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Projects / Work 1" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Personal / Travel 1" })).toBeVisible();
   }
 );
 

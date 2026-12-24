@@ -28,8 +28,8 @@ appTest(
     });
 
     await appTest.step("IMP-06 it shows the folder hierarchy", async () => {
-      await expect(app.getByRole("button", { name: "Projects / Work (2)" })).toBeVisible();
-      await expect(app.getByRole("button", { name: "Personal (1)" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Projects / Work 2" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Personal 1" })).toBeVisible();
     });
 
     await appTest.step("IMP-06 it shows the warnings", async () => {
@@ -39,7 +39,7 @@ appTest(
 
     await appTest.step("IMP-06 it offers to skip completed pages", async () => {
       await expect(app.getByRole("button", { name: /Import 3 pages/ })).toBeVisible();
-      await app.getByRole("checkbox", { name: /Skip 1 completed/ }).check();
+      await app.getByRole("switch", { name: /Skip 1 completed/ }).check();
       await expect(app.getByRole("button", { name: /Import 2 pages/ })).toBeVisible();
     });
   }
@@ -174,7 +174,7 @@ appTest(
           { content: "Loose thought.", path: "Inbox note.md" },
         ]);
         await expect(app.getByText(/3 pages in/)).toBeVisible();
-        await expect(app.getByRole("button", { name: "Projects / Work (2)" })).toBeVisible();
+        await expect(app.getByRole("button", { name: "Projects / Work 2" })).toBeVisible();
         // The only note is the folder flattening; the title-only file raises none.
         await expect(
           app.getByRole("listitem").filter({ hasText: /Just a title|empty/i })

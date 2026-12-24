@@ -3,6 +3,7 @@
 import type { ImportPage, ImportPlan } from "@pikos/core";
 import {
   cleanTitle,
+  counted,
   emojiAwareCompare,
   formatSchedule,
   isDone,
@@ -12,7 +13,7 @@ import {
 } from "@pikos/core";
 import {
   AlertTriangle,
-  ArrowLeft,
+  Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -20,13 +21,19 @@ import {
   FileText,
   FolderOpen,
   Inbox,
+  type LucideIcon,
   Tag,
 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { NOTICE_TONES } from "@/shared/components/noticeTones";
+import { SettingsCard, SettingsGroup, SettingsRow } from "@/shared/components/SettingsGroup";
+
+import { ImportStepHeader } from "./ImportStepHeader";
+
 function sortPagesCompletedLast(pages: ImportPage[]): ImportPage[] {
   return [...pages].sort((a, b) => {
     if (isDone(a) && isOpen(b)) return 1;
@@ -75,6 +82,11 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
     .filter((f) => grouped.has(f.key))
     .sort((a, b) => emojiAwareCompare(a.name, b.name));
 
+  const hasInboxPages = plan.pages.some((p) => p.folderKey === null);
+  const hasStats = completedCount + scheduledCount + tagCount + totalSkipped > 0;
+  const hasNotes =
+    plan.warnings.length > 0 || totalSkipped > 0 || plan.meta.transformations.length > 0;
+
   function toggleFolder(key: string) {
     setExpandedFolders((prev) => {
       const next = new Set(prev);
@@ -86,114 +98,95 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-3 border-b border-border px-8 py-4">
-        <Button aria-label="Cancel import" autoFocus onClick={onCancel} size="icon" variant="ghost">
-          <ArrowLeft size={16} />
-        </Button>
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold">Import preview</h2>
-          <p className="text-sm text-muted-foreground">
-            {sourceLabel}: {plan.pages.length} pages in {plan.folders.length} folder
-            {plan.folders.length !== 1 ? "s" : ""}
-            {grouped.has(null) ? " + Inbox" : ""}
-          </p>
-        </div>
-      </div>
+      <ImportStepHeader onCancel={onCancel} title="Import preview" />
 
-      <div className="flex shrink-0 items-center justify-between border-b border-border px-8 py-3">
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <FolderOpen className="h-3.5 w-3.5" /> {plan.folders.length} folders
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <FileText className="h-3.5 w-3.5" /> {plan.pages.length} pages
-          </span>
-          {completedCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <CheckCircle2 className="h-3.5 w-3.5" /> {completedCount} completed
-            </span>
-          )}
-          {scheduledCount > 0 && (
-            <span className="text-xs text-muted-foreground">{scheduledCount} scheduled</span>
-          )}
-          {tagCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Tag className="h-3.5 w-3.5" /> {tagCount} tags
-            </span>
-          )}
-          {totalSkipped > 0 && (
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <EyeOff className="h-3.5 w-3.5" /> {totalSkipped} skipped
-            </span>
-          )}
-        </div>
-
-        {completedCount > 0 && (
-          <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground select-none">
-            <input
-              checked={skipCompleted}
-              className="h-3.5 w-3.5 rounded border-border accent-primary"
-              onChange={(e) => setSkipCompleted(e.target.checked)}
-              type="checkbox"
-            />
-            Skip {completedCount} completed
-            {activeCount > 0 && <span className="text-xs">({activeCount} remaining)</span>}
-          </label>
-        )}
-      </div>
-
-      {(plan.warnings.length > 0 || totalSkipped > 0 || plan.meta.transformations.length > 0) && (
-        <div className="shrink-0 border-b border-border px-8 py-3">
-          <div className={cn("rounded-md px-3 py-2", NOTICE_TONES.warning.className)}>
-            <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-text-primary">
-              <AlertTriangle className={cn("h-3.5 w-3.5", NOTICE_TONES.warning.iconClassName)} />
-              Import notes
+      <div className="flex-1 overflow-y-auto px-8 py-6">
+        <div className="mx-auto flex w-full max-w-settings flex-col gap-6">
+          <div className="flex flex-col gap-3 px-[calc(14px*var(--ui-text-scale,1))]">
+            <p className="text-base text-foreground">
+              {sourceLabel}: {counted(plan.pages.length, "page")} in{" "}
+              {counted(plan.folders.length, "folder")}
+              {hasInboxPages ? " + Inbox" : ""}
             </p>
-            <ul className="max-h-40 space-y-0.5 overflow-y-auto">
-              {plan.meta.skipped.map((s, i) => (
-                <li className="text-xs text-muted-foreground" key={`skip-${i}`}>
-                  {s.count} {s.reason} skipped
-                </li>
-              ))}
-              {plan.meta.transformations.map((t, i) => (
-                <li className="text-xs text-muted-foreground" key={`transform-${i}`}>
-                  {t}
-                </li>
-              ))}
-              {plan.warnings.map((w, i) => (
-                <li className="text-xs text-muted-foreground" key={`warn-${i}`}>
-                  {w.source && <span className="font-mono text-3xs">{w.source}: </span>}
-                  {w.message}
-                </li>
-              ))}
-            </ul>
+            {hasStats && (
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                {completedCount > 0 && <Stat icon={CheckCircle2}>{completedCount} completed</Stat>}
+                {scheduledCount > 0 && <Stat icon={Calendar}>{scheduledCount} scheduled</Stat>}
+                {tagCount > 0 && <Stat icon={Tag}>{counted(tagCount, "tag")}</Stat>}
+                {totalSkipped > 0 && (
+                  <Stat icon={EyeOff}>{counted(totalSkipped, "file")} skipped</Stat>
+                )}
+              </div>
+            )}
           </div>
-        </div>
-      )}
 
-      <div className="flex-1 overflow-y-auto px-8 py-4">
-        {grouped.has(null) && (
-          <FolderGroup
-            expanded={expandedFolders.has("__inbox__")}
-            folderName="Inbox"
-            icon={<Inbox className="h-3.5 w-3.5" />}
-            onToggle={() => toggleFolder("__inbox__")}
-            pages={sortPagesCompletedLast(grouped.get(null)!)}
-          />
-        )}
-        {visibleFolders.map((folder) => {
-          const folderPages = grouped.get(folder.key) ?? [];
-          return (
-            <FolderGroup
-              expanded={expandedFolders.has(folder.key)}
-              folderName={folder.name}
-              icon={<FolderOpen className="h-3.5 w-3.5" />}
-              key={folder.key}
-              onToggle={() => toggleFolder(folder.key)}
-              pages={sortPagesCompletedLast(folderPages)}
-            />
-          );
-        })}
+          {hasNotes && (
+            <div className={cn("rounded-lg px-4 py-3", NOTICE_TONES.warning.className)}>
+              <p className="mb-2 flex items-center gap-2 text-sm font-medium text-text-primary">
+                <AlertTriangle className={cn("h-3.5 w-3.5", NOTICE_TONES.warning.iconClassName)} />
+                Import notes
+              </p>
+              <ul className="max-h-48 space-y-1.5 overflow-y-auto pl-[1.375rem] text-sm text-muted-foreground">
+                {plan.meta.skipped.map((s, i) => (
+                  <li key={`skip-${i}`}>
+                    {s.count} {s.reason} skipped
+                  </li>
+                ))}
+                {plan.meta.transformations.map((t, i) => (
+                  <li key={`transform-${i}`}>{t}</li>
+                ))}
+                {plan.warnings.map((w, i) => (
+                  <li key={`warn-${i}`}>
+                    {w.source && <span className="text-text-primary">{w.source}: </span>}
+                    {w.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {completedCount > 0 && (
+            <SettingsCard>
+              <SettingsRow
+                description={`${counted(activeCount, "page")} would be left to import`}
+                htmlFor="import-skip-completed"
+                label={`Skip ${completedCount} completed`}
+              >
+                <Switch
+                  checked={skipCompleted}
+                  id="import-skip-completed"
+                  onCheckedChange={setSkipCompleted}
+                />
+              </SettingsRow>
+            </SettingsCard>
+          )}
+
+          {importCount > 0 && (
+            <SettingsGroup title="Pages">
+              <SettingsCard>
+                {grouped.has(null) && (
+                  <FolderGroup
+                    expanded={expandedFolders.has("__inbox__")}
+                    folderName="Inbox"
+                    icon={<Inbox className="h-3.5 w-3.5 shrink-0" />}
+                    onToggle={() => toggleFolder("__inbox__")}
+                    pages={sortPagesCompletedLast(grouped.get(null)!)}
+                  />
+                )}
+                {visibleFolders.map((folder) => (
+                  <FolderGroup
+                    expanded={expandedFolders.has(folder.key)}
+                    folderName={folder.name}
+                    icon={<FolderOpen className="h-3.5 w-3.5 shrink-0" />}
+                    key={folder.key}
+                    onToggle={() => toggleFolder(folder.key)}
+                    pages={sortPagesCompletedLast(grouped.get(folder.key) ?? [])}
+                  />
+                ))}
+              </SettingsCard>
+            </SettingsGroup>
+          )}
+        </div>
       </div>
 
       <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border px-8 py-4">
@@ -203,10 +196,18 @@ export function ImportPreviewModal({ onCancel, onConfirm, plan }: ImportPreviewM
           onClick={() => onConfirm(skipCompleted)}
           variant="primary"
         >
-          Import {importCount} page{importCount !== 1 ? "s" : ""}
+          Import {counted(importCount, "page")}
         </Button>
       </div>
     </div>
+  );
+}
+
+function Stat({ children, icon: Icon }: { children: React.ReactNode; icon: LucideIcon }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+      <Icon className="h-3.5 w-3.5" /> {children}
+    </span>
   );
 }
 
@@ -224,25 +225,26 @@ function FolderGroup({
   onToggle: () => void;
 }) {
   return (
-    <div className="mb-1">
+    <div className="relative" data-settings-row>
       <button
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-accent"
+        aria-expanded={expanded}
+        className="flex min-h-[calc(40px*var(--ui-text-scale,1))] w-full items-center gap-2.5 rounded-lg px-[calc(14px*var(--ui-text-scale,1))] text-base transition-colors hover:bg-accent"
         onClick={onToggle}
       >
         {expanded ? (
-          <ChevronDown className="size-3.5 text-muted-foreground" />
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronRight className="size-3.5 text-muted-foreground" />
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
         )}
         {icon}
         <span className="min-w-0 truncate font-medium">{folderName}</span>
-        <span className="text-xs text-muted-foreground">({pages.length})</span>
+        <span className="ml-auto text-sm text-muted-foreground tabular-nums">{pages.length}</span>
       </button>
       {expanded && (
-        <div className="ml-7 border-l border-border pl-3">
+        <div className="mr-[14px] mb-3 ml-[20px] border-l border-border pl-[17px]">
           {pages.map((page, i) => (
             <div
-              className="flex min-w-0 items-center gap-2 py-1 text-sm"
+              className="flex min-w-0 items-center gap-2 py-1.5 text-sm"
               key={`${page.title}-${i}`}
             >
               {isDone(page) ? (
