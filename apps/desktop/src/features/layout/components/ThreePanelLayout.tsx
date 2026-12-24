@@ -57,10 +57,6 @@ export function ThreePanelLayout() {
   const hideSidebar = shouldHideSidebar(layoutMode);
   const pageListOverlay = shouldOverlayPageList(layoutMode);
 
-  // The drawer is only rendered at the sm breakpoint — gating here lets us
-  // avoid resetting the underlying state when the viewport grows.
-  const drawerVisible = pageListOverlay && pageListDrawerOpen;
-
   // Custom collision: check what's under the pointer, then pick the closest center among those, so
   // folder droppables don't activate while the cursor is in the page list panel. Over the calendar,
   // suppress all collisions so page items don't shift.
@@ -164,30 +160,34 @@ export function ThreePanelLayout() {
 
           <EditorPanel />
 
-          <AnimatePresence>
-            {drawerVisible && (
-              <>
-                <motion.div
-                  animate={{ opacity: 1 }}
-                  aria-hidden
-                  className="absolute inset-0 z-40 bg-background/60"
-                  exit={{ opacity: 0 }}
-                  initial={{ opacity: 0 }}
-                  onClick={() => setPageListDrawerOpen(false)}
-                  transition={tween(MOTION.slow)}
-                />
-                <motion.div
-                  animate={{ x: 0 }}
-                  className="absolute inset-y-0 left-0 z-50 w-[280px] shadow-(--shadow-app-lg)"
-                  exit={{ x: "-100%" }}
-                  initial={{ x: "-100%" }}
-                  transition={PANEL_SPRING}
-                >
-                  <MiddlePanel onResizeStart={mid.onResizeStart} width={280} />
-                </motion.div>
-              </>
-            )}
-          </AnimatePresence>
+          {/* Unmounted with the narrow layout, so a widened window doesn't slide the drawer out while
+              the inline list is already up: two lists would both answer the keys. */}
+          {pageListOverlay && (
+            <AnimatePresence>
+              {pageListDrawerOpen && (
+                <>
+                  <motion.div
+                    animate={{ opacity: 1 }}
+                    aria-hidden
+                    className="absolute inset-0 z-40 bg-background/60"
+                    exit={{ opacity: 0 }}
+                    initial={{ opacity: 0 }}
+                    onClick={() => setPageListDrawerOpen(false)}
+                    transition={tween(MOTION.slow)}
+                  />
+                  <motion.div
+                    animate={{ x: 0 }}
+                    className="absolute inset-y-0 left-0 z-50 w-[280px] shadow-(--shadow-app-lg)"
+                    exit={{ x: "-100%" }}
+                    initial={{ x: "-100%" }}
+                    transition={PANEL_SPRING}
+                  >
+                    <MiddlePanel onResizeStart={mid.onResizeStart} width={280} />
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
+          )}
         </div>
       </div>
 
