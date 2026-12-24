@@ -1,11 +1,8 @@
 import { SortableContext } from "@dnd-kit/sortable";
 import type { PageSummary, VirtualRow } from "@pikos/core";
 import {
-  buildPageListRows,
   formatComesBack,
   formatDateOnly,
-  groupTodayPages,
-  groupUpcomingPages,
   isDone,
   isOpen,
   nextDueTodayId,
@@ -23,6 +20,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 
 import { Button } from "@/components/ui/button";
+import { usePageListRows } from "@/features/layout/hooks/usePageListRows";
 import { useScrollAnchor } from "@/features/layout/hooks/useScrollAnchor";
 import { PageListItem, useMoveOverdueToToday, usePageListContext } from "@/features/pages";
 import { useActiveSortMode } from "@/features/pages/hooks/useActiveSortMode";
@@ -216,10 +214,6 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const isUpcomingView = activeViewId === "upcoming";
   const isStarterFolder = activeViewId === starterFolderId;
   const now = useNow();
-  const { overdue, today } = isTodayView
-    ? groupTodayPages(visiblePages, now)
-    : { overdue: [], today: [] };
-  const daySections = isUpcomingView ? groupUpcomingPages(visiblePages) : [];
   const nextDueId = nextDueTodayId(
     visiblePages.flatMap((p) => {
       const start = viewerStart(p);
@@ -228,26 +222,16 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     now
   );
 
-  const { pageToRowIndex, rows } = buildPageListRows({
+  const { navigable, overdue, pageToRowIndex, rowKey, rows } = usePageListRows({
+    cached,
     completedCollapsed,
     completedHasMore,
     completedPages,
-    daySections,
     isTodayView,
-    overdue,
+    isUpcomingView,
+    now,
     overdueCollapsed,
-    today,
     visiblePages,
-    ...(cached
-      ? {
-          loading: cached.loading,
-          sections: cached.sections.map((section) =>
-            section.key === "overdue" && section.header
-              ? { ...section, header: { ...section.header, collapsed: overdueCollapsed } }
-              : section
-          ),
-        }
-      : {}),
   });
 
   const todayStr = formatDateOnly(now);
@@ -312,7 +296,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
           return listRowHeight(density, textScale, row.page.subtitle);
       }
     },
-    getItemKey: (index) => rows[index]?.key ?? String(index),
+    getItemKey: rowKey,
     getScrollElement: () => listRef.current,
     overscan: 15,
     scrollMargin: titleHeight,
@@ -383,25 +367,19 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     }
   }, [activePage?.id]);
 
-  /** Pages in rendered order. `rows` already encodes Today's overdue-to-today grouping, per-view sort
-   *  and expanded sections; `visiblePages` would diverge on Today and miss the collapsed gates. */
-  function navigablePages(): PageSummary[] {
-    return rows.flatMap((r) => (r.type === "page" ? [r.page] : []));
-  }
-
   /** Where the open page last sat in this list. Deleting it closes it, and this is what the
    *  arrows step from afterwards. */
   const lastActiveRef = useRef<{ id: string; index: number; viewId: string } | null>(null);
   useEffect(() => {
     if (!activePage) return;
-    const index = navigablePages().findIndex((p) => p.id === activePage.id);
+    const index = navigable.findIndex((p) => p.id === activePage.id);
     lastActiveRef.current =
       index === -1 ? null : { id: activePage.id, index, viewId: activeViewId };
-  });
+  }, [activePage?.id, activeViewId, navigable]);
 
   /** The row the deleted open page held, or null when no page was deleted from under the arrows.
    *  A page closed with Mod+W is still in the list, so the arrows stay off as before. */
-  function deletedActiveIndex(navigable: PageSummary[]): number | null {
+  function deletedActiveIndex(): number | null {
     const last = lastActiveRef.current;
     const isDeletedHere =
       last !== null && last.viewId === activeViewId && !navigable.some((p) => p.id === last.id);
@@ -409,13 +387,12 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   }
 
   function navigatePage(direction: 1 | -1) {
-    const navigable = navigablePages();
     if (!navigable.length) return;
     if (sidebarCollapsed) setSidebarCollapsed(false);
     listRef.current?.setAttribute("data-keyboard-nav", "1");
 
     if (!activePage) {
-      const deletedIdx = deletedActiveIndex(navigable);
+      const deletedIdx = deletedActiveIndex();
       if (deletedIdx === null) return;
 
       const stepIdx = direction === 1 ? deletedIdx : deletedIdx - 1;
@@ -543,7 +520,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   function canNavigatePages() {
     if (renamingId) return false;
 
-    if (activePage === null && deletedActiveIndex(navigablePages()) === null) return false;
+    if (activePage === null && deletedActiveIndex() === null) return false;
     return !isArrowKeyConsumer(document.activeElement);
   }
   // Held-key auto-repeats (e.repeat) coalesce to one navigation per animation frame.
@@ -603,7 +580,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
 
   function handlePageClick(page: (typeof visiblePages)[0], e: React.MouseEvent) {
     if (e.shiftKey) {
-      const onScreenIds = navigablePages().map((p) => p.id);
+      const onScreenIds = navigable.map((p) => p.id);
       setRangeSelection(onScreenIds, page.id, activePage?.id);
       return;
     }
