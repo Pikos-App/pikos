@@ -42,6 +42,8 @@ const BLOCK_PADDING_PX = 4;
 
 /** A block this long or shorter reads on one line, its title then its time. */
 const ONE_LINE_MAX_MINUTES = 30;
+/** The share of a one-line block its font size can take with every letter still whole. */
+const LINE_TEXT_FILL = 0.95;
 
 /** Bottom-edge resize handle height (px); 3px on blocks under 30px so it stays under a third of the height. */
 function resizeZoneFor(displayHeight: number): number {
@@ -67,6 +69,8 @@ interface PageBlockProps {
   /** False when the block is too narrow for any of its title (`TITLE_MIN_WIDTH_PX`), which
    * leaves the checkbox alone. */
   hasRoomForTitle?: boolean;
+  /** True when the block is narrow for its text size, so a single word may not fit its column. */
+  hyphenatesTitle?: boolean;
   onDragStart?: (clientX: number, clientY: number) => void;
   onResizeStart?: () => void;
   /** Overrides the rendered height (px) to show the live resize ghost. */
@@ -78,6 +82,7 @@ export function PageBlock({
   block,
   folderColor,
   hasRoomForTitle = true,
+  hyphenatesTitle,
   isCompactWidth,
   isDragging,
   isSettling,
@@ -146,6 +151,9 @@ export function PageBlock({
   // The shortest blocks are smaller than the scaled checkbox; unclamped, the box is clipped to the two
   // vertical edges of its square, which reads as a rendering fault.
   const checkboxMaxPx = Math.max(displayHeight - BLOCK_PADDING_PX * metrics.zoom, 1);
+  // A quarter hour at the two shortest densities is shorter than its text, which was sliced top and
+  // bottom, so the text shrinks to the block.
+  const lineFontSize = (px: number) => Math.min(px * metrics.zoom, displayHeight * LINE_TEXT_FILL);
   const done = isDone(page);
   const label = timedBlockLabel(page, startDate, timeLabel, repeatsPhrase(page, recurrenceRules));
   // Multi-day events read as one bar: only the first day shows the title and checkbox.
@@ -278,17 +286,25 @@ export function PageBlock({
   ) : (
     <RepeatMark className={cn(iconOffset, BLOCK_TIME_TEXT_CLASS)} maxPx={checkboxMaxPx} size="sm" />
   );
-  const timeRow = (
-    <div className="mt-[calc(0.125rem*var(--calendar-zoom,1))] flex w-full min-w-0 items-center gap-1">
-      <p
-        className={cn("type-ui-sm min-w-0 truncate text-left", BLOCK_TIME_TEXT_CLASS)}
-        data-block-time
-      >
-        {timeLabel}
-      </p>
-    </div>
-  );
   const oneLineTime = formatTimeRange(startDate, startDate);
+  const timeRow = (
+    // A range too wide for the block wraps onto a second line the row clips, and the start time,
+    // squeezed to nothing until then, grows into its place. One too narrow for the start time
+    // wraps that away too. Cut with an ellipsis, 10–11:30am read as "10–1…".
+    <p
+      className={cn(
+        "type-ui-sm mt-[calc(0.125rem*var(--calendar-zoom,1))] flex h-[1lh] w-full min-w-0 flex-wrap overflow-hidden text-left whitespace-nowrap",
+        BLOCK_TIME_TEXT_CLASS
+      )}
+      data-block-time
+    >
+      <span className="flex h-[1lh] min-w-0 flex-[1_1_0px] flex-wrap overflow-hidden">
+        <span className="w-0" />
+        <span className="shrink-0">{oneLineTime}</span>
+      </span>
+      <span className="flex-[99999_0_auto]">{timeLabel}</span>
+    </p>
+  );
   const titleClass = cn("type-body-sm min-w-0", BLOCK_TITLE_WEIGHT_CLASS, BLOCK_INK_CLASS);
 
   const resizeHandle = resizeEnabled ? (
@@ -345,14 +361,22 @@ export function PageBlock({
                 <span
                   className="type-body-sm flex h-[1lh] min-w-0 flex-1 flex-wrap items-baseline gap-x-1 overflow-hidden leading-tight"
                   data-block-line
+                  // On the line too: its own font sets where the letters sit in it.
+                  style={{ fontSize: lineFontSize(13) }}
                 >
-                  <span className={cn(titleClass, "truncate")}>{page.title || "Untitled"}</span>
+                  <span
+                    className={cn(titleClass, "truncate")}
+                    style={{ fontSize: lineFontSize(13) }}
+                  >
+                    {page.title || "Untitled"}
+                  </span>
                   {showOneLineTime && (
                     <span
                       className={cn(
                         "type-ui-sm ml-auto shrink-0 whitespace-nowrap",
                         BLOCK_TIME_TEXT_CLASS
                       )}
+                      style={{ fontSize: lineFontSize(11) }}
                     >
                       {oneLineTime}
                     </span>
@@ -406,8 +430,11 @@ export function PageBlock({
                             titleClass,
                             "text-left leading-tight",
                             // `break-words`: the clamp only ellipsizes where it clamps, so a single word wider
-                            // than the column was sliced at the edge. `hyphens-auto` makes that break read as one.
-                            useTwoLineTitle ? "line-clamp-2 break-words hyphens-auto" : "truncate"
+                            // than the column was sliced at the edge. `hyphens-auto` makes that break read as
+                            // one, and only narrow blocks take it: it also splits words that fit on the next line.
+                            useTwoLineTitle
+                              ? cn("line-clamp-2 break-words", hyphenatesTitle && "hyphens-auto")
+                              : "truncate"
                           )}
                           data-block-title
                         >

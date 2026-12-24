@@ -82,7 +82,7 @@ export interface OverflowPill {
   countOnly: boolean;
 }
 
-/** Below this, the pill's label wraps or clips. */
+/** Below this at zoom 1, the pill's label wraps or clips. */
 const MIN_PILL_HEIGHT_PX = 14;
 
 /** A pill's label is sized by count of characters at this width each (px at zoom 1), plus
@@ -217,7 +217,7 @@ function placePill(
       compareStable(a.page, b.page)
   );
   const when = foldedWhen(ordered);
-  const height = Math.max(chipHeight, MIN_PILL_HEIGHT_PX);
+  const height = Math.max(chipHeight, MIN_PILL_HEIGHT_PX * zoom);
   const roomPx = columnWidth - 2 * PILL_EDGE_PX;
   const fullPx = pillLabelPx(`+${ordered.length} ${when ?? "more"}`, zoom);
   const countOnly = fallsShortOf(roomPx, fullPx);

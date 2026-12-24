@@ -441,6 +441,7 @@ export function DayColumn({
           const blockWidthPx = (block.widthPct / 100) * columnWidth;
           const isMeasured = columnWidth > 0;
           const isCompactWidth = isMeasured && blockWidthPx < COMPACT_MODE_WIDTH_PX;
+          const hyphenatesTitle = isMeasured && blockWidthPx < COMPACT_MODE_WIDTH_PX * metrics.zoom;
           const hasRoomForTitle = !isMeasured || blockWidthPx >= TITLE_MIN_WIDTH_PX * metrics.zoom;
 
           const resizeHeight =
@@ -454,6 +455,7 @@ export function DayColumn({
               block={block}
               folderColor={folderColor}
               hasRoomForTitle={hasRoomForTitle}
+              hyphenatesTitle={hyphenatesTitle}
               isCompactWidth={isCompactWidth}
               isDragging={isBeingDragged}
               isSettling={settlingPageId === block.page.id}

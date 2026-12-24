@@ -696,7 +696,7 @@ appTest("calendar density scales the hour rows", { tag: ["@CAL-18"] }, async ({ 
 });
 
 appTest(
-  "at text size 28 a narrow block's time ends in an ellipsis inside the block",
+  "at text size 28 a narrow block's time drops to its start, whole inside the block",
   { tag: ["@CAL-25"] },
   async ({ app }) => {
     await quickAdd(app, "Planning today at 10am for 2h");
@@ -709,17 +709,17 @@ appTest(
     await openCalendarMode(app);
     await app.setViewportSize({ height: 720, width: 1000 });
     const block = calendarOf(app).getByRole("button", { name: /^Planning, 10/ });
-    const time = block.getByText(/^10.*–/);
+    const time = block.getByText("10am", { exact: true });
     await centreInView(gutterLabel(app, 10));
     await expect(time).toBeVisible();
 
-    const blockBox = await block.boundingBox();
-    const timeBox = await time.boundingBox();
-    if (!blockBox || !timeBox) throw new Error("block or its time is not drawn");
-
-    expect(timeBox.x + timeBox.width).toBeLessThanOrEqual(blockBox.x + blockBox.width);
-    expect(await time.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-    expect(await time.evaluate((el) => getComputedStyle(el).textOverflow)).toBe("ellipsis");
+    const row = (await block.locator("[data-block-time]").boundingBox())!;
+    const start = (await time.boundingBox())!;
+    const range = (await block.getByText(/^10.*–/).boundingBox())!;
+    expect(start.x + start.width).toBeLessThanOrEqual(row.x + row.width);
+    expect(start.y).toBeLessThan(row.y + row.height / 2);
+    // Wrapped below the row, which clips it.
+    expect(range.y).toBeGreaterThanOrEqual(row.y + row.height - 1);
   }
 );
 
@@ -1150,14 +1150,17 @@ appTest(
     });
 
     await appTest.step(
-      "CAL-23 a short block ends its title's line with its time, then cuts its title",
+      "CAL-23 a short block ends its title's line with its time, in letters no taller than it",
       async () => {
         const line = (await coffee.locator("[data-block-line]").boundingBox())!;
         const title = (await coffee.getByText("Coffee", { exact: true }).boundingBox())!;
         const time = (await coffee.getByText("9am", { exact: true }).boundingBox())!;
         expect(Math.abs(time.y - title.y)).toBeLessThan(title.height / 2);
         expect(Math.abs(time.x + time.width - (line.x + line.width))).toBeLessThan(2);
-        expect(title.y + title.height).toBeGreaterThan(coffeeBox.y + coffeeBox.height);
+        const fontSize = await coffee
+          .getByText("Coffee", { exact: true })
+          .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+        expect(fontSize).toBeLessThanOrEqual(coffeeBox.height);
       }
     );
 

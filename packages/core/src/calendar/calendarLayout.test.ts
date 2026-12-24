@@ -154,6 +154,21 @@ describe("collapseUnderWidth", () => {
     expect(pills[0]!.top + pills[0]!.height).toBeLessThanOrEqual(metrics.gridHeight);
   });
 
+  it("keeps a pill tall enough for its label at a larger text size", () => {
+    const zoom = 28 / 13;
+    const metrics = computeCalendarMetrics(40, zoom);
+    const pages = ["A", "B", "C", "D"].map((title) => page(title, "09:00", "09:15"));
+    const { pills } = collapseUnderWidth(
+      buildDayBlocks(pages, day, metrics),
+      WEEK_COLUMN_1440,
+      metrics.compactBlockHeight,
+      zoom,
+      metrics.gridHeight
+    );
+
+    expect(pills[0]!.height).toBeCloseTo(14 * zoom);
+  });
+
   it("draws every page of a chain where no more than three run at once", () => {
     const pages = [
       page("Page 1", "17:00", "19:00"),
