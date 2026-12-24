@@ -22,7 +22,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
-import { check, drive, eventually, LOG, pidOf, runRows } from "./lib/verify-rows.mjs";
+import { check, drive, eventually, fillsScreen, LOG, pidOf, runRows } from "./lib/verify-rows.mjs";
 
 const CARGO_TOML = new URL("../apps/desktop/src-tauri/Cargo.toml", import.meta.url);
 const NO_PAGE_OPEN = "Select a page to start editing";
@@ -105,10 +105,6 @@ function calendarShows() {
   return evaluate(
     `return document.querySelector('[aria-label="Week calendar"]')?.checkVisibility() ?? false;`
   );
-}
-
-function fillsScreen() {
-  return evaluate(`return innerWidth === screen.width && innerHeight === screen.height;`);
 }
 
 function logText() {
