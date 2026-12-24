@@ -84,6 +84,14 @@ elif command -v cargo &>/dev/null; then
   fi
 fi
 
+# The Rust date engine is tested against cases recorded from the TypeScript parser, so a parser
+# change makes them stale and CI's Verify fails on the difference.
+echo "Checking the date engine's cases..."
+gate_step "date cases" sh -c 'pnpm --filter @pikos/core gen:date-corpus >/dev/null && pnpm --filter @pikos/core gen:date-calls >/dev/null' || { gate_end 1; exit 1; }
+git diff --exit-code --quiet -- crates/pikos-core/tests/corpus \
+  || { echo "The date engine's cases are stale; commit the regenerated crates/pikos-core/tests/corpus"; gate_end 1; exit 1; }
+printf '\033[0;32m✓\033[0m Date engine cases\n'
+
 # CI's Wasm Freshness rebuilds the committed package and fails on any difference, and a dependency
 # bump the engine reaches changes it with no recurrence file touched. Docker, not cargo, builds it.
 if [ "$rust_wasm" = 1 ]; then
