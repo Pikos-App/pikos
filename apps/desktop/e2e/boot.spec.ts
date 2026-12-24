@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import { BRIDGE_ORIGIN } from "../bridge/origin";
-import { test as appTest, bridgeCall, mod, quickAdd } from "./fixtures";
+import { test as appTest, bridgeCall, closeSettings, mod, quickAdd } from "./fixtures";
 
 /**
  * What a large workspace may cost, the speed checks that run on every PR, with the app's own cache
@@ -104,22 +104,76 @@ appTest.describe("a 20,000-page workspace, its lists loaded a window at a time",
   appTest.setTimeout(240_000);
 
   appTest(
+    "jumping to the middle of a folder shows the rows that belong there, and loads no others @large",
+    { tag: ["@PERF-03:3"] },
+    async ({ app }) => {
+      await app.getByText("Folder 01", { exact: true }).first().click();
+      const list = app.getByRole("group", { name: "Folder 01" });
+      const items = list.locator("[data-page-list-item]");
+      await expect(items.first()).toBeVisible();
+
+      const reads = countReads(app);
+      const middle = await list.evaluate((el) => {
+        el.scrollTop = el.scrollHeight / 2;
+        return el.scrollTop / el.scrollHeight;
+      });
+      await expect(list.locator("[data-row-kind=placeholder], [data-row-kind=tail]")).toHaveCount(
+        0,
+        {
+          timeout: 15_000,
+        }
+      );
+
+      const ids = await list
+        .locator("[data-row-kind=page]")
+        .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-row-key")));
+      const inOrder = await folderPageIds(app, "Folder 01");
+      const shownFrom = inOrder.indexOf(ids[0] ?? "");
+      expect(ids).toEqual(inOrder.slice(shownFrom, shownFrom + ids.length));
+      expect(Math.abs(shownFrom / inOrder.length - middle)).toBeLessThan(0.1);
+      expect(reads.rows).toBeLessThanOrEqual(LIMITS.writeRows);
+    }
+  );
+
+  appTest(
+    "a folder's scroll height follows the list density, the rows above the screen included @large",
+    { tag: ["@PERF-03:3"] },
+    async ({ app }) => {
+      await app.getByText("Folder 01", { exact: true }).first().click();
+      const list = app.getByRole("group", { name: "Folder 01" });
+      await expect(list.locator("[data-page-list-item]").first()).toBeVisible();
+      const heightNow = () => list.evaluate((el) => el.scrollHeight);
+      await list.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      await expect(list.locator("[data-row-kind=completed-toggle]")).toBeInViewport();
+      await expect(list.locator("[data-row-kind=placeholder], [data-row-kind=tail]")).toHaveCount(
+        0
+      );
+      const before = await heightNow();
+
+      await app.getByRole("button", { exact: true, name: "Settings" }).click();
+      const settings = app.getByRole("region", { name: "Settings" });
+      const compact = settings
+        .getByRole("group", { name: "List density" })
+        .getByRole("button", { exact: true, name: "Compact" });
+      await compact.click({ timeout: 5_000 });
+      await expect(compact).toHaveAttribute("aria-pressed", "true");
+      await closeSettings(app);
+
+      await expect.poll(async () => (await heightNow()) / before).toBeLessThan(0.8);
+    }
+  );
+
+  appTest(
     "jumping to the bottom of a folder loads and shows its last row @large",
-    { tag: ["@PERF-03"] },
+    { tag: ["@PERF-03:3"] },
     async ({ app }) => {
       await app.getByText("Folder 01", { exact: true }).first().click();
       const items = app.locator("[data-page-list-item]");
       await expect(items.first()).toBeVisible();
 
-      const ids = await bridgeCall<string[]>(app, "list_view_ids", {
-        after: null,
-        key: {
-          scope: { folderId: await folderId(app, "Folder 01"), kind: "folder" },
-          sort: "manual",
-          zone: "America/New_York",
-        },
-        through: null,
-      });
+      const ids = await folderPageIds(app, "Folder 01");
       const [last] = await bridgeCall<{ title: string }[]>(app, "get_pages", {
         ids: ids.slice(-1),
       });
@@ -133,6 +187,19 @@ appTest.describe("a 20,000-page workspace, its lists loaded a window at a time",
     }
   );
 });
+
+/** Every open page in a folder, in the order its list shows them. */
+async function folderPageIds(app: Page, name: string): Promise<string[]> {
+  return bridgeCall<string[]>(app, "list_view_ids", {
+    after: null,
+    key: {
+      scope: { folderId: await folderId(app, name), kind: "folder" },
+      sort: "manual",
+      zone: "America/New_York",
+    },
+    through: null,
+  });
+}
 
 async function folderId(app: Page, name: string): Promise<string> {
   const folders = await bridgeCall<{ id: string; name: string }[]>(app, "list_folders", {});
