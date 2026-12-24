@@ -107,9 +107,10 @@ elif [ -n "${SKIP_QA:-}" ]; then
 else
   PASS_DATE=$(node "$ROOT/scripts/check-release-qa.mjs" "$NEW" ${HOTFIX:+"$HOTFIX"} --pass-date) || exit 1
   STAGING_ID=$(node -p "require('$ROOT/apps/desktop/src-tauri/tauri.conf.staging.json').identifier") || exit 1
+  STAGING_NAME=$(node -p "require('$ROOT/apps/desktop/src-tauri/tauri.conf.staging.json').productName") || exit 1
   STAGING_LOG="$HOME/Library/Logs/$STAGING_ID/pikos.log"
-  bash "$ROOT/scripts/check-log-clean.sh" --since "$PASS_DATE" "$STAGING_LOG" || exit 1
-  RECORD+=("Staging log ($STAGING_ID) clean since the QA pass on $PASS_DATE.")
+  bash "$ROOT/scripts/check-log-clean.sh" --since "$PASS_DATE" --build "$HOME/Applications/$STAGING_NAME.app" "$STAGING_LOG" || exit 1
+  RECORD+=("Staging log ($STAGING_ID) clean on the installed build since the QA pass on $PASS_DATE.")
 fi
 
 # The marketing site, built the way its host builds it, which isn't the way CI does.

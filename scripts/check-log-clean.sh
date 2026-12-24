@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Fail when the app's own log carries warnings or errors nobody has accounted for.
 #
-#   scripts/check-log-clean.sh [--since YYYY-MM-DD] path-to-log
+#   scripts/check-log-clean.sh [--since YYYY-MM-DD] [--build path-to-app] path-to-log
+#
+# --build skips lines older than that app's binary, which a replaced build wrote, and fails unless
+# the app has been opened since, so a fresh build can't pass on an empty log.
 #
 # Not part of `pnpm verify`: the log only exists where the app has run, and CI never runs it.
 # It is a release-time gate, run against a machine that has been using the build.
@@ -19,16 +22,18 @@ set -uo pipefail
 
 LOG=""
 SINCE=""
+BUILD=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --since) SINCE="$2"; shift 2 ;;
+    --build) BUILD="$2"; shift 2 ;;
     *) LOG="$1"; shift ;;
   esac
 done
 
 if [ -z "$LOG" ]; then
-  echo "usage: scripts/check-log-clean.sh [--since YYYY-MM-DD] path-to-log" >&2
+  echo "usage: scripts/check-log-clean.sh [--since YYYY-MM-DD] [--build path-to-app] path-to-log" >&2
   exit 2
 fi
 
@@ -42,6 +47,12 @@ EXPECTED=(
   # Only ever emitted by an unbundled dev build; the packaged app takes the
   # real UNUserNotificationCenter path and never logs this.
   'un_setup_unavailable \(unbundled build\)'
+  # macOS answers a request this way when notifications are switched off for Pikos in System
+  # Settings. An unsigned build gets the same answer, and qa-build.sh refuses to make one.
+  'un_authorization granted=false error=Notifications are not allowed for this application'
+  # An imported note names an image its folder doesn't have, which the import reports on screen.
+  '\[IPC\] save_asset failed \(NotFound\)'
+  "images in the import couldn't be copied \| StorageError\(NotFound\) from save_asset"
 )
 
 filtered=$(mktemp)
@@ -51,6 +62,24 @@ if [ -n "$SINCE" ]; then
   awk -v since="[$SINCE]" '$0 >= since' "$LOG" > "$filtered"
 else
   cp "$LOG" "$filtered"
+fi
+
+if [ -n "$BUILD" ]; then
+  binary=$(find "$BUILD/Contents/MacOS" -type f 2>/dev/null | head -1)
+  if [ -z "$binary" ]; then
+    echo "[log-check] no app at $BUILD — build it first" >&2
+    exit 1
+  fi
+
+  # The log's own clock is UTC.
+  built=$(node -p 'fs.statSync(process.argv[1]).mtime.toISOString().slice(0, 19).replace("T", "][")' "$binary")
+  awk -v built="[$built]" '$0 >= built' "$filtered" > "$filtered.build"
+  mv "$filtered.build" "$filtered"
+
+  if ! grep -qE 'Pikos .* starting on' "$filtered"; then
+    echo "[log-check] $BUILD hasn't been opened since it was built, so its log says nothing" >&2
+    exit 1
+  fi
 fi
 
 hits=$(grep -E '\[(WARN|ERROR)\]' "$filtered" || true)
