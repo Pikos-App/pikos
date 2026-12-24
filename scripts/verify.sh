@@ -127,6 +127,9 @@ run_check "screen-review"     node --test scripts/check-screen-review.test.mjs &
 run_check "pr-description"    node --test scripts/check-pr-body.test.mjs &
 run_check "perf-summary"      node --test scripts/perf-summary.test.mjs &
 run_check "speed-gate"        node --test scripts/check-speed-gate.test.mjs &
+run_check "egress-session"    node --test scripts/check-egress.test.mjs &
+run_check "frame-bars"        node --test scripts/check-frames.test.mjs &
+run_check "app-checks"        node --test scripts/run-app-checks.test.mjs &
 run_check "pr-tests"          node --test scripts/check-pr-tests.test.mjs &
 run_check "ci-warnings"       node --test scripts/ci-warnings.test.mjs &
 run_check "gate-times"        node --test scripts/gate-times.test.mjs &
@@ -194,7 +197,7 @@ fi
 
 wait
 
-checks="typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice push-range eslint-rules merged-cleanup build-sweep flaky-tests e2e-shards screen-review pr-description perf-summary speed-gate pr-tests ci-warnings gate-times updater-manifests cli-formula workflow-timeouts timeouts-check driver-release driver-check qa-rows tests"
+checks="typecheck lint prettier depcruise e2e-tags ui-tokens migrations body-reads shortcut-conflicts rust-slice push-range eslint-rules merged-cleanup build-sweep flaky-tests e2e-shards screen-review pr-description perf-summary speed-gate egress-session frame-bars app-checks pr-tests ci-warnings gate-times updater-manifests cli-formula workflow-timeouts timeouts-check driver-release driver-check qa-rows tests"
 
 # A check missing from the list above ran, but its result would never be read: it passes whatever
 # it found. So one that isn't listed fails, by name.
