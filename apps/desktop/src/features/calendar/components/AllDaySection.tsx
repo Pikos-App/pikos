@@ -22,7 +22,6 @@ import {
   DONE_BLOCK_CLASS,
   WEEKEND_TINT_CLASS,
 } from "../utils/calendarColors";
-import { allDayDropWhenLabel } from "../utils/dropWhen";
 import { CALENDAR_GUTTER_WIDTH } from "../utils/gutterWidth";
 import { AllDayBar } from "./AllDayBar";
 
@@ -40,7 +39,9 @@ const FADE_ROWS = 0.75;
 export interface AllDayDropTarget {
   dayIndex: number;
   folderColor: string | undefined;
+  isDone?: boolean | undefined;
   pageId: string | null;
+  title?: string | undefined;
 }
 
 interface AllDaySectionProps {
@@ -260,7 +261,7 @@ export function AllDaySection({
                 className={cn(
                   "pointer-events-none absolute flex items-center gap-1 opacity-80",
                   CHIP_BASE_CLASSES,
-                  dropPage && isDone(dropPage) && DONE_BLOCK_CLASS
+                  (dropPage ? isDone(dropPage) : dropTarget.isDone) && DONE_BLOCK_CLASS
                 )}
                 data-testid="all-day-drop-preview"
                 style={{
@@ -274,15 +275,9 @@ export function AllDaySection({
                   width: `calc(${((dropBounds.hi - dropBounds.lo + 1) / columnCount) * 100}% - 2px)`,
                 }}
               >
-                {dropPage && (
-                  <>
-                    <span className="h-3 w-3 shrink-0 rounded-sm border border-current/30" />
-                    <span className="min-w-0 truncate">{dropPage.title || "Untitled"}</span>
-                  </>
-                )}
-                {/* Inside the bar rather than over it: the strip clips anything above its top row. */}
-                <span className="ml-auto shrink-0 font-medium! tabular-nums" data-drop-when>
-                  {allDayDropWhenLabel(days[dropBounds.lo]!)}
+                <span className="h-3 w-3 shrink-0 rounded-sm border border-current/30" />
+                <span className="min-w-0 truncate">
+                  {(dropPage ?? dropTarget).title || "Untitled"}
                 </span>
               </div>
             )}

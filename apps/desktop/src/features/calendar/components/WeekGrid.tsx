@@ -223,7 +223,13 @@ export function WeekGrid({
     : pages;
 
   const allDayDropTarget: AllDayDropTarget | null = externalPreview?.isAllDay
-    ? { dayIndex: externalPreview.dayIndex, folderColor: externalPreview.folderColor, pageId: null }
+    ? {
+        dayIndex: externalPreview.dayIndex,
+        folderColor: externalPreview.folderColor,
+        isDone: externalPreview.isDone,
+        pageId: null,
+        title: externalPreview.title,
+      }
     : timedDragAllDayTarget
       ? { ...timedDragAllDayTarget, pageId: timedDraggingPageId }
       : allDayDragHoverIndex !== null

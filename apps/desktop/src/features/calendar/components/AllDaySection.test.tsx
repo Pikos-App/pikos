@@ -34,7 +34,7 @@ function allDayPage(i: number): PageSummary {
 function renderStrip(
   pages: PageSummary[],
   height: number,
-  drag: { draggingPageId: string; dropTarget: AllDayDropTarget } | null = null
+  drag: { draggingPageId?: string; dropTarget: AllDayDropTarget } | null = null
 ) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(new Date(2099, 0, 5), i));
   renderWithProviders(
@@ -111,10 +111,18 @@ describe("AllDaySection", () => {
     });
 
     const preview = screen.getByTestId("all-day-drop-preview");
-    expect(preview).toHaveTextContent("Trip");
+    expect(preview).toHaveTextContent(/^Trip$/);
     expect(preview.style.left).toMatch(/^42\.857\d*%$/);
     expect(preview.style.width).toMatch(/^calc\(42\.857\d*% - 2px\)$/);
     expect(preview.style.top).toBe(`${DEFAULT_METRICS.allDayTopPadding}px`);
+  });
+
+  it("shows only the title of a page dragged in from the list", () => {
+    renderStrip([], 60, {
+      dropTarget: { dayIndex: 3, folderColor: undefined, pageId: null, title: "Order the cake" },
+    });
+
+    expect(screen.getByTestId("all-day-drop-preview")).toHaveTextContent(/^Order the cake$/);
   });
 
   it("draws every bar at full strength when they all fit", () => {

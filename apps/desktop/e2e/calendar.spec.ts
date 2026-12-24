@@ -1212,8 +1212,8 @@ appTest(
 );
 
 appTest(
-  "a timed block dragged over the grid carries no time tag, and over the all-day strip says the day",
-  { tag: ["@CAL-42"] },
+  "a timed block dragged to the all-day strip shows only its title there",
+  { tag: ["@CAL-42:2"] },
   async ({ app }) => {
     await quickAdd(app, "Call the bank today 1pm to 2pm");
     await openCalendarMode(app);
@@ -1224,49 +1224,35 @@ appTest(
     await app.mouse.move(from.x, from.y);
     await app.mouse.down();
     await app.mouse.move(from.x, from.y + 60, { steps: 8 });
-    const tag = calendarRegion(app).locator("[data-drop-when]:visible");
     await expect(block).toHaveClass(/opacity-40/);
-    // The ghost draws on the first move after it mounts; without it there'd be nothing to tag.
+    // The ghost draws on the first move after it mounts.
     await app.mouse.move(from.x, from.y + 90, { steps: 4 });
-    await expect(
-      calendarRegion(app).locator(".opacity-80:visible", { hasText: "Call the bank" })
-    ).toHaveCount(1);
-    await expect(tag).toHaveCount(0);
+    const ghost = calendarRegion(app).locator(".opacity-80:visible", { hasText: "Call the bank" });
+    await expect(ghost).toHaveCount(1);
 
     const stripAt = await centerOf(lastAllDayColumn(app));
     await app.mouse.move(stripAt.x, stripAt.y, { steps: 8 });
-    await expect(tag).toHaveText(/^\w{3}, all day$/);
+    await expect(app.getByTestId("all-day-drop-preview")).toHaveText("Call the bank");
     await app.mouse.up();
   }
 );
 
 appTest(
-  "a block dragged over the grid carries no time tag, and over the all-day strip says all day @mock-only",
-  async ({ page }) => {
-    await page.clock.install({ time: new Date("2026-09-15T08:00:00") });
-    await page.clock.resume();
-    await page.goto("/");
-    await expect(page.getByRole("main", { name: "Workspace" })).toBeVisible();
-    await quickAdd(page, "Call the bank wed 10am");
-    await openCalendarMode(page);
-    const block = calendarRegion(page).getByRole("button", { name: /^Call the bank/ });
-    await centreInView(block);
+  "a page dragged from the list to the all-day strip shows its title there",
+  { tag: ["@CAL-42:2"] },
+  async ({ app }) => {
+    await quickAdd(app, "Order the cake");
+    await openCalendarMode(app);
+    const from = await centerOf(
+      app.locator("[data-page-list-item]").filter({ hasText: "Order the cake" })
+    );
+    await app.mouse.move(from.x, from.y);
+    await app.mouse.down();
+    const stripAt = await centerOf(lastAllDayColumn(app));
+    await app.mouse.move(stripAt.x, stripAt.y, { steps: 12 });
 
-    const from = await centerOf(block);
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(from.x, from.y + 60, { steps: 8 });
-
-    // The block and the grid say where it lands.
-    const tag = calendarRegion(page).locator("[data-drop-when]:visible");
-    await expect(block).toHaveClass(/opacity-40/);
-    await expect(tag).toHaveCount(0);
-
-    const strip = page.getByLabel("All-day events, Wednesday September 16");
-    const stripAt = await centerOf(strip);
-    await page.mouse.move(stripAt.x, stripAt.y, { steps: 8 });
-    await expect(tag).toHaveText("Wed, all day");
-    await page.mouse.up();
+    await expect(app.getByTestId("all-day-drop-preview")).toHaveText("Order the cake");
+    await app.mouse.up();
   }
 );
 
