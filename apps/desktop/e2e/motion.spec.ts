@@ -267,31 +267,31 @@ interface SeenCssAnimation {
   enterScale: string;
 }
 
-/** Records, each frame, every CSS animation that starts on an element matching `selector`. */
+/** Records every CSS animation that starts on an element matching `selector`. It listens for the
+ *  browser's own event, since a slow frame can outlast a quick animation and a look each frame
+ *  misses it. */
 async function watchCssAnimations(app: Page, selector: string) {
   await app.evaluate((selector) => {
     const seen: SeenCssAnimation[] = [];
-    const known = new WeakSet<Animation>();
     (window as unknown as { __css: SeenCssAnimation[] }).__css = seen;
 
-    function frame() {
-      for (const el of document.querySelectorAll(selector)) {
-        for (const animation of el.getAnimations()) {
-          if (!(animation instanceof CSSAnimation) || known.has(animation)) continue;
-          known.add(animation);
-          const style = getComputedStyle(el);
-          seen.push({
-            duration: Number(animation.effect?.getTiming().duration),
-            easing: style.animationTimingFunction,
-            enterScale: style.getPropertyValue("--tw-enter-scale").trim(),
-            name: animation.animationName,
-            state: el.getAttribute("data-state"),
-          });
-        }
-      }
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
+    document.addEventListener(
+      "animationstart",
+      ({ animationName, target }) => {
+        const el = target as Element;
+        if (!el.matches(selector)) return;
+
+        const style = getComputedStyle(el);
+        seen.push({
+          duration: CSSNumericValue.parse(style.animationDuration).to("ms").value,
+          easing: style.animationTimingFunction,
+          enterScale: style.getPropertyValue("--tw-enter-scale").trim(),
+          name: animationName,
+          state: el.getAttribute("data-state"),
+        });
+      },
+      { capture: true }
+    );
   }, selector);
 }
 
@@ -362,9 +362,9 @@ appTest("with Reduce Motion a popover cross-fades rather than cutting", async ({
   await watchCssAnimations(app, '[data-slot="popover-content"]');
   await openSchedulePicker(app, "calm-pop");
 
-  const seen = await seenCss(app);
-  const enter = seen.find((a) => a.name === "enter");
-  expect(enter).toMatchObject({ duration: 150 });
+  const entered = async () => (await seenCss(app)).find((a) => a.name === "enter");
+  await expect.poll(entered).toMatchObject({ duration: 150 });
+  const enter = await entered();
   expect(enter?.enterScale).not.toMatch(/96/);
 });
 
