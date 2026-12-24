@@ -245,7 +245,10 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
-  font: var(--text-ui-sm);
+  font-family: var(--font-sans);
+  font-size: calc(11px * var(--ui-text-scale, 1));
+  font-weight: 500;
+  line-height: 1.3;
 }
 
 .editor-content pre .code-block-language:hover,
