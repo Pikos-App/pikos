@@ -1,5 +1,5 @@
 import { Editor } from "@tiptap/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { editorExtensions } from "../components/EditorPane";
 import { createFindPlugin, type FindParams, WHOLE_DOC, wordsToFind } from "./findDecorations";
@@ -55,6 +55,67 @@ describe("find decorations", () => {
       "fox 0*",
       "fox 2",
     ]);
+  });
+});
+
+describe("find on a page already drawn", () => {
+  const MIXED = [
+    "<p>fox one</p>",
+    "<ul><li><p>a fox in a list</p></li><li><p>no match</p></li></ul>",
+    "<blockquote><p>a quoted fox</p></blockquote>",
+    "<p></p>",
+    "<p>a dog and a fox</p>",
+  ].join("");
+
+  function openEditor() {
+    const params = { current: { activeIndex: 0, flash: false, query: "", range: WHOLE_DOC } };
+    const editor = new Editor({
+      content: MIXED,
+      element: document.createElement("div"),
+      extensions: editorExtensions,
+    });
+    editor.registerPlugin(createFindPlugin(params));
+
+    const search = (query: string, activeIndex = 0) => {
+      params.current = { ...params.current, activeIndex, query };
+      editor.view.dispatch(editor.state.tr);
+    };
+    const marked = () =>
+      [...editor.view.dom.querySelectorAll(".find-match")].map((mark) => mark.textContent);
+
+    return { editor, marked, search };
+  }
+
+  it("moves the highlights with each query and leaves none behind", () => {
+    const { editor, marked, search } = openEditor();
+    const plain = editor.view.dom.innerHTML;
+
+    search("fox");
+    expect(marked()).toEqual(["fox", "fox", "fox", "fox"]);
+    search("dog");
+    expect(marked()).toEqual(["dog"]);
+    search("");
+    expect(editor.view.dom.innerHTML).toBe(plain);
+    editor.destroy();
+  });
+
+  it("redraws only the blocks a highlight reached, with the caret on an empty line", () => {
+    const { editor, marked, search } = openEditor();
+    let emptyLine = 0;
+    editor.state.doc.forEach((node, offset) => {
+      if (node.type.name === "paragraph" && node.childCount === 0) emptyLine = offset + 1;
+    });
+    editor.commands.setTextSelection(emptyLine);
+    expect(editor.view.dom.querySelector("[data-placeholder]")).not.toBeNull();
+
+    const page = (editor.view as unknown as { docView: { updateChildren: () => void } }).docView;
+    const redrawPage = vi.spyOn(page, "updateChildren");
+    search("fox", 1);
+    search("dog");
+
+    expect(redrawPage).not.toHaveBeenCalled();
+    expect(marked()).toEqual(["dog"]);
+    editor.destroy();
   });
 });
 
