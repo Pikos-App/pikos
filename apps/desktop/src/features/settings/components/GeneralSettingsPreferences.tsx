@@ -108,7 +108,7 @@ export function GeneralSettingsPreferences() {
                 {defaultFolder ? (
                   <FolderSwatch color={defaultFolder.color} />
                 ) : (
-                  <Inbox aria-hidden className="size-3.5 text-icon-inbox" />
+                  <Inbox aria-hidden className="size-3.5" />
                 )}
                 <span className="label-lift">{defaultFolderName}</span>
               </PickerTrigger>
