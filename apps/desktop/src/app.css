@@ -904,6 +904,11 @@ html.dragging-resize * {
     @apply border-border outline-ring/50;
   }
 
+  /* Tailwind's own is half the text colour, too faint to read in light. */
+  ::placeholder {
+    color: var(--text-tertiary);
+  }
+
   body {
     @apply bg-background font-sans text-foreground;
     font-feature-settings:

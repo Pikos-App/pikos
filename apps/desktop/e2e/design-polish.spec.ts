@@ -705,6 +705,65 @@ appTest("an empty page's prompt and a month's outer days are readable", async ({
   ).toBeGreaterThanOrEqual(4.5);
 });
 
+/**
+ * The contrast of a field's placeholder as drawn. WebKit answers a computed style for
+ * `::placeholder` with the field's own, so this reads pixels, at a size where strokes are solid.
+ */
+async function placeholderContrast(field: Locator): Promise<number> {
+  await field.evaluate((el: HTMLElement) => {
+    el.style.fontSize = "48px";
+    el.style.height = "72px";
+  });
+  const png = (await field.screenshot({ animations: "disabled" })).toString("base64");
+  const pixels = await field.evaluate(async (_, data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    // Inside the field's rounded corners.
+    const inset = 8;
+    const { data: rgba } = context.getImageData(
+      inset,
+      inset,
+      image.width - inset * 2,
+      image.height - inset * 2
+    );
+    const colours = new Set<string>();
+    for (let i = 0; i < rgba.length; i += 4) colours.add(rgba.slice(i, i + 3).join());
+    return [...colours].map((colour) => colour.split(",").map(Number));
+  }, png);
+  const ground = await drawnBackground(field);
+
+  return Math.max(...pixels.map((pixel) => contrastRatio(pixel, ground)));
+}
+
+appTest("in dark a field's placeholder is readable on the fill it sits in", async ({ app }) => {
+  await app.evaluate(() => localStorage.setItem("pikos-theme", "dark"));
+  await app.evaluate(() => document.documentElement.classList.add("dark"));
+  await quickAdd(app, "Placeholder check today at 10am");
+  await openEditorForPage(app, "Placeholder check");
+
+  const expectReadable = async (field: Locator) => {
+    await expect(field).toBeVisible();
+    const placeholder = (await field.getAttribute("placeholder"))!;
+    expect(await placeholderContrast(field), placeholder).toBeGreaterThanOrEqual(4.5);
+  };
+
+  await app.getByRole("button", { name: "Folder: Inbox" }).click();
+  await expectReadable(app.getByPlaceholder("Search or add a folder…"));
+  await app.keyboard.press("Escape");
+
+  await app.getByRole("button", { name: /^Scheduled: / }).click();
+  const picker = app.getByRole("dialog", { name: "Schedule picker" });
+  await expectReadable(picker.getByLabel("Type a date"));
+  await picker.getByRole("button", { name: /custom/i }).click();
+  await expectReadable(picker.getByPlaceholder("1h 30m"));
+});
+
 async function expectFadeUntilEnd(list: Locator) {
   await expect(list).toHaveCSS("mask-image", /gradient/);
   await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));

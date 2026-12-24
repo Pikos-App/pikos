@@ -83,7 +83,7 @@ function isTypingKey(event: React.KeyboardEvent): boolean {
 
 /** A custom duration typed in place of its segment. */
 const SEGMENT_FIELD_CLASS =
-  "h-[calc(20px*var(--ui-text-scale,1))] w-[calc(64px*var(--ui-text-scale,1))] min-w-0 rounded-md bg-surface-raised px-[calc(6px*var(--ui-text-scale,1))] text-sm text-foreground outline-none placeholder:text-text-tertiary focus:ring-2 focus:ring-ring/40";
+  "h-[calc(20px*var(--ui-text-scale,1))] w-[calc(64px*var(--ui-text-scale,1))] min-w-0 rounded-md bg-surface-raised px-[calc(6px*var(--ui-text-scale,1))] text-sm text-foreground outline-none placeholder:text-text-tertiary dark:placeholder:text-foreground/75 focus:ring-2 focus:ring-ring/40";
 
 export interface DateTimePickerProps {
   /** Opened from a row's menu rather than from its own chip. */
