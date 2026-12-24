@@ -209,10 +209,8 @@ appTest("drag a page above another reorders the page list", async ({ app }) => {
   await app.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 4, { steps: 10 });
   await app.mouse.up();
 
-  const after = await items.allInnerTexts();
-  expect(after).not.toEqual(before);
   const formerLastTitle = before[before.length - 1]!.trim().split("\n")[0]!;
-  expect(after[0]!.trim().split("\n")[0]).toBe(formerLastTitle);
+  await expect(items.first()).toContainText(formerLastTitle);
 });
 
 appTest(

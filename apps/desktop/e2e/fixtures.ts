@@ -91,6 +91,13 @@ export const test = base.extend<{
           new Error("A pinned clock can't reach the real writer; tag the test @mock-only")
         );
     }
+    // A hand sees where a drag is before letting go. Released sooner, the drop lands wherever the
+    // app last drew it, which on a slow runner is short of where the pointer went.
+    const release = page.mouse.up.bind(page.mouse);
+    page.mouse.up = async (options) => {
+      await framesDrawn(page, 3);
+      await release(options);
+    };
     await use(page);
     if (tightCache && !page.isClosed()) {
       const mismatches = await page
@@ -107,6 +114,12 @@ export const test = base.extend<{
   tightCache: [false, { option: true }],
   workspace: ["empty", { option: true }],
 });
+
+/** Waits until the page has drawn `count` more frames, so it has shown what the test last did. */
+async function framesDrawn(page: Page, count: number) {
+  // Playwright polls once a frame, by the browser's own clock even where a test pins the page's.
+  await page.waitForFunction((left) => left.pop() === undefined, Array<number>(count).fill(0));
+}
 
 /** Press a shortcut like "Mod+n", replacing Mod with the platform modifier. */
 export function mod(combo: string): string {
@@ -190,11 +203,18 @@ export async function hourLineY(page: Page, hour: number) {
  *  refuses scrollIntoViewIfNeeded in e2e for this reason. */
 export async function centreInView(target: Locator) {
   await target.waitFor();
-  // Typed by hand, as this file is also read without the DOM library, like the calls below.
-  await target.evaluate(
-    (el: { scrollIntoView(options: { block: "center"; inline: "nearest" }): void }) =>
-      el.scrollIntoView({ block: "center", inline: "nearest" })
-  );
+  // The calendar scrolls itself to the hour it opens on once its day has loaded, which can come
+  // after the block does, so the target counts as centred only once it holds still.
+  await expect(async () => {
+    // Typed by hand, as this file is also read without the DOM library, like the calls below.
+    await target.evaluate(
+      (el: { scrollIntoView(options: { block: "center"; inline: "nearest" }): void }) =>
+        el.scrollIntoView({ block: "center", inline: "nearest" })
+    );
+    const centred = await target.boundingBox();
+    await framesDrawn(target.page(), 5);
+    expect(await target.boundingBox()).toEqual(centred);
+  }).toPass();
 }
 
 /** A slow double-click: the second press lands 400 ms after the first, past the calendar's
