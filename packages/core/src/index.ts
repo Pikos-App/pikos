@@ -87,6 +87,7 @@ export {
   warmBlockInstants,
   timedPagesInRange,
   collapseUnderWidth,
+  uncoveredHeight,
   remapBlocksForCollapse,
   setUnplaceablePageReporter,
 } from "./calendar/calendarLayout";

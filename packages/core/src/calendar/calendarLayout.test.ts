@@ -27,6 +27,7 @@ import {
   setUnplaceablePageReporter,
   timedPagesByDay,
   timedPagesInRange,
+  uncoveredHeight,
   warmBlockInstants,
 } from "./calendarLayout";
 import { CALENDAR_DENSITY_STEPS, type CalendarDensity } from "./dayCount";
@@ -1586,5 +1587,32 @@ describe("a page whose zone can't be resolved", () => {
     expect(reports[0]).toMatchObject({ pageId: "unknown-zone", zone: "Mars/Olympus_Mons" });
     expect(reports[0]!.cause).toBeInstanceOf(RangeError);
     setUnplaceablePageReporter(() => {});
+  });
+});
+
+describe("uncoveredHeight", () => {
+  const block = (top: number, height: number, leftPct = 0, widthPct = 100): CalendarBlock => ({
+    cascadeDepth: 0,
+    endDate: new Date(2026, 2, 15, 10),
+    height,
+    isCompact: false,
+    leftPct,
+    page: makePage({ id: `${top}-${leftPct}` }),
+    startDate: new Date(2026, 2, 15, 9),
+    top,
+    widthPct,
+  });
+
+  it("ends where the first block drawn over it starts", () => {
+    const host = block(100, 88);
+    expect(uncoveredHeight(host, [host, block(144, 22, 12, 88), block(160, 22, 12, 88)])).toBe(44);
+  });
+
+  it("is the whole block when others only touch it, sit beside it or started before it", () => {
+    const host = block(100, 88, 50, 50);
+    const above = block(60, 88);
+    const beside = block(120, 40, 0, 50);
+    const after = block(188, 40, 50, 50);
+    expect(uncoveredHeight(host, [above, host, beside, after])).toBe(88);
   });
 });

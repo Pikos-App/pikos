@@ -192,6 +192,24 @@ function groupByPixelOverlap(blocks: CalendarBlock[]): CalendarBlock[][] {
   return runs;
 }
 
+/** How much of `block`, from its top, no other of the column's `drawn` blocks paints over. */
+export function uncoveredHeight(block: CalendarBlock, drawn: CalendarBlock[]): number {
+  const bottom = block.top + block.height;
+  const covering = drawn.filter(
+    (other) => other.top > block.top && other.top < bottom && sharesWidth(block, other)
+  );
+
+  return Math.min(bottom, ...covering.map((other) => other.top)) - block.top;
+}
+
+/** Blocks side by side in a split slot can meet a rounding error past each other's edge. */
+function sharesWidth(a: CalendarBlock, b: CalendarBlock): boolean {
+  const sharedPct =
+    Math.min(a.leftPct + a.widthPct, b.leftPct + b.widthPct) - Math.max(a.leftPct, b.leftPct);
+
+  return sharedPct > ROUNDING_SLACK;
+}
+
 /** How much of a drawn block is its title and time rows, which nothing may cover. */
 function titleZoneHeight(block: CalendarBlock, zoom: number): number {
   return block.isCompact ? block.height : Math.min(block.height, CASCADE_MIN_TOP_GAP_PX * zoom);
