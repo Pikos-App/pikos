@@ -583,9 +583,12 @@
 /* The slash and page-link menus draw as every other menu, from floatingPanel.ts; this is only
    their size. */
 .slash-menu {
-  max-height: 320px;
-  overflow-y: auto;
   width: 260px;
+}
+
+/* Scrolls inside the panel, so its fade leaves the panel's edge and shadow whole. */
+.slash-menu-items {
+  max-height: 312px;
 }
 
 .slash-menu-empty {

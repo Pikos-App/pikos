@@ -15,8 +15,10 @@ import {
   MENU_ITEM_DETAIL_CLASS,
   MENU_ITEM_TWO_LINE_CLASS,
   MENU_PANEL_CLASS,
+  MENU_SCROLL_CLASS,
 } from "@/shared/components/floatingPanel";
 import { Keyboard } from "@/shared/keyboard/registry";
+import { markHiddenContent } from "@/shared/utils/markHiddenContent";
 
 export interface LinkTarget {
   id: string;
@@ -93,30 +95,32 @@ export const PageLinkList = forwardRef<PageLinkListRef, PageLinkListProps>(
 
     return (
       <div aria-label="Link to page" className={cn("slash-menu", MENU_PANEL_CLASS)} role="listbox">
-        {items.map((item, index) => (
-          <button
-            aria-selected={index === selectedIndex}
-            className={cn(
-              MENU_ITEM_CLASS,
-              item.detail && MENU_ITEM_TWO_LINE_CLASS,
-              "hover:bg-accent"
-            )}
-            data-selected={index === selectedIndex}
-            key={item.id}
-            onMouseDown={(e) => {
-              e.preventDefault(); // keep focus in the editor
-              command(item);
-            }}
-            role="option"
-            tabIndex={-1}
-          >
-            <FileText aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate">{item.title || "Untitled"}</span>
-              {item.detail && <span className={MENU_ITEM_DETAIL_CLASS}>{item.detail}</span>}
-            </span>
-          </button>
-        ))}
+        <div className={cn("slash-menu-items", MENU_SCROLL_CLASS)} ref={markHiddenContent}>
+          {items.map((item, index) => (
+            <button
+              aria-selected={index === selectedIndex}
+              className={cn(
+                MENU_ITEM_CLASS,
+                item.detail && MENU_ITEM_TWO_LINE_CLASS,
+                "hover:bg-accent"
+              )}
+              data-selected={index === selectedIndex}
+              key={item.id}
+              onMouseDown={(e) => {
+                e.preventDefault(); // keep focus in the editor
+                command(item);
+              }}
+              role="option"
+              tabIndex={-1}
+            >
+              <FileText aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{item.title || "Untitled"}</span>
+                {item.detail && <span className={MENU_ITEM_DETAIL_CLASS}>{item.detail}</span>}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
     );
   }

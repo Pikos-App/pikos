@@ -87,5 +87,11 @@ export const MENU_EMPTY_CLASS = cn(
   "flex min-h-[calc(26px*var(--ui-text-scale,1))] items-center px-[calc(8px*var(--ui-text-scale,1))] text-base leading-[1.3] text-text-tertiary select-none"
 );
 
+/** A list of items that scrolls: its last visible row fades while there are more below, where a list
+ *  cut on a whole row looks complete. Pair it with `markHiddenContent`. */
+export const MENU_SCROLL_CLASS = cn(
+  "overflow-y-auto data-[more-below]:mask-b-from-[calc(100%-32px)]"
+);
+
 /** Between groups of items: the 8% hairline, inset to the items' text. */
 export const MENU_SEPARATOR_CLASS = cn("mx-[8px] my-[4px] h-px bg-border-hairline");

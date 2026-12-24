@@ -704,3 +704,47 @@ appTest("an empty page's prompt and a month's outer days are readable", async ({
     contrastRatio(rgbOf(inks[outer]!), await drawnBackground(numbers.nth(outer)))
   ).toBeGreaterThanOrEqual(4.5);
 });
+
+async function expectFadeUntilEnd(list: Locator) {
+  await expect(list).toHaveCSS("mask-image", /gradient/);
+  await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+  await expect(list).toHaveCSS("mask-image", "none");
+}
+
+appTest("a list with more below its last row fades there until its end", async ({ app }) => {
+  await quickAdd(app, "Fade check");
+  await openEditorForPage(app, "Fade check");
+  await app.keyboard.type("/");
+  const slash = app.locator(".slash-menu-items");
+  await expect(app.locator(".slash-menu"), "the menu keeps its own edge").toHaveCSS(
+    "mask-image",
+    "none"
+  );
+  await expectFadeUntilEnd(slash);
+  await app.keyboard.type("quote");
+  await expect(slash, "a list that fits has nothing to say").toHaveCSS("mask-image", "none");
+  await app.keyboard.press("Escape");
+
+  await app.keyboard.press(mod("Mod+k"));
+  const search = app.getByPlaceholder("Search pages, or > for commands…");
+  await search.fill(">");
+  const commands = app.locator("[role=dialog] .overflow-y-auto");
+  await expectFadeUntilEnd(commands);
+});
+
+appTest("a long title renamed in the list fades on the side it runs past", async ({ app }) => {
+  await quickAdd(app, "Order the standing desk frame and the walnut top before the sale ends");
+  const row = app.locator("[data-page-list-item]").filter({ hasText: "Order the standing desk" });
+  await row.dblclick();
+  const title = row.getByRole("textbox");
+  await expect(title).toBeFocused();
+
+  await app.keyboard.type("!");
+  await expect(title).toHaveAttribute("data-more-left");
+  await expect(title).not.toHaveAttribute("data-more-right");
+  await expect(title).toHaveCSS("mask-image", /gradient/);
+
+  await title.evaluate((el) => el.scrollTo({ left: 0 }));
+  await expect(title).toHaveAttribute("data-more-right");
+  await expect(title).not.toHaveAttribute("data-more-left");
+});

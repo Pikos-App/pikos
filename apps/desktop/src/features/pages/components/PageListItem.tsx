@@ -35,6 +35,7 @@ import { useInlineRename } from "@/shared/hooks/useInlineRename";
 import { useNow } from "@/shared/hooks/useNow";
 import type { SendDay } from "@/shared/hooks/usePageRowActions";
 import { useRowPicker } from "@/shared/hooks/useRowPicker";
+import { markHiddenContent } from "@/shared/utils/markHiddenContent";
 import { usePrefetchOnHover } from "@/shared/viewCache/usePrefetchOnHover";
 
 import { useDropSettle } from "../hooks/useDropSettle";
@@ -204,7 +205,7 @@ export function PageListItem({
                     // eslint-disable-next-line pikos/no-bare-outline-none -- the title is edited in place here, where the caret shows focus
                     "type-body -my-[0.2em] block py-[0.2em] leading-none font-medium! transition-[color] outline-none",
                     isRenaming
-                      ? "cursor-text overflow-hidden whitespace-nowrap caret-foreground"
+                      ? "cursor-text overflow-hidden whitespace-nowrap caret-foreground data-[more-left]:mask-l-from-[calc(100%-16px)] data-[more-right]:mask-r-from-[calc(100%-16px)]"
                       : "truncate",
                     isCompleted && !isRenaming && "text-subtle"
                   )}
@@ -243,7 +244,10 @@ export function PageListItem({
                         }
                       : undefined
                   }
-                  ref={inputRef as React.RefObject<HTMLSpanElement>}
+                  ref={(el) => {
+                    inputRef.current = el;
+                    return isRenaming ? markHiddenContent(el) : undefined;
+                  }}
                   role={isRenaming ? "textbox" : undefined}
                   suppressContentEditableWarning
                 >
