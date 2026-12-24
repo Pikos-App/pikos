@@ -905,6 +905,8 @@ appTest(
           name: today.replace(",", ""),
         });
         await expect(todayColumn.locator('[data-now-line="today"]')).toHaveCount(1);
+        const column = (await todayColumn.boundingBox())!;
+        expect(todayLine.x + todayLine.width).toBeCloseTo(column.x + column.width - 2, 0);
       }
     );
 
