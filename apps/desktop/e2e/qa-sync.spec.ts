@@ -8,6 +8,7 @@ import {
   dayLabel,
   expect,
   flushWrites,
+  hourLineY,
   mod,
   openCalendarMode,
   quickAdd,
@@ -1017,14 +1018,16 @@ appTest(
     await seedSynced(app);
     await openCalendarMode(app);
     const at3 = /Detached sprint, 3/;
-    const at4 = /Detached sprint, 4/;
+    const at6 = /Detached sprint, 6/;
 
     await appTest.step("SYNC-25 moving it while detached leaves one block", async () => {
       const moved = await findBlock(app, at3);
       const box = (await moved.boundingBox())!;
-      await dragBy(app, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 0, 60);
+      // Six is clear of the sample data on every weekday; a shared hour can fold the block into a "+1".
+      const toSix = (await hourLineY(app, 18)) - box.y;
+      await dragBy(app, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 0, toSix);
       await answerMove(app, "This date");
-      await expect(app.getByRole("button", { name: at4 })).toHaveCount(1);
+      await expect(app.getByRole("button", { name: at6 })).toHaveCount(1);
       await expect(app.getByRole("button", { name: at3 })).toHaveCount(0);
     });
 
@@ -1053,7 +1056,7 @@ appTest(
         });
         await openCalendarMode(app);
         const back = await findBlock(app, at3);
-        await expect(app.getByRole("button", { name: at4 })).toHaveCount(0);
+        await expect(app.getByRole("button", { name: at6 })).toHaveCount(0);
         await back.click();
         await expect(app.getByRole("dialog").getByRole("img", { name: LOCK_HINT })).toBeVisible();
       }
