@@ -792,13 +792,17 @@ appTest(
     await quickAdd(app, "Order the desk frame !high");
     await openEditorForPage(app, "Order the desk frame");
     await app.keyboard.type("Measure the alcove");
+    await app.keyboard.press("Enter");
+    await app.keyboard.type("``` ");
     const body = app.getByRole("textbox", { name: "Page content" }).getByText("Measure the alcove");
+    const codeLanguage = app.getByRole("combobox", { name: "Code language" });
     const title = app.getByLabel("Page title");
     const priority = app
       .getByRole("group", { name: "Page properties" })
       .getByRole("button", { name: "Priority: High" });
     const sizes = async () => ({
       body: await fontPx(body),
+      codeLanguage: await fontPx(codeLanguage),
       priority: await fontPx(priority),
       title: await fontPx(title),
     });
@@ -809,13 +813,14 @@ appTest(
         expect(measured.body).toBe(14);
         expect(measured.title).toBeLessThan(2 * measured.body);
         expect(measured.priority).toBeLessThanOrEqual(measured.body);
+        expect(measured.codeLanguage).toBeLessThanOrEqual(measured.body);
 
         return measured;
       }
     );
 
     await appTest.step(
-      "EDIT-31 at editor text 28 title, properties and body double together",
+      "EDIT-31 at editor text 28 title, properties, body and a code block's picker double together",
       async () => {
         const stepsFrom14To28 = 7;
         for (let step = 0; step < stepsFrom14To28; step++) await app.keyboard.press(mod("Mod+="));
@@ -825,7 +830,103 @@ appTest(
         expect(atLargest.body).toBe(2 * atDefault.body);
         expect(atLargest.title).toBeCloseTo(2 * atDefault.title, 0);
         expect(atLargest.priority).toBeCloseTo(2 * atDefault.priority, 0);
+        expect(atLargest.codeLanguage).toBeCloseTo(2 * atDefault.codeLanguage, 0);
       }
     );
+  }
+);
+
+const EVERY_KIND_OF_BLOCK = [
+  "# Garden plan",
+  "## Beds",
+  "### North wall",
+  "Dig the beds over before the frost.",
+  "- [ ] Order the seed potatoes",
+  "| Bed | Crop |\n| --- | --- |\n| One | Beans |",
+  "```\nwater(bed)\n```",
+].join("\n\n");
+
+appTest(
+  "at the largest editor size every kind of block grows in step and nothing around the page moves",
+  { tag: ["@EDIT-19"] },
+  async ({ app }) => {
+    await app.setViewportSize({ height: 1400, width: 1600 });
+    await quickAdd(app, "Garden notes");
+    const body = await openEditorForPage(app, "Garden notes");
+    await paste(body, EVERY_KIND_OF_BLOCK);
+    const blocks = {
+      body: body.getByText("Dig the beds over"),
+      code: body.locator("pre code"),
+      heading1: body.getByRole("heading", { level: 1 }),
+      heading2: body.getByRole("heading", { level: 2 }),
+      heading3: body.getByRole("heading", { level: 3 }),
+      tableCell: body.getByText("Beans"),
+      task: body.getByRole("paragraph").filter({ hasText: "Order the seed potatoes" }),
+    };
+    const chrome = [
+      app.getByRole("button", { exact: true, name: "Hide sidebar" }),
+      app.getByRole("button", { exact: true, name: "Settings" }),
+      app.getByRole("button", { exact: true, name: "New page" }),
+      app.getByRole("button", { exact: true, name: "Show calendar" }),
+      app.locator("[data-page-list-item]").filter({ hasText: "Garden notes" }),
+    ];
+    const chromeBoxes = () => Promise.all(chrome.map((part) => part.boundingBox()));
+    const sizes = async () => {
+      const entries = Object.entries(blocks).map(async ([name, block]) => [
+        name,
+        await fontPx(block),
+      ]);
+      return Object.fromEntries(await Promise.all(entries)) as Record<keyof typeof blocks, number>;
+    };
+    const before = await sizes();
+    const chromeBefore = await chromeBoxes();
+
+    for (let step = 0; step < 12; step++) await app.keyboard.press(mod("Mod+="));
+    await expect.poll(() => fontPx(blocks.body)).toBe(28);
+    const after = await sizes();
+
+    await appTest.step("EDIT-19 every kind of block keeps its size beside the body text", () => {
+      for (const name of Object.keys(blocks) as (keyof typeof blocks)[]) {
+        const share = (measured: typeof before) => measured[name] / measured.body;
+        expect.soft(share(after), name).toBeCloseTo(share(before), 1);
+      }
+      expect(after.heading1).toBeGreaterThan(after.heading2);
+      expect(after.heading2).toBeGreaterThan(after.heading3);
+      expect(after.heading3).toBeGreaterThanOrEqual(after.body);
+    });
+
+    await appTest.step("EDIT-19 the blocks stay in one column, one under the other", async () => {
+      const column = await body.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const { left, right } = el.getBoundingClientRect();
+        return {
+          left: left + parseFloat(style.paddingLeft),
+          right: right - parseFloat(style.paddingRight),
+          tops: [...el.children]
+            .map((child) => child.getBoundingClientRect())
+            .filter(({ height }) => height > 0)
+            .map(({ bottom, left: start, right: end, top }) => ({ bottom, end, start, top })),
+        };
+      });
+      expect(column.tops.length).toBeGreaterThanOrEqual(7);
+      for (const [i, block] of column.tops.entries()) {
+        expect(block.start).toBeGreaterThanOrEqual(column.left - 1);
+        expect(block.end).toBeLessThanOrEqual(column.right + 1);
+        const above = column.tops[i - 1];
+        if (above) expect(block.top).toBeGreaterThanOrEqual(above.bottom - 1);
+      }
+    });
+
+    await appTest.step("EDIT-19 the task's checkbox sits level with its text", async () => {
+      const checkbox = await body.getByRole("checkbox").boundingBox();
+      const text = await blocks.task.boundingBox();
+      if (!checkbox || !text) throw new Error("the task isn't showing");
+      const apart = checkbox.y + checkbox.height / 2 - (text.y + text.height / 2);
+      expect(Math.abs(apart)).toBeLessThanOrEqual(4);
+    });
+
+    await appTest.step("EDIT-19 the sidebar, list and header haven't moved", async () => {
+      expect(await chromeBoxes()).toEqual(chromeBefore);
+    });
   }
 );

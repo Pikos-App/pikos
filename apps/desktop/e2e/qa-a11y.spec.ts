@@ -1,6 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { test as appTest, expect, mod, quickAdd, seedSynced, sidebarCalendarRow } from "./fixtures";
+import {
+  test as appTest,
+  expect,
+  mod,
+  openCalendarMode,
+  quickAdd,
+  seedSynced,
+  sidebarCalendarRow,
+} from "./fixtures";
 
 const VAULT = {
   files: [{ content: "Quarterly planning notes.", path: "Projects/Q3 plan.md" }],
@@ -210,5 +218,190 @@ appTest(
         { steppedTo: true }
       );
     });
+  }
+);
+
+/** Each value a watched thing was drawn at, in order, with repeats dropped. */
+type Drawn = Record<string, number[]>;
+
+interface Film {
+  changedAt: number;
+  drawn: Drawn;
+  moving: Set<string>;
+}
+
+/** Films the window frame by frame: how far `title` is ticked and dimmed, where the list and its rows
+ *  sit, how a new notice shows, and every running animation that moves something. A fade isn't a
+ *  move, and the line draining along a notice's foot is its timer. */
+async function film(app: Page, title: string) {
+  await app.evaluate((title) => {
+    const footage: Film = { changedAt: performance.now(), drawn: {}, moving: new Set() };
+    (window as unknown as { __film: Film }).__film = footage;
+    const stillness = ["opacity", "color", "backgroundColor"];
+    const INSTANT_BELOW_MS = 1;
+    const noticesBefore = new Set(document.querySelectorAll('[role="alert"]'));
+
+    const note = (what: string, value: number) => {
+      const values = (footage.drawn[what] ??= []);
+      if (values[values.length - 1] === value) return;
+      values.push(value);
+      footage.changedAt = performance.now();
+    };
+    const opacityOf = (el: Element) => Number(getComputedStyle(el).opacity);
+
+    function frame() {
+      if ((window as unknown as { __film: Film }).__film !== footage) return;
+
+      const copy = document.querySelector("[data-tick-copy]");
+      const copyTick = copy?.querySelector(".task-checkbox svg");
+      if (copy) note("leaving row's x", copy.getBoundingClientRect().x);
+      if (copyTick) note("leaving row's tick", opacityOf(copyTick));
+
+      for (const block of document.querySelectorAll('[aria-label="Week calendar"] button')) {
+        const blockTick = block.querySelector(".task-checkbox svg");
+        if (!blockTick || !block.textContent?.includes(title)) continue;
+        note("block's tick", opacityOf(blockTick));
+        note("block's title", opacityOf(block));
+      }
+
+      for (const row of document.querySelectorAll("[data-page-list-item]")) {
+        const name = row.querySelector("[data-row-title]")?.textContent ?? "";
+        note(`${name} row's x`, row.getBoundingClientRect().x);
+        note(`${name} row's y`, row.getBoundingClientRect().y);
+      }
+
+      for (const notice of document.querySelectorAll('[role="alert"]')) {
+        if (noticesBefore.has(notice)) continue;
+        const name = notice.getAttribute("aria-label") ?? "";
+        note(`${name} notice's y`, notice.getBoundingClientRect().y);
+        note(`${name} notice's opacity`, opacityOf(notice));
+      }
+
+      for (const animation of document.getAnimations()) {
+        const effect = animation.effect as KeyframeEffect;
+        const target = effect.target;
+        const isInstant = Number(effect.getTiming().duration) < INSTANT_BELOW_MS;
+        const isTimer = target?.hasAttribute("data-toast-countdown") ?? false;
+        if (isInstant || isTimer) continue;
+        const moved = effect
+          .getKeyframes()
+          .flatMap((keyframe) => Object.keys(keyframe))
+          .filter((key) => !["composite", "computedOffset", "easing", "offset"].includes(key))
+          .filter((key) => !stillness.includes(key) && !/^border\w+Color$/.test(key));
+        for (const property of moved) {
+          footage.moving.add(
+            `${property} on ${target?.tagName} "${target?.getAttribute("class")}"`
+          );
+        }
+      }
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }, title);
+}
+
+/** What was filmed, once nothing watched has changed for a while. */
+async function footageOf(app: Page): Promise<{ drawn: Drawn; moving: string[] }> {
+  await app.waitForFunction(
+    () => performance.now() - (window as unknown as { __film: Film }).__film.changedAt > 500
+  );
+  return app.evaluate(() => {
+    const { drawn, moving } = (window as unknown as { __film: Film }).__film;
+    return { drawn, moving: [...moving] };
+  });
+}
+
+/** The values passed through on the way from the first to the last: none when it snapped. */
+function between(values: number[] | undefined): number[] {
+  if (!values || values.length === 0) throw new Error("never on screen while filmed");
+  const [from, to] = [values[0]!, values[values.length - 1]!];
+  return values.filter((v) => v > Math.min(from, to) && v < Math.max(from, to));
+}
+
+/** Ticks `title` and undoes it, closes and opens the sidebar, then deletes the page, filming each. */
+async function filmEachAction(app: Page, title: string) {
+  const row = app.locator("[data-page-list-item]").filter({ hasText: title });
+  const act = async (action: () => Promise<void>) => {
+    await film(app, title);
+    await action();
+    return footageOf(app);
+  };
+
+  const tick = await act(async () => {
+    await row.getByRole("checkbox", { name: `Complete ${title}` }).click();
+    await expect(row).toHaveCount(0);
+  });
+  const undo = await act(async () => {
+    await app
+      .getByRole("alert", { name: "Completed 1 page" })
+      .getByRole("button", { name: "Undo" })
+      .click();
+    await expect(row).toBeVisible();
+  });
+  const close = await act(async () => {
+    await app.getByRole("button", { name: "Hide sidebar" }).click();
+    await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
+  });
+  const open = await act(async () => {
+    await app.getByRole("button", { name: "Show sidebar" }).click();
+    await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
+  });
+  const deletion = await act(async () => {
+    await row.click({ button: "right" });
+    await app.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(app.getByRole("alert", { name: `Deleted “${title}”` })).toBeVisible();
+  });
+
+  return { close, deletion, open, tick, undo };
+}
+
+appTest(
+  "a tick, the sidebar and the undo notice ease, and with Reduce motion on nothing moves",
+  { tag: ["@A11Y-05"] },
+  async ({ app }) => {
+    const [eased, still, below] = ["Water the ferns", "Post the parcel", "Book the dentist"];
+    for (const title of [eased, still, below]) await quickAdd(app, `${title} today`);
+    await app
+      .getByRole("button", { name: /^Today/ })
+      .first()
+      .click();
+    await openCalendarMode(app);
+    await expect(app.locator("[data-page-list-item]")).toHaveCount(3);
+
+    const moved = await filmEachAction(app, eased);
+
+    await appTest.step("A11Y-05 the tick and the dimmed title ease in, and back out", () => {
+      expect(between(moved.tick.drawn["leaving row's tick"])).not.toEqual([]);
+      for (const { drawn } of [moved.tick, moved.undo]) {
+        expect(between(drawn["block's tick"])).not.toEqual([]);
+        expect(between(drawn["block's title"])).not.toEqual([]);
+      }
+      expect(moved.tick.drawn["block's title"]?.slice(-1)).toEqual([0.5]);
+      expect(moved.undo.drawn["block's title"]?.slice(-1)).toEqual([1]);
+    });
+
+    await appTest.step("A11Y-05 the sidebar slides shut and open", () => {
+      expect(between(moved.close.drawn[`${below} row's x`])).not.toEqual([]);
+      expect(between(moved.open.drawn[`${below} row's x`])).not.toEqual([]);
+    });
+
+    await appTest.step("A11Y-05 the undo notice rises as it fades in", () => {
+      expect(between(moved.deletion.drawn[`Deleted “${eased}” notice's y`])).not.toEqual([]);
+      expect(between(moved.deletion.drawn[`Deleted “${eased}” notice's opacity`])).not.toEqual([]);
+    });
+
+    await app.emulateMedia({ reducedMotion: "reduce" });
+    const reduced = await filmEachAction(app, still);
+
+    for (const [action, { drawn, moving }] of Object.entries(reduced)) {
+      await appTest.step(`A11Y-05 with Reduce motion on nothing moves: ${action}`, () => {
+        expect(moving).toEqual([]);
+        const slid = Object.entries(drawn).filter(([, values]) => new Set(values).size > 2);
+        expect(slid).toEqual([]);
+      });
+    }
+    expect(reduced.tick.drawn["block's title"]).toEqual([1, 0.5]);
+    expect(new Set(reduced.close.drawn[`${below} row's x`]).size).toBe(2);
   }
 );

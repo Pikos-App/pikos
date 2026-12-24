@@ -31,9 +31,14 @@ function allDayCells(app: Page) {
   return calendarOf(app).getByLabel(/^All-day events,/);
 }
 
-async function centerX(locator: Locator) {
+async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
   if (!box) throw new Error("no box to aim at");
+  return box;
+}
+
+async function centerX(locator: Locator) {
+  const box = await boxOf(locator);
   return box.x + box.width / 2;
 }
 
@@ -1047,6 +1052,76 @@ appTest(
   }
 );
 
+/** The height of the box that clips a one-line title, in ems. */
+function titleBoxEms(title: Locator) {
+  return title.evaluate(
+    (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).fontSize)
+  );
+}
+
+/** The system font's letters, descenders included, take this much of a line. */
+const LETTERS_EMS = 1.19;
+
+/** A box's corner radius as a share of its width: at a half it draws as a circle. */
+function cornerShare(box: Locator) {
+  return box.evaluate((el) => {
+    const radius = getComputedStyle(el).borderTopLeftRadius;
+    const isShare = radius.endsWith("%");
+
+    return isShare
+      ? parseFloat(radius) / 100
+      : parseFloat(radius) / el.getBoundingClientRect().width;
+  });
+}
+
+appTest(
+  "calendar titles, checkboxes and the folded hours keep their shape at every text size",
+  { tag: ["@CAL-43"] },
+  async ({ app }) => {
+    await quickAdd(app, "Strategy day today");
+    await openCalendarMode(app);
+    const bar = calendarOf(app).getByRole("button", { name: /^Strategy day, all day, / });
+    const month = app.getByRole("region", { name: "Month calendar" });
+    const chip = month.getByRole("button", { exact: true, name: "Strategy day" });
+
+    for (const size of [10, 14, 28]) {
+      await setCalendarTextSize(app, size);
+
+      await appTest.step(`CAL-43 at ${size} both folded bands show their arrow whole`, async () => {
+        for (const name of [/^Expand 12am to/, /^Expand .* to 12am$/]) {
+          const band = calendarOf(app).getByRole("button", { name }).first();
+          const [first, arrow, last] = await Promise.all([
+            boxOf(band.locator("span").first()),
+            boxOf(band.locator("svg")),
+            boxOf(band.locator("span").last()),
+          ]);
+          const outer = await boxOf(band);
+          expect.soft(arrow.height).toBeGreaterThan(size / 2);
+          expect.soft(arrow.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
+          expect.soft(arrow.y + arrow.height).toBeLessThanOrEqual(last.y + 1);
+          expect.soft(last.y + last.height).toBeLessThanOrEqual(outer.y + outer.height + 1);
+        }
+      });
+
+      await appTest.step(`CAL-43 at ${size} an all-day bar's title and checkbox`, async () => {
+        expect
+          .soft(await titleBoxEms(bar.getByText("Strategy day")))
+          .toBeGreaterThanOrEqual(LETTERS_EMS);
+        expect.soft(await cornerShare(bar.locator(".task-checkbox"))).toBeLessThan(0.33);
+      });
+
+      await appTest.step(`CAL-43 at ${size} a month chip's title and checkbox`, async () => {
+        await app.keyboard.press("m");
+        expect
+          .soft(await titleBoxEms(chip.getByText("Strategy day")))
+          .toBeGreaterThanOrEqual(LETTERS_EMS);
+        expect.soft(await cornerShare(chip.locator(".task-checkbox"))).toBeLessThan(0.33);
+        await app.keyboard.press("w");
+      });
+    }
+  }
+);
+
 appTest(
   "at the densest step a 15- and a 30-minute page back to back are as tall as their time and stack",
   { tag: ["@CAL-23"] },
@@ -1496,5 +1571,135 @@ appTest(
 
     expect(frames.length).toBeGreaterThan(0);
     expect(frames.filter((count) => count !== titles.length)).toEqual([]);
+  }
+);
+
+appTest(
+  "a multi-day page draws one unbroken bar in each month row it crosses",
+  { tag: ["@CAL-10"] },
+  async ({ app }) => {
+    await openCalendarMode(app);
+    const columns = allDayCells(app);
+    const first = await boxOf(columns.first());
+    const last = await boxOf(columns.last());
+    const middleOf = (box: typeof first) => ({
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+    });
+    await drag(app, middleOf(first), middleOf(last));
+    await nameTitle(app, "Field trip");
+
+    await app.keyboard.press("m");
+    const month = app.getByRole("region", { name: "Month calendar" });
+    const bars = month.getByRole("button", { exact: true, name: "Field trip" });
+    await expect(bars).toHaveCount(1);
+    const days = month.getByLabel(/^Events on /);
+    const SECOND_WEEKS_WEDNESDAY = 10;
+    const from = await boxOf(bars);
+    const grabbedAt = { x: from.x + 20, y: from.y + from.height / 2 };
+    await drag(app, grabbedAt, middleOf(await boxOf(days.nth(SECOND_WEEKS_WEDNESDAY))));
+
+    await appTest.step("CAL-10 one bar a week row, from its first day to its last", async () => {
+      await expect(bars).toHaveCount(2);
+      const DAYS = 7;
+      const rowsOfDays = [
+        [SECOND_WEEKS_WEDNESDAY, 2 * DAYS - 1],
+        [2 * DAYS, SECOND_WEEKS_WEDNESDAY + DAYS - 1],
+      ] as const;
+      for (const [row, [start, end]] of rowsOfDays.entries()) {
+        const bar = await boxOf(bars.nth(row));
+        const startDay = await boxOf(days.nth(start));
+        const endDay = await boxOf(days.nth(end));
+        const CELL_INSET = 6;
+        expect(Math.abs(bar.x - startDay.x)).toBeLessThanOrEqual(CELL_INSET);
+        expect(Math.abs(bar.x + bar.width - (endDay.x + endDay.width))).toBeLessThanOrEqual(
+          CELL_INSET
+        );
+        expect(bar.y).toBeGreaterThan(startDay.y);
+        expect(bar.y + bar.height).toBeLessThanOrEqual(startDay.y + startDay.height);
+      }
+    });
+
+    await appTest.step("CAL-10 nothing cuts across a bar between its days", async () => {
+      for (const bar of await bars.all()) {
+        const isWhole = await bar.evaluate((el) => {
+          const { height, left, right, top } = el.getBoundingClientRect();
+          for (let x = left + 2; x < right - 2; x += 4) {
+            if (!el.contains(document.elementFromPoint(x, top + height / 2))) return false;
+          }
+          return true;
+        });
+        expect(isWhole).toBe(true);
+      }
+    });
+  }
+);
+
+/** How many of a clipped title's characters show whole. */
+function charactersShown(title: Locator) {
+  return title.evaluate((el) => {
+    const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
+    let clip = el;
+    while (getComputedStyle(clip).overflowX === "visible" && clip.parentElement)
+      clip = clip.parentElement;
+    const { bottom, right } = clip.getBoundingClientRect();
+    const range = document.createRange();
+    let shown = 0;
+    for (let i = 0; text && i < (text.textContent ?? "").length; i++) {
+      range.setStart(text, i);
+      range.setEnd(text, i + 1);
+      const letter = range.getBoundingClientRect();
+      const isInside = letter.right <= right + 0.5 && letter.bottom <= bottom + 0.5;
+      if (letter.width > 0 && isInside) shown++;
+    }
+    return shown;
+  });
+}
+
+appTest(
+  "calendar text at 10 shows more of each title than at 12, and the times stay whole",
+  { tag: ["@CAL-16"] },
+  async ({ app }) => {
+    const title = "Quarterly planning review with the whole design team and guests";
+    const day = title.replace("review", "offsite");
+    await quickAdd(app, `${title} today 9am for 2h`);
+    await quickAdd(app, `${day} today`);
+    await openCalendarMode(app);
+    await expect(allDayCells(app)).toHaveCount(7);
+
+    const measure = async (size: number) => {
+      await setCalendarTextSize(app, size);
+      const block = calendarOf(app).locator("[data-block-title]").filter({ hasText: title });
+
+      await appTest.step(
+        `CAL-16 at ${size} the hours and the block's time show whole`,
+        async () => {
+          const hours = await Promise.all(
+            [9, 10, 11, 12, 13].map((hour) => boxOf(gutterLabel(app, hour)))
+          );
+          const gutterEnd = (await boxOf(allDayCells(app).first())).x;
+          for (const [i, hour] of hours.entries()) {
+            const next = hours[i + 1];
+            expect(hour.x).toBeGreaterThanOrEqual(0);
+            expect(hour.x + hour.width).toBeLessThanOrEqual(gutterEnd);
+            if (next) expect(hour.y + hour.height).toBeLessThan(next.y);
+          }
+          const time = calendarOf(app).getByText(/^9.11am$/);
+          await expect(time).toBeVisible();
+          expect(await time.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        }
+      );
+
+      return {
+        allDay: await charactersShown(calendarOf(app).getByText(day)),
+        timed: await charactersShown(block),
+      };
+    };
+    const at10 = await measure(10);
+    const at12 = await measure(12);
+
+    expect(at12.timed).toBeGreaterThan(5);
+    expect(at10.timed).toBeGreaterThan(at12.timed);
+    expect(at10.allDay).toBeGreaterThan(at12.allDay);
   }
 );

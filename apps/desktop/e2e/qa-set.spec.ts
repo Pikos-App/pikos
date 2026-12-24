@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import type { Locator, Page } from "@playwright/test";
 
 import {
@@ -327,6 +329,64 @@ appTest(
   }
 );
 
+/** The version the app bundle ships with, which macOS shows for it. */
+const BUNDLE_VERSION = (
+  JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8")) as {
+    version: string;
+  }
+).version;
+
+appTest(
+  "About shows the version, keeps the automatic update setting and links to the site",
+  { tag: ["@SET-07"] },
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "SET-07 relaunches, and the mock keeps nothing across one");
+    const auto = settingsOf(app).getByRole("switch", { name: "Check for updates automatically" });
+    const relaunch = async () => {
+      await app.reload();
+      await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
+      await openSettings(app);
+    };
+    await openSettings(app);
+
+    await appTest.step("SET-07 the version reads right", async () => {
+      await expect(settingsOf(app).getByText(/^Version /)).toHaveText(
+        `Version ${BUNDLE_VERSION} (dev)`
+      );
+    });
+
+    await appTest.step(
+      "SET-07 the automatic check turns off and on, and each persists",
+      async () => {
+        await expect(auto).toBeChecked();
+        await auto.click();
+        await expect(auto).not.toBeChecked();
+        await relaunch();
+        await expect(auto).not.toBeChecked();
+        await auto.click();
+        await expect(auto).toBeChecked();
+        await relaunch();
+        await expect(auto).toBeChecked();
+      }
+    );
+
+    await appTest.step("SET-07 Website and Release notes open their pages", async () => {
+      const opened = () =>
+        app.evaluate(() =>
+          (
+            window as unknown as { __PIKOS_PLATFORM_CALLS__: { args: unknown[]; method: string }[] }
+          ).__PIKOS_PLATFORM_CALLS__
+            .filter((c) => c.method === "openExternal")
+            .map((c) => c.args[0])
+        );
+      await settingsOf(app).getByRole("button", { exact: true, name: "Website" }).click();
+      expect(await opened()).toEqual(["https://pikos.app"]);
+      await settingsOf(app).getByRole("button", { exact: true, name: "Release notes" }).click();
+      expect(await opened()).toEqual(["https://pikos.app", "https://pikos.app/release-notes"]);
+    });
+  }
+);
+
 // SET-10 stays manual: Help → Report a Bug builds its URL in the native menu, which the lane
 // can't reach. This covers the Settings half, untagged because it can't claim the row.
 appTest(
@@ -508,3 +568,97 @@ appTest(
     );
   }
 );
+
+interface DrawnMark {
+  ink: number;
+  width: number;
+}
+
+/** Each icon and colour dot on screen: its width, and the share of its box its lines fill, which
+ *  stays put as an icon grows and climbs when its lines close up. */
+async function drawnMarks(
+  app: Page,
+  surface: Locator,
+  reader: Page
+): Promise<Map<string, DrawnMark>> {
+  await app.mouse.move(0, 0);
+  const shown = await surface.locator("svg.lucide:visible, .color-dot:visible").evaluateAll((els) =>
+    els.flatMap((el) => {
+      const { bottom, height, width, x, y } = el.getBoundingClientRect();
+      const isCutOff = y < 0 || bottom > window.innerHeight;
+      if (isCutOff) return [];
+
+      const label = el.closest("button, a")?.ariaLabel;
+      return [{ box: { height, width, x, y }, name: [el.getAttribute("class"), label].join() }];
+    })
+  );
+  const png = (await app.screenshot({ animations: "disabled" })).toString("base64");
+  const inks = await reader.evaluate(
+    async ({ boxes, data, pageWidth }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      if (!context) throw new Error("no 2d context to read the icons with");
+      context.drawImage(image, 0, 0);
+      const ratio = image.width / pageWidth;
+      return boxes.map(({ height, width, x, y }) => {
+        const box = [x, y, width, height].map((n) => Math.round(n * ratio)) as [
+          number,
+          number,
+          number,
+          number,
+        ];
+        const greens = [...context.getImageData(...box).data].filter((_, i) => i % 4 === 1);
+        const contrasts = greens.map((green) => Math.abs(green - (greens[0] ?? 0)));
+        const strongest = Math.max(...contrasts, 1);
+        return contrasts.reduce((sum, c) => sum + c / strongest, 0) / contrasts.length;
+      });
+    },
+    { boxes: shown.map(({ box }) => box), data: png, pageWidth: app.viewportSize()?.width ?? 0 }
+  );
+  return new Map(shown.map(({ box, name }, i) => [name, { ink: inks[i] ?? 0, width: box.width }]));
+}
+
+for (const [size, scale] of [
+  ["115%", 1.15],
+  ["200%", 2],
+] as const) {
+  appTest(
+    `every icon and folder dot grows with the interface text at ${size} and keeps its lines apart`,
+    { tag: ["@SET-05:2"] },
+    async ({ app }) => {
+      await app.setViewportSize({ height: 1300, width: 2400 });
+      await createFolder(app, "Garden");
+      const reader = await app.context().newPage();
+      await app.bringToFront();
+
+      const atSize = async (interfaceText: string) => {
+        await openSettings(app);
+        await pickIn(app, "Interface text size", interfaceText);
+        await expect(app.getByRole("button", { exact: true, name: "85%" })).toBeHidden();
+        const settings = await drawnMarks(app, settingsOf(app), reader);
+        await app.keyboard.press(mod("Mod+,"));
+        await expect(settingsOf(app)).toBeHidden();
+
+        return { settings, workspace: await drawnMarks(app, app.locator("body"), reader) };
+      };
+      const normal = await atSize("100%");
+      const larger = await atSize(size);
+
+      for (const surface of ["workspace", "settings"] as const) {
+        await appTest.step(`SET-05 the ${surface} at ${size}`, () => {
+          const pairs = [...normal[surface]].flatMap(([name, before]) => {
+            const after = larger[surface].get(name);
+            return after ? [{ after, before, name }] : [];
+          });
+          expect(pairs.length).toBeGreaterThan(5);
+          for (const { after, before, name } of pairs) {
+            expect.soft(after.width / before.width, `${name} grows`).toBeCloseTo(scale, 1);
+            expect.soft(after.ink / before.ink, `${name} stays crisp`).toBeLessThan(1.25);
+          }
+        });
+      }
+    }
+  );
+}

@@ -862,6 +862,89 @@ async fn a_markdown_export_writes_the_tree_and_carries_every_image_from_a_moved_
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Each `open…close` target in `text`, as Obsidian reads an image's path or a page link.
+fn targets<'a>(text: &'a str, open: &str, close: char) -> Vec<&'a str> {
+    text.split(open)
+        .skip(1)
+        .map(|rest| rest.split(close).next().unwrap())
+        .collect()
+}
+
+// qa: EXP-04
+#[tokio::test]
+async fn an_export_opens_as_a_vault_with_every_image_and_page_link_leading_to_a_file() {
+    let pool = test_pool().await;
+    let root = std::env::temp_dir().join(format!("pkos_vault_{}", uuid::Uuid::new_v4()));
+    let assets_dir = root.join("workspace").join("assets");
+    std::fs::create_dir_all(&assets_dir).unwrap();
+    for name in [NEW_IMAGE, OLD_IMAGE, IMPORTED_IMAGE] {
+        std::fs::write(assets_dir.join(name), name.as_bytes()).unwrap();
+    }
+    insert_test_folder(&pool, "f1", "Trips & plans")
+        .await
+        .unwrap();
+    let mut doc: serde_json::Value = serde_json::from_str(&page_with_images()).unwrap();
+    let link = |id: &str, label: Option<&str>| {
+        serde_json::json!({ "type": "pageLink", "attrs": {
+            "pageId": id, "title": "An old title", "label": label } })
+    };
+    doc["content"].as_array_mut().unwrap().push(
+        serde_json::json!({ "type": "paragraph", "content": [
+            link("p1", None), link("p2", Some("the list")), link("p3", None)
+        ] }),
+    );
+    for (id, title) in [
+        ("p1", "Paris"),
+        ("p2", "Packing list"),
+        ("p3", "Été 2026, day 1"),
+    ] {
+        insert_rich_page(&pool, id, title, &doc.to_string(), "", 0, "[\"travel\"]").await;
+    }
+    sqlx::query("UPDATE pages SET folder_id = 'f1' WHERE id = 'p1'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let out = root.join("export");
+
+    write_markdown_export(&pool, &out, &assets_dir, false)
+        .await
+        .unwrap();
+
+    let files = [
+        out.join("Trips & plans").join("Paris.md"),
+        out.join("Packing list.md"),
+        out.join("Été 2026, day 1.md"),
+    ];
+    let names: Vec<_> = files
+        .iter()
+        .map(|file| file.file_stem().unwrap().to_str().unwrap())
+        .collect();
+    for file in &files {
+        let text = std::fs::read_to_string(file).unwrap();
+        let (properties, body) = text
+            .strip_prefix("---\n")
+            .and_then(|rest| rest.split_once("\n---\n"))
+            .expect("properties come first, fenced");
+        assert!(properties.starts_with("title: "), "{properties}");
+
+        let images = targets(body, "](", ')');
+        assert_eq!(images.len(), 3, "{body}");
+        for image in images {
+            assert!(
+                file.parent().unwrap().join(image).is_file(),
+                "{image} in {file:?}"
+            );
+        }
+        let links = targets(body, "[[", ']');
+        assert_eq!(links.len(), 3, "{body}");
+        for link in links {
+            let name = link.split('|').next().unwrap();
+            assert!(names.contains(&name), "[[{link}]] in {file:?}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // The export this test writes, committed; `roundtrip.dom.test.ts` imports it back.
 const MARKDOWN_TITLES_VAULT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
