@@ -176,6 +176,7 @@ appTest(
       await app.keyboard.press("Enter");
       await expect(app.getByRole("menuitem", { name: "Restore" })).toBeFocused();
       await app.keyboard.press("ArrowDown");
+      await expect(app.getByRole("menuitem", { name: "Delete forever" })).toBeFocused();
       await app.keyboard.press("Enter");
       const confirm = app.getByRole("alertdialog", { name: "Delete this page forever?" });
       await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
