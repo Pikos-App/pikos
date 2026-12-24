@@ -32,6 +32,7 @@ import {
   DB,
   drive,
   eventually,
+  fillsScreen,
   LOG,
   pidOf,
   runRows,
@@ -214,7 +215,7 @@ runRows(() => {
     "full screen fills the screen and shows the whole week",
     eventually(() => {
       const now = layout();
-      return now.width > 1480 && now.columns === 7 && !now.overflows;
+      return fillsScreen() && now.columns === 7 && !now.overflows;
     })
   );
   windowState("normal");
