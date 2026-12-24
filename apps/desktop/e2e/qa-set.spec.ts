@@ -586,7 +586,8 @@ async function drawnMarks(
     els.flatMap((el) => {
       const { bottom, height, width, x, y } = el.getBoundingClientRect();
       const isCutOff = y < 0 || bottom > window.innerHeight;
-      if (isCutOff) return [];
+      const isFadedOut = !el.checkVisibility({ opacityProperty: true });
+      if (isCutOff || isFadedOut) return [];
 
       const label = el.closest("button, a")?.ariaLabel;
       return [{ box: { height, width, x, y }, name: [el.getAttribute("class"), label].join() }];
