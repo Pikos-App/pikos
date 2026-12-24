@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { useNow } from "@/shared/hooks/useNow";
+import { useWindowButtonsOverlay } from "@/shared/hooks/useWindowButtonsOverlay";
 
 interface CalendarHeaderProps {
   dayCount: CalendarDayCount;
@@ -29,6 +30,7 @@ export function CalendarHeader({
   const isMonth = viewMode === "month";
   const isDay = viewMode === "day";
   const { weekStart } = useAppSettings();
+  const windowButtonsOverlay = useWindowButtonsOverlay();
   const visibleDays = buildCalendarDays(referenceDate, dayCount, weekStart);
   const first = visibleDays[0]!;
   const last = visibleDays[visibleDays.length - 1]!;
@@ -48,6 +50,7 @@ export function CalendarHeader({
         aria-label={`Visible ${unit}`}
         aria-live="polite"
         className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden pl-1 whitespace-nowrap"
+        data-tauri-drag-region={windowButtonsOverlay || undefined}
         title={rangeLabel ? `${monthTitle}, ${rangeLabel}` : monthTitle}
       >
         <span className="type-heading-sm shrink-0 font-semibold! text-foreground">

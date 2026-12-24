@@ -7,6 +7,7 @@ import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
 import { SEGMENT_TRACK_CLASS, segmentClass } from "@/shared/components/segmented";
 import { useUI } from "@/shared/context/UIContext";
 import {
+  TITLE_BAR_ROW,
   useWindowButtonsOverlay,
   WINDOW_BUTTONS_INSET,
 } from "@/shared/hooks/useWindowButtonsOverlay";
@@ -22,7 +23,10 @@ interface RightPanelHeaderProps {
   more?: ReactNode;
 }
 
-const SEGMENT_WIDTH_CLASS = "w-[calc(1.75rem*var(--ui-text-scale,1))]";
+/** Its height stops where the track is as tall as the row's icon buttons at the largest text size,
+ *  because the row stays level with the window buttons and can't grow. */
+const SEGMENT_SIZE_CLASS =
+  "h-[min(calc(1.5rem*var(--ui-text-scale,1)),44px)] w-[calc(1.75rem*var(--ui-text-scale,1))]";
 
 export function RightPanelHeader({ actions, children, more }: RightPanelHeaderProps) {
   const ui = useUI();
@@ -33,7 +37,8 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
   return (
     <div
       className={cn(
-        "flex h-[calc(52px*var(--ui-text-scale,1))] shrink-0 items-center gap-2 border-border pr-3 pl-2",
+        "flex shrink-0 items-center gap-2 border-border pr-3 pl-2",
+        TITLE_BAR_ROW,
         clearsWindowButtons && WINDOW_BUTTONS_INSET
       )}
       data-tauri-drag-region={windowButtonsOverlay || undefined}
@@ -55,7 +60,7 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
             <button
               aria-label="Show page"
               aria-pressed={ui.rightPanel === "editor"}
-              className={cn(segmentClass(ui.rightPanel === "editor"), SEGMENT_WIDTH_CLASS)}
+              className={cn(segmentClass(ui.rightPanel === "editor"), SEGMENT_SIZE_CLASS)}
               onClick={() => ui.setRightPanel("editor")}
               type="button"
             >
@@ -73,7 +78,7 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
             <button
               aria-label="Show calendar"
               aria-pressed={ui.rightPanel === "calendar"}
-              className={cn(segmentClass(ui.rightPanel === "calendar"), SEGMENT_WIDTH_CLASS)}
+              className={cn(segmentClass(ui.rightPanel === "calendar"), SEGMENT_SIZE_CLASS)}
               onClick={() => ui.setRightPanel("calendar")}
               type="button"
             >
@@ -89,7 +94,12 @@ export function RightPanelHeader({ actions, children, more }: RightPanelHeaderPr
       </div>
 
       {/* Keeps its width when a view has no More, so the switcher sits still between views. */}
-      <div className="ui-control flex shrink-0 items-center justify-center">{more}</div>
+      <div
+        className="ui-control flex shrink-0 items-center justify-center"
+        data-tauri-drag-region={windowButtonsOverlay || undefined}
+      >
+        {more}
+      </div>
     </div>
   );
 }
