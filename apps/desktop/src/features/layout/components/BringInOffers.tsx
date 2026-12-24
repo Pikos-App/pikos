@@ -3,6 +3,15 @@ import { useImportBatch } from "@/shared/context/ImportContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { type SettingsSection, useUI } from "@/shared/context/UIContext";
 
+function useOpenSettings() {
+  const { setSettingsOpen, setSettingsSection } = useUI();
+
+  return (section: SettingsSection) => {
+    setSettingsSection(section);
+    setSettingsOpen(true);
+  };
+}
+
 interface OfferProps {
   action: string;
   question: string;
@@ -10,27 +19,27 @@ interface OfferProps {
 }
 
 function Offer({ action, question, section }: OfferProps) {
-  const { setSettingsOpen, setSettingsSection } = useUI();
-
-  function openSection() {
-    setSettingsSection(section);
-    setSettingsOpen(true);
-  }
+  const openSettings = useOpenSettings();
 
   return (
     <p className="text-sm text-text-tertiary">
       {question}{" "}
-      <Button onClick={openSection} variant="link">
+      <Button onClick={() => openSettings(section)} variant="link">
         {action}
       </Button>
     </p>
   );
 }
 
+function useHasConnectedCalendar() {
+  const { folders } = usePages();
+
+  return folders.some((folder) => folder.isExternalCalendar);
+}
+
 /** Gone once a calendar is connected. */
 export function ConnectCalendarOffer() {
-  const { folders } = usePages();
-  const hasConnectedCalendar = folders.some((folder) => folder.isExternalCalendar);
+  const hasConnectedCalendar = useHasConnectedCalendar();
   if (hasConnectedCalendar) return null;
 
   return (
@@ -39,6 +48,21 @@ export function ConnectCalendarOffer() {
       question="Keep your events in another app?"
       section="calendar-sync"
     />
+  );
+}
+
+/** The same offer at the foot of a first launch's Today, quiet so the invitation above it leads. */
+export function QuietCalendarOffer() {
+  const openSettings = useOpenSettings();
+  const hasConnectedCalendar = useHasConnectedCalendar();
+  if (hasConnectedCalendar) return null;
+
+  return (
+    <div className="mt-auto flex shrink-0 justify-center py-[calc(16px*var(--ui-text-scale,1))]">
+      <Button onClick={() => openSettings("calendar-sync")} variant="link-quiet">
+        Connect a calendar
+      </Button>
+    </div>
   );
 }
 

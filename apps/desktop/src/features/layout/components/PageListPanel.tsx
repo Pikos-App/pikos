@@ -54,7 +54,7 @@ import { captureListMotion, playListMotion, registerListMotion } from "@/shared/
 import { flipStatusLabel } from "@/shared/utils/flipStatusLabel";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
-import { ConnectCalendarOffer, ImportOffer } from "./BringInOffers";
+import { ConnectCalendarOffer, ImportOffer, QuietCalendarOffer } from "./BringInOffers";
 import { PageListEmptyState } from "./PageListEmptyState";
 import { PageListHeader, viewName } from "./PageListHeader";
 
@@ -1015,6 +1015,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
             <ImportOffer />
           </div>
         )}
+        {isTodayView && invitesFirstPage && <QuietCalendarOffer />}
       </div>
 
       {hasMultiSelection && (

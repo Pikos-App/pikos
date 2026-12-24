@@ -755,7 +755,7 @@ test("8 First run @tour", async ({ page }) => {
 
     await t.capture(1, "First launch", async () => {
       await t.launch({}, origin);
-      await expect(page.getByRole("button", { name: "Try it" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Add a page" })).toBeVisible();
     });
     await t.capture(2, "Welcome page", async () => {
       await openView(page, "Start here");
