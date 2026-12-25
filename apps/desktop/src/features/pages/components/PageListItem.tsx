@@ -197,7 +197,9 @@ export function PageListItem({
           </span>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
+            <div
+              className={cn("flex justify-between gap-2", date ? "items-baseline" : "items-center")}
+            >
               <div className="min-w-0 flex-1">
                 <span
                   className={cn(
@@ -273,7 +275,7 @@ export function PageListItem({
                         aria-haspopup={canPickDate ? "dialog" : undefined}
                         aria-label={`Date: ${spoken}, ${title}`}
                         className={cn(
-                          "shrink-0 text-sm leading-none font-medium tabular-nums",
+                          "shrink-0 self-baseline text-sm leading-none font-medium tabular-nums",
                           canPickDate && "hover:opacity-80",
                           ROW_DATE_TONE_CLASS[tone]
                         )}

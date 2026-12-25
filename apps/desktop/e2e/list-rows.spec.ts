@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { type ListDensity, listRowHeight } from "../src/shared/components/listRow";
-import { test as appTest, expect, quickAdd } from "./fixtures";
+import { test as appTest, expect, quickAdd, typedDate } from "./fixtures";
 
 const DENSITIES: ListDensity[] = ["compact", "cozy", "spacious"];
 const TEXT_SIZES = [1, 1.15, 1.5];
@@ -47,3 +47,29 @@ appTest(
     }
   }
 );
+
+appTest("a row's date sits on its title's baseline, at every text size", async ({ app }) => {
+  await quickAdd(app, `Dated ${await typedDate(app, 1)} at 3pm`);
+
+  for (const textScale of TEXT_SIZES) {
+    await openWith(app, "cozy", textScale);
+    const apart = await app
+      .locator("[data-page-list-item]")
+      .filter({ hasText: "Dated" })
+      .evaluate((row) => {
+        const baselineOf = (el: Element) => {
+          const probe = document.createElement("span");
+          probe.style.cssText = "display:inline-block;width:0;height:0";
+          el.append(probe);
+          const { bottom } = probe.getBoundingClientRect();
+          probe.remove();
+          return bottom;
+        };
+        const title = row.querySelector("[data-row-title]")!;
+        const date = row.querySelector('[aria-label^="Date: "]')!;
+        return Math.abs(baselineOf(title) - baselineOf(date));
+      });
+
+    expect(apart, `text at ${textScale}`).toBeLessThan(0.75);
+  }
+});
