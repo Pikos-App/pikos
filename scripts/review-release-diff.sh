@@ -1,23 +1,33 @@
 #!/usr/bin/env bash
 # Have one agent read what a release changes, for what no gate checks.
 #
-#   scripts/review-release-diff.sh [base] [-- path ...]
+#   pnpm qa:diff                                       what the next release still has unread
+#   scripts/review-release-diff.sh <base> [-- path ...]   any other range, up to HEAD
 #
-# Reads the diff from base (default: the newest v* tag) to HEAD, limited to the paths if any are
-# given: `scripts/review-release-diff.sh main -- crates/pikos-db/src/replica` reviews a sync change
-# before it merges. release.sh runs it on the whole release.
+# The first form is what a release waits for. It adds what it finds to .agent/qa/diff-review.md,
+# where each finding needs an answer before release.sh goes on (scripts/check-diff-review.mjs).
+# The second reads something smaller, like a sync change before it merges, and keeps nothing:
+# `scripts/review-release-diff.sh main -- crates/pikos-db/src/replica`.
 #
 # The gates already check types, lint, formatting, bindings, migrations and copy, so the agent
-# looks only for what they can't see. Findings land in build/release-review/findings.md for a
-# person to triage; nothing is filed.
+# looks only for what they can't see. Its answer lands in build/release-review/findings.md.
 #
 #   RELEASE_REVIEW_MODEL=sonnet   cheaper pass; default is opus, since judgment is the job
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-BASE="${1:-$(git describe --tags --abbrev=0 --match 'v*')}"
-[ "${1:-}" = "--" ] && BASE="$(git describe --tags --abbrev=0 --match 'v*')"
+RELEASE="$(git describe --tags --abbrev=0 --match 'v*')"
+IS_RELEASE_READ=""
+[ $# -eq 0 ] && IS_RELEASE_READ=1
+if [ -n "$IS_RELEASE_READ" ]; then
+  BASE="$(node "$ROOT/scripts/check-diff-review.mjs" --since "$RELEASE" --next-base)"
+elif [ "$1" = "--" ]; then
+  BASE="$RELEASE"
+else
+  BASE="$1"
+fi
+HEAD_COMMIT="$(git rev-parse HEAD)"
 PATHS=()
 while [ $# -gt 0 ]; do
   if [ "$1" = "--" ]; then
@@ -40,7 +50,7 @@ if ! git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then
 fi
 
 mkdir -p "$OUT"
-RANGE="$BASE..HEAD"
+RANGE="$BASE..$HEAD_COMMIT"
 SCOPE="${PATHS[*]:-the whole repo}"
 git diff --stat "$RANGE" -- ${PATHS[@]+"${PATHS[@]}"} > "$OUT/stat.txt"
 if [ ! -s "$OUT/stat.txt" ]; then
@@ -76,12 +86,29 @@ frozen migrations and copy rules are already enforced, so say nothing about them
    stored format, grep for what calls, reads or stores it outside the diff, including the other
    app and rows older devices already wrote, and say which of those now gets a different answer.
 
-For each finding give the file and line, what goes wrong for a person, and how sure you are.
-Skip style and anything speculative you can't point at. If you find nothing in a category, say
-so in one line. Answer in markdown, findings first, most serious first." \
+Skip style and anything speculative you can't point at. Answer in markdown and only with findings,
+most serious first. Start each on a line of its own with an empty box and its title in bold, then
+indent the rest under it: the file and line, what goes wrong for a person, and how sure you are.
+
+- [ ] **What goes wrong, in a few plain words.**
+  \`path/to/file.ts:12\` What a person does and what they then see. Sure: high.
+
+With nothing to report, answer with the one line: No findings." \
   > "$OUT/findings.md" 2>"$OUT/review.err" || {
     echo "The review failed; see $OUT/review.err" >&2
     exit 1
   }
 
-echo "$OUT/findings.md"
+if [ -n "$IS_RELEASE_READ" ]; then
+  if ! grep -qE '^- \[ \] |^No findings\.' "$OUT/findings.md"; then
+    echo "The review answered in no form the release can read; see $OUT/findings.md" >&2
+    exit 1
+  fi
+  KEPT="$ROOT/.agent/qa/diff-review.md"
+  # A new release's first read starts the file again.
+  [ "$BASE" = "$RELEASE" ] && printf '# What the next release changes, read by an agent\n' > "$KEPT"
+  { printf '\n## `%s..%s` · %s\n\n' "$BASE" "$HEAD_COMMIT" "$(date +%Y-%m-%d)"; cat "$OUT/findings.md"; } >> "$KEPT"
+  echo "$KEPT"
+else
+  echo "$OUT/findings.md"
+fi
