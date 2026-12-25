@@ -66,7 +66,7 @@ const SECTION_HEADER =
   "flex w-full items-center pt-[calc(10px*var(--ui-text-scale,1))] px-[calc(18px*var(--ui-text-scale,1))]";
 const SECTION_LABEL =
   "flex min-h-[calc(26px*var(--ui-text-scale,1))] items-center gap-1.5 text-sm font-semibold text-text-secondary";
-const SECTION_COUNT = "ml-1 font-normal text-text-tertiary tabular-nums";
+const SECTION_COUNT = "-ml-0.5 font-normal text-text-tertiary tabular-nums";
 
 /** A folding section's disclosure: after its label, in tertiary, pointing down while open. */
 function SectionChevron({ expanded }: { expanded: boolean }) {
