@@ -28,6 +28,7 @@ import {
   BAR_EDGE_CLASSES,
   BLOCK_TIME_TEXT_CLASS,
   chipFolderStyle,
+  DROP_TARGET_CLASS,
   WEEKEND_TINT_CLASS,
 } from "../utils/calendarColors";
 import { NowIndicator } from "./NowIndicator";
@@ -311,7 +312,7 @@ export function DayColumn({
       {/* Drag-to-create is pointer-only; the keyboard equivalent is Cmd+N (Quick Add). Can't use
           role="button" here: it would nest inside the interactive page blocks rendered as children. */}
       <div
-        className={cn("relative cursor-cell", isDropTarget && "bg-accent/30")}
+        className={cn("relative cursor-cell", isDropTarget && DROP_TARGET_CLASS)}
         onPointerDown={handlePointerDown}
         ref={containerRef}
         style={{ height: metrics.gridHeight }}
