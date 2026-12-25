@@ -49,7 +49,8 @@ export function CalendarHeader({
       <h2
         aria-label={`Visible ${unit}`}
         aria-live="polite"
-        className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden pl-1 whitespace-nowrap"
+        // One line high and wrapping, so a range that doesn't fit drops out whole.
+        className="type-heading-sm flex h-[1lh] min-w-0 flex-1 flex-wrap content-start items-baseline gap-x-2 overflow-hidden pl-1 whitespace-nowrap"
         data-tauri-drag-region={windowButtonsOverlay || undefined}
         title={rangeLabel ? `${monthTitle}, ${rangeLabel}` : monthTitle}
       >
@@ -58,7 +59,7 @@ export function CalendarHeader({
         </span>
         {rangeLabel && " "}
         {rangeLabel && (
-          <span className="type-heading-sm min-w-0 truncate font-normal! text-text-tertiary tabular-nums">
+          <span className="type-heading-sm font-normal! text-text-tertiary tabular-nums">
             {rangeLabel}
           </span>
         )}

@@ -107,6 +107,24 @@ export function buildCachedList(input: {
   };
 }
 
+/** A row a section shows, and its place in the view's own list. */
+interface Shown {
+  slot: ListSlot;
+  place: number;
+}
+
+/** Put an occurrence after the loaded pages that start no later than it. */
+function insertByTime(shown: Shown[], occurrence: PageSummary): void {
+  let at = 0;
+  for (const [index, { slot }] of shown.entries()) {
+    if ("placeholder" in slot) continue;
+    if (compareByScheduledStart(slot, occurrence) > 0) break;
+    at = index + 1;
+  }
+
+  shown.splice(at, 0, { place: shown[at - 1]?.place ?? 0, slot: occurrence });
+}
+
 function buildList(input: Parameters<typeof buildCachedList>[0]): CachedList {
   const { hiddenIds, occurrences, pages, today, viewId, views } = input;
   const swaps =
@@ -120,31 +138,31 @@ function buildList(input: Parameters<typeof buildCachedList>[0]): CachedList {
     const view = views[i];
     if (!view) return { count: 0, header: def.header, key: def.key, slots: [], tail: 0 };
     let count = view.total;
-    const loaded: { page: PageSummary; place: number }[] = [];
-    const rest: { slot: ListSlot; place: number }[] = [];
+    const shown: Shown[] = [];
     view.slots.forEach((slot, place) => {
-      if ("placeholder" in slot) {
-        rest.push({ place, slot });
-        return;
-      }
-      const page = slot;
-      if (swaps.has(page.id) || hiddenIds.has(page.id) || !def.holds(page)) {
+      const isLeftOut =
+        !("placeholder" in slot) &&
+        (swaps.has(slot.id) || hiddenIds.has(slot.id) || !def.holds(slot));
+      if (isLeftOut) {
         count -= 1;
         return;
       }
-      loaded.push({ page, place });
+
+      shown.push({ place, slot });
     });
-    if (def.key === "today" && swaps.size > 0) {
-      for (const { occurrence } of swaps.values()) loaded.push({ page: occurrence, place: 0 });
+    if (def.key === "today") {
+      for (const { occurrence } of swaps.values()) insertByTime(shown, occurrence);
       count += swaps.size;
-      loaded.sort((a, b) => compareByScheduledStart(a.page, b.page));
     }
-    places.set(def.key, [...loaded.map((l) => l.place), ...rest.map((r) => r.place)]);
+    places.set(
+      def.key,
+      shown.map((s) => s.place)
+    );
     return {
       count,
       header: def.header,
       key: def.key,
-      slots: [...loaded.map((l) => l.page), ...rest.map((r) => r.slot)],
+      slots: shown.map((s) => s.slot),
       tail: view.tail,
     };
   });

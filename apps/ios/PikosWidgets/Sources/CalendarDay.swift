@@ -266,7 +266,7 @@ struct CalendarBlockMark: View {
     }
 }
 
-/// A page's folder colour, or the calendar's blue for a page in no coloured folder.
+/// A page's folder colour, or grey for a page in no coloured folder.
 func blockTint(_ page: PageSummary, in entry: NowEntry) -> Color {
-    page.folderId.flatMap { entry.folderColors[$0] }.flatMap { Color(hex: $0) } ?? Color(PikosToken.blue500)
+    page.folderId.flatMap { entry.folderColors[$0] }.flatMap { Color(hex: $0) } ?? Color(PikosToken.folderNone)
 }

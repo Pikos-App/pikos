@@ -317,7 +317,8 @@
 
 .editor-content th,
 .editor-content td {
-  border: 1px solid var(--border);
+  /* Solid: neighbouring cells share a line, and a see-through colour draws darker where two meet. */
+  border: 1px solid var(--border-primary);
   padding: 6px 10px;
   min-width: 80px;
   vertical-align: top;
@@ -425,7 +426,7 @@
 .editor-content p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
-  color: var(--text-disabled);
+  color: var(--text-tertiary);
   pointer-events: none;
   height: 0;
 }
@@ -583,9 +584,12 @@
 /* The slash and page-link menus draw as every other menu, from floatingPanel.ts; this is only
    their size. */
 .slash-menu {
-  max-height: 320px;
-  overflow-y: auto;
   width: 260px;
+}
+
+/* Scrolls inside the panel, so its fade leaves the panel's edge and shadow whole. */
+.slash-menu-items {
+  max-height: 312px;
 }
 
 .slash-menu-empty {

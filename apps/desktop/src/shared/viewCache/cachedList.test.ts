@@ -71,6 +71,47 @@ function todayList(overdue: PageSummary[], todays: PageSummary[]) {
 }
 
 describe("buildCachedList", () => {
+  it("keeps a row not loaded yet in its place among the loaded ones, and asks for it there", () => {
+    const [first, last] = [page("first", TODAY), page("last", TODAY)];
+    const unloaded = { id: "middle", key: "slot-middle", placeholder: true } as const;
+    const asked: [number, number][] = [];
+    const view: CachedView = {
+      ...dayList(TODAY, [first, last]),
+      ensure: (from, to) => asked.push([from, to]),
+      ids: ["first", "middle", "last"],
+      slots: [first, unloaded, last],
+      total: 3,
+    };
+
+    const list = upcoming([view]);
+    list.ensure(TODAY, 1, 1);
+
+    expect(list.sections[0]?.slots).toEqual([first, unloaded, last]);
+    expect(asked).toEqual([[1, 1]]);
+  });
+
+  it("puts a repeating page's occurrence today in by its time", () => {
+    const head = {
+      ...page("series", "2026-06-14T09:00:00"),
+      isRecurring: true,
+      syncState: "synced",
+    };
+    const occurrence = { ...head, originalDate: TODAY, scheduledStart: `${TODAY}T10:00:00` };
+    const [early, late] = [page("early", `${TODAY}T08:00:00`), page("late", `${TODAY}T12:00:00`)];
+
+    const list = buildCachedList({
+      hiddenIds: new Set(),
+      occurrences: [occurrence as PageSummary],
+      pages: [head as PageSummary],
+      today: TODAY,
+      viewId: "today",
+      views: [dayList("2026-06-14", []), dayList(TODAY, [early, late])],
+    });
+
+    expect(list.pages.map((p) => p.id)).toEqual(["early", "series", "late"]);
+    expect(list.sections[1]?.count).toBe(3);
+  });
+
   it("heads today's pages Scheduled under Overdue, so Today isn't said twice", () => {
     const list = todayList([page("late", "2026-06-14")], [page("due", TODAY)]);
 

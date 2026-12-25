@@ -91,8 +91,8 @@ describe("MonthGrid — grid rendering", () => {
     renderGrid([]);
     const padding = screen.getByRole("button", { name: "Go to Monday February 23, 2026" });
     const inMonth = screen.getByRole("button", { name: "Go to Sunday March 15, 2026" });
-    expect(padding.className).toContain("text-muted-foreground");
-    expect(inMonth.className).not.toContain("text-muted-foreground");
+    expect(padding.className).toContain("text-subtle");
+    expect(inMonth.className).not.toContain("text-subtle");
   });
 
   it("marks today's cell on its day number", () => {

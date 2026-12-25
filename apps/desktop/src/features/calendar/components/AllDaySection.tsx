@@ -20,6 +20,7 @@ import {
   CHIP_BASE_CLASSES,
   chipFolderStyle,
   DONE_BLOCK_CLASS,
+  DROP_TARGET_CLASS,
   WEEKEND_TINT_CLASS,
 } from "../utils/calendarColors";
 import { CALENDAR_GUTTER_WIDTH } from "../utils/gutterWidth";
@@ -212,7 +213,7 @@ export function AllDaySection({
                     // first column keeps its border: the gutter beside it is empty here, so the line closes the row.
                     "relative min-w-0 flex-1 cursor-cell border-l border-border-grid",
                     weekend && WEEKEND_TINT_CLASS,
-                    isDropTarget && "bg-accent/30"
+                    isDropTarget && DROP_TARGET_CLASS
                   )}
                   data-day-index={dayIndex}
                   key={day.toISOString()}

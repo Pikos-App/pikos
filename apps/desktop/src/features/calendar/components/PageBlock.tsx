@@ -35,6 +35,7 @@ import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
 import { CalendarBlockMenu } from "./CalendarBlockMenu";
 import { PageBlockPopover } from "./PageBlockPopover";
+import { TwoLineTitle } from "./TwoLineTitle";
 import { VirtualPageBlockPopover } from "./VirtualPageBlockPopover";
 
 /** The block's own vertical padding at the default zoom, which its contents sit inside. */
@@ -69,12 +70,13 @@ interface PageBlockProps {
   /** False when the block is too narrow for any of its title (`TITLE_MIN_WIDTH_PX`), which
    * leaves the checkbox alone. */
   hasRoomForTitle?: boolean;
-  /** True when the block is narrow for its text size, so a single word may not fit its column. */
-  hyphenatesTitle?: boolean;
   onDragStart?: (clientX: number, clientY: number) => void;
   onResizeStart?: () => void;
   /** Overrides the rendered height (px) to show the live resize ghost. */
   resizeHeight?: number;
+  /** The height from the block's top that no later block paints over, which its title and time
+   *  must fit inside. Left out, nothing covers it. */
+  uncoveredHeight?: number;
 }
 
 export function PageBlock({
@@ -82,7 +84,6 @@ export function PageBlock({
   block,
   folderColor,
   hasRoomForTitle = true,
-  hyphenatesTitle,
   isCompactWidth,
   isDragging,
   isSettling,
@@ -93,7 +94,10 @@ export function PageBlock({
   onResizeStart,
   onSettled,
   resizeHeight,
+  uncoveredHeight = Number.POSITIVE_INFINITY,
 }: PageBlockProps) {
+  "use no memo";
+
   const {
     endDate,
     height,
@@ -141,19 +145,21 @@ export function PageBlock({
       : formatTimeRange(startDate, liveEndDate ?? endDate);
   // Layout tiers by available height, in `CalendarMetrics` units: title only, then title + time row,
   // then a 2-line title. Short blocks keep their time; `isCompactWidth` forces a 1-line title.
+  const textHeight = Math.min(displayHeight, uncoveredHeight);
   const showTimeLabel =
     hasRoomForTitle &&
     !isRenderingCompact &&
-    !fallsShortOf(displayHeight, metrics.timeRowMinHeight) &&
+    !fallsShortOf(textHeight, metrics.timeRowMinHeight) &&
     !isContinuationBefore;
   const useTwoLineTitle =
-    !isCompactWidth && !fallsShortOf(displayHeight, metrics.twoLineTitleMinHeight);
+    !isCompactWidth && !fallsShortOf(textHeight, metrics.twoLineTitleMinHeight);
   // The shortest blocks are smaller than the scaled checkbox; unclamped, the box is clipped to the two
   // vertical edges of its square, which reads as a rendering fault.
   const checkboxMaxPx = Math.max(displayHeight - BLOCK_PADDING_PX * metrics.zoom, 1);
   // A quarter hour at the two shortest densities is shorter than its text, which was sliced top and
   // bottom, so the text shrinks to the block.
   const lineFontSize = (px: number) => Math.min(px * metrics.zoom, displayHeight * LINE_TEXT_FILL);
+  const title = page.title || "Untitled";
   const done = isDone(page);
   const label = timedBlockLabel(page, startDate, timeLabel, repeatsPhrase(page, recurrenceRules));
   // Multi-day events read as one bar: only the first day shows the title and checkbox.
@@ -306,6 +312,7 @@ export function PageBlock({
     </p>
   );
   const titleClass = cn("type-body-sm min-w-0", BLOCK_TITLE_WEIGHT_CLASS, BLOCK_INK_CLASS);
+  const stackedTitleClass = cn(titleClass, "text-left leading-tight");
 
   const resizeHandle = resizeEnabled ? (
     // touch-none: the strip's only gesture is the resize; the block body doesn't set it, so a touch
@@ -368,7 +375,7 @@ export function PageBlock({
                     className={cn(titleClass, "truncate")}
                     style={{ fontSize: lineFontSize(13) }}
                   >
-                    {page.title || "Untitled"}
+                    {title}
                   </span>
                   {showOneLineTime && (
                     <span
@@ -424,23 +431,14 @@ export function PageBlock({
                   {checkbox}
                   <div className="flex min-w-0 flex-1 flex-col items-start">
                     <div className="flex w-full min-w-0 items-start gap-1">
-                      {hasRoomForTitle && (
-                        <p
-                          className={cn(
-                            titleClass,
-                            "text-left leading-tight",
-                            // `break-words`: the clamp only ellipsizes where it clamps, so a single word wider
-                            // than the column was sliced at the edge. `hyphens-auto` makes that break read as
-                            // one, and only narrow blocks take it: it also splits words that fit on the next line.
-                            useTwoLineTitle
-                              ? cn("line-clamp-2 break-words", hyphenatesTitle && "hyphens-auto")
-                              : "truncate"
-                          )}
-                          data-block-title
-                        >
-                          {page.title || "Untitled"}
-                        </p>
-                      )}
+                      {hasRoomForTitle &&
+                        (useTwoLineTitle ? (
+                          <TwoLineTitle className={stackedTitleClass} title={title} />
+                        ) : (
+                          <p className={cn(stackedTitleClass, "truncate")} data-block-title>
+                            {title}
+                          </p>
+                        ))}
                       {/* Stays in flow so a long title reserves space and never runs under it. mt-1 plus the
                         row's py-0.5 is 6px, matching the px-1.5 right inset. */}
                       {hasRoomForTitle && (

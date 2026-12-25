@@ -34,6 +34,7 @@ import {
   MENU_ITEM_DETAIL_CLASS,
   MENU_ITEM_HIGHLIGHT_CLASS,
   MENU_ITEM_TWO_LINE_CLASS,
+  MENU_SCROLL_CLASS,
 } from "@/shared/components/floatingPanel";
 import { Keycap } from "@/shared/components/Keycap";
 import { usePages } from "@/shared/context/PagesContext";
@@ -45,6 +46,7 @@ import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { lastOpened, opensVersion, subscribeToOpens } from "@/shared/lib/recentOpens";
 import { createLogger } from "@/shared/logger";
 import { flushPendingWrites } from "@/shared/pendingWrites";
+import { markHiddenContent } from "@/shared/utils/markHiddenContent";
 import { useHeldPages } from "@/shared/viewCache/useHeldPages";
 
 import { type CommandMatch, matchCommand } from "../commandMatch";
@@ -580,10 +582,11 @@ export function SearchPalette() {
         </div>
 
         <div
-          className="flex max-h-[340px] flex-col gap-0.5 overflow-y-auto p-2"
+          className={cn("flex max-h-[340px] flex-col gap-0.5 p-2", MENU_SCROLL_CLASS)}
           onMouseMove={() => {
             if (!mouseMoved) setMouseMoved(true);
           }}
+          ref={markHiddenContent}
         >
           {isCommandMode ? (
             <>

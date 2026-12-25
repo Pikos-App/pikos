@@ -22,7 +22,8 @@ export function NowIndicator({ now }: { now: Date }) {
         className="absolute -top-[3px] -left-[4px] z-20 size-[8px] rounded-full bg-primary"
         data-now-dot
       />
-      <div className="h-[2px] bg-primary" data-now-line="today" />
+      {/* It ends where a block does, so a covered line shows nothing in the gap beside the block. */}
+      <div className="mr-[2px] h-[2px] bg-primary" data-now-line="today" />
     </div>
   );
 }

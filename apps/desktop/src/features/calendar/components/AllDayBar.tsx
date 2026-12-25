@@ -67,6 +67,8 @@ export function AllDayBar({
   onEdgeResizeStart,
   position,
 }: AllDayBarProps) {
+  "use no memo";
+
   const { continuesLeft, continuesRight, page } = bar;
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
   const { recurrenceRules } = usePages();

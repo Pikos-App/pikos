@@ -39,6 +39,8 @@ function moreLabel(pill: OverflowPillData): string {
 }
 
 export function OverflowPill({ folderColors, occurrences, onOpen, pill }: OverflowPillProps) {
+  "use no memo";
+
   const pages = pill.blocks.map((b) => b.page);
   const { highlightRef, isHighlighted } = useBlockHighlight(pages);
   const count = pill.blocks.length;
@@ -55,8 +57,8 @@ export function OverflowPill({ folderColors, occurrences, onOpen, pill }: Overfl
           aria-label={`${count} more ${noun}${spokenWhen}: ${titles}`}
           className={cn(
             "absolute z-30 flex items-center justify-center overflow-hidden select-none",
-            "type-ui-sm border border-dashed border-border/60 bg-background px-1 pb-px leading-none whitespace-nowrap text-subtle tabular-nums",
-            "transition-colors hover:border-border/80 hover:bg-accent hover:text-foreground",
+            "type-ui-sm border border-dashed border-border-control bg-background px-1 pb-px leading-none whitespace-nowrap text-subtle tabular-nums",
+            "transition-colors hover:bg-accent hover:text-foreground",
             "focus-ring",
             isHighlighted && "animate-highlight-flash"
           )}
@@ -110,6 +112,8 @@ function focusRow(from: HTMLElement, step: 1 | -1) {
 
 /** One folded page in the overflow list, acting as its block would: tick, popover, menu, open. */
 function OverflowRow({ block, folderColor, onOpen }: OverflowRowProps) {
+  "use no memo";
+
   const { endDate, page, startDate } = block;
   const { recurrenceRules } = usePages();
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);

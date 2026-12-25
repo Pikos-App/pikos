@@ -7,6 +7,7 @@ interface Seen {
   delta: number;
   firstKey: string;
   data: string;
+  view: string;
 }
 
 /** How far most of the rows that were on screen moved, by index; null when none are left. */
@@ -28,12 +29,14 @@ export function listShift(indexOf: Map<string, number>, rows: VirtualRow[]): num
  * With none of them left, the offset stays as it was. Only a change of `data`, the rows loaded,
  * moves the scroll: rows shifting because a section was expanded are the user's own doing. A list
  * whose `data` is null hasn't loaded, so what it shows, like Completed alone, isn't kept still: a
- * long list would otherwise open at its foot, following Completed down past every row.
+ * long list would otherwise open at its foot, following Completed down past every row. Another
+ * `view` opens at its top for the same reason: Completed is a row of both.
  */
 export function useScrollAnchor(
   listRef: RefObject<HTMLDivElement | null>,
   virtualizer: Virtualizer<HTMLDivElement, Element>,
   rows: VirtualRow[],
+  view: string,
   data: string | null
 ): void {
   const seen = useRef<Seen | null>(null);
@@ -41,9 +44,13 @@ export function useScrollAnchor(
   const onScreen = items.map((item) => rows[item.index]?.key ?? "").join("\n");
 
   useLayoutEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [view]);
+
+  useLayoutEffect(() => {
     const el = listRef.current;
     const before = seen.current;
-    if (data === null || !el || !before || before.data === data) return;
+    if (data === null || !el || !before || before.view !== view || before.data === data) return;
     const shift = listShift(before.indexOf, rows);
     if (shift === null || shift === 0) return;
     const firstIndex = before.indexOf.get(before.firstKey);
@@ -64,6 +71,7 @@ export function useScrollAnchor(
       delta: first.start - el.scrollTop,
       firstKey: rows[first.index]?.key ?? "",
       indexOf: new Map(items.map((item) => [rows[item.index]?.key ?? "", item.index])),
+      view,
     };
   });
 }

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import type { ListDensity } from "@/shared/context/InterfaceSettingsContext";
+import type { ListDensity } from "@/shared/components/listRow";
 
 /** A sidebar row's height at 100% interface text. Cozy, the default, is the polish's 28pt row;
  *  the other densities keep their step either side of it. */

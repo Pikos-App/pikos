@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { usePages } from "@/shared/context/PagesContext";
 
 import { useMonthDrag } from "../hooks/useMonthDrag";
-import { CHIP_HEIGHT_CLASS, WEEKEND_TINT_CLASS } from "../utils/calendarColors";
+import { CHIP_HEIGHT_CLASS, DROP_TARGET_CLASS, WEEKEND_TINT_CLASS } from "../utils/calendarColors";
 import { MonthEventChip } from "./MonthEventChip";
 import { MonthOverflowButton } from "./MonthOverflowButton";
 
@@ -89,7 +89,7 @@ export function MonthGrid({
                     "flex min-w-0 flex-1 flex-col gap-px overflow-x-visible overflow-y-clip border-t border-l border-border-grid px-1 pb-1",
                     weekend && WEEKEND_TINT_CLASS,
                     !cell.inMonth && "bg-muted/40",
-                    isDropTarget && "bg-accent/30"
+                    isDropTarget && DROP_TARGET_CLASS
                   )}
                   data-drop-target={isDropTarget || undefined}
                   data-month-day={day}
@@ -105,7 +105,7 @@ export function MonthGrid({
                     aria-label={`Go to ${format(cell.date, "EEEE MMMM d, yyyy")}`}
                     className={cn(
                       "type-ui-sm mx-auto my-0.5 flex h-[calc(24px*var(--ui-text-scale,1))] min-w-[calc(24px*var(--ui-text-scale,1))] shrink-0 items-center justify-center rounded-full px-1 tabular-nums focus-ring transition-colors hover:bg-accent",
-                      cell.inMonth ? "text-foreground" : "text-muted-foreground/60",
+                      cell.inMonth ? "text-foreground" : "text-subtle",
                       cell.isToday && "bg-interactive-fill font-semibold text-white"
                     )}
                     onClick={(e) => {

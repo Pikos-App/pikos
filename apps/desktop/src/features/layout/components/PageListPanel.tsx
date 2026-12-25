@@ -1,11 +1,8 @@
 import { SortableContext } from "@dnd-kit/sortable";
 import type { PageSummary, VirtualRow } from "@pikos/core";
 import {
-  buildPageListRows,
   formatComesBack,
   formatDateOnly,
-  groupTodayPages,
-  groupUpcomingPages,
   isDone,
   isOpen,
   nextDueTodayId,
@@ -23,6 +20,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 
 import { Button } from "@/components/ui/button";
+import { usePageListRows } from "@/features/layout/hooks/usePageListRows";
 import { useScrollAnchor } from "@/features/layout/hooks/useScrollAnchor";
 import { PageListItem, useMoveOverdueToToday, usePageListContext } from "@/features/pages";
 import { useActiveSortMode } from "@/features/pages/hooks/useActiveSortMode";
@@ -30,7 +28,7 @@ import { type Step, useStepPage } from "@/features/pages/hooks/useStepPage";
 import { cn } from "@/lib/utils";
 import { FolderChip } from "@/shared/components/FolderChip";
 import { InsertionLine } from "@/shared/components/InsertionLine";
-import { LIST_ROW_SLOT } from "@/shared/components/listRow";
+import { LIST_ROW_SLOT, listRowHeight } from "@/shared/components/listRow";
 import { PaneResizeHandle } from "@/shared/components/PaneResizeHandle";
 import { RollingCount } from "@/shared/components/RollingCount";
 import { ScrollEdge } from "@/shared/components/ScrollEdge";
@@ -61,8 +59,6 @@ import { PageListHeader, viewName } from "./PageListHeader";
 /** Rows past the last one on screen that a cached list loads ahead of scrolling. */
 const PRELOAD_ROWS = 30;
 
-/** A row not loaded yet takes a subtitle row's height, the taller kind, so loading it shrinks the
- *  list below the screen rather than pushing what's on screen down. */
 /** A section header is a line of text 26pt tall with 10pt above it. Its label starts at one x
  *  whether or not the section folds, so a fold's chevron follows the label and count. Padding
  *  rather than margin, so the virtualizer measures the gap. */
@@ -70,7 +66,7 @@ const SECTION_HEADER =
   "flex w-full items-center pt-[calc(10px*var(--ui-text-scale,1))] px-[calc(18px*var(--ui-text-scale,1))]";
 const SECTION_LABEL =
   "flex min-h-[calc(26px*var(--ui-text-scale,1))] items-center gap-1.5 text-sm font-semibold text-text-secondary";
-const SECTION_COUNT = "ml-1 font-normal text-text-tertiary tabular-nums";
+const SECTION_COUNT = "-ml-0.5 font-normal text-text-tertiary tabular-nums";
 
 /** A folding section's disclosure: after its label, in tertiary, pointing down while open. */
 function SectionChevron({ expanded }: { expanded: boolean }) {
@@ -84,10 +80,8 @@ function SectionChevron({ expanded }: { expanded: boolean }) {
   );
 }
 
-function placeholderHeight(density: string): number {
-  if (density === "compact") return 44;
-  return density === "spacious" ? 76 : 72;
-}
+/** A section header or toggle at 100% text: its line, and the space above it. */
+const SECTION_HEADER_HEIGHT = 36;
 
 /** "Tuesday, September 15". */
 function todaySubtitle(now: Date): string {
@@ -168,7 +162,9 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const sortMode = useActiveSortMode();
   const { canStep, stepPage } = useStepPage(cached?.single ?? null);
   const sidebarHidden = shouldHideSidebar(useLayoutMode());
-  const { density } = useInterfaceSettings();
+  const { density, textScale } = useInterfaceSettings();
+  /** A row not loaded yet, whose subtitle isn't known. */
+  const placeholderHeight = listRowHeight(density, textScale);
   const [overdueCollapsed, setOverdueCollapsed] = useLocalStorage(
     STORAGE_KEYS.overdueCollapsed,
     true
@@ -218,10 +214,6 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const isUpcomingView = activeViewId === "upcoming";
   const isStarterFolder = activeViewId === starterFolderId;
   const now = useNow();
-  const { overdue, today } = isTodayView
-    ? groupTodayPages(visiblePages, now)
-    : { overdue: [], today: [] };
-  const daySections = isUpcomingView ? groupUpcomingPages(visiblePages) : [];
   const nextDueId = nextDueTodayId(
     visiblePages.flatMap((p) => {
       const start = viewerStart(p);
@@ -230,26 +222,16 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     now
   );
 
-  const { pageToRowIndex, rows } = buildPageListRows({
+  const { navigable, overdue, pageToRowIndex, rowKey, rows } = usePageListRows({
+    cached,
     completedCollapsed,
     completedHasMore,
     completedPages,
-    daySections,
     isTodayView,
-    overdue,
+    isUpcomingView,
+    now,
     overdueCollapsed,
-    today,
     visiblePages,
-    ...(cached
-      ? {
-          loading: cached.loading,
-          sections: cached.sections.map((section) =>
-            section.key === "overdue" && section.header
-              ? { ...section, header: { ...section.header, collapsed: overdueCollapsed } }
-              : section
-          ),
-        }
-      : {}),
   });
 
   const todayStr = formatDateOnly(now);
@@ -301,23 +283,20 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         case "section-header":
         case "completed-toggle":
         case "load-more":
-          return 33;
+          return SECTION_HEADER_HEIGHT * textScale;
         case "empty-state":
           return 200;
         case "empty-completed":
           return 40;
         case "placeholder":
-          return placeholderHeight(density);
+          return placeholderHeight;
         case "tail":
-          return row.count * placeholderHeight(density);
-        case "page": {
-          if (density === "compact") return 44;
-          const base = row.page.subtitle ? 72 : 56;
-          return density === "spacious" ? base + 4 : base;
-        }
+          return row.count * placeholderHeight;
+        case "page":
+          return listRowHeight(density, textScale, row.page.subtitle);
       }
     },
-    getItemKey: (index) => rows[index]?.key ?? String(index),
+    getItemKey: rowKey,
     getScrollElement: () => listRef.current,
     overscan: 15,
     scrollMargin: titleHeight,
@@ -329,7 +308,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const lastVisible = visibleItems[visibleItems.length - 1]?.index ?? 0;
   const scrollTop = virtualizer.scrollOffset ?? 0;
   // Coarse, so scrolling inside one tail block re-checks every few rows rather than every pixel.
-  const scrolledRows = Math.floor(scrollTop / placeholderHeight(density));
+  const scrolledRows = Math.floor(scrollTop / placeholderHeight);
   const isTitleScrolledAway = titleHeight > 0 && scrollTop >= titleHeight;
   // A lone empty state, with no completed pages or offers under it, sits in the middle of the view.
   const isLoneEmptyState = isEmptyView && rows.length === 1 && !isStarterFolder;
@@ -341,7 +320,6 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       if (span) span.last = Math.max(span.last, last);
       else spans.set(section, { first, last });
     };
-    const rowHeight = placeholderHeight(density);
     const viewport = listRef.current?.clientHeight ?? 0;
     for (const item of virtualizer.getVirtualItems()) {
       const row = rows[item.index];
@@ -353,10 +331,10 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         reach(row.slot.section, row.slot.index, row.slot.index + PRELOAD_ROWS);
         continue;
       }
-      const from = Math.max(0, Math.floor((scrollTop - item.start) / rowHeight));
+      const from = Math.max(0, Math.floor((scrollTop - item.start) / placeholderHeight));
       const to = Math.min(
         row.count - 1,
-        Math.floor((scrollTop + viewport - item.start) / rowHeight) + PRELOAD_ROWS
+        Math.floor((scrollTop + viewport - item.start) / placeholderHeight) + PRELOAD_ROWS
       );
       if (to >= from) reach(row.slot.section, row.slot.index + from, row.slot.index + to);
     }
@@ -368,6 +346,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     listRef,
     virtualizer,
     rows,
+    activeViewId,
     hasLoaded ? `${cached.ids.length}|${cached.sections.map((x) => x.count).join(",")}` : null
   );
 
@@ -389,25 +368,19 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     }
   }, [activePage?.id]);
 
-  /** Pages in rendered order. `rows` already encodes Today's overdue-to-today grouping, per-view sort
-   *  and expanded sections; `visiblePages` would diverge on Today and miss the collapsed gates. */
-  function navigablePages(): PageSummary[] {
-    return rows.flatMap((r) => (r.type === "page" ? [r.page] : []));
-  }
-
   /** Where the open page last sat in this list. Deleting it closes it, and this is what the
    *  arrows step from afterwards. */
   const lastActiveRef = useRef<{ id: string; index: number; viewId: string } | null>(null);
   useEffect(() => {
     if (!activePage) return;
-    const index = navigablePages().findIndex((p) => p.id === activePage.id);
+    const index = navigable.findIndex((p) => p.id === activePage.id);
     lastActiveRef.current =
       index === -1 ? null : { id: activePage.id, index, viewId: activeViewId };
-  });
+  }, [activePage?.id, activeViewId, navigable]);
 
   /** The row the deleted open page held, or null when no page was deleted from under the arrows.
    *  A page closed with Mod+W is still in the list, so the arrows stay off as before. */
-  function deletedActiveIndex(navigable: PageSummary[]): number | null {
+  function deletedActiveIndex(): number | null {
     const last = lastActiveRef.current;
     const isDeletedHere =
       last !== null && last.viewId === activeViewId && !navigable.some((p) => p.id === last.id);
@@ -415,13 +388,12 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   }
 
   function navigatePage(direction: 1 | -1) {
-    const navigable = navigablePages();
     if (!navigable.length) return;
     if (sidebarCollapsed) setSidebarCollapsed(false);
     listRef.current?.setAttribute("data-keyboard-nav", "1");
 
     if (!activePage) {
-      const deletedIdx = deletedActiveIndex(navigable);
+      const deletedIdx = deletedActiveIndex();
       if (deletedIdx === null) return;
 
       const stepIdx = direction === 1 ? deletedIdx : deletedIdx - 1;
@@ -549,7 +521,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   function canNavigatePages() {
     if (renamingId) return false;
 
-    if (activePage === null && deletedActiveIndex(navigablePages()) === null) return false;
+    if (activePage === null && deletedActiveIndex() === null) return false;
     return !isArrowKeyConsumer(document.activeElement);
   }
   // Held-key auto-repeats (e.repeat) coalesce to one navigation per animation frame.
@@ -609,7 +581,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
 
   function handlePageClick(page: (typeof visiblePages)[0], e: React.MouseEvent) {
     if (e.shiftKey) {
-      const onScreenIds = navigablePages().map((p) => p.id);
+      const onScreenIds = navigable.map((p) => p.id);
       setRangeSelection(onScreenIds, page.id, activePage?.id);
       return;
     }
@@ -915,10 +887,10 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         );
 
       case "placeholder":
-        return <div aria-hidden style={{ height: placeholderHeight(density) }} />;
+        return <div aria-hidden style={{ height: placeholderHeight }} />;
 
       case "tail":
-        return <div aria-hidden style={{ height: row.count * placeholderHeight(density) }} />;
+        return <div aria-hidden style={{ height: row.count * placeholderHeight }} />;
     }
   }
 

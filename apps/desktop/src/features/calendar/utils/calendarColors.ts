@@ -40,6 +40,9 @@ export const CONTINUES_BEFORE_CLASS = "rounded-tl-none rounded-bl-none border-l-
  */
 export const DONE_BLOCK_CLASS = "opacity-50";
 
+/** The day a dragged page would land on. Dark's accent is already faint, so a share of it wouldn't show. */
+export const DROP_TARGET_CLASS = "bg-accent/30 dark:bg-accent";
+
 /** Ink at 2% in light and white at 2% in dark, over the grid's ground. */
 export const WEEKEND_TINT_CLASS = "bg-foreground/[0.02]";
 

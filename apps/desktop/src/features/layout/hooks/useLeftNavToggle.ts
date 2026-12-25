@@ -30,7 +30,7 @@ export function useLeftNavToggle(): LeftNavToggle {
 
   if (shouldOverlayPageList(mode)) {
     return {
-      host: "rightPanel",
+      host: pageListDrawerOpen ? "pageList" : "rightPanel",
       isOpen: pageListDrawerOpen,
       toggle: () => setPageListDrawerOpen(!pageListDrawerOpen),
     };

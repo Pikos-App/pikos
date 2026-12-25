@@ -12,6 +12,7 @@ import {
   mapYToDate,
   remapBlocksForCollapse,
   TITLE_MIN_WIDTH_PX,
+  uncoveredHeight,
 } from "@pikos/core";
 import { format, isSameDay } from "date-fns";
 import { Check } from "lucide-react";
@@ -27,6 +28,7 @@ import {
   BAR_EDGE_CLASSES,
   BLOCK_TIME_TEXT_CLASS,
   chipFolderStyle,
+  DROP_TARGET_CLASS,
   WEEKEND_TINT_CLASS,
 } from "../utils/calendarColors";
 import { NowIndicator } from "./NowIndicator";
@@ -310,7 +312,7 @@ export function DayColumn({
       {/* Drag-to-create is pointer-only; the keyboard equivalent is Cmd+N (Quick Add). Can't use
           role="button" here: it would nest inside the interactive page blocks rendered as children. */}
       <div
-        className={cn("relative cursor-cell", isDropTarget && "bg-accent/30")}
+        className={cn("relative cursor-cell", isDropTarget && DROP_TARGET_CLASS)}
         onPointerDown={handlePointerDown}
         ref={containerRef}
         style={{ height: metrics.gridHeight }}
@@ -441,7 +443,6 @@ export function DayColumn({
           const blockWidthPx = (block.widthPct / 100) * columnWidth;
           const isMeasured = columnWidth > 0;
           const isCompactWidth = isMeasured && blockWidthPx < COMPACT_MODE_WIDTH_PX;
-          const hyphenatesTitle = isMeasured && blockWidthPx < COMPACT_MODE_WIDTH_PX * metrics.zoom;
           const hasRoomForTitle = !isMeasured || blockWidthPx >= TITLE_MIN_WIDTH_PX * metrics.zoom;
 
           const resizeHeight =
@@ -455,7 +456,6 @@ export function DayColumn({
               block={block}
               folderColor={folderColor}
               hasRoomForTitle={hasRoomForTitle}
-              hyphenatesTitle={hyphenatesTitle}
               isCompactWidth={isCompactWidth}
               isDragging={isBeingDragged}
               isSettling={settlingPageId === block.page.id}
@@ -484,6 +484,7 @@ export function DayColumn({
                 });
               }}
               onSettled={onBlockSettled}
+              uncoveredHeight={uncoveredHeight(block, visibleBlocks)}
               {...(resizeHeight !== undefined ? { resizeHeight } : {})}
             />
           );

@@ -1,14 +1,17 @@
 import { useEffect, useRef } from "react";
 
+import { cn } from "@/lib/utils";
+
 /**
  * The soft edge where a pane's content scrolls under the header above it, as the Mac's scroll edge
- * effect: a fade from the content ground, so a line passing under the header dims rather than
+ * effect: a fade from the pane's ground, so a line passing under the header dims rather than
  * being sliced. It shows only once the pane has scrolled, so the first line at rest stays whole.
  *
- * Place it first in a scroller on the content ground that is its own stacking context (`isolate`),
- * so it lies over everything the scroller draws and under anything floating beside it.
+ * Place it first in a scroller that is its own stacking context (`isolate`), so it lies over
+ * everything the scroller draws and under anything floating beside it. `groundClass` is the
+ * gradient's start, for a scroller off the content ground.
  */
-export function ScrollEdge() {
+export function ScrollEdge({ groundClass = "from-surface-content" }: { groundClass?: string }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -35,7 +38,7 @@ export function ScrollEdge() {
       data-scroll-edge
       ref={ref}
     >
-      <div className="h-6 bg-linear-to-b from-surface-content to-transparent" />
+      <div className={cn("h-6 bg-linear-to-b to-transparent", groundClass)} />
     </div>
   );
 }
