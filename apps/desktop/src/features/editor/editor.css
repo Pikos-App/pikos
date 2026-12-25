@@ -317,7 +317,8 @@
 
 .editor-content th,
 .editor-content td {
-  border: 1px solid var(--border);
+  /* Solid: neighbouring cells share a line, and a see-through colour draws darker where two meet. */
+  border: 1px solid var(--border-primary);
   padding: 6px 10px;
   min-width: 80px;
   vertical-align: top;
