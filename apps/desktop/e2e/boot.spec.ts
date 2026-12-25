@@ -97,6 +97,36 @@ appTest.describe("a 20,000-page workspace, with the app's own cache settings", (
       expect(reads.rows).toBeLessThanOrEqual(LIMITS.writeRows);
     }
   );
+
+  appTest(
+    "a long folder opened before opens at its top, from Today or from another scrolled down @large",
+    { tag: ["@PERF-03:4"] },
+    async ({ app }) => {
+      const open = async (name: string) => {
+        await app.getByText(name, { exact: true }).first().click();
+        const list = app.getByRole("group", { name });
+        await expect(list).toHaveAttribute("aria-busy", "false");
+        await expect(list.locator("[data-row-kind]").first()).toBeVisible();
+        return list;
+      };
+      const opensAtTop = async (name: string) => {
+        const list = await open(name);
+        const [top] = await folderPageIds(app, name);
+        await expect(list.locator(`[data-page-id="${top}"]`)).toBeInViewport();
+        expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
+        return list;
+      };
+      await open("Folder 02");
+      await open("Folder 01");
+      await open("Today");
+
+      const first = await opensAtTop("Folder 01");
+      await first.evaluate((el) => {
+        el.scrollTop = 2000;
+      });
+      await opensAtTop("Folder 02");
+    }
+  );
 });
 
 appTest.describe("a 20,000-page workspace, its lists loaded a window at a time", () => {
@@ -105,7 +135,7 @@ appTest.describe("a 20,000-page workspace, its lists loaded a window at a time",
 
   appTest(
     "jumping to the middle of a folder shows the rows that belong there, and loads no others @large",
-    { tag: ["@PERF-03:3"] },
+    { tag: ["@PERF-03:4"] },
     async ({ app }) => {
       await app.getByText("Folder 01", { exact: true }).first().click();
       const list = app.getByRole("group", { name: "Folder 01" });
@@ -137,7 +167,7 @@ appTest.describe("a 20,000-page workspace, its lists loaded a window at a time",
 
   appTest(
     "a folder's scroll height follows the list density, the rows above the screen included @large",
-    { tag: ["@PERF-03:3"] },
+    { tag: ["@PERF-03:4"] },
     async ({ app }) => {
       await app.getByText("Folder 01", { exact: true }).first().click();
       const list = app.getByRole("group", { name: "Folder 01" });
@@ -167,7 +197,7 @@ appTest.describe("a 20,000-page workspace, its lists loaded a window at a time",
 
   appTest(
     "jumping to the bottom of a folder loads and shows its last row @large",
-    { tag: ["@PERF-03:3"] },
+    { tag: ["@PERF-03:4"] },
     async ({ app }) => {
       await app.getByText("Folder 01", { exact: true }).first().click();
       const items = app.locator("[data-page-list-item]");

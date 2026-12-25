@@ -346,6 +346,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     listRef,
     virtualizer,
     rows,
+    activeViewId,
     hasLoaded ? `${cached.ids.length}|${cached.sections.map((x) => x.count).join(",")}` : null
   );
 
