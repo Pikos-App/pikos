@@ -1643,20 +1643,23 @@ appTest(
 /** How many of a clipped title's characters show whole. */
 function charactersShown(title: Locator) {
   return title.evaluate((el) => {
-    const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
+    const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let clip = el;
     while (getComputedStyle(clip).overflowX === "visible" && clip.parentElement)
       clip = clip.parentElement;
     const { bottom, right } = clip.getBoundingClientRect();
     const range = document.createRange();
     let shown = 0;
-    for (let i = 0; text && i < (text.textContent ?? "").length; i++) {
-      range.setStart(text, i);
-      range.setEnd(text, i + 1);
-      const letter = range.getBoundingClientRect();
-      const isInside = letter.right <= right + 0.5 && letter.bottom <= bottom + 0.5;
-      if (letter.width > 0 && isInside) shown++;
+    for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+      for (let i = 0; i < (text.textContent ?? "").length; i++) {
+        range.setStart(text, i);
+        range.setEnd(text, i + 1);
+        const letter = range.getBoundingClientRect();
+        const isInside = letter.right <= right + 0.5 && letter.bottom <= bottom + 0.5;
+        if (letter.width > 0 && isInside) shown++;
+      }
     }
+
     return shown;
   });
 }
@@ -1665,8 +1668,9 @@ appTest(
   "calendar text at 10 shows more of each title than at 12, and the times stay whole",
   { tag: ["@CAL-16"] },
   async ({ app }) => {
-    const title = "Quarterly planning review with the whole design team and guests";
-    const day = title.replace("review", "offsite");
+    // Short words, because a title breaks between words: two long ones fill two lines at either size.
+    const title = "Plan a trip out for the whole team and its many guests";
+    const day = title.replace("trip", "walk");
     await quickAdd(app, `${title} today 9am for 2h`);
     await quickAdd(app, `${day} today`);
     await openCalendarMode(app);
