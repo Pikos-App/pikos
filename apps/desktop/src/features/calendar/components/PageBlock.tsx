@@ -96,6 +96,8 @@ export function PageBlock({
   resizeHeight,
   uncoveredHeight = Number.POSITIVE_INFINITY,
 }: PageBlockProps) {
+  "use no memo";
+
   const {
     endDate,
     height,

@@ -56,6 +56,8 @@ export function MonthEventChip({
   startShownAbove,
   width,
 }: MonthEventChipProps) {
+  "use no memo";
+
   const { continuesAfter, continuesBefore, isAllDay, page, startDate } = event;
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
   const { recurrenceRules } = usePages();
