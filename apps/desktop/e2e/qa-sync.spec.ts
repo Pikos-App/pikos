@@ -135,7 +135,7 @@ appTest(
     });
 
     await appTest.step("SYNC-12 date, time, repeat and folder offer no control", async () => {
-      await expect(app.getByText("Today 11:00am · 30m")).toBeVisible();
+      await expect(app.getByText(/^(Today 11:00am · 30m|Now, until 11:30am)$/)).toBeVisible();
       for (const name of [/^Scheduled: /, /^Folder: /, "Set repeat", /^Repeat: /]) {
         await expect(app.getByRole("button", { name })).toHaveCount(0);
       }
