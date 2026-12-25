@@ -6,7 +6,7 @@ import { formatDateOnly, localToday } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { addDays, format } from "date-fns";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
@@ -21,9 +21,16 @@ import { renderWithProviders } from "@/test/renderWithProviders";
 
 import { QuickAddDialog } from "./QuickAddDialog";
 
+// A new block stays highlighted for longer than its test runs. Dropping the fake clock drops that
+// timer, which would otherwise fire after the file's window is gone and fail the run.
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+});
+
 // globals: false in the vitest config → the auto-cleanup never runs.
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   localStorage.clear();
 });
