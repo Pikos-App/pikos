@@ -9,7 +9,7 @@
 //   #[tokio::test]
 // or the same annotation above a unit test's `it(` or `test(`, which every commit and CI run,
 // or above an iPhone test's `func test…`, which the iOS workflow runs, or anywhere in a
-// `scripts/*.mjs` check that `release.sh` runs before a tag, or, as `# qa: ROW`, in a
+// `scripts/*.mjs` check that `release.sh` needs before a tag, or, as `# qa: ROW`, in a
 // `scripts/*.sh` check a workflow runs when a release is published.
 // A row that takes N tests together says so on each of them, `@GOLD-01:2` or `qa: GOLD-01:2`,
 // counted across both kinds. The release copy's automated marks are built from this output,
@@ -198,7 +198,7 @@ function swiftClaims() {
 }
 
 /** Release gates that claim a row, from a `// qa:` line in a script under `scripts/`. The claim holds
- *  only while `release.sh` runs the script, itself or through `run-app-checks.mjs`. */
+ *  only while `release.sh` runs the script, or `run-app-checks.mjs` holds the release to its pass. */
 function gateClaims() {
   const gate = readFileSync(join(ROOT, "scripts/release.sh"), "utf8");
   const appChecks = "scripts/run-app-checks.mjs";
@@ -216,7 +216,7 @@ function gateClaims() {
       const tags = claim[1].split(/,\s*/);
       const isGate = release.includes(file);
       if (isGate) claims.push({ id: where, tags });
-      else claims.push({ bad: "is in a script release.sh doesn't run", id: where, tags });
+      else claims.push({ bad: "is in a script no release needs", id: where, tags });
     });
   }
   return claims;

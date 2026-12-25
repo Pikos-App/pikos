@@ -96,6 +96,19 @@ else
   RECORD+=("$SCREEN_LINE")
 fi
 
+# The QA rows a script drives on the real app, the no-account privacy check among them, have passed
+# with nothing reaching those rows since: `pnpm qa:app` runs the ones still needed, before this
+# (PKOS-0268). SKIP_APP_CHECKS="<why>" lets a release through and records why.
+if [ -n "${SKIP_APP_CHECKS:-}" ]; then
+  RECORD+=("Bypass: SKIP_APP_CHECKS, the rows driven on the real app weren't checked: ${SKIP_APP_CHECKS}")
+else
+  APP_CHECKS=(--since "v$CURRENT")
+  [ "$BUMP" = major ] && APP_CHECKS=(--all)
+  APP_LINE=$(node "$ROOT/scripts/run-app-checks.mjs" --check "${APP_CHECKS[@]}") || exit 1
+  [ -n "$APP_LINE" ] || { echo "The real-app check printed nothing, so it didn't run." >&2; exit 1; }
+  RECORD+=("$APP_LINE")
+fi
+
 # The app's own log, from the day the QA pass ran: a warning the app emits about itself
 # is a defect or a line that shouldn't be there, and both want a decision before a tag.
 # The QA pass runs on Pikos Staging, so its log is the one that judges this build.
@@ -130,15 +143,6 @@ else
   RECORD+=("$SPEED_LINE")
 fi
 
-# The app reaches no host through a full session with no account connected.
-# SKIP_EGRESS="<why>" lets a release through and records why.
-if [ -n "${SKIP_EGRESS:-}" ]; then
-  RECORD+=("Bypass: SKIP_EGRESS, the no-account egress check didn't run: ${SKIP_EGRESS}")
-else
-  node "$ROOT/scripts/check-egress.mjs" || exit 1
-  RECORD+=("Egress: the app reached no host through a full session with no account connected.")
-fi
-
 # Each calendar provider's recording, which the sync replay tests answer from, is newer than the
 # last release. SKIP_SYNC_RECORDINGS="<why>" lets a release through and records why.
 if [ -n "${SKIP_SYNC_RECORDINGS:-}" ]; then
@@ -146,19 +150,6 @@ if [ -n "${SKIP_SYNC_RECORDINGS:-}" ]; then
 else
   SYNC_LINE=$(node "$ROOT/scripts/check-sync-recordings.mjs") || exit 1
   RECORD+=("$SYNC_LINE")
-fi
-
-# The QA rows a script drives on the real app, which the release copy marks automated from each
-# script's qa: line. Only the checks whose rows changed since the last release run, and all of them
-# for a major release (PKOS-0264). SKIP_VERIFY_ROWS="<why>" lets a release through and records why.
-if [ -n "${SKIP_VERIFY_ROWS:-}" ]; then
-  RECORD+=("Bypass: SKIP_VERIFY_ROWS, the rows driven on the real app weren't driven: ${SKIP_VERIFY_ROWS}")
-else
-  APP_CHECKS=(--since "v$CURRENT")
-  [ "$BUMP" = major ] && APP_CHECKS=(--all)
-  APP_LINE=$(node "$ROOT/scripts/run-app-checks.mjs" "${APP_CHECKS[@]}") || exit 1
-  [ -n "$APP_LINE" ] || { echo "The real-app checks printed nothing, so they didn't run." >&2; exit 1; }
-  RECORD+=("$APP_LINE")
 fi
 
 # One agent reads the release's diff for what no gate checks: sync and data loss, behaviour without
