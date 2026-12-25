@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 
-import { isBenchApp, stampBenchApp, unreportedSizes } from "./bench-app.mjs";
+import { isBenchApp, isScreenLocked, stampBenchApp, unreportedSizes } from "./bench-app.mjs";
 
 function builtApp() {
   const app = join(mkdtempSync(join(tmpdir(), "bench-app-")), "pikos");
@@ -43,4 +43,12 @@ test("a size is unreported only when none of its launches reported", () => {
 
 test("no binary is not the bench app", () => {
   expect(isBenchApp(join(tmpdir(), "no-such-pikos-binary"))).toBe(false);
+});
+
+test("the screen is locked only while the session says so", () => {
+  const session = (value) => `<dict><key>CGSSessionScreenIsLocked</key>\n\t\t\t<${value}/></dict>`;
+
+  expect(isScreenLocked(session("true"))).toBe(true);
+  expect(isScreenLocked(session("false"))).toBe(false);
+  expect(isScreenLocked("<dict><key>kCGSSessionOnConsoleKey</key><true/></dict>")).toBe(false);
 });

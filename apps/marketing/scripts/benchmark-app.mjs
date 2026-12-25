@@ -40,7 +40,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { isBenchApp, stampBenchApp, unreportedSizes } from "./lib/bench-app.mjs";
+import {
+  isBenchApp,
+  stampBenchApp,
+  stopIfScreenLocked,
+  unreportedSizes,
+} from "./lib/bench-app.mjs";
 import {
   appCorpus,
   arg,
@@ -101,6 +106,7 @@ const METRICS = {
   weekCold: (r) => r.weekColdMs,
   weekWarm: (r) => r.weekWarmMs,
 };
+stopIfScreenLocked();
 mkdirSync(dir, { recursive: true });
 
 /** The newest change to anything the bench app is built from. */
@@ -211,6 +217,8 @@ function webContentPids() {
 }
 
 function launch(pages, template, label, area = sizeAreas) {
+  stopIfScreenLocked();
+
   const db = join(dir, `launch-${pages}.db`);
   for (const suffix of ["", "-wal", "-shm"]) rmSync(`${db}${suffix}`, { force: true });
   copyFileSync(template, db, constants.COPYFILE_FICLONE);
