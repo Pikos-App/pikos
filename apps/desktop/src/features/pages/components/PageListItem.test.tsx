@@ -195,13 +195,13 @@ describe("PageListItem repeat mark", () => {
   it("marks a repeating page, so a tick that moves it to its next date reads as done", () => {
     renderItem(makePage({ isRecurring: true, scheduledStart: "2026-08-10" }), vi.fn());
 
-    expect(screen.getByRole("img", { name: "Repeats" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Repeat" })).toBeInTheDocument();
   });
 
   it("leaves a one-off page unmarked", () => {
     renderItem(makePage({ scheduledStart: "2026-08-10" }), vi.fn());
 
-    expect(screen.queryByRole("img", { name: "Repeats" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Repeat" })).not.toBeInTheDocument();
   });
 });
 
@@ -243,7 +243,7 @@ describe("PageListItem menu", () => {
   });
 
   it("keeps a repeating page on its rule's dates, its stop under Repeat", () => {
-    renderItem(makePage({ isRecurring: true, scheduledStart: "2026-08-10" }), vi.fn());
+    renderItem(makePage({ isRecurring: true, scheduledStart: "2099-08-10" }), vi.fn());
 
     fireEvent.contextMenu(row());
 
@@ -338,7 +338,7 @@ describe("PageListItem menu", () => {
     fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "Tags…" }));
 
-    expect(await screen.findByPlaceholderText("Add a tag")).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText("Search or add a tag…")).toBeInTheDocument();
   });
 
   it("lists the repeat picker's choices under Repeat, named for the page's day", async () => {
@@ -347,14 +347,14 @@ describe("PageListItem menu", () => {
 
     fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "Repeat" }));
-    await screen.findByRole("menuitem", { name: "Custom…" });
+    await screen.findByRole("menuitemradio", { name: "Custom…" });
 
     const submenu = screen
-      .getByRole("menuitem", { name: "Custom…" })
+      .getByRole("menuitemradio", { name: "Custom…" })
       .closest<HTMLElement>("[role=menu]")!;
     expect(
       within(submenu)
-        .getAllByRole("menuitem")
+        .getAllByRole("menuitemradio")
         .map((item) => item.textContent)
     ).toEqual([
       "Does not repeat",
@@ -367,6 +367,11 @@ describe("PageListItem menu", () => {
       "Every year on Aug 10",
       "Custom…",
     ]);
+    expect(
+      within(submenu)
+        .getAllByRole("menuitemradio", { checked: true })
+        .map((item) => item.textContent)
+    ).toEqual(["Does not repeat"]);
   });
 
   it("opens the repeat picker beside the row from Repeat › Custom…", async () => {
@@ -374,7 +379,7 @@ describe("PageListItem menu", () => {
 
     fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "Repeat" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Custom…" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Custom…" }));
 
     expect(await screen.findByRole("button", { name: /^Every week on / })).toBeInTheDocument();
   });
@@ -384,9 +389,11 @@ describe("PageListItem menu", () => {
 
     fireEvent.contextMenu(row());
     fireEvent.click(screen.getByRole("menuitem", { name: "Tags…" }));
-    fireEvent.keyDown(await screen.findByPlaceholderText("Add a tag"), { key: "Escape" });
+    fireEvent.keyDown(await screen.findByPlaceholderText("Search or add a tag…"), {
+      key: "Escape",
+    });
 
-    expect(screen.queryByPlaceholderText("Add a tag")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Search or add a tag…")).not.toBeInTheDocument();
   });
 
   it("opens the day picker from the row's date, without opening the page", async () => {

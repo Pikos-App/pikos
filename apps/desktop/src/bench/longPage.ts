@@ -131,7 +131,7 @@ async function timePage(
     await sleep(PAUSE_MS);
     const begin = performance.now();
     typeInto(input, "t");
-    await whenShown(() => /^\d+ of [1-9]/.test(count()), "Find's matches");
+    await whenShown(() => /^\d+ of [1-9]/.test(count()), "Find’s matches");
     await nextPaint();
     findFirstMs.push(performance.now() - begin);
   }

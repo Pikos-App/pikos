@@ -12,6 +12,7 @@ import {
   folderIdForNewPage,
   fuzzyMatchFolder,
   getLocalTimezone,
+  isAllDayIso,
   localToday,
   NLP_PRIORITY_MAP,
   parseInput,
@@ -22,15 +23,19 @@ import {
   writableFolders,
 } from "@pikos/core";
 import { Bell } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type React from "react";
 
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import {
   FLOATING_PANEL_CLASS,
   FLOATING_PANEL_OVERLAY_CLASS,
 } from "@/shared/components/floatingPanel";
+import { KeyboardShortcut } from "@/shared/components/KeyboardShortcut";
+import { Keycap } from "@/shared/components/Keycap";
 import { PageMetadataChips } from "@/shared/components/PageMetadataChips";
 import { propertyChipClass } from "@/shared/components/propertyChip";
 import { MOD_KEY_SPOKEN } from "@/shared/constants/platform";
@@ -42,9 +47,12 @@ import { useWorkspace } from "@/shared/context/WorkspaceContext";
 import { useCalendarDayInView } from "@/shared/hooks/useCalendarDays";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { createLogger } from "@/shared/logger";
+import { showQuickAddLanding } from "@/shared/quickAddGhost";
 
 import { useQuickAddPlaceholder } from "../hooks/useQuickAddPlaceholder";
 import { type Added, useShowWhereAdded } from "../hooks/useShowWhereAdded";
+import type { QuickAddDraft } from "./quickAddDraft";
+import { forgetQuickAddDraft, keepQuickAddDraft, recentQuickAddDraft } from "./quickAddDraft";
 import { QuickAddInput } from "./QuickAddInput";
 
 const log = createLogger("QuickAddDialog");
@@ -60,17 +68,6 @@ function bodyToTiptap(text: string): string {
       line ? { content: [{ text: line, type: "text" }], type: "paragraph" } : { type: "paragraph" }
     );
   return JSON.stringify({ content, type: "doc" });
-}
-
-function KeyHint({ keys, label }: { keys: string; label: string }) {
-  return (
-    <span className="flex items-center gap-1.5">
-      <kbd className="rounded border border-border-hairline-strong px-1 py-0.5 font-sans text-xs leading-none text-muted-foreground">
-        {keys}
-      </kbd>
-      {label}
-    </span>
-  );
 }
 
 function firstParsed(result: ParseResult): ParsedInput | undefined {
@@ -105,29 +102,33 @@ export function QuickAddDialog() {
   const { openDialog, setOpenDialog } = useUI();
   const isOpen = openDialog === "quick-add";
   const { markInCalendar, showWhereAdded } = useShowWhereAdded();
+  const bodyRef = useRef<QuickAddBodyHandle>(null);
 
   // Mod+N opens the dialog from anywhere; idempotent when already open.
   useKeyboardShortcut("Mod+N", () => setOpenDialog("quick-add"), {
     allowInInputs: true,
-    group: "Navigation",
+    group: "Pages",
     label: "New page",
   });
 
+  /** Only a close the person asked for, like Escape or a click away, comes through here: adding a
+   *  page closes through `onClose`, and leaves no draft. */
   function handleOpenChange(next: boolean) {
+    const draft = next ? null : bodyRef.current?.draft();
+    if (draft) keepQuickAddDraft(draft);
     setOpenDialog(next ? "quick-add" : null);
   }
 
   return (
     <Dialog onOpenChange={handleOpenChange} open={isOpen}>
       <DialogContent
-        aria-label="Quick add"
+        aria-label="Quick Add"
         className={FLOATING_PANEL_CLASS}
         overlayClassName={FLOATING_PANEL_OVERLAY_CLASS}
-        showCloseButton={false}
       >
         {/* Radix requires a title + description for screen readers; sr-only
             keeps the input-first surface visually clean. */}
-        <DialogTitle className="sr-only">Quick add</DialogTitle>
+        <DialogTitle className="sr-only">Quick Add</DialogTitle>
         <DialogDescription className="sr-only">
           Type a title with optional date, time, tags, folder, and recurrence shortcuts. Enter
           commits, {MOD_KEY_SPOKEN}+Enter commits and stays open for the next page, Shift+Enter
@@ -138,11 +139,16 @@ export function QuickAddDialog() {
             onAdded={showWhereAdded}
             onBatchAdded={markInCalendar}
             onClose={() => setOpenDialog(null)}
+            ref={bodyRef}
           />
         )}
       </DialogContent>
     </Dialog>
   );
+}
+
+interface QuickAddBodyHandle {
+  draft: () => QuickAddDraft;
 }
 
 interface QuickAddDialogBodyProps {
@@ -151,9 +157,20 @@ interface QuickAddDialogBodyProps {
   /** Cmd+Enter added a page and the dialog stays open. */
   onBatchAdded: (added: Added) => void;
   onClose: () => void;
+  ref: React.Ref<QuickAddBodyHandle>;
 }
 
-function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBodyProps) {
+/** Whether one edit swapped the whole line for something else, rather than changing part of it.
+ *  Typing over a selected line leaves one letter, which can happen to match the old line's first. */
+function isReplaced(before: string, after: string): boolean {
+  const isCleared = after.trim() === "";
+  const isTypedOver = after.length === 1 && before.length > 2;
+  const isPastedOver = after[0] !== before[0] && after.slice(-1) !== before.slice(-1);
+
+  return isCleared || isTypedOver || isPastedOver;
+}
+
+function QuickAddDialogBody({ onAdded, onBatchAdded, onClose, ref }: QuickAddDialogBodyProps) {
   const { createPage, createRecurrence, folders, scheduleOnce, tags, updatePage } = usePages();
   const allTagNames = tags.map((t) => t.name);
   const { activeViewId, dialogPrefill, openPage, rightPanel } = useUI();
@@ -170,7 +187,10 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
   // Beside the calendar, Today and Upcoming date a page to the day it shows, the one being looked at.
   const viewDay = rightPanel === "calendar" ? calendarDay : localToday();
 
-  const [inputValue, setInputValue] = useState(() => dialogPrefill ?? "");
+  // Words opened with on purpose, like a prefill, win over words closed by accident.
+  const [draft] = useState(() => (dialogPrefill ? null : recentQuickAddDraft()));
+  const [isDraftHeld, setIsDraftHeld] = useState(draft !== null);
+  const [inputValue, setInputValue] = useState(() => dialogPrefill ?? draft?.text ?? "");
   const [shake, setShake] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   // A refused write needs words on screen. The empty-title case explains itself
@@ -184,17 +204,21 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
 
   const [defaultDate] = useState<string | null>(() => (dateActiveToday ? viewDay : null));
   /** Set by hand, from the date chip or Cmd+T, and dropped when a date or time is typed after it. */
-  const [pickedSchedule, setPickedSchedule] = useState<Schedule | null>(null);
-  const [priorityValue, setPriorityValue] = useState<PagePriority>(0);
-  const [folderValue, setFolderValue] = useState<string | null>(initialFolderId);
+  const [pickedSchedule, setPickedSchedule] = useState<Schedule | null>(
+    () => draft?.pickedSchedule ?? null
+  );
+  const [priorityValue, setPriorityValue] = useState<PagePriority>(() => draft?.priority ?? 0);
+  const [folderValue, setFolderValue] = useState<string | null>(() =>
+    draft?.folderId ? draft.folderId.value : initialFolderId
+  );
   const [nlpTags, setNlpTags] = useState<string[]>([]);
-  const [manualTags, setManualTags] = useState<string[]>([]);
+  const [manualTags, setManualTags] = useState<string[]>(() => draft?.manualTags ?? []);
   const tagsValue = [...new Set([...nlpTags, ...manualTags])];
 
-  const [priorityManual, setPriorityManual] = useState(false);
-  const [folderManual, setFolderManual] = useState(false);
-  const [rruleValue, setRruleValue] = useState<string | null>(null);
-  const [rruleManual, setRruleManual] = useState(false);
+  const [priorityManual, setPriorityManual] = useState(() => draft?.priority != null);
+  const [folderManual, setFolderManual] = useState(() => draft?.folderId != null);
+  const [rruleValue, setRruleValue] = useState<string | null>(() => draft?.rrule?.value ?? null);
+  const [rruleManual, setRruleManual] = useState(() => draft?.rrule != null);
   const [finiteLabel, setFiniteLabel] = useState<string | null>(null);
   // Preview only — reminders have no chip to set them from here (the picker
   // needs a page id), so the parse is the single source and submit re-reads it.
@@ -240,8 +264,42 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
   }
 
   const schedule = scheduleFor(liveResult);
+  const landingStart =
+    schedule.start !== null && !isAllDayIso(schedule.start) ? schedule.start : null;
+  const landingColor =
+    typedFolder?.color ?? folders.find((folder) => folder.id === folderValue)?.color ?? undefined;
+
+  useEffect(() => {
+    showQuickAddLanding(
+      landingStart ? { end: schedule.end, folderColor: landingColor, start: landingStart } : null
+    );
+  }, [landingStart, schedule.end, landingColor]);
+
+  useEffect(() => () => showQuickAddLanding(null), []);
+
+  /** Lets go of the picks that came back with a draft, once its words are gone. One picked since
+   *  the dialog opened stays. */
+  function dropDraftPicks(from: QuickAddDraft) {
+    setIsDraftHeld(false);
+    if (pickedSchedule === from.pickedSchedule) setPickedSchedule(null);
+    setManualTags((held) => held.filter((tag) => !from.manualTags.includes(tag)));
+
+    if (from.priority !== null && priorityValue === from.priority) {
+      setPriorityManual(false);
+      setPriorityValue(0);
+    }
+    if (from.folderId && folderValue === from.folderId.value) {
+      setFolderManual(false);
+      setFolderValue(initialFolderId);
+    }
+    if (from.rrule && rruleValue === from.rrule.value) {
+      setRruleManual(false);
+      setRruleValue(null);
+    }
+  }
 
   function handleInputChange(next: string) {
+    if (draft && isDraftHeld && isReplaced(inputValue, next)) dropDraftPicks(draft);
     const before = typedSchedule(liveResult);
     const typed = typedSchedule(next.trim() ? parseInput(next) : undefined);
     const isNewlyTyped =
@@ -262,13 +320,29 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
     inputRef.current?.focus();
   }, [addedFeedback]);
 
+  // Selected, so Return adds the words and typing replaces them.
+  useEffect(() => {
+    if (draft) inputRef.current?.select();
+  }, []);
+
+  useImperativeHandle(ref, () => ({
+    draft: () => ({
+      folderId: folderManual ? { value: folderValue } : null,
+      manualTags,
+      pickedSchedule,
+      priority: priorityManual ? priorityValue : null,
+      rrule: rruleManual ? { value: rruleValue } : null,
+      text: inputValue,
+    }),
+  }));
+
   useKeyboardShortcut(
     "Mod+T",
     () => {
       setPickedSchedule({ end: null, start: localToday() });
       inputRef.current?.focus();
     },
-    { allowInInputs: true, group: "Quick add", label: "Schedule for today", preventDefault: true }
+    { allowInInputs: true, group: "Quick Add", label: "Schedule for today", preventDefault: true }
   );
 
   useEffect(() => {
@@ -360,7 +434,9 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
 
     const result = parseInput(trimmed);
     try {
-      return await executeCreate(result);
+      const added = await executeCreate(result);
+      forgetQuickAddDraft();
+      return added;
     } catch (e) {
       log.error("quick add failed", e);
       setSubmitError(storageErrorUserMessage(toStorageError(e), "adding the page"));
@@ -509,7 +585,7 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
           <QuickAddInput
             aria-describedby="quick-add-error"
             aria-invalid={validationError !== null || submitError !== null}
-            aria-label="Quick add input"
+            aria-label="Quick Add input"
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
@@ -654,23 +730,31 @@ function QuickAddDialogBody({ onAdded, onBatchAdded, onClose }: QuickAddDialogBo
           layout="chips"
         />
 
-        <button
-          className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md bg-interactive-fill px-3 py-1 text-sm font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() => void handleSubmit()}
-        >
-          Add
-          <span aria-hidden="true">↵</span>
-        </button>
-      </div>
-
-      <div
-        aria-hidden="true"
-        className="flex items-center gap-4 border-t border-border-hairline px-5 py-2 text-xs text-subtle"
-        data-testid="quick-add-keys"
-      >
-        <KeyHint keys="↵" label="Add" />
-        <KeyHint keys="⇧↵" label="Add and open" />
-        <KeyHint keys="esc" label="Close" />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              className="ml-auto"
+              onClick={() => void handleSubmit()}
+              type="button"
+              variant="primary"
+            >
+              Add
+              <Keycap aria-hidden combo="Enter" tone="onFill" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            <span className="flex flex-col gap-0.5">
+              <span className="inline-flex items-center gap-1.5">
+                Add
+                <KeyboardShortcut shortcut="Enter" />
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                Add and open
+                <KeyboardShortcut shortcut="Shift+Enter" />
+              </span>
+            </span>
+          </TooltipContent>
+        </Tooltip>
       </div>
     </>
   );

@@ -114,7 +114,7 @@ export function ReleaseNotes({ body }: { body: string }) {
         if (block.kind === "heading") {
           return (
             <p
-              className="text-xs font-semibold tracking-wide text-muted-foreground uppercase first:mt-0 [&:not(:first-child)]:mt-3"
+              className="text-sm font-semibold text-text-secondary first:mt-0 [&:not(:first-child)]:mt-3"
               key={i}
             >
               {block.text}

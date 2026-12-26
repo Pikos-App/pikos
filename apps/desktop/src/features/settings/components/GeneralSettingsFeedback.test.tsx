@@ -42,7 +42,7 @@ describe("GeneralSettingsFeedback", () => {
     setPlatform(platform);
     render(<GeneralSettingsFeedback />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Report" }));
+    fireEvent.click(screen.getByRole("button", { name: "Report a bug" }));
 
     const opened = platform.calls.find((c) => c.method === "openExternal");
     const url = new URL(String(opened?.args[0]));
@@ -57,7 +57,7 @@ describe("GeneralSettingsFeedback", () => {
     setPlatform(platform);
     render(<GeneralSettingsFeedback />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Open the privacy page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open privacy page" }));
 
     expect(platform.calls).toContainEqual({
       args: ["https://pikos.app/privacy"],

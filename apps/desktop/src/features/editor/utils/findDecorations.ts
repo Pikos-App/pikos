@@ -16,6 +16,8 @@ export interface PosRange {
 export interface FindParams {
   query: string;
   activeIndex: number;
+  /** The active match flashes once, as it does when a search result opens the page at it. */
+  flash: boolean;
   range: PosRange;
 }
 
@@ -109,26 +111,45 @@ function firstAtOrAfter(starts: number[], pos: number): number {
   return lo;
 }
 
-function matchDecoration(from: number, length: number, isActive: boolean): Decoration {
-  const cls = isActive ? "find-match find-match-active" : "find-match";
+function matchDecoration(from: number, length: number, look: "plain" | "active" | "flash") {
+  const cls = {
+    active: "find-match find-match-active",
+    flash: "find-match find-match-active find-match-flash",
+    plain: "find-match",
+  }[look];
   return Decoration.inline(from, from + length, { class: cls });
 }
 
-function buildDecorations(doc: PmNode, { activeIndex, query, range }: FindParams): DecorationSet {
+/** What Find looks for when a search opens the page: the searched words as typed if the page holds
+ *  them together, or else the first of them it holds, since search matches words apart. */
+export function wordsToFind(doc: PmNode, searched: string): string {
+  const phrase = searched.trim();
+  if (docMatches(doc, phrase).length > 0) return phrase;
+
+  const word = phrase.split(/\s+/).find((w) => docMatches(doc, w).length > 0);
+  return word ?? phrase;
+}
+
+function buildDecorations(
+  doc: PmNode,
+  { activeIndex, flash, query, range }: FindParams
+): DecorationSet {
   const starts = docMatches(doc, query);
   if (starts.length === 0) return DecorationSet.empty;
 
   const active = activeIndex % starts.length;
   const activeStart = starts[active] ?? 0;
+  const activeLook = flash ? "flash" : "active";
+  const lookOf = (index: number) => (index === active ? activeLook : "plain");
   const first = firstAtOrAfter(starts, range.from);
   const decos: Decoration[] = [];
   let last = first;
   for (let start = starts[last]; start !== undefined && start < range.to; start = starts[++last]) {
-    decos.push(matchDecoration(start, query.length, last === active));
+    decos.push(matchDecoration(start, query.length, lookOf(last)));
   }
 
-  if (active < first) decos.unshift(matchDecoration(activeStart, query.length, true));
-  else if (active >= last) decos.push(matchDecoration(activeStart, query.length, true));
+  if (active < first) decos.unshift(matchDecoration(activeStart, query.length, activeLook));
+  else if (active >= last) decos.push(matchDecoration(activeStart, query.length, activeLook));
 
   return DecorationSet.create(doc, decos);
 }

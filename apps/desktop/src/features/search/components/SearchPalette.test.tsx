@@ -154,16 +154,16 @@ describe("SearchPalette — plain queries", () => {
     expect(await findRow("alpha report")).toBeInTheDocument();
     expect(queryRow("alpha archive")).toBeNull();
 
-    fireEvent.click(await screen.findByText("Show completed (1)"));
+    fireEvent.click(await screen.findByRole("button", { name: "Show completed · 1" }));
 
     expect(await findRow("alpha archive")).toBeInTheDocument();
-    expect(screen.getByText("Hide completed (1)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide completed · 1" })).toBeInTheDocument();
   });
 
   it("offers no completed toggle once a search with it on matches nothing completed", async () => {
     await setup([{ title: "alpha report" }, { done: true, title: "alpha archive" }]);
     type("alpha");
-    fireEvent.click(await screen.findByText("Show completed (1)"));
+    fireEvent.click(await screen.findByRole("button", { name: "Show completed · 1" }));
     await findRow("alpha archive");
 
     type("report");
@@ -324,6 +324,7 @@ describe("SearchPalette — command mode", () => {
     Keyboard.unregister("test-gated");
     Keyboard.unregister("test-scattered");
     Keyboard.unregister("test-word");
+    Keyboard.unregister("test-off-palette");
   });
 
   function registerCommand(handler: () => void) {
@@ -367,7 +368,7 @@ describe("SearchPalette — command mode", () => {
     expect(await screen.findByRole("button", { name: /Do the thing/ })).toBeInTheDocument();
 
     type(">zzz");
-    expect(await screen.findByText("No matching commands")).toBeInTheDocument();
+    expect(await screen.findByText("No commands found")).toBeInTheDocument();
   });
 
   it("runs the binding and closes on Enter", async () => {
@@ -417,6 +418,23 @@ describe("SearchPalette — command mode", () => {
 
     expect(await screen.findByRole("button", { name: /Do the thing/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Gated away/ })).toBeNull();
+  });
+
+  it("leaves out a command kept off the palette", async () => {
+    await setup();
+    registerCommand(() => undefined);
+    Keyboard.register({
+      combo: "Escape",
+      handler: () => undefined,
+      id: "test-off-palette",
+      inPalette: false,
+      label: "Step back",
+    });
+
+    type(">");
+
+    expect(await screen.findByRole("button", { name: /Do the thing/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Step back/ })).toBeNull();
   });
 
   it("never opens on a destructive command, so Enter straight after > can't run one", async () => {
@@ -475,7 +493,7 @@ describe("SearchPalette — command mode", () => {
 
     type(">undo");
 
-    expect(await screen.findByText("No matching commands")).toBeInTheDocument();
+    expect(await screen.findByText("No commands found")).toBeInTheDocument();
   });
 });
 
@@ -577,14 +595,14 @@ describe("SearchPalette — moving a result", () => {
 
     fireEvent.contextMenu(await findRow("alpha report"));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Move to folder" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Work" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Work" }));
 
     await waitFor(async () =>
       expect((await pageNamed("alpha report")).folderId).toBe(folders["Work"])
     );
   });
 
-  it("offers a repeating page no day to move to, as a list does", async () => {
+  it("offers an overdue repeating page Today and no other day, as a list does", async () => {
     await setup([{ scheduledStart: "2026-01-05T09:30:00", title: "alpha standup" }]);
     const page = await pageNamed("alpha standup");
     await act(async () => {
@@ -601,7 +619,7 @@ describe("SearchPalette — moving a result", () => {
     fireEvent.contextMenu(await findRow("alpha standup"));
 
     expect(await screen.findByRole("menuitem", { name: "Move to folder" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Today" })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Today" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Tomorrow" })).toBeNull();
   });
 });

@@ -6,12 +6,6 @@ set -euo pipefail
 #
 # Every bypass a release takes is written into its release record after the tag, beside
 # the QA counts, so skipping a gate is possible and never invisible.
-#
-# The heavy checks a release owes, which no CI run or commit hook does for it, each refused below
-# until it is recorded:
-#   - scripts/full-gate.sh --release green at this commit, perf and scale benchmarks included
-#   - the desktop and iPhone screen reviews, from each screen tour, covering this commit
-#   - Alex's QA pass signed in the release's QA copy, with a complete mutation run for a minor or major
 
 BUMP="${1:-}"
 HOTFIX="${2:-}"
@@ -83,13 +77,32 @@ if [ "$AGE_MONTHS" -gt 3 ]; then
   RECORD+=("Bypass: SKIP_COMPARISON_CHECK=1, published a comparison last checked $CHECKED.")
 fi
 
-# The release's QA copy has to be finished, or for a hotfix its hotfix block signed.
-# SKIP_QA="<why>" lets a release through and records why.
-if [ -n "${SKIP_QA:-}" ]; then
-  RECORD+=("Bypass: SKIP_QA, the QA copy wasn't checked: ${SKIP_QA}")
+# What this release waits on is done before it, and nothing here takes long (PKOS-0269). The gates
+# stand in the order to do the work, so the first to fail is the next thing to do: what can send
+# you back to the code comes first, and the speed run, the longest and undone by any change to the
+# app, comes last.
+
+# An agent has read everything that changed, for what no gate checks, and each finding has an
+# answer: `pnpm qa:diff`. SKIP_DIFF_REVIEW="<why>" lets a release through and records why.
+if [ -n "${SKIP_DIFF_REVIEW:-}" ]; then
+  RECORD+=("Bypass: SKIP_DIFF_REVIEW, the release diff wasn't reviewed: ${SKIP_DIFF_REVIEW}")
 else
-  QA_LINE=$(node "$ROOT/scripts/check-release-qa.mjs" "$NEW" --kind "$BUMP" ${HOTFIX:+"$HOTFIX"}) || exit 1
-  RECORD+=("$QA_LINE")
+  DIFF_LINE=$(node "$ROOT/scripts/check-diff-review.mjs" --since "v$CURRENT") || exit 1
+  [ -n "$DIFF_LINE" ] || { echo "The diff review check printed nothing, so it didn't run." >&2; exit 1; }
+  RECORD+=("$DIFF_LINE")
+fi
+
+# The QA rows a script drives on the real app, the no-account privacy check among them, have passed
+# with nothing reaching those rows since: `pnpm qa:app` runs the ones still needed, before this
+# (PKOS-0268). SKIP_APP_CHECKS="<why>" lets a release through and records why.
+if [ -n "${SKIP_APP_CHECKS:-}" ]; then
+  RECORD+=("Bypass: SKIP_APP_CHECKS, the rows driven on the real app weren't checked: ${SKIP_APP_CHECKS}")
+else
+  APP_CHECKS=(--since "v$CURRENT")
+  [ "$BUMP" = major ] && APP_CHECKS=(--all)
+  APP_LINE=$(node "$ROOT/scripts/run-app-checks.mjs" --check "${APP_CHECKS[@]}") || exit 1
+  [ -n "$APP_LINE" ] || { echo "The real-app check printed nothing, so it didn't run." >&2; exit 1; }
+  RECORD+=("$APP_LINE")
 fi
 
 # The agent screen review has to have read these screens: this commit, or one nothing visible has
@@ -120,6 +133,15 @@ else
   RECORD+=("Full gate, with the perf and scale benchmarks, passed at ${HEAD_COMMIT:0:9} on $GATE_DATE.")
 fi
 
+# The release's QA copy has to be finished, or for a hotfix its hotfix block signed.
+# SKIP_QA="<why>" lets a release through and records why.
+if [ -n "${SKIP_QA:-}" ]; then
+  RECORD+=("Bypass: SKIP_QA, the QA copy wasn't checked: ${SKIP_QA}")
+else
+  QA_LINE=$(node "$ROOT/scripts/check-release-qa.mjs" "$NEW" --kind "$BUMP" ${HOTFIX:+"$HOTFIX"}) || exit 1
+  RECORD+=("$QA_LINE")
+fi
+
 # The app's own log, from the day the QA pass ran: a warning the app emits about itself
 # is a defect or a line that shouldn't be there, and both want a decision before a tag.
 # The QA pass runs on Pikos Staging, so its log is the one that judges this build.
@@ -131,9 +153,10 @@ elif [ -n "${SKIP_QA:-}" ]; then
 else
   PASS_DATE=$(node "$ROOT/scripts/check-release-qa.mjs" "$NEW" ${HOTFIX:+"$HOTFIX"} --pass-date) || exit 1
   STAGING_ID=$(node -p "require('$ROOT/apps/desktop/src-tauri/tauri.conf.staging.json').identifier") || exit 1
+  STAGING_NAME=$(node -p "require('$ROOT/apps/desktop/src-tauri/tauri.conf.staging.json').productName") || exit 1
   STAGING_LOG="$HOME/Library/Logs/$STAGING_ID/pikos.log"
-  bash "$ROOT/scripts/check-log-clean.sh" --since "$PASS_DATE" "$STAGING_LOG" || exit 1
-  RECORD+=("Staging log ($STAGING_ID) clean since the QA pass on $PASS_DATE.")
+  bash "$ROOT/scripts/check-log-clean.sh" --since "$PASS_DATE" --build "$HOME/Applications/$STAGING_NAME.app" "$STAGING_LOG" || exit 1
+  RECORD+=("Staging log ($STAGING_ID) clean on the installed build since the QA pass on $PASS_DATE.")
 fi
 
 # The marketing site, built the way its host builds it, which isn't the way CI does.
@@ -142,24 +165,6 @@ if [ -n "${SKIP_MARKETING_CHECK:-}" ]; then
   RECORD+=("Bypass: SKIP_MARKETING_CHECK, the site wasn't built the host's way: ${SKIP_MARKETING_CHECK}")
 else
   bash "$ROOT/scripts/check-marketing-build.sh" || exit 1
-fi
-
-# The formal benchmark /speed publishes has to pass its gate and have measured this code.
-# SKIP_SPEED="<why>" lets a release that changes no product code through and records why.
-if [ -n "${SKIP_SPEED:-}" ]; then
-  RECORD+=("Bypass: SKIP_SPEED, the published benchmark wasn't checked: ${SKIP_SPEED}")
-else
-  SPEED_LINE=$(node "$ROOT/scripts/check-speed-gate.mjs") || exit 1
-  RECORD+=("$SPEED_LINE")
-fi
-
-# The app reaches no host through a full session with no account connected.
-# SKIP_EGRESS="<why>" lets a release through and records why.
-if [ -n "${SKIP_EGRESS:-}" ]; then
-  RECORD+=("Bypass: SKIP_EGRESS, the no-account egress check didn't run: ${SKIP_EGRESS}")
-else
-  node "$ROOT/scripts/check-egress.mjs" || exit 1
-  RECORD+=("Egress: the app reached no host through a full session with no account connected.")
 fi
 
 # Each calendar provider's recording, which the sync replay tests answer from, is newer than the
@@ -171,28 +176,13 @@ else
   RECORD+=("$SYNC_LINE")
 fi
 
-# The QA rows Pikos Verify drives, which the release copy marks automated from each script's qa:
-# line. SKIP_VERIFY_ROWS="<why>" lets a release through and records why.
-if [ -n "${SKIP_VERIFY_ROWS:-}" ]; then
-  RECORD+=("Bypass: SKIP_VERIFY_ROWS, the rows Pikos Verify drives weren't driven: ${SKIP_VERIFY_ROWS}")
+# The formal benchmark /speed publishes has to pass its gate and have measured this code.
+# SKIP_SPEED="<why>" lets a release that changes no product code through and records why.
+if [ -n "${SKIP_SPEED:-}" ]; then
+  RECORD+=("Bypass: SKIP_SPEED, the published benchmark wasn't checked: ${SKIP_SPEED}")
 else
-  node "$ROOT/scripts/verify-restart-rows.mjs" || exit 1
-  node "$ROOT/scripts/verify-window-rows.mjs" || exit 1
-  node "$ROOT/scripts/verify-relaunch-rows.mjs" || exit 1
-  node "$ROOT/scripts/verify-outside-write-rows.mjs" || exit 1
-  node "$ROOT/scripts/verify-menu-rows.mjs" || exit 1
-  RECORD+=("Pikos Verify drove the rows that restart the app, those about its process and window, those that quit and relaunch it, the CLI writing while it's open, and the menu bar, the log and Google sign-in, and they passed.")
-fi
-
-# One agent reads the release's diff for what no gate checks: sync and data loss, behaviour without
-# a test, the two apps diverging, privacy. Its findings are for reading before the sign-off below.
-# SKIP_DIFF_REVIEW="<why>" skips it and records why.
-if [ -n "${SKIP_DIFF_REVIEW:-}" ]; then
-  RECORD+=("Bypass: SKIP_DIFF_REVIEW, the release diff wasn't reviewed: ${SKIP_DIFF_REVIEW}")
-else
-  DIFF_REVIEW=$(bash "$ROOT/scripts/review-release-diff.sh" | tail -1) || exit 1
-  echo "Release diff review: $DIFF_REVIEW. Read it before signing off."
-  RECORD+=("Release diff reviewed by an agent: $DIFF_REVIEW")
+  SPEED_LINE=$(node "$ROOT/scripts/check-speed-gate.mjs") || exit 1
+  RECORD+=("$SPEED_LINE")
 fi
 
 # Tagging triggers the publish pipeline and is irreversible, so a person signs off the notes first.
@@ -293,8 +283,19 @@ fi
 
 # The tag is out and building whatever happens here. CI checks the bump like any other change
 # before it merges; a red run leaves the pull request open to fix.
+# The body has the shape scripts/check-pr-body.mjs asks of every pull request.
+BUMP_BODY="This brings the version number and the dated release notes for ${TAG} onto main. The release itself is already tagged and building.
+
+## What changes
+
+- **The version is ${TAG}** in the app's manifests and lockfile.
+- **The release notes carry the date they shipped.**
+
+## Evidence
+
+- CI passed on the commit the release was cut from."
 PR_URL=$(gh pr create --base main --head "$RELEASE_BRANCH" --title "release: ${TAG}" \
-  --body "The version bump and dated release notes for ${TAG}, which is already tagged and building.")
+  --body "$BUMP_BODY")
 echo ""
 echo "Version bump: $PR_URL"
 # A fresh pull request reports no checks for a few seconds, which --watch reads as done.

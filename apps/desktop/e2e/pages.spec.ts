@@ -6,6 +6,7 @@ import {
   bridgeCall,
   createFolder,
   flushWrites,
+  isMacBrowser,
   mod,
   openEditorForPage,
   quickAdd,
@@ -162,7 +163,7 @@ appTest("move page to folder via context menu @smoke", { tag: ["@LIST-05:2"] }, 
 
   await pageItem.click({ button: "right" });
   await app.getByRole("menuitem", { name: "Move to folder" }).click();
-  await app.getByRole("menuitem", { name: /Work/ }).click();
+  await app.getByRole("menuitemradio", { name: /Work/ }).click();
 
   await expect(pageItem).not.toBeVisible();
 
@@ -182,9 +183,9 @@ appTest("drag a page above another reorders the page list", async ({ app }) => {
   await quickAdd(app, "charlie task");
 
   // Reorder is a no-op in the automatic sort modes.
-  await app.getByRole("button", { name: /^Sort:/ }).click();
-  await app.getByRole("menuitem", { name: "Manual" }).click();
-  await expect(app.getByRole("button", { name: "Sort: manual" })).toBeVisible();
+  await app.getByRole("button", { name: /^Sort (by|manually)/ }).click();
+  await app.getByRole("menuitemradio", { name: "Manual" }).click();
+  await expect(app.getByRole("button", { name: "Sort manually" })).toBeVisible();
 
   // Manual sort defaults to creation order, newest or oldest first by build; either way the post-drag order must differ.
   const items = app.locator("[data-page-list-item]");
@@ -208,10 +209,8 @@ appTest("drag a page above another reorders the page list", async ({ app }) => {
   await app.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 4, { steps: 10 });
   await app.mouse.up();
 
-  const after = await items.allInnerTexts();
-  expect(after).not.toEqual(before);
   const formerLastTitle = before[before.length - 1]!.trim().split("\n")[0]!;
-  expect(after[0]!.trim().split("\n")[0]).toBe(formerLastTitle);
+  await expect(items.first()).toContainText(formerLastTitle);
 });
 
 appTest(
@@ -537,10 +536,10 @@ appTest.describe("with lists loaded a window at a time", () => {
       const list = app.locator("[data-page-list-item]");
       const row = (title: string) => list.filter({ hasText: title });
       await row("keep me").click({
-        modifiers: [process.platform === "darwin" ? "Meta" : "Control"],
+        modifiers: [isMacBrowser ? "Meta" : "Control"],
       });
       await row("trash me").click({
-        modifiers: [process.platform === "darwin" ? "Meta" : "Control"],
+        modifiers: [isMacBrowser ? "Meta" : "Control"],
       });
       await expect(app.locator("[data-selected]")).toHaveCount(2);
 

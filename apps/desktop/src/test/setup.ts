@@ -17,6 +17,20 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
 };
 
+// jsdom has no IntersectionObserver either, which the page uses to tell when its title scrolls away.
+globalThis.IntersectionObserver ??= class {
+  readonly root = null;
+  readonly rootMargin = "";
+  readonly scrollMargin = "";
+  readonly thresholds = [];
+  disconnect() {}
+  observe() {}
+  takeRecords() {
+    return [];
+  }
+  unobserve() {}
+};
+
 // jsdom ships PointerEvent but not pointer capture, which the calendar's resize handles use. A
 // test dispatching at the handle already reaches those listeners, so the stand-ins only need to
 // exist. Assigned through an index signature because reading `Element.prototype.setPointerCapture`

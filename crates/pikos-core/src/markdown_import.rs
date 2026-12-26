@@ -149,7 +149,7 @@ impl<'a> Reader<'a> {
                 Event::Start(Tag::Paragraph) => out.push(self.paragraph(scope)?),
                 Event::Start(Tag::Heading { level, .. }) => {
                     if scope == Scope::ListItem {
-                        return refuse("a heading inside a list item doesn't survive the editor — put it above the list.");
+                        return refuse("a heading inside a list item doesn’t survive the editor — put it above the list.");
                     }
                     out.push(self.heading(level)?);
                 }
@@ -185,7 +185,7 @@ impl<'a> Reader<'a> {
                     })?;
                     out.push(paragraph_of(content));
                 }
-                _ => return refuse("this markdown uses something a Pikos page can't hold."),
+                _ => return refuse("this markdown uses something a Pikos page can’t hold."),
             }
         }
         Ok(out)
@@ -291,14 +291,14 @@ impl<'a> Reader<'a> {
                     tasks.push(checked);
                     items.push(content);
                 }
-                _ => return refuse("this list holds something a Pikos list can't."),
+                _ => return refuse("this list holds something a Pikos list can’t."),
             }
         }
         let task_count = tasks.iter().filter(|t| t.is_some()).count();
         if task_count > 0 {
             if start.is_some() {
                 return refuse(
-                    "a numbered list can't hold checkboxes — use - [ ] for a task list.",
+                    "a numbered list can’t hold checkboxes — use - [ ] for a task list.",
                 );
             }
             if task_count != tasks.len() {
@@ -359,7 +359,7 @@ impl<'a> Reader<'a> {
                     let cells = self.cells("tableCell", TagEnd::TableRow)?;
                     rows.push(json!({ "type": "tableRow", "content": cells }));
                 }
-                _ => return refuse("this table holds something a Pikos table can't."),
+                _ => return refuse("this table holds something a Pikos table can’t."),
             }
         }
         Ok(json!({ "type": "table", "content": rows }))
@@ -380,7 +380,7 @@ impl<'a> Reader<'a> {
                         "content": [paragraph_of(content)],
                     }));
                 }
-                _ => return refuse("this table holds something a Pikos table can't."),
+                _ => return refuse("this table holds something a Pikos table can’t."),
             }
         }
         Ok(cells)
@@ -453,7 +453,7 @@ impl<'a> Reader<'a> {
                 Event::Start(Tag::Image { .. }) => {
                     return refuse("an image has to sit on a line of its own.")
                 }
-                _ => return refuse("this markdown uses something a Pikos page can't hold."),
+                _ => return refuse("this markdown uses something a Pikos page can’t hold."),
             }
         }
         Ok(out)

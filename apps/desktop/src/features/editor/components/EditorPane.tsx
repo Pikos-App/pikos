@@ -8,13 +8,16 @@ import Placeholder from "@tiptap/extension-placeholder";
 import Typography from "@tiptap/extension-typography";
 import type { Editor } from "@tiptap/react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { TriangleAlert } from "lucide-react";
+import { FileText, TriangleAlert } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { EmptyState } from "@/shared/components/EmptyState";
+import { Keycap } from "@/shared/components/Keycap";
+import { NOTICE_TONES } from "@/shared/components/noticeTones";
+import { ScrollEdge } from "@/shared/components/ScrollEdge";
 import { EDITOR_ATTRIBUTES, LINE_WIDTH_CLASS } from "@/shared/constants/editor";
-import { MOD_KEY_LABEL } from "@/shared/constants/platform";
 import { editorTextScale, useEditorSettings } from "@/shared/context/EditorSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import { useSelection } from "@/shared/context/SelectionContext";
@@ -33,10 +36,11 @@ import { PikosImage } from "../extensions/PikosImage";
 import { useAutosave } from "../hooks/useAutosave";
 import { useEditorPage } from "../hooks/useEditorPage";
 import { usePageLinkTargets } from "../hooks/usePageLinkTargets";
+import { keepRoomBelowCaret } from "../utils/caretRoom";
 import { registerActiveEditor } from "../utils/imageDropBridge";
 import { looksLikeMarkdown } from "../utils/markdownPaste";
 import { loadPageContent, openPageContent, type RestOfPage } from "../utils/pageLoad";
-import { attachPageMenu } from "../utils/pageMenu";
+import { attachPageMenu, findInPage } from "../utils/pageMenu";
 import { saveDelayFor } from "../utils/saveDelay";
 import { FindContentPopover } from "./FindContentPopover";
 import { FormatToolbar } from "./FormatToolbar";
@@ -118,7 +122,7 @@ export function EditorPane() {
   const { on } = useWorkspace();
   const { fontSize, lineWidth } = useEditorSettings();
   const { clearSelection, selectedPageIds } = useSelection();
-  const { takeBodyFocus } = useUI();
+  const { findRequests, takeBodyFocus, takeFindWords } = useUI();
 
   const currentPageIdRef = useRef<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -201,6 +205,7 @@ export function EditorPane() {
         paste: finishOpeningFirst,
       },
       handlePaste: (_view, event) => handleMarkdownPaste(editorRef.current, event),
+      handleScrollToSelection: (view) => keepRoomBelowCaret(view, scrollContainerRef.current),
     },
     extensions: editorExtensions,
     onBlur: () => Keyboard.popScope("editor"),
@@ -295,15 +300,36 @@ export function EditorPane() {
     shownContentRef.current = page.content;
 
     const focusBody = takeBodyFocus(page.id);
+    const findWords = takeFindWords(page.id);
     // rAF defers the scroll until after Tiptap's DOM update.
     requestAnimationFrame(() => {
       scrollContainerRef.current?.scrollTo({ top: 0 });
-      if (focusBody && !editor.isDestroyed) {
+      if (editor.isDestroyed) return;
+
+      if (focusBody) {
         finishOpening();
         editor.commands.focus("end");
       }
+      if (findWords) {
+        finishOpening();
+        findInPage(findWords);
+      }
     });
   }, [editor, page, isLoading]);
+
+  // A search result for the page already here switches nothing, so the effect above never sees it.
+  useEffect(() => {
+    const pageId = currentPageIdRef.current;
+    const findWords = pageId === null ? null : takeFindWords(pageId);
+    if (findWords === null) return;
+
+    requestAnimationFrame(() => {
+      if (!editor || editor.isDestroyed) return;
+
+      finishOpening();
+      findInPage(findWords);
+    });
+  }, [findRequests]);
 
   // A newer body from another process or a sync replaces the open one only while nothing typed
   // waits to be saved, checked again once the read lands.
@@ -381,11 +407,9 @@ export function EditorPane() {
     if (loadError) {
       return (
         <div className="flex flex-1 items-center justify-center">
-          <EmptyState icon={TriangleAlert} message="Couldn't open this page">
-            <p className="type-ui-sm mt-1 text-subtle">
-              {storageErrorUserMessage(loadError, "opening the page")}
-            </p>
-            <Button onClick={retry} size="sm" variant="outline">
+          <EmptyState icon={TriangleAlert} message="Couldn’t open this page">
+            <p>{storageErrorUserMessage(loadError, "opening the page")}</p>
+            <Button className="mt-1" onClick={retry}>
               Try again
             </Button>
           </EmptyState>
@@ -398,13 +422,9 @@ export function EditorPane() {
     }
     return (
       <div className="flex flex-1 items-center justify-center">
-        <EmptyState message="Select a page to start editing">
-          <p className="type-ui-sm mt-1 text-subtle">
-            or press{" "}
-            <kbd className="rounded border border-border px-1 py-0.5 text-3xs">
-              {MOD_KEY_LABEL}N
-            </kbd>{" "}
-            to create a new page
+        <EmptyState icon={FileText} message="Select a page to start editing">
+          <p>
+            or press <Keycap combo="Mod+N" /> to create a new page
           </p>
         </EmptyState>
       </div>
@@ -447,16 +467,17 @@ export function EditorPane() {
         />
       )}
       <div
-        className="relative flex-1 overflow-y-auto"
+        className="relative isolate flex flex-1 flex-col overflow-y-auto"
         ref={(node) => {
           scrollContainerRef.current = node;
           setScroller(node);
         }}
       >
-        {/* min-h-full fills the scroll container so clicks below the text focus the editor */}
+        <ScrollEdge />
+        {/* flex-1 fills the rest of the scroll container so clicks below the text focus the editor */}
         {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- padding around the editor; clicks delegate focus to the ProseMirror surface which is the real keyboard target */}
         <div
-          className={`mx-auto min-h-full w-full ${LINE_WIDTH_CLASS[lineWidth]} cursor-text px-8 pt-3 pb-8`}
+          className={`mx-auto w-full flex-1 ${LINE_WIDTH_CLASS[lineWidth]} cursor-text px-8 pt-3 pb-[33vh]`}
           onMouseDown={(e) => {
             // Only focus editor on direct clicks on the empty padding area,
             // not after drag-selections that end outside text bounds.
@@ -474,10 +495,17 @@ export function EditorPane() {
         >
           {isReadOnly && (
             <p
-              className="mb-3 flex items-center gap-2 rounded-md bg-amber-500/10 px-3 py-2 text-amber-800 dark:text-amber-400/90"
+              className={cn(
+                "mb-3 flex items-center gap-2 rounded-md px-3 py-2 text-text-primary",
+                NOTICE_TONES.warning.className
+              )}
               role="status"
             >
-              <TriangleAlert aria-hidden="true" className="shrink-0" size={14} />
+              <TriangleAlert
+                aria-hidden="true"
+                className={cn("shrink-0", NOTICE_TONES.warning.iconClassName)}
+                size={14}
+              />
               <span className="type-ui-sm">
                 This page was edited in a newer version of Pikos. Update to edit it.
               </span>

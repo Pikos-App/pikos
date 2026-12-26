@@ -1,7 +1,7 @@
 import {
   clampBottomHour,
   clampTopHour,
-  formatGridTimeParts,
+  formatHourLine,
   GRID_END_HOUR,
   GRID_START_HOUR,
   mapDateToY,
@@ -15,7 +15,7 @@ import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
 import { CALENDAR_GUTTER_WIDTH } from "../utils/gutterWidth";
 
 function hourLabel(hour: number): string {
-  return formatGridTimeParts(hour % 24, 0);
+  return formatHourLine(hour % 24);
 }
 
 /** Half an hour label's height at the default zoom, plus a pixel so the line never grazes it.
@@ -90,7 +90,7 @@ export function TimeGutter({ now }: { now: Date | null }) {
           aria-label={`Expand ${hourLabel(0)} to ${hourLabel(collapse.topHour)}`}
           className={cn(
             "absolute inset-x-0 top-0 flex flex-col items-center justify-between",
-            "border-b border-border/60 py-1 text-foreground/70",
+            "border-b border-border/60 py-0.5 text-foreground/70",
             hoveredBand === "top" && "bg-foreground/[0.04]"
           )}
           onClick={() => setTopCollapsed(false)}
@@ -99,9 +99,9 @@ export function TimeGutter({ now }: { now: Date | null }) {
           style={{ height: geometry.topBandHeight }}
           type="button"
         >
-          <span className="type-ui-sm">{hourLabel(0)}</span>
-          <ChevronsDownUp aria-hidden className="h-3 w-3 text-subtle" strokeWidth={1.5} />
-          <span className="type-ui-sm">{hourLabel(collapse.topHour)}</span>
+          <span className="type-ui-sm leading-none">{hourLabel(0)}</span>
+          <ChevronsDownUp aria-hidden className="size-2.5 shrink-0 text-subtle" />
+          <span className="type-ui-sm leading-none">{hourLabel(collapse.topHour)}</span>
         </button>
       ) : (
         <button
@@ -115,7 +115,7 @@ export function TimeGutter({ now }: { now: Date | null }) {
 
       {middleHours.map((hour) => {
         const y = mapHourToY(hour, geometry);
-        // 12 AM at top of grid pins below the edge so it stays visible; every
+        // 12am at top of grid pins below the edge so it stays visible; every
         // other label is centred on its hour line.
         const isTopOfGrid = hour === GRID_START_HOUR;
         const isBottomOfGrid = hour === GRID_END_HOUR;
@@ -124,7 +124,7 @@ export function TimeGutter({ now }: { now: Date | null }) {
         if (collapse.bottomCollapsed && hour === collapse.bottomHour) return null;
         // The topHour label, when the top is collapsed, is the top band's; skip it here.
         if (collapse.topCollapsed && hour === collapse.topHour) return null;
-        // 12 AM at the bottom: anchor to the gutter's bottom edge, since a full-hour-tall box at
+        // 12am at the bottom: anchor to the gutter's bottom edge, since a full-hour-tall box at
         // y=totalHeight would extend the scroll area and leave dead space under midnight.
         if (isBottomOfGrid) {
           return (
@@ -157,7 +157,7 @@ export function TimeGutter({ now }: { now: Date | null }) {
       })}
 
       {/* Drag handle sits on the middle-area side of each boundary so the
-          horizontal line never slices through the "6 AM" / "10 PM" label. */}
+          horizontal line never slices through the "6am" / "10pm" label. */}
       {!collapse.topCollapsed && (
         <div
           aria-label="Adjust top collapse boundary"
@@ -206,7 +206,7 @@ export function TimeGutter({ now }: { now: Date | null }) {
           aria-label={`Expand ${hourLabel(collapse.bottomHour)} to ${hourLabel(0)}`}
           className={cn(
             "absolute inset-x-0 flex flex-col items-center justify-between",
-            "border-t border-border/60 py-1 text-foreground/70",
+            "border-t border-border/60 py-0.5 text-foreground/70",
             hoveredBand === "bottom" && "bg-foreground/[0.04]"
           )}
           onClick={() => setBottomCollapsed(false)}
@@ -215,9 +215,9 @@ export function TimeGutter({ now }: { now: Date | null }) {
           style={{ height: geometry.bottomBandHeight, top: geometry.middleEnd }}
           type="button"
         >
-          <span className="type-ui-sm">{hourLabel(collapse.bottomHour)}</span>
-          <ChevronsDownUp aria-hidden className="h-3 w-3 text-subtle" strokeWidth={1.5} />
-          <span className="type-ui-sm">{hourLabel(0)}</span>
+          <span className="type-ui-sm leading-none">{hourLabel(collapse.bottomHour)}</span>
+          <ChevronsDownUp aria-hidden className="size-2.5 shrink-0 text-subtle" />
+          <span className="type-ui-sm leading-none">{hourLabel(0)}</span>
         </button>
       ) : (
         <button

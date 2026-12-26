@@ -252,7 +252,7 @@ describe("applyMappings", () => {
     const plan = applyMappings(rows, buildRepeatConfig());
     expect(plan.pages[0]!.rrule).toBe("FREQ=WEEKLY;BYDAY=MO");
     expect(plan.warnings).toHaveLength(0);
-    expect(plan.meta.transformations).toContain("1 recurring rules imported");
+    expect(plan.meta.transformations).toContain("1 recurring rule imported");
   });
 
   it("strips bare rrules without an RRULE: prefix", () => {
@@ -267,7 +267,7 @@ describe("applyMappings", () => {
     const rows = [{ Repeat: "RRULE:FREQ=WEEKLY", "Start Date": "", Status: "0", Title: "Floats" }];
     const plan = applyMappings(rows, buildRepeatConfig());
     expect(plan.pages[0]!.rrule).toBeNull();
-    expect(plan.warnings.some((w) => w.message.includes("no start/due date"))).toBe(true);
+    expect(plan.warnings.some((w) => w.message.includes("no start or due date"))).toBe(true);
   });
 
   it("drops the rule and warns when rrule is unparseable", () => {
@@ -276,7 +276,9 @@ describe("applyMappings", () => {
     ];
     const plan = applyMappings(rows, buildRepeatConfig());
     expect(plan.pages[0]!.rrule).toBeNull();
-    expect(plan.warnings.some((w) => w.message.includes("unsupported recurrence"))).toBe(true);
+    expect(plan.warnings.some((w) => w.message.includes("repeat rule Pikos can’t read"))).toBe(
+      true
+    );
   });
 
   it("silently drops rrule on a completed historical occurrence (TickTick status -1)", () => {
@@ -678,7 +680,7 @@ describe("applyMappings — meta generation", () => {
       valueMappings: [],
     };
     const plan = applyMappings(rows, config);
-    expect(plan.meta.skipped.some((s) => s.reason === "rows without a title")).toBe(true);
+    expect(plan.meta.skipped.some((s) => s.reason === "row without a title")).toBe(true);
   });
 
   it("reports skipped columns in meta", () => {
@@ -717,7 +719,7 @@ describe("applyMappings — meta generation", () => {
       ],
     };
     const plan = applyMappings(rows, config);
-    expect(plan.meta.transformations.some((t) => t.includes("1 tasks marked as completed"))).toBe(
+    expect(plan.meta.transformations.some((t) => t.includes("1 task marked as completed"))).toBe(
       true
     );
   });
@@ -733,7 +735,7 @@ describe("applyMappings — meta generation", () => {
       valueMappings: [],
     };
     const plan = applyMappings(rows, config);
-    expect(plan.meta.transformations.some((t) => t.includes("subtasks linked"))).toBe(true);
+    expect(plan.meta.transformations.some((t) => t.includes("1 subtask linked"))).toBe(true);
   });
 
   it("adds transformation when only start dates mapped (no end)", () => {

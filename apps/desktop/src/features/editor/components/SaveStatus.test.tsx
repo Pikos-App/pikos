@@ -26,15 +26,15 @@ describe("SaveStatus", () => {
   it("draws nothing while saves succeed", () => {
     renderStatus(null);
 
-    expect(screen.queryByRole("button", { name: "Save failed. Click to retry" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Not saved. Try saving again" })).toBeNull();
   });
 
   it("shows a failed content save and retries it on click", () => {
     const onRetry = renderStatus(new Error("disk full"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Save failed. Click to retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Not saved. Try saving again" }));
 
     expect(onRetry).toHaveBeenCalledOnce();
-    expect(screen.getByText("Failed to save. Please try again.")).toBeTruthy();
+    expect(screen.getByText("Couldn’t save. Try again.")).toBeTruthy();
   });
 });

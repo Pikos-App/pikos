@@ -1,5 +1,7 @@
 import { Editor, type JSONContent } from "@tiptap/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { Node as PmNode } from "@tiptap/pm/model";
+import type { DecorationSet } from "@tiptap/pm/view";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { editorExtensions } from "../components/EditorPane";
 import { guessLanguage } from "./PikosCodeBlock";
@@ -40,6 +42,28 @@ function insertIntoCodeBlock(e: Editor, text: string, asPaste: boolean): void {
     })
     .run();
 }
+
+describe("code block colours", () => {
+  /** The coloured words, from the highlighter's state: a block's text is drawn only inside the app. */
+  function coloured(e: Editor): string[] {
+    const highlighter = e.state.plugins.find((p) => "key" in p && /^lowlight/.test(String(p.key)));
+    const colours = highlighter?.getState(e.state) as DecorationSet;
+    return colours.find().map(({ from, to }) => e.state.doc.textBetween(from, to));
+  }
+
+  it("follow an edit, and stay through a caret move without reading the page again", () => {
+    const e = productionEditor("```rust\nfn main() {}\n```");
+    insertIntoCodeBlock(e, "let x = 1; ", false);
+    expect(coloured(e)).toContain("let");
+
+    const walk = vi.spyOn(PmNode.prototype, "descendants");
+    e.commands.setTextSelection(3);
+
+    expect(walk).not.toHaveBeenCalled();
+    expect(coloured(e)).toContain("let");
+    walk.mockRestore();
+  });
+});
 
 describe("code block language", () => {
   it("keeps a fence's language through the production editor and back to Markdown", () => {

@@ -2167,8 +2167,8 @@ async fn add_writes_the_parsed_reminder_lead() {
     assert_eq!(rows[0]["minutesBefore"], 30);
 }
 
-/// An all-day page takes the day-before anchor (-2), which `reminders add`
-/// itself refuses — the parser resolved it, so the row is written directly.
+/// An all-day page has no start time for a lead to count back from, so the parser writes the
+/// day-before anchor (-2) whatever lead was typed.
 #[tokio::test]
 async fn add_writes_the_day_before_anchor_for_an_all_day_page() {
     let db = unique_db();
@@ -2525,4 +2525,293 @@ async fn export_refuses_to_overwrite_an_existing_file() {
         std::fs::read_to_string(&out).unwrap(),
         "last night's export"
     );
+}
+
+#[tokio::test]
+async fn update_status_done_on_a_series_ticks_off_one_occurrence() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let id = seed_weekly_meeting(dbs).await;
+
+    let out = cli(dbs, &["update", &id, "--status", "done", "--json"]);
+
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let series = json(&out);
+    assert_eq!(series["status"], "not_started", "{series}");
+    assert_eq!(series["scheduledStart"], "2026-06-08T09:00:00");
+    assert!(
+        series["completedOccurrences"]["2026-06-01"].is_string(),
+        "{series}"
+    );
+}
+
+#[tokio::test]
+async fn done_on_a_series_says_which_date_is_done_and_when_the_next_is() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let id = seed_weekly_meeting(dbs).await;
+
+    let out = cli(dbs, &["done", &id]);
+
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(
+        said.trim(),
+        "\"Review\" is done for 2026-06-01. The next one is 2026-06-08 at 09:00."
+    );
+}
+
+#[tokio::test]
+async fn delete_without_a_terminal_refuses_and_says_to_pass_yes() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(dbs, vec![base_page("Keep me")]).await;
+
+    let out = cli(dbs, &["delete", &ids[0]]);
+
+    assert_eq!(code(&out), 2);
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.contains("--yes"), "{said}");
+    assert!(!said.contains("Aborted"), "{said}");
+    assert_eq!(
+        scalar::<Option<String>>(
+            dbs,
+            &format!("SELECT deleted_at FROM pages WHERE id = '{}'", ids[0])
+        )
+        .await,
+        None
+    );
+}
+
+#[tokio::test]
+async fn a_db_path_that_is_not_a_database_is_not_called_damaged() {
+    let db = unique_db();
+    let notes = db.with_file_name("notes.txt");
+    std::fs::write(&notes, "shopping list\n").unwrap();
+    let path = notes.to_str().unwrap();
+
+    let out = cli(path, &["list"]);
+
+    assert_eq!(code(&out), 5);
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.contains(path), "names the file: {said}");
+    assert!(said.contains("isn't a Pikos workspace"), "{said}");
+    assert!(!said.contains("damaged"), "{said}");
+}
+
+#[tokio::test]
+async fn a_db_path_holding_another_apps_database_is_refused_and_left_alone() {
+    let db = unique_db();
+    let other = db.with_file_name("other.sqlite");
+    let path = other.to_str().unwrap().to_string();
+    let pool = sqlx::SqlitePool::connect_with(
+        sqlx::sqlite::SqliteConnectOptions::new()
+            .filename(&path)
+            .create_if_missing(true),
+    )
+    .await
+    .unwrap();
+    sqlx::query("CREATE TABLE recipes (name TEXT)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+    let empty = db.with_file_name("empty.sqlite");
+    std::fs::write(&empty, "").unwrap();
+
+    let out = cli(&path, &["list"]);
+    let blank = cli(empty.to_str().unwrap(), &["list"]);
+
+    assert_eq!(code(&out), 5, "{}", String::from_utf8_lossy(&out.stderr));
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.contains("isn't a Pikos workspace"), "{said}");
+    assert_eq!(
+        scalar::<i64>(
+            &path,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'pages'"
+        )
+        .await,
+        0,
+        "the other app's file was given Pikos tables"
+    );
+    assert_eq!(
+        code(&blank),
+        5,
+        "{}",
+        String::from_utf8_lossy(&blank.stderr)
+    );
+    assert_eq!(std::fs::metadata(&empty).unwrap().len(), 0);
+}
+
+#[tokio::test]
+async fn export_to_a_folder_that_does_not_exist_names_it() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    seed(dbs, vec![base_page("Buy milk")]).await;
+    let folder = db.with_file_name("not-made-yet");
+    let out = folder.join("pages.csv");
+
+    let run = cli(dbs, &["export", "csv", "--out", out.to_str().unwrap()]);
+
+    assert!(!run.status.success());
+    let said = String::from_utf8_lossy(&run.stderr);
+    assert!(said.contains(folder.to_str().unwrap()), "{said}");
+    assert!(said.contains("doesn't exist"), "{said}");
+    assert!(!said.contains("I/O error"), "{said}");
+}
+
+#[tokio::test]
+async fn moving_a_synced_event_points_at_its_calendar_not_the_app() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(dbs, vec![base_page("Standup")]).await;
+    assert!(
+        cli(dbs, &["update", &ids[0], "--due", "2026-09-01T14:00:00"])
+            .status
+            .success()
+    );
+    mark_synced(dbs, &ids[0], "active").await;
+
+    let out = cli(dbs, &["update", &ids[0], "--due", "2026-09-02T14:00:00"]);
+
+    assert_eq!(code(&out), 4);
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.contains("in the calendar"), "{said}");
+    assert!(!said.contains("Pikos app"), "{said}");
+}
+
+#[tokio::test]
+async fn reminders_add_takes_the_day_before_value_on_an_all_day_page_and_not_a_timed_one() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let ids = seed(
+        dbs,
+        vec![
+            NewPage {
+                scheduled_start: Some("2026-11-02".into()),
+                ..base_page("Passport renewal")
+            },
+            NewPage {
+                scheduled_start: Some("2026-11-02T09:00:00".into()),
+                ..base_page("Standup")
+            },
+        ],
+    )
+    .await;
+
+    let all_day = cli(
+        dbs,
+        &["reminders", "add", &ids[0], "--minutes=-2", "--json"],
+    );
+    let timed = cli(
+        dbs,
+        &["reminders", "add", &ids[1], "--minutes=-2", "--json"],
+    );
+
+    assert!(
+        all_day.status.success(),
+        "{}",
+        String::from_utf8_lossy(&all_day.stderr)
+    );
+    assert_eq!(json(&all_day)["minutesBefore"], -2);
+    assert_eq!(code(&timed), 2);
+}
+
+#[tokio::test]
+async fn update_refuses_to_reopen_a_ticked_off_date_alongside_other_changes() {
+    let db = unique_db();
+    let dbs = db.to_str().unwrap();
+    let id = seed_weekly_meeting(dbs).await;
+    assert!(cli(dbs, &["done", &id]).status.success());
+    let clone = json(&cli(dbs, &["read", &id, "--json"]))["completedOccurrences"]["2026-06-01"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let out = cli(
+        dbs,
+        &[
+            "update",
+            &clone,
+            "--status",
+            "not_started",
+            "--title",
+            "Renamed",
+        ],
+    );
+
+    assert_eq!(code(&out), 2, "{}", String::from_utf8_lossy(&out.stderr));
+    let kept = json(&cli(dbs, &["read", &clone, "--json"]));
+    assert_eq!(kept["status"], "done");
+    assert_eq!(kept["title"], "Review");
+
+    let alone = cli(
+        dbs,
+        &["update", &clone, "--status", "not_started", "--json"],
+    );
+    assert!(
+        alone.status.success(),
+        "{}",
+        String::from_utf8_lossy(&alone.stderr)
+    );
+    assert_eq!(json(&alone)["scheduledStart"], "2026-06-01T09:00:00");
+}
+
+fn skill(home: &std::path::Path, args: &[&str]) -> Output {
+    Command::new(BIN)
+        .arg("skill")
+        .args(args)
+        .env("HOME", home)
+        .output()
+        .unwrap()
+}
+
+fn temp_home() -> PathBuf {
+    let home = unique_db().parent().unwrap().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    home
+}
+
+// qa: CLI-20:2
+#[test]
+fn skill_prints_the_pikos_skill() {
+    let out = skill(&temp_home(), &[]);
+
+    assert_eq!(code(&out), 0);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.starts_with("---\nname: pikos\n"), "{text}");
+}
+
+// qa: CLI-20:2
+#[test]
+fn skill_install_writes_the_skill_under_home_and_keeps_a_changed_copy_unless_forced() {
+    let home = temp_home();
+    let installed = home.join(".claude/skills/pikos/SKILL.md");
+    let printed = String::from_utf8(skill(&home, &[]).stdout).unwrap();
+
+    let first = skill(&home, &["install"]);
+    let again = skill(&home, &["install"]);
+    std::fs::write(&installed, "my own notes\n").unwrap();
+    let refused = skill(&home, &["install"]);
+    let kept = std::fs::read_to_string(&installed).unwrap();
+    let forced = skill(&home, &["install", "--force"]);
+
+    assert_eq!(code(&first), 0, "{first:?}");
+    assert_eq!(code(&again), 0, "{again:?}");
+    let repeated = String::from_utf8([again.stdout, again.stderr].concat()).unwrap();
+    assert!(repeated.contains("already current"), "{repeated}");
+    assert_ne!(code(&refused), 0);
+    let why = String::from_utf8(refused.stderr).unwrap();
+    assert!(why.contains("--force"), "{why}");
+    assert_eq!(kept, "my own notes\n");
+    assert_eq!(code(&forced), 0, "{forced:?}");
+    assert_eq!(std::fs::read_to_string(&installed).unwrap(), printed);
 }

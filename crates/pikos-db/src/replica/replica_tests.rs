@@ -212,6 +212,32 @@ async fn resetting_a_workspace_forgets_sync_rather_than_sending_its_deletes() {
 }
 
 #[tokio::test]
+async fn resetting_a_workspace_empties_tag_names_and_held_records_no_cascade_reaches() {
+    let pool = test_pool().await;
+    sqlx::query("INSERT INTO tags (name) VALUES ('kilimanjaro-visa')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO replica_pen (name, record, since, reason) VALUES ('page:held', '{}', '0', 'unknown_parent')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    crate::export::reset_workspace(&pool).await.unwrap();
+
+    for table in ["tags", "replica_pen"] {
+        let left: i64 =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}"))) // sql-ok: table is a literal from the list above
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(left, 0, "{table} kept rows after a reset");
+    }
+}
+
+#[tokio::test]
 async fn an_uncaptured_transaction_writes_without_capture_and_leaves_no_marker() {
     let pool = test_pool().await;
     start(&pool).await.unwrap();

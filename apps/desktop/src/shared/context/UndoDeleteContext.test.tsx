@@ -1,5 +1,5 @@
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePages } from "@/shared/context/PagesContext";
@@ -148,8 +148,8 @@ describe("requestDeletePages", () => {
 
     expect(hook.result.current.undo.hiddenPageIds.size).toBe(0);
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
-    expect(restoreSpy).toHaveBeenCalledWith(pageId);
-    expect(restoreSpy).toHaveBeenCalledWith(otherId);
+    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(pageId));
+    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(otherId));
   });
 
   it("reads as a single delete when the selection holds one page", async () => {
@@ -301,7 +301,7 @@ describe("undo action", () => {
 
     expect(hook.result.current.undo.hiddenPageIds.size).toBe(0);
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
-    expect(restoreSpy).toHaveBeenCalledWith(pageId);
+    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(pageId));
   });
 
   it("restores a folder — removes from hidden set and calls restoreFolder", async () => {
@@ -318,7 +318,7 @@ describe("undo action", () => {
 
     expect(hook.result.current.undo.hiddenFolderIds.size).toBe(0);
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
-    expect(restoreSpy).toHaveBeenCalledWith(folderId);
+    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(folderId));
   });
 });
 
@@ -393,5 +393,38 @@ describe("showNotice", () => {
     });
 
     expect(hook.result.current.undo.toastItems).toHaveLength(0);
+  });
+});
+
+describe("requestMoveUndo", () => {
+  it("replaces its notice under the same id, keeping the first Undo for the same page", async () => {
+    const { hook, pageId } = await setup();
+    const firstUndo = vi.fn();
+    const laterUndo = vi.fn();
+
+    act(() => hook.result.current.undo.requestMoveUndo([pageId], "moved to Feb 1", firstUndo));
+    const [first] = hook.result.current.undo.toastItems;
+    act(() => hook.result.current.undo.requestMoveUndo([pageId], "moved to Feb 2", laterUndo));
+
+    const items = hook.result.current.undo.toastItems;
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: first?.id, label: "moved to Feb 2" });
+    act(() => items[0]?.action?.onClick());
+    expect(firstUndo).toHaveBeenCalledTimes(1);
+    expect(laterUndo).not.toHaveBeenCalled();
+  });
+
+  it("keeps the id for another page's move, whose Undo is its own", async () => {
+    const { hook, pageId } = await setup();
+    const otherUndo = vi.fn();
+
+    act(() => hook.result.current.undo.requestMoveUndo([pageId], "moved", vi.fn()));
+    const [first] = hook.result.current.undo.toastItems;
+    act(() => hook.result.current.undo.requestMoveUndo(["other"], "other moved", otherUndo));
+
+    const [item] = hook.result.current.undo.toastItems;
+    expect(item?.id).toBe(first?.id);
+    act(() => item?.action?.onClick());
+    expect(otherUndo).toHaveBeenCalledTimes(1);
   });
 });

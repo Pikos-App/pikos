@@ -122,7 +122,7 @@ describe("PageBlockPopover — reminder bell", () => {
     renderPopover(
       makePage({ scheduleLocked: true, syncState: "active", timezone: "Europe/Berlin" })
     );
-    expect(screen.getByLabelText("Page reminders")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Reminder:/ })).toBeInTheDocument();
   });
 
   // An all-day page has no start time to count a lead time back from but has the day-before
@@ -138,7 +138,7 @@ describe("PageBlockPopover — reminder bell", () => {
         syncState: "active",
       })
     );
-    const bell = screen.getByLabelText("Page reminders");
+    const bell = screen.getByRole("button", { name: /^Reminder:/ });
     expect(bell).toBeInTheDocument();
 
     fireEvent.pointerDown(bell, { button: 0, ctrlKey: false });
@@ -153,7 +153,10 @@ describe("PageBlockPopover — reminder bell", () => {
   it("offers lead times on a timed page", async () => {
     renderPopover(makePage({}));
 
-    fireEvent.pointerDown(screen.getByLabelText("Page reminders"), { button: 0, ctrlKey: false });
+    fireEvent.pointerDown(screen.getByRole("button", { name: /^Reminder:/ }), {
+      button: 0,
+      ctrlKey: false,
+    });
     expect(
       await screen.findByRole("menuitemcheckbox", { name: /10 minutes before/ })
     ).toBeInTheDocument();
@@ -194,7 +197,15 @@ describe("PageBlockPopover — a locked mirror offers no schedule affordances", 
 });
 
 describe("PageBlockPopover — the date picker", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document.documentElement, "clientWidth");
+  });
+
   it("opens beside the popover rather than over its rows below", async () => {
+    Object.defineProperty(document.documentElement, "clientWidth", {
+      configurable: true,
+      value: 1440,
+    });
     renderPopover(makePage({}));
 
     fireEvent.click(screen.getByRole("button", { name: /^Scheduled:/ }));
@@ -250,15 +261,15 @@ describe("PageBlockPopover — the delete names what it removes", () => {
 
 // A one-off page completes from its Status row, already named Complete; a second Complete would
 // leave two controls with one name. A repeating page's date says it completes that date alone.
-describe("PageBlockPopover — a repeating date completes this one", () => {
-  const completeThisOne = () => screen.queryByRole("button", { name: "Complete this one" });
+describe("PageBlockPopover — a repeating date completes this date", () => {
+  const completeThisDate = () => screen.queryByRole("button", { name: "Complete this date" });
 
   it("offers it on a repeating page's own date", () => {
     mocks.recurrenceRules = [
       { id: "r1", pageId: "p1", rrule: "FREQ=WEEKLY;BYDAY=MO" } as PageRecurrenceRule,
     ];
     renderPopover(makePage({}));
-    expect(completeThisOne()).toBeInTheDocument();
+    expect(completeThisDate()).toBeInTheDocument();
   });
 
   it("completes a moved date of a series when pressed", () => {
@@ -267,7 +278,7 @@ describe("PageBlockPopover — a repeating date completes this one", () => {
       originalDate: "2099-01-03T09:00:00",
     } as PageSummary);
 
-    fireEvent.click(completeThisOne()!);
+    fireEvent.click(completeThisDate()!);
 
     expect(mocks.updatePage).toHaveBeenCalledWith(
       "p1",
@@ -277,7 +288,7 @@ describe("PageBlockPopover — a repeating date completes this one", () => {
 
   it("leaves a one-off page to its Status row", () => {
     renderPopover(makePage({}));
-    expect(completeThisOne()).toBeNull();
+    expect(completeThisDate()).toBeNull();
     expect(screen.getAllByRole("button", { name: "Complete" })).toHaveLength(1);
   });
 
@@ -286,7 +297,7 @@ describe("PageBlockPopover — a repeating date completes this one", () => {
       ...makePage({ status: "done", syncState: "detached" }),
       originalDate: "2099-01-03T09:00:00",
     } as PageSummary);
-    expect(completeThisOne()).toBeNull();
+    expect(completeThisDate()).toBeNull();
   });
 });
 

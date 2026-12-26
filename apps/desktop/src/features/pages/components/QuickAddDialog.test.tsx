@@ -6,7 +6,7 @@ import { formatDateOnly, localToday } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { addDays, format } from "date-fns";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
@@ -15,14 +15,22 @@ import { useCalendarDate } from "@/shared/context/CalendarDateContext";
 import { CalendarSettingsProvider } from "@/shared/context/CalendarSettingsContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
+import { comboLabel } from "@/shared/keyboard/formatCombo";
 import { useKeyboardListener } from "@/shared/keyboard/useKeyboard";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 import { QuickAddDialog } from "./QuickAddDialog";
 
+// A new block stays highlighted for longer than its test runs. Dropping the fake clock drops that
+// timer, which would otherwise fire after the file's window is gone and fail the run.
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+});
+
 // globals: false in the vitest config → the auto-cleanup never runs.
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   localStorage.clear();
 });
@@ -77,7 +85,7 @@ async function quickAdd(text: string) {
   // and the reminder write would be a no-op.
   await waitFor(() => expect(screen.getByRole("button", { name: "open quick add" })).toBeTruthy());
   fireEvent.click(screen.getByRole("button", { name: "open quick add" }));
-  const input = await screen.findByLabelText("Quick add input");
+  const input = await screen.findByLabelText("Quick Add input");
   fireEvent.change(input, { target: { value: text } });
   fireEvent.keyDown(input, { key: "Enter" });
   return input;
@@ -191,7 +199,7 @@ describe("QuickAddDialog — the day a dateless line lands on", () => {
     fireEvent.keyDown(input, { key: "Enter", metaKey: true });
     await waitFor(() => expect(createSchedule).toHaveBeenCalledOnce());
 
-    const next = await screen.findByLabelText("Quick add input", {}, { timeout: 2000 });
+    const next = await screen.findByLabelText("Quick Add input", {}, { timeout: 2000 });
     fireEvent.change(next, { target: { value: "Feed the cat" } });
     fireEvent.keyDown(next, { key: "Enter" });
 
@@ -276,9 +284,41 @@ describe("QuickAddDialog — a day picked by hand", () => {
     expect(screen.getByRole("button", { name: "Set schedule" })).toBeTruthy();
     fireEvent.keyDown(input, { key: "Enter" });
 
-    await waitFor(() => expect(screen.queryByLabelText("Quick add input")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Quick Add input")).toBeNull());
     expect(createPage).toHaveBeenCalledOnce();
     expect(createSchedule).not.toHaveBeenCalled();
+  });
+});
+
+describe("QuickAddDialog — a draft closed without adding", () => {
+  async function reopenedDraft() {
+    const input = await quickAdd("");
+    fireEvent.change(input, { target: { value: "call mum" } });
+    fireEvent.keyDown(input, { ctrlKey: true, key: "t" });
+    await screen.findByRole("button", { name: "Scheduled: Today" });
+    fireEvent.keyDown(input, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByLabelText("Quick Add input")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "open quick add" }));
+
+    return screen.findByLabelText("Quick Add input");
+  }
+
+  it("lets go of its picked day when its words are typed over", async () => {
+    const input = await reopenedDraft();
+    expect(screen.getByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: "c" } });
+    fireEvent.change(input, { target: { value: "clean the car" } });
+
+    expect(screen.getByRole("button", { name: "Set schedule" })).toBeTruthy();
+  });
+
+  it("keeps its picked day while its words are only edited", async () => {
+    const input = await reopenedDraft();
+
+    fireEvent.change(input, { target: { value: "call mum and dad" } });
+
+    expect(screen.getByRole("button", { name: "Scheduled: Today" })).toBeTruthy();
   });
 });
 
@@ -295,7 +335,7 @@ describe("QuickAddDialog — where a dated page landed", () => {
   }
 
   async function expectClosedWithNoNotice() {
-    await waitFor(() => expect(screen.queryByLabelText("Quick add input")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Quick Add input")).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
   }
 
@@ -316,7 +356,7 @@ describe("QuickAddDialog — where a dated page landed", () => {
     expect(await screen.findByText("Added for tomorrow, 3:00pm")).toBeTruthy();
     expect(marked()).toBe("none");
     fireEvent.click(screen.getByRole("button", { name: "open another page" }));
-    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
 
     expect(screen.getByTestId("panel").textContent).toBe("calendar");
     expect(screen.getByTestId("calendar-day").textContent).toBe(
@@ -393,7 +433,7 @@ describe("QuickAddDialog — where the page went", () => {
   }
 
   async function expectClosedWithNoNotice() {
-    await waitFor(() => expect(screen.queryByLabelText("Quick add input")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Quick Add input")).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
   }
 
@@ -404,7 +444,7 @@ describe("QuickAddDialog — where the page went", () => {
     await quickAdd("Renew the lease");
 
     expect(await screen.findByText("Added to Inbox")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
 
     expect(screen.getByTestId("view").textContent).toBe("inbox");
     expect(screen.getByTestId("list").textContent).toBe("shown");
@@ -524,15 +564,19 @@ describe("QuickAddDialog — an empty line", () => {
   });
 });
 
-describe("QuickAddDialog — the key strip", () => {
-  it("names the keys and leaves where the page lands to the folder chip", async () => {
+describe("QuickAddDialog — the Add button", () => {
+  it("names Add and open on ⇧↵ in its tooltip, with no key strip under it", async () => {
     await quickAdd("");
 
-    const strip = screen.getByTestId("quick-add-keys");
-    expect(strip.textContent).toBe("↵Add⇧↵Add and openescClose");
+    const add = screen.getByRole("button", { name: "Add" });
+    fireEvent.focus(add);
+
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.textContent).toContain(`Add and open${comboLabel("Shift+Enter")}`);
+    expect(screen.queryByText("Close")).toBeNull();
   });
 
-  it("adds and opens the page on the strip's ⇧↵", async () => {
+  it("adds and opens the page on ⇧↵", async () => {
     const createPage = vi.spyOn(MockStorageAdapter.prototype, "createPage");
     const input = await quickAdd("");
     fireEvent.change(input, { target: { value: "Plan the trip" } });
@@ -543,6 +587,6 @@ describe("QuickAddDialog — the key strip", () => {
       MockStorageAdapter["createPage"]
     >);
     await waitFor(() => expect(screen.getByTestId("open-page").textContent).toBe(created.id));
-    expect(screen.queryByLabelText("Quick add input")).toBeNull();
+    expect(screen.queryByLabelText("Quick Add input")).toBeNull();
   });
 });

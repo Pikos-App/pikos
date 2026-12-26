@@ -6,6 +6,7 @@ import type {
   CompletedPagesResponse,
   CompleteRecurringResult,
   Folder,
+  OverdueMove,
   Page,
   PageRecurrenceRule,
   PageStatus,
@@ -21,14 +22,23 @@ import type {
   PageUpdate,
   RecurrenceRuleUpdate,
 } from "@pikos/core";
-import { dateKey, storageErrorUserMessage, toStorageError } from "@pikos/core";
+import {
+  dateKey,
+  localToday,
+  planSeriesCatchUp,
+  storageErrorUserMessage,
+  toPageSummary,
+  toStorageError,
+} from "@pikos/core";
 import { createContext, type ReactNode, useContext } from "react";
 
 import { postNotice } from "@/shared/events/noticeBus";
 import { recordOpen } from "@/shared/lib/recentOpens";
 import { createLogger } from "@/shared/logger";
+import { flushPendingProducers } from "@/shared/pendingWrites";
 
 import { useAppSettings } from "./AppSettingsContext";
+import { editsSinceCopied } from "./editsSinceCopied";
 import { useFolderWrites } from "./useFolderWrites";
 import { usePagesStore } from "./usePagesStore";
 import { usePageWriteQueue } from "./usePageWriteQueue";
@@ -77,9 +87,17 @@ export interface PagesContextValue {
   reorderFolders: (orderedIds: string[]) => Promise<void>;
   scheduleOnce: (pageId: string, start: string, end?: string) => Promise<void>;
   /** A repeating page moves only the head's date, and the series goes on from its next one; a
-   *  plain page goes to scheduleOnce. A person's move asks first, through useSeriesMove. A failure
-   *  is posted as a notice, then thrown. */
+   *  plain page goes to scheduleOnce. The moved date becomes a copy of the head, announced as
+   *  `page:replaced`. A person's move asks first, through useSeriesMove. A failure is posted as a
+   *  notice, then thrown. */
   moveToDate: (pageId: string, start: string, end?: string) => Promise<void>;
+  /**
+   * Move to today on an overdue repeating page: the page lands on `move.start` and its series is
+   * caught up as `planSeriesCatchUp` says, read from the series as it stands at the write. Resolves
+   * to what puts it all back, or null when the copy became a synced series' moved date, which has
+   * no undo. A failure is posted as a notice, then thrown.
+   */
+  catchUpSeries: (move: OverdueMove) => Promise<(() => Promise<void>) | null>;
   clearSchedule: (pageId: string) => Promise<void>;
   createRecurrence: (data: NewRecurrenceRule) => Promise<PageRecurrenceRule>;
   updateRecurrence: (ruleId: string, updates: RecurrenceRuleUpdate) => Promise<PageRecurrenceRule>;
@@ -122,15 +140,18 @@ export interface PagesContextValue {
     pageId: string,
     opts?: GapRunOptions
   ) => Promise<PageSummary | undefined>;
-  skipOccurrences: (pageId: string, dates: string[]) => Promise<() => void>;
+  skipOccurrences: (pageId: string, dates: string[]) => Promise<() => Promise<void>>;
   /** This and following: the series ends before `originalDate`, and a copy of its page repeats
-   *  from the moved date. A failure is posted as a notice, then thrown. */
+   *  from the moved date, announced as `page:replaced`. A failure is posted as a notice, then
+   *  thrown. */
   splitSeries: (ruleId: string, originalDate: string, start: string, end?: string) => Promise<void>;
   /**
    * Uncomplete a recurring done clone (native or synced) rather than flip its status, which a
    * recompute would revert. Returns true when handled; the caller must not fall through.
    */
   maybeUncompleteRecurringClone: (page: PageSummary, nextStatus: PageStatus) => boolean;
+  /** Takes one completed occurrence back: its done copy goes and the series opens on it again. */
+  uncompleteRecurringClone: (seriesId: string, occurrenceDate: string) => Promise<void>;
   /**
    * Occurrence-uncomplete of a native recurring head. Returns false (non-recurring, active-synced,
    * or legacy completion) to leave the caller to its plain flip.
@@ -291,15 +312,137 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     const headStart = pagesRef.current.find((p) => p.id === pageId)?.scheduledStart;
     if (!rule || !headStart) return scheduleOnce(pageId, start, end);
 
+    await moveHeadDate(pageId, rule.id, headStart, start, end);
+  }
+
+  /** The head's own date leaves the series as a copy of the head, which it returns, or null when
+   *  a synced series moved it in place as an override row. */
+  async function moveHeadDate(
+    pageId: string,
+    ruleId: string,
+    headStart: string,
+    start: string,
+    end?: string
+  ): Promise<PageSummary | null> {
     try {
-      await enqueue(pageId, async () => {
-        await recurring.rescheduleVirtualOccurrence(rule.id, dateKey(headStart), start, end);
+      // The moved date is a copy of the head, and the open editor follows to it, so the body
+      // still waiting in the editor's autosave has to be on the head before the copy is made.
+      await flushPendingProducers();
+      const moved = await enqueue(pageId, async () => {
+        const clone = await recurring.rescheduleVirtualOccurrence(
+          ruleId,
+          dateKey(headStart),
+          start,
+          end
+        );
         await recurring.patchRecomputedHead(pageId);
+        return clone;
       });
+      if (moved) emit("page:replaced", { from: pageId, to: moved.id });
+      return moved;
     } catch (err) {
       reportFailedMove(`one date of page ${pageId}`, "moving this date", err);
       throw err;
     }
+  }
+
+  async function catchUpSeries(move: OverdueMove): Promise<(() => Promise<void>) | null> {
+    const { end, pageId, previousEnd, previousStart, start } = move;
+    const rule = recurrenceRulesRef.current.find((r) => r.pageId === pageId);
+    const head = pagesRef.current.find((p) => p.id === pageId);
+    const headStart = head?.scheduledStart;
+
+    if (!rule || !head || !headStart) {
+      await scheduleOnce(pageId, start, end);
+      return () => scheduleOnce(pageId, previousStart, previousEnd);
+    }
+
+    const moved = head.syncState ? await movedDatesOf(rule.id) : [];
+    const { landsOnSeriesDate, skipDates } = planSeriesCatchUp(head, rule, localToday(), moved);
+    const copy = landsOnSeriesDate
+      ? null
+      : await moveHeadDate(pageId, rule.id, headStart, start, end);
+    const copyAsMade = copy && (await adapter.getPage(copy.id));
+
+    let unskip: (() => Promise<void>) | null = null;
+    try {
+      if (skipDates.length > 0) unskip = await recurring.skipOccurrences(pageId, skipDates);
+    } catch (err) {
+      reportFailedMove(`the missed dates of page ${pageId}`, "skipping the missed dates", err);
+      throw err;
+    }
+
+    const isCopyInPlace = !landsOnSeriesDate && !copy;
+    if (isCopyInPlace) return null;
+
+    return async () => {
+      await unskip?.();
+      if (copyAsMade) await rejoinMovedDate(pageId, rule.id, dateKey(headStart), copyAsMade);
+    };
+  }
+
+  /** Dates a synced-origin series moved as override rows, which the head's derivation already
+   *  leaves out. */
+  async function movedDatesOf(ruleId: string): Promise<string[]> {
+    const overrides = await adapter.listPageSchedulesForRules([ruleId]);
+    return overrides.flatMap((s) => (s.originalDate ? [dateKey(s.originalDate)] : []));
+  }
+
+  /**
+   * Puts a date `moveHeadDate` copied out back into its series. What was changed on the copy since
+   * goes back onto the head, and a copy ticked since completes the date it returns to. The copy
+   * goes last, so a step that fails leaves one page too many rather than one too few.
+   */
+  async function rejoinMovedDate(
+    pageId: string,
+    ruleId: string,
+    originalDate: string,
+    copyAsMade: Page
+  ): Promise<void> {
+    const copyId = copyAsMade.id;
+    try {
+      await flushPendingProducers();
+      const copy = await getPageAfterWrites(copyId);
+      if (copy) {
+        const edits = editsSinceCopied(copy, copyAsMade);
+        const isCopyEdited = Object.keys(edits).length > 0;
+        if (isCopyEdited) {
+          updatePage(pageId, edits);
+          await flushPage(pageId);
+        }
+        await addReminders(copyId, pageId);
+      }
+
+      await enqueue(pageId, async () => {
+        const rule = await adapter.removeRuleExdate(ruleId, originalDate);
+        setRecurrenceRules((prev) => prev.map((r) => (r.id === ruleId ? rule : r)));
+        await recurring.patchRecomputedHead(pageId);
+      });
+      if (copy?.status === "done") await completeDate(pageId, originalDate);
+      emit("page:replaced", { from: copyId, to: pageId });
+      if (copy) await deletePage(copyId);
+    } catch (err) {
+      reportFailedMove(`page ${copyId} back into its series`, "putting this date back", err);
+      throw err;
+    }
+  }
+
+  /** Gives `toId` the reminders set on `fromId`, beside its own. */
+  async function addReminders(fromId: string, toId: string): Promise<void> {
+    for (const { minutesBefore } of await adapter.listPageReminders(fromId)) {
+      await adapter.createPageReminder({ minutesBefore, pageId: toId });
+    }
+  }
+
+  /** Completes `date` of a series, which has to be the one the series is open on. */
+  async function completeDate(pageId: string, date: string): Promise<void> {
+    const head = await enqueue(pageId, () => adapter.getPage(pageId));
+    const isOpenOnDate = !!head?.scheduledStart && dateKey(head.scheduledStart) === date;
+    const completed = isOpenOnDate
+      ? await recurring.completeRecurringPage(pageId, toPageSummary(head))
+      : null;
+
+    if (!completed) throw new Error(`page ${pageId} is not open on ${date}`);
   }
 
   async function rescheduleVirtualOccurrence(
@@ -325,12 +468,17 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     const pageId = recurrenceRulesRef.current.find((r) => r.id === ruleId)?.pageId;
 
     if (!pageId) {
-      postNotice("Couldn't move this and the following dates, since the series isn't loaded.");
-      throw new Error(`splitting the series of rule ${ruleId} failed: the rule isn't loaded`);
+      postNotice("Couldn’t move this and the following dates, since the series isn’t loaded.");
+      throw new Error(`splitting the series of rule ${ruleId} failed: the rule isn’t loaded`);
     }
 
     try {
-      await enqueue(pageId, () => recurring.splitSeries(ruleId, originalDate, start, end));
+      // The rest of the series is a copy too, as in moveHeadDate.
+      await flushPendingProducers();
+      const rest = await enqueue(pageId, () =>
+        recurring.splitSeries(ruleId, originalDate, start, end)
+      );
+      emit("page:replaced", { from: pageId, to: rest.id });
     } catch (err) {
       reportFailedMove(
         `${originalDate} and later of rule ${ruleId}`,
@@ -355,12 +503,14 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     maybeUncompleteRecurringClone,
     overridesVersion,
     skipOccurrences,
+    uncompleteRecurringClone,
     uncompleteRecurringHead,
     uncompleteRecurringOrFlip,
     updateRecurrence,
   } = recurring;
 
   const value: PagesContextValue = {
+    catchUpSeries,
     clearPageError,
     clearPendingDescription,
     clearSchedule,
@@ -403,6 +553,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     softDeletePage,
     splitSeries,
     tags,
+    uncompleteRecurringClone,
     uncompleteRecurringHead,
     uncompleteRecurringOrFlip,
     updateFolder,

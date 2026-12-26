@@ -9,19 +9,19 @@ import {
   isDone,
   snapY,
 } from "@pikos/core";
-import { Repeat2 } from "lucide-react";
 
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
-import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
+import { RepeatMark, TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useCalendarSettings } from "@/shared/context/CalendarSettingsContext";
+import { usePages } from "@/shared/context/PagesContext";
 
 import { useBlockHighlight } from "../hooks/useBlockHighlight";
 import { useCalendarBlockPopover } from "../hooks/useCalendarBlockPopover";
 import { useRecurringActions } from "../hooks/useRecurringActions";
 import { beginDragThreshold } from "../utils/beginDragThreshold";
-import { timedBlockLabel } from "../utils/blockLabel";
+import { repeatsPhrase, timedBlockLabel } from "../utils/blockLabel";
 import {
   BAR_EDGE_CLASSES,
   BLOCK_INK_CLASS,
@@ -35,6 +35,7 @@ import { BlockDeleteShortcut } from "./BlockDeleteShortcut";
 import { BlockPopoverContent } from "./BlockPopoverContent";
 import { CalendarBlockMenu } from "./CalendarBlockMenu";
 import { PageBlockPopover } from "./PageBlockPopover";
+import { TwoLineTitle } from "./TwoLineTitle";
 import { VirtualPageBlockPopover } from "./VirtualPageBlockPopover";
 
 /** The block's own vertical padding at the default zoom, which its contents sit inside. */
@@ -42,6 +43,8 @@ const BLOCK_PADDING_PX = 4;
 
 /** A block this long or shorter reads on one line, its title then its time. */
 const ONE_LINE_MAX_MINUTES = 30;
+/** The share of a one-line block its font size can take with every letter still whole. */
+const LINE_TEXT_FILL = 0.95;
 
 /** Bottom-edge resize handle height (px); 3px on blocks under 30px so it stays under a third of the height. */
 function resizeZoneFor(displayHeight: number): number {
@@ -71,6 +74,9 @@ interface PageBlockProps {
   onResizeStart?: () => void;
   /** Overrides the rendered height (px) to show the live resize ghost. */
   resizeHeight?: number;
+  /** The height from the block's top that no later block paints over, which its title and time
+   *  must fit inside. Left out, nothing covers it. */
+  uncoveredHeight?: number;
 }
 
 export function PageBlock({
@@ -88,7 +94,10 @@ export function PageBlock({
   onResizeStart,
   onSettled,
   resizeHeight,
+  uncoveredHeight = Number.POSITIVE_INFINITY,
 }: PageBlockProps) {
+  "use no memo";
+
   const {
     endDate,
     height,
@@ -105,6 +114,7 @@ export function PageBlock({
   } = block;
   const { metrics } = useCalendarSettings();
   const { deleteBlock, isVirtual, showsCheckbox, toggleStatus } = useRecurringActions(page);
+  const { recurrenceRules } = usePages();
   // The second half of an event past midnight starts at the top of its day, away from the title.
   const { highlightRef, isHighlighted } = useBlockHighlight([page], {
     reveals: !isContinuationBefore,
@@ -135,18 +145,23 @@ export function PageBlock({
       : formatTimeRange(startDate, liveEndDate ?? endDate);
   // Layout tiers by available height, in `CalendarMetrics` units: title only, then title + time row,
   // then a 2-line title. Short blocks keep their time; `isCompactWidth` forces a 1-line title.
+  const textHeight = Math.min(displayHeight, uncoveredHeight);
   const showTimeLabel =
     hasRoomForTitle &&
     !isRenderingCompact &&
-    !fallsShortOf(displayHeight, metrics.timeRowMinHeight) &&
+    !fallsShortOf(textHeight, metrics.timeRowMinHeight) &&
     !isContinuationBefore;
   const useTwoLineTitle =
-    !isCompactWidth && !fallsShortOf(displayHeight, metrics.twoLineTitleMinHeight);
+    !isCompactWidth && !fallsShortOf(textHeight, metrics.twoLineTitleMinHeight);
   // The shortest blocks are smaller than the scaled checkbox; unclamped, the box is clipped to the two
   // vertical edges of its square, which reads as a rendering fault.
   const checkboxMaxPx = Math.max(displayHeight - BLOCK_PADDING_PX * metrics.zoom, 1);
+  // A quarter hour at the two shortest densities is shorter than its text, which was sliced top and
+  // bottom, so the text shrinks to the block.
+  const lineFontSize = (px: number) => Math.min(px * metrics.zoom, displayHeight * LINE_TEXT_FILL);
+  const title = page.title || "Untitled";
   const done = isDone(page);
-  const label = timedBlockLabel(page, startDate, timeLabel);
+  const label = timedBlockLabel(page, startDate, timeLabel, repeatsPhrase(page, recurrenceRules));
   // Multi-day events read as one bar: only the first day shows the title and checkbox.
   const showLabel = !isContinuationBefore;
   const showTitle = showLabel && hasRoomForTitle;
@@ -262,7 +277,8 @@ export function PageBlock({
   // the checkbox above the title once the text grew.
   const iconOffset = isCenteredLine ? undefined : "mt-[calc(3px*var(--calendar-zoom,1))]";
   // Always drawn: shown only on hover, it pushed the title aside as the pointer arrived, and
-  // nothing said a block could be completed from the calendar (Alex, 2026-12-01).
+  // nothing said a block could be completed from the calendar (Alex, 2026-12-01). An occurrence
+  // that can't be ticked draws the repeat mark in its place, so every title starts at one x.
   const checkbox = showsCheckbox ? (
     <TaskCheckbox
       as="span"
@@ -273,29 +289,30 @@ export function PageBlock({
       onChange={handleCheckboxClick}
       size="sm"
     />
-  ) : null;
-  const repeatGlyph = showsCheckbox ? null : (
-    <Repeat2
-      aria-label="Recurring"
-      className={cn("h-3 w-3 shrink-0", isTopAlignedLine && "mt-1", BLOCK_TIME_TEXT_CLASS)}
-    />
+  ) : (
+    <RepeatMark className={cn(iconOffset, BLOCK_TIME_TEXT_CLASS)} maxPx={checkboxMaxPx} size="sm" />
   );
+  const oneLineTime = formatTimeRange(startDate, startDate);
   const timeRow = (
-    <div className="mt-[calc(0.125rem*var(--calendar-zoom,1))] flex w-full min-w-0 items-center gap-1">
-      <p
-        className={cn("type-ui-sm min-w-0 truncate text-left", BLOCK_TIME_TEXT_CLASS)}
-        data-block-time
-      >
-        {timeLabel}
-      </p>
-      {repeatGlyph}
-    </div>
+    // A range too wide for the block wraps onto a second line the row clips, and the start time,
+    // squeezed to nothing until then, grows into its place. One too narrow for the start time
+    // wraps that away too. Cut with an ellipsis, 10–11:30am read as "10–1…".
+    <p
+      className={cn(
+        "type-ui-sm mt-[calc(0.125rem*var(--calendar-zoom,1))] flex h-[1lh] w-full min-w-0 flex-wrap overflow-hidden text-left whitespace-nowrap",
+        BLOCK_TIME_TEXT_CLASS
+      )}
+      data-block-time
+    >
+      <span className="flex h-[1lh] min-w-0 flex-[1_1_0px] flex-wrap overflow-hidden">
+        <span className="w-0" />
+        <span className="shrink-0">{oneLineTime}</span>
+      </span>
+      <span className="flex-[99999_0_auto]">{timeLabel}</span>
+    </p>
   );
-  // "9:30–9:45 AM" as "9:30" and "–9:45 AM", so a narrow one-line block can drop the end first.
-  const dashAt = timeLabel.indexOf("–");
-  const timeStart = dashAt === -1 ? timeLabel : timeLabel.slice(0, dashAt);
-  const timeRest = dashAt === -1 ? "" : timeLabel.slice(dashAt);
   const titleClass = cn("type-body-sm min-w-0", BLOCK_TITLE_WEIGHT_CLASS, BLOCK_INK_CLASS);
+  const stackedTitleClass = cn(titleClass, "text-left leading-tight");
 
   const resizeHandle = resizeEnabled ? (
     // touch-none: the strip's only gesture is the resize; the block body doesn't set it, so a touch
@@ -345,30 +362,34 @@ export function PageBlock({
             >
               {showLabel && checkbox}
               {showTitle && (
-                // One line that wraps what doesn't fit onto a second, clipped line: the end time
-                // goes first, then the start, and the title keeps the row before it truncates.
+                // A title that doesn't fit beside the start time wraps the time onto a second
+                // line the block clips, so the title gets the whole line; the grid already says
+                // when the block starts.
                 <span
-                  className="type-body-sm flex h-[1lh] min-w-0 flex-1 flex-wrap items-baseline overflow-hidden leading-tight"
+                  className="type-body-sm flex h-[1lh] min-w-0 flex-1 flex-wrap items-baseline gap-x-1 overflow-hidden leading-tight"
                   data-block-line
+                  // On the line too: its own font sets where the letters sit in it.
+                  style={{ fontSize: lineFontSize(13) }}
                 >
-                  <span className={cn(titleClass, "mr-1 max-w-full truncate")}>
-                    {page.title || "Untitled"}
+                  <span
+                    className={cn(titleClass, "truncate")}
+                    style={{ fontSize: lineFontSize(13) }}
+                  >
+                    {title}
                   </span>
                   {showOneLineTime && (
-                    <>
-                      <span className={cn("type-ui-sm whitespace-nowrap", BLOCK_TIME_TEXT_CLASS)}>
-                        {timeStart}
-                      </span>
-                      {timeRest && (
-                        <span className={cn("type-ui-sm whitespace-nowrap", BLOCK_TIME_TEXT_CLASS)}>
-                          {timeRest}
-                        </span>
+                    <span
+                      className={cn(
+                        "type-ui-sm ml-auto shrink-0 whitespace-nowrap",
+                        BLOCK_TIME_TEXT_CLASS
                       )}
-                    </>
+                      style={{ fontSize: lineFontSize(11) }}
+                    >
+                      {oneLineTime}
+                    </span>
                   )}
                 </span>
               )}
-              {showTitle && repeatGlyph}
               {showTitle && (
                 <SyncSourceIcon
                   className={cn("ml-auto h-3 w-3", isTopAlignedLine && "mt-1")}
@@ -381,7 +402,7 @@ export function PageBlock({
             <button
               aria-label={label}
               className={cn(
-                "group/block absolute flex flex-col items-start overflow-hidden px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] transition-[opacity,box-shadow] select-none hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                "group/block absolute flex flex-col items-start overflow-hidden px-1.5 py-[calc(0.125rem*var(--calendar-zoom,1))] focus-ring transition-[opacity,box-shadow] select-none hover:shadow-sm",
                 BAR_EDGE_CLASSES,
                 done && DONE_BLOCK_CLASS,
                 isHighlighted && "animate-highlight-flash",
@@ -410,21 +431,14 @@ export function PageBlock({
                   {checkbox}
                   <div className="flex min-w-0 flex-1 flex-col items-start">
                     <div className="flex w-full min-w-0 items-start gap-1">
-                      {hasRoomForTitle && (
-                        <p
-                          className={cn(
-                            titleClass,
-                            "text-left leading-tight",
-                            // `break-words`: the clamp only ellipsizes where it clamps, so a single word wider
-                            // than the column was sliced at the edge. `hyphens-auto` makes that break read as one.
-                            useTwoLineTitle ? "line-clamp-2 break-words hyphens-auto" : "truncate"
-                          )}
-                          data-block-title
-                        >
-                          {page.title || "Untitled"}
-                        </p>
-                      )}
-                      {hasRoomForTitle && !showTimeLabel && repeatGlyph}
+                      {hasRoomForTitle &&
+                        (useTwoLineTitle ? (
+                          <TwoLineTitle className={stackedTitleClass} title={title} />
+                        ) : (
+                          <p className={cn(stackedTitleClass, "truncate")} data-block-title>
+                            {title}
+                          </p>
+                        ))}
                       {/* Stays in flow so a long title reserves space and never runs under it. mt-1 plus the
                         row's py-0.5 is 6px, matching the px-1.5 right inset. */}
                       {hasRoomForTitle && (
@@ -445,12 +459,7 @@ export function PageBlock({
           )}
         </PopoverTrigger>
       </CalendarBlockMenu>
-      <BlockPopoverContent
-        align="start"
-        className="w-[calc(20rem*var(--ui-text-scale,1))] p-3"
-        side="right"
-        sideOffset={8}
-      >
+      <BlockPopoverContent align="start" side="right" sideOffset={8}>
         {isVirtual ? (
           <VirtualPageBlockPopover
             onClose={() => setPopoverOpen(false)}

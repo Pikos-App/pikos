@@ -7,12 +7,14 @@ import tseslint from "typescript-eslint";
 
 import renderClock from "./scripts/eslint/no-render-clock.js";
 import noBareOutlineNone from "./scripts/eslint/no-bare-outline-none.js";
+import noRelativeTypedDate from "./scripts/eslint/no-relative-typed-date.js";
 import noSilentCatch from "./scripts/eslint/no-silent-catch.js";
 
 const pikos = {
   rules: {
     ...renderClock.rules,
     "no-bare-outline-none": noBareOutlineNone,
+    "no-relative-typed-date": noRelativeTypedDate,
     "no-silent-catch": noSilentCatch,
   },
 };
@@ -234,8 +236,10 @@ export default tseslint.config(
   // matches hooks by name — `await use(page)` is Playwright's API, not React's.
   {
     files: ["**/e2e/**/*.ts"],
+    plugins: { pikos },
     rules: {
       "no-restricted-syntax": ["error", memoSyntax, scrollIfNeededSyntax],
+      "pikos/no-relative-typed-date": "error",
       "react-hooks/rules-of-hooks": "off",
     },
   }

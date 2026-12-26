@@ -13,6 +13,7 @@ export type { WriteOutcome } from "./cache/pageStore";
 export { ViewCache, viewName } from "./cache/viewCache";
 export type { FetchToken, ViewEntry } from "./cache/viewCache";
 export {
+  allDayExtraDays,
   assignAllDayRows,
   assignStableAllDayRows,
   barPositionStyle,
@@ -44,7 +45,6 @@ export {
   HOUR_HEIGHT,
   MAX_BOTTOM_HOUR,
   MAX_TOP_HOUR,
-  MAX_VISIBLE_CASCADE_DEPTH,
   MIN_BOTTOM_HOUR,
   MIN_TIMED_MINUTES,
   MIN_TOP_HOUR,
@@ -87,6 +87,7 @@ export {
   warmBlockInstants,
   timedPagesInRange,
   collapseUnderWidth,
+  uncoveredHeight,
   remapBlocksForCollapse,
   setUnplaceablePageReporter,
 } from "./calendar/calendarLayout";
@@ -96,7 +97,6 @@ export type {
   RemappedBlocks,
   UnplaceablePageReporter,
 } from "./calendar/calendarLayout";
-export { formatMultiDayTimeRange, formatTimeRange } from "./calendar/calendarTimeFormat";
 export {
   CALENDAR_DENSITY_STEPS,
   clampDayCount,
@@ -134,6 +134,7 @@ export {
   computeEndTimeLabel,
   DAYS_PRESETS,
   DURATION_PRESETS,
+  formatDayAndTime,
   formatDurationLabel,
   formatTriggerLabel,
   parseCustomDurationStr,
@@ -143,24 +144,31 @@ export {
   toISODateTime,
 } from "./format/dateTimePicker";
 export type { TimeSlot } from "./format/dateTimePicker";
+export { finishedDayLines } from "./format/finishedDay";
+export type { TomorrowStart } from "./format/finishedDay";
 export { formatElapsed, formatSessionLength, MIN_SESSION_S } from "./format/focusDuration";
 export { formatDateRange } from "./format/formatDateRange";
 export {
   formatClockTime,
-  formatGridTime,
-  formatGridTimeParts,
+  formatHourLine,
+  formatMultiDayTimeRange,
+  formatTimeRange,
   setClockIs24Hour,
 } from "./format/formatTime";
 export {
+  formatComesBack,
   formatCompactTime,
   formatLongDate,
+  formatNowUntil,
   formatPageDate,
   isDueSoon,
   nextDueTodayId,
+  nowUntil,
   rowDateTone,
 } from "./format/pageDateLabel";
 export type { DatedRow, PageDateLabel, RowDateTone } from "./format/pageDateLabel";
 export { syncedScheduleLabel } from "./format/syncedScheduleLabel";
+export { counted } from "./import/counted";
 export {
   applyMappings,
   detectUniqueValues,
@@ -220,8 +228,12 @@ export { quickAddHighlightTokens } from "./nlp/quickAddHighlight";
 export type { QuickAddHighlightKind, QuickAddHighlightToken } from "./nlp/quickAddHighlight";
 export { buildSearchFilter, parseSearchQuery } from "./nlp/searchQuery";
 export type { ParsedSearchQuery, SearchFilterBuild } from "./nlp/searchQuery";
-export { moveOverdueToTodayLabel, planMoveOverdueToToday } from "./pages/moveOverdueToToday";
-export type { OverdueMove, OverdueMovePlan } from "./pages/moveOverdueToToday";
+export {
+  moveOverdueToTodayLabel,
+  planMoveOverdueToToday,
+  planSeriesCatchUp,
+} from "./pages/moveOverdueToToday";
+export type { OverdueMove, OverdueMovePlan, SeriesCatchUp } from "./pages/moveOverdueToToday";
 export { deleteAsksWhichDates, pageActions } from "./pages/pageActions";
 export type { PageAction, PageActionId, PageActionRefusal } from "./pages/pageActions";
 export {

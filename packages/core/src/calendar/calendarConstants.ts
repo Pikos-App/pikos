@@ -1,8 +1,13 @@
 // Everything here is dependency-free so other modules in this folder can
 // import freely without cycles.
 
-/** Delay (ms) to distinguish single click (popover) from double click (open editor). */
-export const CLICK_DELAY = 150;
+/**
+ * How long (ms) a single click waits before its popover opens, so a double-click opens the page
+ * without flashing the popover first. It covers an ordinary double-click's gap; the Mac's own
+ * limit, 0.5s by default, would make every single click feel slow. The click's own count decides
+ * what is a double-click, not this delay, so a slower one still opens the page.
+ */
+export const CLICK_DELAY = 300;
 
 /** Pixel movement threshold before a mousedown is treated as a drag gesture. */
 export const DRAG_THRESHOLD = 4;
@@ -55,10 +60,10 @@ export const DEFAULT_COLLAPSE_CONFIG: CalendarCollapseConfig = {
 };
 
 /**
- * Accent (Tailwind blue-500) for a page with no folder colour. It goes through the same
- * `--event-color` rule as folder colours, so block fills stay opaque when blocks stack.
+ * Grey for a page in no folder, since a block's colour stands for its folder. It goes through the
+ * same `--event-color` rule as folder colours, so block fills stay opaque when blocks stack.
  */
-export const DEFAULT_EVENT_COLOR = "#3B82F6" as const;
+export const DEFAULT_EVENT_COLOR = "#908F8A" as const;
 
 /** Height of a single all-day bar. The chip's own `h-[19px]` class must agree;
  * it lives in the desktop app (see `calendarColors.ts`) because Tailwind only
@@ -80,24 +85,16 @@ export const COMPACT_MODE_WIDTH_PX = 100;
 export const TITLE_MIN_WIDTH_PX = 54;
 
 /**
- * If any block would render below this rendered width (px at calendar zoom 1, scaled by the
- * zoom), the layout collapses the smallest blocks into a `+N more` pill at the cluster's
- * right edge instead of letting their titles truncate to a single letter. It must scale with
+ * A block that would render below this width (px at calendar zoom 1, scaled by the zoom) folds
+ * into a "+N" pill instead of letting its title truncate to a single letter. It must scale with
  * the zoom: unscaled, it fell under `TITLE_MIN_WIDTH_PX` once the text grew, and a block
  * between the two showed its checkbox alone.
  */
 export const OVERFLOW_MIN_WIDTH_PX = 60;
 
 /**
- * Cascade depth that stays visible: the host (depth 0) plus this many guests. Deeper blocks
- * fold into the "+N more" pill regardless of column width, so narrow and wide layouts show
- * the same thing.
- */
-export const MAX_VISIBLE_CASCADE_DEPTH = 1;
-
-/**
  * Horizontal indent (% of day-column width) per cascade depth step, so the host's title
- * stays visible. Tuned for 7-day columns: smaller and depth-3 events become unreadable,
- * larger and the host's title is squeezed at depth 1.
+ * stays visible. Tuned for 7-day columns: smaller and a deeper page's left edge reads as a seam,
+ * larger and fewer depths fit before a page falls under OVERFLOW_MIN_WIDTH_PX.
  */
 export const CASCADE_OFFSET_PCT = 12;

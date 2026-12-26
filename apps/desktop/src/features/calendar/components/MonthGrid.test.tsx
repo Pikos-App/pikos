@@ -91,8 +91,8 @@ describe("MonthGrid — grid rendering", () => {
     renderGrid([]);
     const padding = screen.getByRole("button", { name: "Go to Monday February 23, 2026" });
     const inMonth = screen.getByRole("button", { name: "Go to Sunday March 15, 2026" });
-    expect(padding.className).toContain("text-muted-foreground");
-    expect(inMonth.className).not.toContain("text-muted-foreground");
+    expect(padding.className).toContain("text-subtle");
+    expect(inMonth.className).not.toContain("text-subtle");
   });
 
   it("marks today's cell on its day number", () => {
@@ -163,7 +163,7 @@ describe("MonthGrid — event chips", () => {
     expect(bar.querySelector(".task-checkbox")).not.toBeNull();
   });
 
-  it("draws a future occurrence's repeat icon after its title", () => {
+  it("draws a future occurrence's repeat icon in the checkbox's place, before its title", () => {
     renderGrid([
       {
         ...makePage({ id: "Review", scheduledStart: "2026-03-10T09:00:00" }),
@@ -172,9 +172,9 @@ describe("MonthGrid — event chips", () => {
     ]);
 
     const title = within(cell("Tuesday March 10, 2026")).getByText("Review");
-    const icon = within(cell("Tuesday March 10, 2026")).getByLabelText("Recurring");
+    const icon = within(cell("Tuesday March 10, 2026")).getByLabelText("Repeat");
 
-    expect(title.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it("shows events on padding cells too — they are real days of the grid", () => {

@@ -26,7 +26,7 @@ pub struct ICloudSyncState {
 
 #[cfg(not(all(target_os = "macos", feature = "icloud-sync")))]
 fn unavailable() -> crate::error::AppError {
-    crate::error::AppError::Invalid("iCloud sync isn't in this build".into())
+    crate::error::AppError::Invalid("iCloud sync isn’t in this build".into())
 }
 
 #[tauri::command]

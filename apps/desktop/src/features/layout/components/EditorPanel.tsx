@@ -2,8 +2,13 @@ import { dayCountNavStep } from "@pikos/core";
 import { addDays, addMonths, startOfMonth, subDays, subMonths } from "date-fns";
 import { Activity, useRef } from "react";
 
-import { CalendarHeader, CalendarView, usePreloadCalendarRange } from "@/features/calendar";
-import { EditorPane, FocusTimer, PageMoreMenu } from "@/features/editor";
+import {
+  CalendarHeader,
+  CalendarView,
+  pingNowDot,
+  usePreloadCalendarRange,
+} from "@/features/calendar";
+import { EditorPane, FocusTimer, PageMoreMenu, useEditorPageId } from "@/features/editor";
 import { CalendarNotSyncingBanner, ICloudNotSyncingBanner } from "@/features/settings";
 import { PaneErrorFallback } from "@/shared/components/PaneErrorFallback";
 import { useCalendarDate } from "@/shared/context/CalendarDateContext";
@@ -30,6 +35,7 @@ export function EditorPanel() {
   const leftNav = useLeftNavToggle();
   const { clearSelection, selectedPageIds } = useSelection();
   const activePage = useActivePage();
+  const editorPageId = useEditorPageId();
   usePreloadCalendarRange();
 
   useKeyboardShortcut(
@@ -39,7 +45,7 @@ export function EditorPanel() {
     },
     {
       allowInInputs: true,
-      group: "Navigation",
+      group: "Panels and app",
       label: ui.rightPanel === "calendar" ? "Hide calendar" : "Show calendar",
     }
   );
@@ -68,6 +74,7 @@ export function EditorPanel() {
     {
       allowInInputs: true,
       group: "Navigation",
+      inPalette: false,
       label: "Clear the selection, leave the editor, or go to the calendar",
       unlessHandled: true,
       when: () =>
@@ -77,10 +84,9 @@ export function EditorPanel() {
 
   useKeyboardShortcut("Mod+\\", leftNav.toggle, {
     allowInInputs: true,
-    group: "Navigation",
+    group: "Panels and app",
     label: leftNav.isOpen ? "Hide sidebar" : "Show sidebar",
   });
-  useViewMenu();
 
   // Month view steps a whole month at a time, anchored to the 1st so a long
   // month never skips a short one (Jan 31 → Mar 3 under plain month addition).
@@ -98,7 +104,10 @@ export function EditorPanel() {
 
   function handleToday() {
     setReferenceDate(new Date());
+    pingNowDot();
   }
+
+  useViewMenu(handleToday);
 
   // Here rather than in the calendar header, which mounts only while the calendar
   // shows: the shortcuts page lists what has registered, and a Calendar section
@@ -117,12 +126,22 @@ export function EditorPanel() {
   });
   useKeyboardShortcut("t", handleToday, {
     group: "Calendar",
-    label: "Jump to today",
+    label: "Go to today",
     when: calendarShown,
   });
-  useKeyboardShortcut("m", () => setViewMode(isMonth ? "time" : "month"), {
+  useKeyboardShortcut("d", () => setViewMode("day"), {
     group: "Calendar",
-    label: isMonth ? "Switch to week view" : "Switch to month view",
+    label: "Switch to day view",
+    when: calendarShown,
+  });
+  useKeyboardShortcut("w", () => setViewMode("time"), {
+    group: "Calendar",
+    label: "Switch to week view",
+    when: calendarShown,
+  });
+  useKeyboardShortcut("m", () => setViewMode("month"), {
+    group: "Calendar",
+    label: "Switch to month view",
     when: calendarShown,
   });
 
@@ -132,13 +151,8 @@ export function EditorPanel() {
     <div className="flex min-w-0 flex-1 flex-col bg-background">
       <RightPanelHeader
         actions={
-          ui.activePageId && (
-            // Hidden rather than unmounted under the calendar, as the editor is: unmounting ends
-            // a running session.
-            <div hidden={!isEditorShown}>
-              <FocusTimer key={ui.activePageId} pageId={ui.activePageId} />
-            </div>
-          )
+          // Unmounted under the calendar, so leaving the page for the calendar ends a session.
+          isEditorShown && editorPageId && <FocusTimer key={editorPageId} pageId={editorPageId} />
         }
         more={isEditorShown && activePage && <PageMoreMenu page={activePage} />}
       >
@@ -148,7 +162,6 @@ export function EditorPanel() {
             onNextWeek={handleNextWeek}
             onPrevWeek={handlePrevWeek}
             onToday={handleToday}
-            onViewModeChange={setViewMode}
             referenceDate={referenceDate}
             viewMode={viewMode}
           />
@@ -159,7 +172,7 @@ export function EditorPanel() {
 
       {/* Both mounted and toggled via `hidden` to avoid the unmount/remount flash; the first mount pays
           for both. Each pane has its own ErrorBoundary so a render error stays contained; the editor's is
-          keyed on activePageId so navigating to another page clears a prior crash. */}
+          keyed on the page it holds so navigating to another page clears a prior crash. */}
       <div
         className="flex min-h-0 flex-1 flex-col"
         hidden={ui.rightPanel !== "editor"}
@@ -169,7 +182,7 @@ export function EditorPanel() {
           fallback={({ error, reset }) => (
             <PaneErrorFallback error={error} label="Editor" onReset={reset} />
           )}
-          key={ui.activePageId ?? "no-page"}
+          key={editorPageId ?? "no-page"}
         >
           <EditorPane />
         </ErrorBoundary>

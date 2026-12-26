@@ -30,9 +30,9 @@ pub enum SectionEdit {
 #[derive(Debug, PartialEq)]
 pub struct Unplaced(pub String);
 
-struct Section {
-    heading: usize,
-    end: usize,
+pub(crate) struct Section {
+    pub(crate) heading: usize,
+    pub(crate) end: usize,
 }
 
 pub fn edit_section(
@@ -40,19 +40,8 @@ pub fn edit_section(
     edit: &SectionEdit,
     blocks: &[Value],
 ) -> Result<String, Unplaced> {
-    let fields: BTreeMap<String, &RawValue> =
-        serde_json::from_str(stored).map_err(not_a_document("not a JSON object"))?;
-    let stored_blocks: Vec<&RawValue> = match fields.get("content") {
-        Some(raw) => {
-            serde_json::from_str(raw.get()).map_err(not_a_document("its content isn't a list"))?
-        }
-        None => Vec::new(),
-    };
-    let parsed: Vec<Value> = stored_blocks
-        .iter()
-        .map(|block| serde_json::from_str(block.get()))
-        .collect::<Result<_, _>>()
-        .map_err(not_a_document("a block doesn't read"))?;
+    let body = StoredBody::read(stored)?;
+    let parsed = body.parsed()?;
 
     let (from, to) = match edit {
         SectionEdit::Append => (parsed.len(), parsed.len()),
@@ -71,22 +60,55 @@ pub fn edit_section(
     };
 
     let inserted: Vec<String> = blocks.iter().map(Value::to_string).collect();
-    let content = stored_blocks[..from]
+    let content = body.blocks[..from]
         .iter()
         .map(|block| block.get())
         .chain(inserted.iter().map(String::as_str))
-        .chain(stored_blocks[to..].iter().map(|block| block.get()))
-        .collect::<Vec<_>>()
-        .join(",");
+        .chain(body.blocks[to..].iter().map(|block| block.get()));
 
-    let mut members: Vec<String> = fields
-        .iter()
-        .filter(|(key, _)| key.as_str() != "content")
-        .map(|(key, raw)| format!("{}:{}", Value::from(key.as_str()), raw.get()))
-        .collect();
-    members.push(format!("\"content\":[{content}]"));
+    Ok(body.with_blocks(content))
+}
 
-    Ok(format!("{{{}}}", members.join(",")))
+/// A stored body split into its blocks, each still the stored JSON text, and its other fields.
+pub(crate) struct StoredBody<'a> {
+    fields: BTreeMap<String, &'a RawValue>,
+    pub(crate) blocks: Vec<&'a RawValue>,
+}
+
+impl<'a> StoredBody<'a> {
+    pub(crate) fn read(stored: &'a str) -> Result<Self, Unplaced> {
+        let fields: BTreeMap<String, &RawValue> =
+            serde_json::from_str(stored).map_err(not_a_document("not a JSON object"))?;
+        let blocks: Vec<&RawValue> = match fields.get("content") {
+            Some(raw) => serde_json::from_str(raw.get())
+                .map_err(not_a_document("its content isn't a list"))?,
+            None => Vec::new(),
+        };
+
+        Ok(Self { fields, blocks })
+    }
+
+    pub(crate) fn parsed(&self) -> Result<Vec<Value>, Unplaced> {
+        self.blocks
+            .iter()
+            .map(|block| serde_json::from_str(block.get()))
+            .collect::<Result<_, _>>()
+            .map_err(not_a_document("a block doesn't read"))
+    }
+
+    /// The body with `blocks` as its content and every other field as stored.
+    pub(crate) fn with_blocks<'b>(&self, blocks: impl Iterator<Item = &'b str>) -> String {
+        let content = blocks.collect::<Vec<_>>().join(",");
+        let mut members: Vec<String> = self
+            .fields
+            .iter()
+            .filter(|(key, _)| key.as_str() != "content")
+            .map(|(key, raw)| format!("{}:{}", Value::from(key.as_str()), raw.get()))
+            .collect();
+        members.push(format!("\"content\":[{content}]"));
+
+        format!("{{{}}}", members.join(","))
+    }
 }
 
 /// serde's message can quote the body, so only where it broke is said.
@@ -111,63 +133,184 @@ fn heading_key(text: &str) -> String {
     text.trim().trim_start_matches('#').trim().to_lowercase()
 }
 
-fn as_markdown(blocks: &[Value], at: usize, level: u64) -> String {
+/// A heading in a page, with the heading whose section holds it.
+struct Heading {
+    block: usize,
+    level: u64,
+    text: String,
+    parent: Option<usize>,
+}
+
+fn headings_of(blocks: &[Value]) -> Vec<Heading> {
+    let mut headings: Vec<Heading> = Vec::new();
+    let mut open: Vec<usize> = Vec::new();
+    for (block, value) in blocks.iter().enumerate() {
+        let Some(level) = heading_level(value) else {
+            continue;
+        };
+
+        while open.last().is_some_and(|&h| headings[h].level >= level) {
+            open.pop();
+        }
+        headings.push(Heading {
+            block,
+            level,
+            text: extract_text_value(value).trim().to_string(),
+            parent: open.last().copied(),
+        });
+        open.push(headings.len() - 1);
+    }
+
+    headings
+}
+
+/// The headings from the outermost section down to `at`, itself last.
+fn lineage(headings: &[Heading], at: usize) -> Vec<&Heading> {
+    let mut chain = vec![&headings[at]];
+    while let Some(parent) = chain.last().and_then(|h| h.parent) {
+        chain.push(&headings[parent]);
+    }
+    chain.reverse();
+
+    chain
+}
+
+fn path_of(headings: &[Heading], at: usize) -> String {
+    lineage(headings, at)
+        .iter()
+        .map(|h| h.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" > ")
+}
+
+/// True when `at` is named by `path`: its own text last, and the rest naming headings that hold
+/// it, outermost first, any of the levels between left out.
+fn is_named_by(headings: &[Heading], at: usize, path: &[String]) -> bool {
+    let Some((own, outer)) = path.split_last() else {
+        return false;
+    };
+    let chain = lineage(headings, at);
+    let Some((this, holders)) = chain.split_last() else {
+        return false;
+    };
+    if heading_key(&this.text) != *own {
+        return false;
+    }
+
+    let mut holders = holders.iter();
+    outer
+        .iter()
+        .all(|name| holders.any(|h| heading_key(&h.text) == *name))
+}
+
+fn is_whole_path(headings: &[Heading], at: usize, path: &[String]) -> bool {
+    let keys: Vec<String> = lineage(headings, at)
+        .iter()
+        .map(|h| heading_key(&h.text))
+        .collect();
+
+    keys == path
+}
+
+fn as_markdown(heading: &Heading) -> String {
     format!(
         "\"{} {}\"",
-        "#".repeat(level as usize),
-        extract_text_value(&blocks[at])
+        "#".repeat(heading.level as usize),
+        heading.text
     )
 }
 
-fn find_section(blocks: &[Value], name: &str) -> Result<Section, Unplaced> {
-    let headings: Vec<(usize, u64)> = blocks
-        .iter()
-        .enumerate()
-        .filter_map(|(i, block)| heading_level(block).map(|level| (i, level)))
-        .collect();
-    let wanted = heading_key(name);
-    let matches: Vec<(usize, u64)> = headings
-        .iter()
-        .copied()
-        .filter(|&(i, _)| heading_key(&extract_text_value(&blocks[i])) == wanted)
-        .collect();
+/// A heading named by its text, or, where the text repeats, by a path like `Dec 18 > Decisions`.
+/// Among several a path names, the one it names whole wins, so every path the errors list
+/// reaches its heading.
+pub(crate) fn find_section(blocks: &[Value], name: &str) -> Result<Section, Unplaced> {
+    let headings = headings_of(blocks);
+    if headings.is_empty() {
+        return Err(Unplaced(format!(
+            "no heading \"{name}\": the page has no headings"
+        )));
+    }
+
+    let whole = vec![heading_key(name)];
+    let path: Vec<String> = name.split('>').map(heading_key).collect();
+    let named_by = |path: &[String]| -> Vec<usize> {
+        (0..headings.len())
+            .filter(|&h| is_named_by(&headings, h, path))
+            .collect()
+    };
+    let (path, mut matches) = match named_by(&whole) {
+        found if found.is_empty() && path.len() > 1 => {
+            let found = named_by(&path);
+            (path, found)
+        }
+        found => (whole, found),
+    };
+    if matches.len() > 1 {
+        let exact: Vec<usize> = matches
+            .iter()
+            .copied()
+            .filter(|&h| is_whole_path(&headings, h, &path))
+            .collect();
+        if exact.len() == 1 {
+            matches = exact;
+        }
+    }
 
     match matches.as_slice() {
-        [] if headings.is_empty() => Err(Unplaced(format!(
-            "no heading \"{name}\": the page has no headings"
+        [] => Err(Unplaced(format!(
+            "no heading \"{name}\"; the page's headings are {}",
+            listed(&headings)
         ))),
-        [] => {
-            let all: Vec<String> = headings
+        &[at] => {
+            let heading = &headings[at];
+            let end = headings[at + 1..]
                 .iter()
-                .map(|&(i, level)| as_markdown(blocks, i, level))
-                .collect();
-            Err(Unplaced(format!(
-                "no heading \"{name}\"; the page's headings are {}",
-                all.join(", ")
-            )))
-        }
-        &[(heading, level)] => {
-            let end = headings
-                .iter()
-                .find(|&&(i, l)| i > heading && l <= level)
-                .map_or(blocks.len(), |&(i, _)| i);
-            Ok(Section { heading, end })
+                .find(|h| h.level <= heading.level)
+                .map_or(blocks.len(), |h| h.block);
+            Ok(Section {
+                heading: heading.block,
+                end,
+            })
         }
         many => {
-            let positions: Vec<String> = many
-                .iter()
-                .map(|&(i, level)| {
-                    let nth = headings.iter().position(|&(j, _)| j == i).unwrap_or(0) + 1;
-                    format!("{} (heading {nth})", as_markdown(blocks, i, level))
-                })
-                .collect();
+            let paths: Vec<String> = many.iter().map(|&h| path_of(&headings, h)).collect();
+            let has_distinct_paths =
+                (1..paths.len()).all(|i| !paths[..i].iter().any(|p| p == &paths[i]));
+            let way_out = if has_distinct_paths {
+                format!("name one by its path, like \"{}\"", paths[0])
+            } else {
+                "rename one".to_string()
+            };
+            let quoted: Vec<String> = paths.iter().map(|p| format!("\"{p}\"")).collect();
             Err(Unplaced(format!(
-                "\"{name}\" matches {} headings: {}; rename one, or replace the whole body",
+                "\"{name}\" matches {} headings: {}; {way_out}",
                 many.len(),
-                positions.join(", ")
+                quoted.join(", ")
             )))
         }
     }
+}
+
+/// Every heading as markdown, or by its path where its text repeats.
+fn listed(headings: &[Heading]) -> String {
+    headings
+        .iter()
+        .enumerate()
+        .map(|(at, h)| {
+            let key = heading_key(&h.text);
+            let repeats = headings
+                .iter()
+                .filter(|other| heading_key(&other.text) == key)
+                .count()
+                > 1;
+            if repeats {
+                format!("\"{}\"", path_of(headings, at))
+            } else {
+                as_markdown(h)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 #[cfg(test)]

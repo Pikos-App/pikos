@@ -1,6 +1,7 @@
-import { DEFAULT_CALENDAR_DENSITY, toStorageError } from "@pikos/core";
+import { type CalendarViewMode, DEFAULT_CALENDAR_DENSITY, toStorageError } from "@pikos/core";
 import { lazy, Suspense, useEffect, useRef } from "react";
 
+import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { RecurringGapDialog } from "@/features/calendar/components/RecurringGapDialog";
 import { type PageMenuId, runPageMenuCommand } from "@/features/editor";
@@ -69,6 +70,7 @@ type MenuEventId =
   | "close_page"
   | "settings"
   | "toggle_calendar"
+  | keyof typeof CALENDAR_VIEW_MENU_ITEMS
   | "check_updates"
   | "keyboard_shortcuts"
   | "go_back"
@@ -81,11 +83,22 @@ type MenuEventId =
   | ScreenMenuId
   | PageMenuId;
 
+/** View's calendar spans, which show the calendar as well as switching it, so they work from the
+ *  editor too, where the calendar's own keys don't. */
+const CALENDAR_VIEW_MENU_ITEMS = {
+  calendar_day_view: "day",
+  calendar_month_view: "month",
+  calendar_week_view: "time",
+} as const satisfies Record<string, CalendarViewMode>;
+
+function isCalendarViewMenuItem(id: MenuEventId): id is keyof typeof CALENDAR_VIEW_MENU_ITEMS {
+  return id in CALENDAR_VIEW_MENU_ITEMS;
+}
+
 /** Menu items that stand for a command a screen binds to a key, by that command's label. */
 export const COMMAND_MENU_ITEMS = {
   delete_page: "Delete page",
   export_page: "Export page as Markdown",
-  go_to_today: "Jump to today",
   run_command: "Run a command",
   search: "Search pages",
   text_actual_size: "Reset text size",
@@ -162,7 +175,10 @@ export function useMenuEvents() {
           calendarRef.current.setDensity(DEFAULT_CALENDAR_DENSITY);
           break;
         default:
-          if (isCommandMenuItem(id)) Keyboard.runCommand(COMMAND_MENU_ITEMS[id]);
+          if (isCalendarViewMenuItem(id)) {
+            calendarRef.current.setViewMode(CALENDAR_VIEW_MENU_ITEMS[id]);
+            setRightPanel("calendar");
+          } else if (isCommandMenuItem(id)) Keyboard.runCommand(COMMAND_MENU_ITEMS[id]);
           else if (isScreenMenuId(id)) runScreenMenu(id);
           else runPageMenuCommand(id);
       }
@@ -237,12 +253,12 @@ export function useGlobalShortcuts() {
 
   useKeyboardShortcut("Mod+,", () => setSettingsOpen(!settingsOpen), {
     allowInInputs: true,
-    group: "Navigation",
+    group: "Panels and app",
     label: "Settings",
   });
   useKeyboardShortcut("Mod+W", () => setActivePage(null), {
     allowInInputs: true,
-    group: "Navigation",
+    group: "Pages",
     label: "Close page",
   });
   useKeyboardShortcut("Mod+[", () => void stepHistory(-1), {
@@ -262,7 +278,7 @@ export function useGlobalShortcuts() {
       setSettingsSection("shortcuts");
       setSettingsOpen(true);
     },
-    { allowInInputs: true, group: "Navigation", label: "Keyboard shortcuts" }
+    { allowInInputs: true, group: "Panels and app", label: "Keyboard shortcuts" }
   );
 
   // Allowed in inputs because the surface being sized is often one itself.
@@ -416,7 +432,7 @@ function WorkspaceLoadError({ error }: { error: unknown }) {
             ? "Your workspace file is damaged"
             : tooNew
               ? "This workspace needs a newer Pikos"
-              : "Couldn't open your workspace"}
+              : "Couldn’t open your workspace"}
         </p>
         {tooNew ? (
           <p className="mt-1 text-sm text-muted-foreground">
@@ -429,19 +445,16 @@ function WorkspaceLoadError({ error }: { error: unknown }) {
               Pikos keeps a snapshot before anything that rewrites your workspace. Putting one back
               is the way out of this, and it takes a moment.
             </p>
-            <button
-              className="mt-4 inline-flex items-center rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent"
-              onClick={() => void getPlatform().openBackupsDir()}
-            >
-              Show me the backups
-            </button>
+            <Button className="mt-4" onClick={() => void getPlatform().openBackupsDir()}>
+              Show backups
+            </Button>
             <div className="mt-6">
               <RestoreSection storage={adapter} />
             </div>
           </>
         ) : (
           <p className="mt-1 text-sm text-muted-foreground">
-            Quit and relaunch the app. If this keeps happening, file a bug. It is usually a path or
+            Quit and relaunch Pikos. If this keeps happening, file a bug. It is usually a path or
             permission problem on disk.
           </p>
         )}

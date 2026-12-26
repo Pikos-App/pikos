@@ -33,7 +33,7 @@ describe("NotificationSettings history", () => {
     renderWithProviders(<NotificationSettings />);
     expect(await screen.findByText(/Nothing yet/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Refresh notification history" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh recent reminders" }));
 
     expect(await screen.findByRole("button", { name: "Standup" })).toBeInTheDocument();
   });
@@ -70,7 +70,7 @@ describe("NotificationSettings permission", () => {
     setPlatform(platform);
     renderWithProviders(<NotificationSettings />);
     await screen.findByText(/Nothing yet/);
-    const enable = screen.getByRole("switch", { name: "Enable notifications" });
+    const enable = screen.getByRole("switch", { name: "Send reminders" });
     const summary = screen.getByRole("switch", { name: "Daily summary" });
 
     fireEvent.click(enable);
@@ -96,5 +96,19 @@ describe("NotificationSettings permission", () => {
     fireEvent.focus(window);
 
     expect(await screen.findByText("Notifications blocked by your system")).toBeInTheDocument();
+  });
+});
+
+describe("NotificationSettings daily summary", () => {
+  it("offers the time it's sent at only while the summary is on", async () => {
+    listNotificationHistory.mockResolvedValue([]);
+    renderWithProviders(<NotificationSettings />);
+    await screen.findByText(/Nothing yet/);
+    expect(screen.getByText("Send at")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("switch", { name: "Daily summary" }));
+
+    await waitFor(() => expect(screen.queryByText("Send at")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: /^Daily summary time:/ })).toBeNull();
   });
 });

@@ -122,7 +122,7 @@ function useCalendarSettingsValue(): CalendarSettingsValue {
     topCollapsed,
     topHour,
   };
-  const geometry = buildCollapseGeometry(collapse, metrics.hourHeight);
+  const geometry = buildCollapseGeometry(collapse, metrics.hourHeight, metrics.collapsedBandHeight);
 
   const setTopHour = (v: number) => setTopHourRaw(clampTopHour(v, bottomHour));
   const setBottomHour = (v: number) => setBottomHourRaw(clampBottomHour(v, topHour));

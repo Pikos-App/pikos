@@ -29,7 +29,7 @@ import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { expect, mod, quickAdd, test } from "./fixtures";
+import { expect, mod, quickAdd, test, typedDate } from "./fixtures";
 
 declare global {
   interface Window {
@@ -109,7 +109,7 @@ test(
     const expectClean = await bootUnderReleaseCsp(page);
 
     // A policy can also deny what only loads on use: a lazy chunk, a font, a worker.
-    await quickAdd(page, "Under the shipped policy tomorrow at 3pm");
+    await quickAdd(page, `Under the shipped policy ${await typedDate(page, 1)} at 3pm`);
     await page
       .locator("[data-page-list-item]")
       .filter({ hasText: "Under the shipped policy" })
@@ -118,14 +118,14 @@ test(
     await body.click();
     await page.keyboard.type("Written under the release CSP.");
     await expect(body).toContainText("Written under the release CSP.");
-    await page.getByRole("button", { name: "Calendar view" }).click();
+    await page.getByRole("button", { name: "Show calendar" }).click();
     await expect(page.getByRole("region", { name: "Week calendar" })).toBeVisible();
     await page.keyboard.press("m");
     await page.keyboard.press(mod("Mod+k"));
     await page.keyboard.type("policy");
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Open settings" }).click();
+    await page.getByRole("button", { exact: true, name: "Settings" }).click();
     await page.keyboard.press("Escape");
 
     await expectClean();
@@ -139,13 +139,13 @@ test(
     const expectClean = await bootUnderReleaseCsp(page);
 
     await quickAdd(page, "Weekly review every week");
-    await page.getByRole("button", { name: "Calendar view" }).click();
+    await page.getByRole("button", { name: "Show calendar" }).click();
     await page.getByLabel("Next week", { exact: true }).click();
     await expect(
       page
         .getByRole("region", { name: "Week calendar" })
         .getByRole("button", { name: /^Weekly review/ })
-        .filter({ has: page.getByLabel("Recurring") })
+        .filter({ has: page.getByLabel("Repeat", { exact: true }) })
     ).toHaveCount(1);
 
     await expectClean();
@@ -158,7 +158,7 @@ test(
   async ({ page }) => {
     const expectClean = await bootUnderReleaseCsp(page);
 
-    await page.getByRole("button", { name: "Open settings" }).click();
+    await page.getByRole("button", { exact: true, name: "Settings" }).click();
     await expect(page.getByRole("button", { exact: true, name: "General" })).toBeVisible();
     await expect(page.getByRole("button", { exact: true, name: "Developer" })).toHaveCount(0);
     await expect(page.getByText("Mock calendar sync")).toHaveCount(0);

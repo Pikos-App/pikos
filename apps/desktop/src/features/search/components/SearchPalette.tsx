@@ -20,26 +20,33 @@ import {
   PRIORITY_LABELS,
   viewerStart,
 } from "@pikos/core";
-import { Command, FileText, Search } from "lucide-react";
+import { FileText, Search } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { EmptyState } from "@/shared/components/EmptyState";
 import {
   FLOATING_PANEL_CLASS,
   FLOATING_PANEL_OVERLAY_CLASS,
+  MENU_EMPTY_CLASS,
+  MENU_ITEM_CLASS,
+  MENU_ITEM_DETAIL_CLASS,
+  MENU_ITEM_HIGHLIGHT_CLASS,
+  MENU_ITEM_TWO_LINE_CLASS,
+  MENU_SCROLL_CLASS,
 } from "@/shared/components/floatingPanel";
+import { Keycap } from "@/shared/components/Keycap";
 import { usePages } from "@/shared/context/PagesContext";
 import { useUI } from "@/shared/context/UIContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
-import { formatCombo } from "@/shared/keyboard/formatCombo";
 import type { Binding } from "@/shared/keyboard/registry";
 import { Keyboard } from "@/shared/keyboard/registry";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { lastOpened, opensVersion, subscribeToOpens } from "@/shared/lib/recentOpens";
 import { createLogger } from "@/shared/logger";
 import { flushPendingWrites } from "@/shared/pendingWrites";
+import { markHiddenContent } from "@/shared/utils/markHiddenContent";
 import { useHeldPages } from "@/shared/viewCache/useHeldPages";
 
 import { type CommandMatch, matchCommand } from "../commandMatch";
@@ -49,6 +56,9 @@ import { SearchResultMenu } from "./SearchResultMenu";
 const log = createLogger("SearchPalette");
 
 const MIN_QUERY_LENGTH = 2;
+
+/** Centred, under the palette's wide input. */
+const PALETTE_EMPTY_CLASS = cn(MENU_EMPTY_CLASS, "justify-center");
 
 const COMMAND_PREFIX = ">";
 // The trailing space is functional: it leaves the caret past the prefix so the
@@ -170,9 +180,12 @@ const SEARCH_BURST_MS = 150;
 
 const RECENT_LIMIT = 10;
 
-/** A result row is a list row's tile: rounded, inset from the panel's edge, tinted when selected. */
-const RESULT_ROW_CLASS =
-  "flex w-full gap-2.5 rounded-lg px-[calc(10px*var(--ui-text-scale,1))] py-[calc(8px*var(--ui-text-scale,1))] text-left text-sm";
+/** On the grey highlight the action teal falls under 4.5:1 in light, so a match there is a step
+ *  deeper. */
+const HIGHLIGHTED_ROW_CLASS = cn(
+  MENU_ITEM_HIGHLIGHT_CLASS,
+  "[&_mark]:text-primary-700 dark:[&_mark]:text-action"
+);
 
 export function SearchPalette() {
   const { activePageId, dialogPrefill, openDialog, openPage, setOpenDialog } = useUI();
@@ -249,7 +262,7 @@ export function SearchPalette() {
     () => {
       if (!isOpen) setOpenDialog("search", COMMAND_PREFILL);
     },
-    { allowInInputs: true, group: "Navigation", inPalette: false, label: "Run a command" }
+    { allowInInputs: true, group: "Panels and app", inPalette: false, label: "Run a command" }
   );
 
   const lastInputAtRef = useRef(Number.NEGATIVE_INFINITY);
@@ -350,10 +363,18 @@ export function SearchPalette() {
   const parsed = parseSearchQuery(trimmedQuery);
   // On the operator path only the residual text reached the index, so only it is highlighted.
   const searchedText = parsed.hasOperators ? parsed.text : trimmedQuery;
+  /** The opened page's Find bar takes focus, so closing must not hand it back: Find closes when
+   *  focus leaves it, and a slow close would land after Find opened. */
+  const findTakesFocusRef = useRef(false);
   const queryWords = ftsTokens(searchedText);
 
-  function handleSelect(id: string) {
-    openPage(id);
+  /** A page found by its body opens with Find holding the words; one found by its title opens as
+   *  it would from the list. */
+  function handleSelect(item: SearchResult) {
+    const isBodyMatch = item.matchSource === "content" || item.matchSource === "both";
+    const opensFind = isBodyMatch && searchedText !== "";
+    findTakesFocusRef.current = opensFind;
+    openPage(item.id, opensFind ? { findWords: searchedText } : undefined);
     resetAndClose();
   }
 
@@ -410,7 +431,7 @@ export function SearchPalette() {
         return;
       }
       const item = pageItems[clampedIdx];
-      if (item) handleSelect(item.id);
+      if (item) handleSelect(item);
     }
   }
 
@@ -438,13 +459,11 @@ export function SearchPalette() {
       <SearchResultMenu key={item.id} onMoved={resetAndClose} pageId={item.id}>
         <button
           className={cn(
-            RESULT_ROW_CLASS,
-            "items-start",
-            idx === clampedIdx
-              ? "bg-surface-row-selected text-foreground"
-              : mouseActive && "hover:bg-surface-content-hover"
+            MENU_ITEM_CLASS,
+            secondLine != null && MENU_ITEM_TWO_LINE_CLASS,
+            idx === clampedIdx ? HIGHLIGHTED_ROW_CLASS : mouseActive && "hover:bg-accent"
           )}
-          onClick={() => handleSelect(item.id)}
+          onClick={() => handleSelect(item)}
           onMouseEnter={() => {
             if (mouseMoved) {
               setMouseActive(true);
@@ -456,7 +475,7 @@ export function SearchPalette() {
             else itemRefs.current.delete(idx);
           }}
         >
-          <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+          <FileText />
           <div className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5 truncate">
               <span className="truncate">
@@ -469,9 +488,7 @@ export function SearchPalette() {
                 <span className="ml-auto shrink-0 text-3xs text-subtle">Completed</span>
               )}
             </span>
-            {secondLine != null && (
-              <span className="mt-0.5 block truncate text-xs text-subtle">{secondLine}</span>
-            )}
+            {secondLine != null && <span className={MENU_ITEM_DETAIL_CLASS}>{secondLine}</span>}
           </div>
         </button>
       </SearchResultMenu>
@@ -485,11 +502,8 @@ export function SearchPalette() {
     return (
       <button
         className={cn(
-          RESULT_ROW_CLASS,
-          "items-center",
-          idx === clampedIdx
-            ? "bg-surface-row-selected text-foreground"
-            : mouseActive && "hover:bg-surface-content-hover"
+          MENU_ITEM_CLASS,
+          idx === clampedIdx ? HIGHLIGHTED_ROW_CLASS : mouseActive && "hover:bg-accent"
         )}
         key={binding.id}
         onClick={() => runCommand(binding)}
@@ -504,20 +518,10 @@ export function SearchPalette() {
           else itemRefs.current.delete(idx);
         }}
       >
-        <Command className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
         <span className="min-w-0 flex-1 truncate">
           {markMatched(binding.label ?? "", match.indices)}
         </span>
-        <span className="flex shrink-0 items-center gap-1">
-          {formatCombo(binding.combo).map((token, i) => (
-            <kbd
-              className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-3xs leading-none text-muted-foreground"
-              key={i}
-            >
-              {token}
-            </kbd>
-          ))}
-        </span>
+        <Keycap combo={binding.combo} tone="plain" />
       </button>
     );
   }
@@ -530,6 +534,11 @@ export function SearchPalette() {
         aria-label="Search pages"
         className={FLOATING_PANEL_CLASS}
         data-command-palette=""
+        onCloseAutoFocus={(e) => {
+          if (!findTakesFocusRef.current) return;
+          findTakesFocusRef.current = false;
+          e.preventDefault();
+        }}
         // Radix's focus scope selects an input's contents when it autofocuses,
         // which makes the first keystroke replace a prefill rather than extend
         // it. Focus it here instead, caret collapsed to the end.
@@ -541,7 +550,6 @@ export function SearchPalette() {
           input.setSelectionRange(input.value.length, input.value.length);
         }}
         overlayClassName={FLOATING_PANEL_OVERLAY_CLASS}
-        showCloseButton={false}
       >
         {/* Radix Dialog requires a title and description for screen readers; sr-only hides both. */}
         <DialogTitle className="sr-only">Search pages</DialogTitle>
@@ -550,7 +558,7 @@ export function SearchPalette() {
           to navigate results, Enter to open.
         </DialogDescription>
         <div className="flex items-center gap-3 border-b border-border-hairline px-5 py-3.5">
-          <Search className="h-5 w-5 shrink-0 text-muted-foreground/50" />
+          <Search className="size-4 shrink-0 text-muted-foreground/50" />
           <input
             autoCapitalize="off"
             autoComplete="off"
@@ -574,16 +582,19 @@ export function SearchPalette() {
         </div>
 
         <div
-          className="flex max-h-[340px] flex-col gap-0.5 overflow-y-auto p-2"
+          className={cn("flex max-h-[340px] flex-col gap-0.5 p-2", MENU_SCROLL_CLASS)}
           onMouseMove={() => {
             if (!mouseMoved) setMouseMoved(true);
           }}
+          ref={markHiddenContent}
         >
           {isCommandMode ? (
             <>
               {commandItems.map(renderCommand)}
 
-              {commandItems.length === 0 && <EmptyState compact message="No matching commands" />}
+              {commandItems.length === 0 && (
+                <p className={PALETTE_EMPTY_CLASS}>No commands found</p>
+              )}
             </>
           ) : (
             <>
@@ -591,7 +602,7 @@ export function SearchPalette() {
 
               {trimmedQuery && results.length > 0 && results.map(renderItem)}
 
-              {showEmpty && <EmptyState compact message="No pages found" />}
+              {showEmpty && <p className={PALETTE_EMPTY_CLASS}>No pages found</p>}
 
               {/* `is:done` already asked for completed pages, so the toggle reports that state instead of offering to fight it. */}
               {trimmedQuery &&
@@ -599,17 +610,19 @@ export function SearchPalette() {
                 (parsed.status === "done" ? (
                   <p className="px-2.5 py-1.5 text-xs text-subtle">Showing completed: is:done</p>
                 ) : (
-                  <button
-                    className="w-full px-2.5 py-1.5 text-left text-xs text-subtle transition-colors hover:text-muted-foreground"
-                    onClick={() => setShowCompleted((v) => !v)}
-                    type="button"
-                  >
-                    {`${showCompleted ? "Hide" : "Show"} completed (${completedCount}${completedCountCapped ? "+" : ""})`}
-                  </button>
+                  <div className="px-2.5 py-1.5">
+                    <Button onClick={() => setShowCompleted((v) => !v)} variant="link-quiet">
+                      {showCompleted ? "Hide" : "Show"} completed{" "}
+                      <span className="font-normal text-text-tertiary tabular-nums">
+                        · {completedCount}
+                        {completedCountCapped ? "+" : ""}
+                      </span>
+                    </Button>
+                  </div>
                 ))}
 
               {!trimmedQuery && recentItems.length === 0 && (
-                <EmptyState compact message="No recent pages" />
+                <p className={PALETTE_EMPTY_CLASS}>No recent pages</p>
               )}
             </>
           )}

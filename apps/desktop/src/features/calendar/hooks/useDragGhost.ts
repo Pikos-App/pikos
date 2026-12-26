@@ -56,14 +56,14 @@ export function useDragGhost({
     el.style.top = `${top}px`;
     el.style.width = `${colW - 4}px`;
     el.style.height = `${height}px`;
+    const day = days[dayIndex];
+    if (!day) return;
+
     if (ghostTimeLabelRef.current) {
-      const day = days[dayIndex];
-      if (day) {
-        ghostTimeLabelRef.current.textContent = formatTimeRange(
-          mapYToDate(top, day, geometry),
-          mapYToDate(top + height, day, geometry)
-        );
-      }
+      ghostTimeLabelRef.current.textContent = formatTimeRange(
+        mapYToDate(top, day, geometry),
+        mapYToDate(top + height, day, geometry)
+      );
     }
   }
 

@@ -1,6 +1,6 @@
 import type { PageActionId, PageSummary } from "@pikos/core";
 import { isDone, pageActions, writableFolders } from "@pikos/core";
-import { CircleCheck, Ellipsis, FolderOpen, RotateCcw, Sun, Sunrise } from "lucide-react";
+import { CircleCheck, Ellipsis, FolderOpen, Inbox, RotateCcw, Sun, Sunrise } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -13,7 +13,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
+import { MENU_ITEM_SLOT_CLASS } from "@/shared/components/floatingPanel";
+import { FolderSwatch } from "@/shared/components/FolderSwatch";
+import { MenuItemCheck } from "@/shared/components/MenuItemCheck";
+import { ICON_BUTTON_CLASS } from "@/shared/components/TooltipIconButton";
 import { usePages } from "@/shared/context/PagesContext";
 import { usePageRowActions } from "@/shared/hooks/usePageRowActions";
 import { useRecurringStatusToggle } from "@/shared/hooks/useRecurringStatusToggle";
@@ -40,11 +43,7 @@ export function PageMoreMenu({ page }: { page: PageSummary }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <button
-              aria-label="More"
-              className="ui-control flex items-center justify-center rounded-md text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-content-hover hover:text-text-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              type="button"
-            >
+            <button aria-label="More" className={ICON_BUTTON_CLASS} type="button">
               <Ellipsis aria-hidden="true" size={16} />
             </button>
           </DropdownMenuTrigger>
@@ -74,30 +73,31 @@ export function PageMoreMenu({ page }: { page: PageSummary }) {
           <>
             <DropdownMenuSeparator />
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="gap-2">
+              <DropdownMenuSubTrigger>
                 <FolderOpen aria-hidden />
                 Move to folder
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
                 <DropdownMenuItem
-                  className={cn(page.folderId === null && "font-medium")}
+                  aria-checked={page.folderId === null}
                   onSelect={() => moveToFolder([page], null)}
+                  role="menuitemradio"
                 >
+                  <MenuItemCheck checked={page.folderId === null} />
+                  <Inbox aria-hidden />
                   Inbox
                 </DropdownMenuItem>
                 {writableFolders(folders).map((folder) => (
                   <DropdownMenuItem
-                    className={cn(page.folderId === folder.id && "font-medium")}
+                    aria-checked={page.folderId === folder.id}
                     key={folder.id}
                     onSelect={() => moveToFolder([page], folder.id)}
+                    role="menuitemradio"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="size-2 shrink-0 rounded-full"
-                      style={{
-                        backgroundColor: folder.color ?? "hsl(var(--muted-foreground) / 0.4)",
-                      }}
-                    />
+                    <MenuItemCheck checked={page.folderId === folder.id} />
+                    <span className={MENU_ITEM_SLOT_CLASS}>
+                      <FolderSwatch color={folder.color} />
+                    </span>
                     {folder.name}
                   </DropdownMenuItem>
                 ))}

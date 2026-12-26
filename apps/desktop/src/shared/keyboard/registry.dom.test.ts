@@ -701,11 +701,11 @@ describe("runCommand", () => {
       combo: "t",
       handler,
       id: "run-2",
-      label: "Jump to today",
+      label: "Go to today",
       when: () => false,
     });
 
-    Keyboard.runCommand("Jump to today");
+    Keyboard.runCommand("Go to today");
 
     expect(handler).not.toHaveBeenCalled();
   });

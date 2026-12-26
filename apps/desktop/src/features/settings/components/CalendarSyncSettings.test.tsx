@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 async function connectAccount() {
-  fireEvent.click(await screen.findByRole("button", { name: "Add account" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add account…" }));
   fireEvent.click(await screen.findByText("Other calendar"));
   fireEvent.change(screen.getByLabelText("Server URL"), {
     target: { value: "https://caldav.example.com" },
@@ -24,7 +24,7 @@ async function connectAccount() {
 }
 
 async function connectGoogleAccount() {
-  fireEvent.click(await screen.findByRole("button", { name: "Add account" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add account…" }));
   fireEvent.click(await screen.findByRole("button", { name: /Google Calendar/ }));
 }
 
@@ -104,11 +104,11 @@ describe("CalendarSyncSettings", () => {
     renderWithProviders(<CalendarSyncSettings />);
     await connectAccount();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Colour for Personal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Color for Personal" }));
     fireEvent.click(screen.getByRole("button", { name: "Sage" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Colour for Personal" })).toHaveStyle({
+      expect(screen.getByRole("button", { name: "Color for Personal" })).toHaveStyle({
         backgroundColor: "#A8CDB4",
       })
     );

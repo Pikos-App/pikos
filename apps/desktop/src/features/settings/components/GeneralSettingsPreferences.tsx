@@ -1,7 +1,11 @@
 import { writableFolders } from "@pikos/core";
+import { Inbox } from "lucide-react";
 
 import { FolderMenuItem } from "@/shared/components/FolderChip";
+import { FolderSwatch } from "@/shared/components/FolderSwatch";
+import type { ListDensity } from "@/shared/components/listRow";
 import { SearchablePopover } from "@/shared/components/SearchablePopover";
+import { SettingsCard, SettingsGroup, SettingsRow } from "@/shared/components/SettingsGroup";
 import { IS_LINUX } from "@/shared/constants/platform";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
 import { EDITOR_FONT_SIZES, useEditorSettings } from "@/shared/context/EditorSettingsContext";
@@ -11,7 +15,6 @@ import {
   type InterfaceTextScale,
   useInterfaceSettings,
 } from "@/shared/context/InterfaceSettingsContext";
-import type { ListDensity } from "@/shared/context/InterfaceSettingsContext";
 import { usePages } from "@/shared/context/PagesContext";
 import type { ThemeMode } from "@/shared/context/ThemeContext";
 import { useTheme } from "@/shared/context/ThemeContext";
@@ -19,11 +22,10 @@ import { useTheme } from "@/shared/context/ThemeContext";
 import { SettingChoice } from "./SettingChoice";
 import { PickerTrigger } from "./SettingPicker";
 import { SettingSelect } from "./SettingSelect";
-import { SettingsSection } from "./SettingsSection";
 
 const THEME_OPTIONS: readonly { id: ThemeMode; label: string }[] = [
-  { id: "dark", label: "Dark" },
   { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
   // "System" hidden on Linux — WebKit2GTK's prefers-color-scheme is unreliable.
   ...(IS_LINUX ? [] : [{ id: "system" as const, label: "System" }]),
 ];
@@ -60,68 +62,55 @@ export function GeneralSettingsPreferences() {
     textScale: interfaceTextScale,
   } = useInterfaceSettings();
   const defaultFolderChoices = writableFolders(folders);
-  const defaultFolderName =
-    defaultFolderChoices.find((f) => f.id === defaultFolderId)?.name ?? "Inbox";
+
+  const defaultFolder = defaultFolderChoices.find((f) => f.id === defaultFolderId) ?? null;
+  const defaultFolderName = defaultFolder?.name ?? "Inbox";
 
   return (
-    <SettingsSection title="Preferences">
-      <div className="mb-3 rounded-lg border border-border bg-card px-ui-xl">
-        <SettingChoice
-          description="Choose how Pikos looks."
-          label="Theme"
-          onChange={setTheme}
-          options={THEME_OPTIONS}
-          value={mode}
-        />
-      </div>
-      <div className="mb-3 rounded-lg border border-border bg-card px-ui-xl">
+    <SettingsGroup title="Preferences">
+      <SettingsCard>
+        <SettingChoice label="Theme" onChange={setTheme} options={THEME_OPTIONS} value={mode} />
         <SettingSelect
-          description="Text size in the sidebar, lists, dialogs and menus."
+          description="Sidebar, lists, dialogs and menus."
           label="Interface text size"
           onChange={setInterfaceTextScale}
           options={TEXT_SCALE_OPTIONS}
           value={interfaceTextScale}
         />
         <SettingChoice
-          description="How tightly rows pack in the page and folder lists."
           label="List density"
           onChange={setListDensity}
           options={LIST_DENSITY_OPTIONS}
           value={listDensity}
         />
-      </div>
-      <div className="mb-3 rounded-lg border border-border bg-card px-ui-xl">
         <SettingSelect
-          description="Body text size in the editor."
           label="Editor text size"
           onChange={setFontSize}
           options={FONT_SIZE_OPTIONS}
           value={fontSize}
         />
         <SettingChoice
-          description="How wide the text area is."
           label="Editor line width"
           onChange={setLineWidth}
           options={LINE_WIDTH_OPTIONS}
           value={lineWidth}
         />
-      </div>
-      <div className="rounded-lg border border-border bg-card px-ui-xl">
-        <div className="flex items-center justify-between py-3">
-          <div>
-            <p className="text-sm font-medium">Default folder for new pages</p>
-            <p className="text-xs text-muted-foreground">
-              Where a new page goes when you make it outside a folder or the Inbox, such as from
-              Today.
-            </p>
-          </div>
+        <SettingsRow
+          description="For a page made outside a folder, such as from Today."
+          label="Default folder for new pages"
+        >
           <SearchablePopover
             align="end"
             label="Default folder for new pages"
             placeholder="Search folders…"
             trigger={
               <PickerTrigger ariaLabel={`Default folder for new pages: ${defaultFolderName}`}>
-                {defaultFolderName}
+                {defaultFolder ? (
+                  <FolderSwatch color={defaultFolder.color} />
+                ) : (
+                  <Inbox aria-hidden className="size-3.5" />
+                )}
+                <span className="label-lift">{defaultFolderName}</span>
               </PickerTrigger>
             }
           >
@@ -149,8 +138,8 @@ export function GeneralSettingsPreferences() {
               </>
             )}
           </SearchablePopover>
-        </div>
-      </div>
-    </SettingsSection>
+        </SettingsRow>
+      </SettingsCard>
+    </SettingsGroup>
   );
 }

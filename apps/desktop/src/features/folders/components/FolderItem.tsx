@@ -12,8 +12,10 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import { SidebarCount } from "@/shared/components/SidebarCount";
+import { FolderSwatch } from "@/shared/components/FolderSwatch";
+import { SidebarRowCount } from "@/shared/components/SidebarCount";
 import { SidebarIconSlot, SidebarListItem } from "@/shared/components/SidebarListItem";
+import { sidebarRowName } from "@/shared/components/sidebarRow";
 import { useInlineRename } from "@/shared/hooks/useInlineRename";
 
 import { FolderColorSubmenu } from "./FolderColorSubmenu";
@@ -72,6 +74,8 @@ export function FolderItem({
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <SidebarListItem
+          aria-label={sidebarRowName(folder.name, pageCount)}
+          className="group/row"
           dragProps={{ ...attributes, ...listeners }}
           dragRef={setNodeRef}
           dragStyle={{
@@ -90,17 +94,15 @@ export function FolderItem({
           onSelect={onSelect}
           prefix={
             <SidebarIconSlot>
-              <span
-                className="color-dot size-[10px] rounded-sm"
-                data-testid="folder-color"
-                style={{ backgroundColor: folder.color ?? "var(--text-tertiary)" }}
-              />
+              <FolderSwatch color={folder.color} testId="folder-color" />
             </SidebarIconSlot>
           }
           tabIndex={-1}
         >
           <span className="min-w-0 flex-1 truncate">{folder.name}</span>
-          {pageCount !== undefined && pageCount > 0 && <SidebarCount value={pageCount} />}
+          {pageCount !== undefined && pageCount > 0 && (
+            <SidebarRowCount isActive={isActive} value={pageCount} />
+          )}
         </SidebarListItem>
       </ContextMenuTrigger>
 

@@ -14,6 +14,8 @@ import {
   openCalendarMode,
   quickAdd,
   seedSynced,
+  sidebarCalendarRow,
+  sidebarRow,
 } from "./fixtures";
 
 // Synced events render in the viewer's zone, so pin one and the seed's block
@@ -21,7 +23,7 @@ import {
 appTest.use({ timezoneId: "America/New_York" });
 
 async function openSyncPanel(app: Page) {
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   // Settings reopens on the tab it was last left on, and Developer's "Seed Mock
   // calendar sync" also matches loosely — the nav item is the exact name.
   await app.getByRole("button", { exact: true, name: "Calendar accounts" }).click();
@@ -32,7 +34,7 @@ async function openSyncPanel(app: Page) {
  *  calendar names, so a second one collides with the first by design. */
 async function connectCaldav(app: Page, username = "me@example.com") {
   await openSyncPanel(app);
-  await app.getByRole("button", { name: "Add account" }).click();
+  await app.getByRole("button", { name: "Add account…" }).click();
   await app.getByRole("button", { name: /CalDAV/ }).click();
 
   await app.getByLabel("Server URL").fill("https://caldav.example.com");
@@ -59,11 +61,9 @@ appTest(
   "Calendar Sync panel adds a CalDAV account, calendars start off @smoke @mock-only",
   async ({ app }) => {
     await openSyncPanel(app);
-    await expect(
-      app.getByText("No accounts connected yet. Add one to start syncing a calendar.")
-    ).toBeVisible();
+    await expect(app.getByText("No accounts connected yet", { exact: true })).toBeVisible();
 
-    await app.getByRole("button", { name: "Add account" }).click();
+    await app.getByRole("button", { name: "Add account…" }).click();
     await expect(app.getByRole("dialog", { name: "Add calendar account" })).toBeVisible();
     // Google is offered rather than the not-available-in-this-build state because the mock adapter reports an OAuth client.
     await expect(app.getByRole("button", { name: /Google/ })).toBeEnabled();
@@ -117,7 +117,7 @@ appTest(
     // The seed stacks on the realistic one, which has its own Personal and Work folders, so the sidebar name
     // is ambiguous and everything here goes through the calendar. The count must not grow: a re-enable that
     // mints a folder rather than reclaiming the de-flagged original strands the kept pages in the first.
-    const personalFolders = app.getByRole("button", { exact: true, name: "Personal" });
+    const personalFolders = sidebarRow(app, "Personal");
     const foldersBefore = await personalFolders.count();
 
     // Own one more Personal mirror so teardown keeps it. A status change lands immediately; a body edit waits
@@ -170,12 +170,12 @@ appTest("recolor a synced calendar from the swatch palette @mock-only", async ({
   await connectCaldav(app);
   await app.getByRole("switch", { name: "Sync Personal" }).click();
 
-  await app.getByRole("button", { name: "Colour for Personal" }).click();
+  await app.getByRole("button", { name: "Color for Personal" }).click();
   // Palette is a tight grid — neighbouring swatches trip the actionability
   // overlap check, so force the click on the named target.
   await app.getByRole("button", { name: "Lavender" }).click({ force: true });
 
-  await expect(app.getByRole("button", { name: "Colour for Personal" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Color for Personal" })).toBeVisible();
 });
 
 appTest("resync then disconnect removes the account and its folder @mock-only", async ({ app }) => {
@@ -191,9 +191,7 @@ appTest("resync then disconnect removes the account and its folder @mock-only", 
   await expect(app.getByRole("alertdialog", { name: /Disconnect/ })).toBeVisible();
   await app.getByRole("button", { name: "Disconnect" }).click();
 
-  await expect(
-    app.getByText("No accounts connected yet. Add one to start syncing a calendar.")
-  ).toBeVisible();
+  await expect(app.getByText("No accounts connected yet", { exact: true })).toBeVisible();
   await app.keyboard.press("Escape");
   await expect(app.getByRole("button", { name: "Personal" })).not.toBeVisible();
 });
@@ -384,9 +382,7 @@ appTest("a synced block can't be dragged", async ({ app }) => {
  *  Retried until the folder is current: dnd-kit stops every click for 50ms after a
  *  drop, so one sent straight after a drag can vanish without a trace. */
 async function openCalendarFolder(app: Page, name: string) {
-  const folder = app
-    .getByRole("group", { name: "Views and folders" })
-    .locator(`[aria-label="${name}"]:not([aria-roledescription="sortable"])`);
+  const folder = sidebarCalendarRow(app.getByRole("group", { name: "Views and folders" }), name);
   await expect(async () => {
     await folder.click();
     await expect(folder).toHaveAttribute("aria-current", "true", { timeout: 500 });
@@ -519,7 +515,7 @@ appTest("a synced virtual completes itself; a native virtual has no checkbox", a
 
   // No repeat glyph on a synced-origin occurrence — it carries a checkbox, and its
   // popover offers the same status toggle a real block does.
-  await expect(virtual.getByLabel("Recurring")).toHaveCount(0);
+  await expect(virtual.getByLabel("Repeat", { exact: true })).toHaveCount(0);
   await virtual.click();
   await app.getByRole("button", { exact: true, name: "Complete" }).click();
   await expect(app.getByText(/read-only/i)).toHaveCount(0);
@@ -534,10 +530,10 @@ appTest("a synced virtual completes itself; a native virtual has no checkbox", a
 
   // A native series' virtual is the other arm of the split: glyph, no checkbox.
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day at 9am");
-  await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
+  await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible({
     timeout: 2000,
   });
   await app.keyboard.press("Enter");
@@ -547,7 +543,7 @@ appTest("a synced virtual completes itself; a native virtual has no checkbox", a
   await app.getByRole("button", { name: "Next week" }).click();
   const nativeVirtual = app
     .getByRole("button", { name: /^standup/i })
-    .filter({ has: app.getByLabel("Recurring") })
+    .filter({ has: app.getByLabel("Repeat", { exact: true }) })
     .first();
   await expect(nativeVirtual).toBeVisible({ timeout: 5_000 });
   await nativeVirtual.click();
@@ -684,10 +680,10 @@ appTest(
     await expect(app.getByText("Zoom")).toBeVisible();
     await expect(app.getByText("3 guests")).toBeVisible();
 
-    // Exact "View" avoids the byline's "View in calendar" button.
+    // Exact "Show" avoids the byline's "Show in calendar" button.
     await expect(app.getByText(/calendar description changed/i)).toBeVisible();
     await expect(app.getByText(/demo the new sync panel/i)).toHaveCount(0);
-    await app.getByRole("button", { exact: true, name: "View" }).click();
+    await app.getByRole("button", { exact: true, name: "Show" }).click();
     await expect(app.getByText(/demo the new sync panel/i)).toBeVisible();
   }
 );
@@ -718,11 +714,9 @@ appTest(
 
     await head.getByRole("checkbox", { name: /^Complete / }).click();
 
-    await expect(page.getByRole("button", { name: /Just this one/ })).toBeVisible();
-    await page.getByRole("button", { name: /This and everything before today/ }).click();
-    await expect(
-      page.getByRole("button", { name: /This and everything before today/ })
-    ).not.toBeVisible();
+    await expect(page.getByRole("button", { name: /^This date/ })).toBeVisible();
+    await page.getByRole("button", { name: /All \d+ open days/ }).click();
+    await expect(page.getByRole("button", { name: /All \d+ open days/ })).not.toBeVisible();
     // The locked mirror accepted the completion — a mis-routed write would surface
     // the read-only rejection instead.
     await expect(page.getByText(/read-only/i)).toHaveCount(0);
@@ -918,9 +912,7 @@ appTest("a page can't be dropped onto a calendar folder", async ({ app }) => {
   const rowBox = await row.boundingBox();
   // The other "Personal" is the realistic seed's own folder — a regular one, and a
   // legitimate drop target, which is exactly what this must not be confused with.
-  const calendarFolder = app
-    .locator('[aria-label="Personal"]:not([aria-roledescription="sortable"])')
-    .first();
+  const calendarFolder = sidebarCalendarRow(app, "Personal").first();
   const folderBox = await calendarFolder.boundingBox();
   if (!rowBox || !folderBox) throw new Error("page row or calendar folder missing a box");
 
@@ -1033,7 +1025,9 @@ appTest(
 appTest("no folder picker offers a synced calendar's folder", async ({ app }) => {
   await seedSynced(app);
   const sidebar = app.getByRole("group", { name: "Views and folders" });
-  const ordinary = sidebar.locator('[aria-label="Personal"][aria-roledescription="sortable"]');
+  const ordinary = sidebarRow(sidebar, "Personal").and(
+    sidebar.locator('[aria-roledescription="sortable"]')
+  );
   await ordinary.click({ button: "right" });
   await app.getByRole("menuitem", { name: "Delete" }).click();
   await expect(ordinary).toHaveCount(0);
@@ -1045,9 +1039,9 @@ appTest("no folder picker offers a synced calendar's folder", async ({ app }) =>
 
   await appTest.step("Quick Add's folder chip", async () => {
     await app.keyboard.press(mod("Mod+n"));
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
     await dialog.getByRole("button", { name: "Folder: Inbox" }).click();
-    const search = app.getByPlaceholder(/search or create/i);
+    const search = app.getByPlaceholder(/search or add a folder/i);
     // Short of the name: an exact one offers to create a folder by that name, a row that reads
     // the same as the folder it must not list.
     await search.fill("Persona");
@@ -1064,14 +1058,14 @@ appTest("no folder picker offers a synced calendar's folder", async ({ app }) =>
     const item = app.locator("[data-page-list-item]").filter({ hasText: "loose page" });
     await item.click({ button: "right" });
     await app.getByRole("menuitem", { name: "Move to folder" }).click();
-    await expect(app.getByRole("menuitem", { name: "Work" }).first()).toBeVisible();
-    await expect(app.getByRole("menuitem", { name: /Personal/ })).toHaveCount(0);
+    await expect(app.getByRole("menuitemradio", { name: "Work" }).first()).toBeVisible();
+    await expect(app.getByRole("menuitemradio", { name: /Personal/ })).toHaveCount(0);
     await app.keyboard.press("Escape");
     await app.keyboard.press("Escape");
   });
 
   await appTest.step("Settings' default folder", async () => {
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     const settings = app.getByRole("region", { name: "Settings" });
     await settings.getByRole("button", { exact: true, name: "General" }).click();
     await settings.getByRole("button", { name: /^Default folder for new pages:/ }).click();
@@ -1095,7 +1089,7 @@ appTest("no folder picker offers a synced calendar's folder", async ({ app }) =>
         path: "/tmp/pikos-e2e-vault",
       };
     });
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await app.getByRole("button", { name: /Import 1 page/ }).click();
@@ -1103,7 +1097,7 @@ appTest("no folder picker offers a synced calendar's folder", async ({ app }) =>
     await app.keyboard.press("Escape");
     await expect(await calendarPages("Packing list")).toHaveCount(0);
     await expect(
-      sidebar.locator('[aria-label="Personal"][aria-roledescription="sortable"]')
+      sidebarRow(sidebar, "Personal").and(sidebar.locator('[aria-roledescription="sortable"]'))
     ).toHaveCount(1);
   });
 });

@@ -49,16 +49,62 @@ pub fn resolve_db_path(override_opt: &Option<String>) -> String {
         .into_owned()
 }
 
-/// The upgrade is one-way, and recovering the locked-out desktop app means
-/// hand-editing `_sqlx_migrations`; see `pikos_db::migration_versions`.
-pub async fn require_migration_consent(path: &str, consented: bool) -> Result<(), CliError> {
-    if consented {
+/// Every SQLite database file starts with these bytes.
+const SQLITE_HEADER: &[u8; 16] = b"SQLite format 3\0";
+
+/// A `--db` file that never was a database: an empty file, or one without SQLite's header.
+/// SQLite reports the second as `NOTADB`, which [`classify`] calls damaged with restore-a-backup
+/// advice; that's the right answer for the real workspace, whose file the app made, and the
+/// wrong one for a mistyped path. A workspace whose header itself was overwritten reads as this
+/// too, which still names the path.
+fn refuse_a_file_that_is_not_a_database(path: &str) -> Result<(), CliError> {
+    let mut header = [0u8; 16];
+    let read = std::fs::File::open(path)
+        .and_then(|mut file| std::io::Read::read(&mut file, &mut header))
+        .map_err(|e| {
+            CliError::workspace(format!(
+                "Couldn't open \"{path}\" to read it ({}).",
+                e.kind()
+            ))
+        })?;
+    let why = if read == 0 {
+        "it's empty"
+    } else if &header == SQLITE_HEADER {
+        return Ok(());
+    } else {
+        "it isn't a database file"
+    };
+    Err(not_a_workspace(path, why, true))
+}
+
+fn not_a_workspace(path: &str, why: &str, from_db_flag: bool) -> CliError {
+    let next = if from_db_flag {
+        "Check the path given to --db."
+    } else {
+        "Open the desktop app once to set it up."
+    };
+    CliError::workspace(format!("\"{path}\" isn't a Pikos workspace: {why}. {next}"))
+}
+
+/// A database with no Pikos migrations was made by something else, and opening it would run
+/// every migration into it. The upgrade is one-way, and recovering the locked-out desktop app
+/// means hand-editing `_sqlx_migrations`; see `pikos_db::migration_versions`.
+async fn require_a_workspace_this_cli_may_open(
+    path: &str,
+    from_db_flag: bool,
+    consented: bool,
+) -> Result<(), CliError> {
+    let (embedded, applied) = migration_versions(path).await.map_err(classify)?;
+    let Some(applied) = applied else {
+        return Err(not_a_workspace(
+            path,
+            "it holds a database, but not one Pikos made",
+            from_db_flag,
+        ));
+    };
+    if consented || embedded <= applied {
         return Ok(());
     }
-    let (embedded, applied) = migration_versions(path).await.map_err(classify)?;
-    let Some(applied) = applied.filter(|a| embedded > *a) else {
-        return Ok(());
-    };
     Err(CliError::migration_required(format!(
         "This workspace is at schema v{applied}; this Pikos CLI carries v{embedded}. \
          Upgrading is one-way — the installed Pikos app will refuse to open the workspace \
@@ -78,6 +124,10 @@ pub async fn open_workspace(
             "No Pikos workspace found at \"{path}\". Open the desktop app once to create it, or pass --db."
         )));
     }
-    require_migration_consent(&path, migrate).await?;
+    let from_db_flag = db_override.is_some();
+    if from_db_flag {
+        refuse_a_file_that_is_not_a_database(&path)?;
+    }
+    require_a_workspace_this_cli_may_open(&path, from_db_flag, migrate).await?;
     open_pool(&path).await.map_err(classify)
 }

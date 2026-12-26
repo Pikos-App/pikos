@@ -1,6 +1,6 @@
 import { NoopPlatformAdapter } from "@pikos/core";
 import { act } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useUI } from "@/shared/context/UIContext";
 import { runScreenMenu } from "@/shared/menu/screenMenu";
@@ -18,9 +18,9 @@ function lastTitles() {
   return calls[calls.length - 1]?.args[0];
 }
 
-function renderViewMenu() {
+function renderViewMenu(goToToday = () => {}) {
   return renderHookWithProviders(() => {
-    useViewMenu();
+    useViewMenu(goToToday);
     return { nav: useLeftNavToggle(), ui: useUI() };
   });
 }
@@ -49,6 +49,17 @@ describe("the View menu's pane items", () => {
 
     act(() => result.current.ui.setRightPanel("calendar"));
     expect(lastTitles()).toEqual({ calendarShown: true, sidebarShown: false });
+  });
+
+  it("shows the calendar on today for Go to Today, from a page as from the calendar", () => {
+    const goToToday = vi.fn();
+    const { result } = renderViewMenu(goToToday);
+    act(() => result.current.ui.setRightPanel("editor"));
+
+    act(() => runScreenMenu("go_to_today"));
+
+    expect(result.current.ui.rightPanel).toBe("calendar");
+    expect(goToToday).toHaveBeenCalledTimes(1);
   });
 
   // qa: WIN-16:2

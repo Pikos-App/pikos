@@ -8,7 +8,7 @@
 //! assignment computed here. Column assignment reads one metric, the shortest a block is drawn,
 //! which the caller passes as minutes (see [`timed::assign_timed_columns`]).
 //!
-//! The final `blocks.sort(by leftPct)` in `buildDayBlocks` is absent too: it orders DOM
+//! The final paint-order sort in `buildDayBlocks` is absent too: it orders DOM
 //! painting, not layout.
 
 pub mod all_day;

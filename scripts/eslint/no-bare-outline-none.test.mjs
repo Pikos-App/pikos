@@ -25,10 +25,12 @@ tester.run("no-bare-outline-none", rule, {
     { code: 'cn("rounded focus:outline-none", isOn && "text-sm")', errors: bare },
     { code: "const c = `rounded ${size} focus:outline-none`;", errors: bare },
     { code: '<button className="hover:outline-none outline-none" />', errors: bare },
+    { code: '<button className="outline-none focus-ring-thing" />', errors: bare },
   ],
   valid: [
     '<button className="rounded focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" />',
     '<button className="outline-none focus-visible:ring-[3px]" />',
+    '<button className="outline-none focus-ring" />',
     '<button className="outline-none focus:border-primary/60" />',
     '<div className="outline-none focus-within:ring-2" />',
     "const c = `rounded ${size} focus:outline-none focus-visible:ring-2`;",

@@ -219,7 +219,7 @@ describe("MetadataHeader — calendar description-changed notice", () => {
     );
     expect(screen.getByText(/calendar description changed/i)).toBeInTheDocument();
     expect(screen.queryByText("New agenda for the meeting.")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
     expect(screen.getByText("New agenda for the meeting.")).toBeInTheDocument();
   });
 
@@ -545,7 +545,7 @@ describe("MetadataHeader — properties as chips", () => {
   it("shows only the icon of a property that isn't set, keeping its name", async () => {
     await renderHeader(makePage({ scheduledEnd: null, scheduledStart: null }));
 
-    for (const name of ["Set schedule", "Priority: No priority", "Tags: none", "Set recurrence"]) {
+    for (const name of ["Set schedule", "Priority: No priority", "Tags: none", "Set repeat"]) {
       const chip = screen.getByRole("button", { name });
       expect(chip).toHaveTextContent(/^$/);
       expect(chip.querySelector("svg")).toBeInTheDocument();

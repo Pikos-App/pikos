@@ -4,10 +4,12 @@ import type { Folder, PagePriority, PageSummary, RowDateTone } from "@pikos/core
 import {
   formatDateRange,
   formatLongDate,
+  formatNowUntil,
   formatPageDate,
   isAllDayIso,
   isDone,
   isOpen,
+  nowUntil,
   pageActions,
   parseLocalISO,
   PRIORITY_CHECKBOX_COLORS,
@@ -21,8 +23,10 @@ import { useRef } from "react";
 
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
+import { LIST_ROW_BOX, LIST_ROW_PADDING } from "@/shared/components/listRow";
 import { PageRowMenu } from "@/shared/components/PageRowMenu";
 import { PageRowPicker } from "@/shared/components/PageRowPicker";
+import { RollingCount } from "@/shared/components/RollingCount";
 import { SyncSourceIcon } from "@/shared/components/SyncSourceIcon";
 import { TaskCheckbox } from "@/shared/components/TaskCheckbox";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
@@ -31,6 +35,7 @@ import { useInlineRename } from "@/shared/hooks/useInlineRename";
 import { useNow } from "@/shared/hooks/useNow";
 import type { SendDay } from "@/shared/hooks/usePageRowActions";
 import { useRowPicker } from "@/shared/hooks/useRowPicker";
+import { markHiddenContent } from "@/shared/utils/markHiddenContent";
 import { usePrefetchOnHover } from "@/shared/viewCache/usePrefetchOnHover";
 
 import { useDropSettle } from "../hooks/useDropSettle";
@@ -110,8 +115,10 @@ export function PageListItem({
   const now = useNow();
   const title = page.title || "Untitled";
   const isCompleted = isDone(page);
-  const date = page.scheduledStart ? rowDate(page, now) : undefined;
-  const rowName = [title, date?.label, isCompleted ? "done" : undefined].filter(Boolean).join(", ");
+  const date = page.scheduledStart ? rowDate(page, isCompleted, now) : undefined;
+  const rowName = [title, date?.spoken, isCompleted ? "done" : undefined]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <ContextMenu>
@@ -141,17 +148,15 @@ export function PageListItem({
           aria-roledescription={undefined}
           className={cn(
             // eslint-disable-next-line pikos/no-bare-outline-none -- the active row shows keyboard focus with its selected background
-            "flex items-start rounded-lg px-[calc(10px*var(--ui-text-scale,1))] outline-none select-none",
-            density === "compact"
-              ? "gap-2 py-[calc(5px*var(--ui-text-scale,1))]"
-              : density === "spacious"
-                ? "gap-3 py-[calc(12px*var(--ui-text-scale,1))]"
-                : "gap-3 py-[calc(10px*var(--ui-text-scale,1))]",
+            "flex items-start outline-none select-none",
+            LIST_ROW_BOX,
+            LIST_ROW_PADDING[density],
+            density === "compact" ? "gap-2" : "gap-3",
             isActive
               ? "bg-surface-row-selected text-accent-foreground"
               : isSelected
                 ? "bg-surface-row-selected/50 text-accent-foreground"
-                : "hover:bg-surface-content-hover",
+                : "hover:bg-surface-row-hover",
             dropSettle.isSettling && "animate-row-settle"
           )}
           data-page-item
@@ -192,18 +197,22 @@ export function PageListItem({
           </span>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
+            <div
+              className={cn("flex justify-between gap-2", date ? "items-baseline" : "items-center")}
+            >
               <div className="min-w-0 flex-1">
                 <span
                   className={cn(
+                    // Padded, with the row's height kept, so the clip spares descenders.
                     // eslint-disable-next-line pikos/no-bare-outline-none -- the title is edited in place here, where the caret shows focus
-                    "type-body block leading-none font-medium! outline-none [transition:color_var(--transition-fast)]",
+                    "type-body -my-[0.2em] block py-[0.2em] leading-none font-medium! transition-[color] outline-none",
                     isRenaming
-                      ? "cursor-text overflow-hidden whitespace-nowrap caret-foreground"
+                      ? "cursor-text overflow-hidden whitespace-nowrap caret-foreground data-[more-left]:mask-l-from-[calc(100%-16px)] data-[more-right]:mask-r-from-[calc(100%-16px)]"
                       : "truncate",
                     isCompleted && !isRenaming && "text-subtle"
                   )}
                   contentEditable={isRenaming}
+                  data-row-title
                   key={isRenaming ? "editing" : "display"}
                   onBlur={
                     isRenaming
@@ -237,7 +246,10 @@ export function PageListItem({
                         }
                       : undefined
                   }
-                  ref={inputRef as React.RefObject<HTMLSpanElement>}
+                  ref={(el) => {
+                    inputRef.current = el;
+                    return isRenaming ? markHiddenContent(el) : undefined;
+                  }}
                   role={isRenaming ? "textbox" : undefined}
                   suppressContentEditableWarning
                 >
@@ -246,13 +258,13 @@ export function PageListItem({
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 {page.isRecurring && (
-                  <Repeat2 aria-label="Repeats" className="h-3 w-3 text-subtle" role="img" />
+                  <Repeat2 aria-label="Repeat" className="h-3 w-3 text-subtle" role="img" />
                 )}
                 <SyncSourceIcon className="h-3 w-3" syncState={page.syncState} />
                 {date &&
                   (() => {
-                    const { label, start, tooltip } = date;
-                    const tone = rowDateTone(start, isCompleted, isNextDue, now);
+                    const { end, label, spoken, start, tooltip } = date;
+                    const tone = rowDateTone(start, end, isCompleted, isNextDue, now);
                     const hoverText = page.scheduleLocked
                       ? `${tooltip} · Its calendar sets this date`
                       : tooltip;
@@ -261,9 +273,9 @@ export function PageListItem({
                       <button
                         aria-disabled={canPickDate ? undefined : true}
                         aria-haspopup={canPickDate ? "dialog" : undefined}
-                        aria-label={`Date: ${label}, ${title}`}
+                        aria-label={`Date: ${spoken}, ${title}`}
                         className={cn(
-                          "shrink-0 text-sm leading-none font-medium tabular-nums",
+                          "shrink-0 self-baseline text-sm leading-none font-medium tabular-nums",
                           canPickDate && "hover:opacity-80",
                           ROW_DATE_TONE_CLASS[tone]
                         )}
@@ -275,7 +287,17 @@ export function PageListItem({
                         title={hoverText}
                         type="button"
                       >
-                        {label}
+                        {page.isRecurring && tone !== "now" ? (
+                          // A tick moves a repeating page on to its next date, which rolls in as a
+                          // count does; padded so the roll's clip spares descenders.
+                          <RollingCount
+                            className="-my-[0.2em] py-[0.2em]"
+                            label={label}
+                            value={parseLocalISO(start).getTime()}
+                          />
+                        ) : (
+                          label
+                        )}
                       </button>
                     );
                   })()}
@@ -327,19 +349,28 @@ export function PageListItem({
 }
 
 /** The row's date as the viewer reads it. A synced event's stored time is its source calendar's,
- *  so a London 5pm meeting would otherwise read as upcoming long after it happened here. */
-function rowDate(page: PageSummary, now: Date) {
+ *  so a London 5pm meeting would otherwise read as upcoming long after it happened here. An open
+ *  page on now shows "Now" and is spoken with its end, as its chip reads. */
+function rowDate(page: PageSummary, isCompleted: boolean, now: Date) {
   const start = viewerStart(page)!;
   const end = viewerEnd(page);
   // A multi-day all-day span shows the explicit range; timed events and a missing or equal end use the single date.
   const isAllDaySpan =
     isAllDayIso(start) && typeof end === "string" && isAllDayIso(end) && end > start;
   const single = formatPageDate(start, now);
+  const until = isCompleted ? null : nowUntil(start, end, now);
 
-  if (!isAllDaySpan) return { ...single, start };
+  if (until) {
+    return { ...single, end, label: "Now", spoken: formatNowUntil(until, now), start };
+  }
 
+  if (!isAllDaySpan) return { ...single, end, spoken: single.label, start };
+
+  const label = formatDateRange(start, end);
   return {
-    label: formatDateRange(start, end),
+    end,
+    label,
+    spoken: label,
     start,
     tooltip: `${single.tooltip} – ${formatLongDate(parseLocalISO(end))}`,
   };
@@ -347,6 +378,7 @@ function rowDate(page: PageSummary, now: Date) {
 
 const ROW_DATE_TONE_CLASS: Record<RowDateTone, string> = {
   next: "text-due-soon",
+  now: "text-now font-semibold",
   overdue: "text-overdue",
   quiet: "text-subtle",
 };

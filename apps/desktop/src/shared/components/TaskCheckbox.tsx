@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, Repeat2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -15,6 +15,10 @@ const SIZE_CLASS = {
   /** Month chips, and any row too short for the default. */
   xs: "h-[calc(0.75rem*var(--ui-text-scale,1))] w-[calc(0.75rem*var(--ui-text-scale,1))]",
 } as const;
+
+/** The list row's 4pt corner on its 14pt box, as a share, so a smaller or clamped box stays a rounded
+ *  square instead of closing into a circle. */
+const CORNER_CLASS = "rounded-[29%]";
 
 interface TaskCheckboxProps {
   checked: boolean;
@@ -55,13 +59,16 @@ export function TaskCheckbox({
     <Tag
       aria-checked={isSpan ? undefined : checked}
       aria-label={isSpan ? undefined : label}
+      // The checked look keys off data-checked, so a ticked row's copy (shared/motion/listMotion.ts)
+      // can tick its box by setting the attribute.
       className={cn(
-        "task-checkbox flex shrink-0 items-center justify-center rounded-sm border-[1.5px] [transition:background-color_var(--transition-fast),border-color_var(--transition-fast)]",
+        "task-checkbox group/box flex shrink-0 items-center justify-center border-[1.5px] [transition:background-color_var(--motion-quick)_var(--ease-out),border-color_var(--motion-quick)_var(--ease-out),scale_80ms_var(--ease-out)] active:scale-[0.86] data-checked:border-muted-foreground/40 data-checked:bg-muted-foreground/40 motion-reduce:active:scale-100",
+        CORNER_CLASS,
         SIZE_CLASS[size],
-        checked && "border-muted-foreground/40 bg-muted-foreground/40",
         !checked && !borderColor && "border-border-control",
         className
       )}
+      data-checked={checked ? "" : undefined}
       onClick={(e: React.MouseEvent) => {
         e.stopPropagation();
         onChange(e);
@@ -77,13 +84,31 @@ export function TaskCheckbox({
       {/* Always mounted, so the tick draws in when it is checked and not on every
           row that scrolls into view already done. */}
       <Check
-        className={cn(
-          "text-white [transition:opacity_var(--transition-fast),scale_var(--transition-fast)]",
-          checked ? "scale-100 opacity-100" : "scale-50 opacity-0"
-        )}
+        className="scale-50 text-white opacity-0 transition-[opacity,scale] group-data-checked/box:scale-100 group-data-checked/box:opacity-100"
         size={9}
         strokeWidth={2}
       />
     </Tag>
+  );
+}
+
+interface RepeatMarkProps {
+  size?: keyof typeof SIZE_CLASS;
+  maxPx?: number | undefined;
+  className?: string | undefined;
+}
+
+/**
+ * A repeating occurrence's mark, drawn in the checkbox's place and at its size where the occurrence
+ * can't be ticked, so its title starts where a tickable block's does.
+ */
+export function RepeatMark({ className, maxPx, size = "md" }: RepeatMarkProps) {
+  return (
+    <span
+      className={cn("flex shrink-0 items-center justify-center", SIZE_CLASS[size], className)}
+      style={maxPx === undefined ? undefined : { maxHeight: maxPx, maxWidth: maxPx }}
+    >
+      <Repeat2 aria-label="Repeat" className="size-full" strokeWidth={2} />
+    </span>
   );
 }

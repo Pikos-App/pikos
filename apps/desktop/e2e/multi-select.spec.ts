@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { test as appTest, createFolder, mod, quickAdd } from "./fixtures";
+import { test as appTest, createFolder, mod, quickAdd, sidebarRow } from "./fixtures";
 
 async function createPages(app: Page, titles: string[]) {
   for (const title of titles) {
@@ -203,10 +203,7 @@ appTest("Cmd+A then Space completes all with the folder row focused", async ({ a
 
   // Focus on the folder row (role="button") must not swallow Space: Cmd+A moves focus onto
   // the list, so the selection owns the key.
-  await app
-    .getByRole("group", { name: "Views and folders" })
-    .getByRole("button", { exact: true, name: "Bulk QA" })
-    .click();
+  await sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Bulk QA").click();
 
   await app.keyboard.press(mod("Mod+a"));
   await expect(selected).toHaveCount(3);
@@ -224,10 +221,10 @@ appTest("Cmd+A then Space completes plain pages but advances a recurring one", a
 
   // A daily series anchored today has no missed-day gap, so completion skips the dialog.
   await app.keyboard.press(mod("Mod+n"));
-  const dialog = app.getByRole("dialog", { name: "Quick add" });
+  const dialog = app.getByRole("dialog", { name: "Quick Add" });
   await expect(dialog).toBeVisible();
-  await app.getByRole("textbox", { name: "Quick add input" }).fill("standup every day at 9am");
-  await expect(dialog.getByRole("button", { name: /Recurrence: every day/i })).toBeVisible({
+  await app.getByRole("textbox", { name: "Quick Add input" }).fill("standup every day at 9am");
+  await expect(dialog.getByRole("button", { name: /Repeat: every day/i })).toBeVisible({
     timeout: 2000,
   });
   await app.keyboard.press("Enter");

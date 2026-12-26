@@ -35,7 +35,7 @@ export function DeletePageShortcut() {
 
   useKeyboardShortcut("Mod+Backspace", deleteSelectedOrActive, {
     destructive: true,
-    group: "Navigation",
+    group: "Pages",
     label: "Delete page",
   });
   // Reaches inside text inputs and the editor, so a page can be deleted while
@@ -44,7 +44,7 @@ export function DeletePageShortcut() {
   // dialog: a list of the known ones let the recurring gap dialog through.
   useKeyboardShortcut("Mod+Shift+Backspace", deleteSelectedOrActive, {
     allowInInputs: true,
-    group: "Navigation",
+    group: "Pages",
     // The palette already lists Delete page, and nothing in it has the focus this one is for.
     inPalette: false,
     label: "Delete page (works in text inputs)",

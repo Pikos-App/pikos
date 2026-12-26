@@ -5,6 +5,12 @@ import { cn } from "@/lib/utils";
 import { WEEKEND_TINT_CLASS } from "../utils/calendarColors";
 import { CALENDAR_GUTTER_WIDTH } from "../utils/gutterWidth";
 
+/** Every date sits in the box today's circle fills, so the header is one height whichever week
+ *  shows. Its digits are trimmed to their cap height and baseline, so they sit on the circle's
+ *  centre rather than the line box's, which hangs low. */
+const DAY_NUMBER_BOX =
+  "inline-flex size-[calc(20px*var(--ui-text-scale,1))] items-center justify-center type-body-sm font-semibold! tabular-nums";
+
 function isWeekend(day: Date) {
   const d = day.getDay();
   return d === 0 || d === 6;
@@ -45,13 +51,11 @@ export function DayHeaderRow({ days, onCreateDragStart, today }: DayHeaderRowPro
             </span>
             <span
               className={cn(
-                "type-body font-semibold! tabular-nums",
-                isToday
-                  ? "flex size-[calc(24px*var(--ui-text-scale,1))] items-center justify-center rounded-full bg-interactive-fill text-white"
-                  : "text-foreground"
+                DAY_NUMBER_BOX,
+                isToday ? "rounded-full bg-interactive-fill text-white" : "text-foreground"
               )}
             >
-              {format(day, "d")}
+              <span className="[text-box:trim-both_cap_alphabetic]">{format(day, "d")}</span>
             </span>
           </div>
         );

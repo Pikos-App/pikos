@@ -15,7 +15,7 @@ final class CalendarBlockColorTests: XCTestCase {
         }
         XCTAssertFalse(palette.isEmpty)
 
-        for (name, tint) in palette + [("no folder", PikosToken.blue500.light)] {
+        for (name, tint) in palette + [("no folder", PikosToken.folderNone.light)] {
             for isDark in [false, true] {
                 for increased in [false, true] {
                     let page = PikosToken.surfacePrimary.rgba(dark: isDark, increasedContrast: increased)

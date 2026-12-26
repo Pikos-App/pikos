@@ -44,7 +44,7 @@ describe("PageLinkList", () => {
     const ref = createRef<PageLinkListRef>();
     render(<PageLinkList command={vi.fn()} items={[]} ref={ref} />);
 
-    expect(screen.getByRole("status").textContent).toBe("No pages match");
+    expect(screen.getByRole("status").textContent).toBe("No pages found");
     expect(press(ref, "Enter")).toBe(false);
   });
 });

@@ -282,6 +282,17 @@ export function buildAllDayBars(slotsByDay: (AllDayItem | null)[][]): AllDayBar[
   return bars;
 }
 
+/** Days an all-day event runs past its first; 0 for a one-day or timed page. */
+export function allDayExtraDays(
+  start: string | null | undefined,
+  end: string | null | undefined
+): number {
+  if (!start || !end) return 0;
+  if (!isAllDayPage(start) || !isAllDayPage(end)) return 0;
+
+  return Math.max(0, differenceInCalendarDays(parseISO(end), parseISO(start)));
+}
+
 /** The end date that keeps a multi-day event's duration after a drag to `newStart`; `undefined`
  * when it has no all-day end or spans one day, so the chip stays single-day. */
 export function shiftAllDayEnd(
@@ -289,11 +300,10 @@ export function shiftAllDayEnd(
   originalEnd: string | null | undefined,
   newStart: Date
 ): string | undefined {
-  if (!originalStart || !originalEnd) return undefined;
-  if (!isAllDayPage(originalStart) || !isAllDayPage(originalEnd)) return undefined;
-  const span = differenceInCalendarDays(parseISO(originalEnd), parseISO(originalStart));
-  if (span <= 0) return undefined;
-  return format(addDays(newStart, span), "yyyy-MM-dd");
+  const extraDays = allDayExtraDays(originalStart, originalEnd);
+  if (extraDays === 0) return undefined;
+
+  return format(addDays(newStart, extraDays), "yyyy-MM-dd");
 }
 
 /** The span between the fixed edge and the dragged edge; the roles flip when the dragged edge

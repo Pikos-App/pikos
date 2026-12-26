@@ -1,10 +1,14 @@
+import type { RescheduleVirtualResult, SplitSeriesResult } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { useUI } from "@/shared/context/UIContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { Keyboard } from "@/shared/keyboard/registry";
+import { onFlushPending } from "@/shared/pendingWrites";
 import { useHeldPages } from "@/shared/viewCache/useHeldPages";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { usePagesNow } from "@/test/usePagesNow";
@@ -25,6 +29,7 @@ function Harness() {
   const held = useHeldPages();
   const { dropDates, moveDates, moveOccurrence } = useSeriesMove();
   const { toastItems } = useUndoDelete();
+  const { activePageId, openPage } = useUI();
   const [ids, setIds] = useState<Seeded | null>(null);
 
   async function daily(title: string, start: string) {
@@ -81,6 +86,15 @@ function Harness() {
           <button onClick={() => dropDates([{ pageId: ids.plain, start: "2099-02-01" }])}>
             Drop the plain page
           </button>
+          <button onClick={() => dropDates([{ pageId: ids.plain, start: "2099-02-02" }])}>
+            Drop the plain page a day later
+          </button>
+          <button onClick={() => dropDates([{ pageId: ids.plain, start: "2099-02-03" }])}>
+            Drop the plain page two days later
+          </button>
+          <button onClick={() => dropDates([{ pageId: ids.other, start: "2099-02-05" }])}>
+            Drop the other page
+          </button>
           <button onClick={() => dropDates([{ pageId: ids.series, start: "2099-01-07T10:00:00" }])}>
             Drop the series
           </button>
@@ -111,9 +125,12 @@ function Harness() {
           >
             Move a later date
           </button>
+          <button onClick={() => openPage(ids.series)}>Show the series</button>
+          <p>Open {activePageId === ids.series ? "the series" : activePageId}</p>
           <p>Standup {startOf(ids.series)}</p>
           <p>Walk {startOf(ids.walk)}</p>
           <p>Groceries {startOf(ids.plain)}</p>
+          <p>Laundry {startOf(ids.other)}</p>
         </>
       )}
     </>
@@ -122,7 +139,7 @@ function Harness() {
 
 /** The split runs on the real writer only, so the mock answers with what it would return. */
 function stubSplit() {
-  vi.spyOn(MockStorageAdapter.prototype, "splitSeries").mockImplementation(async function (
+  return vi.spyOn(MockStorageAdapter.prototype, "splitSeries").mockImplementation(async function (
     this: MockStorageAdapter,
     { ruleId }
   ) {
@@ -202,6 +219,35 @@ describe("SeriesMoveProvider", () => {
     );
   });
 
+  it("leaves the moved date open in place of the series on This date", async () => {
+    const spy = vi.spyOn(MockStorageAdapter.prototype, "rescheduleVirtualOccurrence");
+    await setup();
+    fireEvent.click(screen.getByRole("button", { name: "Show the series" }));
+    expect(screen.getByText("Open the series")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move the series" }));
+    fireEvent.click(await screen.findByRole("button", { name: "This date" }));
+
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    const moved = await (spy.mock.results[0]!.value as Promise<RescheduleVirtualResult>);
+    expect(moved.clone?.scheduledStart).toBe("2099-01-07T10:00:00");
+    expect(await screen.findByText(`Open ${moved.clone?.id}`)).toBeInTheDocument();
+  });
+
+  it("hands the editor's unsaved body to the series before copying its date", async () => {
+    const spy = vi.spyOn(MockStorageAdapter.prototype, "rescheduleVirtualOccurrence");
+    const editor = vi.fn();
+    const stopFlushing = onFlushPending(editor);
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move the series" }));
+    fireEvent.click(await screen.findByRole("button", { name: "This date" }));
+
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    stopFlushing();
+    expect(editor.mock.invocationCallOrder[0]).toBeLessThan(spy.mock.invocationCallOrder[0]!);
+  });
+
   it("asks once for a drop of several repeating pages, and moves a plain one at once", async () => {
     await setup();
 
@@ -241,12 +287,12 @@ describe("SeriesMoveProvider", () => {
     expect(screen.getByText("Standup 2099-01-05T09:00:00")).toBeInTheDocument();
   });
 
-  it("splits the series at a later date on This and following", async () => {
+  it("splits the series at a later date on This and following dates", async () => {
     const spy = vi.spyOn(MockStorageAdapter.prototype, "splitSeries");
     await setup();
 
     fireEvent.click(screen.getByRole("button", { name: "Move a later date" }));
-    fireEvent.click(await screen.findByRole("button", { name: "This and following" }));
+    fireEvent.click(await screen.findByRole("button", { name: "This and following dates" }));
 
     await waitFor(() =>
       expect(spy).toHaveBeenCalledWith(
@@ -258,13 +304,56 @@ describe("SeriesMoveProvider", () => {
     );
   });
 
-  it("offers no This and following on the series' first date, which All dates already moves", async () => {
+  it("leaves the new series open in place of the ended one on This and following dates", async () => {
+    const split = stubSplit();
+    await setup();
+    fireEvent.click(screen.getByRole("button", { name: "Show the series" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Move a later date" }));
+    fireEvent.click(await screen.findByRole("button", { name: "This and following dates" }));
+
+    await waitFor(() => expect(split).toHaveBeenCalled());
+    const { page } = await (split.mock.results[0]!.value as Promise<SplitSeriesResult>);
+    expect(await screen.findByText(`Open ${page.id}`)).toBeInTheDocument();
+  });
+
+  it("hands the editor's unsaved body to the series before splitting it", async () => {
+    const split = stubSplit();
+    const editor = vi.fn();
+    const stopFlushing = onFlushPending(editor);
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move a later date" }));
+    fireEvent.click(await screen.findByRole("button", { name: "This and following dates" }));
+
+    await waitFor(() => expect(split).toHaveBeenCalled());
+    stopFlushing();
+    expect(editor.mock.invocationCallOrder[0]).toBeLessThan(split.mock.invocationCallOrder[0]!);
+  });
+
+  it("fills only This date, which Return picks, and borders the wider answers", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move a later date" }));
+
+    const dialog = await screen.findByRole("alertdialog", { name: "Move “Standup”?" });
+    const button = (name: string) => within(dialog).getByRole("button", { name });
+    expect(button("This date")).toHaveAttribute("data-variant", "primary");
+    expect(button("This date")).toHaveFocus();
+    for (const name of ["All dates", "This and following dates", "Cancel"]) {
+      expect(button(name)).toHaveAttribute("data-variant", "default");
+    }
+  });
+
+  it("offers no This and following dates on the series' first date, which All dates already moves", async () => {
     await setup();
 
     fireEvent.click(screen.getByRole("button", { name: "Move the series" }));
     await screen.findByRole("alertdialog", { name: "Move “Standup”?" });
 
-    expect(screen.queryByRole("button", { name: "This and following" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "This and following dates" })
+    ).not.toBeInTheDocument();
   });
 
   // qa: LIST-23:3
@@ -276,6 +365,49 @@ describe("SeriesMoveProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: /^“Groceries” moved to .*Feb/ }));
 
     expect(await screen.findByText("Groceries none")).toBeInTheDocument();
+  });
+
+  it("keeps one notice for three drops of a page, whose Undo puts it back before the first", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page" }));
+    await screen.findByText("Groceries 2099-02-01");
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page a day later" }));
+    await screen.findByText("Groceries 2099-02-02");
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page two days later" }));
+    await screen.findByText("Groceries 2099-02-03");
+
+    const notice = await screen.findByRole("button", { name: /^“Groceries” moved to .*Feb 3/ });
+    expect(screen.getAllByRole("button", { name: /^“Groceries” moved/ })).toHaveLength(1);
+    fireEvent.click(notice);
+    expect(await screen.findByText("Groceries none")).toBeInTheDocument();
+  });
+
+  it("replaces the notice for a drop of another page, whose Undo is that drop's", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page" }));
+    await screen.findByRole("button", { name: /^“Groceries” moved/ });
+    fireEvent.click(screen.getByRole("button", { name: "Drop the other page" }));
+
+    const notice = await screen.findByRole("button", { name: /^“Laundry” moved/ });
+    expect(screen.queryByRole("button", { name: /^“Groceries” moved/ })).not.toBeInTheDocument();
+    fireEvent.click(notice);
+    expect(await screen.findByText("Laundry none")).toBeInTheDocument();
+    expect(screen.getByText("Groceries 2099-02-01")).toBeInTheDocument();
+  });
+
+  it("undoes repeated drops of a page on Cmd+Z, back to before the first", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page" }));
+    await screen.findByText("Groceries 2099-02-01");
+    fireEvent.click(screen.getByRole("button", { name: "Drop the plain page a day later" }));
+    await screen.findByRole("button", { name: /^“Groceries” moved to .*Feb 2/ });
+    Keyboard.runCommand("Undo delete");
+
+    expect(await screen.findByText("Groceries none")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^“Groceries” moved/ })).not.toBeInTheDocument();
   });
 
   it("offers no Undo for a repeating page's drop, whose date became a page of its own", async () => {
@@ -313,7 +445,7 @@ describe("SeriesMoveProvider", () => {
     ["Move the series", "All dates", "Every date of “Standup” moved"],
     ["Move a later date", "This date", /^This date of “Standup” moved to .*Jan.*, 11:00am$/],
     ["Move a later date", "All dates", "Every date of “Standup” moved"],
-    ["Move a later date", "This and following", "“Standup” moved from this date on"],
+    ["Move a later date", "This and following dates", "“Standup” moved from this date on"],
     ["Move all three", "This date", "Moved one date of 2 pages"],
     ["Move all three", "All dates", "Moved every date of 2 pages"],
   ])("%s, answered %s, says what moved", async (gesture, choice, notice) => {
@@ -330,7 +462,7 @@ describe("SeriesMoveProvider", () => {
     ["Move the series", "This date", "rescheduleVirtualOccurrence"],
     ["Move the series", "All dates", "updateRecurrenceRule"],
     ["Move a later date", "This date", "rescheduleVirtualOccurrence"],
-    ["Move a later date", "This and following", "splitSeries"],
+    ["Move a later date", "This and following dates", "splitSeries"],
   ] as const)(
     "%s, answered %s, says only that it failed when the write does",
     async (gesture, choice, write) => {

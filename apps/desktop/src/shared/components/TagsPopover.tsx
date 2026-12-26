@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { MENU_EMPTY_CLASS } from "@/shared/components/floatingPanel";
 import type { AnchoredOpen } from "@/shared/components/PickerTrigger";
 import { propertyChipClass, useIsPropertyChip } from "@/shared/components/propertyChip";
 import { SearchablePopover, SearchablePopoverItem } from "@/shared/components/SearchablePopover";
@@ -49,7 +50,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
       onOpenChange={setOpen}
       {...(onClose && { onCloseAutoFocus: onClose })}
       open={open}
-      placeholder="Add a tag"
+      placeholder="Search or add a tag…"
       trigger={
         asChip ? (
           // One trigger holding a chip per tag, so the row keeps a single tab stop for tags.
@@ -57,7 +58,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
             aria-label={`Tags: ${hasSelected ? selected.join(", ") : "none"}`}
             className={
               hasSelected
-                ? "inline-flex min-w-0 flex-wrap items-center gap-ui-xs rounded-[6px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                ? "inline-flex min-w-0 flex-wrap items-center gap-ui-xs rounded-md focus-ring"
                 : propertyChipClass(false)
             }
           >
@@ -75,7 +76,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
           <button
             aria-label={`Tags: ${hasSelected ? selected.join(", ") : "none"}`}
             className={cn(
-              "inline-flex min-w-0 items-center gap-1 rounded text-sm transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "inline-flex min-w-0 items-center gap-1 rounded text-sm focus-ring transition-colors hover:text-muted-foreground",
               hasSelected ? "text-muted-foreground" : "text-subtle"
             )}
           >
@@ -122,7 +123,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
             )}
 
             {filteredTags.length === 0 && !canCreate && (
-              <p className="px-3 py-2 text-xs text-subtle">No tags found</p>
+              <p className={MENU_EMPTY_CLASS}>No tags found</p>
             )}
           </>
         );
@@ -143,7 +144,7 @@ export function TagsPopover({ allTags, anchored, onClose, onToggle, selected }: 
           the only way to add or create a tag. Once the menu is up it lists the tags
           anyway, so the tooltip has nothing left to say. */}
       {hasSelected && !open && (
-        <TooltipContent className="max-w-[260px]" side="bottom">
+        <TooltipContent className="max-w-[calc(260px*var(--ui-text-scale,1))]" side="bottom">
           {selected.map((t) => `#${t}`).join("  ")}
         </TooltipContent>
       )}

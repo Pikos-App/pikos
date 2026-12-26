@@ -58,7 +58,7 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .id("close_page")
         .accelerator("CmdOrCtrl+W")
         .build(handle)?;
-    let export_page = MenuItemBuilder::new("Export Page as Markdown…")
+    let export_page = MenuItemBuilder::new("Export Page as Markdown")
         .id("export_page")
         .accelerator("CmdOrCtrl+Shift+E")
         .enabled(false)
@@ -152,6 +152,17 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .id("go_to_today")
         .build(handle)?;
 
+    // No keys: the calendar's D, W and M are bare letters too, and Cmd+1 to 9 open folders.
+    let day_view = MenuItemBuilder::new("Day View")
+        .id("calendar_day_view")
+        .build(handle)?;
+    let week_view = MenuItemBuilder::new("Week View")
+        .id("calendar_week_view")
+        .build(handle)?;
+    let month_view = MenuItemBuilder::new("Month View")
+        .id("calendar_month_view")
+        .build(handle)?;
+
     let toggle_sidebar = MenuItemBuilder::new("Hide Sidebar")
         .id("toggle_sidebar")
         .accelerator("CmdOrCtrl+\\")
@@ -194,6 +205,9 @@ pub fn build<R: Runtime>(handle: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&text_actual_size)
         .separator()
         .item(&toggle_calendar)
+        .item(&day_view)
+        .item(&week_view)
+        .item(&month_view)
         .item(&go_to_today)
         .item(&taller_hours)
         .item(&shorter_hours)
@@ -491,19 +505,29 @@ const QUIT_DEADLINE: Duration = Duration::from_secs(3);
 /// up to two debounces of typing.
 pub(crate) fn quit<R: Runtime>(app: &AppHandle<R>) {
     let Some(window) = app.get_webview_window("main") else {
-        app.exit(0);
+        end(app);
         return;
     };
 
     let handle = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(QUIT_DEADLINE);
-        handle.exit(0);
+        end(&handle);
     });
 
     if window.close().is_err() {
-        app.exit(0);
+        end(app);
     }
+}
+
+/// When macOS asked to quit, it is waiting on an answer and ends the app itself once given one.
+fn end<R: Runtime>(app: &AppHandle<R>) {
+    #[cfg(target_os = "macos")]
+    if crate::quit_request::reply_if_waiting() {
+        return;
+    }
+
+    app.exit(0);
 }
 
 const HELP_DOCS: &str = "help_docs";
@@ -550,6 +574,9 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
         | "settings"
         | "toggle_sidebar"
         | "toggle_calendar"
+        | "calendar_day_view"
+        | "calendar_week_view"
+        | "calendar_month_view"
         | "check_updates"
         | "keyboard_shortcuts"
         | "go_back"

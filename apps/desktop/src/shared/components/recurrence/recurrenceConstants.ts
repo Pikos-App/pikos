@@ -6,6 +6,15 @@ import {
 } from "@pikos/core";
 import { getDaysInMonth } from "date-fns";
 
+import { cn } from "@/lib/utils";
+import { FIELD_CLASS } from "@/shared/components/field";
+
+/** The repeat picker's one small field, for its interval and its count. */
+export const RECURRENCE_FIELD_CLASS = cn(
+  FIELD_CLASS,
+  "h-[calc(22px*var(--ui-text-scale,1))] px-1 text-center tabular-nums"
+);
+
 export const FREQ_UNIT_LABELS: Record<RecurrenceFreq, { singular: string; plural: string }> = {
   DAILY: { plural: "Days", singular: "Day" },
   MONTHLY: { plural: "Months", singular: "Month" },

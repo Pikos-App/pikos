@@ -117,7 +117,7 @@ export function useScheduleWrites({
         ),
       errorIds: [pageId],
       label: `clearSchedule(${pageId})`,
-      notice: "clearing this page's date",
+      notice: "clearing this page’s date",
       queueOn: pageId,
       rethrow: true,
       rollback: () => {

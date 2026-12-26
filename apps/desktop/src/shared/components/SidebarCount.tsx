@@ -1,31 +1,37 @@
-import { useState } from "react";
-
 import { cn } from "@/lib/utils";
 
-/** A sidebar entry's page count. A change fades the new number in, but only a
- *  number already on screen: the counts arrive just after startup, and a whole
- *  sidebar fading in then is motion on the startup path. */
+import { RollingCount } from "./RollingCount";
+import { sidebarCountLabel } from "./sidebarRow";
+
+/** A sidebar entry's page count. */
 export function SidebarCount({ value }: { value: number }) {
-  const label = value > 99 ? "99+" : String(value);
-  const [shownLabel, setShownLabel] = useState(label);
-  const [hasChanged, setHasChanged] = useState(false);
+  return (
+    <RollingCount
+      className="shrink-0 justify-items-end text-sm font-normal text-subtle"
+      label={sidebarCountLabel(value)}
+      value={value}
+    />
+  );
+}
 
-  const isNewLabel = label !== shownLabel;
-  if (isNewLabel) {
-    setShownLabel(label);
-    setHasChanged(true);
-  }
-
+/**
+ * A folder or calendar's count: shown only while its row is selected, under the pointer or focused
+ * from the keyboard, since a count there prompts nothing. It keeps its width while hidden, so the
+ * name never shifts when it appears. The row needs the `group/row` class, and says the count in its
+ * own name (`sidebarRowName`), so a screen reader hears it whether or not it shows.
+ */
+export function SidebarRowCount({ isActive, value }: { isActive: boolean; value: number }) {
   return (
     <span
+      aria-hidden="true"
       className={cn(
-        "shrink-0 text-sm font-normal text-subtle tabular-nums",
-        hasChanged && "animate-count-change"
+        "shrink-0 transition-opacity",
+        isActive
+          ? "opacity-100"
+          : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100"
       )}
-      // Remounting replays the animation on every change, not just the first.
-      key={label}
     >
-      {label}
+      <SidebarCount value={value} />
     </span>
   );
 }

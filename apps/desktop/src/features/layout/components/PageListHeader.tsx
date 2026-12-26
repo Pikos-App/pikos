@@ -7,7 +7,6 @@ import {
   ArrowUpDown,
   CalendarDays,
   CaseSensitive,
-  Check,
   Flag,
   GripVertical,
   Plus,
@@ -25,7 +24,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { FolderSwitcher } from "@/features/folders";
 import { cn } from "@/lib/utils";
 import { IconToolbar } from "@/shared/components/IconToolbar";
-import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
+import { MenuItemCheck } from "@/shared/components/MenuItemCheck";
+import { ICON_BUTTON_CLASS, TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import {
   TITLE_BAR_ROW,
   useWindowButtonsOverlay,
@@ -50,11 +50,19 @@ interface PageListHeaderProps {
 
 /** Manual leads, as on the phone. */
 const SORT_OPTIONS: { value: SortMode; label: string; icon: React.ReactNode }[] = [
-  { icon: <GripVertical size={13} />, label: "Manual", value: "manual" },
-  { icon: <CalendarDays size={13} />, label: "Date", value: "date" },
-  { icon: <CaseSensitive size={13} />, label: "Title", value: "title" },
-  { icon: <Flag size={13} />, label: "Priority", value: "priority" },
+  { icon: <GripVertical />, label: "Manual", value: "manual" },
+  { icon: <CalendarDays />, label: "Date", value: "date" },
+  { icon: <CaseSensitive />, label: "Title", value: "title" },
+  { icon: <Flag />, label: "Priority", value: "priority" },
 ];
+
+/** The sort button's tooltip and name: how the list is sorted now, in the menu's words. */
+function sortButtonName(sortMode: SortMode): string {
+  if (sortMode === "manual") return "Sort manually";
+
+  const option = SORT_OPTIONS.find((o) => o.value === sortMode);
+  return `Sort by ${(option?.label ?? sortMode).toLowerCase()}`;
+}
 
 function viewName(activeViewId: string, folders: Folder[]): string {
   if (activeViewId === "today") return "Today";
@@ -86,9 +94,8 @@ export function PageListHeader({
       className={cn(
         TITLE_BAR_ROW,
         "flex shrink-0 items-center justify-between gap-2 border-b px-3",
-        // The rule shows only once the list's title has scrolled under the header, as in Mail;
-        // with the title in view the header and the list read as one surface, like the page's.
-        isTitleScrolledAway ? "border-border" : "border-transparent",
+        // With the title in view the header and the list read as one surface.
+        isTitleScrolledAway ? "border-border-hairline" : "border-transparent",
         clearsWindowButtons && WINDOW_BUTTONS_INSET
       )}
       data-tauri-drag-region={windowButtonsOverlay || undefined}
@@ -102,8 +109,9 @@ export function PageListHeader({
           <FolderSwitcher />
         ) : (
           isTitleScrolledAway && (
+            // As Mail names its mailbox. It fades in, so the header doesn't jump.
             <span
-              className="type-ui min-w-0 truncate font-semibold! text-foreground"
+              className="type-ui min-w-0 truncate font-semibold! text-foreground [transition:opacity_var(--motion-base)_var(--ease-out)] starting:opacity-0"
               data-tauri-drag-region={windowButtonsOverlay || undefined}
             >
               {viewName(activeViewId, folders)}
@@ -113,7 +121,7 @@ export function PageListHeader({
       </div>
       <IconToolbar aria-label="Page actions" className="flex items-center gap-0.5">
         <TooltipIconButton
-          icon={<Search size={13} />}
+          icon={<Search size={16} />}
           label="Search"
           onClick={() => onOpenDialog("search")}
           shortcut="mod+k"
@@ -128,33 +136,27 @@ export function PageListHeader({
               <TooltipTrigger asChild>
                 <DropdownMenuTrigger asChild>
                   <button
-                    aria-label={`Sort: ${sortMode}`}
-                    className="rounded p-1 text-text-tertiary transition-[background-color,color] duration-[var(--transition-fast)] hover:bg-surface-content-hover hover:text-text-secondary"
+                    aria-label={sortButtonName(sortMode)}
+                    className={ICON_BUTTON_CLASS}
                     tabIndex={0}
                   >
-                    <ArrowUpDown size={13} />
+                    <ArrowUpDown size={16} />
                   </button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
-              <TooltipContent side="bottom">Sort: {sortMode}</TooltipContent>
+              <TooltipContent side="bottom">{sortButtonName(sortMode)}</TooltipContent>
             </Tooltip>
-            <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuContent align="end" className="min-w-40">
               {SORT_OPTIONS.map(({ icon, label, value }) => (
                 <DropdownMenuItem
-                  className="gap-2"
+                  aria-checked={sortMode === value}
                   key={value}
                   onSelect={() => setSortMode(activeViewId, value)}
+                  role="menuitemradio"
                 >
+                  <MenuItemCheck checked={sortMode === value} />
                   {icon}
                   {label}
-                  {sortMode === value && (
-                    <Check
-                      aria-hidden
-                      className="ml-auto shrink-0 text-foreground"
-                      size={12}
-                      strokeWidth={2.5}
-                    />
-                  )}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -163,7 +165,7 @@ export function PageListHeader({
         {/* External-calendar folders are read-only mirrors (placement lock), so no New Page affordance. */}
         {!folders.find((f) => f.id === activeViewId)?.isExternalCalendar && (
           <TooltipIconButton
-            icon={<Plus size={15} />}
+            icon={<Plus size={16} />}
             label="New page"
             onClick={() => onOpenDialog("quick-add")}
             shortcut="mod+n"

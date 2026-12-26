@@ -30,7 +30,7 @@ describe("UpdateDialog while downloading", () => {
 
     await act(() => vi.advanceTimersByTime(STILL_GOING_AFTER_MS));
     expect(dialog).toHaveTextContent(
-      "Still downloading. A slow connection takes a while, and Pikos restarts once it's in."
+      "Still downloading. A slow connection takes a while, and Pikos restarts once it’s in."
     );
   });
 });

@@ -49,7 +49,7 @@ function renderDataSettings(withSyncPanel = false) {
 
 /** Enabling a calendar is the only path that creates an external-calendar folder. */
 async function connectAndEnableCalendar() {
-  fireEvent.click(await screen.findByRole("button", { name: "Add account" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add account…" }));
   fireEvent.click(await screen.findByText("Other calendar"));
   fireEvent.change(screen.getByLabelText("Server URL"), {
     target: { value: "https://caldav.example.com" },
@@ -77,7 +77,7 @@ describe("DataSettings delete all data", () => {
     renderDataSettings();
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 
-    return screen.findByRole("alertdialog", { name: "Delete everything on this device?" });
+    return screen.findByRole("alertdialog", { name: "Delete all data on this device?" });
   }
 
   // qa: TRASH-08:4
@@ -118,14 +118,14 @@ describe("DataSettings export", () => {
   // qa: EXP-08:5
   it("leaves the calendar toggle out until a calendar is synced", async () => {
     renderDataSettings();
-    expect(await screen.findByRole("button", { name: "CSV" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Export CSV" })).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: /Include synced calendar events/ })).toBeNull();
   });
 
   // qa: EXP-08:5
   it("exports without the synced calendar's events by default", async () => {
     renderDataSettings();
-    fireEvent.click(await screen.findByRole("button", { name: "CSV" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
 
     await waitFor(() =>
       expect(exportWorkspace).toHaveBeenCalledWith("csv", { includeSynced: false })
@@ -134,7 +134,7 @@ describe("DataSettings export", () => {
 
   it("exports the calendar without the synced events by default", async () => {
     renderDataSettings();
-    fireEvent.click(await screen.findByRole("button", { name: "Calendar (.ics)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Export Calendar (.ics)" }));
 
     await waitFor(() =>
       expect(exportWorkspace).toHaveBeenCalledWith("ics", { includeSynced: false })
@@ -147,9 +147,9 @@ describe("DataSettings export", () => {
     await connectAndEnableCalendar();
 
     fireEvent.click(await screen.findByLabelText("Include synced calendar events"));
-    fireEvent.click(screen.getByRole("button", { name: "CSV" }));
-    fireEvent.click(screen.getByRole("button", { name: "Markdown" }));
-    fireEvent.click(screen.getByRole("button", { name: "Calendar (.ics)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export Markdown" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export Calendar (.ics)" }));
 
     await waitFor(() => {
       expect(exportWorkspace).toHaveBeenCalledWith("csv", { includeSynced: true });
@@ -167,8 +167,8 @@ describe("DataSettings export rows", () => {
     renderDataSettings();
 
     for (const [label, path] of [
-      ["Back up", "/mock/pikos-backup.sqlite"],
-      ["CSV", "/mock/pikos-export.csv"],
+      ["Export SQLite backup", "/mock/pikos-backup.sqlite"],
+      ["Export CSV", "/mock/pikos-export.csv"],
     ] as const) {
       const button = await screen.findByRole("button", { name: label });
       fireEvent.click(button);
@@ -185,7 +185,7 @@ describe("DataSettings export rows", () => {
     exportWorkspace.mockReturnValueOnce(new Promise(() => {}));
     try {
       renderDataSettings();
-      const button = await screen.findByRole("button", { name: "CSV" });
+      const button = await screen.findByRole("button", { name: "Export CSV" });
       fireEvent.click(button);
       const row = button.parentElement!.parentElement!;
       expect(within(row).getByRole("status")).toHaveTextContent("Saving to Downloads…");

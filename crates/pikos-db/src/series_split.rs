@@ -100,7 +100,7 @@ async fn split_series_once(pool: &sqlx::SqlitePool, data: &SplitSeriesInput) -> 
 
     if split_day <= series_starts {
         return Err(AppError::Invalid(
-            "That's the series' first date, so All dates moves it.".to_string(),
+            "That’s the series’ first date, so All dates moves it.".to_string(),
         ));
     }
 

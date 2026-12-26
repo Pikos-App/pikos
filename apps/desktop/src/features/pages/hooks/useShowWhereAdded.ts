@@ -94,7 +94,7 @@ export function useShowWhereAdded() {
     const place = folder ? folder.name || "Untitled" : "Inbox";
     const label = count === 1 ? `Added to ${place}` : `Added ${count} pages to ${place}`;
     showNoticeWithAction(label, {
-      label: "View",
+      label: "Show",
       onClick: () => showList(folder?.id ?? "inbox"),
     });
   }
@@ -117,7 +117,7 @@ export function useShowWhereAdded() {
     const when = dayAndTime(start);
     const label = count === 1 ? `Added for ${when}` : `Added ${count} pages, the first for ${when}`;
     showNoticeWithAction(label, {
-      label: "View",
+      label: "Show",
       onClick: () => latestShowInCalendar.current(page.id, start),
     });
   }

@@ -18,6 +18,7 @@ const stubs = vi.hoisted(() => {
     calendar: {
       setDensity: spy("calendar.setDensity"),
       setTextSize: spy("calendar.setTextSize"),
+      setViewMode: spy("calendar.setViewMode"),
       stepDensity: spy("calendar.stepDensity"),
       stepTextSize: spy("calendar.stepTextSize"),
     },
@@ -80,6 +81,13 @@ function menuAccelerators(): Map<string, { accelerator: string; title: string }>
   }
 
   return items;
+}
+
+/** The menu ids Rust hands to the webview's `__onMenuEvent`. */
+function forwardedIds(): string[] {
+  const forwarded = /match id\.as_str\(\) \{([\s\S]*?)=>/.exec(MENU_RS)?.[1] ?? "";
+
+  return [...forwarded.matchAll(/"([a-z_]+)"/g)].map(([, id = ""]) => id);
 }
 
 /** Presses a Tauri accelerator, with both Cmd and Ctrl held so `Mod` matches on any platform. */
@@ -205,11 +213,35 @@ describe("the native menu", () => {
     unmount();
   });
 
-  it("forwards every item with a key to the webview", () => {
-    const forwarded = /match id\.as_str\(\) \{([\s\S]*?)=>/.exec(MENU_RS)?.[1] ?? "";
-    const forwardedIds = [...forwarded.matchAll(/"([a-z_]+)"/g)].map(([, id]) => id);
+  // qa: CAL-32:2
+  it("shows the calendar on the span each of View's Day, Week and Month View names", () => {
+    const { unmount } = renderHook(() => useMenuEvents());
+    const spans = {
+      "Day View": "day",
+      "Month View": "month",
+      "Week View": "time",
+    };
 
-    expect(forwardedIds).toEqual(expect.arrayContaining([...menuAccelerators().keys()]));
-    expect(forwardedIds).toEqual(expect.arrayContaining(Object.keys(COMMAND_MENU_ITEMS)));
+    for (const [title, mode] of Object.entries(spans)) {
+      const id = new RegExp(`MenuItemBuilder::new\\("${title}"\\)\\s*\\.id\\("([a-z_]+)"\\)`).exec(
+        MENU_RS
+      )?.[1];
+      expect(id, `${title} is in menu.rs`).toBeDefined();
+      expect(forwardedIds(), `${title} reaches the webview`).toContain(id);
+
+      window.__onMenuEvent?.(id as Parameters<NonNullable<typeof window.__onMenuEvent>>[0]);
+
+      expect(takeCalls(), title).toEqual([
+        ["calendar.setViewMode", mode],
+        ["ui.setRightPanel", "calendar"],
+      ]);
+    }
+
+    unmount();
+  });
+
+  it("forwards every item with a key to the webview", () => {
+    expect(forwardedIds()).toEqual(expect.arrayContaining([...menuAccelerators().keys()]));
+    expect(forwardedIds()).toEqual(expect.arrayContaining(Object.keys(COMMAND_MENU_ITEMS)));
   });
 });

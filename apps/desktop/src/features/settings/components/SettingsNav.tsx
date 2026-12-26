@@ -62,7 +62,7 @@ export function SettingsNav({ active, isLocked, onNavigate }: SettingsNavProps) 
             aria-current={active === id ? "page" : undefined}
             className={cn(
               SIDEBAR_ENTRY_BOX,
-              "w-full transition-[background-color,color] duration-[120ms] ease-out",
+              "w-full transition-[background-color,color]",
               active === id
                 ? "bg-surface-sidebar-selected font-medium text-foreground"
                 : "font-normal text-muted-foreground hover:bg-surface-hover-fill hover:text-foreground",

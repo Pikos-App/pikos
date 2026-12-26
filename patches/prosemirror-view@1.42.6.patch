@@ -1,8 +1,70 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index d52a5260a7b9924b2865053ea1e8c6484225277b..03c578ba5e914a9e50168cd603cb9cd23bcf9c28 100644
+index d52a5260a7b9924b2865053ea1e8c6484225277b..cd15123bccc66c50f63b92f151604f3a427efc31 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -4246,7 +4246,16 @@ function withoutNulls(array) {
+@@ -250,7 +250,11 @@ function scrollRectIntoView(view, rect, startDOM) {
+     parent = pos == "absolute" ? parent.offsetParent : parentNode(parent);
+   }
+ }
+-function storeScrollPos(view) {
++function storeScrollPos(view, sameText) {
++  // Patched in Pikos: with the text unchanged, as when only highlights or the caret moved, nothing
++  // above the screen shifts, so the block to hold still isn't looked for. The look is a hit test, and
++  // WebKit's visits every top-level block, tens of milliseconds on a page of tens of thousands.
++  if (sameText) return { refDOM: undefined, refTop: undefined, stack: scrollStack(view.dom) };
+   var rect = view.dom.getBoundingClientRect(),
+     startY = Math.max(0, rect.top);
+   var refDOM, refTop;
+@@ -1429,9 +1433,10 @@ var NodeViewDesc = function (_ViewDesc4) {
+     key: "updateInner",
+     value: function updateInner(node, outerDeco, innerDeco, view) {
+       this.updateOuterDeco(outerDeco);
++      var oldDeco = this.innerDeco, sameText = this.node == node && this.dirty == NOT_DIRTY;
+       this.node = node;
+       this.innerDeco = innerDeco;
+-      if (this.contentDOM) this.updateChildren(view, this.posAtStart);
++      if (this.contentDOM && !(sameText && updateDecoratedChildren(this, oldDeco, innerDeco, view))) this.updateChildren(view, this.posAtStart);
+       this.dirty = NOT_DIRTY;
+     }
+   }, {
+@@ -1768,6 +1773,36 @@ function patchAttributes(dom, prev, cur) {
+ function applyOuterDeco(dom, deco, node) {
+   return patchOuterDeco(dom, dom, noDeco, computeOuterDeco(deco, node, !isElt(dom)));
+ }
++// Patched in Pikos: with the same text, redraws only the children whose decorations changed, where
++// `updateChildren` visits every child, tens of milliseconds for each highlight change on a page of
++// tens of thousands of blocks. Returns false, for `updateChildren` to do the work, when a decoration
++// around or between the children changed, or a child can't be redrawn in place.
++function updateDecoratedChildren(desc, oldDeco, newDeco, view) {
++  var node = desc.node, touched = new Set();
++  if (node.inlineContent || view.composing || desc.children.length != node.childCount) return false;
++  var localsOf = function (deco) {
++    var locals = [];
++    deco.forEachSet(function (set) {
++      locals = locals.concat(set.local);
++      for (var i = 0; i < set.children.length; i += 3) touched.add(set.children[i]);
++    });
++    return locals;
++  };
++  var oldLocals = localsOf(oldDeco), newLocals = localsOf(newDeco);
++  if (oldLocals.length != newLocals.length || !oldLocals.every(function (span, i) { return span.eq(newLocals[i]); })) return false;
++  for (var index = 0, offset = 0; index < node.childCount; index++) {
++    var child = node.child(index);
++    if (touched.has(offset)) {
++      var childDesc = desc.children[index], dom = childDesc.dom;
++      if (childDesc.node != child) return false;
++      var inner = newDeco.forChild(offset, child);
++      if (!childDesc.matchesNode(child, childDesc.outerDeco, inner) &&
++        (!childDesc.update(child, childDesc.outerDeco, inner, view) || childDesc.dom != dom)) return false;
++    }
++    offset += child.nodeSize;
++  }
++  return true;
++}
+ function sameOuterDeco(a, b) {
+   if (a.length != b.length) return false;
+   for (var i = 0; i < a.length; i++) if (!a[i].type.eq(b[i].type)) return false;
+@@ -4246,7 +4281,16 @@ function withoutNulls(array) {
  function buildTree(spans, node, offset, options) {
    var children = [],
      hasNulls = false;
@@ -19,11 +81,82 @@ index d52a5260a7b9924b2865053ea1e8c6484225277b..03c578ba5e914a9e50168cd603cb9cd2
      var found = takeSpansForNode(spans, childNode, localStart + offset);
      if (found) {
        hasNulls = true;
+@@ -5182,7 +5226,7 @@ var EditorView = function () {
+       var scroll = prev.plugins != state.plugins && !prev.doc.eq(state.doc) ? "reset" : state.scrollToSelection > prev.scrollToSelection ? "to selection" : "preserve";
+       var updateDoc = redraw || !this.docView.matchesNode(state.doc, outerDeco, innerDeco);
+       if (updateDoc || !state.selection.eq(prev.selection)) updateSel = true;
+-      var oldScrollPos = scroll == "preserve" && updateSel && this.dom.style.overflowAnchor == null && storeScrollPos(this);
++      var oldScrollPos = scroll == "preserve" && updateSel && this.dom.style.overflowAnchor == null && storeScrollPos(this, prev.doc == state.doc);
+       if (updateSel) {
+         this.domObserver.stop();
+         var forceSelUpdate = updateDoc && (ie || chrome) && !this.composing && !prev.selection.empty && !state.selection.empty && selectionContextChanged(prev.selection, state.selection);
 diff --git a/dist/index.js b/dist/index.js
-index dc0d117b85e1da3eae915b4d8ff8e5e604683861..38f1857b9f3f20361e44535b8c94435c45a5dc1c 100644
+index dc0d117b85e1da3eae915b4d8ff8e5e604683861..d82b477dd2b498bbb921505af7cda704d2ba1abc 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -4574,7 +4574,16 @@ function withoutNulls(array) {
+@@ -261,7 +261,11 @@ function scrollRectIntoView(view, rect, startDOM) {
+ // the top position of an element near the top of the editor, which
+ // will be used to make sure the visible viewport remains stable even
+ // when the size of the content above changes.
+-function storeScrollPos(view) {
++function storeScrollPos(view, sameText) {
++    // Patched in Pikos: with the text unchanged, as when only highlights or the caret moved, nothing
++    // above the screen shifts, so the block to hold still isn't looked for. The look is a hit test, and
++    // WebKit's visits every top-level block, tens of milliseconds on a page of tens of thousands.
++    if (sameText) return { refDOM: undefined, refTop: undefined, stack: scrollStack(view.dom) };
+     let rect = view.dom.getBoundingClientRect(), startY = Math.max(0, rect.top);
+     let refDOM, refTop;
+     for (let x = (rect.left + rect.right) / 2, y = startY + 1; y < Math.min(innerHeight, rect.bottom); y += 5) {
+@@ -1488,9 +1492,10 @@ class NodeViewDesc extends ViewDesc {
+     }
+     updateInner(node, outerDeco, innerDeco, view) {
+         this.updateOuterDeco(outerDeco);
++        let oldDeco = this.innerDeco, sameText = this.node == node && this.dirty == NOT_DIRTY;
+         this.node = node;
+         this.innerDeco = innerDeco;
+-        if (this.contentDOM)
++        if (this.contentDOM && !(sameText && updateDecoratedChildren(this, oldDeco, innerDeco, view)))
+             this.updateChildren(view, this.posAtStart);
+         this.dirty = NOT_DIRTY;
+     }
+@@ -1764,6 +1769,36 @@ function patchAttributes(dom, prev, cur) {
+ function applyOuterDeco(dom, deco, node) {
+     return patchOuterDeco(dom, dom, noDeco, computeOuterDeco(deco, node, !isElt(dom)));
+ }
++// Patched in Pikos: with the same text, redraws only the children whose decorations changed, where
++// `updateChildren` visits every child, tens of milliseconds for each highlight change on a page of
++// tens of thousands of blocks. Returns false, for `updateChildren` to do the work, when a decoration
++// around or between the children changed, or a child can't be redrawn in place.
++function updateDecoratedChildren(desc, oldDeco, newDeco, view) {
++    let node = desc.node, touched = new Set();
++    if (node.inlineContent || view.composing || desc.children.length != node.childCount) return false;
++    let localsOf = function (deco) {
++        let locals = [];
++        deco.forEachSet(function (set) {
++            locals = locals.concat(set.local);
++            for (let i = 0; i < set.children.length; i += 3) touched.add(set.children[i]);
++        });
++        return locals;
++    };
++    let oldLocals = localsOf(oldDeco), newLocals = localsOf(newDeco);
++    if (oldLocals.length != newLocals.length || !oldLocals.every(function (span, i) { return span.eq(newLocals[i]); })) return false;
++    for (let index = 0, offset = 0; index < node.childCount; index++) {
++        let child = node.child(index);
++        if (touched.has(offset)) {
++            let childDesc = desc.children[index], dom = childDesc.dom;
++            if (childDesc.node != child) return false;
++            let inner = newDeco.forChild(offset, child);
++            if (!childDesc.matchesNode(child, childDesc.outerDeco, inner) &&
++                (!childDesc.update(child, childDesc.outerDeco, inner, view) || childDesc.dom != dom)) return false;
++        }
++        offset += child.nodeSize;
++    }
++    return true;
++}
+ function sameOuterDeco(a, b) {
+     if (a.length != b.length)
+         return false;
+@@ -4574,7 +4609,16 @@ function withoutNulls(array) {
  // for recursive calls).
  function buildTree(spans, node, offset, options) {
      let children = [], hasNulls = false;
@@ -40,3 +173,12 @@ index dc0d117b85e1da3eae915b4d8ff8e5e604683861..38f1857b9f3f20361e44535b8c94435c
          let found = takeSpansForNode(spans, childNode, localStart + offset);
          if (found) {
              hasNulls = true;
+@@ -5594,7 +5638,7 @@ class EditorView {
+         let updateDoc = redraw || !this.docView.matchesNode(state.doc, outerDeco, innerDeco);
+         if (updateDoc || !state.selection.eq(prev.selection))
+             updateSel = true;
+-        let oldScrollPos = scroll == "preserve" && updateSel && this.dom.style.overflowAnchor == null && storeScrollPos(this);
++        let oldScrollPos = scroll == "preserve" && updateSel && this.dom.style.overflowAnchor == null && storeScrollPos(this, prev.doc == state.doc);
+         if (updateSel) {
+             this.domObserver.stop();
+             // Work around an issue in Chrome, IE, and Edge where changing

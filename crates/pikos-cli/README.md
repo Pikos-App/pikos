@@ -44,7 +44,16 @@ Never copy or move another file over the workspace while anything has it open, w
 { "mcpServers": { "pikos": { "command": "pikos", "args": ["mcp"] } } }
 ```
 
-Add `"--db", "/path/to/workspace.sqlite"` to the args to target another workspace. The tools are listed by the server's `tools/list`, each marked read-only or not, so a client can tell a read from a write. Only `update_page` is marked destructive, since its content replaces the whole body; the rest either read or can be taken back by another tool.
+Add `"--db", "/path/to/workspace.sqlite"` to the args to target another workspace. The tools are listed by the server's `tools/list`, each marked read-only or not, so a client can tell a read from a write. Only `write_page` is marked destructive, since it replaces the whole body; the rest either read or can be taken back by another tool.
+
+How an agent changes a page:
+
+- **An edit rebuilds only the blocks its text spans.** `edit_page` finds text that appears once in the page's markdown, as `read_page` showed it, and every block it doesn't reach keeps the JSON the editor stored. A reached block that markdown can't hold exactly, like a sized image, an indent or underlining, refuses the edit rather than losing it.
+- **Markdown characters typed as text are escaped**, so `read_page` shows `\*` for a typed asterisk and it reads back as an asterisk. The escape is part of the text an edit matches.
+- **A whole-body write names the version it read.** `write_page` is refused if the page's `version` has moved since, so it can't overwrite what someone typed in between. A text edit needs no version: its text has to still be there.
+- **Writes answer briefly**, with the page's id, title and version and, for an edit, the changed lines with one either side, never the body.
+
+`pikos skill install` writes a short Claude skill to `~/.claude/skills/pikos/SKILL.md` on how Pikos pages are laid out, and `pikos skill` prints it. It leaves a copy there that differs alone unless given `--force`, since that copy may hold the person's own additions.
 
 Two things the protocol does not offer, so that nothing an agent does is unrecoverable:
 

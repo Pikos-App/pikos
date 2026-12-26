@@ -41,9 +41,8 @@ describe("CSS rendering", () => {
       '"SF Mono", ui-monospace, monospace'
     );
     expect(renderValue(tokenValue("tracking-tight", "light"))).toBe("-0.02em");
-    expect(renderValue(tokenValue("transition-fast", "light"))).toBe(
-      "120ms cubic-bezier(0.23, 1, 0.32, 1)"
-    );
+    expect(renderValue(tokenValue("motion-base", "light"))).toBe("240ms");
+    expect(renderValue(tokenValue("ease-out", "light"))).toBe("cubic-bezier(0.25, 1, 0.5, 1)");
     expect(renderValue(tokenValue("border-hairline", "dark"))).toBe("rgba(255, 255, 255, 0.08)");
   });
 
@@ -56,6 +55,13 @@ describe("CSS rendering", () => {
     expect(css).toContain("  --color-brand-500: #a65544;");
     expect(css).toContain("  --surface-primary: #ffffff;");
     expect(css).toContain("  --color-surface-primary: var(--surface-primary);");
+  });
+
+  it("points a bare transition utility's length and curve at the motion scale", () => {
+    const bridge = renderTokenCss().slice(renderTokenCss().indexOf("@theme inline {"));
+
+    expect(bridge).toContain("  --default-transition-duration: var(--motion-quick);");
+    expect(bridge).toContain("  --default-transition-timing-function: var(--ease-out);");
   });
 
   it("breaks a shadow too long for one line the way prettier does", () => {
@@ -191,6 +197,37 @@ describe("the Mac's grounds", () => {
     }
   );
 
+  it.each(["light", "dark"] as const)(
+    "keeps a raised control's label, its destructive word and its chevron readable on it, in %s",
+    (scheme) => {
+      const raised = tokenHex("surface-raised", scheme);
+
+      expect(contrast(tokenHex("text-primary", scheme), raised)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(tokenHex("text-destructive-raised", scheme), raised)).toBeGreaterThanOrEqual(
+        4.5
+      );
+      expect(contrast(tokenHex("text-tertiary", scheme), raised)).toBeGreaterThanOrEqual(3);
+    }
+  );
+
+  it("lifts a dark raised control a clear step off the chip-filled track it sits in", () => {
+    const track = over("surface-chip", "surface-content", "dark");
+
+    expect(contrast(tokenHex("surface-raised", "dark"), track)).toBeGreaterThanOrEqual(1.5);
+  });
+
+  it.each(["light", "dark"] as const)(
+    "draws a hovered list row lighter than the selected one, in %s",
+    (scheme) => {
+      const ground = tokenHex("surface-content", scheme);
+      const hovered = contrast(over("surface-row-hover", "surface-content", scheme), ground);
+      const selected = contrast(over("surface-row-selected", "surface-content", scheme), ground);
+
+      expect(hovered).toBeGreaterThan(1);
+      expect(hovered).toBeLessThan(selected);
+    }
+  );
+
   it("lifts dark surfaces as they come forward", () => {
     const content = luminance(tokenHex("surface-content", "dark"));
     const sidebar = luminance(tokenHex("surface-sidebar", "dark"));
@@ -208,6 +245,7 @@ describe("the Mac's grounds", () => {
     ["surface-hover-fill", "surface-content"],
     ["surface-hover-fill", "surface-sidebar"],
     ["surface-content-hover", "surface-content"],
+    ["surface-row-hover", "surface-content"],
     ["surface-popover-hover", "surface-popover"],
     ["surface-popover-hover", "surface-content"],
     ["surface-row-selected", "surface-content"],
@@ -230,11 +268,11 @@ describe("the Mac's grounds", () => {
   );
 
   it.each(["light", "dark"] as const)(
-    "keeps a date due soon or overdue at 4.5:1 on every ground and fill it is drawn on, in %s",
+    "keeps a date due soon, overdue or on now at 4.5:1 on every ground and fill it is drawn on, in %s",
     (scheme) => {
       const failures = grounds.flatMap(([fill, ground]) => {
         const drawn = over(fill, ground, scheme);
-        return ["text-due-soon", "text-overdue"]
+        return ["text-due-soon", "text-overdue", "text-now"]
           .map((text) => ({ ratio: contrast(tokenHex(text, scheme), drawn), text }))
           .filter(({ ratio }) => ratio < 4.5)
           .map(({ ratio, text }) => `${text} on ${fill} over ${ground}: ${ratio.toFixed(2)}`);
@@ -317,6 +355,7 @@ describe("Increase Contrast", () => {
       "border-control",
       "border-hairline",
       "border-hairline-strong",
+      "border-grid",
     ]);
   });
 

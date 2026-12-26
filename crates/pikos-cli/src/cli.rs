@@ -231,6 +231,11 @@ pub enum CliCommand {
     },
     /// Speak the Model Context Protocol on stdio, for an agent to drive
     Mcp,
+    /// Print the Claude skill for Pikos, or install it
+    Skill {
+        #[command(subcommand)]
+        command: Option<SkillCommand>,
+    },
     /// Seed a throwaway workspace and time it. Never touches your real one.
     Stress {
         #[command(subcommand)]
@@ -277,6 +282,15 @@ pub enum FolderCommand {
 }
 
 #[derive(Subcommand)]
+pub enum SkillCommand {
+    /// Write it to ~/.claude/skills/pikos/SKILL.md
+    Install {
+        #[arg(long, help = "Replace a copy there that differs")]
+        force: bool,
+    },
+}
+
+#[derive(Subcommand)]
 pub enum OccurrenceCommand {
     /// Skip one occurrence, as deleting it from the calendar does
     Skip { id: String, date: String },
@@ -311,7 +325,8 @@ pub enum ReminderCommand {
         page_id: String,
         #[arg(
             long,
-            help = "Minutes before the scheduled start; 0 fires at the start"
+            allow_negative_numbers = true,
+            help = "Minutes before the scheduled start; 0 fires at the start. On an all-day page, -2: 9am the day before. -1 turns the page's reminders off"
         )]
         minutes: i64,
     },

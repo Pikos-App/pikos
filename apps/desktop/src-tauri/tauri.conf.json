@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Pikos",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "identifier": "app.pikos.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -38,6 +38,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlBRTE4N0ZFOTFFMzgwMzkKUldRNWdPT1Ivb2ZobXNBUlFJSEFzZm5iUEoxV1lkVGxPQ1B0SUZybXhtYk1OVXBuUE50NjVYRWEK",
       "endpoints": [
+        "https://github.com/pikos-app/pikos/releases/latest/download/update.json",
         "https://github.com/pikos-app/pikos/releases/latest/download/latest.json"
       ]
     },

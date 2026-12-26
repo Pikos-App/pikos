@@ -2,7 +2,7 @@
 // but is not dimmed-as-done. Only a `done` status fades a block, so "not done" is asserted as the
 // absence of that class.
 
-import type { CalendarBlock, PageSummary } from "@pikos/core";
+import { type CalendarBlock, type PageSummary, setClockIs24Hour } from "@pikos/core";
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -118,33 +118,55 @@ describe("PageBlock — past and short blocks", () => {
     expect(block.className).toBe(upcomingClasses);
   });
 
-  it("puts a 15-minute block's time on the title's line, after it", () => {
+  function renderShortBlock(start: string, end: string) {
     renderWithProviders(
       <CalendarSettingsProvider>
         <PageBlock
           block={{
             ...makeBlock(makePage({ syncState: null })),
-            endDate: new Date("2099-01-05T09:15:00"),
+            endDate: new Date(end),
+            startDate: new Date(start),
           }}
           folderColor={undefined}
           onDoubleClick={vi.fn()}
         />
       </CalendarSettingsProvider>
     );
+  }
+
+  it("puts a 15-minute block's start after its title on one clipped line, which a title too long for both wraps it off", () => {
+    renderShortBlock("2099-01-05T09:00:00", "2099-01-05T09:15:00");
 
     const title = screen.getByText("Standup");
-    const start = screen.getByText("9");
-    const rest = screen.getByText(/^–9:15/);
+    const time = screen.getByText("9am");
     const line = title.parentElement!;
 
-    expect([start.parentElement, rest.parentElement]).toEqual([line, line]);
-    expect(title.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(start.compareDocumentPosition(rest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // What doesn't fit wraps onto a clipped second line: the end time first, then the start, so a
-    // narrow block keeps its title.
+    expect(time.parentElement).toBe(line);
+    expect(title.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(line.className).toMatch(/\bflex-wrap\b/);
     expect(line.className).toMatch(/\boverflow-hidden\b/);
-    expect(line.className).toMatch(/h-\[1lh\]/);
+    expect(title.className).toMatch(/\btruncate\b/);
+    expect(time.className).toMatch(/\bml-auto\b/);
+  });
+
+  it.each([
+    ["1pm", "2099-01-05T13:00:00", "2099-01-05T13:30:00"],
+    ["1:30pm", "2099-01-05T13:30:00", "2099-01-05T14:00:00"],
+  ])("writes a 30-minute block's start alone and whole, as %s", (written, start, end) => {
+    renderShortBlock(start, end);
+
+    expect(screen.getByText("Standup").parentElement!.textContent).toBe(`Standup${written}`);
+  });
+
+  it("writes a short block's start on a 24-hour clock", () => {
+    setClockIs24Hour(true);
+    try {
+      renderShortBlock("2099-01-05T13:30:00", "2099-01-05T14:00:00");
+
+      expect(screen.getByText("Standup").parentElement!.textContent).toBe("Standup13:30");
+    } finally {
+      setClockIs24Hour(false);
+    }
   });
 });
 
@@ -153,7 +175,7 @@ describe("PageBlock — accessible name", () => {
     renderBlock(makePage({ syncState: null }));
 
     expect(
-      screen.getByRole("button", { name: "Standup, 9–10 AM, Monday January 5" })
+      screen.getByRole("button", { name: "Standup, 9–10am, Monday January 5" })
     ).toBeInTheDocument();
   });
 
@@ -161,7 +183,7 @@ describe("PageBlock — accessible name", () => {
     renderBlock(makePage({ status: "done", syncState: null }));
 
     expect(
-      screen.getByRole("button", { name: "Standup, 9–10 AM, Monday January 5, done" })
+      screen.getByRole("button", { name: "Standup, 9–10am, Monday January 5, done" })
     ).toBeInTheDocument();
   });
 });
@@ -176,12 +198,42 @@ describe("PageBlock — its checkbox", () => {
   });
 });
 
+describe("PageBlock — a repeating page", () => {
+  it("draws a future occurrence's repeat icon in the checkbox's place, before its title", () => {
+    renderBlock({
+      ...makePage({ isRecurring: true, syncState: null }),
+      isVirtual: true,
+    } as PageSummary);
+
+    const title = screen.getByText("Standup");
+    const icon = screen.getByLabelText("Repeat");
+
+    expect(document.querySelector(".task-checkbox")).toBeNull();
+    expect(title.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  it("keeps the checkbox and draws no repeat icon where the occurrence can be ticked", () => {
+    renderBlock(makePage({ isRecurring: true, syncState: null }));
+
+    expect(document.querySelector(".task-checkbox")).not.toBeNull();
+    expect(screen.queryByLabelText("Recurring")).toBeNull();
+  });
+
+  it("says it repeats in its accessible name", () => {
+    renderBlock(makePage({ isRecurring: true, syncState: null }));
+
+    expect(
+      screen.getByRole("button", { name: "Standup, 9–10am, Monday January 5, repeats" })
+    ).toBeInTheDocument();
+  });
+});
+
 describe("PageBlock — too narrow for its title", () => {
   it("shows its checkbox alone and still names the page", () => {
     renderBlock(makePage({ syncState: null }), false);
 
     expect(screen.queryByText("Standup")).not.toBeInTheDocument();
-    expect(screen.queryByText(/AM/)).not.toBeInTheDocument();
+    expect(screen.queryByText("9–10am")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Standup/ })).toBeInTheDocument();
   });
 });

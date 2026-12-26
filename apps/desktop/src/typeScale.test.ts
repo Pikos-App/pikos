@@ -15,6 +15,8 @@ const ALWAYS_OFF_SCALE = [
   /\btext-\[[\d.]+(?:px|rem|em)\]/,
   /\btext-[3-9]xl\b/,
   /\bfontSize:\s*[\d.]+/,
+  // The shorthand tokens hold a bare px size, so text set with one ignores every text size setting.
+  /\bfont:\s*var\(--text-\w/,
 ];
 
 function sourceFiles(dir: string): string[] {
@@ -65,13 +67,14 @@ describe("every desktop font size is a step of the type scale", () => {
       `<span className="text-[10px]">`,
       `<h1 className="text-3xl">`,
       `style={{ fontSize: 16 }}`,
+      `font: var(--text-ui-sm);`,
       `font-size: calc(13px * var(--ui-text-scale, 1));`,
       `--text-sm--line-height: calc(1.25rem * var(--ui-text-scale, 1));`,
       `font-size: 0.857em;`,
       `<span className="text-xs">`,
     ].join("\n");
 
-    expect(offScaleLines(source)).toHaveLength(7);
+    expect(offScaleLines(source)).toHaveLength(8);
   });
 
   it("uses only type utilities the stylesheet defines", () => {

@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 
-import { answerMove, test as appTest, createFolder, expect, mod, quickAdd } from "./fixtures";
+import {
+  answerMove,
+  test as appTest,
+  createFolder,
+  expect,
+  mod,
+  quickAdd,
+  sidebarRow,
+} from "./fixtures";
 
 appTest(
   "a deleted page leaves every list and search, and comes back from the trash",
@@ -70,10 +78,10 @@ appTest(
     await listRow(app, "open page").click();
 
     await appTest.step(
-      "TRASH-03 it opens in the page-list column under Pages are removed permanently after 30 days.",
+      "TRASH-03 it opens in the page-list column under Deleted pages go after 30 days.",
       async () => {
         await openTrash(app);
-        await expect(app.getByText("Pages are removed permanently after 30 days.")).toBeVisible();
+        await expect(app.getByText("Deleted pages go after 30 days.")).toBeVisible();
         await expect(app.getByRole("group", { name: "Work" })).toHaveCount(0);
       }
     );
@@ -94,10 +102,7 @@ appTest(
     );
 
     await appTest.step("TRASH-03 leaving it brings the normal list back", async () => {
-      await app
-        .getByRole("group", { name: "Views and folders" })
-        .getByRole("button", { exact: true, name: "Work" })
-        .click();
+      await sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Work").click();
       await expect(app.getByRole("heading", { name: "Trash" })).toHaveCount(0);
       await expect(app.getByRole("group", { name: "Work" })).toBeVisible();
     });
@@ -110,9 +115,7 @@ appTest(
   async ({ app }) => {
     await createFolder(app, "Garden");
     await quickAdd(app, "plant bulbs");
-    const garden = app
-      .getByRole("group", { name: "Views and folders" })
-      .getByRole("button", { exact: true, name: "Garden" });
+    const garden = sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Garden");
     await garden.click({ button: "right" });
     await app.getByRole("menuitem", { name: "Delete" }).click();
     await expect(garden).toHaveCount(0);
@@ -139,7 +142,8 @@ appTest(
     await openTrash(app);
 
     await appTest.step("TRASH-06 Delete forever on one page asks, then removes it", async () => {
-      await app.getByRole("button", { name: "Delete first gone forever" }).click();
+      await app.getByRole("button", { name: "More actions for first gone" }).click();
+      await app.getByRole("menuitem", { name: "Delete forever…" }).click();
       const confirm = app.getByRole("alertdialog", { name: "Delete this page forever?" });
       await expect(confirm).toBeVisible();
       await confirm.getByRole("button", { name: "Delete forever" }).click();
@@ -147,7 +151,7 @@ appTest(
     });
 
     await appTest.step("TRASH-06 Empty trash asks once, with no word to type", async () => {
-      await app.getByRole("button", { name: "Empty trash" }).click();
+      await app.getByRole("button", { name: "Empty trash…" }).click();
       const confirm = app.getByRole("alertdialog", { name: "Empty the trash?" });
       await expect(confirm.getByRole("textbox")).toHaveCount(0);
       await confirm.getByRole("button", { name: "Empty trash" }).click();
@@ -184,7 +188,7 @@ appTest(
     const dialogs: [string, () => Promise<void>][] = [
       ["Quick Add", () => app.keyboard.press(mod("Mod+n"))],
       ["Search", () => app.keyboard.press(mod("Mod+k"))],
-      ["Settings", () => app.getByRole("button", { name: "Open settings" }).click()],
+      ["Settings", () => app.getByRole("button", { exact: true, name: "Settings" }).click()],
     ];
     for (const [name, open] of dialogs) {
       await appTest.step(`TRASH-07 ${name} open: nothing is deleted or completed`, async () => {

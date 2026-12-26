@@ -27,3 +27,6 @@ pnpm test:e2e          # end-to-end tests (Playwright, browser mode)
 ```
 
 Tests run against `MockStorageAdapter`, which is in memory, when `VITE_TEST_MODE=true`.
+
+A test that depends on today's date or the hour follows
+[Testing time](../../docs/time-handling.md#testing-time).

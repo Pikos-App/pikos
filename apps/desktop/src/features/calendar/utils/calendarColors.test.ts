@@ -1,4 +1,5 @@
 import { DEFAULT_EVENT_COLOR, PALETTE_COLORS } from "@pikos/core";
+import { tokenHex } from "@pikos/ui";
 import { describe, expect, it } from "vitest";
 
 import { chipFolderStyle, eventColors, type EventScheme } from "./calendarColors";
@@ -67,5 +68,10 @@ describe("chipFolderStyle", () => {
     const style = chipFolderStyle() as Record<string, string>;
 
     expect(style["--event-color"]).toBe(DEFAULT_EVENT_COLOR);
+  });
+
+  it("draws a page in no folder in the grey the phone uses, which no folder can take", () => {
+    expect(DEFAULT_EVENT_COLOR.toLowerCase()).toBe(tokenHex("color-folder-none", "light"));
+    expect(PALETTE_COLORS.map((c) => c.value)).not.toContain(DEFAULT_EVENT_COLOR);
   });
 });

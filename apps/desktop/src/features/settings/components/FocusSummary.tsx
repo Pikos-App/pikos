@@ -6,6 +6,8 @@
 import type { WorkspaceUsageStats } from "@pikos/core";
 import { Timer } from "lucide-react";
 
+import { SettingsBlock } from "@/shared/components/SettingsGroup";
+
 import { weekLabel } from "../utils/weekLabel";
 
 const BAR_MAX_H = 44;
@@ -22,7 +24,7 @@ function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-lg font-semibold tracking-tight tabular-nums">{value}</span>
-      <span className="text-2xs text-muted-foreground">{label}</span>
+      <span className="text-sm text-text-secondary">{label}</span>
     </div>
   );
 }
@@ -35,11 +37,11 @@ export function FocusSummary({ stats }: { stats: WorkspaceUsageStats }) {
   const typical = Math.round(stats.total_focus_minutes / stats.total_focus_sessions);
 
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
-      <div className="mb-3 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <Timer className="h-3.5 w-3.5" />
+    <SettingsBlock>
+      <p className="mb-[10px] flex items-center gap-[6px] text-sm text-text-secondary">
+        <Timer className="size-3.5 text-text-tertiary" />
         Focus
-      </div>
+      </p>
 
       <div className="mb-4 flex items-baseline gap-6">
         <Figure label="Total" value={formatMinutes(stats.total_focus_minutes)} />
@@ -60,7 +62,7 @@ export function FocusSummary({ stats }: { stats: WorkspaceUsageStats }) {
                     week reads as "some" rather than rounding away to "none". */}
                 <div
                   aria-hidden="true"
-                  className="w-full max-w-[10px] rounded-t-sm bg-amber-500/60 transition-colors hover:bg-amber-500"
+                  className="w-full max-w-[10px] rounded-t-sm bg-chart-4/60 transition-colors hover:bg-chart-4"
                   style={{
                     height:
                       w.focus_minutes > 0
@@ -72,12 +74,12 @@ export function FocusSummary({ stats }: { stats: WorkspaceUsageStats }) {
               </div>
             ))}
           </div>
-          <div className="flex justify-between text-3xs text-muted-foreground">
+          <div className="flex justify-between text-sm text-text-tertiary">
             <span>{weekLabel(weeks, 0)}</span>
             <span>{weekLabel(weeks, weeks.length - 1)}</span>
           </div>
         </div>
       )}
-    </div>
+    </SettingsBlock>
   );
 }

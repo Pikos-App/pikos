@@ -18,12 +18,13 @@ set -euo pipefail
 # Usage:
 #   ./scripts/record.sh hero            # pnpm record:hero
 #   ./scripts/record.sh calendar-sync   # pnpm record:calendar-sync
+#   ./scripts/record.sh features        # pnpm record:features, the home page's stills
 
 TAKE="${1:-}"
 case "$TAKE" in
-  hero | calendar-sync) ;;
+  hero | calendar-sync | features) ;;
   *)
-    echo "Usage: $0 <hero|calendar-sync>"
+    echo "Usage: $0 <hero|calendar-sync|features>"
     exit 1
     ;;
 esac
@@ -39,14 +40,42 @@ if ! command -v ffmpeg &>/dev/null; then
 fi
 
 # Clean this recording's previous takes, and only this recording's.
-rm -rf "$RECORDINGS_DIR/$TAKE-"*
+rm -rf "$RECORDINGS_DIR/$TAKE" "$RECORDINGS_DIR/$TAKE-"*
 rm -f "$RECORDINGS_DIR/pikos-$TAKE-"*.{mp4,jpg}
 
-echo "Recording $TAKE videos..."
+crop() { # <window shot> <ffmpeg filter> <picture>
+  ffmpeg -v error -y -i "$SHOTS_DIR/$1.png" -vf "$2:flags=lanczos" -q:v 3 "$SHOTS_DIR/site/$3.jpg"
+}
+
+# The windows are 1040x650 points at 3x. Quick Add and search open centred, so theirs keep the full
+# width, cut just above 2 PM; a phone gets the dialog alone, cut to its own edges.
+crop_features() {
+  SHOTS_DIR="$RECORDINGS_DIR/features"
+  mkdir -p "$SHOTS_DIR/site"
+  for theme in light dark; do
+    crop "write-$theme" "scale=1440:900" "write-$theme"
+    crop "write-$theme" "scale=960:600" "write-phone-$theme"
+    for shot in capture search; do
+      crop "$shot-$theme" "crop=3120:1131:0:0,scale=2184:-2" "$shot-crop-$theme"
+    done
+    crop "capture-$theme" "crop=1920:252:600:450,scale=1296:-2" "capture-crop-phone-$theme"
+    crop "search-$theme" "crop=1920:474:600:450,scale=1296:-2" "search-crop-phone-$theme"
+    crop "meeting-$theme" "crop=2580:1131:540:0,scale=2150:-2" "meeting-crop-$theme"
+    crop "meeting-$theme" "crop=1860:750:1260:240,scale=1296:-2" "meeting-crop-phone-$theme"
+  done
+  echo "  $SHOTS_DIR/site"
+}
+
+echo "Recording $TAKE..."
 echo ""
 
 cd "$DESKTOP_DIR"
 RECORD_TAKE="$TAKE" pnpm exec playwright test --config playwright.record.config.ts --reporter=list
+
+if [ "$TAKE" = features ]; then
+  crop_features
+  exit 0
+fi
 
 encode_take() {
   local take_dir="$1"

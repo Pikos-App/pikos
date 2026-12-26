@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import type { Locator, Page } from "@playwright/test";
 
 import {
@@ -18,7 +20,7 @@ import {
 appTest("every settings panel opens without an error", { tag: ["@SET-01"] }, async ({ app }) => {
   const errors: string[] = [];
   app.on("pageerror", (e) => errors.push(e.message));
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
 
   const panels: [string, string][] = [
     ["General", "About"],
@@ -93,7 +95,7 @@ appTest(
       calendarLabelSize: async () => {
         await openCalendarMode(app);
         const size = await gutterLabel(app, 9).evaluate((el) => getComputedStyle(el).fontSize);
-        await app.getByRole("button", { name: "Editor view" }).click();
+        await app.getByRole("button", { name: "Show page" }).click();
         return size;
       },
       columns: async () => {
@@ -103,7 +105,7 @@ appTest(
           count: await cells.count(),
           first: (await cells.first().getAttribute("aria-label")) ?? "",
         };
-        await app.getByRole("button", { name: "Editor view" }).click();
+        await app.getByRole("button", { name: "Show page" }).click();
         return out;
       },
       editorFont: () => editor.evaluate((el) => getComputedStyle(el).fontSize),
@@ -111,7 +113,7 @@ appTest(
       hourPitch: async () => {
         await openCalendarMode(app);
         const pitch = (await hourLineY(app, 10)) - (await hourLineY(app, 9));
-        await app.getByRole("button", { name: "Editor view" }).click();
+        await app.getByRole("button", { name: "Show page" }).click();
         return pitch;
       },
       rowHeight: async () => (await row.boundingBox())?.height ?? 0,
@@ -254,24 +256,39 @@ appTest(
   { tag: ["@SET-06"] },
   async ({ app }) => {
     const settings = await openSettings(app, "Shortcuts");
-    const groups = ["Navigation", "Page list", "Editor", "Quick add", "Calendar"];
+    const groups = [
+      "Navigation",
+      "Pages",
+      "Page list",
+      "Editor",
+      "Quick Add",
+      "Calendar",
+      "Panels and app",
+    ];
 
-    await appTest.step("SET-06 the five groups are listed", async () => {
+    await appTest.step("SET-06 every group is listed", async () => {
       for (const group of groups) {
         await expect(settings.getByRole("list", { name: group })).toBeVisible();
       }
     });
 
-    await appTest.step("SET-06 the palette's own keys are listed under Navigation", async () => {
+    await appTest.step("SET-06 the palette's own keys are listed", async () => {
       const navigation = settings.getByRole("list", { name: "Navigation" });
-      for (const label of ["Search pages", "Run a command"]) {
-        await expect(navigation.getByText(label, { exact: true })).toBeVisible();
-      }
+      await expect(navigation.getByText("Search pages", { exact: true })).toBeVisible();
+      const panels = settings.getByRole("list", { name: "Panels and app" });
+      await expect(panels.getByText("Run a command", { exact: true })).toBeVisible();
     });
 
     await appTest.step("SET-06 the calendar's keys are listed under Calendar", async () => {
       const calendar = settings.getByRole("list", { name: "Calendar" });
-      for (const label of ["Previous week", "Next week", "Jump to today", "Switch to month view"]) {
+      for (const label of [
+        "Previous week",
+        "Next week",
+        "Go to today",
+        "Switch to day view",
+        "Switch to week view",
+        "Switch to month view",
+      ]) {
         await expect(calendar.getByText(label, { exact: true })).toBeVisible();
       }
     });
@@ -299,15 +316,73 @@ appTest(
       await app.keyboard.press("Escape");
       await expect(settings).not.toBeVisible();
       await app.keyboard.press(mod("Mod+n"));
-      await expect(app.getByRole("dialog", { name: "Quick add" })).toBeVisible();
+      await expect(app.getByRole("dialog", { name: "Quick Add" })).toBeVisible();
       await app.keyboard.press("Escape");
       await app.keyboard.press(mod("Mod+\\"));
-      await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
       await app.keyboard.press(mod("Mod+\\"));
       await app.keyboard.press(mod("Mod+Shift+c"));
       await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
       await app.keyboard.press(mod("Mod+,"));
       await expect(settings).toBeVisible();
+    });
+  }
+);
+
+/** The version the app bundle ships with, which macOS shows for it. */
+const BUNDLE_VERSION = (
+  JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8")) as {
+    version: string;
+  }
+).version;
+
+appTest(
+  "About shows the version, keeps the automatic update setting and links to the site",
+  { tag: ["@SET-07"] },
+  async ({ app, storage }) => {
+    appTest.skip(storage !== "bridge", "SET-07 relaunches, and the mock keeps nothing across one");
+    const auto = settingsOf(app).getByRole("switch", { name: "Check for updates automatically" });
+    const relaunch = async () => {
+      await app.reload();
+      await expect(app.getByRole("main", { name: "Workspace" })).toBeVisible();
+      await openSettings(app);
+    };
+    await openSettings(app);
+
+    await appTest.step("SET-07 the version reads right", async () => {
+      await expect(settingsOf(app).getByText(/^Version /)).toHaveText(
+        `Version ${BUNDLE_VERSION} (dev)`
+      );
+    });
+
+    await appTest.step(
+      "SET-07 the automatic check turns off and on, and each persists",
+      async () => {
+        await expect(auto).toBeChecked();
+        await auto.click();
+        await expect(auto).not.toBeChecked();
+        await relaunch();
+        await expect(auto).not.toBeChecked();
+        await auto.click();
+        await expect(auto).toBeChecked();
+        await relaunch();
+        await expect(auto).toBeChecked();
+      }
+    );
+
+    await appTest.step("SET-07 Website and Release notes open their pages", async () => {
+      const opened = () =>
+        app.evaluate(() =>
+          (
+            window as unknown as { __PIKOS_PLATFORM_CALLS__: { args: unknown[]; method: string }[] }
+          ).__PIKOS_PLATFORM_CALLS__
+            .filter((c) => c.method === "openExternal")
+            .map((c) => c.args[0])
+        );
+      await settingsOf(app).getByRole("button", { exact: true, name: "Website" }).click();
+      expect(await opened()).toEqual(["https://pikos.app"]);
+      await settingsOf(app).getByRole("button", { exact: true, name: "Release notes" }).click();
+      expect(await opened()).toEqual(["https://pikos.app", "https://pikos.app/release-notes"]);
     });
   }
 );
@@ -338,7 +413,7 @@ appTest(
     });
 
     await appTest.step("Report opens pikos.app/bugs with os and version", async () => {
-      await settings.getByRole("button", { exact: true, name: "Report" }).click();
+      await settings.getByRole("button", { exact: true, name: "Report a bug" }).click();
       const opened = await app.evaluate(() =>
         (
           window as unknown as { __PIKOS_PLATFORM_CALLS__: { args: unknown[]; method: string }[] }
@@ -364,11 +439,11 @@ appTest(
       await openSettings(app, "Your data");
       for (const feature of [
         "Notes",
-        "Tasks",
+        "Completed",
         "Scheduling",
         "Priorities",
         "Tags",
-        "Recurring",
+        "Repeat",
         "Focus",
       ]) {
         await expect(chip(feature, "not used")).toBeVisible();
@@ -401,7 +476,7 @@ appTest(
     );
 
     await appTest.step("SET-11 the chips light for what is in use and no more", async () => {
-      for (const feature of ["Notes", "Tasks", "Scheduling", "Priorities", "Tags", "Recurring"]) {
+      for (const feature of ["Notes", "Completed", "Scheduling", "Priorities", "Tags", "Repeat"]) {
         await expect(chip(feature, "in use")).toBeVisible();
       }
       await expect(chip("Focus", "not used")).toBeVisible();
@@ -493,3 +568,98 @@ appTest(
     );
   }
 );
+
+interface DrawnMark {
+  ink: number;
+  width: number;
+}
+
+/** Each icon and colour dot on screen: its width, and the share of its box its lines fill, which
+ *  stays put as an icon grows and climbs when its lines close up. */
+async function drawnMarks(
+  app: Page,
+  surface: Locator,
+  reader: Page
+): Promise<Map<string, DrawnMark>> {
+  await app.mouse.move(0, 0);
+  const shown = await surface.locator("svg.lucide:visible, .color-dot:visible").evaluateAll((els) =>
+    els.flatMap((el) => {
+      const { bottom, height, width, x, y } = el.getBoundingClientRect();
+      const isCutOff = y < 0 || bottom > window.innerHeight;
+      const isFadedOut = !el.checkVisibility({ opacityProperty: true });
+      if (isCutOff || isFadedOut) return [];
+
+      const label = el.closest("button, a")?.ariaLabel;
+      return [{ box: { height, width, x, y }, name: [el.getAttribute("class"), label].join() }];
+    })
+  );
+  const png = (await app.screenshot({ animations: "disabled" })).toString("base64");
+  const inks = await reader.evaluate(
+    async ({ boxes, data, pageWidth }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      if (!context) throw new Error("no 2d context to read the icons with");
+      context.drawImage(image, 0, 0);
+      const ratio = image.width / pageWidth;
+      return boxes.map(({ height, width, x, y }) => {
+        const box = [x, y, width, height].map((n) => Math.round(n * ratio)) as [
+          number,
+          number,
+          number,
+          number,
+        ];
+        const greens = [...context.getImageData(...box).data].filter((_, i) => i % 4 === 1);
+        const contrasts = greens.map((green) => Math.abs(green - (greens[0] ?? 0)));
+        const strongest = Math.max(...contrasts, 1);
+        return contrasts.reduce((sum, c) => sum + c / strongest, 0) / contrasts.length;
+      });
+    },
+    { boxes: shown.map(({ box }) => box), data: png, pageWidth: app.viewportSize()?.width ?? 0 }
+  );
+  return new Map(shown.map(({ box, name }, i) => [name, { ink: inks[i] ?? 0, width: box.width }]));
+}
+
+for (const [size, scale] of [
+  ["115%", 1.15],
+  ["200%", 2],
+] as const) {
+  appTest(
+    `every icon and folder dot grows with the interface text at ${size} and keeps its lines apart`,
+    { tag: ["@SET-05:2"] },
+    async ({ app }) => {
+      await app.setViewportSize({ height: 1300, width: 2400 });
+      await createFolder(app, "Garden");
+      const reader = await app.context().newPage();
+      await app.bringToFront();
+
+      const atSize = async (interfaceText: string) => {
+        await openSettings(app);
+        await pickIn(app, "Interface text size", interfaceText);
+        await expect(app.getByRole("button", { exact: true, name: "85%" })).toBeHidden();
+        const settings = await drawnMarks(app, settingsOf(app), reader);
+        await app.keyboard.press(mod("Mod+,"));
+        await expect(settingsOf(app)).toBeHidden();
+
+        return { settings, workspace: await drawnMarks(app, app.locator("body"), reader) };
+      };
+      const normal = await atSize("100%");
+      const larger = await atSize(size);
+
+      for (const surface of ["workspace", "settings"] as const) {
+        await appTest.step(`SET-05 the ${surface} at ${size}`, () => {
+          const pairs = [...normal[surface]].flatMap(([name, before]) => {
+            const after = larger[surface].get(name);
+            return after ? [{ after, before, name }] : [];
+          });
+          expect(pairs.length).toBeGreaterThan(5);
+          for (const { after, before, name } of pairs) {
+            expect.soft(after.width / before.width, `${name} grows`).toBeCloseTo(scale, 1);
+            expect.soft(after.ink / before.ink, `${name} stays crisp`).toBeLessThan(1.25);
+          }
+        });
+      }
+    }
+  );
+}

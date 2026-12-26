@@ -8,7 +8,7 @@ use pikos_db::error::AppError;
 pub enum GoogleError {
     /// The build carries no OAuth client. Google sync is unavailable —
     /// CalDAV accounts are unaffected.
-    #[error("Google Calendar sync isn't available in this build")]
+    #[error("Google Calendar sync isn’t available in this build")]
     NotConfigured,
 
     /// The refresh token no longer works — the user revoked access in their
@@ -34,7 +34,7 @@ pub enum GoogleError {
     /// constant would let a second primary-less account claim the first's row and
     /// overwrite its keychain blob: a silent cross-account merge.
     #[error(
-        "Google didn't send this account's main calendar, so Pikos can't tell it apart from another. Nothing was connected."
+        "Google didn’t send this account’s main calendar, so Pikos can’t tell it apart from another. Nothing was connected."
     )]
     NoPrimaryCalendar,
 
@@ -47,7 +47,7 @@ pub enum GoogleError {
 
     /// The stored blob no longer deserializes. Carries nothing of serde's message, which
     /// can quote the blob.
-    #[error("Pikos can't read this Google account's saved sign-in. Connect the account again.")]
+    #[error("Pikos can’t read this Google account’s saved sign-in. Connect the account again.")]
     CredentialsUnreadable,
 
     /// The event is gone upstream (`404`). Terminal for a targeted fetch: the
@@ -58,7 +58,7 @@ pub enum GoogleError {
 
     /// Listing a calendar's events answered `404`: the calendar was deleted, or this
     /// account can no longer see it.
-    #[error("Google no longer has this calendar, or this account can't see it any more.")]
+    #[error("Google no longer has this calendar, or this account can’t see it any more.")]
     CalendarGone,
 
     /// Quota or per-user rate limit. Transient by definition — the cursor is kept

@@ -1,3 +1,5 @@
+import { isSameDay } from "date-fns";
+
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { getKeyValueStore } from "@/shared/kv";
 
@@ -53,4 +55,18 @@ export function openOnTodayAfterAWhile(): void {
   kv.setItem(STORAGE_KEYS.rightPanel, JSON.stringify("calendar"));
   kv.removeItem(STORAGE_KEYS.calendarReferenceDate);
   kv.removeItem(STORAGE_KEYS.calendarScrollHour);
+}
+
+/**
+ * Lets a new day's calendar open on that day's morning rather than where yesterday's was left: a
+ * saved scroll comes back only on the day it was made. Runs before the first render, beside
+ * `openOnTodayAfterAWhile`, which drops it after four hours away on any day.
+ */
+export function forgetAnEarlierDaysScroll(): void {
+  const kv = getKeyValueStore();
+  const lastUsedAt = kv.getItem(STORAGE_KEYS.lastUsedAt);
+  if (lastUsedAt === null) return;
+
+  const isNewDay = !isSameDay(new Date(Number(lastUsedAt)), new Date());
+  if (isNewDay) kv.removeItem(STORAGE_KEYS.calendarScrollHour);
 }

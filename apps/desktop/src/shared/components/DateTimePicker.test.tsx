@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppSettingsProvider } from "@/shared/context/AppSettingsContext";
 
 import { DateTimePicker } from "./DateTimePicker";
@@ -15,7 +16,9 @@ function openPickerOn(now: string, value: string | null = null) {
   const onChange = vi.fn();
   render(
     <AppSettingsProvider>
-      <DateTimePicker onChange={onChange} value={value} />
+      <TooltipProvider>
+        <DateTimePicker onChange={onChange} value={value} />
+      </TooltipProvider>
     </AppSettingsProvider>
   );
 

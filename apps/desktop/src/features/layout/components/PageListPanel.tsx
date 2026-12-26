@@ -1,17 +1,17 @@
 import { SortableContext } from "@dnd-kit/sortable";
 import type { PageSummary, VirtualRow } from "@pikos/core";
 import {
-  buildPageListRows,
+  formatComesBack,
   formatDateOnly,
-  groupTodayPages,
-  groupUpcomingPages,
   isDone,
+  isOpen,
   nextDueTodayId,
   nowLocalISO,
   occurrenceDateOf,
   pageActions,
   partitionToggleSelection,
   shouldHideSidebar,
+  viewerEnd,
   viewerStart,
 } from "@pikos/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -19,6 +19,8 @@ import { ChevronRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 
+import { Button } from "@/components/ui/button";
+import { usePageListRows } from "@/features/layout/hooks/usePageListRows";
 import { useScrollAnchor } from "@/features/layout/hooks/useScrollAnchor";
 import { PageListItem, useMoveOverdueToToday, usePageListContext } from "@/features/pages";
 import { useActiveSortMode } from "@/features/pages/hooks/useActiveSortMode";
@@ -26,6 +28,10 @@ import { type Step, useStepPage } from "@/features/pages/hooks/useStepPage";
 import { cn } from "@/lib/utils";
 import { FolderChip } from "@/shared/components/FolderChip";
 import { InsertionLine } from "@/shared/components/InsertionLine";
+import { LIST_ROW_SLOT, listRowHeight } from "@/shared/components/listRow";
+import { PaneResizeHandle } from "@/shared/components/PaneResizeHandle";
+import { RollingCount } from "@/shared/components/RollingCount";
+import { ScrollEdge } from "@/shared/components/ScrollEdge";
 import { ViewTitle } from "@/shared/components/ViewTitle";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
@@ -42,28 +48,40 @@ import { type SendDay, usePageRowActions } from "@/shared/hooks/usePageRowAction
 import { isArrowKeyConsumer, isInteractiveTarget } from "@/shared/keyboard/isInteractiveTarget";
 import { useKeyboardShortcut } from "@/shared/keyboard/useKeyboard";
 import { registerScreenMenu, setPageListMenuEnabled } from "@/shared/menu/screenMenu";
+import { captureListMotion, playListMotion, registerListMotion } from "@/shared/motion/listMotion";
+import { flipStatusLabel } from "@/shared/utils/flipStatusLabel";
+import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
-import { ConnectCalendarOffer, ImportOffer } from "./BringInOffers";
+import { ConnectCalendarOffer, ImportOffer, QuietCalendarOffer } from "./BringInOffers";
 import { PageListEmptyState } from "./PageListEmptyState";
 import { PageListHeader, viewName } from "./PageListHeader";
 
 /** Rows past the last one on screen that a cached list loads ahead of scrolling. */
 const PRELOAD_ROWS = 30;
 
-/** A row not loaded yet takes a subtitle row's height, the taller kind, so loading it shrinks the
- *  list below the screen rather than pushing what's on screen down. */
-/** A section header is a line of text 26pt tall with 10pt above it, its chevron in line with the
- *  rows' checkboxes. Padding rather than margin, so the virtualizer measures the gap. */
+/** A section header is a line of text 26pt tall with 10pt above it. Its label starts at one x
+ *  whether or not the section folds, so a fold's chevron follows the label and count. Padding
+ *  rather than margin, so the virtualizer measures the gap. */
 const SECTION_HEADER =
   "flex w-full items-center pt-[calc(10px*var(--ui-text-scale,1))] px-[calc(18px*var(--ui-text-scale,1))]";
 const SECTION_LABEL =
   "flex min-h-[calc(26px*var(--ui-text-scale,1))] items-center gap-1.5 text-sm font-semibold text-text-secondary";
-const SECTION_COUNT = "ml-1 font-normal text-text-tertiary tabular-nums";
+const SECTION_COUNT = "-ml-0.5 font-normal text-text-tertiary tabular-nums";
 
-function placeholderHeight(density: string): number {
-  if (density === "compact") return 44;
-  return density === "spacious" ? 76 : 72;
+/** A folding section's disclosure: after its label, in tertiary, pointing down while open. */
+function SectionChevron({ expanded }: { expanded: boolean }) {
+  return (
+    <ChevronRight
+      aria-hidden
+      className={cn("shrink-0 text-text-tertiary transition-transform", expanded && "rotate-90")}
+      data-testid="section-chevron"
+      size={14}
+    />
+  );
 }
+
+/** A section header or toggle at 100% text: its line, and the space above it. */
+const SECTION_HEADER_HEIGHT = 36;
 
 /** "Tuesday, September 15". */
 function todaySubtitle(now: Date): string {
@@ -83,12 +101,22 @@ function sharedFolderId(pages: PageSummary[]): string | null | undefined {
 const canMoveToFolder = (page: PageSummary) =>
   pageActions(page).some((a) => a.id === "move-to-folder" && a.offered);
 
+/** Whether the list's own keys may run. A focused row is the list's own item, which Space and the
+ *  arrows don't press, so they act on it; any other control holding focus keeps the key. */
+function isListKeyFocus(): boolean {
+  const focused = document.activeElement;
+  const isRowFocused = focused instanceof HTMLElement && focused.matches("[data-page-list-item]");
+
+  return isRowFocused || !isInteractiveTarget(focused);
+}
+
 export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const {
     activePage,
     cached,
     completedHasMore,
     completedPages,
+    completedTotal,
     folders,
     handleRenameCancel,
     handleRenameChange,
@@ -134,7 +162,9 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const sortMode = useActiveSortMode();
   const { canStep, stepPage } = useStepPage(cached?.single ?? null);
   const sidebarHidden = shouldHideSidebar(useLayoutMode());
-  const { density } = useInterfaceSettings();
+  const { density, textScale } = useInterfaceSettings();
+  /** A row not loaded yet, whose subtitle isn't known. */
+  const placeholderHeight = listRowHeight(density, textScale);
   const [overdueCollapsed, setOverdueCollapsed] = useLocalStorage(
     STORAGE_KEYS.overdueCollapsed,
     true
@@ -172,42 +202,36 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const [folderPickerPages, setFolderPickerPages] = useState<PageSummary[] | null>(null);
   const navRafRef = useRef<number | null>(null);
 
+  const lookupPage = usePageLookup();
+  /** A ticked repeating page that leaves the list says when it's back. */
+  function comesBackNote(id: string): string | null {
+    const page = lookupPage(id);
+    const nextStart = page?.isRecurring && isOpen(page) ? viewerStart(page) : null;
+    return nextStart ? formatComesBack(nextStart) : null;
+  }
+
   const isTodayView = activeViewId === "today";
   const isUpcomingView = activeViewId === "upcoming";
   const isStarterFolder = activeViewId === starterFolderId;
   const now = useNow();
-  const { overdue, today } = isTodayView
-    ? groupTodayPages(visiblePages, now)
-    : { overdue: [], today: [] };
-  const daySections = isUpcomingView ? groupUpcomingPages(visiblePages) : [];
   const nextDueId = nextDueTodayId(
     visiblePages.flatMap((p) => {
       const start = viewerStart(p);
-      return start ? [{ id: p.id, isDone: isDone(p), start }] : [];
+      return start ? [{ end: viewerEnd(p), id: p.id, isDone: isDone(p), start }] : [];
     }),
     now
   );
 
-  const { pageToRowIndex, rows } = buildPageListRows({
+  const { navigable, overdue, pageToRowIndex, rowKey, rows } = usePageListRows({
+    cached,
     completedCollapsed,
     completedHasMore,
     completedPages,
-    daySections,
     isTodayView,
-    overdue,
+    isUpcomingView,
+    now,
     overdueCollapsed,
-    today,
     visiblePages,
-    ...(cached
-      ? {
-          loading: cached.loading,
-          sections: cached.sections.map((section) =>
-            section.key === "overdue" && section.header
-              ? { ...section, header: { ...section.header, collapsed: overdueCollapsed } }
-              : section
-          ),
-        }
-      : {}),
   });
 
   const todayStr = formatDateOnly(now);
@@ -217,6 +241,12 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   useEffect(() => {
     if (isEmptyView) void onExpandCompleted();
   }, [isEmptyView, activeViewId]);
+
+  const [inboxHasHeld, setInboxHasHeld] = useLocalStorage(STORAGE_KEYS.inboxHasHeld, false);
+  const isInboxHolding = activeViewId === "inbox" && rows.some((r) => r.type === "page");
+  useEffect(() => {
+    if (isInboxHolding && !inboxHasHeld) setInboxHasHeld(true);
+  }, [isInboxHolding]);
 
   /** The view title scrolls with the rows above them, so the rows start this far down the list. */
   const titleRef = useRef<HTMLDivElement>(null);
@@ -231,6 +261,18 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     return () => observer.disconnect();
   }, []);
 
+  /** The list's visible height, which a lone empty state is centred in. */
+  const [viewHeight, setViewHeight] = useState(0);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+
+    const observer = new ResizeObserver(() => setViewHeight(list.clientHeight));
+    observer.observe(list);
+    setViewHeight(list.clientHeight);
+    return () => observer.disconnect();
+  }, []);
+
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual + React Compiler known issue
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -241,23 +283,20 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         case "section-header":
         case "completed-toggle":
         case "load-more":
-          return 33;
+          return SECTION_HEADER_HEIGHT * textScale;
         case "empty-state":
           return 200;
         case "empty-completed":
           return 40;
         case "placeholder":
-          return placeholderHeight(density);
+          return placeholderHeight;
         case "tail":
-          return row.count * placeholderHeight(density);
-        case "page": {
-          if (density === "compact") return 44;
-          const base = row.page.subtitle ? 72 : 56;
-          return density === "spacious" ? base + 4 : base;
-        }
+          return row.count * placeholderHeight;
+        case "page":
+          return listRowHeight(density, textScale, row.page.subtitle);
       }
     },
-    getItemKey: (index) => rows[index]?.key ?? String(index),
+    getItemKey: rowKey,
     getScrollElement: () => listRef.current,
     overscan: 15,
     scrollMargin: titleHeight,
@@ -269,8 +308,10 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   const lastVisible = visibleItems[visibleItems.length - 1]?.index ?? 0;
   const scrollTop = virtualizer.scrollOffset ?? 0;
   // Coarse, so scrolling inside one tail block re-checks every few rows rather than every pixel.
-  const scrolledRows = Math.floor(scrollTop / placeholderHeight(density));
+  const scrolledRows = Math.floor(scrollTop / placeholderHeight);
   const isTitleScrolledAway = titleHeight > 0 && scrollTop >= titleHeight;
+  // A lone empty state, with no completed pages or offers under it, sits in the middle of the view.
+  const isLoneEmptyState = isEmptyView && rows.length === 1 && !isStarterFolder;
   useEffect(() => {
     if (!cached) return;
     const spans = new Map<string, { first: number; last: number }>();
@@ -279,7 +320,6 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       if (span) span.last = Math.max(span.last, last);
       else spans.set(section, { first, last });
     };
-    const rowHeight = placeholderHeight(density);
     const viewport = listRef.current?.clientHeight ?? 0;
     for (const item of virtualizer.getVirtualItems()) {
       const row = rows[item.index];
@@ -291,22 +331,34 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         reach(row.slot.section, row.slot.index, row.slot.index + PRELOAD_ROWS);
         continue;
       }
-      const from = Math.max(0, Math.floor((scrollTop - item.start) / rowHeight));
+      const from = Math.max(0, Math.floor((scrollTop - item.start) / placeholderHeight));
       const to = Math.min(
         row.count - 1,
-        Math.floor((scrollTop + viewport - item.start) / rowHeight) + PRELOAD_ROWS
+        Math.floor((scrollTop + viewport - item.start) / placeholderHeight) + PRELOAD_ROWS
       );
       if (to >= from) reach(row.slot.section, row.slot.index + from, row.slot.index + to);
     }
     for (const [section, span] of spans) cached.ensure(section, span.first, span.last);
   }, [rows.length, cached?.ids.length, firstVisible, lastVisible, scrolledRows]);
 
+  const hasLoaded = cached !== null && !(cached.loading && cached.ids.length === 0);
   useScrollAnchor(
     listRef,
     virtualizer,
     rows,
-    cached ? `${cached.ids.length}|${cached.sections.map((x) => x.count).join(",")}` : null
+    activeViewId,
+    hasLoaded ? `${cached.ids.length}|${cached.sections.map((x) => x.count).join(",")}` : null
   );
+
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const copiesRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const [scroller, rowsEl, copies] = [listRef.current, rowsRef.current, copiesRef.current];
+    if (!scroller || !rowsEl || !copies) return;
+    return registerListMotion({ copies, rows: rowsEl, scroller });
+  }, []);
+  // After the scroll anchor, so the rows are measured where they'll be painted.
+  useLayoutEffect(() => playListMotion(`${activeViewId}|${sortMode}`, comesBackNote));
 
   useEffect(() => {
     if (!activePage?.id) return;
@@ -316,25 +368,19 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     }
   }, [activePage?.id]);
 
-  /** Pages in rendered order. `rows` already encodes Today's overdue-to-today grouping, per-view sort
-   *  and expanded sections; `visiblePages` would diverge on Today and miss the collapsed gates. */
-  function navigablePages(): PageSummary[] {
-    return rows.flatMap((r) => (r.type === "page" ? [r.page] : []));
-  }
-
   /** Where the open page last sat in this list. Deleting it closes it, and this is what the
    *  arrows step from afterwards. */
   const lastActiveRef = useRef<{ id: string; index: number; viewId: string } | null>(null);
   useEffect(() => {
     if (!activePage) return;
-    const index = navigablePages().findIndex((p) => p.id === activePage.id);
+    const index = navigable.findIndex((p) => p.id === activePage.id);
     lastActiveRef.current =
       index === -1 ? null : { id: activePage.id, index, viewId: activeViewId };
-  });
+  }, [activePage?.id, activeViewId, navigable]);
 
   /** The row the deleted open page held, or null when no page was deleted from under the arrows.
    *  A page closed with Mod+W is still in the list, so the arrows stay off as before. */
-  function deletedActiveIndex(navigable: PageSummary[]): number | null {
+  function deletedActiveIndex(): number | null {
     const last = lastActiveRef.current;
     const isDeletedHere =
       last !== null && last.viewId === activeViewId && !navigable.some((p) => p.id === last.id);
@@ -342,13 +388,12 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   }
 
   function navigatePage(direction: 1 | -1) {
-    const navigable = navigablePages();
     if (!navigable.length) return;
     if (sidebarCollapsed) setSidebarCollapsed(false);
     listRef.current?.setAttribute("data-keyboard-nav", "1");
 
     if (!activePage) {
-      const deletedIdx = deletedActiveIndex(navigable);
+      const deletedIdx = deletedActiveIndex();
       if (deletedIdx === null) return;
 
       const stepIdx = direction === 1 ? deletedIdx : deletedIdx - 1;
@@ -402,6 +447,9 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
     const { recurring, toComplete, toUncomplete } = partitionToggleSelection(selected, (id) =>
       recurrenceRules.some((r) => r.pageId === id)
     );
+    captureListMotion({
+      ticked: [...toComplete, ...recurring.filter((p) => !isDone(p)).map((p) => p.id)],
+    });
     clearSelection();
     // Plain flips are ONE transactional write per status group, awaited so nothing else writes concurrently.
     if (toComplete.length > 0) await setPagesStatus(toComplete, "done", nowLocalISO());
@@ -429,22 +477,14 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   }
 
   /** Undo flips the plain pages back; a page it reopened is done again as of now, since the list
-   *  doesn't hold when it was first done. A repeating page's tick made a done copy and moved the
-   *  series on, which no write takes back, so it has no Undo. */
+   *  doesn't hold when it was first done. The selection's repeating pages stay as ticked. */
   function offerFlipUndo(completed: string[], reopened: string[]) {
     const isNothingFlipped = completed.length === 0 && reopened.length === 0;
     if (isNothingFlipped) return;
 
-    const count = (ids: string[]) => `${ids.length} ${ids.length === 1 ? "page" : "pages"}`;
-    const label =
-      reopened.length === 0
-        ? `Completed ${count(completed)}`
-        : completed.length === 0
-          ? `Reopened ${count(reopened)}`
-          : `Completed ${count(completed)}, reopened ${reopened.length}`;
     requestUndoableAction(
       `flip-status:${crypto.randomUUID()}`,
-      label,
+      flipStatusLabel(completed.length, reopened.length),
       () => void undoFlip(completed, reopened)
     );
   }
@@ -455,7 +495,10 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   }
   useKeyboardShortcut(
     "Space",
-    () => {
+    (e) => {
+      // Not `repeat: false`, which would let the held key scroll the list.
+      if (e.repeat) return;
+
       if (selectedPageIds.size > 0) {
         void toggleSelected();
       } else if (activePage) {
@@ -468,9 +511,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
       label: "Complete or reopen",
       preventDefault: true,
       when: () =>
-        !renamingId &&
-        !isInteractiveTarget(document.activeElement) &&
-        (selectedPageIds.size > 0 || activePage !== null),
+        !renamingId && isListKeyFocus() && (selectedPageIds.size > 0 || activePage !== null),
     }
   );
 
@@ -480,7 +521,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   function canNavigatePages() {
     if (renamingId) return false;
 
-    if (activePage === null && deletedActiveIndex(navigablePages()) === null) return false;
+    if (activePage === null && deletedActiveIndex() === null) return false;
     return !isArrowKeyConsumer(document.activeElement);
   }
   // Held-key auto-repeats (e.repeat) coalesce to one navigation per animation frame.
@@ -513,7 +554,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
   /** The keys move the open page, and stand down while a selection is up, since the menu's Move Up
    *  moves one page and the keys would otherwise pick which one. */
   function canStepOpenPage(step: Step) {
-    const isListFocused = !renamingId && !isInteractiveTarget(document.activeElement);
+    const isListFocused = !renamingId && isListKeyFocus();
 
     return (
       isListFocused &&
@@ -540,7 +581,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
 
   function handlePageClick(page: (typeof visiblePages)[0], e: React.MouseEvent) {
     if (e.shiftKey) {
-      const onScreenIds = navigablePages().map((p) => p.id);
+      const onScreenIds = navigable.map((p) => p.id);
       setRangeSelection(onScreenIds, page.id, activePage?.id);
       return;
     }
@@ -729,6 +770,11 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         return (
           <PageListEmptyState
             activeViewId={activeViewId}
+            {...(isLoneEmptyState && {
+              centredIn: { height: viewHeight - titleHeight, titleHeight },
+            })}
+            finishedToday={completedTotal}
+            inboxHasHeld={inboxHasHeld}
             invitesFirstPage={invitesFirstPage}
             isDayDone={isDayDone}
             isExternalCalendar={
@@ -742,7 +788,11 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         // button is invalid); the collapse toggle stays the row-wide target. The action sits outside
         // the heading so VoiceOver's heading list reads only the section's name and count.
         const isOverdueHeader = row.key === "overdue-header";
-        const count = <span className={SECTION_COUNT}>· {row.count}</span>;
+        const count = (
+          <span className={SECTION_COUNT}>
+            · <RollingCount value={row.count} />
+          </span>
+        );
         return row.collapsible ? (
           <div className={SECTION_HEADER}>
             <h2 className="flex min-w-0 flex-1">
@@ -751,25 +801,23 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
                 className={cn(SECTION_LABEL, "min-w-0 flex-1 text-left hover:text-foreground")}
                 onClick={isOverdueHeader ? toggleOverdue : undefined}
               >
-                <ChevronRight
-                  className={cn("transition-transform", !row.collapsed && "rotate-90")}
-                  size={12}
-                />
                 {row.label}
                 {count}
+                <SectionChevron expanded={!row.collapsed} />
               </button>
             </h2>
             {isOverdueHeader && (
-              <button
-                className="shrink-0 text-sm text-action transition-opacity duration-[var(--transition-fast)] hover:opacity-80"
+              <Button
+                className="shrink-0"
                 onClick={() =>
                   cached
                     ? void cached.sectionPages("overdue").then(moveOverdueToToday)
                     : moveOverdueToToday(overdue)
                 }
+                variant="link"
               >
                 Move to today
-              </button>
+              </Button>
             )}
           </div>
         ) : (
@@ -790,7 +838,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
           insertBeforeId === row.page.id &&
           pageIds.includes(row.page.id);
         return (
-          <div className="relative px-[calc(8px*var(--ui-text-scale,1))] pb-[calc(2px*var(--ui-text-scale,1))]">
+          <div className={cn("relative", LIST_ROW_SLOT)}>
             {showLine && (
               <div className="absolute top-0 right-0 left-0 z-10 -translate-y-1/2">
                 <InsertionLine />
@@ -815,11 +863,8 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
                 className={cn(SECTION_LABEL, "flex-1 text-left hover:text-foreground")}
                 onClick={toggleCompletedCollapsed}
               >
-                <ChevronRight
-                  className={cn("transition-transform", !completedCollapsed && "rotate-90")}
-                  size={12}
-                />
                 Completed
+                <SectionChevron expanded={!completedCollapsed} />
               </button>
             </div>
           </div>
@@ -827,22 +872,25 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
 
       case "load-more":
         return (
-          <button
-            className="w-full px-3 py-1.5 text-left text-xs text-subtle transition-colors hover:text-muted-foreground"
-            onClick={() => void loadMoreCompleted()}
-          >
-            Show more completed
-          </button>
+          <div className="px-[calc(18px*var(--ui-text-scale,1))] py-1.5">
+            <Button onClick={() => void loadMoreCompleted()} variant="link-quiet">
+              Show more completed
+            </Button>
+          </div>
         );
 
       case "empty-completed":
-        return <div className="type-ui-sm px-3 py-3 text-muted-foreground">No completed pages</div>;
+        return (
+          <div className="type-ui-sm px-[calc(18px*var(--ui-text-scale,1))] py-3 text-muted-foreground">
+            No completed pages
+          </div>
+        );
 
       case "placeholder":
-        return <div aria-hidden style={{ height: placeholderHeight(density) }} />;
+        return <div aria-hidden style={{ height: placeholderHeight }} />;
 
       case "tail":
-        return <div aria-hidden style={{ height: row.count * placeholderHeight(density) }} />;
+        return <div aria-hidden style={{ height: row.count * placeholderHeight }} />;
     }
   }
 
@@ -881,12 +929,13 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         aria-busy={cached?.loading ?? false}
         aria-label={viewName(activeViewId, folders)}
         // eslint-disable-next-line pikos/no-bare-outline-none -- the list shows keyboard focus on its active row, not around the whole list
-        className="flex flex-col overflow-y-auto focus-visible:outline-none"
+        className="isolate flex min-h-0 flex-1 flex-col overflow-y-auto focus-visible:outline-none"
         onPointerMove={(e) => e.currentTarget.removeAttribute("data-keyboard-nav")}
         ref={listRef}
         role="group"
         tabIndex={0}
       >
+        <ScrollEdge />
         <div ref={titleRef}>
           <ViewTitle
             subtitle={isTodayView ? todaySubtitle(now) : undefined}
@@ -896,18 +945,26 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         <SortableContext items={pageIds} strategy={() => null}>
           <div
             className="shrink-0"
+            ref={rowsRef}
             style={{
               height: virtualizer.getTotalSize(),
               position: "relative",
               width: "100%",
             }}
           >
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 z-10"
+              ref={copiesRef}
+            />
             {virtualizer.getVirtualItems().map((virtualItem) => {
               const row = rows[virtualItem.index];
               if (!row) return null;
               return (
                 <div
                   data-index={virtualItem.index}
+                  data-row-key={row.key}
+                  data-row-kind={row.type}
                   key={virtualItem.key}
                   ref={virtualizer.measureElement}
                   style={{
@@ -930,11 +987,12 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
             <ImportOffer />
           </div>
         )}
+        {isTodayView && invitesFirstPage && <QuietCalendarOffer />}
       </div>
 
       {hasMultiSelection && (
         <div
-          className="type-ui-sm mt-auto border-t border-border px-3 py-1.5 text-muted-foreground"
+          className="type-ui-sm mt-auto border-t border-border px-[calc(18px*var(--ui-text-scale,1))] py-1.5 text-muted-foreground"
           role="status"
         >
           <span className="tabular-nums">{selectedPageIds.size}</span> selected · right-click for
@@ -942,14 +1000,7 @@ export function PageListPanel({ onResizeStart, width }: PageListPanelProps) {
         </div>
       )}
 
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- pointer-only resize, kbd control deferred to the post-launch a11y backlog */}
-      <div
-        aria-label="Resize page list"
-        aria-orientation="vertical"
-        className="absolute top-0 right-0 h-full w-px cursor-col-resize border-r border-border-hairline transition-[width,background-color,border-color] duration-[var(--transition-fast)] hover:w-[3px] hover:border-r-0 hover:bg-border/40 data-[dragging]:w-[3px] data-[dragging]:border-r-0 data-[dragging]:bg-border/60"
-        onMouseDown={onResizeStart}
-        role="separator"
-      />
+      <PaneResizeHandle label="Resize page list" onResizeStart={onResizeStart} />
     </div>
   );
 }

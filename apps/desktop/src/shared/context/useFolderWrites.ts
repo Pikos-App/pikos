@@ -7,6 +7,7 @@ import { currentPaletteColor, withCurrentColor } from "@pikos/core";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 
 import type { WorkspaceEventBus } from "../events/workspaceEvents";
+import { flushPendingWrites } from "../pendingWrites";
 import type { OptimisticWrite } from "./usePageWriteQueue";
 
 export interface FolderWrites {
@@ -70,6 +71,8 @@ export function useFolderWrites({
   }
 
   async function softDeleteFolder(id: string) {
+    // The folder's pages go with it, and a trashed page takes no more writes.
+    await flushPendingWrites();
     await adapter.softDeleteFolder(id);
     setFolders((prev) => prev.filter((f) => f.id !== id));
     setPages((prev) => prev.filter((p) => p.folderId !== id));

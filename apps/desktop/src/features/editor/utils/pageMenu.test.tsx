@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Editor } from "@tiptap/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { setPlatform } from "@/shared/platform";
 
 import { editorExtensions } from "../components/EditorPane";
@@ -156,7 +157,11 @@ describe("Edit › Find", () => {
     const editor = openPage(text);
     editor.commands.setTextSelection(0);
     attach(editor);
-    render(<FindContentPopover editor={editor} scroller={{ current: null }} />);
+    render(
+      <TooltipProvider>
+        <FindContentPopover editor={editor} scroller={{ current: null }} />
+      </TooltipProvider>
+    );
 
     return editor;
   }

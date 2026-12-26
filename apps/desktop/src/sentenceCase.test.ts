@@ -9,14 +9,15 @@ const SRC = join(__dirname);
 const PROPER_PHRASES = ["Google Calendar", "Quick Add"];
 
 /**
- * Words that keep their capital mid-sentence: names of products, platforms, folders and Pikos's
- * own views. A word in all capitals or with an inner capital (CSV, iCloud, macOS) passes unlisted.
+ * Words that keep their capital mid-sentence: names of products, platforms, folders, days and
+ * Pikos's own views. A word in all capitals or with an inner capital (CSV, iCloud, macOS) passes unlisted.
  */
 const PROPER_NOUNS = new Set([
   "Apple",
   "Bear",
   "Downloads",
   "Finder",
+  "Fri",
   "Google",
   "Inbox",
   "Linux",
@@ -28,6 +29,7 @@ const PROPER_NOUNS = new Set([
   "Safari",
   "Settings",
   "Today",
+  "Todoist",
   "Upcoming",
   "Windows",
 ]);

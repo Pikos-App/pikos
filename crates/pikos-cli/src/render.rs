@@ -2,7 +2,7 @@
 //! pikos-db types verbatim, so these are the plain-text surface only.
 
 use pikos_db::reads::TagCount;
-use pikos_db::{Page, PageReminder, PageSummary, SearchPage, TrashedPage};
+use pikos_db::{viewer_wall_clock, Page, PageReminder, PageSummary, SearchPage, TrashedPage};
 
 use crate::ops::{FolderEntry, ListEntry, PageRead};
 
@@ -88,6 +88,47 @@ pub fn render_entry_list(entries: &[ListEntry], empty: &str) -> String {
 
 pub fn render_page(page: &Page) -> String {
     with_body(page, page.content_text.as_deref().unwrap_or(""))
+}
+
+/// A write that may have changed a page's status. Ticking off one occurrence of a repeating page
+/// hands back the series, which has already moved on to its next date, so printing it would read
+/// as not started straight after a done; that case says which date was done and what comes next.
+pub fn render_status_change(before: &Page, after: &Page) -> String {
+    let done_before = before.completed_occurrences.as_ref();
+    let ticked = after.completed_occurrences.as_ref().and_then(|done| {
+        done.keys()
+            .find(|day| !done_before.is_some_and(|was| was.contains_key(*day)))
+    });
+    let Some(day) = ticked else {
+        return render_page(after);
+    };
+
+    let title = if after.title.is_empty() {
+        "(untitled)"
+    } else {
+        &after.title
+    };
+    let next = match after.scheduled_start.as_deref() {
+        Some(start) if after.status != "done" => {
+            // A calendar's series keeps its head on the calendar's clock.
+            let start = if after.schedule_locked {
+                viewer_wall_clock(start, after.timezone.as_deref())
+            } else {
+                start.to_string()
+            };
+            format!(" The next one is {}.", spoken_when(&start))
+        }
+        _ => String::new(),
+    };
+    format!("\"{title}\" is done for {day}.{next}")
+}
+
+/// `2026-06-08T09:00:00` as "2026-06-08 at 09:00"; a bare date as it is.
+fn spoken_when(start: &str) -> String {
+    match start.split_once('T') {
+        Some((date, time)) => format!("{date} at {}", &time[..time.len().min(5)]),
+        None => start.to_string(),
+    }
 }
 
 pub fn render_read(read: &PageRead) -> String {

@@ -178,6 +178,20 @@ describe("ViewCacheController calendar ranges", () => {
     expect(ids).toHaveLength(2);
   });
 
+  it("shows a page an edit dates into the range on screen before its write lands", async () => {
+    const { adapter, controller } = await setup(0);
+    const dropped = await adapter.createPage(newPage("Dropped from the list"));
+    controller.store.confirm([dropped]);
+    controller.showRange(start, end);
+    await settle();
+
+    controller.mirror.capture(() =>
+      controller.mirror.patch(dropped.id, { scheduledStart: "2026-06-03T12:00:00" })
+    );
+
+    expect(controller.rangePages(start, end).map((p) => p.id)).toContain(dropped.id);
+  });
+
   it("refetches the range on screen after a write", async () => {
     const { adapter, controller } = await setup(0);
     controller.showRange(start, end);

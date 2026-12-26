@@ -9,7 +9,7 @@
 // Only the *algorithmic* half of calendar layout ports to Rust. The pixel half
 // must not:
 //
-//   portable   overlap clustering, sweep-line column assignment, all-day row
+//   portable   overlap clustering, cascade depth, all-day row
 //              packing, bar coalescing, continuation flags — pure interval and
 //              index math, identical on any platform
 //   NOT        hour↔pixel mapping, density tables, collapse-band geometry,
@@ -17,8 +17,8 @@
 //              compares pixel gaps against CASCADE_MIN_TOP_GAP_PX
 //
 // iOS has its own text metrics and row heights; inheriting a 28px threshold
-// would be a bug, not reuse. So the corpus records `cascadeDepth` (the
-// sweep-line column) and the continuation flags, and ignores top/height/
+// would be a bug, not reuse. So the corpus records `cascadeDepth` and the
+// continuation flags, and ignores top/height/
 // leftPct/widthPct.
 //
 // ## The one metric column assignment reads
@@ -31,8 +31,8 @@
 // the Rust port is handed in place of pixels.
 //
 // Blocks are recorded keyed by page id rather than positional.
-// `buildDayBlocks` ends with `blocks.sort((a, b) => a.leftPct - b.leftPct ...)`,
-// emitting in DOM paint order so deeper-cascade events paint over their hosts.
+// `buildDayBlocks` ends by sorting into DOM paint order, so a later page paints
+// over the pages running when it starts.
 // That order comes from the pixel-based text-collision split; it is a DOM
 // painting concern a native calendar renderer will not share, so it is not
 // captured at all.

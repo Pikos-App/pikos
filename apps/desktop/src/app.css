@@ -53,46 +53,198 @@ html.dragging-resize * {
   animation: shake 0.3s ease;
 }
 
-/* One-shot ring that points at a page's block: just added, or jumped to from elsewhere. */
-@keyframes highlight-flash {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 0%, transparent);
+/* One-shot ring that points at a page's block: just added, or jumped to from elsewhere. Drawn once
+   on a layer of its own and pulsed twice by its opacity, so the block never repaints. It sits just
+   inside the block's edge, since every block clips its children, and its host must be positioned. */
+@keyframes highlight-ring {
+  0% {
+    opacity: 0;
+    transform: scale(1.06);
   }
-  20%,
+  18% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  40% {
+    opacity: 0.35;
+  }
+  58% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+/* With Reduce Motion the ring holds, then fades: no pulse and no scale. */
+@keyframes highlight-ring-steady {
+  0%,
   60% {
-    box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 65%, transparent);
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 .animate-highlight-flash {
-  animation: highlight-flash 1.6s ease-out;
   scroll-margin-block: 2rem;
 }
+.animate-highlight-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--primary) 65%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  animation: highlight-ring 900ms var(--ease-out) both;
+}
+
+/* One ripple out of the now dot (pingNowDot). Under Reduce Motion it is cut to nothing. */
+@keyframes now-ping {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+.animate-now-ping::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  opacity: 0;
+  pointer-events: none;
+  animation: now-ping 900ms var(--ease-out);
+}
+
+/* A pick (markPicked) blinks its item's highlight once, then the menu fades without shrinking. The
+   highlight moves onto a layer under the item's text for the blink, so only opacity animates, and
+   holds there through the fade whatever the item's own highlight does once focus has left it. */
+@keyframes menu-pick-blink {
+  45% {
+    opacity: 0;
+  }
+}
+@keyframes menu-pick-out {
+  to {
+    opacity: 0;
+  }
+}
+/* Radix sets pointer-events: auto inline on an open menu and leaves it while the menu fades, so a
+   quick second click would pick again. */
+[role="menu"][data-state="closed"] {
+  pointer-events: none !important;
+}
+[role="menu"][data-state="closed"]:has([data-picked]) {
+  animation: menu-pick-out var(--motion-quick) var(--ease-out) 100ms both;
+}
+[role="menu"][data-state="closed"] [data-picked] {
+  isolation: isolate;
+  background-color: transparent;
+}
+[role="menu"][data-state="closed"] [data-picked]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: var(--accent);
+  pointer-events: none;
+  animation: menu-pick-blink 100ms linear;
+}
+[role="menu"][data-state="closed"] [data-picked][data-variant="destructive"]::before {
+  background-color: color-mix(in oklch, var(--destructive) 10%, transparent);
+}
+.dark [role="menu"][data-state="closed"] [data-picked][data-variant="destructive"]::before {
+  background-color: color-mix(in oklch, var(--destructive) 20%, transparent);
+}
+/* With Reduce Motion a pick closes the menu at once. */
 @media (prefers-reduced-motion: reduce) {
-  .animate-highlight-flash {
+  [role="menu"][data-state="closed"]:has([data-picked]) {
     animation: none;
-    box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 65%, transparent);
   }
 }
 
-/* Starts from the drag ghost's opacity; no `to`, so it ends on the block's own. */
+/* Starts from the drag ghost's opacity; no `to`, so it ends on the block's own. Opacity alone, so
+   it stays on the compositor: a block clips its children, so its shadow has no layer of its own to
+   fade, and animating the block's box-shadow repaints it every frame. */
 @keyframes block-settle {
   from {
     opacity: 0.8;
-    box-shadow: var(--shadow-app-md);
   }
 }
 .animate-block-settle {
-  animation: block-settle var(--transition-fast);
+  animation: block-settle var(--motion-base) var(--ease-out);
 }
 
-@keyframes count-change {
+/* The drag pill lifts off the list: a little small, then just past full size, as its shadow fades
+   in on a layer of its own. Keyframes, since html.dragging-grab zeroes every transition. */
+@keyframes lift {
   from {
-    opacity: 0.3;
+    transform: scale(0.96);
+  }
+  to {
+    transform: scale(1.02);
   }
 }
-.animate-count-change {
-  animation: count-change var(--transition-fast);
+@keyframes shadow-in {
+  from {
+    opacity: 0;
+  }
+}
+.animate-lift {
+  animation: lift var(--motion-base) var(--ease-out) both;
+}
+.animate-shadow-in {
+  animation: shadow-in var(--motion-base) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-lift {
+    animation: none;
+  }
+}
+
+/* A count rolling to its new number (RollingCount): down for one fewer, up for one more. */
+@keyframes count-out-down {
+  to {
+    opacity: 0;
+    transform: translateY(70%);
+  }
+}
+@keyframes count-in-down {
+  from {
+    opacity: 0.4;
+    transform: translateY(-70%);
+  }
+}
+@keyframes count-out-up {
+  to {
+    opacity: 0;
+    transform: translateY(-70%);
+  }
+}
+@keyframes count-in-up {
+  from {
+    opacity: 0.4;
+    transform: translateY(70%);
+  }
+}
+.animate-count-out-down {
+  animation: count-out-down var(--motion-base) var(--ease-out) forwards;
+}
+.animate-count-in-down {
+  animation: count-in-down var(--motion-base) var(--ease-out);
+}
+.animate-count-out-up {
+  animation: count-out-up var(--motion-base) var(--ease-out) forwards;
+}
+.animate-count-in-up {
+  animation: count-in-up var(--motion-base) var(--ease-out);
 }
 
 /* From the 0 a dragged row is hidden at; no `to`, so it ends on the row's own. */
@@ -102,7 +254,7 @@ html.dragging-resize * {
   }
 }
 .animate-row-settle {
-  animation: row-settle var(--transition-fast);
+  animation: row-settle var(--motion-base) var(--ease-out);
 }
 
 @plugin "@tailwindcss/typography";
@@ -187,7 +339,7 @@ html.dragging-resize * {
   --color-pink-400: #f472b6;
   --color-pink-500: #ec4899;
 
-  /* ─── Folder / category palette (fixed set, user-assignable) ─── */
+  /* ─── Folder / category palette (fixed set, user-assignable), and grey for a page in no folder ─── */
   --color-folder-red: #d9577a;
   --color-folder-orange: #e09b4a;
   --color-folder-yellow: #c4a143;
@@ -196,6 +348,7 @@ html.dragging-resize * {
   --color-folder-blue: #539bf5;
   --color-folder-purple: #9b8ae8;
   --color-folder-pink: #db6c9e;
+  --color-folder-none: #908f8a;
 
   /* ─── Typography ─── */
   --font-sans: -apple-system, "SF Pro Text", system-ui, sans-serif;
@@ -256,12 +409,26 @@ html.dragging-resize * {
          shared surfaces and borders above until it takes its own polish. ─── */
   /* The list and page panes' one ground. */
   --surface-content: #fbfbf9;
+  /* Settings' window, the ground its cards sit on, as System Settings draws it. In light a shade under the white cards and a shade over the sidebar, so the nav still reads as a sidebar; dark keeps the content ground. */
+  --surface-settings: #f8f7f5;
+  /* A Settings card. Dark is a step over the popover grey, which is only a shade off the sidebar, and still leaves a raised button 1.5:1 off the card. */
+  --surface-settings-card: #ffffff;
   --surface-popover: #ffffff;
+  /* A popover whose rows sit in cards, as the scheduling pickers' do. In light the sidebar's grey, so the white cards read by their fill as Settings' do; dark keeps the popover's ground, which must stay lighter than the window it floats over. */
+  --surface-popover-grouped: #f3f2ef;
   --surface-chip: #f3f2ef;
+  /* A control lifted off a chip-filled track or the window. In dark it is a clear step lighter than a track, as the Mac's buttons are: the lightest that keeps a picker's tertiary chevron at 3:1 on it. */
+  --surface-raised: #ffffff;
+  /* A destructive word on a raised control, as Reset and Delete in Settings. Dark's raised fill is light enough that the overdue red falls under 4.5:1 on it. */
+  --text-destructive-raised: #b91c1c;
+  /* The word Now on the page on now, in the now line's teal. Light is a step deeper than text-action, which falls under 4.5:1 on a hover or the sidebar's selection. */
+  --text-now: #0f7259;
   /* A hover in the sidebar. Its ground is a shade off the content's, which leaves no room for a stronger fill before grey text falls below 4.5:1. */
   --surface-hover-fill: rgba(22, 22, 19, 0.05);
-  /* A hover on the list and the page: rows and ghost buttons. The strongest fill that keeps grey text at 4.5:1 on the content ground. */
+  /* A hover on a ghost button in the list and the page, where the fill marks a small target. The strongest fill that keeps grey text at 4.5:1 on the content ground. */
   --surface-content-hover: rgba(22, 22, 19, 0.1);
+  /* A hover on a list row, at the sidebar's weight. Lighter than the selection, so the row that is open leads and the one under the pointer only reads as a target. */
+  --surface-row-hover: rgba(22, 22, 19, 0.045);
   /* A hover in a menu or picker. Dark's popover is its lightest ground, so the fill that keeps grey text at 4.5:1 there is half the content's; it still shows, where the old solid hover matched the popover. */
   --surface-popover-hover: rgba(22, 22, 19, 0.1);
   --surface-row-selected: color-mix(in srgb, #1aae8a 11%, transparent);
@@ -270,6 +437,11 @@ html.dragging-resize * {
   /* A bordered control's edge, and the ring around a popover. */
   --border-hairline-strong: rgba(22, 22, 19, 0.14);
   --border-grid: rgba(22, 22, 19, 0.06);
+  /* A segmented control's track on a card already filled with the chip tint: a step darker than the card. */
+  --surface-track-on-card: rgba(22, 22, 19, 0.06);
+  --surface-find-match: color-mix(in srgb, #d9a514 30%, transparent);
+  --surface-find-match-active: color-mix(in srgb, #d9a514 55%, transparent);
+  --border-find-match-active: color-mix(in srgb, #d9a514 70%, transparent);
   /* What dims the window behind Quick Add and search, light enough that it still reads. */
   --overlay-dim: rgba(0, 0, 0, 0.06);
   --icon-today: #a8741a;
@@ -310,10 +482,15 @@ html.dragging-resize * {
   --shadow-app-popover:
     0 0 0 0.5px var(--border-hairline-strong), 0 2px 6px rgba(0, 0, 0, 0.06),
     0 18px 48px rgba(0, 0, 0, 0.18);
+  /* A switch's white thumb, the same in both themes so it reads on the teal track. */
+  --shadow-switch-thumb: 0 1px 2px rgba(0, 0, 0, 0.25);
 
-  /* ─── Transitions (used via var()) ─── */
-  --transition-fast: 120ms cubic-bezier(0.23, 1, 0.32, 1);
-  --transition-normal: 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  /* ─── Motion (used via var()) ─── */
+  /* Tailwind's own `ease-out` reads this name too, so that utility takes the one curve. */
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --motion-quick: 150ms;
+  --motion-base: 240ms;
+  --motion-slow: 320ms;
 
   /* ─── Letter spacing ─── */
   --tracking-tight: -0.02em;
@@ -410,16 +587,27 @@ html.dragging-resize * {
   /* ─── Desktop — the Mac's grounds, lines and fills. Not a native group, so the phone keeps the
          shared surfaces and borders above until it takes its own polish. ─── */
   --surface-content: #1b1b19;
+  --surface-settings: #1b1b19;
+  --surface-settings-card: #2c2c2a;
   --surface-popover: #262624;
+  --surface-popover-grouped: #262624;
   --surface-chip: rgba(255, 255, 255, 0.07);
+  --surface-raised: #4a4a47;
+  --text-destructive-raised: #fca5a5;
+  --text-now: #2dd4a8;
   --surface-hover-fill: rgba(255, 255, 255, 0.06);
   --surface-content-hover: rgba(255, 255, 255, 0.09);
+  --surface-row-hover: rgba(255, 255, 255, 0.05);
   --surface-popover-hover: rgba(255, 255, 255, 0.045);
   --surface-row-selected: color-mix(in srgb, #2dd4a8 14%, transparent);
   --surface-sidebar-selected: color-mix(in srgb, #2dd4a8 9%, transparent);
   --border-hairline: rgba(255, 255, 255, 0.08);
   --border-hairline-strong: rgba(255, 255, 255, 0.14);
   --border-grid: rgba(255, 255, 255, 0.06);
+  --surface-track-on-card: rgba(0, 0, 0, 0.22);
+  --surface-find-match: color-mix(in srgb, #d9a514 30%, transparent);
+  --surface-find-match-active: color-mix(in srgb, #d9a514 55%, transparent);
+  --border-find-match-active: color-mix(in srgb, #d9a514 70%, transparent);
   --overlay-dim: rgba(0, 0, 0, 0.25);
   --icon-today: #d99a2b;
   --icon-upcoming: var(--color-brand-300);
@@ -458,6 +646,7 @@ html.dragging-resize * {
   --shadow-app-popover:
     0 0 0 0.5px var(--border-hairline-strong), 0 2px 6px rgba(0, 0, 0, 0.06),
     0 18px 48px rgba(0, 0, 0, 0.18);
+  --shadow-switch-thumb: 0 1px 2px rgba(0, 0, 0, 0.25);
 
   /* ─── Chart colors ─── */
   --chart-1: #f87171;
@@ -485,6 +674,7 @@ html.dragging-resize * {
     --border-control: #7a7975;
     --border-hairline: rgba(22, 22, 19, 0.22);
     --border-hairline-strong: rgba(22, 22, 19, 0.45);
+    --border-grid: rgba(22, 22, 19, 0.16);
   }
 
   .dark {
@@ -496,6 +686,7 @@ html.dragging-resize * {
     --border-control: #a3a29d;
     --border-hairline: rgba(255, 255, 255, 0.22);
     --border-hairline-strong: rgba(255, 255, 255, 0.4);
+    --border-grid: rgba(255, 255, 255, 0.18);
   }
 }
 
@@ -516,10 +707,16 @@ html.dragging-resize * {
   --color-surface-selected: var(--surface-selected);
   --color-surface-nav-selected: var(--surface-nav-selected);
   --color-surface-content: var(--surface-content);
+  --color-surface-settings: var(--surface-settings);
+  --color-surface-settings-card: var(--surface-settings-card);
   --color-surface-popover: var(--surface-popover);
+  --color-surface-popover-grouped: var(--surface-popover-grouped);
   --color-surface-chip: var(--surface-chip);
+  --color-surface-track-on-card: var(--surface-track-on-card);
+  --color-surface-raised: var(--surface-raised);
   --color-surface-hover-fill: var(--surface-hover-fill);
   --color-surface-content-hover: var(--surface-content-hover);
+  --color-surface-row-hover: var(--surface-row-hover);
   --color-surface-popover-hover: var(--surface-popover-hover);
   --color-surface-row-selected: var(--surface-row-selected);
   --color-surface-sidebar-selected: var(--surface-sidebar-selected);
@@ -571,6 +768,8 @@ html.dragging-resize * {
   --color-due-soon: var(--text-due-soon);
   --color-overdue: var(--text-overdue);
   --color-action: var(--text-action);
+  --color-now: var(--text-now);
+  --color-destructive-raised: var(--text-destructive-raised);
 
   /* ── shadcn/ui backward-compatible aliases ── */
   --color-background: var(--background);
@@ -606,6 +805,10 @@ html.dragging-resize * {
   --color-sidebar-ring: var(--sidebar-ring);
   --color-titlebar: var(--titlebar);
   --color-titlebar-border: var(--titlebar-border);
+
+  /* ── Motion defaults ── */
+  --default-transition-duration: var(--motion-quick);
+  --default-transition-timing-function: var(--ease-out);
 }
 
 /* GENERATED: end design tokens */
@@ -660,8 +863,9 @@ html.dragging-resize * {
 
   /* Settings is a reading column beside a nav, and both are measured in text.
      Fixed rem widths here are what make a doubled label wrap every row into a
-     ragged two-line stack, so both widths ride the scale like the type does. */
-  --container-settings: calc(32rem * var(--ui-text-scale, 1));
+     ragged two-line stack, so both widths ride the scale like the type does.
+     The column is centred in its pane, as the editor's is. */
+  --container-settings: calc(600px * var(--ui-text-scale, 1));
   --container-settings-nav: calc(14rem * var(--ui-text-scale, 1));
 
   /* How wide a chip's label may run before it truncates. Same reason as the two
@@ -701,6 +905,11 @@ html.dragging-resize * {
     @apply border-border outline-ring/50;
   }
 
+  /* Tailwind's own is half the text colour, too faint to read in light. */
+  ::placeholder {
+    color: var(--text-tertiary);
+  }
+
   body {
     @apply bg-background font-sans text-foreground;
     font-feature-settings:
@@ -716,25 +925,33 @@ html.dragging-resize * {
      is not. */
   .lucide,
   .color-dot {
+    /* 0.25rem at the 13px root. Older WebKit doesn't zoom rem, so an icon sized in it stays small. */
+    --spacing: 3.25px;
     zoom: var(--ui-text-scale, 1);
   }
 
   /* WebKit zooms an SVG's stroke-width attribute as a length on top of
      zooming the drawing, so at 200% every icon drew with twice its stroke
-     and closed into a blob. Restated as a CSS property the width is in
-     the icon's own units and grows once, with the icon. Each strokeWidth an
-     icon is given needs its line here; strokeWidths.test.ts holds that. */
+     and closed into a blob. Restated as a unitless CSS number the width is in
+     the icon's own units and grows once, with the icon. It goes through a custom
+     property because the build rewrites a bare `stroke-width: 2` as `2px`, which
+     is zoomed twice again. Each strokeWidth an icon is given needs its line here;
+     strokeWidths.test.ts holds that. */
   .lucide {
-    stroke-width: 2;
+    --icon-stroke: 2;
+    stroke-width: var(--icon-stroke);
   }
   .lucide[stroke-width="1"] {
-    stroke-width: 1;
+    --icon-stroke: 1;
+  }
+  .lucide[stroke-width="1.25"] {
+    --icon-stroke: 1.25;
   }
   .lucide[stroke-width="1.5"] {
-    stroke-width: 1.5;
+    --icon-stroke: 1.5;
   }
   .lucide[stroke-width="2.5"] {
-    stroke-width: 2.5;
+    --icon-stroke: 2.5;
   }
 
   /* Chrome is never selectable, as in a native Mac app; only the page and fields opt back in. */
@@ -759,12 +976,23 @@ html.dragging-resize * {
     font-weight: 600;
   }
 
-  /* Hide scrollbars — rely on macOS/iOS overlay scrollbars */
-  * {
-    scrollbar-width: none; /* Firefox */
-  }
+  /* The system's bars are hidden; scrollIndicator.ts draws a thin one while a pane scrolls. */
   ::-webkit-scrollbar {
-    display: none; /* Chrome / Safari / Tauri */
+    display: none;
+  }
+  [data-scroll-indicator] {
+    position: fixed;
+    z-index: 100;
+    width: 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--foreground) 35%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--motion-slow) var(--ease-out);
+  }
+  [data-scroll-indicator][data-scrolling] {
+    opacity: 1;
+    transition-duration: 0s;
   }
 
   /* Primary-tinted text selection */
@@ -787,6 +1015,37 @@ html.dragging-resize * {
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+
+    /* The landing ring's reduced form is a fade, not motion, so it keeps its length. */
+    .animate-highlight-flash::after {
+      animation-name: highlight-ring-steady;
+      animation-duration: 900ms !important;
+      animation-timing-function: linear;
+    }
+
+    /* Popovers, dialogs and tooltips dissolve rather than cut: their scale is motion-safe only,
+       so all that's left to play is the fade. Menus still open and close at once. */
+    [data-slot="popover-content"],
+    [data-slot="dialog-content"],
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="alert-dialog-overlay"],
+    [data-slot="tooltip-content"],
+    .link-popover {
+      animation-duration: var(--motion-quick) !important;
+    }
+
+    /* Progress isn't decoration, so a spinner keeps turning. */
+    .animate-spin,
+    .animate-pulse {
+      animation-iteration-count: infinite !important;
+    }
+    .animate-spin {
+      animation-duration: 1s !important;
+    }
+    .animate-pulse {
+      animation-duration: 2s !important;
+    }
   }
 }
 
@@ -802,6 +1061,19 @@ html.dragging-resize * {
 @utility label-lift {
   position: relative;
   top: -0.5px;
+}
+
+/* The one keyboard focus mark for a button or other control: a 2pt teal outline, shown for
+   :focus-visible only, so a click never draws it. An outline rather than a box-shadow ring, so it
+   sits over a control's own hairline and shadow instead of replacing them. A text field draws its
+   own softer ring whenever it has focus (FIELD_CLASS). */
+@utility focus-ring {
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 0;
+  }
 }
 
 @layer utilities {
@@ -844,21 +1116,13 @@ html.dragging-resize * {
     font-weight: 400;
   }
 
-  /* Controls — a square icon button and the icon inside it, both tracking the
-     interface scale.
-
-     Text tokens scale and control boxes did not, so at 200% an icon button stayed
-     28px while everything around it doubled: the calendar's view switcher collapsed
-     into a row of dense, touching squares with no gap to aim at. A control the user
-     turned the text up to reach is the last thing that should stay small.
-
-     Only the box. The icon inside already rides `--ui-text-scale` through the
-     `zoom` rule on `.lucide` further down, so sizing it here would scale it
-     twice. What was missing is the square it sits in, which stayed 28px while
-     the icon grew — hence a row of controls that touched and overlapped. */
+  /* The icon button's box: 24pt, holding a 16pt glyph, the sidebar's icon slot, so the icon
+     buttons in the title-bar row line up across the three panes. Only the box rides the scale
+     here; the icon already does, through the `zoom` rule on `.lucide`, and sizing it here too
+     would scale it twice. */
   .ui-control {
-    height: calc(1.75rem * var(--ui-text-scale, 1));
-    width: calc(1.75rem * var(--ui-text-scale, 1));
+    height: calc(24px * var(--ui-text-scale, 1));
+    width: calc(24px * var(--ui-text-scale, 1));
     font-size: calc(14px * var(--ui-text-scale, 1));
   }
 
@@ -913,7 +1177,22 @@ html.dragging-resize * {
 html.theme-transitioning,
 html.theme-transitioning * {
   transition:
-    background-color 200ms ease,
-    color 200ms ease,
-    border-color 200ms ease !important;
+    background-color var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out) !important;
+}
+
+/* Settings: a hairline above each row of a card but its first, inset to the row's text as System
+   Settings draws it. A row is its card's first when it, and every wrapper between it and the card,
+   is a first child; anything else in the card, as a status line, draws no line of its own. A dense
+   card, as a popover's, sets its rows' tighter inset on `--settings-row-inset`. */
+[data-settings-card] [data-settings-row]:not(:first-child)::before,
+[data-settings-card] :not(:first-child) [data-settings-row]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: var(--settings-row-inset, calc(14px * var(--ui-text-scale, 1)));
+  height: 1px;
+  background: var(--border-hairline);
+  pointer-events: none;
 }

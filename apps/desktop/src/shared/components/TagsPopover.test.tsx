@@ -21,7 +21,7 @@ describe("TagsPopover", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Tags:/ }));
 
-    expect(await screen.findByPlaceholderText("Add a tag")).toBeVisible();
+    expect(await screen.findByPlaceholderText("Search or add a tag…")).toBeVisible();
     // The tooltip repeats what the open menu already shows, and it sits on top of it.
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
@@ -32,7 +32,7 @@ describe("TagsPopover", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Tags:/ }));
 
     const item = await screen.findByRole("button", { name: "#health" });
-    expect(item).toHaveClass("font-medium");
+    expect(item).toHaveAttribute("data-selected", "true");
     expect(screen.queryByText("Create")).not.toBeInTheDocument();
   });
 });

@@ -8,6 +8,7 @@ export type WorkspaceEvent =
   | "page:updated"
   | "page:merged"
   | "page:deleted"
+  | "page:replaced"
   | "folder:deleted"
   | "workspace:loaded";
 
@@ -18,6 +19,10 @@ export interface WorkspaceEventPayloadMap {
    *  what was `typed`. */
   "page:merged": { page: Page; typed: string };
   "page:deleted": string;
+  /** The page a person moved is now `to`, though `from` still exists: moving a repeating page's own
+   *  date puts that date on a copy and leaves the series on the head. Whatever showed `from`
+   *  follows to `to`, so the move reads as the page moving. */
+  "page:replaced": { from: string; to: string };
   /** A folder went to the trash with its pages. Its own event because the adapter soft-deletes those
    *  pages itself, so no page write announces them. */
   "folder:deleted": string;

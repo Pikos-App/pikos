@@ -12,6 +12,7 @@ import {
   mapYToDate,
   remapBlocksForCollapse,
   TITLE_MIN_WIDTH_PX,
+  uncoveredHeight,
 } from "@pikos/core";
 import { format, isSameDay } from "date-fns";
 import { Check } from "lucide-react";
@@ -27,6 +28,7 @@ import {
   BAR_EDGE_CLASSES,
   BLOCK_TIME_TEXT_CLASS,
   chipFolderStyle,
+  DROP_TARGET_CLASS,
   WEEKEND_TINT_CLASS,
 } from "../utils/calendarColors";
 import { NowIndicator } from "./NowIndicator";
@@ -40,7 +42,7 @@ const PILL_OUTER_EDGE_PAD = 2;
  * Pills hug the band's outer edge, leaving its inner edge clear for straddling blocks to intrude.
  */
 function makeCollapsedBandPill(
-  pageIds: string[],
+  blocks: CalendarBlock[],
   bandTop: number,
   bandHeight: number,
   edge: "top" | "bottom"
@@ -50,7 +52,7 @@ function makeCollapsedBandPill(
     edge === "top"
       ? bandTop + PILL_OUTER_EDGE_PAD
       : bandTop + bandHeight - pillHeight - PILL_OUTER_EDGE_PAD;
-  return { countOnly: false, height: pillHeight, leftPct: 0, pageIds, top, widthPct: 100 };
+  return { blocks, countOnly: false, height: pillHeight, leftPct: 0, top, widthPct: 100 };
 }
 
 export interface BlockDragStartInfo {
@@ -145,8 +147,8 @@ export function DayColumn({
 
   const rawBlocks = buildDayBlocks(pages, day, metrics);
   const {
-    bottomCollapsedPageIds,
-    topCollapsedPageIds,
+    bottomCollapsed,
+    topCollapsed,
     visible: blocks,
   } = remapBlocksForCollapse(rawBlocks, geometry, metrics.compactBlockHeight);
   const isToday = isSameDay(now, day);
@@ -181,10 +183,10 @@ export function DayColumn({
     blocks,
     columnWidth,
     metrics.compactBlockHeight,
-    metrics.zoom
+    metrics.zoom,
+    geometry.config.bottomCollapsed ? geometry.middleEnd : geometry.totalHeight
   );
   const blockKeyList = blockKeys(visibleBlocks, occurrences);
-  const pagesById = new Map(pages.map((p) => [p.id, p]));
 
   const [draft, setDraft] = useState<{ startY: number; endY: number } | null>(null);
 
@@ -310,7 +312,7 @@ export function DayColumn({
       {/* Drag-to-create is pointer-only; the keyboard equivalent is Cmd+N (Quick Add). Can't use
           role="button" here: it would nest inside the interactive page blocks rendered as children. */}
       <div
-        className={cn("relative cursor-cell", isDropTarget && "bg-accent/30")}
+        className={cn("relative cursor-cell", isDropTarget && DROP_TARGET_CLASS)}
         onPointerDown={handlePointerDown}
         ref={containerRef}
         style={{ height: metrics.gridHeight }}
@@ -371,39 +373,22 @@ export function DayColumn({
         {dragGhost && (
           <div
             aria-hidden
-            className={cn(
-              "pointer-events-none absolute overflow-hidden opacity-80",
-              BAR_EDGE_CLASSES,
-              dragGhost.isCompact
-                ? "flex items-center gap-1 px-1.5"
-                : "flex flex-col items-start px-1.5 py-0.5"
-            )}
+            className="pointer-events-none absolute"
             data-drag-ghost
-            style={{
-              height: dragGhost.height,
-              left: 2,
-              right: 2,
-              top: dragGhost.top,
-              ...chipFolderStyle(dragGhost.folderColor),
-            }}
+            style={{ height: dragGhost.height, left: 2, right: 2, top: dragGhost.top }}
           >
-            {dragGhost.isCompact ? (
-              <>
-                <span
-                  className={cn(
-                    "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
-                    dragGhost.isDone ? "border-foreground/40 bg-foreground/10" : "border-current/30"
-                  )}
-                >
-                  {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
-                </span>
-                <span className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
-                  {dragGhost.title || "Untitled"}
-                </span>
-              </>
-            ) : (
-              <>
-                <div className="flex w-full min-w-0 items-center gap-1">
+            <div
+              className={cn(
+                "h-full w-full overflow-hidden opacity-80",
+                BAR_EDGE_CLASSES,
+                dragGhost.isCompact
+                  ? "flex items-center gap-1 px-1.5"
+                  : "flex flex-col items-start px-1.5 py-0.5"
+              )}
+              style={chipFolderStyle(dragGhost.folderColor)}
+            >
+              {dragGhost.isCompact ? (
+                <>
                   <span
                     className={cn(
                       "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
@@ -414,20 +399,38 @@ export function DayColumn({
                   >
                     {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
                   </span>
-                  <p className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
+                  <span className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
                     {dragGhost.title || "Untitled"}
-                  </p>
-                </div>
-                {dragGhost.height >= 40 && (
-                  <p className={cn("type-ui-sm mt-0.5 truncate", BLOCK_TIME_TEXT_CLASS)}>
-                    {formatTimeRange(
-                      mapYToDate(dragGhost.top, day, geometry),
-                      mapYToDate(dragGhost.top + dragGhost.height, day, geometry)
-                    )}
-                  </p>
-                )}
-              </>
-            )}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <div className="flex w-full min-w-0 items-center gap-1">
+                    <span
+                      className={cn(
+                        "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
+                        dragGhost.isDone
+                          ? "border-foreground/40 bg-foreground/10"
+                          : "border-current/30"
+                      )}
+                    >
+                      {dragGhost.isDone && <Check size={8} strokeWidth={2.5} />}
+                    </span>
+                    <p className="type-body-sm min-w-0 truncate font-semibold! text-(--event-ink)">
+                      {dragGhost.title || "Untitled"}
+                    </p>
+                  </div>
+                  {dragGhost.height >= 40 && (
+                    <p className={cn("type-ui-sm mt-0.5 truncate", BLOCK_TIME_TEXT_CLASS)}>
+                      {formatTimeRange(
+                        mapYToDate(dragGhost.top, day, geometry),
+                        mapYToDate(dragGhost.top + dragGhost.height, day, geometry)
+                      )}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         )}
 
@@ -481,32 +484,38 @@ export function DayColumn({
                 });
               }}
               onSettled={onBlockSettled}
+              uncoveredHeight={uncoveredHeight(block, visibleBlocks)}
               {...(resizeHeight !== undefined ? { resizeHeight } : {})}
             />
           );
         })}
-        {pills.map((pill) => (
+        {pills.map((pill, i) => (
+          // Keyed by place, so ticking, deleting or renaming a page in its open list, the first one
+          // included, keeps the list open.
           <OverflowPill
-            key={pill.pageIds[0]}
+            folderColors={folderColorMap}
+            key={i}
+            occurrences={occurrences}
             onOpen={onPageDoubleClick}
-            pagesById={pagesById}
             pill={pill}
           />
         ))}
 
-        {topCollapsedPageIds.length > 0 && (
+        {topCollapsed.length > 0 && (
           <OverflowPill
+            folderColors={folderColorMap}
+            occurrences={occurrences}
             onOpen={onPageDoubleClick}
-            pagesById={pagesById}
-            pill={makeCollapsedBandPill(topCollapsedPageIds, 0, geometry.topBandHeight, "top")}
+            pill={makeCollapsedBandPill(topCollapsed, 0, geometry.topBandHeight, "top")}
           />
         )}
-        {bottomCollapsedPageIds.length > 0 && (
+        {bottomCollapsed.length > 0 && (
           <OverflowPill
+            folderColors={folderColorMap}
+            occurrences={occurrences}
             onOpen={onPageDoubleClick}
-            pagesById={pagesById}
             pill={makeCollapsedBandPill(
-              bottomCollapsedPageIds,
+              bottomCollapsed,
               geometry.middleEnd,
               geometry.bottomBandHeight,
               "bottom"

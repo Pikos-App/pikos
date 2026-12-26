@@ -236,6 +236,83 @@ appTest("formatted content persists across page switches @smoke", async ({ app }
   await expect(editor.locator("em")).toHaveText("italic");
 });
 
+appTest(
+  "a trip to the calendar and back keeps the editor and its place on the page",
+  async ({ app }) => {
+    await quickAdd(app, "kept under the calendar");
+    const editor = await openEditorForPage(app, "kept under the calendar");
+    for (let line = 0; line < 60; line++) {
+      await app.keyboard.type(`line ${line}`);
+      await app.keyboard.press("Enter");
+    }
+    const scroller = editor.locator("xpath=ancestor::div[contains(@class, 'overflow-y-auto')][1]");
+    await scroller.evaluate((el) => {
+      el.scrollTop = 400;
+    });
+    await editor.evaluate((el) => {
+      Object.assign(el, { keptAcrossTheCalendar: true });
+    });
+
+    await app.keyboard.press(mod("Mod+Shift+c"));
+    await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
+    await app.keyboard.press(mod("Mod+Shift+c"));
+    await expect(editor).toBeVisible();
+
+    expect(await editor.evaluate((el) => "keptAcrossTheCalendar" in el)).toBe(true);
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBe(400);
+  }
+);
+
+appTest(
+  "typing keeps a third of the pane clear below the line, and a click near the bottom leaves the page still",
+  { tag: ["@EDIT-33:2"] },
+  async ({ app }) => {
+    await quickAdd(app, "a long page");
+    const editor = await openEditorForPage(app, "a long page");
+    for (let line = 0; line < 40; line++) {
+      await app.keyboard.type(`line ${line}`);
+      await app.keyboard.press("Enter");
+    }
+    await app.keyboard.type("the line being typed");
+    const scroller = editor.locator("xpath=ancestor::div[contains(@class, 'overflow-y-auto')][1]");
+    const afterFrames = () =>
+      scroller.evaluate(
+        (el) =>
+          new Promise<number>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve(el.scrollTop)));
+          })
+      );
+
+    await appTest.step("EDIT-33 the typed line sits a third of the pane up", async () => {
+      await afterFrames();
+      const { caretBottom, pane } = await scroller.evaluate((el) => ({
+        caretBottom: window.getSelection()!.getRangeAt(0).getClientRects()[0]!.bottom,
+        pane: el.getBoundingClientRect().toJSON() as DOMRect,
+      }));
+
+      expect(pane.bottom - caretBottom).toBeGreaterThanOrEqual(pane.height / 3 - 1);
+    });
+
+    await appTest.step("EDIT-33 clicking a line by the bottom edge doesn't scroll", async () => {
+      await scroller.evaluate((el) => {
+        el.scrollTop = 0;
+      });
+      const lowest = await scroller.evaluate((el) => {
+        const bottom = el.getBoundingClientRect().bottom;
+        const fits = [...el.querySelectorAll(".ProseMirror p")].map(
+          (p) => p.getBoundingClientRect().bottom <= bottom
+        );
+        return fits.lastIndexOf(true);
+      });
+      const scrollBefore = await afterFrames();
+
+      await editor.locator("p").nth(lowest).click();
+
+      expect(await afterFrames()).toBe(scrollBefore);
+    });
+  }
+);
+
 // Search drains pending writes through the same flush a quit and a window close run.
 appTest("words typed a moment ago are written before a flush returns", async ({ app }) => {
   await quickAdd(app, "Field notes");
@@ -348,7 +425,7 @@ appTest("bubble toolbar inserts a link around the selection", async ({ app }) =>
   await expect(bubble).toBeVisible();
   await bubble.getByRole("button", { name: "Link" }).click();
 
-  const urlInput = app.locator(".link-popover-input");
+  const urlInput = app.getByPlaceholder("Paste or type a URL…");
   await expect(urlInput).toBeVisible();
   await urlInput.fill("https://pikos.app");
   await app.keyboard.press("Enter");
@@ -381,7 +458,12 @@ appTest(
     await appTest.step("EDIT-32 More files the open page in a folder", async () => {
       await more.click();
       await app.getByRole("menuitem", { name: "Move to folder" }).click();
-      await app.getByRole("menuitem", { name: "Inbox" }).click();
+      // This submenu opens to the menu's left, and a pointer that jumps there from the trigger in
+      // one move closes it before the click lands, so the pointer travels there as a person's does.
+      const inbox = app.getByRole("menuitemradio", { name: "Inbox" });
+      const box = (await inbox.boundingBox())!;
+      await app.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+      await inbox.click();
       await expect(app.getByRole("button", { name: "Folder: Inbox" })).toBeVisible();
     });
 
@@ -405,15 +487,15 @@ appTest(
     await openEditorForPage(app, "Deep work");
     const hiddenListRow = app.locator("[inert] [data-page-list-item]").getByText("Deep work");
 
-    await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
     await expect(hiddenListRow).toHaveCount(0);
 
     await app.getByRole("button", { name: "Start focus timer" }).click();
-    await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
     await expect(hiddenListRow).toHaveCount(1);
 
     await app.getByRole("button", { name: "Stop focus timer" }).click();
-    await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
     await expect(hiddenListRow).toHaveCount(0);
   }
 );
@@ -428,13 +510,27 @@ appTest(
     await openEditorForPage(app, "Deep work");
 
     await app.getByRole("button", { name: "Start focus timer" }).click();
-    await app.getByRole("button", { name: "Expand sidebar" }).click();
-    await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+    await app.getByRole("button", { name: "Show sidebar" }).click();
+    await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
 
     await app.getByRole("button", { name: "Stop focus timer" }).click();
-    await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
   }
 );
+
+appTest("showing the calendar ends a focus session and brings back the panels", async ({ app }) => {
+  await quickAdd(app, "Deep work");
+  await openEditorForPage(app, "Deep work");
+
+  await app.getByRole("button", { name: "Start focus timer" }).click();
+  await app.getByRole("button", { name: "Show calendar" }).click();
+  await expect(app.getByRole("status", { name: "Under 30 seconds, not recorded" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
+  await expect(app.locator("[data-page-list-item]").getByText("Deep work")).toBeVisible();
+
+  await app.getByRole("button", { name: "Show page" }).click();
+  await expect(app.getByRole("button", { name: "Start focus timer" })).toBeVisible();
+});
 
 /** One second over the 30 s below which a session is discarded unrecorded. */
 const PAST_THE_RECORDING_FLOOR_MS = 31_000;
@@ -460,19 +556,19 @@ appTest(
 
     await appTest.step("EDIT-23 an open sidebar comes back open", async () => {
       await relaunchMidSession(PAST_THE_RECORDING_FLOOR_MS);
-      await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
     });
 
     await appTest.step("EDIT-23 a collapsed sidebar stays collapsed", async () => {
       await app.keyboard.press(mod("Mod+\\"));
-      await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
       await relaunchMidSession(0);
-      await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
     });
 
     await appTest.step("EDIT-23 neither session was recorded", async () => {
-      await app.getByRole("button", { name: "Expand sidebar" }).click();
-      await app.getByRole("button", { name: "Open settings" }).click();
+      await app.getByRole("button", { name: "Show sidebar" }).click();
+      await app.getByRole("button", { exact: true, name: "Settings" }).click();
       const settings = app.getByRole("region", { name: "Settings" });
       await settings.getByRole("button", { exact: true, name: "Your data" }).click();
       await expect(settings.getByRole("group", { name: "Focus: not used" })).toBeVisible();

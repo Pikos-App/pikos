@@ -1,17 +1,22 @@
 import type { PageSummary } from "@pikos/core";
 import { formatDateOnly } from "@pikos/core";
+import { MockStorageAdapter } from "@pikos/core/testing";
 import { act, waitFor } from "@testing-library/react";
 import { addDays, startOfDay } from "date-fns";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
 import { useWorkspace } from "@/shared/context/WorkspaceContext";
+import { subscribeNotices } from "@/shared/events/noticeBus";
 import { renderHookWithProviders } from "@/test/renderWithProviders";
 import { usePagesNow } from "@/test/usePagesNow";
 
 import { usePageRowActions } from "./usePageRowActions";
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
 
 async function setup() {
   const hook = renderHookWithProviders(() => ({
@@ -149,5 +154,65 @@ describe("usePageRowActions", () => {
 
     await waitFor(() => expect(pageNow(hook, id).scheduledStart).toBe("2099-03-04T09:00:00"));
     expect(pageNow(hook, id).scheduledEnd).toBe("2099-03-04T10:00:00");
+  });
+
+  async function twoRepeatingAndOneDated(hook: Hook): Promise<string[]> {
+    const { pages } = hook.result.current;
+    const start = "2099-03-04T09:00:00";
+    const ids: string[] = [];
+    await act(async () => {
+      for (const title of ["Standup", "Walk", "Dentist"]) {
+        const page = await pages.createPage({ title });
+        await pages.scheduleOnce(page.id, start);
+        ids.push(page.id);
+      }
+      for (const pageId of ids.slice(0, 2)) {
+        await pages.createRecurrence({
+          pageId,
+          rrule: "FREQ=DAILY",
+          scheduledStart: start,
+          timezone: "America/New_York",
+        });
+      }
+    });
+
+    return ids;
+  }
+
+  it("gives every page its date and repeat back when Undo comes before the clearing is done", async () => {
+    const hook = await setup();
+    const ids = await twoRepeatingAndOneDated(hook);
+    const repeat = vi.spyOn(MockStorageAdapter.prototype, "createRecurrenceRule");
+
+    act(() => hook.result.current.actions.clearDates(ids.map((id) => pageNow(hook, id))));
+    pressUndo(hook, "Cleared 3 dates");
+
+    await waitFor(() => expect(repeat).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(hook.result.current.pages.recurrenceRules.map((r) => r.pageId)).toEqual(
+        ids.slice(0, 2)
+      )
+    );
+    expect(ids.map((id) => pageNow(hook, id).scheduledStart)).toEqual(
+      ids.map(() => "2099-03-04T09:00:00")
+    );
+  });
+
+  it("says so when Undo can't bring a repeat back", async () => {
+    const hook = await setup();
+    const [standup] = await twoRepeatingAndOneDated(hook);
+    const notices: string[] = [];
+    const stop = subscribeNotices((label) => notices.push(label));
+    vi.spyOn(MockStorageAdapter.prototype, "createRecurrenceRule").mockRejectedValue(
+      new Error("disk full")
+    );
+
+    act(() => hook.result.current.actions.clearDates([pageNow(hook, standup!)]));
+    pressUndo(hook, "“Standup” no longer repeats or has a date");
+
+    await waitFor(() =>
+      expect(notices).toEqual([expect.stringContaining("bringing back a repeat")])
+    );
+    stop();
   });
 });

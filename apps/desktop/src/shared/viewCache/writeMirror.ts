@@ -17,7 +17,9 @@ export class WriteMirror {
 
   constructor(
     private readonly store: PageStore,
-    private readonly read: (ids: string[]) => Promise<PageSummary[]>
+    private readonly read: (ids: string[]) => Promise<PageSummary[]>,
+    /** A write gave the page a date, which can put it on a calendar range that never held it. */
+    private readonly dated: (id: string) => void = () => {}
   ) {}
 
   capture(apply: () => void): number[] {
@@ -68,7 +70,7 @@ export class WriteMirror {
       for (const key of Object.keys(page) as (keyof PageSummary)[]) {
         if (page[key] !== old[key]) Object.assign(fields, { [key]: page[key] });
       }
-      this.record(writes, page.id, this.store.write(page.id, fields));
+      this.recordFields(writes, page.id, fields);
     }
     for (const id of before.keys()) {
       if (!after.has(id) && this.store.has(id))
@@ -82,7 +84,7 @@ export class WriteMirror {
   patch(id: string, fields: Partial<PageSummary>): void {
     const writes = this.recording;
     if (!writes || !this.store.has(id)) return;
-    this.record(writes, id, this.store.write(id, fields));
+    this.recordFields(writes, id, fields);
   }
 
   confirmRow(row: PageSummary): void {
@@ -118,5 +120,12 @@ export class WriteMirror {
   private record(writes: number[], pageId: string, write: number): void {
     writes.push(write);
     this.pageOf.set(write, pageId);
+  }
+
+  /** Record a write of `fields`, telling `dated` when they give the page a date. */
+  private recordFields(writes: number[], pageId: string, fields: Partial<PageSummary>): void {
+    this.record(writes, pageId, this.store.write(pageId, fields));
+    const isDated = "scheduledStart" in fields && !!this.store.get(pageId)?.scheduledStart;
+    if (isDated) this.dated(pageId);
   }
 }

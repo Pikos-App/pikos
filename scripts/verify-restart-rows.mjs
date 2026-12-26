@@ -107,7 +107,7 @@ runRows(() => {
     "the screen shows the first launch and not the marker",
     eventually(() => {
       const screen = drive("read");
-      return screen.includes("Try it") && !screen.includes("TRASH-09 marker");
+      return screen.includes("Add a page") && !screen.includes("TRASH-09 marker");
     })
   );
   pid = afterDelete;

@@ -6,6 +6,8 @@
 import {
   type ColorScheme,
   type Contrast,
+  duration,
+  easing,
   em,
   fontStack,
   hex,
@@ -19,7 +21,6 @@ import {
   type TokenDefinition,
   type TokenGroup,
   type TokenValue,
-  transition,
   transparent,
   typeStyle,
 } from "./token-types.ts";
@@ -29,6 +30,13 @@ function scale(
   stops: readonly (readonly [number | string, string])[]
 ): readonly TokenDefinition[] {
   return stops.map(([stop, value]) => ({ name: `color-${prefix}-${stop}`, value: hex(value) }));
+}
+
+/** Find-in-page's amber, the same in both themes so a match reads the same on either ground. */
+function findMatch(name: string, percent: number): TokenDefinition {
+  const value = mix("srgb", hex("#d9a514"), percent, transparent);
+
+  return { dark: value, name, value };
 }
 
 function alias(name: string, from: string): TokenDefinition {
@@ -138,7 +146,9 @@ export const PRIMITIVE_GROUPS: readonly TokenGroup[] = [
     ],
   },
   {
-    comment: ["Folder / category palette (fixed set, user-assignable)"],
+    comment: [
+      "Folder / category palette (fixed set, user-assignable), and grey for a page in no folder",
+    ],
     tokens: scale("folder", [
       ["red", "#d9577a"],
       ["orange", "#e09b4a"],
@@ -148,6 +158,7 @@ export const PRIMITIVE_GROUPS: readonly TokenGroup[] = [
       ["blue", "#539bf5"],
       ["purple", "#9b8ae8"],
       ["pink", "#db6c9e"],
+      ["none", "#908f8a"],
     ]),
   },
   {
@@ -178,8 +189,20 @@ export const PRIMITIVE_GROUPS: readonly TokenGroup[] = [
 
 const SELECTION_TINT = hex("#2dd4a8");
 
-/** A strong ease-out: motion lands almost at once and settles, so a 120ms change never feels slow. */
-const STRONG_EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+/**
+ * The one curve every moment eases on, an ease-out quart. It answers a click at once, but spends
+ * long enough in the middle of a move for the eye to follow it; a stronger ease-out looks finished
+ * in a third of its length, so the motion barely registers.
+ */
+export const EASE_OUT_POINTS = [0.25, 1, 0.5, 1] as const;
+export const EASE_OUT = `cubic-bezier(${EASE_OUT_POINTS.join(", ")})`;
+
+/**
+ * The motion scale, in ms. Quick is for hover and press feedback and for anything leaving; base for
+ * a row gliding or a popover arriving; slow for a dialog presenting or a long glide. Nothing waits
+ * on any of them: the result is on screen and focusable in the first frame.
+ */
+export const MOTION = { base: 240, quick: 150, slow: 320 } as const;
 
 /** One value for both schemes, since its ring is a themed hairline. */
 const POPOVER_SHADOW = shadow(
@@ -302,8 +325,44 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         name: "surface-content",
         value: hex("#fbfbf9"),
       },
+      {
+        dark: hex("#1b1b19"),
+        doc: "Settings' window, the ground its cards sit on, as System Settings draws it. In light a shade under the white cards and a shade over the sidebar, so the nav still reads as a sidebar; dark keeps the content ground.",
+        name: "surface-settings",
+        value: hex("#f8f7f5"),
+      },
+      {
+        dark: hex("#2c2c2a"),
+        doc: "A Settings card. Dark is a step over the popover grey, which is only a shade off the sidebar, and still leaves a raised button 1.5:1 off the card.",
+        name: "surface-settings-card",
+        value: hex("#ffffff"),
+      },
       { dark: hex("#262624"), name: "surface-popover", value: hex("#ffffff") },
+      {
+        dark: hex("#262624"),
+        doc: "A popover whose rows sit in cards, as the scheduling pickers' do. In light the sidebar's grey, so the white cards read by their fill as Settings' do; dark keeps the popover's ground, which must stay lighter than the window it floats over.",
+        name: "surface-popover-grouped",
+        value: hex("#f3f2ef"),
+      },
       { dark: rgba(255, 255, 255, 0.07), name: "surface-chip", value: hex("#f3f2ef") },
+      {
+        dark: hex("#4a4a47"),
+        doc: "A control lifted off a chip-filled track or the window. In dark it is a clear step lighter than a track, as the Mac's buttons are: the lightest that keeps a picker's tertiary chevron at 3:1 on it.",
+        name: "surface-raised",
+        value: hex("#ffffff"),
+      },
+      {
+        dark: hex("#fca5a5"),
+        doc: "A destructive word on a raised control, as Reset and Delete in Settings. Dark's raised fill is light enough that the overdue red falls under 4.5:1 on it.",
+        name: "text-destructive-raised",
+        value: hex("#b91c1c"),
+      },
+      {
+        dark: hex("#2dd4a8"),
+        doc: "The word Now on the page on now, in the now line's teal. Light is a step deeper than text-action, which falls under 4.5:1 on a hover or the sidebar's selection.",
+        name: "text-now",
+        value: hex("#0f7259"),
+      },
       {
         dark: rgba(255, 255, 255, 0.06),
         doc: "A hover in the sidebar. Its ground is a shade off the content's, which leaves no room for a stronger fill before grey text falls below 4.5:1.",
@@ -312,9 +371,15 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
       },
       {
         dark: rgba(255, 255, 255, 0.09),
-        doc: "A hover on the list and the page: rows and ghost buttons. The strongest fill that keeps grey text at 4.5:1 on the content ground.",
+        doc: "A hover on a ghost button in the list and the page, where the fill marks a small target. The strongest fill that keeps grey text at 4.5:1 on the content ground.",
         name: "surface-content-hover",
         value: rgba(22, 22, 19, 0.1),
+      },
+      {
+        dark: rgba(255, 255, 255, 0.05),
+        doc: "A hover on a list row, at the sidebar's weight. Lighter than the selection, so the row that is open leads and the one under the pointer only reads as a target.",
+        name: "surface-row-hover",
+        value: rgba(22, 22, 19, 0.045),
       },
       {
         dark: rgba(255, 255, 255, 0.045),
@@ -347,7 +412,21 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         name: "border-hairline-strong",
         value: rgba(22, 22, 19, 0.14),
       },
-      { dark: rgba(255, 255, 255, 0.06), name: "border-grid", value: rgba(22, 22, 19, 0.06) },
+      {
+        contrast: { dark: rgba(255, 255, 255, 0.18), light: rgba(22, 22, 19, 0.16) },
+        dark: rgba(255, 255, 255, 0.06),
+        name: "border-grid",
+        value: rgba(22, 22, 19, 0.06),
+      },
+      {
+        dark: rgba(0, 0, 0, 0.22),
+        doc: "A segmented control's track on a card already filled with the chip tint: a step darker than the card.",
+        name: "surface-track-on-card",
+        value: rgba(22, 22, 19, 0.06),
+      },
+      findMatch("surface-find-match", 30),
+      findMatch("surface-find-match-active", 55),
+      findMatch("border-find-match-active", 70),
       {
         dark: rgba(0, 0, 0, 0.25),
         doc: "What dims the window behind Quick Add and search, light enough that it still reads.",
@@ -434,13 +513,25 @@ export const SEMANTIC_GROUPS: readonly TokenGroup[] = [
         ),
       },
       { dark: POPOVER_SHADOW, name: "shadow-app-popover", value: POPOVER_SHADOW },
+      {
+        dark: shadow(layer(0, 1, 2, 0, rgba(0, 0, 0, 0.25))),
+        doc: "A switch's white thumb, the same in both themes so it reads on the teal track.",
+        name: "shadow-switch-thumb",
+        value: shadow(layer(0, 1, 2, 0, rgba(0, 0, 0, 0.25))),
+      },
     ],
   },
   {
-    comment: ["Transitions (used via var())"],
+    comment: ["Motion (used via var())"],
     tokens: [
-      { name: "transition-fast", value: transition(120, STRONG_EASE_OUT) },
-      { name: "transition-normal", value: transition(200, STRONG_EASE_OUT) },
+      {
+        doc: "Tailwind's own `ease-out` reads this name too, so that utility takes the one curve.",
+        name: "ease-out",
+        value: easing(EASE_OUT),
+      },
+      { name: "motion-quick", value: duration(MOTION.quick) },
+      { name: "motion-base", value: duration(MOTION.base) },
+      { name: "motion-slow", value: duration(MOTION.slow) },
     ],
   },
   {
@@ -540,10 +631,16 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       "surface-selected",
       "surface-nav-selected",
       "surface-content",
+      "surface-settings",
+      "surface-settings-card",
       "surface-popover",
+      "surface-popover-grouped",
       "surface-chip",
+      "surface-track-on-card",
+      "surface-raised",
       "surface-hover-fill",
       "surface-content-hover",
+      "surface-row-hover",
       "surface-popover-hover",
       "surface-row-selected",
       "surface-sidebar-selected",
@@ -605,6 +702,8 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
       { from: "text-due-soon", name: "due-soon" },
       { from: "text-overdue", name: "overdue" },
       { from: "text-action", name: "action" },
+      { from: "text-now", name: "now" },
+      { from: "text-destructive-raised", name: "destructive-raised" },
     ],
     comment: ["Short aliases (avoid double text- prefix)"],
   },
@@ -647,6 +746,14 @@ export const TAILWIND_ALIAS_GROUPS: readonly TailwindAliasGroup[] = [
     comment: ["shadcn/ui backward-compatible aliases"],
   },
 ];
+
+/** Tailwind's defaults for a transition utility that names no length or curve, such as a bare
+ *  `transition-colors`, pointed at the motion scale. */
+export const TAILWIND_MOTION_DEFAULTS: readonly { readonly name: string; readonly from: string }[] =
+  [
+    { from: "motion-quick", name: "default-transition-duration" },
+    { from: "ease-out", name: "default-transition-timing-function" },
+  ];
 
 function index(groups: readonly TokenGroup[]): ReadonlyMap<string, TokenDefinition> {
   return new Map(groups.flatMap((g) => g.tokens.map((t) => [t.name, t] as const)));

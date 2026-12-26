@@ -29,15 +29,15 @@ export const TIMED_EXAMPLES = [
 ];
 export const REPEATING_EXAMPLE = "water the plants every sunday 10am";
 
+/** A page reminder of this many minutes means it never reminds. */
+const NEVER_REMIND = -1;
+
 /** Names iCloud sync only in a build whose Settings offers it. */
 function privacyLine(): string {
   const exception = __PIKOS_ICLOUD_SYNC__ ? " unless you turn on iCloud sync" : "";
 
   return `Your pages stay on this device${exception}. There is no account, and nothing is tracked.`;
 }
-
-/** A page reminder of this many minutes means it never reminds. */
-const NEVER_REMIND = -1;
 
 /** A combo as running text, written the way the app's own shortcut hints write it: "⌘N" on Mac, "Ctrl+N" elsewhere. */
 function shortcut(combo: string): string {

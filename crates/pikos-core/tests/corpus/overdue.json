@@ -1,7 +1,7 @@
 {
   "cases": [
     {
-      "label": "Moved 4 pages to today. Left 1 page set by a synced calendar",
+      "label": "Moved 4 pages to today, including 1 repeating page. Left 1 page set by a synced calendar",
       "plan": {
         "moves": [
           {
@@ -38,7 +38,7 @@
       "ref": "sun_noon"
     },
     {
-      "label": "Moved 6 pages to today. Left 1 page set by a synced calendar",
+      "label": "Moved 6 pages to today, including 1 repeating page. Left 1 page set by a synced calendar",
       "plan": {
         "moves": [
           {
@@ -87,7 +87,7 @@
       "ref": "wed_noon"
     },
     {
-      "label": "Moved 6 pages to today. Left 1 page set by a synced calendar",
+      "label": "Moved 6 pages to today, including 1 repeating page. Left 1 page set by a synced calendar",
       "plan": {
         "moves": [
           {
@@ -136,7 +136,7 @@
       "ref": "mon_morning"
     },
     {
-      "label": "Moved 7 pages to today. Left 1 page set by a synced calendar",
+      "label": "Moved 7 pages to today, including 1 repeating page. Left 1 page set by a synced calendar",
       "plan": {
         "moves": [
           {
@@ -191,7 +191,7 @@
       "ref": "sat_late"
     },
     {
-      "label": "Moved 8 pages to today. Left 1 page set by a synced calendar",
+      "label": "Moved 8 pages to today, including 1 repeating page. Left 1 page set by a synced calendar",
       "plan": {
         "moves": [
           {
@@ -262,7 +262,7 @@
       "ref": "leap_day"
     },
     {
-      "label": "Moved 8 pages to today. Left 1 page set by a synced calendar",
+      "label": "Moved 8 pages to today, including 1 repeating page. Left 1 page set by a synced calendar",
       "plan": {
         "moves": [
           {

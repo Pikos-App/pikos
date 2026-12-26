@@ -6,9 +6,12 @@ import {
   pointerWithin,
 } from "@dnd-kit/core";
 import { shouldHideSidebar, shouldOverlayPageList } from "@pikos/core";
+import { MOTION } from "@pikos/ui";
 import { AnimatePresence, motion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
+import { FLOATING_CLASS, FLOATING_SHADOW_CLASS } from "@/shared/components/floatingPanel";
+import { FolderSwatch } from "@/shared/components/FolderSwatch";
 import { IS_MACOS } from "@/shared/constants/platform";
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 import { useCalendarDnD } from "@/shared/context/CalendarDnDContext";
@@ -19,6 +22,7 @@ import { useIsFullscreen } from "@/shared/hooks/useIsFullscreen";
 import { useLayoutMode } from "@/shared/hooks/useLayoutMode";
 import { SIDEBAR_PANEL } from "@/shared/hooks/useSidebarWidth";
 import { useWindowWidth } from "@/shared/hooks/useWindowWidth";
+import { tween } from "@/shared/motion/tween";
 
 import { besideCursor } from "../besideCursor";
 import { usePanelResize } from "../hooks/usePanelResize";
@@ -52,10 +56,6 @@ export function ThreePanelLayout() {
   const { textScale } = useInterfaceSettings();
   const hideSidebar = shouldHideSidebar(layoutMode);
   const pageListOverlay = shouldOverlayPageList(layoutMode);
-
-  // The drawer is only rendered at the sm breakpoint — gating here lets us
-  // avoid resetting the underlying state when the viewport grows.
-  const drawerVisible = pageListOverlay && pageListDrawerOpen;
 
   // Custom collision: check what's under the pointer, then pick the closest center among those, so
   // folder droppables don't activate while the cursor is in the page list panel. Over the calendar,
@@ -160,39 +160,55 @@ export function ThreePanelLayout() {
 
           <EditorPanel />
 
-          <AnimatePresence>
-            {drawerVisible && (
-              <>
-                <motion.div
-                  animate={{ opacity: 1 }}
-                  aria-hidden
-                  className="absolute inset-0 z-40 bg-background/60"
-                  exit={{ opacity: 0 }}
-                  initial={{ opacity: 0 }}
-                  onClick={() => setPageListDrawerOpen(false)}
-                  transition={{ duration: 0.15 }}
-                />
-                <motion.div
-                  animate={{ x: 0 }}
-                  className="absolute inset-y-0 left-0 z-50 w-[280px] shadow-xl"
-                  exit={{ x: "-100%" }}
-                  initial={{ x: "-100%" }}
-                  transition={PANEL_SPRING}
-                >
-                  <MiddlePanel onResizeStart={mid.onResizeStart} width={280} />
-                </motion.div>
-              </>
-            )}
-          </AnimatePresence>
+          {/* Unmounted with the narrow layout, so a widened window doesn't slide the drawer out while
+              the inline list is already up: two lists would both answer the keys. */}
+          {pageListOverlay && (
+            <AnimatePresence>
+              {pageListDrawerOpen && (
+                <>
+                  <motion.div
+                    animate={{ opacity: 1 }}
+                    aria-hidden
+                    className="absolute inset-0 z-40 bg-background/60"
+                    exit={{ opacity: 0 }}
+                    initial={{ opacity: 0 }}
+                    onClick={() => setPageListDrawerOpen(false)}
+                    transition={tween(MOTION.slow)}
+                  />
+                  <motion.div
+                    animate={{ x: 0 }}
+                    className="absolute inset-y-0 left-0 z-50 w-[280px] shadow-(--shadow-app-lg)"
+                    exit={{ x: "-100%" }}
+                    initial={{ x: "-100%" }}
+                    transition={PANEL_SPRING}
+                  >
+                    <MiddlePanel onResizeStart={mid.onResizeStart} width={280} />
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
+          )}
         </div>
       </div>
 
       <DragOverlay dropAnimation={null} modifiers={activePageData ? [besideCursor] : []}>
         {activePageData && !isDraggingOverCalendar ? (
           <div
-            className="flex cursor-grabbing items-center gap-2 rounded bg-popover px-2 py-1.5 text-sm font-medium text-popover-foreground shadow-lg ring-1 ring-border"
+            // The shadow sits on its own layer so the lift can fade it in.
+            className={cn(
+              "animate-lift relative flex origin-top-left cursor-grabbing items-center gap-2 px-2 py-1.5 text-sm font-medium",
+              FLOATING_CLASS,
+              "shadow-none"
+            )}
             data-testid="page-drag-ghost"
           >
+            <span
+              aria-hidden
+              className={cn(
+                "animate-shadow-in pointer-events-none absolute inset-0 rounded-[inherit]",
+                FLOATING_SHADOW_CLASS
+              )}
+            />
             {activePageData.title || "Untitled"}
             {draggedPageCount > 1 && (
               <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground">
@@ -201,13 +217,13 @@ export function ThreePanelLayout() {
             )}
           </div>
         ) : activeFolderData ? (
-          <div className="flex cursor-grabbing items-center gap-2 rounded bg-popover px-2 py-1.5 text-sm text-accent-foreground opacity-50 shadow-lg ring-1 ring-border">
-            <span
-              className="color-dot h-2 w-2 shrink-0 rounded-full"
-              style={{
-                backgroundColor: activeFolderData.color ?? "hsl(var(--muted-foreground) / 0.4)",
-              }}
-            />
+          <div
+            className={cn(
+              "flex cursor-grabbing items-center gap-2 px-2 py-1.5 text-sm opacity-50",
+              FLOATING_CLASS
+            )}
+          >
+            <FolderSwatch color={activeFolderData.color} />
             {activeFolderData.name}
           </div>
         ) : null}

@@ -70,7 +70,7 @@ struct TrashSheet: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { page in
-                Text("“\(page.displayTitle)” will be gone for good. This cannot be undone.")
+                Text("“\(page.displayTitle)” will be gone for good. You can’t undo this.")
             }
             .restoreToCalendarQuestion($restoringToCalendar, onRestore: restore)
             .confirmationDialog("Empty the trash?", isPresented: $isAskingToEmpty, titleVisibility: .visible) {
@@ -174,7 +174,7 @@ struct TrashSheet: View {
         return hasCalendarPages
             ? String(
                 localized: "Every page in the trash will be gone for good, except the ones a connected calendar still owns. Those stay so the calendar can't put them back.")
-            : String(localized: "Every page in the trash will be gone for good. This cannot be undone.")
+            : String(localized: "Every page in the trash will be gone for good. You can’t undo this.")
     }
 
     private func accessibleLabel(_ page: TrashedPage) -> String {
@@ -191,7 +191,7 @@ struct TrashSheet: View {
     /// So the retention sentence holds only for native pages, and the second appears only when a
     /// mirror row is on screen.
     private var retentionFooter: String {
-        let base = String(localized: "Pages are removed permanently after \(store.trashRetentionDays) days.")
+        let base = String(localized: "Deleted pages go after \(store.trashRetentionDays) days.")
         guard pages.contains(where: \.isSynced) else { return base }
         return base + " " + String(localized: "Pages from a calendar stay here until they're deleted in the calendar.")
     }

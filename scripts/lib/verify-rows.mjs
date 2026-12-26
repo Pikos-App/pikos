@@ -30,6 +30,13 @@ export function drive(...args) {
   return run.stdout.trim();
 }
 
+/** Whether the window is as big as macOS lets a full-screen one be: a display with a notch keeps the
+ *  strip beside it, so there the window stops short of the screen's height. */
+export function fillsScreen() {
+  const fills = "innerWidth === screen.width && innerHeight >= screen.availHeight";
+  return drive("eval", `return ${fills};`) === "true";
+}
+
 export function pidOf(waitOutput) {
   const match = /^pid (\d+),/.exec(waitOutput);
   if (!match) throw new Error(`no pid in: ${waitOutput}`);

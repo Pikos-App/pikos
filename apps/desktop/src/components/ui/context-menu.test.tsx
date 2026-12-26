@@ -55,3 +55,38 @@ describe("ContextMenuContent", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 });
+
+describe("ContextMenuItem", () => {
+  function openWith(onSelect: (event: Event) => void) {
+    render(
+      <ContextMenu>
+        <ContextMenuTrigger>Row</ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuItem onSelect={onSelect}>Rename</ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+    );
+    fireEvent.contextMenu(screen.getByText("Row"));
+  }
+
+  it("marks the item a pick closes the menu on, after running the pick", async () => {
+    const onSelect = vi.fn();
+    openWith(onSelect);
+    const item = await screen.findByRole("menuitem", { name: "Rename" });
+
+    fireEvent.click(item);
+
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(item).toHaveAttribute("data-picked");
+  });
+
+  it("leaves unmarked a pick that keeps the menu open", async () => {
+    openWith((event) => event.preventDefault());
+    const item = await screen.findByRole("menuitem", { name: "Rename" });
+
+    fireEvent.click(item);
+
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(item).not.toHaveAttribute("data-picked");
+  });
+});

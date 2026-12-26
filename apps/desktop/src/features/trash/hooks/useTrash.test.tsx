@@ -87,6 +87,53 @@ describe("useTrash", () => {
     expect(restored!.folderId).toBeNull();
   });
 
+  it("empties an open trash when the trash is emptied from somewhere else", async () => {
+    const hook = renderHookWithProviders(() => ({
+      elsewhere: useTrash(false),
+      open: useTrash(true),
+      pages: usePagesNow(),
+    }));
+    await waitFor(() => expect(hook.result.current.open.loading).toBe(false));
+    await act(async () => {
+      const page = await hook.result.current.pages.createPage({ title: "Doomed" });
+      await hook.result.current.pages.softDeletePage(page.id);
+    });
+    await waitFor(() => expect(hook.result.current.open.entries).toHaveLength(1));
+
+    await act(async () => {
+      await hook.result.current.elsewhere.emptyTrash();
+    });
+
+    await waitFor(() => expect(hook.result.current.open.entries).toEqual([]));
+  });
+
+  it("says whether a restore landed, so the caller moves on only after one that did", async () => {
+    const hook = renderHookWithProviders(() => ({
+      pages: usePagesNow(),
+      trash: useTrash(true),
+      workspace: useWorkspace(),
+    }));
+    await waitFor(() => expect(hook.result.current.trash.loading).toBe(false));
+    let id = "";
+    await act(async () => {
+      const page = await hook.result.current.pages.createPage({ title: "Doomed" });
+      id = page.id;
+      await hook.result.current.pages.softDeletePage(id);
+    });
+    const storage = hook.result.current.workspace.storage!;
+    vi.spyOn(storage, "restorePage").mockRejectedValueOnce(new Error("disk I/O error"));
+
+    let failed: boolean | undefined;
+    let landed: boolean | undefined;
+    await act(async () => {
+      failed = await hook.result.current.trash.restore(id);
+      landed = await hook.result.current.trash.restore(id);
+    });
+
+    expect(failed).toBe(false);
+    expect(landed).toBe(true);
+  });
+
   it("does not read the trash while it is closed", async () => {
     const hook = renderHookWithProviders(() => ({
       pages: usePages(),

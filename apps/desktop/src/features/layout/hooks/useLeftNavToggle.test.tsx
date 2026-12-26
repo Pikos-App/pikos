@@ -108,12 +108,13 @@ describe("useLeftNavToggle — the pane whose header holds the button", () => {
     expect(result.current.nav.host).toBe("rightPanel");
   });
 
-  it("is the right panel when the list is a drawer", () => {
+  it("is the right panel when the list is a drawer, and the drawer once it covers that panel", () => {
     setWidth(600);
     const { result } = renderToggle();
+    expect(result.current.nav.host).toBe("rightPanel");
 
     act(() => result.current.ui.setPageListDrawerOpen(true));
-    expect(result.current.nav.host).toBe("rightPanel");
+    expect(result.current.nav.host).toBe("pageList");
   });
 });
 

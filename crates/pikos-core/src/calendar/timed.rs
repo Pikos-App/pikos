@@ -1,5 +1,5 @@
-//! Timed-event overlap clustering and sweep-line column assignment: which column (cascade
-//! depth) each timed event on a day occupies. Pixel placement is the renderer's job.
+//! Timed-event overlap clustering and cascade depth: how far each timed event on a day indents.
+//! Pixel placement is the renderer's job.
 
 use chrono::{Duration, NaiveDateTime, Timelike};
 
@@ -14,7 +14,8 @@ const MIN_TIMED_MINUTES: i64 = 15;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimedBlock {
     pub page_id: String,
-    /// Sweep-line column. 0 is the cluster host; deeper values cascade over it.
+    /// One past the deepest event still running when this one starts; 0 for none. Deeper values
+    /// indent and paint over shallower ones.
     pub cascade_depth: usize,
     /// The event began before this day.
     pub is_continuation_before: bool,
@@ -108,8 +109,14 @@ fn build_raw(
     let overlap_end = if is_continuation_after {
         visual_end
     } else {
+        // A page carried over from the day before claims only what's left of it.
+        let remaining = if is_continuation_before {
+            (real_end - visual_start).num_milliseconds() as f64 / 60_000.0
+        } else {
+            visual_duration
+        };
         // Truncated to the millisecond, as a JavaScript Date is.
-        let overlap_ms = (visual_duration.max(height) * 60_000.0) as i64;
+        let overlap_ms = (remaining.max(height) * 60_000.0) as i64;
         visual_start + Duration::milliseconds(overlap_ms)
     };
 
@@ -151,35 +158,21 @@ fn group_into_clusters(raws: Vec<Raw>) -> Vec<Vec<Raw>> {
     clusters
 }
 
-/// Assign a sweep-line column to each event in one cluster.
-///
-/// Columns are walked from the highest down, and a free column is reused only when every
-/// column above it is also free; otherwise the new event would sit under a cascade still
-/// painted over it.
-fn assign_columns(cluster: &[Raw]) -> Vec<usize> {
-    let mut column_overlap_ends: Vec<NaiveDateTime> = Vec::new();
-    let mut assignments = Vec::with_capacity(cluster.len());
-
-    for raw in cluster {
-        let mut assigned: Option<usize> = None;
-        for col in (0..column_overlap_ends.len()).rev() {
-            if column_overlap_ends[col] > raw.visual_start {
-                break; // still alive — blocks every column below it
-            }
-            assigned = Some(col);
-        }
-        match assigned {
-            Some(col) => {
-                column_overlap_ends[col] = raw.overlap_end;
-                assignments.push(col);
-            }
-            None => {
-                assignments.push(column_overlap_ends.len());
-                column_overlap_ends.push(raw.overlap_end);
-            }
-        }
+/// Each event's depth in one cluster: one past the deepest earlier event still running when it
+/// starts, 0 for none. It paints over everything running, so its title can't be covered.
+fn assign_depths(cluster: &[Raw]) -> Vec<usize> {
+    let mut depths: Vec<usize> = Vec::with_capacity(cluster.len());
+    for (i, raw) in cluster.iter().enumerate() {
+        let depth = cluster[..i]
+            .iter()
+            .zip(&depths)
+            .filter(|(earlier, _)| earlier.overlap_end > raw.visual_start)
+            .map(|(_, d)| d + 1)
+            .max()
+            .unwrap_or(0);
+        depths.push(depth);
     }
-    assignments
+    depths
 }
 
 /// Structural layout for every timed event touching `day` (a `YYYY-MM-DD`).
@@ -190,7 +183,7 @@ fn assign_columns(cluster: &[Raw]) -> Vec<usize> {
 /// drawn 24 minutes tall would sit on a 9:15 event. The renderer's metrics enter as minutes so
 /// this crate carries no pixels.
 ///
-/// Returns blocks in cluster order; the TypeScript original's `leftPct` sort is DOM paint order
+/// Returns blocks in cluster order; the TypeScript original's final sort is DOM paint order
 /// and is not reproduced.
 pub fn assign_timed_columns(
     pages: &[LayoutPage],
@@ -211,16 +204,18 @@ pub fn assign_timed_columns(
         return Vec::new();
     }
 
+    // The TypeScript order less its title and occurrence tiebreaks, which this port can't see.
     raws.sort_by(|a, b| {
         a.top
             .total_cmp(&b.top)
             .then_with(|| a.start.cmp(&b.start))
+            .then_with(|| b.overlap_end.cmp(&a.overlap_end))
             .then_with(|| a.page_id.cmp(&b.page_id))
     });
 
     let mut blocks = Vec::new();
     for cluster in group_into_clusters(raws) {
-        let assignments = assign_columns(&cluster);
+        let assignments = assign_depths(&cluster);
         for (raw, depth) in cluster.iter().zip(assignments) {
             blocks.push(TimedBlock {
                 page_id: raw.page_id.clone(),

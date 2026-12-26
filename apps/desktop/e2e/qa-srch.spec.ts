@@ -195,7 +195,7 @@ appTest(
       await search(app, "glaze");
       await result(app, "glaze order").click({ button: "right" });
       await app.getByRole("menuitem", { name: "Move to folder" }).click();
-      await app.getByRole("menuitem", { name: "Kilns" }).click();
+      await app.getByRole("menuitemradio", { name: "Kilns" }).click();
       await app.getByRole("button", { name: /^Kilns/ }).click();
       await expect(app.getByRole("link", { name: /^glaze order,/ })).toBeVisible();
     });
@@ -265,12 +265,6 @@ appTest(
         await run("Back to the previous page");
         await expect(title).toHaveText(before ?? "");
       },
-      "Clear the selection, leave the editor, or go to the calendar": async () => {
-        await run("Clear the selection, leave the editor, or go to the calendar");
-        await expect(app.getByRole("region", { name: "Week calendar" })).toBeVisible();
-        await run("Hide calendar");
-        await expect(editor).toBeVisible();
-      },
       "Close page": async () => {
         await run("Close page");
         await expect(title).toHaveCount(0);
@@ -311,9 +305,9 @@ appTest(
       },
       "Hide sidebar": async () => {
         await run("Hide sidebar");
-        await expect(app.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+        await expect(app.getByRole("button", { name: "Show sidebar" })).toBeVisible();
         await run("Show sidebar");
-        await expect(app.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+        await expect(app.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
       },
       "Increase text size": async () => {
         await run("Increase text size");
@@ -333,7 +327,7 @@ appTest(
       },
       "New page": async () => {
         await run("New page");
-        await expect(app.getByRole("dialog", { name: "Quick add" })).toBeVisible();
+        await expect(app.getByRole("dialog", { name: "Quick Add" })).toBeVisible();
         await app.keyboard.press("Escape");
       },
       // Each calendar-hours check ends on "Reset calendar hours" and checks it restored the height.

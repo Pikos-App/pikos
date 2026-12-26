@@ -5,7 +5,7 @@
 
 import { expect } from "@playwright/test";
 
-import { test as appTest } from "./fixtures";
+import { test as appTest, sidebarRow } from "./fixtures";
 
 const VAULT_PATH = "/tmp/pikos-e2e-vault";
 
@@ -28,6 +28,34 @@ const VAULT_FILES = [
   },
 ];
 
+appTest(
+  "the import preview's title sits in the window's top row, clear of Close",
+  async ({ app }) => {
+    await app.evaluate((path) => {
+      (window as unknown as Record<string, unknown>)["__PIKOS_TEST_VAULT__"] = {
+        files: [{ content: "Paris", path: "Trips/Paris.md" }],
+        path,
+      };
+    }, VAULT_PATH);
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Your data" }).click();
+    await app.getByRole("button", { name: /Select folder/ }).click();
+
+    const title = app.getByRole("heading", { name: "Import preview" });
+    await expect(title).toBeVisible();
+    await expect(
+      app.getByText("Markdown / Obsidian: 1 page in 1 folder", { exact: true })
+    ).toBeVisible();
+    await expect(app.getByText("Import notes")).toBeHidden();
+    const close = app.getByRole("button", { name: "Close settings" });
+    const [titleBox, closeBox] = [(await title.boundingBox())!, (await close.boundingBox())!];
+    expect(titleBox.y).toBeLessThan(closeBox.y + closeBox.height);
+
+    await close.click();
+    await expect(title).toBeHidden();
+  }
+);
+
 appTest("markdown import: folder pick → preview → commit", async ({ app }) => {
   const errors: string[] = [];
   app.on("pageerror", (e) => errors.push(e.message));
@@ -43,7 +71,7 @@ appTest("markdown import: folder pick → preview → commit", async ({ app }) =
     { files: VAULT_FILES, path: VAULT_PATH }
   );
 
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await expect(app.getByRole("heading", { name: "Import" })).toBeVisible();
 
@@ -70,11 +98,11 @@ appTest("markdown import: folder pick → preview → commit", async ({ app }) =
 
   // Exact match, so an unrelated "Work in progress" in a default workspace isn't picked up.
   const sidebar = app.getByRole("group", { name: "Views and folders" });
-  await expect(sidebar.getByRole("button", { exact: true, name: "Work" })).toBeVisible();
-  await expect(sidebar.getByRole("button", { exact: true, name: "Personal" })).toBeVisible();
+  await expect(sidebarRow(sidebar, "Work")).toBeVisible();
+  await expect(sidebarRow(sidebar, "Personal")).toBeVisible();
 
   // Quarterly Report is status=done, so it sits under the collapsed Completed section; expand it before asserting.
-  await sidebar.getByRole("button", { exact: true, name: "Work" }).click();
+  await sidebarRow(sidebar, "Work").click();
   const workItems = app.locator("[data-page-list-item]");
   await expect(workItems.getByText("Followups")).toBeVisible();
   await app.getByRole("button", { name: /^Completed/ }).click();
@@ -94,7 +122,7 @@ appTest("markdown import: cancel from preview returns to settings", async ({ app
     { files: VAULT_FILES.slice(0, 1), path: VAULT_PATH }
   );
 
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select folder/ }).click();
 
@@ -123,7 +151,7 @@ appTest("markdown import: empty vault shows error and skips preview", async ({ a
     { path: VAULT_PATH }
   );
 
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select folder/ }).click();
 
@@ -147,7 +175,7 @@ appTest(
       { files: VAULT_FILES, path: VAULT_PATH }
     );
 
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
@@ -155,7 +183,7 @@ appTest(
     // The plan has 1 completed page (Quarterly Report) of 4; the button shows the full count until the toggle flips.
     await expect(app.getByRole("button", { name: /Import 4 pages/ })).toBeVisible();
 
-    await app.getByRole("checkbox", { name: /Skip 1 completed/ }).check();
+    await app.getByRole("switch", { name: /Skip 1 completed/ }).check();
 
     await expect(app.getByRole("button", { name: /Import 3 pages/ })).toBeVisible();
     await expect(app.getByRole("button", { name: /Import 4 pages/ })).not.toBeVisible();
@@ -168,7 +196,7 @@ appTest(
     await app.keyboard.press("Escape");
 
     const sidebar = app.getByRole("group", { name: "Views and folders" });
-    await sidebar.getByRole("button", { exact: true, name: "Work" }).click();
+    await sidebarRow(sidebar, "Work").click();
     const workItems = app.locator("[data-page-list-item]");
     await expect(workItems.filter({ hasText: "Followups" })).toBeVisible();
 
@@ -197,7 +225,7 @@ appTest(
       { path: VAULT_PATH }
     );
 
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
@@ -205,8 +233,8 @@ appTest(
     await expect(app.getByText(/2 pages in 2 folders/)).toBeVisible();
 
     // Exact-name match avoids unrelated text containing the substrings.
-    await expect(app.getByRole("button", { name: "Projects / Work (1)" })).toBeVisible();
-    await expect(app.getByRole("button", { name: "Personal / Travel (1)" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Projects / Work 1" })).toBeVisible();
+    await expect(app.getByRole("button", { name: "Personal / Travel 1" })).toBeVisible();
   }
 );
 
@@ -232,7 +260,7 @@ appTest(
       { path: VAULT_PATH }
     );
 
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
@@ -267,7 +295,7 @@ appTest("CSV import: TickTick autodetect → mapping → preview → commit", as
     (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = csv;
   }, TICKTICK_CSV);
 
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select file/ }).click();
 
@@ -289,10 +317,10 @@ appTest("CSV import: TickTick autodetect → mapping → preview → commit", as
   await app.keyboard.press("Escape");
 
   const sidebar = app.getByRole("group", { name: "Views and folders" });
-  await expect(sidebar.getByRole("button", { exact: true, name: "Work" })).toBeVisible();
-  await expect(sidebar.getByRole("button", { exact: true, name: "Personal" })).toBeVisible();
+  await expect(sidebarRow(sidebar, "Work")).toBeVisible();
+  await expect(sidebarRow(sidebar, "Personal")).toBeVisible();
 
-  await sidebar.getByRole("button", { exact: true, name: "Work" }).click();
+  await sidebarRow(sidebar, "Work").click();
   const workItems = app.locator("[data-page-list-item]");
   await expect(workItems.filter({ hasText: "Quarterly plan" })).toBeVisible();
 
@@ -309,7 +337,7 @@ appTest("CSV import: cancel from mapping page returns to Data settings", async (
     (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = csv;
   }, TICKTICK_CSV);
 
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select file/ }).click();
   await expect(app.getByRole("heading", { name: "Map CSV columns" })).toBeVisible();

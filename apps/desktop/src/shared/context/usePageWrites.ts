@@ -15,6 +15,7 @@ import { folderIdForRestoredPage, toPageSummary } from "@pikos/core";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 
 import type { WorkspaceEventBus } from "@/shared/events/workspaceEvents";
+import { handOverPendingEdits } from "@/shared/pendingWrites";
 
 import type { OptimisticWrite } from "./usePageWriteQueue";
 
@@ -88,6 +89,7 @@ export function usePageWrites({
     // could interleave and re-add the page while it's still present, duplicating it in the derived
     // lists. Queued on the page, so an edit still in its debounce is written ahead of the delete: a
     // trashed page comes back from the trash or an Undo as it was last typed, not as it was stored.
+    handOverPendingEdits();
     const snapshot = pagesRef.current.find((p) => p.id === id);
     await optimistic({
       apply: () => {

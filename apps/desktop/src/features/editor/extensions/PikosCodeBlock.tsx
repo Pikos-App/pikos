@@ -83,6 +83,26 @@ function pastedRanges(transactions: readonly Transaction[]): { from: number; to:
   return ranges;
 }
 
+/**
+ * The plugin, keeping its state through a transaction that leaves the text alone. The highlighter
+ * reads the whole page twice to find its blocks before asking whether anything changed, which on a
+ * long page costs every caret move and every letter in Find.
+ */
+function appliedToEditsOnly(plugin: Plugin): Plugin {
+  const { state } = plugin.spec;
+  if (!state) return plugin;
+
+  return new Plugin({
+    ...plugin.spec,
+    state: {
+      ...state,
+      apply(tr, value, oldState, newState) {
+        return tr.docChanged ? state.apply.call(this, tr, value, oldState, newState) : value;
+      },
+    },
+  });
+}
+
 function CodeBlockView({ editor, node, updateAttributes }: ReactNodeViewProps) {
   const language = (node.attrs["language"] as string | null) ?? "";
   const isUnlisted = language !== "" && !(language in LANGUAGE_LABELS);
@@ -152,7 +172,7 @@ export const PikosCodeBlock = CodeBlockLowlight.extend({
       key: new PluginKey("codeBlockGuessOnPaste"),
     });
 
-    return [...(this.parent?.() ?? []), guessOnPaste];
+    return [...(this.parent?.() ?? []).map(appliedToEditsOnly), guessOnPaste];
   },
 }).configure({
   defaultLanguage: "plaintext",

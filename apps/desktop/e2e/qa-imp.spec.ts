@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { test as appTest, bridgeCall, expect, quickAdd, seedSynced } from "./fixtures";
+import { test as appTest, bridgeCall, expect, quickAdd, seedSynced, sidebarRow } from "./fixtures";
 
 const VAULT = {
   files: [
@@ -18,7 +18,7 @@ appTest(
     await app.evaluate((vault) => {
       (window as unknown as Record<string, unknown>)["__PIKOS_TEST_VAULT__"] = vault;
     }, VAULT);
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app.getByRole("button", { exact: true, name: "Your data" }).click();
     await app.getByRole("button", { name: /Select folder/ }).click();
     await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
@@ -28,8 +28,8 @@ appTest(
     });
 
     await appTest.step("IMP-06 it shows the folder hierarchy", async () => {
-      await expect(app.getByRole("button", { name: "Projects / Work (2)" })).toBeVisible();
-      await expect(app.getByRole("button", { name: "Personal (1)" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Projects / Work 2" })).toBeVisible();
+      await expect(app.getByRole("button", { name: "Personal 1" })).toBeVisible();
     });
 
     await appTest.step("IMP-06 it shows the warnings", async () => {
@@ -39,7 +39,7 @@ appTest(
 
     await appTest.step("IMP-06 it offers to skip completed pages", async () => {
       await expect(app.getByRole("button", { name: /Import 3 pages/ })).toBeVisible();
-      await app.getByRole("checkbox", { name: /Skip 1 completed/ }).check();
+      await app.getByRole("switch", { name: /Skip 1 completed/ }).check();
       await expect(app.getByRole("button", { name: /Import 2 pages/ })).toBeVisible();
     });
   }
@@ -54,7 +54,7 @@ async function importVault(app: Page, files: VaultFile[]) {
     },
     { files, path: "/tmp/pikos-e2e-vault" }
   );
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select folder/ }).click();
   await expect(app.getByRole("heading", { name: "Import preview" })).toBeVisible();
@@ -64,7 +64,7 @@ async function importCsv(app: Page, csv: string) {
   await app.evaluate((text) => {
     (window as unknown as Record<string, unknown>)["__PIKOS_TEST_CSV__"] = text;
   }, csv);
-  await app.getByRole("button", { name: "Open settings" }).click();
+  await app.getByRole("button", { exact: true, name: "Settings" }).click();
   await app.getByRole("button", { exact: true, name: "Your data" }).click();
   await app.getByRole("button", { name: /Select file/ }).click();
   await expect(app.getByRole("heading", { name: "Map CSV columns" })).toBeVisible();
@@ -79,10 +79,9 @@ async function commitImport(app: Page, pages: number) {
 }
 
 function folderRow(app: Page, name: string) {
-  return app
-    .getByRole("group", { name: "Views and folders" })
-    .getByRole("button", { exact: true, name })
-    .filter({ has: app.getByTestId("folder-color") });
+  return sidebarRow(app.getByRole("group", { name: "Views and folders" }), name).filter({
+    has: app.getByTestId("folder-color"),
+  });
 }
 
 /** Open a folder, retrying while an overlay closing over the sidebar eats the click. */
@@ -130,7 +129,7 @@ appTest(
         app.getByRole("button", { name: /^Tags: (finance, home|home, finance)$/ })
       ).toBeVisible();
       await expect(app.getByRole("button", { name: "Priority: High" })).toBeVisible();
-      await expect(app.getByRole("button", { name: /^Scheduled: Nov 20/ })).toBeVisible();
+      await expect(app.getByRole("button", { name: /^Scheduled: \w{3}, Nov 20/ })).toBeVisible();
     });
 
     await appTest.step("IMP-01 the created date is the file's, not today", async () => {
@@ -175,7 +174,7 @@ appTest(
           { content: "Loose thought.", path: "Inbox note.md" },
         ]);
         await expect(app.getByText(/3 pages in/)).toBeVisible();
-        await expect(app.getByRole("button", { name: "Projects / Work (2)" })).toBeVisible();
+        await expect(app.getByRole("button", { name: "Projects / Work 2" })).toBeVisible();
         // The only note is the folder flattening; the title-only file raises none.
         await expect(
           app.getByRole("listitem").filter({ hasText: /Just a title|empty/i })
@@ -324,7 +323,7 @@ appTest(
       await app.keyboard.press("Escape");
       await importVault(app, [{ content: "Hello.", path: "Note.md" }]);
       await commitImport(app, 1);
-      await app.getByRole("button", { name: "Open settings" }).click();
+      await app.getByRole("button", { exact: true, name: "Settings" }).click();
       await app.getByRole("button", { exact: true, name: "Your data" }).click();
       await expect(snapshot).toBeVisible();
     });
@@ -346,7 +345,7 @@ appTest(
     await expect(app.getByLabel("Page title")).toHaveText("First");
 
     await appTest.step("IMP-08 Undo import takes every imported page", async () => {
-      await app.getByRole("button", { name: "Open settings" }).click();
+      await app.getByRole("button", { exact: true, name: "Settings" }).click();
       await app.getByRole("button", { exact: true, name: "Your data" }).click();
       await app.getByRole("button", { name: "Undo import" }).click();
       await app.keyboard.press("Escape");
@@ -379,7 +378,7 @@ appTest(
       ]);
       await app.getByRole("button", { name: /^Import 4 pages/ }).click();
       await expect(settings.getByText("Imported 4 pages into 2 folders and Inbox")).toBeVisible();
-      await expect(settings.getByRole("button", { name: "Select folder" })).toBeFocused();
+      await expect(settings.getByRole("button", { name: "Select folder…" })).toBeFocused();
 
       await expect(settings.getByLabel("Folders", { exact: true })).toContainText("2");
 
@@ -426,9 +425,7 @@ appTest(
     await appTest.step("IMP-10 a regular Work folder is made beside the calendar's", async () => {
       await expect(folderRow(app, "Work")).toHaveCount(1);
       await expect(
-        app
-          .getByRole("group", { name: "Views and folders" })
-          .getByRole("button", { exact: true, name: "Work" })
+        sidebarRow(app.getByRole("group", { name: "Views and folders" }), "Work")
       ).toHaveCount(2);
       await openFolder(app, "Work");
       await expect(rowOf(app, "Meeting notes")).toBeVisible();

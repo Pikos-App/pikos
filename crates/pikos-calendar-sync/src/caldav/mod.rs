@@ -76,7 +76,7 @@ pub(crate) fn stored_credentials(
             e.column()
         );
         AppError::Invalid(
-            "Pikos can't read this account's saved sign-in. Disconnect it and connect it again."
+            "Pikos can’t read this account’s saved sign-in. Disconnect it and connect it again."
                 .into(),
         )
     })

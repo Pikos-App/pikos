@@ -365,7 +365,15 @@
     { "expected": "Monthly", "rrule": "FREQ=MONTHLY;BYMONTHDAY=15" },
     { "expected": "Yearly", "rrule": "FREQ=YEARLY" },
     { "expected": "Daily × 10", "rrule": "FREQ=DAILY;COUNT=10" },
-    { "expected": "Weekly thru Jun 28", "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20260628T235959Z" }
+    { "expected": "Weekly until Jun 28", "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20260628T235959Z" },
+    { "expected": "Weekdays", "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" },
+    { "expected": "Tue, Thu", "rrule": "FREQ=WEEKLY;BYDAY=TH,TU" },
+    { "expected": "Weekends", "rrule": "FREQ=WEEKLY;BYDAY=SA,SU;WKST=SU" },
+    { "expected": "Daily", "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU" },
+    { "expected": "Mon, Wed, Fri × 6", "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=6" },
+    { "expected": "Weekdays until Nov 7", "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20261107T235959Z" },
+    { "expected": "Every 2 weeks", "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH" },
+    { "expected": "Monthly", "rrule": "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1" }
   ],
   "snapAnchor": [
     { "anchor": "2026-03-01T09:00:00", "name": "snaps Sunday anchor to first M/W/F", "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR", "expected": "2026-03-02T09:00:00" },

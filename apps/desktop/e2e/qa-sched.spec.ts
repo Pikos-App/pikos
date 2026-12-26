@@ -8,11 +8,12 @@ import {
   hourLineY,
   openCalendarMode,
   quickAdd,
+  typedDate,
 } from "./fixtures";
 
 /** Open a page's schedule picker from its byline. */
 async function openPicker(app: Page, title: string) {
-  await app.getByRole("button", { name: "Editor view" }).click();
+  await app.getByRole("button", { name: "Show page" }).click();
   await app.locator("[data-page-list-item]").filter({ hasText: title }).click();
   await app.getByRole("button", { name: /^Scheduled: / }).click();
   const picker = app.getByRole("dialog", { name: "Schedule picker" });
@@ -24,7 +25,7 @@ appTest("a date-only page sits in the all-day strip", { tag: ["@SCHED-01"] }, as
   await quickAdd(app, "Pay rent today");
 
   await appTest.step("SCHED-01 it sits in today's all-day strip, not the hour grid", async () => {
-    await app.getByRole("button", { name: "Calendar view" }).click();
+    await app.getByRole("button", { name: "Show calendar" }).click();
     const calendar = app.getByRole("region", { name: "Week calendar" });
 
     const today = await app.evaluate(() => {
@@ -68,7 +69,7 @@ appTest(
     });
 
     await appTest.step("SCHED-02 a start-and-end page's block spans 3 to 5", async () => {
-      const box = await calendar.getByRole("button", { name: "workshop, 3–5 PM" }).boundingBox();
+      const box = await calendar.getByRole("button", { name: "workshop, 3–5pm" }).boundingBox();
       if (!box) throw new Error("no workshop block");
       near(box.y, await hourLineY(app, 15));
       near(box.y + box.height, await hourLineY(app, 17));
@@ -87,11 +88,13 @@ appTest(
       const picker = await openPicker(app, "server shift");
       await picker.getByRole("button", { name: "All day, no specific time" }).click();
       await app.keyboard.press("Escape");
-      await expect(chip).toHaveAccessibleName(/^Scheduled: \w{3} \d+ – (\w{3} )?\d+$/);
+      await expect(chip).toHaveAccessibleName(
+        /^Scheduled: \w{3} \d+(, \d{4} )?–( ?\w{3} )?\d+(, \d{4})?$/
+      );
     });
 
     await appTest.step("SCHED-05 an all-day span given a time collapses to one day", async () => {
-      await quickAdd(app, "summit from Mon to Wed");
+      await quickAdd(app, `summit from ${await typedDate(app, 1)} to ${await typedDate(app, 3)}`);
       const picker = await openPicker(app, "summit");
       await expect(chip).toHaveAccessibleName(/–/);
       await picker

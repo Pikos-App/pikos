@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { formatLocalISO } from "../utils/dates";
 import {
   extractImageRefs,
   extractWikilinks,
@@ -95,6 +96,37 @@ Body`;
     const { frontmatter } = parseFrontmatter(raw);
     expect(frontmatter.scheduled).toBe("2025-03-15T09:00:00");
     expect(frontmatter.scheduledEnd).toBe("2025-03-15T10:30:00");
+  });
+
+  it.each([
+    ["a space before the time", "2026-03-08 09:00", "2026-03-08T09:00:00"],
+    ["no seconds", "2026-03-08T09:00", "2026-03-08T09:00:00"],
+    ["fractional seconds", "2026-03-08T09:00:30.250", "2026-03-08T09:00:30"],
+    ["a one-digit hour", "2026-03-08 9:05", "2026-03-08T09:05:00"],
+    ["only a day", "2026-03-08", "2026-03-08"],
+    ["a time in words", "2026-03-08 at nine", "2026-03-08"],
+    ["an hour that doesn't exist", "2026-03-08T25:00", "2026-03-08"],
+    ["a day that doesn't exist", "2026-13-45T09:00", null],
+  ])("reads a start and end with %s", (_, written, read) => {
+    const { frontmatter } = parseFrontmatter(
+      `---\nscheduled_start: ${written}\nscheduled_end: "${written}"\n---\n`
+    );
+
+    expect(frontmatter.scheduled).toBe(read);
+    expect(frontmatter.scheduledEnd).toBe(read);
+  });
+
+  it.each(["2026-03-08T09:00:00Z", "2026-03-08 09:00Z", "2026-03-08T14:30:00+05:30"])(
+    "reads a start of %s as that moment on this device's clock",
+    (written) => {
+      const { frontmatter } = parseFrontmatter(`---\nscheduled_start: ${written}\n---\n`);
+
+      expect(frontmatter.scheduled).toBe(formatLocalISO(new Date("2026-03-08T09:00:00Z")));
+    }
+  );
+
+  it("leaves a page undated when its day doesn't exist", () => {
+    expect(parseFrontmatter("---\ndue: 2026-13-45\n---\n").frontmatter.scheduled).toBeNull();
   });
 
   it("parses scheduled field as date-only", () => {
@@ -375,13 +407,25 @@ Task body`,
     expect(plan.meta.transformations.some((t) => t.includes("flattened"))).toBe(true);
   });
 
+  it("leaves the flattening note out when no folder sits inside another", () => {
+    const plan = parseMarkdownVault([
+      { content: "content", path: "note.md" },
+      { content: "content", path: "Trips/note.md" },
+    ]);
+
+    expect(plan.folders).toHaveLength(1);
+    expect(plan.meta.transformations).toEqual([]);
+  });
+
   it("adds wikilink count to meta transformations", () => {
     const files: VaultFile[] = [
       { content: "See [[Other]]", path: "note.md" },
       { content: "No links", path: "plain.md" },
     ];
     const plan = parseMarkdownVault(files);
-    expect(plan.meta.transformations.some((t) => t.includes("[[Links]] in 1 pages"))).toBe(true);
+    expect(plan.meta.transformations.some((t) => t.includes("[[Links]] in 1 page link"))).toBe(
+      true
+    );
   });
 
   it("sets updatedAt from modified frontmatter", () => {

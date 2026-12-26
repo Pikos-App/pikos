@@ -35,6 +35,7 @@ const BLOCKS = {
 
 export interface FindCommands {
   open(): void;
+  openWith(words: string): void;
   next(): void;
   previous(): void;
   useSelection(): void;
@@ -69,6 +70,11 @@ export function attachPageMenu(editor: Editor): () => void {
     pageEditor = null;
     setMenuEnabled(false);
   };
+}
+
+/** Open Find on the page with `words`, at their first match. */
+export function findInPage(words: string): void {
+  findCommands?.openWith(words);
 }
 
 export function registerFindCommands(commands: FindCommands): () => void {

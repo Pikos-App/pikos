@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { PageSummary } from "../types";
-import { moveOverdueToTodayLabel, planMoveOverdueToToday } from "./moveOverdueToToday";
+import type { PageRecurrenceRule, PageSummary } from "../types";
+import {
+  moveOverdueToTodayLabel,
+  planMoveOverdueToToday,
+  planSeriesCatchUp,
+} from "./moveOverdueToToday";
 
 function makePage(overrides: Partial<PageSummary> = {}): PageSummary {
   return {
@@ -79,7 +83,7 @@ describe("planMoveOverdueToToday — all-day pages", () => {
 });
 
 describe("planMoveOverdueToToday — exclusions", () => {
-  it("moves a repeating page's overdue date to today, keeping its time", () => {
+  it("brings a timed repeating page to today at its own time", () => {
     const plan = planMoveOverdueToToday(
       [makePage({ id: "r", isRecurring: true, scheduledStart: "2026-03-20T09:00:00" })],
       TODAY
@@ -154,6 +158,83 @@ describe("planMoveOverdueToToday — exclusions", () => {
   });
 });
 
+function makeRule(overrides: Partial<PageRecurrenceRule> = {}): PageRecurrenceRule {
+  return {
+    createdAt: "2026-01-01T00:00:00",
+    id: "rule",
+    pageId: "r",
+    rrule: "FREQ=DAILY",
+    rruleExdates: [],
+    scheduledStart: "2026-03-01",
+    timezone: "UTC",
+    ...overrides,
+  };
+}
+
+describe("planSeriesCatchUp", () => {
+  it("skips every date a daily series missed, so its page lands on today's own date", () => {
+    const head = makePage({ id: "r", isRecurring: true, scheduledStart: "2026-03-21" });
+    expect(planSeriesCatchUp(head, makeRule(), TODAY)).toEqual({
+      landsOnSeriesDate: true,
+      skipDates: ["2026-03-21", "2026-03-22", "2026-03-23", "2026-03-24"],
+    });
+  });
+
+  it("leaves dates already out of the series out of the skip", () => {
+    const head = makePage({
+      completedOccurrences: { "2026-03-22": "clone" },
+      id: "r",
+      isRecurring: true,
+      scheduledStart: "2026-03-21",
+      skippedOccurrences: ["2026-03-23"],
+    });
+    expect(
+      planSeriesCatchUp(head, makeRule({ rruleExdates: ["2026-03-24"] }), TODAY).skipDates
+    ).toEqual(["2026-03-21"]);
+  });
+
+  it("lands a timed series on today's date at its own time, which the move keeps", () => {
+    const head = makePage({ id: "r", isRecurring: true, scheduledStart: "2026-03-23T09:00:00" });
+    const rule = makeRule({ scheduledStart: "2026-03-01T09:00:00" });
+    expect(planSeriesCatchUp(head, rule, TODAY)).toEqual({
+      landsOnSeriesDate: true,
+      skipDates: ["2026-03-23", "2026-03-24"],
+    });
+    expect(planMoveOverdueToToday([head], TODAY).moves[0]?.start).toBe("2026-03-25T09:00:00");
+  });
+
+  it("moves a weekly series' overdue date to a today it has no date on, skipping the rest", () => {
+    // Mon/Wed/Fri, on Tuesday the 24th.
+    const head = makePage({ id: "r", isRecurring: true, scheduledStart: "2026-03-16" });
+    const rule = makeRule({ rrule: "FREQ=WEEKLY;BYDAY=MO,WE,FR", scheduledStart: "2026-03-02" });
+    expect(planSeriesCatchUp(head, rule, "2026-03-24")).toEqual({
+      landsOnSeriesDate: false,
+      skipDates: ["2026-03-18", "2026-03-20", "2026-03-23"],
+    });
+  });
+
+  it("skips nothing before a synced series was connected, nor a date it moved", () => {
+    const head = makePage({
+      id: "r",
+      isRecurring: true,
+      scheduledStart: "2026-03-21",
+      syncedSince: "2026-03-22T08:00:00",
+    });
+    expect(planSeriesCatchUp(head, makeRule(), TODAY, ["2026-03-23"])).toEqual({
+      landsOnSeriesDate: true,
+      skipDates: ["2026-03-22", "2026-03-24"],
+    });
+  });
+
+  it("has nothing to catch up on a series with no date", () => {
+    const head = makePage({ id: "r", isRecurring: true, scheduledStart: null });
+    expect(planSeriesCatchUp(head, makeRule(), TODAY)).toEqual({
+      landsOnSeriesDate: false,
+      skipDates: [],
+    });
+  });
+});
+
 describe("moveOverdueToTodayLabel", () => {
   const plan = (over: Partial<ReturnType<typeof planMoveOverdueToToday>>) => ({
     moves: [],
@@ -187,6 +268,19 @@ describe("moveOverdueToTodayLabel", () => {
   it("says so when everything stayed behind", () => {
     expect(moveOverdueToTodayLabel(plan({ syncedKept: 3 }))).toBe(
       "Nothing to move. Left 3 pages set by a synced calendar"
+    );
+  });
+
+  it("says a repeating page came along", () => {
+    const repeating = (n: number) => moves(n).map((m) => ({ ...m, isRecurring: true }));
+    expect(moveOverdueToTodayLabel(plan({ moves: [...moves(3), ...repeating(1)] }))).toBe(
+      "Moved 4 pages to today, including 1 repeating page"
+    );
+    expect(moveOverdueToTodayLabel(plan({ moves: [...moves(1), ...repeating(2)] }))).toBe(
+      "Moved 3 pages to today, including 2 repeating pages"
+    );
+    expect(moveOverdueToTodayLabel(plan({ moves: repeating(1), syncedKept: 1 }))).toBe(
+      "Moved 1 repeating page to today. Left 1 page set by a synced calendar"
     );
   });
 

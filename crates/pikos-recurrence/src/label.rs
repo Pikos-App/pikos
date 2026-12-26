@@ -222,7 +222,9 @@ pub fn rrule_to_label(rrule: &str) -> Option<String> {
     Some(out)
 }
 
-/// Compact label for bylines; the raw RRULE on parse failure.
+/// Compact label for bylines; the raw RRULE on parse failure. A weekly rule that
+/// picks several days names them ("Weekdays", "Tue, Thu"), since "Weekly" would
+/// read as once a week.
 pub fn rrule_to_short_label(rrule: &str) -> String {
     let Some(opts) = parse_rrule(rrule) else {
         return rrule.to_string();
@@ -232,6 +234,8 @@ pub fn rrule_to_short_label(rrule: &str) -> String {
     };
     let base = if opts.interval > 1 {
         format!("Every {} {}", opts.interval, interval_unit(freq))
+    } else if let Some(days) = weekly_day_set_label(&opts) {
+        days
     } else {
         freq_label(freq).to_string()
     };
@@ -240,12 +244,41 @@ pub fn rrule_to_short_label(rrule: &str) -> String {
     }
     if let Some(until) = opts.until.as_deref().and_then(parse_ymd) {
         return format!(
-            "{base} thru {} {}",
+            "{base} until {} {}",
             MONTH_ABBR[(until.month() - 1) as usize],
             until.day()
         );
     }
     base
+}
+
+const WEEKDAY_ABBR: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/// The days of a once-a-week rule that picks two or more, Monday first. A single
+/// day stays "Weekly", and ordinals (meaningless in a weekly rule) fall back to it.
+fn weekly_day_set_label(opts: &crate::rule::RecurrenceOptions) -> Option<String> {
+    let is_weekly = opts.freq == Some(Freq::Weekly);
+    if !is_weekly || opts.byweekday_ordinals.is_some() {
+        return None;
+    }
+
+    let mut days = opts.byweekday.clone()?;
+    days.sort_unstable();
+    days.dedup();
+
+    match days.as_slice() {
+        [] | [_] => None,
+        [0, 1, 2, 3, 4, 5, 6] => Some("Daily".to_string()),
+        [0, 1, 2, 3, 4] => Some("Weekdays".to_string()),
+        [5, 6] => Some("Weekends".to_string()),
+        _ => {
+            let names: Option<Vec<&str>> = days
+                .iter()
+                .map(|&d| WEEKDAY_ABBR.get(d as usize).copied())
+                .collect();
+            Some(names?.join(", "))
+        }
+    }
 }
 
 fn freq_label(freq: Freq) -> &'static str {

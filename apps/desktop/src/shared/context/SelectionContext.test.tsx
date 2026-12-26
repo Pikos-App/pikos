@@ -6,9 +6,11 @@ import { renderHookWithProviders } from "@/test/renderWithProviders";
 import { useSelection } from "./SelectionContext";
 import { computeRangeSelection } from "./selectionUtils";
 import { useUI } from "./UIContext";
+import { useWorkspaceInternal } from "./WorkspaceContext";
 
 function setup() {
   return renderHookWithProviders(() => ({
+    internal: useWorkspaceInternal(),
     selection: useSelection(),
     ui: useUI(),
   }));
@@ -134,6 +136,17 @@ describe("multi-select", () => {
     act(() => result.current.ui.setActiveViewId("today"));
     expect(result.current.selection.selectedPageIds.size).toBe(0);
     expect(result.current.selection.selectionAnchorId).toBeNull();
+  });
+
+  it("a selected page replaced by another stays selected as the other", () => {
+    const { result } = setup();
+    act(() => result.current.selection.togglePageSelection("p1"));
+    act(() => result.current.selection.togglePageSelection("p2"));
+
+    act(() => result.current.internal.eventBus.emit("page:replaced", { from: "p2", to: "p3" }));
+
+    expect(result.current.selection.selectedPageIds).toEqual(new Set(["p1", "p3"]));
+    expect(result.current.selection.selectionAnchorId).toBe("p3");
   });
 });
 

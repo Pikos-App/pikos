@@ -25,9 +25,10 @@ export const BLOCK_TIME_TEXT_CLASS = "text-(--event-ink)/72 tabular-nums";
  *  an edge rather than a pill. */
 export const BAR_EDGE_CLASSES = "rounded-sm rounded-l-[3px] border-l-2";
 
-/** Every chip carries its folder's bar on its leading edge, as a timed block does. */
+/** Every chip carries its folder's bar on its leading edge, as a timed block does. The title clips to
+ *  its own line, so a line height under the font's letters cuts the tail off a g. */
 export const CHIP_BASE_CLASSES =
-  `type-body-sm ${CHIP_HEIGHT_CLASS} overflow-hidden truncate ${BAR_EDGE_CLASSES} px-1.5 leading-none ${BLOCK_TITLE_WEIGHT_CLASS} ${BLOCK_INK_CLASS} transition-[opacity,box-shadow] hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none` as const;
+  `type-body-sm ${CHIP_HEIGHT_CLASS} overflow-hidden truncate ${BAR_EDGE_CLASSES} px-1.5 leading-tight ${BLOCK_TITLE_WEIGHT_CLASS} ${BLOCK_INK_CLASS} transition-[opacity,box-shadow] hover:shadow-sm focus-ring` as const;
 
 /** A chip that carries on from an earlier day or week starts square and without the bar, since
  *  its start is drawn elsewhere. */
@@ -38,6 +39,9 @@ export const CONTINUES_BEFORE_CLASS = "rounded-tl-none rounded-bl-none border-l-
  * passed but isn't done stays at full strength, since it is still to do.
  */
 export const DONE_BLOCK_CLASS = "opacity-50";
+
+/** The day a dragged page would land on. Dark's accent is already faint, so a share of it wouldn't show. */
+export const DROP_TARGET_CLASS = "bg-accent/30 dark:bg-accent";
 
 /** Ink at 2% in light and white at 2% in dark, over the grid's ground. */
 export const WEEKEND_TINT_CLASS = "bg-foreground/[0.02]";

@@ -87,18 +87,24 @@ export interface LengthValue {
   readonly unit: "em" | "px";
 }
 
-export interface TransitionValue {
-  readonly kind: "transition";
-  readonly durationMs: number;
-  readonly easing: string;
+export interface DurationValue {
+  readonly kind: "duration";
+  readonly ms: number;
+}
+
+/** A CSS `<easing-function>`, written as CSS spells it. */
+export interface EasingValue {
+  readonly kind: "easing";
+  readonly curve: string;
 }
 
 export type TokenValue =
   | ColorValue
+  | DurationValue
+  | EasingValue
   | FontStackValue
   | LengthValue
   | ShadowValue
-  | TransitionValue
   | TypeStyleValue;
 
 export interface TokenDefinition {
@@ -191,11 +197,9 @@ export const px = (value: number): LengthValue => ({ kind: "length", unit: "px",
 
 export const em = (value: number): LengthValue => ({ kind: "length", unit: "em", value });
 
-export const transition = (durationMs: number, easing: string): TransitionValue => ({
-  durationMs,
-  easing,
-  kind: "transition",
-});
+export const duration = (ms: number): DurationValue => ({ kind: "duration", ms });
+
+export const easing = (curve: string): EasingValue => ({ curve, kind: "easing" });
 
 export function isColorValue(value: TokenValue): value is ColorValue {
   return (

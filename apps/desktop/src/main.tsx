@@ -8,10 +8,11 @@ import App from "./App";
 import { loadMockStorage } from "./shared/adapters/mockStorageChunk";
 import { STORAGE_BACKEND } from "./shared/constants/testMode";
 import { followDeviceClock } from "./shared/deviceClock";
-import { followLastUse, openOnTodayAfterAWhile } from "./shared/lastUse";
+import { followLastUse, forgetAnEarlierDaysScroll, openOnTodayAfterAWhile } from "./shared/lastUse";
 import { createLogger, installGlobalErrorHandlers } from "./shared/logger";
 import { keepNativeContextMenuToText } from "./shared/nativeContextMenu";
 import { followReducedMotion } from "./shared/reducedMotion";
+import { followScrolling } from "./shared/scrollIndicator";
 import { followWindowFocus } from "./shared/windowFocus";
 
 installGlobalErrorHandlers();
@@ -21,7 +22,9 @@ setUnplaceablePageReporter((pageId, zone, cause) =>
 );
 followReducedMotion();
 followWindowFocus();
+followScrolling();
 openOnTodayAfterAWhile();
+forgetAnEarlierDaysScroll();
 followLastUse();
 
 keepNativeContextMenuToText();

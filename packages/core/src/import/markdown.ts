@@ -1,7 +1,9 @@
-import { format, isValid, parse } from "date-fns";
+import { format, isValid, parse, parseISO } from "date-fns";
 
 import { NLP_PRIORITY_MAP } from "../constants/priorities";
 import type { PagePriority, PageStatus } from "../types";
+import { formatLocalISO, parseLocalISO } from "../utils/dates";
+import { counted } from "./counted";
 import type {
   ImageRef,
   ImportFolder,
@@ -34,7 +36,8 @@ function parseDate(raw: string): string | null {
   if (!s) return null;
 
   // ISO passes through, avoiding timezone shifting.
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s;
+  const isoDay = /^\d{4}-\d{2}-\d{2}/.exec(s)?.[0];
+  if (isoDay) return isValid(parseLocalISO(isoDay)) ? s : null;
 
   for (const fmt of DATE_FORMATS) {
     const d = parse(s, fmt, REF);
@@ -48,6 +51,24 @@ function parseDate(raw: string): string | null {
   }
 
   return null;
+}
+
+const ISO_TIME_RE =
+  /^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}):(\d{2})(:\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+/** A page's start or end in a form a page can hold: a zoned time becomes this device's wall clock,
+ *  and a day whose time can't be read keeps the day alone. */
+function parseSchedule(raw: string): string | null {
+  const parsed = parseDate(raw);
+  if (!parsed) return null;
+
+  const day = parsed.slice(0, 10);
+  const match = ISO_TIME_RE.exec(parsed);
+  if (!match) return day;
+
+  const [, , hour = "", minute = "", second = ":00", zone = ""] = match;
+  const at = parseISO(`${day}T${hour.padStart(2, "0")}:${minute}${second}${zone}`);
+  return isValid(at) ? formatLocalISO(at) : day;
 }
 
 interface Frontmatter {
@@ -165,11 +186,11 @@ export function parseFrontmatter(raw: string): { frontmatter: Frontmatter; body:
         break;
       }
       case "scheduled_start": {
-        fm.scheduled = parseDate(value);
+        fm.scheduled = parseSchedule(value);
         break;
       }
       case "scheduled_end": {
-        fm.scheduledEnd = parseDate(value);
+        fm.scheduledEnd = parseSchedule(value);
         break;
       }
       case "created":
@@ -415,7 +436,8 @@ export function parseMarkdownVault(files: VaultFile[]): ImportPlan {
     transformations: [],
   };
 
-  if (folderMap.size > 0) {
+  const hasNestedFolder = mdFiles.some((f) => f.path.split("/").length > 2);
+  if (hasNestedFolder) {
     meta.transformations.push(
       "Nested folder paths flattened (e.g. Projects/Work → Projects / Work)"
     );
@@ -424,7 +446,7 @@ export function parseMarkdownVault(files: VaultFile[]): ImportPlan {
   const wikilinkPages = pages.filter((p) => p.wikilinks.length > 0).length;
   if (wikilinkPages > 0) {
     meta.transformations.push(
-      `[[Links]] in ${wikilinkPages} pages link to the page of that title, where there is one`
+      `[[Links]] in ${counted(wikilinkPages, "page")} link to the page of that title, where there is one`
     );
   }
 

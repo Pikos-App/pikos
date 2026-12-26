@@ -1,6 +1,6 @@
 import type { Folder } from "@pikos/core";
 import { PALETTE_COLORS } from "@pikos/core";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { InterfaceSettingsProvider } from "@/shared/context/InterfaceSettingsContext";
@@ -81,5 +81,27 @@ describe("ExternalCalendarItem", () => {
     }
 
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("shows its count, which a screen reader hears in its name, only under the pointer or focus", () => {
+    renderItem({ pageCount: 4 });
+
+    const row = screen.getByRole("button", { name: "Work Calendar 4" });
+    const count = within(row).getByText("4").closest('[aria-hidden="true"]');
+
+    expect(row).toHaveClass("group/row");
+    expect(count).toHaveClass(
+      "opacity-0",
+      "group-hover/row:opacity-100",
+      "group-focus-visible/row:opacity-100"
+    );
+  });
+
+  it("shows its count while it is the selected calendar", () => {
+    renderItem({ isActive: true, pageCount: 4 });
+
+    const row = screen.getByRole("button", { name: "Work Calendar 4" });
+
+    expect(within(row).getByText("4").closest('[aria-hidden="true"]')).not.toHaveClass("opacity-0");
   });
 });

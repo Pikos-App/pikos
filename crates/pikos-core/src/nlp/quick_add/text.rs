@@ -69,6 +69,13 @@ pub fn add_minutes(date: NaiveDateTime, minutes: i64) -> Option<NaiveDateTime> {
     date.checked_add_signed(TimeDelta::try_minutes(minutes)?)
 }
 
+/// Half a minute rounds up, as date-fns's `roundToNearestMinutes` does.
+pub fn nearest_minute(date: NaiveDateTime) -> Option<NaiveDateTime> {
+    date.checked_add_signed(TimeDelta::try_seconds(30)?)?
+        .with_second(0)?
+        .with_nanosecond(0)
+}
+
 pub fn difference_in_minutes(later: NaiveDateTime, earlier: NaiveDateTime) -> i64 {
     // date-fns truncates toward zero; whole minutes are all this ever sees.
     (later - earlier).num_minutes()

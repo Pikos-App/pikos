@@ -1,11 +1,20 @@
 import type { Page } from "@playwright/test";
 
-import { test as appTest, closeSettings, createFolder, expect, mod, quickAdd } from "./fixtures";
+import {
+  test as appTest,
+  closeSettings,
+  createFolder,
+  expect,
+  mod,
+  quickAdd,
+  sidebarRow,
+  typedDate,
+} from "./fixtures";
 
 function quickAddParts(app: Page) {
   return {
-    dialog: app.getByRole("dialog", { name: "Quick add" }),
-    input: app.getByRole("textbox", { name: "Quick add input" }),
+    dialog: app.getByRole("dialog", { name: "Quick Add" }),
+    input: app.getByRole("textbox", { name: "Quick Add input" }),
   };
 }
 
@@ -22,14 +31,15 @@ function row(app: Page, title: string) {
   return app.locator("[data-page-list-item]").filter({ hasText: title });
 }
 
+/** Clicks the title, since a long date label can cover the middle of the row and opens the picker. */
 async function openRow(app: Page, title: string) {
-  await row(app, title).click();
+  await row(app, title).getByText(title, { exact: true }).click();
   await expect(app.getByLabel("Page title")).toHaveText(title);
 }
 
 /** The page's reminder menu, open, for reading which leads are checked. */
 async function openReminders(app: Page) {
-  await app.getByRole("button", { name: "Page reminders" }).click();
+  await app.getByRole("button", { name: /^Reminder:/ }).click();
   return app.getByRole("menu");
 }
 
@@ -37,17 +47,17 @@ appTest(
   "Quick Add files pages by folder chip, ~name and ~inbox",
   { tag: ["@QADD-10"] },
   async ({ app }) => {
-    const dialog = app.getByRole("dialog", { name: "Quick add" });
-    const input = app.getByRole("textbox", { name: "Quick add input" });
+    const dialog = app.getByRole("dialog", { name: "Quick Add" });
+    const input = app.getByRole("textbox", { name: "Quick Add input" });
     const sidebar = app.getByRole("group", { name: "Views and folders" });
-    const errands = sidebar.getByRole("button", { exact: true, name: "Errands" });
+    const errands = sidebarRow(sidebar, "Errands");
     const row = (title: string) => app.locator("[data-page-list-item]").filter({ hasText: title });
 
     await appTest.step("QADD-10 the folder chip creates a folder inline", async () => {
       await app.keyboard.press(mod("Mod+n"));
       await input.fill("renew passport");
       await dialog.getByRole("button", { name: "Folder: Inbox" }).click();
-      await app.getByPlaceholder(/search or create/i).fill("Errands");
+      await app.getByPlaceholder(/search or add a folder/i).fill("Errands");
       await app.keyboard.press("Enter");
       await expect(dialog.getByRole("button", { name: "Folder: Errands" })).toBeVisible();
       await app.keyboard.press("Enter");
@@ -206,6 +216,8 @@ appTest(
         menu.getByRole("menuitemcheckbox", { name: "Day before at 9:00" })
       ).toHaveAttribute("aria-checked", "true");
       await app.keyboard.press("Escape");
+      // Focus goes back to the reminder chip once the menu has faded, out of a Quick Add opened sooner.
+      await expect(menu).toHaveCount(0);
     });
 
     await appTest.step("QADD-05 the words form does the same", async () => {
@@ -277,9 +289,9 @@ appTest(
   { tag: ["@QADD-08"] },
   async ({ app }) => {
     for (const [text, title, cadence] of [
-      ["trash out every other tuesday", "trash out", /recurrence: every 2 weeks on Tuesday/i],
-      ["physio for 3 weeks", "physio", /recurrence: every day until/i],
-      ["stretch 10 times", "stretch", /recurrence: every day for 10 times/i],
+      ["trash out every other tuesday", "trash out", /repeat: every 2 weeks on Tuesday/i],
+      ["physio for 3 weeks", "physio", /repeat: every day until/i],
+      ["stretch 10 times", "stretch", /repeat: every day for 10 times/i],
     ] as const) {
       await appTest.step(`QADD-08 "${text}" is one recurring page`, async () => {
         const dialog = await typeQuickAdd(app, text);
@@ -293,9 +305,7 @@ appTest(
 
     await appTest.step('QADD-08 "m/w/f" is three separate pages', async () => {
       const dialog = await typeQuickAdd(app, "gym m/w/f");
-      await expect(
-        dialog.getByRole("button", { name: /Recurrence: 3 occurrences/i })
-      ).toBeVisible();
+      await expect(dialog.getByRole("button", { name: /Repeat: 3 occurrences/i })).toBeVisible();
       await app.keyboard.press("Enter");
       await expect(row(app, "gym")).toHaveCount(3);
     });
@@ -311,20 +321,20 @@ appTest(
     async function addAndView(text: string, title: string) {
       await typeQuickAdd(app, text);
       await app.keyboard.press("Enter");
-      await app.getByRole("button", { name: "Editor view" }).click();
+      await app.getByRole("button", { name: "Show page" }).click();
       await openRow(app, title);
-      await app.getByRole("button", { name: "View in calendar" }).click();
+      await app.getByRole("button", { name: "Show in calendar" }).click();
       await expect(calendar).toBeVisible();
     }
 
     await appTest.step('QADD-07 "9am for 30 min" is a 9 to 9:30 block', async () => {
       await addAndView("standup 9am for 30 min", "standup");
-      await expect(calendar.getByRole("button", { name: "standup, 9–9:30 AM" })).toBeVisible();
+      await expect(calendar.getByRole("button", { name: "standup, 9–9:30am" })).toBeVisible();
     });
 
     await appTest.step('QADD-07 "3pm to 5pm" is a 3 to 5 block', async () => {
       await addAndView("workshop 3pm to 5pm", "workshop");
-      await expect(calendar.getByRole("button", { name: "workshop, 3–5 PM" })).toBeVisible();
+      await expect(calendar.getByRole("button", { name: "workshop, 3–5pm" })).toBeVisible();
     });
 
     await appTest.step('QADD-07 "from Mon to Fri" is one bar across five days', async () => {
@@ -345,7 +355,7 @@ appTest(
   { tag: ["@QADD-11"] },
   async ({ app }) => {
     await createFolder(app, "Notes");
-    await app.getByRole("button", { name: "Open settings" }).click();
+    await app.getByRole("button", { exact: true, name: "Settings" }).click();
     await app
       .getByRole("region", { name: "Settings" })
       .getByRole("button", { name: /^Default folder for new pages:/ })
@@ -434,7 +444,7 @@ appTest(
     const schedule = app.getByRole("button", { name: /^(Scheduled: |Set schedule)/ });
 
     await appTest.step("QADD-13 Morning pages tomorrow 9am lands at 9 AM tomorrow", async () => {
-      await quickAdd(app, "Morning pages tomorrow 9am");
+      await quickAdd(app, `Morning pages ${await typedDate(app, 1)} 9am`);
       await openRow(app, "Morning pages");
       await expect(schedule).toHaveAccessibleName(/^Scheduled: Tomorrow.*9(:00)?\s?AM/i);
     });
@@ -447,9 +457,7 @@ appTest(
 
     await appTest.step("QADD-13 Morning pages alone gets no date", async () => {
       await quickAdd(app, "Morning pages");
-      const undated = row(app, "Morning pages").filter({
-        hasNot: app.getByRole("button", { name: /^Date: / }),
-      });
+      const undated = app.getByRole("link", { exact: true, name: "Morning pages" });
       await expect(undated).toHaveCount(1);
       await undated.click();
       await expect(app.getByLabel("Page title")).toHaveText("Morning pages");
@@ -474,7 +482,7 @@ appTest(
       await add("dentist in 14 days at 8pm");
       await expect(notice).toHaveAccessibleName(/^Added for .+, 8:00pm$/);
       await expect(calendar).not.toBeVisible();
-      await notice.getByRole("button", { name: "View" }).click();
+      await notice.getByRole("button", { name: "Show" }).click();
 
       const block = calendar.getByRole("button", { name: /^dentist, 8/ });
       await expect(block).toBeInViewport();
@@ -485,7 +493,7 @@ appTest(
     await appTest.step("QADD-16 on another week, View moves the calendar to it", async () => {
       await add("holiday today");
       await expect(notice).toHaveAccessibleName("Added for today");
-      await notice.getByRole("button", { name: "View" }).click();
+      await notice.getByRole("button", { name: "Show" }).click();
 
       const bar = calendar.getByRole("button", { name: /^holiday, all day/ });
       await expect(bar).toHaveClass(/animate-highlight-flash/);
@@ -502,7 +510,7 @@ appTest(
 
     await appTest.step("QADD-16 in the folded early hours, the pill holding it is", async () => {
       await add("red eye today 1am");
-      await expect(calendar.getByRole("button", { name: "1 more events" })).toHaveClass(
+      await expect(calendar.getByRole("button", { name: "1 more page: red eye" })).toHaveClass(
         /animate-highlight-flash/
       );
     });

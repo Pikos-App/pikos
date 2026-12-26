@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { STORAGE_KEYS } from "@/shared/constants/storage";
 
-import { followLastUse, openOnTodayAfterAWhile } from "./lastUse";
+import { followLastUse, forgetAnEarlierDaysScroll, openOnTodayAfterAWhile } from "./lastUse";
 
 const NINE_AM = new Date(2026, 5, 9, 9, 0).getTime();
 const HOUR_MS = 60 * 60 * 1000;
@@ -87,5 +87,25 @@ describe("followLastUse", () => {
     vi.setSystemTime(NINE_AM + 5 * HOUR_MS);
     window.dispatchEvent(new Event("keydown"));
     expect(stored(STORAGE_KEYS.lastUsedAt)).toBe(NINE_AM + 60_000);
+  });
+});
+
+describe("forgetAnEarlierDaysScroll", () => {
+  it("forgets the calendar's scroll from an earlier day, however recent", () => {
+    localStorage.setItem(STORAGE_KEYS.calendarScrollHour, "18");
+    localStorage.setItem(STORAGE_KEYS.lastUsedAt, String(new Date(2026, 5, 8, 23, 30).getTime()));
+
+    forgetAnEarlierDaysScroll();
+
+    expect(localStorage.getItem(STORAGE_KEYS.calendarScrollHour)).toBeNull();
+  });
+
+  it("keeps a scroll made earlier the same day", () => {
+    localStorage.setItem(STORAGE_KEYS.calendarScrollHour, "18");
+    localStorage.setItem(STORAGE_KEYS.lastUsedAt, String(new Date(2026, 5, 9, 7, 0).getTime()));
+
+    forgetAnEarlierDaysScroll();
+
+    expect(localStorage.getItem(STORAGE_KEYS.calendarScrollHour)).toBe("18");
   });
 });

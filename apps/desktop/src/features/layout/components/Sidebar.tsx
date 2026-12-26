@@ -2,7 +2,9 @@ import { Settings } from "lucide-react";
 
 import { FolderList } from "@/features/folders";
 import { SidebarSyncingNote } from "@/features/settings";
+import { TrashEntryMenu } from "@/features/trash";
 import { cn } from "@/lib/utils";
+import { PaneResizeHandle } from "@/shared/components/PaneResizeHandle";
 import { SidebarIconSlot } from "@/shared/components/SidebarListItem";
 import { SIDEBAR_ENTRY_BOX, sidebarRowStyle } from "@/shared/components/sidebarRow";
 import { useInterfaceSettings } from "@/shared/context/InterfaceSettingsContext";
@@ -37,16 +39,15 @@ export function Sidebar({ onResizeStart, width }: SidebarProps) {
       </div>
 
       <div className="min-h-0 flex-1">
-        <FolderList />
+        <FolderList TrashMenu={TrashEntryMenu} />
       </div>
 
       <div className="shrink-0 px-1 pb-2">
         <div className="relative">
           <button
-            aria-label="Open settings"
             className={cn(
               SIDEBAR_ENTRY_BOX,
-              "w-full font-normal text-muted-foreground transition-[background-color,color] duration-[120ms] ease-out hover:bg-surface-hover-fill hover:text-foreground"
+              "w-full font-normal text-muted-foreground transition-[background-color,color] hover:bg-surface-hover-fill hover:text-foreground"
             )}
             onClick={() => setSettingsOpen(true)}
             style={sidebarRowStyle(density)}
@@ -60,14 +61,7 @@ export function Sidebar({ onResizeStart, width }: SidebarProps) {
         </div>
       </div>
 
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- pointer-only resize, kbd control deferred to the post-launch a11y backlog */}
-      <div
-        aria-label="Resize sidebar"
-        aria-orientation="vertical"
-        className="absolute top-0 right-0 h-full w-px cursor-col-resize border-r border-border-hairline transition-[width,background-color,border-color] duration-[var(--transition-fast)] hover:w-[3px] hover:border-r-0 hover:bg-border/40 data-[dragging]:w-[3px] data-[dragging]:border-r-0 data-[dragging]:bg-border/60"
-        onMouseDown={onResizeStart}
-        role="separator"
-      />
+      <PaneResizeHandle label="Resize sidebar" onResizeStart={onResizeStart} />
     </nav>
   );
 }

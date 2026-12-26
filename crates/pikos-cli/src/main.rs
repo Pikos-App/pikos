@@ -16,6 +16,7 @@ mod ops;
 mod quick_add;
 mod render;
 mod schedule;
+mod skill;
 mod stress;
 mod sync;
 mod workspace;

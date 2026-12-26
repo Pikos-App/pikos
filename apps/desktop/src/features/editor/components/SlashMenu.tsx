@@ -26,7 +26,17 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import tippy from "tippy.js";
 import type { Instance as TippyInstance } from "tippy.js";
 
+import { cn } from "@/lib/utils";
+import {
+  MENU_EMPTY_CLASS,
+  MENU_ITEM_CLASS,
+  MENU_ITEM_DETAIL_CLASS,
+  MENU_ITEM_TWO_LINE_CLASS,
+  MENU_PANEL_CLASS,
+  MENU_SCROLL_CLASS,
+} from "@/shared/components/floatingPanel";
 import { Keyboard } from "@/shared/keyboard/registry";
+import { markHiddenContent } from "@/shared/utils/markHiddenContent";
 
 import { insertImageFromDialog } from "../extensions/PikosImage";
 
@@ -203,8 +213,8 @@ const SlashMenuList = forwardRef<SlashMenuListRef, SlashMenuListProps>(
 
     if (items.length === 0) {
       return (
-        <div className="slash-menu-empty" role="status">
-          No commands match
+        <div className={cn("slash-menu-empty", MENU_PANEL_CLASS)} role="status">
+          <p className={MENU_EMPTY_CLASS}>No blocks found</p>
         </div>
       );
     }
@@ -213,40 +223,40 @@ const SlashMenuList = forwardRef<SlashMenuListRef, SlashMenuListProps>(
       // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- listbox keyboard nav is handled by Tiptap suggestion (ArrowUp/Down/Enter intercepted from the editor); tabindex/focus on the container is the post-launch listbox refactor
       <div
         aria-label="Slash commands"
-        className="slash-menu"
+        className={cn("slash-menu", MENU_PANEL_CLASS)}
         onMouseMove={() => {
           ignoreMouseUntilMove.current = false;
         }}
         ref={containerRef}
         role="listbox"
       >
-        {items.map((item, index) => (
-          <button
-            aria-selected={index === selectedIndex}
-            className="slash-menu-item"
-            data-selected={index === selectedIndex}
-            key={item.title}
-            onMouseDown={(e) => {
-              e.preventDefault(); // keep focus in the editor
-              command(item);
-            }}
-            onMouseEnter={() => {
-              if (!ignoreMouseUntilMove.current) {
-                setSelectedIndex(index);
-              }
-            }}
-            role="option"
-            tabIndex={-1}
-          >
-            <span className="slash-menu-item-icon">
-              <item.icon aria-hidden size={16} />
-            </span>
-            <span className="slash-menu-item-text">
-              <span className="slash-menu-item-title">{item.title}</span>
-              <span className="slash-menu-item-description">{item.description}</span>
-            </span>
-          </button>
-        ))}
+        <div className={cn("slash-menu-items", MENU_SCROLL_CLASS)} ref={markHiddenContent}>
+          {items.map((item, index) => (
+            <button
+              aria-selected={index === selectedIndex}
+              className={cn(MENU_ITEM_CLASS, MENU_ITEM_TWO_LINE_CLASS, "hover:bg-accent")}
+              data-selected={index === selectedIndex}
+              key={item.title}
+              onMouseDown={(e) => {
+                e.preventDefault(); // keep focus in the editor
+                command(item);
+              }}
+              onMouseEnter={() => {
+                if (!ignoreMouseUntilMove.current) {
+                  setSelectedIndex(index);
+                }
+              }}
+              role="option"
+              tabIndex={-1}
+            >
+              <item.icon aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{item.title}</span>
+                <span className={MENU_ITEM_DETAIL_CLASS}>{item.description}</span>
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
     );
   }
@@ -314,7 +324,9 @@ function buildSuggestionConfig(): SlashSuggestionOptions {
 
           popup = tippy("body", {
             appendTo: () => document.body,
+            arrow: false,
             content: renderer.element,
+            duration: 0,
             getReferenceClientRect: props.clientRect as () => DOMRect,
             interactive: true,
             placement: "bottom-start",

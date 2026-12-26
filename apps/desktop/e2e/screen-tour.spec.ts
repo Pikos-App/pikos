@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, mod, test } from "./fixtures";
+import { expect, mod, sidebarRow, test } from "./fixtures";
 
 // A Tuesday late morning, so Today has overdue and upcoming rows and the now line sits inside a block.
 const NOW = new Date("2026-09-15T11:20:00");
@@ -144,7 +144,7 @@ function sidebar(page: Page): Locator {
 async function openView(page: Page, name: RegExp | string): Promise<void> {
   const entry =
     typeof name === "string"
-      ? sidebar(page).getByRole("button", { exact: true, name })
+      ? sidebarRow(sidebar(page), name)
       : sidebar(page).getByRole("button", { name });
   await entry.first().click();
   await page.waitForTimeout(400);
@@ -232,7 +232,9 @@ test("1 Lists @tour", async ({ page }) => {
     await t.capture(6, "A folder with its completed pages open", () =>
       page.getByRole("button", { exact: true, name: "Completed" }).click()
     );
-    await t.capture(7, "Sort menu", () => page.getByRole("button", { name: /^Sort:/ }).click());
+    await t.capture(7, "Sort menu", () =>
+      page.getByRole("button", { name: /^Sort (by|manually)/ }).click()
+    );
 
     await t.capture(8, "Page menu (right-click a row)", async () => {
       await t.launch(TODAY);
@@ -272,9 +274,7 @@ test("1 Lists @tour", async ({ page }) => {
       "Dragging a page onto a folder",
       async () => {
         await t.launch();
-        const target = await center(
-          sidebar(page).getByRole("button", { exact: true, name: "Projects" })
-        );
+        const target = await center(sidebarRow(sidebar(page), "Projects"));
         await dragTo(page, row(page, "Book the car in for a service"), target);
       },
       { pointer: "keep" }
@@ -295,10 +295,10 @@ test("1 Lists @tour", async ({ page }) => {
   });
 });
 
-test("2 Quick add @tour", async ({ page }) => {
-  await tour(page, "2 Quick add", async (t) => {
-    const dialog = page.getByRole("dialog", { name: "Quick add" });
-    const input = page.getByRole("textbox", { name: "Quick add input" });
+test("2 Quick Add @tour", async ({ page }) => {
+  await tour(page, "2 Quick Add", async (t) => {
+    const dialog = page.getByRole("dialog", { name: "Quick Add" });
+    const input = page.getByRole("textbox", { name: "Quick Add input" });
     const sentence = "Call the dentist tomorrow at 3pm !high #health ~Personal";
 
     async function open(text = "") {
@@ -316,11 +316,11 @@ test("2 Quick add @tour", async ({ page }) => {
       await expect(dialog).toBeVisible();
     }
 
-    await t.capture(1, "Quick add", async () => {
+    await t.capture(1, "Quick Add", async () => {
       await t.launch();
       await open();
     });
-    await t.capture(2, "Quick add, a sentence read", async () => {
+    await t.capture(2, "Quick Add, a sentence read", async () => {
       await input.fill(sentence);
       await expect(dialog.getByRole("button", { name: "Priority: High" })).toBeVisible();
     });
@@ -333,7 +333,7 @@ test("2 Quick add @tour", async ({ page }) => {
     });
     await t.capture(5, "Repeat menu", async () => {
       await closePopover();
-      await dialog.getByRole("button", { name: /^Set recurrence|^Recurrence:/ }).click();
+      await dialog.getByRole("button", { name: /^Set repeat|^Repeat:/ }).click();
     });
     await t.capture(6, "Repeat menu, custom", () =>
       page.getByRole("button", { name: "Custom…" }).click()
@@ -350,7 +350,7 @@ test("2 Quick add @tour", async ({ page }) => {
     await t.capture(9, "A repeating sentence", async () => {
       await t.launch();
       await open("Water the ferns every Saturday at 9am for 8 weeks #home");
-      await expect(dialog.getByRole("button", { name: /^Recurrence:/ })).toBeVisible();
+      await expect(dialog.getByRole("button", { name: /^Repeat:/ })).toBeVisible();
     });
     await t.capture(10, "Opened from Today", async () => {
       await t.launch(TODAY);
@@ -390,7 +390,7 @@ test("3 Calendar @tour", async ({ page }) => {
     await t.capture(8, "Early hours expanded", async () => {
       await t.launch(CALENDAR);
       await page
-        .getByRole("button", { name: /^Expand 12 AM/ })
+        .getByRole("button", { name: /^Expand 12am/ })
         .first()
         .click();
       await page.locator('[aria-label="Time grid"]').evaluate((el) => {
@@ -423,7 +423,7 @@ test("3 Calendar @tour", async ({ page }) => {
       await t.launch(CALENDAR);
       await calendar
         .getByRole("button", { name: /^Daily standup,/ })
-        .filter({ has: page.getByLabel("Recurring") })
+        .filter({ has: page.getByLabel("Repeat", { exact: true }) })
         .last()
         .click();
       await expect(page.getByRole("button", { name: "Delete this date" })).toBeVisible();
@@ -433,8 +433,8 @@ test("3 Calendar @tour", async ({ page }) => {
       const column = await calendar
         .locator('[aria-label^="All-day events, Thursday"]')
         .boundingBox();
-      const two = await center(calendar.getByText("2 PM", { exact: true }).first());
-      const four = await center(calendar.getByText("4 PM", { exact: true }).first());
+      const two = await center(calendar.getByText("2pm", { exact: true }).first());
+      const four = await center(calendar.getByText("4pm", { exact: true }).first());
       if (!column) throw new Error("no Thursday column");
       const x = column.x + column.width / 2;
       await page.mouse.move(x, two.y + 6);
@@ -457,7 +457,7 @@ test("3 Calendar @tour", async ({ page }) => {
         const column = await calendar
           .locator('[aria-label^="All-day events, Wednesday"]')
           .boundingBox();
-        const three = await center(calendar.getByText("3 PM", { exact: true }).first());
+        const three = await center(calendar.getByText("3pm", { exact: true }).first());
         if (!column) throw new Error("no Wednesday column");
         await dragTo(page, row(page, "Transfer $1,200 to HYSA"), {
           x: column.x + column.width / 2,
@@ -479,7 +479,7 @@ test("3 Calendar @tour", async ({ page }) => {
       await t.launch(CALENDAR);
       await calendar
         .getByRole("button", { name: /^Water the plants,/ })
-        .filter({ has: page.getByLabel("Recurring") })
+        .filter({ has: page.getByLabel("Repeat", { exact: true }) })
         .first()
         .click();
       await page.getByRole("button", { name: "Delete this date" }).click();
@@ -541,7 +541,7 @@ test("5 Editor @tour", async ({ page }) => {
     });
     await t.capture(4, "Reminder menu", async () => {
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "Page reminders" }).click();
+      await page.getByRole("button", { name: /^Reminder:/ }).click();
     });
     await t.capture(5, "Priority menu", async () => {
       await page.keyboard.press("Escape");
@@ -553,14 +553,14 @@ test("5 Editor @tour", async ({ page }) => {
     });
     await t.capture(7, "Repeat presets", async () => {
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "Set recurrence" }).click();
+      await page.getByRole("button", { name: "Set repeat" }).click();
     });
     await t.capture(8, "Repeat, custom", () =>
       page.getByRole("button", { name: "Custom…" }).click()
     );
     await t.capture(9, "A repeating page's repeat menu", async () => {
       await openPageFromToday(t, "Daily standup");
-      await page.getByRole("button", { name: /^Recurrence:/ }).click();
+      await page.getByRole("button", { name: /^Repeat:/ }).click();
       await expect(page.getByRole("button", { name: "Does not repeat" })).toBeVisible();
     });
 
@@ -616,7 +616,7 @@ test("6 Settings @tour", async ({ page }) => {
 
     async function openSection(name: string) {
       await t.launch(TODAY);
-      await page.getByRole("button", { name: "Open settings" }).click();
+      await page.getByRole("button", { exact: true, name: "Settings" }).click();
       await settings.getByRole("button", { exact: true, name }).click();
       await page.waitForTimeout(400);
     }
@@ -636,7 +636,7 @@ test("6 Settings @tour", async ({ page }) => {
     await further(5, "Notifications, further down");
     await t.capture(6, "Calendar sync", () => openSection("Calendar accounts"));
     await t.capture(7, "Add a calendar account", () =>
-      settings.getByRole("button", { name: "Add account" }).click()
+      settings.getByRole("button", { name: "Add account…" }).click()
     );
     await t.capture(8, "Add a CalDAV account", () =>
       page
@@ -646,7 +646,7 @@ test("6 Settings @tour", async ({ page }) => {
     );
     await t.capture(9, "A connected account", async () => {
       await openSection("Calendar accounts");
-      await settings.getByRole("button", { name: "Add account" }).click();
+      await settings.getByRole("button", { name: "Add account…" }).click();
       await page
         .getByRole("dialog")
         .getByRole("button", { name: /Google Calendar/ })
@@ -675,7 +675,7 @@ test("6 Settings @tour", async ({ page }) => {
 
 test("7 Folders and trash @tour", async ({ page }) => {
   await tour(page, "7 Folders and trash", async (t) => {
-    const folder = (name: string) => sidebar(page).getByRole("button", { exact: true, name });
+    const folder = (name: string) => sidebarRow(sidebar(page), name);
 
     async function trashTwo() {
       await t.launch(TODAY);
@@ -719,7 +719,10 @@ test("7 Folders and trash @tour", async ({ page }) => {
     });
     await t.capture(6, "New folder, named in place", async () => {
       await t.launch(TODAY);
-      await sidebar(page).getByRole("button", { name: "New folder" }).click();
+      await sidebar(page)
+        .getByRole("toolbar", { name: "Folder actions" })
+        .getByRole("button", { name: "New folder" })
+        .click();
       await expect(sidebar(page).getByRole("textbox")).toBeFocused();
       await page.keyboard.type("Errands");
     });
@@ -730,12 +733,13 @@ test("7 Folders and trash @tour", async ({ page }) => {
       await expect(page.getByRole("alert")).toBeVisible();
     });
     await t.capture(8, "Trash", trashTwo);
-    await t.capture(9, "Trash: delete forever", () =>
-      page.getByRole("button", { name: /^Delete Get 3 contractor quotes.* forever$/ }).click()
-    );
+    await t.capture(9, "Trash: delete forever", async () => {
+      await page.getByRole("button", { name: /^More actions for Get 3 contractor quotes/ }).click();
+      await page.getByRole("menuitem", { name: "Delete forever…" }).click();
+    });
     await t.capture(10, "Trash: empty the trash", async () => {
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "Empty trash" }).click();
+      await page.getByRole("button", { name: "Empty trash…" }).click();
     });
     await t.capture(11, "Trash, empty", async () => {
       await t.launch(TODAY);
@@ -751,7 +755,7 @@ test("8 First run @tour", async ({ page }) => {
 
     await t.capture(1, "First launch", async () => {
       await t.launch({}, origin);
-      await expect(page.getByRole("button", { name: "Try it" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Add a page" })).toBeVisible();
     });
     await t.capture(2, "Welcome page", async () => {
       await openView(page, "Start here");
@@ -760,7 +764,7 @@ test("8 First run @tour", async ({ page }) => {
     });
     await t.capture(3, "Inbox in a new workspace", () => openView(page, /^Inbox/));
     await t.capture(4, "Calendar in a new workspace", () =>
-      page.getByRole("button", { name: "Calendar view" }).click()
+      page.getByRole("button", { name: "Show calendar" }).click()
     );
   });
 });
@@ -769,7 +773,7 @@ test("9 Window sizes @tour", async ({ page }) => {
   await tour(page, "9 Window sizes", async (t) => {
     await t.capture(1, "Sidebar collapsed", async () => {
       await openPageFromToday(t, "Order FlexiSpot E7 frame");
-      await page.getByRole("button", { name: "Collapse sidebar" }).click();
+      await page.getByRole("button", { name: "Hide sidebar" }).click();
       await page.waitForTimeout(500);
     });
 
@@ -781,7 +785,10 @@ test("9 Window sizes @tour", async ({ page }) => {
       page.getByRole("button", { name: "Switch view" }).click()
     );
     await t.capture(4, "View switcher, new folder", async () => {
-      await page.getByRole("button", { exact: true, name: "New folder" }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { exact: true, name: "New folder" })
+        .click();
       await expect(page.getByPlaceholder("Folder name")).toBeFocused();
       await page.keyboard.type("Errands");
     });
@@ -796,7 +803,7 @@ test("9 Window sizes @tour", async ({ page }) => {
     });
     await t.capture(7, "Small window, list drawer open", async () => {
       await page.setViewportSize(SMALL);
-      await page.getByRole("button", { name: "Expand sidebar" }).click();
+      await page.getByRole("button", { name: "Show sidebar" }).click();
       await page.waitForTimeout(500);
     });
     await t.capture(8, "Small window, calendar", async () => {
@@ -853,7 +860,7 @@ test("10 A calendar's pages @tour", async ({ page }) => {
       "A calendar's folder menu",
       async () => {
         await page.keyboard.press("Escape");
-        await rightClick(sidebar(page).getByRole("button", { exact: true, name: "Personal" }));
+        await rightClick(sidebarRow(sidebar(page), "Personal"));
       },
       { rows: ["F71", "F72", "F74"] }
     );
@@ -920,7 +927,7 @@ test("11 Text size @tour", async ({ page }) => {
       await t.launch(prefs);
       const pageRow = row(page, "Order FlexiSpot E7 frame");
       const isListFolded = !(await pageRow.isVisible());
-      if (isListFolded) await page.getByRole("button", { name: "Expand sidebar" }).click();
+      if (isListFolded) await page.getByRole("button", { name: "Show sidebar" }).click();
 
       await pageRow.click();
       await expect(page.getByRole("textbox", { name: "Page content" })).toBeVisible();

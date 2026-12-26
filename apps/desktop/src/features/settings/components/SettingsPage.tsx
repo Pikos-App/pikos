@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { ImportButton } from "@/features/import";
 import { CSVColumnMappingPage, ImportPreviewModal, useImport } from "@/features/import";
 import { cn } from "@/lib/utils";
+import { ScrollEdge } from "@/shared/components/ScrollEdge";
 import { TooltipIconButton } from "@/shared/components/TooltipIconButton";
 import { IS_MACOS } from "@/shared/constants/platform";
 import { useAppSettings } from "@/shared/context/AppSettingsContext";
@@ -125,7 +126,7 @@ export function SettingsPage() {
   return (
     <div
       aria-label="Settings"
-      className="fixed inset-x-0 bottom-0 z-50 flex bg-background text-foreground"
+      className="fixed inset-x-0 bottom-0 z-50 flex bg-surface-settings text-foreground"
       data-modal-surface
       role="region"
       // Below Windows' and Linux's 30px title bar; the Mac has none, its panes' headers are it.
@@ -133,15 +134,20 @@ export function SettingsPage() {
     >
       <SettingsNav active={section} isLocked={isImportOnScreen} onNavigate={setSettingsSection} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
         {/* The title bar over the content, level with the nav's top row: on the Mac it drags the
-            window. Close sits at its end, where a pane's own actions sit. */}
+            window. Close sits at its end, where a pane's own actions sit. An import step's header
+            takes the row itself, so there only Close is drawn over it. */}
         <div
-          className={cn(TITLE_BAR_ROW, "flex shrink-0 items-center justify-end px-3")}
+          className={cn(
+            TITLE_BAR_ROW,
+            "flex shrink-0 items-center justify-end px-3",
+            (showingMapping || showingPreview) && "absolute top-0 right-0"
+          )}
           data-tauri-drag-region={windowButtonsOverlay || undefined}
         >
           <TooltipIconButton
-            icon={<X size={15} />}
+            icon={<X size={16} />}
             label="Close settings"
             onClick={() => setSettingsOpen(false)}
             shortcut="Escape"
@@ -172,11 +178,12 @@ export function SettingsPage() {
           />
         ) : showingProgress ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3">
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            <Loader2 className="size-6 animate-spin text-muted-foreground" />
             <p className="text-sm text-muted-foreground">Importing…</p>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto px-8 pt-3 pb-8">
+          <div className="isolate flex-1 overflow-y-auto px-[32px]">
+            <ScrollEdge groundClass="from-surface-settings" />
             {section === "general" && <GeneralSettings />}
             {section === "calendar" && <CalendarViewSettings />}
             {section === "notifications" && <NotificationSettings />}

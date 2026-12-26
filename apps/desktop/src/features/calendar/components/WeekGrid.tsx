@@ -1,5 +1,5 @@
 import type { CalendarMetrics, CollapseGeometry, PageSummary } from "@pikos/core";
-import { buildCollapseGeometry, COLLAPSED_BAND_HEIGHT, timedPagesByDay } from "@pikos/core";
+import { buildCollapseGeometry, timedPagesByDay } from "@pikos/core";
 import { useRef } from "react";
 
 import { STORAGE_KEYS } from "@/shared/constants/storage";
@@ -22,11 +22,14 @@ import { useTimedResize } from "../hooks/useTimedResize";
 import { occurrenceKeys } from "../utils/blockKeys";
 import { disableSelect, enableSelect } from "../utils/dragSelect";
 import { eatNextClick } from "../utils/eatNextClick";
+import { openingHour } from "../utils/firstOpenHour";
+import type { AllDayDropTarget } from "./AllDaySection";
 import { AllDaySection } from "./AllDaySection";
 import type { DragGhost } from "./DayColumn";
 import { DayColumn } from "./DayColumn";
 import { DayHeaderRow } from "./DayHeaderRow";
 import { DragGhostOverlay } from "./DragGhostOverlay";
+import { QuickAddLandingGhost } from "./QuickAddLandingGhost";
 import { TimeGutter } from "./TimeGutter";
 
 interface WeekGridProps {
@@ -42,12 +45,15 @@ interface WeekGridProps {
   onReschedule: (pageId: string, start: string, end?: string, originalDate?: string) => void;
   pages: PageSummary[];
   loading: boolean;
+  /** The pages are as the database has them now, so the day's first block can be trusted. */
+  isRangeCurrent: boolean;
 }
 
 export function WeekGrid({
   autoOpenPageId,
   days,
   isCurrentWeek,
+  isRangeCurrent,
   loading,
   onAutoOpenConsumed,
   onAutoOpenDismissed,
@@ -57,7 +63,7 @@ export function WeekGrid({
   onReschedule,
   pages,
 }: WeekGridProps) {
-  const { calendarScrollRequest, rightPanel } = useUI();
+  const { calendarScrollRequest, invitesFirstPage, rightPanel } = useUI();
   const settings = useCalendarSettings();
   const weekGridRef = useRef<HTMLDivElement>(null);
   const dayColumnsRef = useRef<HTMLDivElement>(null);
@@ -66,10 +72,18 @@ export function WeekGrid({
   // useScrollPersist needs geometry to map an hour to a pixel, but the fit-to-viewport geometry
   // needs its measured containerHeight. Break the cycle with a first-pass geometry at the base hour
   // height, which the hook reads once on restore.
-  const baseGeometry = buildCollapseGeometry(settings.collapse, settings.metrics.hourHeight);
+  const { collapsedBandHeight } = settings.metrics;
+  const baseGeometry = buildCollapseGeometry(
+    settings.collapse,
+    settings.metrics.hourHeight,
+    collapsedBandHeight
+  );
+  const pagesByDay = timedPagesByDay(pages, days);
   const { containerHeight, scrollRef } = useScrollPersist({
     calendarScrollRequest,
+    firstOpenHour: openingHour(days, pagesByDay, today, invitesFirstPage),
     geometry: baseGeometry,
+    isDayLoaded: isRangeCurrent,
     rightPanel,
   });
 
@@ -81,11 +95,15 @@ export function WeekGrid({
     (settings.collapse.bottomHour - settings.collapse.topHour) +
     (settings.collapse.bottomCollapsed ? 0 : 24 - settings.collapse.bottomHour);
   const fixedBandTotal =
-    (settings.collapse.topCollapsed ? COLLAPSED_BAND_HEIGHT : 0) +
-    (settings.collapse.bottomCollapsed ? COLLAPSED_BAND_HEIGHT : 0);
+    (settings.collapse.topCollapsed ? collapsedBandHeight : 0) +
+    (settings.collapse.bottomCollapsed ? collapsedBandHeight : 0);
   const fillHourHeight = renderedHours > 0 ? (containerHeight - fixedBandTotal) / renderedHours : 0;
   const effectiveHourHeight = Math.max(settings.metrics.hourHeight, fillHourHeight);
-  const geometry: CollapseGeometry = buildCollapseGeometry(settings.collapse, effectiveHourHeight);
+  const geometry: CollapseGeometry = buildCollapseGeometry(
+    settings.collapse,
+    effectiveHourHeight,
+    collapsedBandHeight
+  );
   // Only the height-derived values change when the grid stretches to fill its
   // container. The block layout tiers come from the calendar text size, so they
   // are carried over rather than recomputed from the stretched hour.
@@ -108,7 +126,6 @@ export function WeekGrid({
     setGhostContent,
     showGhost,
   } = useDragGhost({ dayColumnsRef, days, geometry });
-  const pagesByDay = timedPagesByDay(pages, days);
   // From every page, not a day's: a done copy's series head is usually dated another day.
   const occurrences = occurrenceKeys(pages);
 
@@ -205,6 +222,20 @@ export function WeekGrid({
       )
     : pages;
 
+  const allDayDropTarget: AllDayDropTarget | null = externalPreview?.isAllDay
+    ? {
+        dayIndex: externalPreview.dayIndex,
+        folderColor: externalPreview.folderColor,
+        isDone: externalPreview.isDone,
+        pageId: null,
+        title: externalPreview.title,
+      }
+    : timedDragAllDayTarget
+      ? { ...timedDragAllDayTarget, pageId: timedDraggingPageId }
+      : allDayDragHoverIndex !== null
+        ? { dayIndex: allDayDragHoverIndex, folderColor: undefined, pageId: allDayDraggingPageId }
+        : null;
+
   return (
     <CalendarSettingsContext.Provider value={settingsValue}>
       <div
@@ -217,7 +248,6 @@ export function WeekGrid({
         <DayHeaderRow days={days} onCreateDragStart={handleAllDayCreateDragStart} today={today} />
 
         <AllDaySection
-          allDayDragHoverIndex={allDayDragHoverIndex}
           autoOpenPageId={autoOpenPageId}
           createPreview={
             allDayCreatePreview
@@ -229,6 +259,7 @@ export function WeekGrid({
           }
           days={days}
           draggingPageId={allDayDraggingPageId}
+          dropTarget={allDayDropTarget}
           height={allDay.height}
           onAutoOpenConsumed={onAutoOpenConsumed}
           onAutoOpenDismissed={onAutoOpenDismissed}
@@ -238,11 +269,6 @@ export function WeekGrid({
           onPageDoubleClick={onPageDoubleClick}
           onResizeStart={allDay.onResizeStart}
           pages={displayedAllDayPages}
-          timedDragTarget={
-            externalPreview?.isAllDay
-              ? { dayIndex: externalPreview.dayIndex, folderColor: externalPreview.folderColor }
-              : timedDragAllDayTarget
-          }
         />
 
         <div aria-label="Time grid" className="min-h-0 flex-1 overflow-y-auto" ref={scrollRef}>
@@ -298,6 +324,13 @@ export function WeekGrid({
                   />
                 );
               })}
+
+              <QuickAddLandingGhost
+                compactHeight={metrics.compactBlockHeight}
+                days={days}
+                geometry={geometry}
+                scrollRef={scrollRef}
+              />
 
               {ghostContent && (
                 <DragGhostOverlay

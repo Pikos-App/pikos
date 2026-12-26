@@ -28,7 +28,6 @@ function renderHeader(
         onNextWeek={() => {}}
         onPrevWeek={() => {}}
         onToday={() => {}}
-        onViewModeChange={() => {}}
         referenceDate={new Date(referenceDate)}
         viewMode={viewMode}
       />
@@ -38,7 +37,7 @@ function renderHeader(
 
 function renderWeek(now: string, referenceDate: string) {
   renderHeader(now, referenceDate);
-  return screen.getByRole("button", { name: "Jump to current week" });
+  return screen.getByRole("button", { name: "Go to today" });
 }
 
 describe("CalendarHeader's jump to the current week", () => {
@@ -68,21 +67,21 @@ describe("CalendarHeader's title", () => {
   it("leads a week with its month, then the range of days without the year", () => {
     renderHeader("2026-09-15T09:00:00", "2026-09-15T12:00:00");
     expect(screen.getByRole("heading", { name: "Visible week" })).toHaveTextContent(
-      /^September 2026 Sep \d+ – \d+$/
+      /^September 2026 Sep \d+–\d+$/
     );
   });
 
   it("names both months of a week that crosses into the next", () => {
     renderHeader("2026-09-30T09:00:00", "2026-09-30T12:00:00");
     expect(screen.getByRole("heading", { name: "Visible week" })).toHaveTextContent(
-      /^September 2026 Sep \d+ – Oct \d+$/
+      /^September 2026 Sep \d+–Oct \d+$/
     );
   });
 
   it("starts the range on the week's first day where the week starts on Sunday", () => {
     renderHeader("2026-09-15T09:00:00", "2026-09-15T12:00:00", { weekStart: 0 });
     expect(screen.getByRole("heading", { name: "Visible week" })).toHaveTextContent(
-      "September 2026 Sep 13 – 19"
+      "September 2026 Sep 13–19"
     );
   });
 
@@ -91,36 +90,13 @@ describe("CalendarHeader's title", () => {
     expect(screen.getByRole("heading", { name: "Visible day" })).toHaveTextContent(
       "September 2026 Tue, Sep 15"
     );
-    expect(screen.getByRole("button", { name: "Jump to today" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Go to today" })).toBeDisabled();
   });
 
   it("shows only the month in month view", () => {
     renderHeader("2026-09-15T09:00:00", "2026-09-15T12:00:00", { viewMode: "month" });
     expect(screen.getByRole("heading", { name: "Visible month" })).toHaveTextContent(
       /^September 2026$/
-    );
-  });
-});
-
-describe("CalendarHeader's span control", () => {
-  afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-  });
-
-  it("presses the segment for the view shown", () => {
-    renderHeader("2026-09-15T09:00:00", "2026-09-15T12:00:00", { viewMode: "day" });
-    expect(screen.getByRole("button", { name: "Day view" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
-    expect(screen.getByRole("button", { name: "Week view" })).toHaveAttribute(
-      "aria-pressed",
-      "false"
-    );
-    expect(screen.getByRole("button", { name: "Month view" })).toHaveAttribute(
-      "aria-pressed",
-      "false"
     );
   });
 });

@@ -5,17 +5,22 @@
 
 import type { PageRecurrenceRule, PageSchedule, PageSummary } from "@pikos/core";
 import {
+  type CompleteRecurringResult,
   dateKey,
+  findRecurringOccurrenceClone,
+  formatComesBack,
   formatDateOnly,
   missedOccurrencesBetween,
   occurrenceDateOf,
   parseLocalISO,
+  viewerStart,
 } from "@pikos/core";
-import { format, startOfDay, subMilliseconds } from "date-fns";
+import { startOfDay, subMilliseconds } from "date-fns";
 import { createContext, type ReactNode, useContext, useState } from "react";
 
 import { usePages } from "@/shared/context/PagesContext";
 import { useUndoDelete } from "@/shared/context/UndoDeleteContext";
+import { flipStatusLabel } from "@/shared/utils/flipStatusLabel";
 import { quoteTitle } from "@/shared/utils/quoteTitle";
 import { usePageLookup } from "@/shared/viewCache/useHeldPages";
 
@@ -91,15 +96,12 @@ function missedBefore(
   return dates.filter((d) => d !== gesturedDate && (!floor || d >= floor));
 }
 
-/**
- * What a screen reader hears after a tick, since the row stays and only its date changes. Worded
- * as the phone's announcement is.
- */
+/** What a screen reader hears after a tick: the words a sighted person reads on the row. */
 function completionAnnouncement(head: PageSummary | undefined): string {
   const nextStart = head?.status === "done" ? undefined : head?.scheduledStart;
   if (!nextStart) return "Done";
 
-  return `Done. Next: ${format(parseLocalISO(nextStart), "EEE, MMM d")}`;
+  return `Done. ${formatComesBack(nextStart)}`;
 }
 
 export function RecurringGapDialogProvider({ children }: { children: ReactNode }) {
@@ -110,6 +112,7 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
     listOverridesForRules,
     recurrenceRules,
     skipOccurrences,
+    uncompleteRecurringClone,
   } = usePages();
   const { requestUndoableAction } = useUndoDelete();
   const lookup = usePageLookup();
@@ -176,7 +179,10 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
           })
         : await completeRecurringPage(page.id);
     if (scope === "one") {
-      if (result) setAnnouncement(completionAnnouncement(result.head));
+      if (result) {
+        setAnnouncement(completionAnnouncement(result.head));
+        offerCompletionUndo(result);
+      }
       return;
     }
 
@@ -187,6 +193,21 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
     setAnnouncement(completionAnnouncement(lastHead));
   }
 
+  /** One tick is taken back by uncompleting the occurrence it finished, the write that unticking
+   *  its done copy makes. The notice says when the page is back, as its row did leaving. */
+  function offerCompletionUndo(result: CompleteRecurringResult): void {
+    const completed = findRecurringOccurrenceClone([result.head], result.clone.id);
+    if (!completed) return;
+
+    const nextStart = result.head.status === "done" ? null : viewerStart(result.head);
+    const label = nextStart ? formatComesBack(nextStart) : flipStatusLabel(1, 0);
+    requestUndoableAction(
+      `complete:${result.head.id}:${completed.occurrenceDate}`,
+      label,
+      () => void uncompleteRecurringClone(completed.seriesId, completed.occurrenceDate)
+    );
+  }
+
   async function dismiss(page: PageSummary, scope: GapScope, missedDates: string[]): Promise<void> {
     const gesturedDate = occurrenceDateOf(page) ?? dateKey(page.scheduledStart ?? "");
     const dates = scope === "all" ? [gesturedDate, ...missedDates] : [gesturedDate];
@@ -195,7 +216,7 @@ export function RecurringGapDialogProvider({ children }: { children: ReactNode }
       dates.length === 1
         ? `Deleted this date of ${quoteTitle(page.title)}`
         : `Deleted ${dates.length} dates of ${quoteTitle(page.title)}`;
-    requestUndoableAction(`skip:${page.id}:${gesturedDate}`, label, undo);
+    requestUndoableAction(`skip:${page.id}:${gesturedDate}`, label, () => void undo());
   }
 
   function requestComplete(page: PageSummary): void {

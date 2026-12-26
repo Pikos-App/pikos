@@ -611,7 +611,7 @@ describe("NL Page Creation Parser", () => {
       {
         expected: {
           custom: (r) => {
-            expect(rruleToShortLabel(r.rrule)).toBe("Weekly thru May 9");
+            expect(rruleToShortLabel(r.rrule)).toBe("Weekly until May 9");
           },
           expansion: { count: 8, dtstart: "20260321T000000Z" },
           rrule: ["BYDAY=SA", "UNTIL=20260509"],
@@ -3287,6 +3287,580 @@ describe("parser invariants (property tests)", () => {
     forAll((_, r) => {
       if (r.type !== "finite") return true;
       return r.count === r.inputs.length;
+    });
+  });
+});
+
+describe("a weekday followed straight by a time", () => {
+  // NOW is Sunday, March 15, so "thursday" is the 19th.
+  it.each<ParserCase>([
+    {
+      expected: {
+        input: { scheduledStart: "2026-03-19T14:30:00", title: "Lunch" },
+        type: "single",
+      },
+      input: "Lunch thursday 2:30pm",
+    },
+    {
+      expected: {
+        input: {
+          scheduledEnd: "2026-03-19T16:00:00",
+          scheduledStart: "2026-03-19T15:00:00",
+          title: "Review",
+        },
+        type: "single",
+      },
+      input: "Review thursday 3-4pm",
+    },
+    {
+      expected: {
+        input: {
+          scheduledEnd: "2026-03-19T16:00:00",
+          scheduledStart: "2026-03-19T15:00:00",
+          title: "Review",
+        },
+        type: "single",
+      },
+      input: "Review thursday 3 to 4pm",
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2026-03-20T09:15:00", title: "Call" },
+        type: "single",
+      },
+      input: "Call fri 9:15am",
+    },
+  ])("$input", runCase);
+});
+
+describe("a length of an hour or half an hour", () => {
+  it.each<ParserCase>([
+    {
+      expected: {
+        input: {
+          durationMinutes: 60,
+          scheduledEnd: "2026-03-16T15:00:00",
+          scheduledStart: "2026-03-16T14:00:00",
+          title: "Lunch",
+        },
+        type: "single",
+      },
+      input: "Lunch tomorrow at 2pm for an hour",
+    },
+    {
+      expected: {
+        input: {
+          durationMinutes: 30,
+          scheduledEnd: "2026-03-16T14:30:00",
+          scheduledStart: "2026-03-16T14:00:00",
+          title: "Lunch",
+        },
+        type: "single",
+      },
+      input: "Lunch tomorrow at 2pm for half an hour",
+    },
+  ])("$input", runCase);
+});
+
+describe("a weekday's time reads the same with or without 'at'", () => {
+  // Late evening, the week's last day, the turn of the year and both US clock changes.
+  const hardTimes = [
+    new Date("2026-03-19T23:30:00"),
+    new Date("2026-03-21T16:00:00"),
+    new Date("2026-12-31T23:30:00"),
+    new Date("2026-03-07T12:00:00"),
+    new Date("2026-10-31T12:00:00"),
+  ];
+  const pairs = [
+    ["Lunch thursday 2:30pm", "Lunch thursday at 2:30pm"],
+    ["Review thursday 3-4pm", "Review thursday 3pm-4pm"],
+    ["Review thursday 3 to 4pm", "Review thursday 3pm-4pm"],
+    ["Call fri 9:15am", "Call fri at 9:15am"],
+  ] as const;
+
+  it.each(hardTimes.flatMap((now) => pairs.map(([bare, withAt]) => ({ bare, now, withAt }))))(
+    "$bare at $now",
+    ({ bare, now, withAt }) => {
+      expect(parseInput(bare, now)).toEqual(parseInput(withAt, now));
+    }
+  );
+
+  it("leaves a weekday and a day of the month as a date", () => {
+    const r = parseInput("Dentist sat 21 at 3pm", NOW);
+
+    expect(r.type === "single" && r.input).toMatchObject({
+      scheduledStart: "2026-03-21T15:00:00",
+      title: "Dentist",
+    });
+  });
+});
+
+describe("a length of time typed without 'in' is part of the title", () => {
+  // Monday, December 14, then the late evening, a month's end and the year's turn.
+  const MON_MORNING = new Date("2026-12-14T07:00:00");
+  const MON_LATE = new Date("2026-12-14T23:30:00");
+  const NOV_30_LATE = new Date("2026-11-30T23:30:00");
+  const DEC_31_LATE = new Date("2026-12-31T23:58:00");
+
+  it.each<ParserCase>([
+    {
+      expected: {
+        input: {
+          durationMinutes: 5,
+          scheduledEnd: "2026-12-16T14:05:00",
+          scheduledStart: "2026-12-16T14:00:00",
+          title: "Five min",
+        },
+        type: "single",
+      },
+      input: "Five min Dec 16, 2026 at 2pm for 5m",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2026-12-16T14:00:00", title: "Five min" },
+        type: "single",
+      },
+      input: "Five min Dec 16, 2026 at 2pm for 5m",
+      now: MON_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2026-12-15T15:00:00", title: "5 min break" },
+        type: "single",
+      },
+      input: "5 min break tomorrow 3pm",
+      now: MON_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2026-12-16T14:00:00", title: "2 hour workshop" },
+        type: "single",
+      },
+      input: "2 hour workshop Dec 16 at 2pm",
+      now: NOV_30_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2027-01-02T09:00:00", title: "Five min" },
+        type: "single",
+      },
+      input: "Five min Jan 2 at 9am",
+      now: DEC_31_LATE,
+    },
+    {
+      expected: { input: { title: "Five min" }, inputAbsent: ["scheduledStart"], type: "single" },
+      input: "Five min",
+      now: DEC_31_LATE,
+    },
+    {
+      expected: {
+        input: { title: "Five minute journal" },
+        inputAbsent: ["scheduledStart"],
+        type: "single",
+      },
+      input: "Five minute journal",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { title: "Review the week" },
+        inputAbsent: ["scheduledStart"],
+        type: "single",
+      },
+      input: "Review the week",
+      now: NOV_30_LATE,
+    },
+    {
+      expected: {
+        input: { title: "Call mum for five minutes" },
+        inputAbsent: ["scheduledStart"],
+        type: "single",
+      },
+      input: "Call mum for five minutes",
+      now: MON_LATE,
+    },
+    {
+      expected: {
+        input: { title: "Vacation for a week" },
+        inputAbsent: ["scheduledStart"],
+        type: "single",
+      },
+      input: "Vacation for a week",
+      now: DEC_31_LATE,
+    },
+    // "in" and "within" still read as from now.
+    {
+      expected: {
+        input: { scheduledStart: "2027-01-01T00:03:00", title: "call" },
+        type: "single",
+      },
+      input: "call in five min",
+      now: DEC_31_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2026-12-01T00:30:00", title: "check" },
+        type: "single",
+      },
+      input: "check within an hour",
+      now: NOV_30_LATE,
+    },
+  ])("$input at $now", runCase);
+});
+
+describe("a time counted from now lands on the nearest whole minute", () => {
+  it.each<ParserCase>([
+    {
+      expected: { input: { scheduledStart: "2026-12-23T10:21:00" }, type: "single" },
+      input: "test in 12m",
+      now: new Date("2026-12-23T10:09:06"),
+    },
+    {
+      expected: { input: { scheduledStart: "2026-12-23T10:22:00" }, type: "single" },
+      input: "test in 12m",
+      now: new Date("2026-12-23T10:09:30"),
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-23T11:22:00", scheduledStart: "2026-12-23T10:22:00" },
+        type: "single",
+      },
+      input: "test in 12 minutes for 1h",
+      now: new Date("2026-12-23T10:09:45"),
+    },
+    {
+      expected: { input: { scheduledStart: "2027-01-01T00:00:00" }, type: "single" },
+      input: "test in 5 min",
+      now: new Date("2026-12-31T23:54:40"),
+    },
+    {
+      expected: { input: { scheduledStart: "2026-12-26" }, type: "single" },
+      input: "test in 3 days",
+      now: new Date("2026-12-23T23:59:45"),
+    },
+  ])("$input at $now", runCase);
+});
+
+describe("two dates joined by through, until or a dash are one all-day page", () => {
+  const MON_MORNING = new Date("2026-12-14T07:00:00");
+  const NOV_30_LATE = new Date("2026-11-30T23:30:00");
+  const DEC_31_LATE = new Date("2026-12-31T22:00:00");
+  const hardTimes = [MON_MORNING, NOV_30_LATE, DEC_31_LATE];
+  const connectors = ["through", "thru", "until", "till", "to", "–", "-"];
+
+  it.each(
+    hardTimes.flatMap((now) =>
+      connectors.map((connector) => ({
+        input: `Conference Dec 14, 2026 ${connector} Dec 18, 2026`,
+        now,
+      }))
+    )
+  )("$input at $now", ({ input, now }) => {
+    runCase({
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input,
+      now,
+    });
+  });
+
+  it.each<ParserCase>([
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Dec 14 until Dec 18",
+      now: NOV_30_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Dec 14 till Dec 18",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Dec 14, 2026 through 18",
+      now: NOV_30_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Dec 14 2026 through Dec 18 2026",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Dec 14th, 2026 through Dec 18th, 2026",
+      now: DEC_31_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference December 14, 2026 through December 18, 2026",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2027-01-02", scheduledStart: "2026-12-28", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Dec 28, 2026 through Jan 2, 2027",
+      now: DEC_31_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2027-01-08", scheduledStart: "2027-01-04", title: "Trip" },
+        type: "single",
+      },
+      input: "Trip Jan 4 until Jan 8",
+      now: DEC_31_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Mon Dec 14 through Fri Dec 18",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+        type: "single",
+      },
+      input: "Conference Monday, Dec 14, 2026 through Friday, Dec 18, 2026",
+      now: NOV_30_LATE,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-04", scheduledStart: "2026-11-30", title: "Offsite" },
+        type: "single",
+      },
+      input: "Offsite Mon through Fri",
+      now: new Date("2026-11-29T23:30:00"),
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2026-12-04", scheduledStart: "2026-11-30", title: "Offsite" },
+        type: "single",
+      },
+      input: "Offsite Monday until Friday",
+      now: new Date("2026-11-29T23:30:00"),
+    },
+    {
+      expected: {
+        input: {
+          priority: "high",
+          scheduledEnd: "2026-12-18",
+          scheduledStart: "2026-12-14",
+          tags: ["work"],
+          title: "Conference",
+        },
+        type: "single",
+      },
+      input: "Conference Dec 14 until Dec 18 #work !high",
+      now: MON_MORNING,
+    },
+  ])("$input at $now", runCase);
+
+  // A repeat's end date keeps its year out of the title.
+  it.each<ParserCase>([
+    {
+      expected: {
+        input: { title: "standup" },
+        rrule: ["BYDAY=MO", "UNTIL=20261228T235959"],
+        type: "recurring",
+      },
+      input: "standup every monday until Dec 28, 2026",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { title: "water plants" },
+        rrule: ["FREQ=DAILY", "UNTIL=20270105T235959"],
+        type: "recurring",
+      },
+      input: "water plants until Jan 5, 2027",
+      now: DEC_31_LATE,
+    },
+  ])("$input at $now", runCase);
+});
+
+describe("a repeat with a start and an end date", () => {
+  const MON_MORNING = new Date("2026-12-21T10:00:00");
+  const repeats = (input: string, rrule: string[], start: string, title: string): ParserCase => ({
+    expected: { input: { scheduledStart: start, title }, rrule, type: "recurring" },
+    input,
+    now: MON_MORNING,
+  });
+
+  it.each<ParserCase>([
+    repeats(
+      "Gym every monday from Jan 4 until Mar 29",
+      ["BYDAY=MO", "UNTIL=20270329T235959"],
+      "2027-01-04",
+      "Gym"
+    ),
+    repeats(
+      "Gym daily from Dec 22 until Dec 31",
+      ["FREQ=DAILY", "UNTIL=20261231T235959"],
+      "2026-12-22",
+      "Gym"
+    ),
+    repeats(
+      "Gym every day Dec 22 thru Dec 31",
+      ["FREQ=DAILY", "UNTIL=20261231T235959"],
+      "2026-12-22",
+      "Gym"
+    ),
+    repeats(
+      "Pilates mondays Jan 4 until Feb 22",
+      ["BYDAY=MO", "UNTIL=20270222T235959"],
+      "2027-01-04",
+      "Pilates"
+    ),
+    repeats(
+      "Take antibiotics every day from Dec 22 until Dec 29 at 9am",
+      ["FREQ=DAILY", "UNTIL=20261229T235959"],
+      "2026-12-22T09:00:00",
+      "Take antibiotics"
+    ),
+    {
+      expected: { count: 10, type: "finite" },
+      input: "Standup weekdays Jan 4 until Jan 15",
+      now: MON_MORNING,
+    },
+    {
+      expected: { count: 6, type: "finite" },
+      input: "Standup m/w/f Jan 4 until Jan 15",
+      now: MON_MORNING,
+    },
+    // The weekday that ends it is the next one, not last week's.
+    {
+      expected: { rrule: ["FREQ=DAILY", "UNTIL=20261225T235959"], type: "recurring" },
+      input: "Call mom until Friday",
+      now: MON_MORNING,
+    },
+  ])("$input", runCase);
+
+  it.each<ParserCase>([
+    {
+      expected: {
+        input: {
+          scheduledEnd: "2026-12-29",
+          scheduledStart: "2026-12-22",
+          title: "Take antibiotics",
+        },
+        type: "single",
+      },
+      input: "Take antibiotics Dec 22 until Dec 29 at 9am",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledEnd: "2027-01-03", scheduledStart: "2026-12-28", title: "Trip and/or" },
+        type: "single",
+      },
+      input: "Trip and/or Dec 28 until Jan 3",
+      now: MON_MORNING,
+    },
+    {
+      expected: {
+        input: { scheduledStart: "2026-12-28", title: "Party until 11" },
+        type: "single",
+      },
+      input: "Party Dec 28 until 11",
+      now: MON_MORNING,
+    },
+  ])("without a cadence: $input", runCase);
+});
+
+describe("the sentences the calendar audit saw misread", () => {
+  const MON_MORNING = new Date("2026-12-14T07:00:00");
+
+  // qa: QADD-17
+  it("keeps a bare length in the title and counts only 'in five min' from now", () => {
+    const cases: ParserCase[] = [
+      {
+        expected: {
+          input: {
+            scheduledEnd: "2026-12-16T14:05:00",
+            scheduledStart: "2026-12-16T14:00:00",
+            title: "Five min",
+          },
+          type: "single",
+        },
+        input: "Five min Dec 16, 2026 at 2pm for 5m",
+        now: MON_MORNING,
+      },
+      {
+        expected: {
+          input: { scheduledStart: "2026-12-15T15:00:00", title: "5 min break" },
+          type: "single",
+        },
+        input: "5 min break tomorrow 3pm",
+        now: MON_MORNING,
+      },
+      {
+        expected: {
+          input: { title: "Five minute journal" },
+          inputAbsent: ["scheduledStart"],
+          type: "single",
+        },
+        input: "Five minute journal",
+        now: MON_MORNING,
+      },
+      {
+        expected: {
+          input: { scheduledStart: "2026-12-14T07:05:00", title: "Call Sam" },
+          type: "single",
+        },
+        input: "Call Sam in five min",
+        now: MON_MORNING,
+      },
+    ];
+    for (const parserCase of cases) runCase(parserCase);
+  });
+
+  // qa: QADD-18
+  it("reads two dates or weekdays joined by a connector as one all-day page across them", () => {
+    const sentences = ["through", "thru", "until", "till"].map(
+      (connector) => `Conference Dec 14, 2026 ${connector} Dec 18, 2026`
+    );
+    for (const input of sentences) {
+      runCase({
+        expected: {
+          input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Conference" },
+          type: "single",
+        },
+        input,
+        now: MON_MORNING,
+      });
+    }
+    runCase({
+      expected: {
+        input: { scheduledEnd: "2026-12-18", scheduledStart: "2026-12-14", title: "Offsite" },
+        type: "single",
+      },
+      input: "Offsite Mon through Fri",
+      now: MON_MORNING,
     });
   });
 });

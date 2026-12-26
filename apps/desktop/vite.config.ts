@@ -22,6 +22,11 @@ export default defineConfig({
   // The compiler is a separate plugin, not an option on react(). plugin-react v6
   // dropped its `babel` key, and an unknown key there is ignored rather than
   // rejected — which is how this config ran with the compiler silently off.
+  //
+  // A large component drawn by the dozen opts out with "use no memo". The compiler gives each
+  // cached value a slot in one array, and WebKit's optimizer takes longer than linearly over
+  // that array: a calendar block with 180 slots took it 54 seconds, during which the window
+  // stops drawing for up to half a minute at a time.
   plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
   resolve: {
     alias: {

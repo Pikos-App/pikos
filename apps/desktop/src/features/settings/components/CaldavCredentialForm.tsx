@@ -3,8 +3,12 @@
 import { caldavSendsPasswordInClear } from "@pikos/core";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { FIELD_CLASS } from "@/shared/components/field";
 
-import { APP_PASSWORD_HELP, APPLE_ACCOUNT_URL, FORM_INPUT } from "./accountForm";
+import { APP_PASSWORD_HELP, APPLE_ACCOUNT_URL } from "./accountForm";
+
+const FORM_INPUT_CLASS = cn(FIELD_CLASS, "w-full");
 
 interface CaldavCredentialFormProps {
   password: string;
@@ -22,7 +26,8 @@ interface CaldavCredentialFormProps {
   onSubmit: () => void;
   secondaryLabel: string;
   onSecondary: () => void;
-  /** Present when the secondary action is a step back rather than a way out. */
+  /** Present when the secondary action is a step back rather than a way out. The step back then
+   *  sits at the far left and Cancel beside the submit, as a Mac sheet orders them. */
   onCancel?: () => void;
 }
 
@@ -58,8 +63,17 @@ export function CaldavCredentialForm({
   // form is the case worth naming, where Connect is grey and the reason isn't on screen.
   const started = !!(password || server?.url.trim() || user?.name.trim());
 
+  // noValidate, since the URL field's native check would block Return with a bubble of its own
+  // where the form names what's missing.
   return (
-    <div className="flex flex-col gap-3">
+    <form
+      className="flex flex-col gap-3"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (canSubmit) onSubmit();
+      }}
+    >
       {server && (
         <>
           <label className="flex flex-col gap-1">
@@ -69,7 +83,7 @@ export function CaldavCredentialForm({
               autoComplete="url"
               autoCorrect="off"
               autoFocus
-              className={FORM_INPUT}
+              className={FORM_INPUT_CLASS}
               onChange={(e) => server.onUrlChange(e.target.value)}
               placeholder="https://caldav.example.com"
               spellCheck={false}
@@ -78,7 +92,7 @@ export function CaldavCredentialForm({
             />
           </label>
           {caldavSendsPasswordInClear(server.url) && (
-            <p className="-mt-1.5 text-xs text-amber-800 dark:text-amber-400">
+            <p className="-mt-1.5 text-xs text-due-soon">
               Without https://, your password crosses the network unencrypted.
             </p>
           )}
@@ -94,7 +108,7 @@ export function CaldavCredentialForm({
             autoComplete="username"
             autoCorrect="off"
             autoFocus={!server}
-            className={FORM_INPUT}
+            className={FORM_INPUT_CLASS}
             onChange={(e) => user.onNameChange(e.target.value)}
             placeholder="you@example.com"
             spellCheck={false}
@@ -107,7 +121,7 @@ export function CaldavCredentialForm({
         <input
           autoComplete="current-password"
           autoFocus={!user}
-          className={FORM_INPUT}
+          className={FORM_INPUT_CLASS}
           onChange={(e) => onPasswordChange(e.target.value)}
           placeholder="app-specific password"
           type="password"
@@ -117,25 +131,19 @@ export function CaldavCredentialForm({
       {isICloud ? (
         <p className="-mt-1.5 text-xs text-subtle">
           Not your usual password. Make one at{" "}
-          <a
-            className="text-action hover:underline"
-            href={APPLE_ACCOUNT_URL}
-            rel="noreferrer"
-            target="_blank"
-          >
-            account.apple.com
-          </a>
+          <Button asChild variant="link">
+            <a href={APPLE_ACCOUNT_URL} rel="noreferrer" target="_blank">
+              account.apple.com
+            </a>
+          </Button>
           , under Sign-In and Security, then App-Specific Passwords.
         </p>
       ) : (
-        <a
-          className="-mt-1.5 text-xs text-action hover:underline"
-          href={APP_PASSWORD_HELP}
-          rel="noreferrer"
-          target="_blank"
-        >
-          How to generate an app password
-        </a>
+        <Button asChild className="-mt-1.5 self-start" variant="link">
+          <a href={APP_PASSWORD_HELP} rel="noreferrer" target="_blank">
+            How to generate an app password
+          </a>
+        </Button>
       )}
 
       {error && <p className="text-xs text-destructive">{error}</p>}
@@ -144,18 +152,23 @@ export function CaldavCredentialForm({
       )}
 
       <div className="mt-1 flex justify-end gap-2">
+        <Button
+          className={onCancel && "mr-auto"}
+          disabled={busy}
+          onClick={onSecondary}
+          type="button"
+        >
+          {secondaryLabel}
+        </Button>
         {onCancel && (
-          <Button className="mr-auto" disabled={busy} onClick={onCancel} size="sm" variant="ghost">
+          <Button disabled={busy} onClick={onCancel} type="button">
             Cancel
           </Button>
         )}
-        <Button disabled={busy} onClick={onSecondary} size="sm" variant="ghost">
-          {secondaryLabel}
-        </Button>
-        <Button disabled={!canSubmit} onClick={onSubmit} size="sm">
+        <Button disabled={!canSubmit} type="submit" variant="primary">
           {busy ? busyLabel : submitLabel}
         </Button>
       </div>
-    </div>
+    </form>
   );
 }

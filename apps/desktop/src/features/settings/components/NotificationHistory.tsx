@@ -1,4 +1,4 @@
-// "Recent notifications": the notification log read back, over the same 30-day window the dedup ledger
+// "Recent reminders": the notification log read back, over the same 30-day window the dedup ledger
 // keeps. It shows what fired, when, for which page, whether it was clicked through, and the reminders
 // quiet hours silenced. Presentational: it takes rows and hands clicks out, so it is testable without a
 // workspace, scheduler or clock.
@@ -6,7 +6,10 @@
 import type { NotificationHistoryEntry } from "@pikos/core";
 import { Bell, BellOff, CalendarClock } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/shared/components/EmptyState";
+import { SettingsRow } from "@/shared/components/SettingsGroup";
 
 import { describeEntry, formatFiredAt } from "./notificationHistoryFormat";
 
@@ -23,7 +26,7 @@ function entryIcon(kind: string) {
 /** The page a row is about. A row outlives its page, so a missing title is a
  *  real state and says so rather than rendering an empty line. */
 function entryTitle(entry: NotificationHistoryEntry): string {
-  if (entry.kind === "overdue") return "Today's schedule";
+  if (entry.kind === "overdue") return "Today’s schedule";
   if (entry.pageTitle != null && entry.pageTitle !== "") return entry.pageTitle;
   return entry.pageId != null ? "Deleted page" : "Pikos";
 }
@@ -43,52 +46,63 @@ export function NotificationHistory({
 }: NotificationHistoryProps) {
   if (entries.length === 0) {
     return (
-      <p className="py-3 text-xs text-muted-foreground">
-        Nothing yet. Reminders you receive, and any quiet hours silences, show up here for 30 days.
-      </p>
+      <EmptyState icon={Bell} message="Nothing yet">
+        <p>Reminders you receive, and any quiet hours silences, show up here for 30 days.</p>
+      </EmptyState>
     );
   }
 
   return (
-    <ul className="divide-y divide-border">
+    <ul>
       {entries.map((entry) => {
         const Icon = entryIcon(entry.kind);
         const openable = entry.pageId != null && entry.pageTitle != null;
         const title = entryTitle(entry);
         return (
-          <li className="flex items-center gap-3 py-2" key={entry.id}>
-            <Icon
-              className={cn(
-                "h-3.5 w-3.5 shrink-0",
-                wasNotShown(entry.kind) ? "text-subtle" : "text-muted-foreground"
-              )}
-            />
-            <div className="min-w-0 flex-1">
-              {openable ? (
-                <button
-                  className="block max-w-full truncate text-left text-sm font-medium hover:underline"
-                  onClick={() => onOpenPage(entry.pageId!)}
-                >
-                  {title}
-                </button>
-              ) : (
-                <span className="block truncate text-sm font-medium text-muted-foreground">
-                  {title}
+          <li key={entry.id}>
+            <SettingsRow
+              description={
+                <>
+                  <span>{describeEntry(entry)}</span>
+                  {entry.kind === "refused" && (
+                    <Button
+                      className="ml-[6px]"
+                      onClick={onOpenNotificationSettings}
+                      variant="link"
+                    >
+                      Open System Settings
+                    </Button>
+                  )}
+                </>
+              }
+              label={
+                openable ? (
+                  <button
+                    className="block max-w-full truncate rounded-sm text-left focus-ring hover:underline"
+                    onClick={() => onOpenPage(entry.pageId!)}
+                  >
+                    {title}
+                  </button>
+                ) : (
+                  <span className="block truncate">{title}</span>
+                )
+              }
+              labelClassName={cn(!openable && "text-text-secondary")}
+              leading={
+                <span className="grid w-[16px] shrink-0 place-items-center">
+                  <Icon
+                    className={cn(
+                      "size-3.5",
+                      wasNotShown(entry.kind) ? "text-text-tertiary" : "text-text-secondary"
+                    )}
+                  />
                 </span>
-              )}
-              <span className="text-xs text-muted-foreground">{describeEntry(entry)}</span>
-              {entry.kind === "refused" && (
-                <button
-                  className="ml-2 text-xs font-medium text-foreground hover:underline"
-                  onClick={onOpenNotificationSettings}
-                >
-                  Open System Settings
-                </button>
-              )}
-            </div>
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {formatFiredAt(entry.firedAt)}
-            </span>
+              }
+            >
+              <span className="text-sm text-text-tertiary tabular-nums">
+                {formatFiredAt(entry.firedAt)}
+              </span>
+            </SettingsRow>
           </li>
         );
       })}

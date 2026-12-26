@@ -24,12 +24,10 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
   if (status.state === "available") {
     return (
       <Dialog onOpenChange={(open) => !open && updater.dismiss()} open>
-        <DialogContent showCloseButton={false}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Pikos {status.update.version} is available</DialogTitle>
-            <DialogDescription>
-              You&apos;re currently on version {__APP_VERSION__}.
-            </DialogDescription>
+            <DialogDescription>You’re currently on version {__APP_VERSION__}.</DialogDescription>
           </DialogHeader>
 
           {status.update.body && (
@@ -39,15 +37,13 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
           )}
 
           <DialogFooter className="sm:justify-between">
-            <Button onClick={updater.skipVersion} size="sm" variant="ghost">
+            <Button onClick={updater.skipVersion} variant="ghost">
               <SkipForward className="size-3.5" />
               Skip this version
             </Button>
             <div className="flex gap-2">
-              <Button onClick={updater.dismiss} size="sm" variant="outline">
-                Later
-              </Button>
-              <Button autoFocus onClick={updater.installUpdate} size="sm">
+              <Button onClick={updater.dismiss}>Later</Button>
+              <Button autoFocus onClick={updater.installUpdate} variant="primary">
                 <Download className="size-3.5" />
                 Update now
               </Button>
@@ -61,12 +57,12 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
   if (status.state === "downloading") {
     return (
       <Dialog open>
-        <DialogContent showCloseButton={false}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Installing update…</DialogTitle>
             <DialogDescription role="status">
               {stillDownloading
-                ? "Still downloading. A slow connection takes a while, and Pikos restarts once it's in."
+                ? "Still downloading. A slow connection takes a while, and Pikos restarts once it’s in."
                 : "Downloading the update. Pikos will restart automatically."}
             </DialogDescription>
           </DialogHeader>
@@ -86,14 +82,14 @@ export function UpdateDialog({ updater }: UpdateDialogProps) {
         <DialogContent>
           <DialogHeader>
             <div className="flex items-center gap-2">
-              <AlertTriangle className="size-4 text-destructive" />
+              <AlertTriangle className="size-4 text-status-due-soon" />
               <DialogTitle>Update failed</DialogTitle>
             </div>
             <DialogDescription>{status.message}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button autoFocus onClick={updater.dismiss} size="sm">
-              OK
+            <Button autoFocus onClick={updater.dismiss} variant="primary">
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>

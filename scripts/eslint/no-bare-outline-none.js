@@ -3,14 +3,14 @@
  * `focus-visible:outline-none`) without a focus style in its place, since a control whose outline
  * is removed and replaced by nothing is invisible to the keyboard.
  *
- * A replacement is any `focus:`, `focus-visible:` or `focus-within:` class other than the outline
- * one, like the app's `focus-visible:ring-2 focus-visible:ring-ring`. The check is per string, so
+ * A replacement is the app's `focus-ring` utility, or any `focus:`, `focus-visible:` or
+ * `focus-within:` class other than the outline one. The check is per string, so
  * the replacement goes in the same literal as the removal. A text field inside `<input>` or
  * `<textarea>` passes, since its caret shows where focus is.
  */
 const OUTLINE_REMOVAL = /(?:^|\s)(?:focus(?:-visible)?:)?outline-none(?=\s|$)/;
 const FOCUS_REPLACEMENT =
-  /(?:^|\s)(?:focus|focus-visible|focus-within):(?!outline-none(?:\s|$))\S+/;
+  /(?:^|\s)(?:focus-ring(?=\s|$)|(?:focus|focus-visible|focus-within):(?!outline-none(?:\s|$))\S+)/;
 const TEXT_FIELDS = new Set(["input", "textarea"]);
 
 function isInsideTextField(context, node) {
@@ -27,7 +27,7 @@ const rule = {
   meta: {
     messages: {
       bareOutlineNone:
-        "This removes the focus outline with nothing in its place, so the keyboard can't see where it is. Add `focus-visible:ring-2 focus-visible:ring-ring` to the same string, or another focus style.",
+        "This removes the focus outline with nothing in its place, so the keyboard can't see where it is. Use the `focus-ring` utility in its place, or another focus style in the same string.",
     },
     schema: [],
     type: "problem",

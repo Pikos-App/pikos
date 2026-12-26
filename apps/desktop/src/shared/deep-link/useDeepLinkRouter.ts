@@ -80,10 +80,12 @@ function dispatch(ui: Targets, action: DeepLinkAction) {
       return;
     }
     case "calendar": {
-      // Notification click: reveal the calendar at the current time. Close Settings first (a reminder
-      // can fire while it is open) and scroll an hour above "now" so the now-line has context above it.
+      // Notification click: the launch view, Today beside today's calendar, with the open page kept
+      // for the calendar's Back button. Close Settings first (a reminder can fire while it is open)
+      // and scroll an hour above "now" so the now-line has context above it.
       const now = new Date();
       ui.setSettingsOpen(false);
+      ui.setActiveViewId("today");
       ui.setReferenceDate(now);
       ui.requestCalendarScroll(Math.max(0, getHours(now) + getMinutes(now) / 60 - 1));
       ui.setRightPanel("calendar");

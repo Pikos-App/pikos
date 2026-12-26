@@ -90,6 +90,18 @@ describe("SeriesDeleteDialog", () => {
     expect(toasts().queryAllByRole("listitem", { hidden: true })).toHaveLength(0);
   });
 
+  it("fills only Delete this date in red, and leaves Return on Cancel", async () => {
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete the series" }));
+
+    const dialog = screen.getByRole("alertdialog", { name: "Delete “Standup”?" });
+    const button = (name: string) => within(dialog).getByRole("button", { name });
+    expect(button("Delete this date")).toHaveAttribute("data-variant", "destructive");
+    expect(button("Delete all dates")).toHaveAttribute("data-variant", "default");
+    expect(button("Cancel")).toHaveFocus();
+  });
+
   it("deletes one date with Undo on Delete this date", async () => {
     await setup();
 
