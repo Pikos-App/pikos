@@ -218,6 +218,27 @@ appTest("the title bar's glyphs share one grey and one size", async ({ app }) =>
   }
 });
 
+appTest(
+  "the view control ends the bar in both views, as far in as the title starts",
+  async ({ app }) => {
+    await quickAdd(app, "bar check");
+    await openEditorForPage(app, "bar check");
+    await expect(app.getByRole("button", { name: "More" })).toBeVisible();
+    const control = app.getByRole("group", { name: "Show" });
+    const onPage = (await control.boundingBox())!;
+
+    await openCalendarMode(app);
+    const onCalendar = (await control.boundingBox())!;
+    const bar = (await pageHeaderOf(app).boundingBox())!;
+    const month = app.getByRole("heading", { name: "Visible week" }).locator("span").first();
+    const title = (await month.boundingBox())!;
+
+    expect(onCalendar.x).toBe(onPage.x);
+    const endInset = bar.x + bar.width - (onCalendar.x + onCalendar.width);
+    expect(title.x - bar.x).toBeCloseTo(endInset, 0);
+  }
+);
+
 appTest("an empty list's message is centred level with the empty page's", async ({ app }) => {
   // The icon, the message and the lines under it, as one block.
   const emptyStateOf = (message: string) => app.getByText(message).locator("xpath=../..");
