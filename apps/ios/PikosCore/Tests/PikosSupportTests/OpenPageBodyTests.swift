@@ -180,6 +180,76 @@ final class OpenPageBodyTests: XCTestCase {
         XCTAssertEqual(editor.offers, [.init("merge(A|B|A1)", changesSeen: 1)])
     }
 
+    func testARestartedEditorGetsTheLastTypedBodyAndHearsOfChangesCountedFromNone() async {
+        let body = openBody()
+        body.typed("A1")
+        await body.settled()
+
+        XCTAssertEqual(body.editorRestarted(), "A1")
+        await body.settled()
+        XCTAssertEqual(editor.offers, [], "nothing newer is stored")
+
+        writer.stored = "B"
+        body.storedMayHaveChanged()
+        await body.settled()
+        XCTAssertEqual(editor.offers, [.init("B", changesSeen: 0)])
+    }
+
+    func testABodyTheEndedEditorNeverAnsweredForIsOfferedToTheNext() async {
+        let body = openBody()
+        writer.stored = "B"
+        body.storedMayHaveChanged()
+        await body.settled()
+
+        XCTAssertEqual(body.editorRestarted(), "A")
+        await body.settled()
+        body.answered(applied: true)
+        body.typed("B1")
+        await body.settled()
+
+        XCTAssertEqual(editor.offers, [.init("B", changesSeen: 0), .init("B", changesSeen: 0)])
+        XCTAssertEqual(writer.saves, [.init("B1", over: "B")])
+    }
+
+    func testAMergeSavedWhileNoEditorWasThereIsOfferedToTheNext() async {
+        let body = openBody()
+        writer.stored = "B"
+        editor.isListening = false
+        body.typed("A1")
+        await body.settled()
+
+        editor.isListening = true
+        XCTAssertEqual(body.editorRestarted(), "A1")
+        await body.settled()
+
+        XCTAssertEqual(editor.offers, [.init("merge(A|B|A1)", changesSeen: 0)])
+    }
+
+    func testTypingThatFailedToSaveIsShownAndSavedAgainWhenTheEditorRestarts() async {
+        let body = openBody()
+        writer.failsNextSave = true
+        body.typed("A1")
+        await body.settled()
+
+        XCTAssertEqual(body.editorRestarted(), "A1")
+        await body.settled()
+
+        XCTAssertEqual(writer.stored, "A1")
+    }
+
+    func testABodyChangedElsewhereIsNotOfferedOverTypingThatFailedToSave() async {
+        let body = openBody()
+        writer.failsNextSave = true
+        body.typed("A1")
+        await body.settled()
+
+        writer.stored = "B"
+        body.storedMayHaveChanged()
+        await body.settled()
+
+        XCTAssertEqual(editor.offers, [])
+    }
+
     // qa: CLOUD-135
     /// The phone's editor types one line of a note whose other line the Mac changed and synced
     /// since the phone opened it, on the real writer.

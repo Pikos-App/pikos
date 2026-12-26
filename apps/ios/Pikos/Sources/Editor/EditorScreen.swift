@@ -20,6 +20,7 @@ struct EditorScreen: View {
     @ScaledMetric(relativeTo: .callout) private var bodyTextSize: CGFloat = 16
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var page: Page?
@@ -77,6 +78,17 @@ struct EditorScreen: View {
             Task { await reloadFacts() }
             openBody?.storedMayHaveChanged()
         }
+        .onChange(of: scenePhase) { previous, _ in
+            let isLeaving = previous == .active
+            guard isLeaving else { return }
+
+            Task {
+                await store.untilWritten {
+                    await controller.flush()
+                    await openBody?.settled()
+                }
+            }
+        }
         // The list is not refreshed per keystroke (see WorkspaceStore), so once, on the way out.
         .onDisappear { Task { await store.refresh() } }
         .pageActionSheets($actions)
@@ -126,13 +138,13 @@ struct EditorScreen: View {
                 accentColor: Brand.linkHex(dark: colorScheme == .dark),
                 bodyTextSize: bodyTextSize,
                 isEditable: editable,
-                // Every callback hops to the main actor explicitly: whether WebKit's delegate
-                // callbacks are main-actor-isolated depends on the SDK, and hopping is correct
-                // either way.
+                // The three that `openBody` counts run in place, so it hears them in the editor's order
+                // and has the last words once a flush returns. The rest hop to the main actor.
+                onRestarted: { MainActor.assumeIsolated { openBody?.editorRestarted() ?? page.content } },
                 onDocumentChanged: { _, json, _ in
                     // Typing still on its way when the page was trashed is kept for a restore.
                     guard canSave else { return }
-                    Task { @MainActor in openBody?.typed(json) }
+                    MainActor.assumeIsolated { openBody?.typed(json) }
                 },
                 onSelectionChanged: { report in
                     Task { @MainActor in selection = EditorSelection(report) }
@@ -158,7 +170,7 @@ struct EditorScreen: View {
                     Task { @MainActor in typing.add(count: count, medianMs: median, worstMs: worst) }
                 },
                 onReloadAnswered: { _, applied in
-                    Task { @MainActor in openBody?.answered(applied: applied) }
+                    MainActor.assumeIsolated { openBody?.answered(applied: applied) }
                 }
             )
         }

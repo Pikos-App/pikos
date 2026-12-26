@@ -1006,7 +1006,7 @@ public final class WorkspaceStore {
 
     /// Asks iOS for time to finish the write if the app is put away while it runs. The editor and
     /// the header save as the app leaves, which is when iOS suspends it within a second or two.
-    private func untilWritten(_ write: () async -> Void) async {
+    func untilWritten(_ write: () async -> Void) async {
         let task = UIApplication.shared.beginBackgroundTask(withName: "Save")
         await write()
         if task != .invalid { UIApplication.shared.endBackgroundTask(task) }

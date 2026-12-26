@@ -173,6 +173,30 @@ final class QuickAddTests: PikosUITestCase {
         XCTAssertEqual(textInput("Subtitle").value as? String, "For the weekend", "under its subtitle")
     }
 
+    func testABodyWrittenInQuickAddComesBackWhenItsEditorEnds() {
+        app.buttons["New page"].firstMatch.tap()
+        let input = textInput("What needs doing?")
+        XCTAssertTrue(input.exists(within: Self.timeout))
+        input.tap()
+        input.typeText("Trip notes today")
+        let subtitle = textInput("Subtitle")
+        subtitle.tap()
+        subtitle.typeText("For the weekend\n")
+        XCTAssertTrue(app.buttons["Bold"].firstMatch.exists(within: Self.timeout), "the body has the keyboard")
+        app.typeText("Pack the charger")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout), "the app is put away")
+
+        endEditorProcess()
+        app.activate()
+        waitForTheEditorToReturn()
+
+        XCTAssertTrue(app.webViews.firstMatch.staticTexts["Pack the charger"].exists(within: Self.timeout))
+        app.buttons["Add"].firstMatch.tap()
+        assertRowExists("Trip notes")
+        wait(until: { self.storedBody(titled: "Trip notes")?.contains("Pack the charger") ?? false })
+    }
+
     // qa: IOS-224
     func testReturnInQuickAddsSubtitleGoesToTheBody() {
         app.buttons["New page"].firstMatch.tap()

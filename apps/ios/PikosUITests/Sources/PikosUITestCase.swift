@@ -54,6 +54,7 @@ class PikosUITestCase: XCTestCase {
 
         preparedApp = XCUIApplication()
         preparedApp.launchEnvironment["PIKOS_WORKSPACE_DIRECTORY"] = workspaceDirectory.path
+        preparedApp.launchEnvironment["PIKOS_EDITOR_PROCESS_FILE"] = editorProcessFile.path
         preparedApp.launchEnvironment["PIKOS_NOTIFICATIONS"] = "allowed"
         // Tests that read the clock are tried at another hour by moving both processes to a time
         // zone where it is that hour: `TEST_RUNNER_TZ=Asia/Tokyo xcodebuild test …` sets the
@@ -157,6 +158,27 @@ class PikosUITestCase: XCTestCase {
         app.launch()
     }
 
+    private var editorProcessFile: URL { workspaceDirectory.appendingPathComponent("editor-process.txt") }
+
+    /// End the open editor's web process, as iOS does when memory runs short, leaving the app running.
+    func endEditorProcess(file: StaticString = #filePath, line: UInt = #line) {
+        let written = try? String(contentsOf: editorProcessFile, encoding: .utf8)
+        guard let process = written.flatMap(pid_t.init), process > 1 else {
+            XCTFail("the editor hasn't said which process it runs in", file: file, line: line)
+            return
+        }
+
+        try? FileManager.default.removeItem(at: editorProcessFile)
+        XCTAssertEqual(kill(process, SIGKILL), 0, "the editor's process ends", file: file, line: line)
+    }
+
+    /// Wait for an editor ended by `endEditorProcess` to have loaded again.
+    func waitForTheEditorToReturn() {
+        let path = editorProcessFile.path
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: Self.timeout))
+        wait(until: { FileManager.default.fileExists(atPath: path) })
+    }
+
     /// Create a page through quick add, the way a person would. It goes through the real sheet,
     /// because a page in the list proves the parse, the write and the refresh all happened.
     func quickAdd(_ line: String) {
@@ -234,6 +256,11 @@ class PikosUITestCase: XCTestCase {
         pageColumn(
             "(SELECT group_concat(t.name) FROM page_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.page_id = pages.id)",
             titled: title)
+    }
+
+    /// A page's body as stored, for a test to look for its words in.
+    func storedBody(titled title: String) -> String? {
+        pageColumn("(SELECT group_concat(c.body) FROM page_chunks c WHERE c.page_id = pages.id)", titled: title)
     }
 
     func pageColumn(_ column: String, titled title: String) -> String? {

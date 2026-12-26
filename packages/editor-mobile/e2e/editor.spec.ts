@@ -929,6 +929,54 @@ test.describe("host commands", () => {
   });
 });
 
+test.describe("coming back after the editor ended", () => {
+  const lines = (count: number) =>
+    JSON.stringify({
+      content: Array.from({ length: count }, (_, i) => ({
+        content: [{ text: `Line ${i}`, type: "text" }],
+        type: "paragraph",
+      })),
+      type: "doc",
+    });
+
+  test("the caret goes back to the position last reported, and typing carries on there", async ({
+    page,
+  }) => {
+    await sendToEditor(page, "load", { doc: docWithText("Pack the tent"), pageId: "p1" });
+    await page.locator(".ProseMirror").click();
+    await page.keyboard.press("Home");
+    for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowRight");
+    const caret = 5;
+    await expect
+      .poll(async () => (await messagesOfType(page, "selectionChanged")).at(-1)?.payload["caret"])
+      .toBe(caret);
+
+    await page.reload();
+    await expect.poll(async () => (await messagesOfType(page, "ready")).length).toBe(1);
+    await sendToEditor(page, "load", { doc: docWithText("Pack the tent"), pageId: "p1" });
+    await sendToEditor(page, "restorePlace", { caret, focused: true, scrollY: 0 });
+    await page.keyboard.type("ed");
+
+    await expect(page.locator(".ProseMirror")).toHaveText("Packed the tent");
+  });
+
+  test("a caret past the end of an older body goes to the end of its text", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: docWithText("Pack"), pageId: "p1" });
+    await sendToEditor(page, "restorePlace", { caret: 900, focused: true, scrollY: 0 });
+    await page.keyboard.type("ed");
+
+    await expect(page.locator(".ProseMirror")).toHaveText("Packed");
+  });
+
+  test("a page being read scrolls back without taking the keyboard", async ({ page }) => {
+    await sendToEditor(page, "load", { doc: lines(200), pageId: "p1" });
+    await sendToEditor(page, "restorePlace", { caret: 1, focused: false, scrollY: 700 });
+
+    expect(await page.evaluate(() => window.scrollY)).toBe(700);
+    await expect(page.locator(".ProseMirror")).not.toBeFocused();
+  });
+});
+
 test.describe("lists", () => {
   const listItem = (text: string) => ({
     content: [{ attrs: { indent: 0 }, content: [{ text, type: "text" }], type: "paragraph" }],

@@ -152,6 +152,42 @@ final class OpenPageTests: PikosUITestCase {
         XCTAssertTrue(kept.exists(within: Self.timeout), "the edit was saved on the way out")
     }
 
+    func testAnEditorEndedMidSentenceComesBackWithItsWordsAndCaret() {
+        launch(with: ["Trip notes today"])
+        openPage("Trip notes")
+        tapIntoBody()
+        app.typeText("Pack the charger and")
+        wait(until: { self.storedBody(of: "Trip notes", contains: "Pack the charger and") })
+
+        endEditorProcess()
+        waitForTheEditorToReturn()
+
+        XCTAssertTrue(bodyText("Pack the charger and").exists(within: Self.timeout), "the words are back")
+        XCTAssertTrue(app.buttons["Bold"].firstMatch.exists(within: Self.timeout), "and the caret with them")
+        app.typeText(" the tent")
+        wait(until: { self.storedBody(of: "Trip notes", contains: "Pack the charger and the tent") })
+    }
+
+    func testWordsTypedJustBeforeLeavingAreThereWhenTheEditorEndsInTheBackground() {
+        launch(with: ["Trip notes today"])
+        openPage("Trip notes")
+        tapIntoBody()
+        app.typeText("Pack the charger and")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.timeout), "the app is put away")
+        wait(until: { self.storedBody(of: "Trip notes", contains: "Pack the charger and") })
+
+        endEditorProcess()
+        app.activate()
+        waitForTheEditorToReturn()
+
+        XCTAssertTrue(bodyText("Pack the charger and").exists(within: Self.timeout), "the words are back")
+        tapIntoBody()
+        app.typeText(" the tent")
+        wait(until: { self.storedBody(of: "Trip notes", contains: " the tent") })
+        XCTAssertTrue(storedBody(of: "Trip notes", contains: "Pack the charger and"))
+    }
+
     // qa: IOS-223
     func testReturnInTheTitleGoesToTheSubtitleAndInTheSubtitleEndsTyping() {
         launch(with: ["Errand today"])
@@ -393,6 +429,14 @@ final class OpenPageTests: PikosUITestCase {
         SELECT 'link', id, 'account', 'caldav', 'work', 'standup', 'standup', created_at
         FROM pages WHERE title = 'Standup'
         """
+
+    private func storedBody(of title: String, contains text: String) -> Bool {
+        storedBody(titled: title)?.contains(text) ?? false
+    }
+
+    private func bodyText(_ text: String) -> XCUIElement {
+        app.webViews.firstMatch.staticTexts[text]
+    }
 
     private func assertHasKeyboardFocus(_ field: XCUIElement) {
         wait(until: { (field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false })

@@ -12,6 +12,9 @@ import Foundation
 /// may still refuse it, holding typing that hasn't arrived here, so a body becomes the base only
 /// once the editor answers that it showed it. Until then the base stays the body last typed, and
 /// the next save merges again.
+///
+/// Typing whose save failed exists only on screen, so no stored body is offered over it; the next
+/// save merges the two.
 @MainActor
 public final class OpenPageBody {
     /// Writes `typed` over `base` and returns the body stored after, or nil if nothing was written.
@@ -29,6 +32,8 @@ public final class OpenPageBody {
     private var base: String
     /// The body last known to be stored, to tell a change from elsewhere from what is on screen.
     private var known: String
+    /// The body the editor was last known to show.
+    private var shown: String
     private var changesSeen = 0
     private var waiting: String?
     private var isCheckOwed = false
@@ -39,6 +44,7 @@ public final class OpenPageBody {
     public init(loaded: String, save: @escaping Save, read: @escaping Read, offer: @escaping Offer) {
         base = loaded
         known = loaded
+        shown = loaded
         self.save = save
         self.read = read
         self.offer = offer
@@ -47,16 +53,36 @@ public final class OpenPageBody {
     /// The editor sent the body as typed.
     public func typed(_ body: String) {
         changesSeen += 1
+        shown = body
         waiting = body
         startWork()
     }
+
+    /// iOS ended the editor and another has started in its place. Returns the body for it to load.
+    ///
+    /// The new editor counts its changes from none and never answers for bodies the old one took. The
+    /// stored body is read again, since one offered in between reached no editor.
+    public func editorRestarted() -> String {
+        changesSeen = 0
+        offered = []
+        known = base
+        if hasUnsavedTyping { waiting = shown }
+        storedMayHaveChanged()
+
+        return shown
+    }
+
+    private var hasUnsavedTyping: Bool { shown != base }
 
     /// The editor's answer to the oldest body it took.
     public func answered(applied: Bool) {
         guard !offered.isEmpty else { return }
 
         let body = offered.removeFirst()
-        if applied { base = body }
+        guard applied else { return }
+
+        base = body
+        shown = body
     }
 
     /// The workspace changed; the stored body is read once nothing is waiting to be saved.
@@ -113,7 +139,7 @@ public final class OpenPageBody {
 
         let isTypedSince = changesSeen != seen
         let hasChanged = stored != known
-        guard hasChanged, !isTypedSince else { return }
+        guard hasChanged, !isTypedSince, !hasUnsavedTyping else { return }
 
         known = stored
         show(stored)

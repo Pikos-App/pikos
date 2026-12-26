@@ -21,6 +21,9 @@ import { parseHostMessage, PROTOCOL_VERSION } from "./protocol";
  */
 const DOC_CHANGE_DEBOUNCE_MS = 300;
 
+/** The most typing that is lost, in time, when iOS ends this process under someone who hasn't paused. */
+const DOC_CHANGE_MAX_WAIT_MS = 1000;
+
 let currentPageId: string | null = null;
 
 /** Guards against echoing the host's own `load` back as a change. */
@@ -46,20 +49,24 @@ function mount(): Mounted {
   const element = document.querySelector<HTMLElement>("#editor");
   if (!element) throw new Error("#editor element is missing from the document");
 
-  const sendDocChanged = debounce((editor: Editor) => {
-    if (currentPageId === null) return;
-    changesSent += 1;
-    const doc = editor.getJSON();
-    send("docChanged", {
-      doc: JSON.stringify(doc),
-      pageId: currentPageId,
-      // Extracted here with the desktop's FTS function, so search behaves the same on both.
-      plainText: extractText(doc),
-    });
-    reportWordCount(editor);
-    const timing = inputTimings.drain();
-    if (timing) send("inputTiming", timing);
-  }, DOC_CHANGE_DEBOUNCE_MS);
+  const sendDocChanged = debounce(
+    (editor: Editor) => {
+      if (currentPageId === null) return;
+      changesSent += 1;
+      const doc = editor.getJSON();
+      send("docChanged", {
+        doc: JSON.stringify(doc),
+        pageId: currentPageId,
+        // Extracted here with the desktop's FTS function, so search behaves the same on both.
+        plainText: extractText(doc),
+      });
+      reportWordCount(editor);
+      const timing = inputTimings.drain();
+      if (timing) send("inputTiming", timing);
+    },
+    DOC_CHANGE_DEBOUNCE_MS,
+    DOC_CHANGE_MAX_WAIT_MS
+  );
 
   element.addEventListener("beforeinput", () => inputTimings.start());
 
@@ -128,18 +135,33 @@ const placeholderAttributes: NonNullable<EditorOptions["editorProps"]["attribute
 };
 
 function reportSelection(editor: Editor): void {
-  const { $from, empty } = editor.state.selection;
+  const { $from, empty, head } = editor.state.selection;
   const block = $from.parent;
   const isHeading = block.type.name === "heading";
   const href: unknown = editor.getAttributes("link")["href"];
 
   send("selectionChanged", {
+    caret: head,
     headingLevel: isHeading ? Number(block.attrs["level"]) : 0,
     isEmpty: empty,
     linkHref: typeof href === "string" ? href : "",
     marks: Object.keys(editor.schema.marks).filter((mark) => editor.isActive(mark)),
     nodeType: block.type.name,
   });
+}
+
+/**
+ * Puts the caret at `position`, or at the nearest text before it: the body loaded can be a moment
+ * older than the caret, so the position may be past its end or between two blocks.
+ */
+function placeCaret(editor: Editor, position: number): void {
+  const { doc } = editor.state;
+  let caret = 0;
+  doc.nodesBetween(0, Math.min(position, doc.content.size), (node, start) => {
+    if (node.isTextblock) caret = Math.min(position, start + 1 + node.content.size);
+  });
+
+  editor.commands.setTextSelection(caret);
 }
 
 const WORD = /\S+/g;
@@ -264,6 +286,17 @@ function handleHostMessage({ editor, flushChange, hasUnsentChange }: Mounted, ra
       const applied = isOpenPage && hasHostEveryChange && showInPlace(editor, doc);
       send("reloadResult", { applied, pageId });
       if (applied) reportWordCount(editor);
+      return;
+    }
+    case "restorePlace": {
+      const { caret, focused, scrollY } = parsed.payload as {
+        caret: number;
+        focused: boolean;
+        scrollY: number;
+      };
+      placeCaret(editor, caret);
+      if (focused) editor.commands.focus();
+      else window.scrollTo(0, scrollY);
       return;
     }
     case "setLink": {

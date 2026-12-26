@@ -52,6 +52,10 @@ export const HOST_TO_WEBVIEW = {
     doc: "Show a newer body of the open page in place, keeping the caret in the text it was in. `changesSeen` is how many docChanged the host has had since the page loaded. The editor refuses the body while it holds typing the host hasn't had, which the body would wipe from the screen, and answers with reloadResult either way.",
     fields: { changesSeen: "integer", doc: "json", pageId: "string" },
   },
+  restorePlace: {
+    doc: "Put the reader back where they were, after the body was loaded into an editor started in place of one that ended. `caret` is the last position reported by selectionChanged. With `focused` the document takes the keyboard there; without it, the page scrolls to `scrollY`, in CSS pixels.",
+    fields: { caret: "integer", focused: "boolean", scrollY: "number" },
+  },
   setCursorBlinks: {
     doc: "Whether the cursor the editor draws itself, beside a block with no text to sit in, blinks. The host sends false for the system's non-blinking cursor setting, which no media query carries. WebKit applies the setting to the ordinary caret.",
     fields: { blinks: "boolean" },
@@ -117,8 +121,9 @@ export const WEBVIEW_TO_HOST = {
     fields: {},
   },
   selectionChanged: {
-    doc: "The selection moved. Drives the native formatting toolbar, so it fires on every selection change and must stay cheap. `headingLevel` is 0 outside a heading; `linkHref` is empty outside a link.",
+    doc: "The selection moved. Drives the native formatting toolbar, so it fires on every selection change and must stay cheap. `headingLevel` is 0 outside a heading; `linkHref` is empty outside a link. `caret` is the moving end's position in the document, for restorePlace.",
     fields: {
+      caret: "integer",
       headingLevel: "integer",
       isEmpty: "boolean",
       linkHref: "string",

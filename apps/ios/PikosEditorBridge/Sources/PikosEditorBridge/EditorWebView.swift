@@ -60,6 +60,10 @@ public struct EditorWebView: UIViewRepresentable {
     /// showed that body.
     public var onReloadAnswered: (_ pageId: String, _ applied: Bool) -> Void
 
+    /// Called when a new editor is ready in place of one iOS ended, for the body it should load.
+    /// `documentJSON` can be older than what was on screen.
+    public var onRestarted: () -> String
+
     public init(
         pageId: String,
         documentJSON: String,
@@ -69,6 +73,7 @@ public struct EditorWebView: UIViewRepresentable {
         accentColor: String = "#d1603d",
         bodyTextSize: CGFloat = 16,
         isEditable: Bool = true,
+        onRestarted: @escaping () -> String,
         onDocumentChanged: @escaping (String, String, String) -> Void,
         onSelectionChanged: @escaping (EditorBridge.IncomingSelectionChangedPayload) -> Void = { _ in },
         onFocusChanged: @escaping (Bool) -> Void = { _ in },
@@ -96,6 +101,7 @@ public struct EditorWebView: UIViewRepresentable {
         self.onReady = onReady
         self.onInputTiming = onInputTiming
         self.onReloadAnswered = onReloadAnswered
+        self.onRestarted = onRestarted
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -136,10 +142,7 @@ public struct EditorWebView: UIViewRepresentable {
         context.coordinator.webView = webView
         controller?.attach(context.coordinator)
 
-        context.coordinator.loadStartedAt = Date()
-        // Loaded through the scheme handler rather than loadFileURL so the
-        // document and its images share one origin.
-        webView.load(URLRequest(url: EditorAssetSchemeHandler.editorURL))
+        context.coordinator.loadEditor(in: webView)
         return webView
     }
 
@@ -211,6 +214,10 @@ public struct EditorWebView: UIViewRepresentable {
         /// agree without a message; only a locked page costs one.
         var appliedEditable: Bool?
         var loadStartedAt: Date?
+        private var caret = 0
+        private var hasFocus = false
+        /// Where the reader was when iOS ended the editor, until the one started in its place is there.
+        private var interruptedPlace: EditorBridge.OutgoingRestorePlacePayload?
         /// Held so `dismantleUIView` can detach it — the view itself is a value
         /// type and will not be the same instance by then.
         var controller: EditorController?
@@ -239,6 +246,31 @@ public struct EditorWebView: UIViewRepresentable {
             guard #available(iOS 18.0, *) else { return }
             let blinks = !AccessibilitySettings.prefersNonBlinkingTextInsertionIndicator
             send(.setCursorBlinks(.init(blinks: blinks)), on: webView)
+        }
+
+        func loadEditor(in webView: WKWebView) {
+            loadStartedAt = Date()
+            // Loaded through the scheme handler rather than loadFileURL so the
+            // document and its images share one origin.
+            webView.load(URLRequest(url: EditorAssetSchemeHandler.editorURL))
+        }
+
+        /// iOS ends a web view's process when memory runs short, on screen or not. Without this method
+        /// WebKit reloads the page itself, and the body the page was opened with replaces what was typed.
+        public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            log.error("iOS ended the editor's process, so the editor is loading again")
+
+            // An editor that ended before it was ready again has no place of its own to report.
+            if isReady {
+                interruptedPlace = .init(
+                    caret: caret, focused: hasFocus, scrollY: webView.scrollView.contentOffset.y)
+            }
+            isReady = false
+            if hasFocus {
+                hasFocus = false
+                parent.onFocusChanged(false)
+            }
+            loadEditor(in: webView)
         }
 
         /// `EditorMessageSink`. The controller has no webview of its own, so
@@ -276,6 +308,24 @@ public struct EditorWebView: UIViewRepresentable {
                 return nil
             }
         }
+
+        #if DEBUG
+        /// Writes the web process's id where a UI test asked for it, so the test can end that process
+        /// as iOS does.
+        private static func recordProcess(of webView: WKWebView) {
+            let identifier = "_webProcessIdentifier"
+            guard let path = ProcessInfo.processInfo.environment["PIKOS_EDITOR_PROCESS_FILE"],
+                webView.responds(to: NSSelectorFromString(identifier)),
+                let process = webView.value(forKey: identifier) as? Int
+            else { return }
+
+            do {
+                try String(process).write(toFile: path, atomically: true, encoding: .utf8)
+            } catch {
+                log.error("the editor's process id wasn't written for the test: \(String(describing: error), privacy: .public)")
+            }
+        }
+        #endif
 
         public func userContentController(
             _ controller: WKUserContentController,
@@ -316,12 +366,17 @@ public struct EditorWebView: UIViewRepresentable {
                     return
                 }
                 isReady = true
+                #if DEBUG
+                if let webView = message.webView { Self.recordProcess(of: webView) }
+                #endif
                 if let started = loadStartedAt {
                     parent.onReady(Date().timeIntervalSince(started))
                 }
                 if let webView = message.webView {
+                    let isRestart = interruptedPlace != nil
+                    let document = isRestart ? parent.onRestarted() : parent.documentJSON
                     loadedPageId = parent.pageId
-                    send(.load(.init(doc: parent.documentJSON, pageId: parent.pageId)), on: webView)
+                    send(.load(.init(doc: document, pageId: parent.pageId)), on: webView)
                     appliedTheme = parent.colorScheme == .dark ? "dark" : "light"
                     send(
                         .setTheme(.init(accent: parent.accentColor, scheme: appliedTheme ?? "light")),
@@ -335,15 +390,21 @@ public struct EditorWebView: UIViewRepresentable {
                         appliedEditable = false
                         send(.setEditable(.init(editable: false)), on: webView)
                     }
+                    if let place = interruptedPlace {
+                        interruptedPlace = nil
+                        send(.restorePlace(place), on: webView)
+                    }
                 }
 
             case .docChanged(let payload):
                 parent.onDocumentChanged(payload.pageId, payload.doc, payload.plainText)
 
             case .selectionChanged(let payload):
+                caret = payload.caret
                 parent.onSelectionChanged(payload)
 
             case .focusChanged(let payload):
+                hasFocus = payload.focused
                 parent.onFocusChanged(payload.focused)
 
             case .wordCount(let payload):

@@ -76,6 +76,22 @@ public enum EditorBridge {
         }
     }
 
+    /// Put the reader back where they were, after the body was loaded into an
+    /// editor started in place of one that ended. `caret` is the last position
+    /// reported by selectionChanged. With `focused` the document takes the keyboard
+    /// there; without it, the page scrolls to `scrollY`, in CSS pixels.
+    public struct OutgoingRestorePlacePayload: Codable, Equatable {
+        public let caret: Int
+        public let focused: Bool
+        public let scrollY: Double
+
+        public init(caret: Int, focused: Bool, scrollY: Double) {
+            self.caret = caret
+            self.focused = focused
+            self.scrollY = scrollY
+        }
+    }
+
     /// Whether the cursor the editor draws itself, beside a block with no text to
     /// sit in, blinks. The host sends false for the system's non-blinking cursor
     /// setting, which no media query carries. WebKit applies the setting to the
@@ -166,6 +182,7 @@ public enum EditorBridge {
         case insertImage(OutgoingInsertImagePayload)
         case load(OutgoingLoadPayload)
         case reload(OutgoingReloadPayload)
+        case restorePlace(OutgoingRestorePlacePayload)
         case setCursorBlinks(OutgoingSetCursorBlinksPayload)
         case setEditable(OutgoingSetEditablePayload)
         case setLink(OutgoingSetLinkPayload)
@@ -182,6 +199,7 @@ public enum EditorBridge {
             case .insertImage: return "insertImage"
             case .load: return "load"
             case .reload: return "reload"
+            case .restorePlace: return "restorePlace"
             case .setCursorBlinks: return "setCursorBlinks"
             case .setEditable: return "setEditable"
             case .setLink: return "setLink"
@@ -207,6 +225,7 @@ public enum EditorBridge {
             case .insertImage(let p): payloadData = try encoder.encode(p)
             case .load(let p): payloadData = try encoder.encode(p)
             case .reload(let p): payloadData = try encoder.encode(p)
+            case .restorePlace(let p): payloadData = try encoder.encode(p)
             case .setCursorBlinks(let p): payloadData = try encoder.encode(p)
             case .setEditable(let p): payloadData = try encoder.encode(p)
             case .setLink(let p): payloadData = try encoder.encode(p)
@@ -316,15 +335,18 @@ public enum EditorBridge {
 
     /// The selection moved. Drives the native formatting toolbar, so it fires on
     /// every selection change and must stay cheap. `headingLevel` is 0 outside a
-    /// heading; `linkHref` is empty outside a link.
+    /// heading; `linkHref` is empty outside a link. `caret` is the moving end's
+    /// position in the document, for restorePlace.
     public struct IncomingSelectionChangedPayload: Codable, Equatable {
+        public let caret: Int
         public let headingLevel: Int
         public let isEmpty: Bool
         public let linkHref: String
         public let marks: [String]
         public let nodeType: String
 
-        public init(headingLevel: Int, isEmpty: Bool, linkHref: String, marks: [String], nodeType: String) {
+        public init(caret: Int, headingLevel: Int, isEmpty: Bool, linkHref: String, marks: [String], nodeType: String) {
+            self.caret = caret
             self.headingLevel = headingLevel
             self.isEmpty = isEmpty
             self.linkHref = linkHref

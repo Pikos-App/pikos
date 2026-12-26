@@ -285,6 +285,7 @@ struct QuickAddSheet: View {
             colorScheme: colorScheme,
             accentColor: Brand.linkHex(dark: colorScheme == .dark),
             bodyTextSize: bodyTextSize,
+            onRestarted: { MainActor.assumeIsolated { document ?? plainTextToDocument(text: "") } },
             // In place rather than through a Task, so the body is current once a flush returns.
             onDocumentChanged: { _, json, _ in
                 MainActor.assumeIsolated { document = PageDocument.isBlank(json) ? nil : json }
