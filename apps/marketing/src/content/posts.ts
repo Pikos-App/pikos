@@ -71,7 +71,7 @@ export const posts: Post[] = [
     slug: "buy-once",
     title: "Buy once",
     description:
-      "No subscription, now or ever. The desktop app is free. The paid versions will be one-time purchases.",
+      "No subscription, now or ever. The desktop app is free and stays free. The iPhone app will be a one-time purchase.",
     date: "2026-06-10",
     tag: "Principles",
   },
