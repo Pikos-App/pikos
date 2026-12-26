@@ -135,10 +135,8 @@ final class OpenPageTests: PikosUITestCase {
     /// Leaving the app mid-title keeps the title, though focus never left the field.
     func testATitleTypedJustBeforeLeavingTheAppIsKept() {
         launch(with: ["Trip notes today"])
-        assertRowExists("Trip notes")
-        app.staticTexts["Trip notes"].firstMatch.tap()
+        openPage("Trip notes")
         let title = textInput("Title")
-        XCTAssertTrue(title.exists(within: Self.timeout))
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         title.typeText(" for Lisbon")
         XCTAssertEqual(title.value as? String, "Trip notes for Lisbon")
@@ -200,6 +198,25 @@ final class OpenPageTests: PikosUITestCase {
         app.navigationBars.buttons["Back"].tap()
         assertRowExists("Lisbon notes", "leaving the title didn't put the old name back")
         XCTAssertEqual(pageColumn("subtitle", titled: "Lisbon notes"), "Five days in May")
+    }
+
+    func testATitleAndSubtitleThatFailedToSaveAreSavedWhenTheFieldIsLeft() {
+        launch(with: ["Trip notes today"])
+        openPage("Trip notes")
+        let title = textInput("Title")
+        let subtitle = textInput("Subtitle")
+
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        failTheSaveOf("title") { title.typeText(" for Lisbon") }
+        title.tap()
+        app.typeText("\n")
+        wait(until: { self.pageId(titled: "Trip notes for Lisbon") != nil })
+
+        assertHasKeyboardFocus(subtitle)
+        failTheSaveOf("subtitle") { subtitle.typeText("Five days in May") }
+        subtitle.tap()
+        app.typeText("\n")
+        wait(until: { self.pageColumn("subtitle", titled: "Trip notes for Lisbon") == "Five days in May" })
     }
 
     // qa: IOS-65
@@ -379,6 +396,18 @@ final class OpenPageTests: PikosUITestCase {
 
     private func assertHasKeyboardFocus(_ field: XCUIElement) {
         wait(until: { (field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false })
+    }
+
+    /// Refuses every write to a page's column while `typing` is saved, until the app has said so.
+    private func failTheSaveOf(_ column: String, typing: () -> Void) {
+        alterWorkspace(
+            "CREATE TRIGGER refuse BEFORE UPDATE OF \(column) ON pages BEGIN SELECT RAISE(ABORT, 'refused'); END")
+        typing()
+        let failure = app.alerts.firstMatch
+        XCTAssertTrue(failure.exists(within: Self.timeout), "a save that failed is said")
+        alterWorkspace("DROP TRIGGER refuse")
+        failure.buttons["OK"].tap()
+        XCTAssertTrue(failure.isGone(within: Self.timeout))
     }
 
     private func openPageAlteredElsewhere(_ title: String, from line: String, _ sql: String) {

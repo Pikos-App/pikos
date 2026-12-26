@@ -354,16 +354,26 @@ struct EditorHeader: View {
         let trimmed = title.trimmed
         guard !page.scheduleLocked, !trimmed.isEmpty, title.hasUnsavedTyping else { return }
 
-        title.saved(trimmed)
-        await store.saveTypedHeader(pageId: page.id, edit: PageEdit(title: trimmed))
+        title.startSaving(trimmed)
+        let isSaved = await store.saveTypedHeader(pageId: page.id, edit: PageEdit(title: trimmed))
+        title.finishSaving(trimmed, succeeded: isSaved)
+
+        // Leaving the field while the save was out had nothing to commit.
+        let wasLeftMeanwhile = focus.wrappedValue != .title && title.trimmed == trimmed
+        if !isSaved && wasLeftMeanwhile { commitTitle() }
     }
 
     private func saveTypedSubtitle() async {
         let trimmed = subtitle.trimmed
         guard subtitle.hasUnsavedTyping else { return }
 
-        subtitle.saved(trimmed)
-        await store.saveTypedHeader(pageId: page.id, edit: PageEdit(subtitle: trimmed))
+        subtitle.startSaving(trimmed)
+        let isSaved = await store.saveTypedHeader(pageId: page.id, edit: PageEdit(subtitle: trimmed))
+        subtitle.finishSaving(trimmed, succeeded: isSaved)
+
+        // Leaving the field while the save was out had nothing to commit.
+        let wasLeftMeanwhile = focus.wrappedValue != .subtitle && subtitle.trimmed == trimmed
+        if !isSaved && wasLeftMeanwhile { commitSubtitle() }
     }
 
     /// A title already saved as typed is only refreshed, not written again: a rewrite of the same

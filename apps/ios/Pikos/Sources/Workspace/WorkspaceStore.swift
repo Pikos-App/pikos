@@ -991,14 +991,16 @@ public final class WorkspaceStore {
     }
 
     /// Save the title or subtitle as it's typed. Like `saveDocument` it leaves the list alone; the
-    /// field's commit when it lets go refreshes it.
-    public func saveTypedHeader(pageId: String, edit: PageEdit) async {
-        guard let workspace else { return }
+    /// field's commit when it lets go refreshes it. False when it wasn't saved.
+    public func saveTypedHeader(pageId: String, edit: PageEdit) async -> Bool {
+        guard let workspace else { return false }
         do {
             _ = try await workspace.updatePage(id: pageId, edit: edit)
             typedSaves += 1
+            return true
         } catch {
             fail("save the page's title", error, id: pageId)
+            return false
         }
     }
 
