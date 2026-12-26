@@ -442,7 +442,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       ? await recurring.completeRecurringPage(pageId, toPageSummary(head))
       : null;
 
-    if (!completed) throw new Error(`page ${pageId} isn't open on ${date}`);
+    if (!completed) throw new Error(`page ${pageId} is not open on ${date}`);
   }
 
   async function rescheduleVirtualOccurrence(
