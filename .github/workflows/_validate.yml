@@ -11,6 +11,11 @@ name: Validate
 on:
   workflow_call:
     inputs:
+      # Off runs verify and workflows alone, for a change scripts/ci-scope.mjs knows no other job
+      # here could catch.
+      app:
+        type: boolean
+        default: true
       # A new upstream advisory would otherwise turn every open PR red, whatever it changed.
       # Off only for a PR or push that left the lockfiles alone; the schedule and a release audit.
       audits:
@@ -174,6 +179,7 @@ jobs:
   # thresholds. Runs in parallel with `verify`.
   coverage:
     name: Coverage
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -233,6 +239,7 @@ jobs:
   # result, and this pass is cheap enough to run whole.
   unit-utc14:
     name: Unit tests (UTC+14)
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -268,6 +275,7 @@ jobs:
   # browsers, no download to stall on.
   editor-e2e:
     name: Mobile Editor E2E
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -311,6 +319,7 @@ jobs:
 
   e2e:
     name: E2E Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Run in the official Playwright image: browsers + system deps are pre-baked,
@@ -370,7 +379,7 @@ jobs:
   # e2e job's own conclusion is what gates the run.
   e2e-report:
     name: E2E Report
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.app }}
     needs: [e2e, e2e-bridge]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -439,6 +448,7 @@ jobs:
   # through calendar sync. No GTK or WebKit, which keeps it fast enough for every push.
   rust-workspace:
     name: Rust Check (workspace)
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -530,6 +540,7 @@ jobs:
   # to start and only a build needs it.
   e2e-binaries-cached:
     name: E2E binaries, cached
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -710,6 +721,7 @@ jobs:
 
   rust:
     name: Rust Check
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -803,6 +815,7 @@ jobs:
   # artifact-freshness shape as the wasm job below.
   bindings:
     name: Bindings Freshness
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -844,6 +857,7 @@ jobs:
   # wasm output is host-dependent, and no flag pins that (see the script).
   wasm:
     name: Wasm Freshness
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
