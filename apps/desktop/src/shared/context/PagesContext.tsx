@@ -140,7 +140,8 @@ export interface PagesContextValue {
   ) => Promise<PageSummary | undefined>;
   skipOccurrences: (pageId: string, dates: string[]) => Promise<() => Promise<void>>;
   /** This and following: the series ends before `originalDate`, and a copy of its page repeats
-   *  from the moved date. A failure is posted as a notice, then thrown. */
+   *  from the moved date, announced as `page:replaced`. A failure is posted as a notice, then
+   *  thrown. */
   splitSeries: (ruleId: string, originalDate: string, start: string, end?: string) => Promise<void>;
   /**
    * Uncomplete a recurring done clone (native or synced) rather than flip its status, which a
@@ -451,7 +452,12 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      await enqueue(pageId, () => recurring.splitSeries(ruleId, originalDate, start, end));
+      // The rest of the series is a copy too, as in moveHeadDate.
+      await flushPendingProducers();
+      const rest = await enqueue(pageId, () =>
+        recurring.splitSeries(ruleId, originalDate, start, end)
+      );
+      emit("page:replaced", { from: pageId, to: rest.id });
     } catch (err) {
       reportFailedMove(
         `${originalDate} and later of rule ${ruleId}`,
