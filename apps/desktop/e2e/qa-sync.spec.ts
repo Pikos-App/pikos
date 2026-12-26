@@ -86,7 +86,7 @@ appTest(
       await expect(rows(app, "Design review (LA team)")).toContainText(/6:00pm|Now/);
       await openCalendarMode(app);
       await app.getByRole("button", { name: "Design review (LA team), 6–7pm" }).click();
-      await expect(app.getByRole("dialog")).toContainText(/Today 6:00pm · 1h|Now, until 7:00pm/);
+      await expect(app.getByRole("dialog")).toContainText(/Today · 6:00pm · 1h|Now, until 7:00pm/);
       await app.keyboard.press("Escape");
     });
 
@@ -135,7 +135,7 @@ appTest(
     });
 
     await appTest.step("SYNC-12 date, time, repeat and folder offer no control", async () => {
-      await expect(app.getByText(/^(Today 11:00am · 30m|Now, until 11:30am)$/)).toBeVisible();
+      await expect(app.getByText(/^(Today · 11:00am · 30m|Now, until 11:30am)$/)).toBeVisible();
       for (const name of [/^Scheduled: /, /^Folder: /, "Set repeat", /^Repeat: /]) {
         await expect(app.getByRole("button", { name })).toHaveCount(0);
       }
