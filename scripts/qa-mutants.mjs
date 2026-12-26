@@ -475,7 +475,8 @@ function playwright(grep) {
     {
       cwd: ROOT,
       encoding: "utf8",
-      env: { ...process.env, E2E_REUSE_BRIDGE: "1" },
+      // The bridge started here outlives many runs, so both keep the real clock.
+      env: { ...process.env, E2E_REUSE_BRIDGE: "1", PIKOS_CLOCK_SHIFT_MS: "0" },
       stdio: ["ignore", "pipe", "pipe"],
     }
   );

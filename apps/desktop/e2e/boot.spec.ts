@@ -140,13 +140,16 @@ appTest.describe("a 20,000-page workspace, its lists loaded a window at a time",
       await app.getByText("Folder 01", { exact: true }).first().click();
       const list = app.getByRole("group", { name: "Folder 01" });
       const items = list.locator("[data-page-list-item]");
-      await expect(items.first()).toBeVisible();
+      const atTop = (await folderPageIds(app, "Folder 01"))[0]!;
+      await expect(items.first()).toHaveAttribute("data-page-id", atTop);
 
       const reads = countReads(app);
       const middle = await list.evaluate((el) => {
         el.scrollTop = el.scrollHeight / 2;
         return el.scrollTop / el.scrollHeight;
       });
+      // Until the scroll draws, the rows at the top are still there and none is blank.
+      await expect(list.locator(`[data-page-id="${atTop}"]`)).toHaveCount(0);
       await expect(list.locator("[data-row-kind=placeholder], [data-row-kind=tail]")).toHaveCount(
         0,
         {

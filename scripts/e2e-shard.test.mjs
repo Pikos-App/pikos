@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { partition, reportTests, unnameable } from "./e2e-shard.mjs";
+import { HARD_TIMES, lanes, partition, reportTests, unnameable } from "./e2e-shard.mjs";
 
 const timings = JSON.parse(
   readFileSync(new URL("../apps/desktop/e2e/shard-timings.json", import.meta.url), "utf8")
@@ -86,4 +86,35 @@ test("a title holding › is caught, since a test list would silently skip it", 
   assert.deepEqual(unnameable(reportTests(report)), [
     "a.spec.ts › Page › Move to Folder… files it",
   ]);
+});
+
+test("an everyday run has every shard once and the large workspace, all at the usual time", () => {
+  const everyday = lanes({ hardTimes: false });
+
+  assert.deepEqual(
+    everyday.map(({ shard }) => shard),
+    ["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8", ""]
+  );
+  assert.ok(everyday.every(({ now }) => now === ""));
+});
+
+test("a scheduled run adds the whole suite at each hard time", () => {
+  const added = lanes({ hardTimes: true }).slice(lanes({ hardTimes: false }).length);
+
+  for (const { now } of HARD_TIMES) {
+    const shards = added.filter((lane) => lane.now === now).map(({ shard }) => shard);
+    assert.deepEqual(shards, ["1/4", "2/4", "3/4", "4/4"]);
+  }
+  assert.equal(added.length, HARD_TIMES.length * 4);
+});
+
+test("the hard times are the ones they're named for", () => {
+  const [saturday, newYearsEve, early] = HARD_TIMES.map(({ now }) => new Date(now));
+
+  assert.equal(saturday.getDay(), 6);
+  assert.deepEqual(
+    [newYearsEve.getMonth(), newYearsEve.getDate(), newYearsEve.getHours()],
+    [11, 31, 23]
+  );
+  assert.equal(early.getHours(), 1);
 });

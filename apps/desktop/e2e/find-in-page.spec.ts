@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { test as appTest, mod, quickAdd } from "./fixtures";
+import { test as appTest, framesDrawn, mod, quickAdd } from "./fixtures";
 
 appTest("find in page highlights matches", { tag: ["@EDIT-10:3"] }, async ({ app }) => {
   await quickAdd(app, "search test page");
@@ -105,6 +105,9 @@ appTest("find in page prefills selected text", { tag: ["@EDIT-10:3"] }, async ({
   await app.keyboard.type("hello world");
 
   for (let i = 0; i < 5; i++) await app.keyboard.press("Shift+ArrowLeft");
+  await expect.poll(() => app.evaluate(() => getSelection()?.toString())).toBe("world");
+  // The browser tells the editor of a new selection a task after making it.
+  await framesDrawn(app, 2);
 
   await app.keyboard.press(mod("Mod+f"));
   const findInput = app.getByPlaceholder("Find…");

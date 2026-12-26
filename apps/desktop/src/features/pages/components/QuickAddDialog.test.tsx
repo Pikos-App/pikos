@@ -4,7 +4,7 @@
 
 import { formatDateOnly, localToday } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { addDays, format } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -205,6 +205,27 @@ describe("QuickAddDialog — the day a dateless line lands on", () => {
 
     await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(2));
     expect(createSchedule.mock.calls[1]![0].scheduledStart).toBe(localToday());
+  });
+});
+
+describe("QuickAddDialog — a folder made from its chip", () => {
+  it("stays picked when the words are read in the moment it lands", async () => {
+    const createFolder = vi.spyOn(MockStorageAdapter.prototype, "createFolder");
+    const input = await quickAdd("");
+    fireEvent.click(screen.getByRole("button", { name: "Folder: Inbox" }));
+    const search = await screen.findByPlaceholderText(/add a folder/i);
+    fireEvent.change(search, { target: { value: "Errands" } });
+    fireEvent.change(input, { target: { value: "Buy stamps" } });
+
+    // One act holds back the redraw until the words have been read too.
+    await act(async () => {
+      fireEvent.keyDown(search, { key: "Enter" });
+      await vi.waitFor(() => expect(createFolder).toHaveResolved());
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      vi.advanceTimersByTime(200);
+    });
+
+    expect(await screen.findByRole("button", { name: "Folder: Errands" })).toBeTruthy();
   });
 });
 

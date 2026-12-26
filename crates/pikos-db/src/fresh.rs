@@ -1,6 +1,21 @@
 //! What a writer makes up rather than reads: ids for new rows, and the current time.
 
+#[cfg(feature = "shifted-clock")]
+use std::sync::LazyLock;
+
 use chrono::{DateTime, Utc};
+
+/// How far `PIKOS_CLOCK_SHIFT_MS` moves this process's clock, so the browser tests' writer can agree
+/// with a browser whose clock they set.
+#[cfg(feature = "shifted-clock")]
+static SHIFT: LazyLock<chrono::Duration> = LazyLock::new(|| {
+    let ms = std::env::var("PIKOS_CLOCK_SHIFT_MS").map_or(0, |ms| {
+        ms.parse()
+            .unwrap_or_else(|e| panic!("PIKOS_CLOCK_SHIFT_MS is {ms:?}, not milliseconds: {e}"))
+    });
+
+    chrono::Duration::milliseconds(ms)
+});
 
 /// A random v4 UUID, as text.
 pub fn id() -> String {
@@ -19,6 +34,10 @@ pub fn now() -> DateTime<Utc> {
         return now;
     }
 
+    #[cfg(feature = "shifted-clock")]
+    return Utc::now() + *SHIFT;
+
+    #[cfg(not(feature = "shifted-clock"))]
     Utc::now()
 }
 

@@ -2,6 +2,7 @@ import { test as base, expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { BRIDGE_ORIGIN } from "../bridge/origin";
+import { shiftedDateScript } from "./clock";
 import { ensureLargeTemplate, LARGE_TOKEN_SUFFIX } from "./largeWorkspace";
 
 /** Set by `pnpm test:e2e:linux`, whose browser runs in CI's Linux container. */
@@ -50,6 +51,7 @@ export const test = base.extend<{
   // On the context rather than in `app`, so specs that navigate the raw `page`
   // themselves get the token too, and a reload keeps it.
   context: async ({ context, firstRun, storage, tightCache, workspace }, use, testInfo) => {
+    await context.addInitScript({ content: shiftedDateScript() });
     if (tightCache) {
       await context.addInitScript({
         content: `window.__PIKOS_VIEW_CACHE__ = ${JSON.stringify(TIGHT_CACHE)};`,
@@ -75,8 +77,8 @@ export const test = base.extend<{
   /** Launch as on a clean profile, through the app's first-launch path. Every other test
    *  starts on an empty database, without the tutorial a first launch plants. */
   firstRun: [false, { option: true }],
-  // The real writer reads the machine's clock and the zone the lane started it in,
-  // so a faked browser clock or a spec's own zone splits one app across two dates
+  // The real writer keeps the run's clock (`clock.ts`) and the zone the lane started it in,
+  // so a clock the test pins or a spec's own zone splits one app across two dates
   // or zones, a state production cannot reach. A pass there proves nothing, so the
   // lane refuses rather than run it.
   page: async ({ page, storage, tightCache, timezoneId }, use, testInfo) => {
@@ -116,7 +118,7 @@ export const test = base.extend<{
 });
 
 /** Waits until the page has drawn `count` more frames, so it has shown what the test last did. */
-async function framesDrawn(page: Page, count: number) {
+export async function framesDrawn(page: Page, count: number) {
   // Playwright polls once a frame, by the browser's own clock even where a test pins the page's.
   await page.waitForFunction((left) => left.pop() === undefined, Array<number>(count).fill(0));
 }
@@ -163,7 +165,9 @@ export async function openCalendarMode(page: Page) {
   if ((await calendarBtn.getAttribute("aria-pressed")) !== "true") {
     await calendarBtn.click();
   }
-  await expect(page.getByRole("region", { name: "Week calendar" })).toBeVisible();
+  const calendar = page.getByRole("region", { name: "Week calendar" });
+  await expect(calendar).toBeVisible();
+  await expect(calendar.locator("[data-scroll-opened]")).toBeAttached();
 }
 
 /** Close Settings with Escape, once any list or dialog over it has finished leaving: one still
@@ -203,8 +207,8 @@ export async function hourLineY(page: Page, hour: number) {
  *  refuses scrollIntoViewIfNeeded in e2e for this reason. */
 export async function centreInView(target: Locator) {
   await target.waitFor();
-  // The calendar scrolls itself to the hour it opens on once its day has loaded, which can come
-  // after the block does, so the target counts as centred only once it holds still.
+  // A list or grid still filling in moves what's on screen, so the target counts as centred only
+  // once it holds still.
   await expect(async () => {
     // Typed by hand, as this file is also read without the DOM library, like the calls below.
     await target.evaluate(
