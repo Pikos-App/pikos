@@ -79,8 +79,8 @@ fi
 
 # What this release waits on is done before it, and nothing here takes long (PKOS-0269). The gates
 # stand in the order to do the work, so the first to fail is the next thing to do: what can send
-# you back to the code comes first, and the speed run, the longest and undone by any change to the
-# app, comes last.
+# you back to the code comes first, then the speed run, undone by any change to the app, and last the
+# full gate, which only counts at the commit being tagged.
 
 # An agent has read everything that changed, for what no gate checks, and each finding has an
 # answer: `pnpm qa:diff`. SKIP_DIFF_REVIEW="<why>" lets a release through and records why.
@@ -115,22 +115,6 @@ else
     [ -n "$SCREEN_LINE" ] || { echo "The $PLATFORM screen review check printed nothing, so it didn't run." >&2; exit 1; }
     RECORD+=("$SCREEN_LINE")
   done
-fi
-
-# Every suite, and the perf and scale benchmarks, passed at this very commit: the bump commit after
-# it changes only versions and notes. SKIP_FULL_GATE="<why>" lets a release through and records why.
-if [ -n "${SKIP_FULL_GATE:-}" ]; then
-  RECORD+=("Bypass: SKIP_FULL_GATE, the full gate didn't pass at this commit: ${SKIP_FULL_GATE}")
-else
-  FULL_GATE_RECORD="$ROOT/.agent/qa/full-gate-passed"
-  read -r GATE_COMMIT GATE_DATE 2>/dev/null <"$FULL_GATE_RECORD" || GATE_COMMIT=""
-  HEAD_COMMIT=$(git -C "$ROOT" rev-parse HEAD)
-  if [ "$GATE_COMMIT" != "$HEAD_COMMIT" ]; then
-    echo "✗ Full gate: it last passed for release at ${GATE_COMMIT:-no commit}, not this one ($HEAD_COMMIT)." >&2
-    echo "  Run scripts/full-gate.sh --release on a clean tree. SKIP_FULL_GATE=\"<why>\" releases anyway and records why." >&2
-    exit 1
-  fi
-  RECORD+=("Full gate, with the perf and scale benchmarks, passed at ${HEAD_COMMIT:0:9} on $GATE_DATE.")
 fi
 
 # The release's QA copy has to be finished, or for a hotfix its hotfix block signed.
@@ -183,6 +167,22 @@ if [ -n "${SKIP_SPEED:-}" ]; then
 else
   SPEED_LINE=$(node "$ROOT/scripts/check-speed-gate.mjs") || exit 1
   RECORD+=("$SPEED_LINE")
+fi
+
+# Every suite, and the perf and scale benchmarks, passed at this very commit: the bump commit after
+# it changes only versions and notes. SKIP_FULL_GATE="<why>" lets a release through and records why.
+if [ -n "${SKIP_FULL_GATE:-}" ]; then
+  RECORD+=("Bypass: SKIP_FULL_GATE, the full gate didn't pass at this commit: ${SKIP_FULL_GATE}")
+else
+  FULL_GATE_RECORD="$ROOT/.agent/qa/full-gate-passed"
+  read -r GATE_COMMIT GATE_DATE 2>/dev/null <"$FULL_GATE_RECORD" || GATE_COMMIT=""
+  HEAD_COMMIT=$(git -C "$ROOT" rev-parse HEAD)
+  if [ "$GATE_COMMIT" != "$HEAD_COMMIT" ]; then
+    echo "✗ Full gate: it last passed for release at ${GATE_COMMIT:-no commit}, not this one ($HEAD_COMMIT)." >&2
+    echo "  Run scripts/full-gate.sh --release on a clean tree. SKIP_FULL_GATE=\"<why>\" releases anyway and records why." >&2
+    exit 1
+  fi
+  RECORD+=("Full gate, with the perf and scale benchmarks, passed at ${HEAD_COMMIT:0:9} on $GATE_DATE.")
 fi
 
 # Tagging triggers the publish pipeline and is irreversible, so a person signs off the notes first.
