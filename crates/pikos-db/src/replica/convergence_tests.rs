@@ -1088,12 +1088,16 @@ async fn devices_that_start_alone_with_skewed_clocks_settle_in_one_zone_through_
 async fn an_image_whose_page_was_copied_by_a_device_without_it_reaches_the_zone_it_moves_to() {
     run_cloudkit(207640746, 3, 160).await;
     run_cloudkit(207870783, 3, 160).await;
+    run_cloudkit(207860727, 3, 160).await;
 }
 
 #[tokio::test]
 async fn a_page_ticked_after_its_trashing_and_then_purged_leaves_no_schedules_behind_on_one_device()
 {
     run(Store::Cloud(Cloud::default()), 207630869, 3, 120).await;
+    run(Store::Cloud(Cloud::default()), 207971733, 3, 120).await;
+    run(Store::Cloud(Cloud::default()), 208031428, 3, 120).await;
+    run(Store::Folder(Folder::default()), 208091976, 3, 120).await;
 }
 
 #[tokio::test]
