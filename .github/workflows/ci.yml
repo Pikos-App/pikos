@@ -15,7 +15,8 @@ on:
   # GitHub drops a cache nobody has read for seven days, and a run with none takes about 30
   # minutes instead of 12. main can go that long without a push, so this runs twice a week to
   # keep main's caches warm for the next push and every branch that reads them. It also catches
-  # a new stable Rust's lints before a push does.
+  # a new stable Rust's lints before a push does, and runs the browser tests at the hours and dates
+  # no other run meets.
   schedule:
     - cron: '41 9 * * 1,4'
 
@@ -50,6 +51,7 @@ jobs:
       ios: ${{ github.event_name == 'schedule' || steps.filter.outputs.ios == 'true' }}
       audits: ${{ github.event_name == 'schedule' || steps.filter.outputs.locks == 'true' }}
       icon: ${{ steps.filter.outputs.icon }}
+      hard_times: ${{ github.event_name == 'schedule' || steps.filter.outputs.clock == 'true' }}
     steps:
       - uses: actions/checkout@v5
         if: github.event_name != 'schedule'
@@ -134,6 +136,10 @@ jobs:
         with:
           base: ${{ steps.base.outputs.sha }}
           filters: |
+            clock:
+              - 'apps/desktop/e2e/clock.ts'
+              - 'crates/pikos-db/src/fresh.rs'
+              - 'scripts/e2e-shard.mjs'
             icon:
               - 'apps/desktop/src-tauri/icons/**/*.icon/**'
               - 'scripts/compile-mac-icon.sh'
@@ -183,6 +189,7 @@ jobs:
     uses: ./.github/workflows/_validate.yml
     with:
       audits: ${{ needs.changes.outputs.audits == 'true' }}
+      hard-times: ${{ needs.changes.outputs.hard_times == 'true' }}
 
   # ── iOS ────────────────────────────────────────────────────────────────────
   # The only macOS runner in the repo, so it is its own workflow rather than a
