@@ -226,12 +226,50 @@ struct RootView: View {
         return String(localized: "Move “\(title ?? "")”?")
     }
 
+    /// Each step below wraps the one before it, and is a method of its own because the compiler gives up
+    /// on type-checking them as one chain.
     var body: some View {
-        @Bindable var route = route
-
         let layout = ShellLayout(horizontal: widthClass, vertical: heightClass)
 
-        Group {
+        screensKeptCurrent(in: layout)
+            // An App Intent can ask for a scope at any time. `Route.showToday()` has no store to move
+            // (it runs from `perform()`, which has no view), so it records the request and this applies it.
+            .onChange(of: route.pendingView) { _, pending in
+                guard pending != nil else { return }
+                route.applyPending(to: store)
+            }
+            .onChange(of: route.homeScreenAction, initial: true) { _, action in
+                guard let action else { return }
+                route.homeScreenAction = nil
+                perform(action)
+            }
+            .onChange(of: route.menuCommand) { _, command in
+                guard let command else { return }
+                route.menuCommand = nil
+                perform(command, in: layout)
+            }
+            .onAppear { restoreDraft() }
+            // `initial` because a push or a background refresh can have opened the workspace before there
+            // was a screen.
+            .onChange(of: store.isLoading, initial: true) { _, loading in
+                guard !loading, !hasRestored else { return }
+                Task {
+                    await restorePlace()
+                    hasRestored = true
+                }
+            }
+            // Forgotten once back in use, so a page that crashes the app isn't opened again by the next launch.
+            .onChange(of: hasRestored && scenePhase == .active) { _, isInUse in
+                if isInUse { forgetPlace() }
+            }
+            .preferredColorScheme(settings.colorScheme)
+            .environment(\.calendar, settings.calendar)
+    }
+
+    private func screens(in layout: ShellLayout) -> some View {
+        @Bindable var route = route
+
+        return Group {
             if let failure = store.openFailure {
                 ContentUnavailableView {
                     Label("Pikos couldn't open its workspace", systemImage: "externaldrive.badge.exclamationmark")
@@ -258,170 +296,152 @@ struct RootView: View {
         .noticeLifetime()
         .reminderOffer()
         .writeFeedback()
-        // Above the shell rather than in it, so a sheet stays up when the window changes shape.
-        .sheet(isPresented: $route.isSettingsPresented, onDismiss: { route.settingsOpensOn = nil }) {
-            SettingsScreen(opensOn: route.settingsOpensOn)
-        }
-        .sheet(isPresented: $route.isTrashPresented) { TrashSheet() }
-        .sheet(isPresented: $route.isFolderManagerPresented) { FolderManagerSheet() }
-        // One sheet for quick add, wherever it was asked for, so the prefill is read and cleared
-        // in one place.
-        .sheet(
-            isPresented: $route.isQuickAddPresented,
-            // Otherwise the next manual open would inherit the last link's text or calendar slot.
-            // `onDismiss` is declared before `content`, so it cannot be a second trailing closure.
-            onDismiss: { route.clearQuickAddPrefill() }
-        ) {
-            QuickAddSheet(
-                draft: route.quickAddPrefill.isEmpty
-                    ? route.quickAddDraft : Route.QuickAddDraft(line: route.quickAddPrefill),
-                prefillDate: route.quickAddPrefillDate,
-                prefillMinutes: route.quickAddPrefillMinutes,
-                context: route.quickAddContext)
-        }
-        // Errors surface above every tab and sheet, so a failed write on the calendar is not an
-        // alert waiting on the page list.
-        .alert(
-            store.failure?.title ?? "",
-            isPresented: Binding(
-                get: { store.failure != nil },
-                set: { if !$0 { store.failure = nil } }
-            ),
-            actions: { Button("OK", role: .cancel) {} },
-            message: { Text(store.failure?.message ?? "") }
-        )
-        // An alert rather than an action sheet: on an iPad a sheet asked from the root has no
-        // control to point at.
-        .alert(
-            seriesMoveTitle,
-            isPresented: Binding(
-                get: { store.seriesMove != nil },
-                set: { if !$0 { store.seriesMove = nil } }
-            ),
-            presenting: store.seriesMove,
-            actions: { move in
-                Button("This Date") {
-                    Task { await store.moveDate(of: move.page, to: move.start, end: move.end, saying: move.day) }
-                }
-                if move.canSplit {
-                    Button("This and Following") {
-                        Task { await store.splitSeries(move) }
-                    }
-                }
-                Button("All Dates") {
-                    Task { await store.moveSeries(move) }
-                }
-                Button("Cancel", role: .cancel) {}
-            },
-            message: { move in
-                Text(
-                    move.canSplit
-                        ? "It repeats. Move just this date, this and the dates after it, or every date it has."
-                        : "It repeats. Move just this date, or every date it has.")
-            }
-        )
-        .alert(
-            "Started a new workspace",
-            isPresented: Binding(
-                get: { store.startupNote != nil },
-                set: { if !$0 { store.startupNote = nil } }
-            ),
-            actions: { Button("OK", role: .cancel) {} },
-            message: { Text(store.startupNote ?? "") }
-        )
-        // A page added by Siri, a widget or a Shortcut lands while the app is suspended, so coming
-        // back to the foreground re-reads the workspace.
-        .onChange(of: scenePhase) { previous, phase in
-            let isLeaving = previous == .active
-            if isLeaving { keepPlace() }
+    }
 
-            switch phase {
-            case .active:
+    private func screensWithSheets(in layout: ShellLayout) -> some View {
+        @Bindable var route = route
+
+        return screens(in: layout)
+            // Above the shell rather than in it, so a sheet stays up when the window changes shape.
+            .sheet(isPresented: $route.isSettingsPresented, onDismiss: { route.settingsOpensOn = nil }) {
+                SettingsScreen(opensOn: route.settingsOpensOn)
+            }
+            .sheet(isPresented: $route.isTrashPresented) { TrashSheet() }
+            .sheet(isPresented: $route.isFolderManagerPresented) { FolderManagerSheet() }
+            // One sheet for quick add, wherever it was asked for, so the prefill is read and cleared
+            // in one place.
+            .sheet(
+                isPresented: $route.isQuickAddPresented,
+                // Otherwise the next manual open would inherit the last link's text or calendar slot.
+                // `onDismiss` is declared before `content`, so it cannot be a second trailing closure.
+                onDismiss: { route.clearQuickAddPrefill() }
+            ) {
+                QuickAddSheet(
+                    draft: route.quickAddPrefill.isEmpty
+                        ? route.quickAddDraft : Route.QuickAddDraft(line: route.quickAddPrefill),
+                    prefillDate: route.quickAddPrefillDate,
+                    prefillMinutes: route.quickAddPrefillMinutes,
+                    context: route.quickAddContext)
+            }
+    }
+
+    private func screensWithAlerts(in layout: ShellLayout) -> some View {
+        screensWithSheets(in: layout)
+            // Errors surface above every tab and sheet, so a failed write on the calendar is not an
+            // alert waiting on the page list.
+            .alert(
+                store.failure?.title ?? "",
+                isPresented: Binding(
+                    get: { store.failure != nil },
+                    set: { if !$0 { store.failure = nil } }
+                ),
+                actions: { Button("OK", role: .cancel) {} },
+                message: { Text(store.failure?.message ?? "") }
+            )
+            // An alert rather than an action sheet: on an iPad a sheet asked from the root has no
+            // control to point at.
+            .alert(
+                seriesMoveTitle,
+                isPresented: Binding(
+                    get: { store.seriesMove != nil },
+                    set: { if !$0 { store.seriesMove = nil } }
+                ),
+                presenting: store.seriesMove,
+                actions: { move in
+                    Button("This Date") {
+                        Task { await store.moveDate(of: move.page, to: move.start, end: move.end, saying: move.day) }
+                    }
+                    if move.canSplit {
+                        Button("This and Following") {
+                            Task { await store.splitSeries(move) }
+                        }
+                    }
+                    Button("All Dates") {
+                        Task { await store.moveSeries(move) }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                },
+                message: { move in
+                    Text(
+                        move.canSplit
+                            ? "It repeats. Move just this date, this and the dates after it, or every date it has."
+                            : "It repeats. Move just this date, or every date it has.")
+                }
+            )
+            .alert(
+                "Started a new workspace",
+                isPresented: Binding(
+                    get: { store.startupNote != nil },
+                    set: { if !$0 { store.startupNote = nil } }
+                ),
+                actions: { Button("OK", role: .cancel) {} },
+                message: { Text(store.startupNote ?? "") }
+            )
+    }
+
+    private func screensKeptCurrent(in layout: ShellLayout) -> some View {
+        screensWithAlerts(in: layout)
+            // A page added by Siri, a widget or a Shortcut lands while the app is suspended, so coming
+            // back to the foreground re-reads the workspace.
+            .onChange(of: scenePhase) { previous, phase in
+                let isLeaving = previous == .active
+                if isLeaving { keepPlace() }
+
+                switch phase {
+                case .active:
+                    route.followDay(in: layout, calendar: settings.calendar)
+                    guard !store.isLoading else { return }
+                    // The list first so what is here shows at once, then the calendars if it has been a
+                    // while, then the list again if they brought anything: that second refresh bumps the
+                    // version, which re-plans the reminders.
+                    Task {
+                        await store.refresh()
+                        await store.fileSharedItems()
+                        if await calendars.syncIfStale() {
+                            await store.refresh()
+                        }
+                    }
+                case .background:
+                    // Leaving is the last moment this process is sure to run for a while: re-plan the
+                    // horizon and ask to be woken to extend it.
+                    Task { await reminders.sync() }
+                    ReminderScheduler.scheduleBackgroundRefresh()
+                default:
+                    break
+                }
+            }
+            // Midnight with the app open, or a new time zone.
+            .onReceive(
+                NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+            ) { _ in
                 route.followDay(in: layout, calendar: settings.calendar)
                 guard !store.isLoading else { return }
-                // The list first so what is here shows at once, then the calendars if it has been a
-                // while, then the list again if they brought anything: that second refresh bumps the
-                // version, which re-plans the reminders.
-                Task {
-                    await store.refresh()
-                    await store.fileSharedItems()
-                    if await calendars.syncIfStale() {
-                        await store.refresh()
-                    }
-                }
-            case .background:
-                // Leaving is the last moment this process is sure to run for a while: re-plan the
-                // horizon and ask to be woken to extend it.
+                Task { await store.refresh() }
+            }
+            // Every write can move, add or remove a reminder and change what a widget shows, so both
+            // follow the version rather than guessing which writes matter. Debounced by cancellation:
+            // a bulk move plans once, after the last write.
+            .task(id: store.dataVersion) {
+                guard store.dataVersion > 0 else { return }
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                await reminders.sync()
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+            // The home screen's search index follows the same signal, more slowly: nobody is searching
+            // Spotlight for a page they typed three seconds ago, and a burst of writes catches up once.
+            .task(id: store.dataVersion) {
+                guard store.dataVersion > 0 else { return }
+                try? await Task.sleep(for: .seconds(4))
+                guard !Task.isCancelled else { return }
+                await spotlight.reindex()
+            }
+            .onChange(of: store.reminderActions) { _, _ in Task { await reminders.reminderActionHappened() } }
+            // The two preferences that change the plan without a write.
+            .onChange(of: settings.remindersEnabled) { _, _ in Task { await reminders.sync() } }
+            .onChange(of: settings.defaultReminderMinutes) { _, _ in
                 Task { await reminders.sync() }
-                ReminderScheduler.scheduleBackgroundRefresh()
-            default:
-                break
             }
-        }
-        // Midnight with the app open, or a new time zone.
-        .onReceive(
-            NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
-        ) { _ in
-            route.followDay(in: layout, calendar: settings.calendar)
-            guard !store.isLoading else { return }
-            Task { await store.refresh() }
-        }
-        // Every write can move, add or remove a reminder and change what a widget shows, so both
-        // follow the version rather than guessing which writes matter. Debounced by cancellation:
-        // a bulk move plans once, after the last write.
-        .task(id: store.dataVersion) {
-            guard store.dataVersion > 0 else { return }
-            try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            await reminders.sync()
-            WidgetCenter.shared.reloadAllTimelines()
-        }
-        // The home screen's search index follows the same signal, more slowly: nobody is searching
-        // Spotlight for a page they typed three seconds ago, and a burst of writes catches up once.
-        .task(id: store.dataVersion) {
-            guard store.dataVersion > 0 else { return }
-            try? await Task.sleep(for: .seconds(4))
-            guard !Task.isCancelled else { return }
-            await spotlight.reindex()
-        }
-        .onChange(of: store.reminderActions) { _, _ in Task { await reminders.reminderActionHappened() } }
-        // The two preferences that change the plan without a write.
-        .onChange(of: settings.remindersEnabled) { _, _ in Task { await reminders.sync() } }
-        .onChange(of: settings.defaultReminderMinutes) { _, _ in
-            Task { await reminders.sync() }
-        }
-        // An App Intent can ask for a scope at any time. `Route.showToday()` has no store to move
-        // (it runs from `perform()`, which has no view), so it records the request and this applies it.
-        .onChange(of: route.pendingView) { _, pending in
-            guard pending != nil else { return }
-            route.applyPending(to: store)
-        }
-        .onChange(of: route.homeScreenAction, initial: true) { _, action in
-            guard let action else { return }
-            route.homeScreenAction = nil
-            perform(action)
-        }
-        .onChange(of: route.menuCommand) { _, command in
-            guard let command else { return }
-            route.menuCommand = nil
-            perform(command, in: layout)
-        }
-        .onAppear { restoreDraft() }
-        // `initial` because a push or a background refresh can have opened the workspace before there
-        // was a screen.
-        .onChange(of: store.isLoading, initial: true) { _, loading in
-            guard !loading, !hasRestored else { return }
-            Task {
-                await restorePlace()
-                hasRestored = true
-            }
-        }
-        // Forgotten once back in use, so a page that crashes the app isn't opened again by the next launch.
-        .onChange(of: hasRestored && scenePhase == .active) { _, isInUse in
-            if isInUse { forgetPlace() }
-        }
-        .preferredColorScheme(settings.colorScheme)
-        .environment(\.calendar, settings.calendar)
     }
 
     private func perform(_ action: HomeScreenAction) {
