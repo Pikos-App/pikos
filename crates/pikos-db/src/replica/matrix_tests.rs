@@ -2,12 +2,19 @@
 //! one row's operation through the app's own writer on one device, carries it to the other, and
 //! checks what that device holds. Each claims its row of the QA checklist's CLOUD section.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use pikos_replica::codec::FieldMap;
+use pikos_replica::merge::Value;
+use pikos_replica::{Entity, RecordName, FORMAT_VERSION};
 use sqlx::SqlitePool;
 
 use crate::moves::{move_pages, Placement};
 use crate::reads::list_tags;
+use crate::replica::apply::apply;
 use crate::replica::build::{build, pending};
 use crate::replica::two_devices::*;
+use crate::sql_functions::Clock;
 use crate::*;
 
 fn day(offset: i64) -> String {
@@ -1846,4 +1853,141 @@ async fn a_device_back_after_the_retention_window_forgets_the_transports_copies(
         .await,
         0
     );
+}
+
+/// A phone that removed a tag, a tick and a repeat longer ago than tombstones are kept, and the
+/// records of a Mac that has since added each one back, not yet fetched. The clock runs until the
+/// guard drops.
+struct AddedBack {
+    phone: SqlitePool,
+    mac: SqlitePool,
+    records: Vec<(RecordName, FieldMap)>,
+    names: [RecordName; 3],
+    _clock: crate::fresh::replaying::Replaying,
+}
+
+async fn added_back_after_retention() -> AddedBack {
+    let now: &'static AtomicU64 = Box::leak(Box::new(AtomicU64::new(1_800_000_000_000)));
+    let replaying = crate::fresh::replay(1, now);
+    let [mac, phone] = [
+        test_pool_on(Clock::Manual(now)).await,
+        test_pool_on(Clock::Manual(now)).await,
+    ];
+    crate::replica::start(&mac).await.unwrap();
+    crate::replica::start(&phone).await.unwrap();
+    let tags = |names: &[&str]| PageUpdate {
+        tags: Some(names.iter().map(|n| n.to_string()).collect()),
+        ..Default::default()
+    };
+
+    let tagged = created(&mac, new_page("Groceries")).await;
+    edit(&mac, &tagged, tags(&["errands"])).await;
+    let (ticked, _) = repeating(&mac, "Water the plants", "2030-01-07", "FREQ=DAILY").await;
+    complete_occurrence(&mac, &ticked, "2030-01-07", "2030-01-07T09:00:00").await;
+    let (repeats, _) = repeating(&mac, "Standup", "2030-01-07", "FREQ=DAILY").await;
+    converge(&mac, &phone).await;
+
+    edit(&phone, &tagged, tags(&[])).await;
+    uncomplete_recurring_occurrence_impl(
+        &phone,
+        UncompleteRecurringInput {
+            page_id: ticked.clone(),
+            occurrence_date: "2030-01-07".into(),
+        },
+    )
+    .await
+    .unwrap();
+    let phones_rule = text(
+        &phone,
+        &format!("SELECT id FROM page_recurrence_rules WHERE page_id = '{repeats}'"),
+    )
+    .await
+    .unwrap();
+    delete_recurrence_rule_impl(&phone, &phones_rule)
+        .await
+        .unwrap();
+    converge(&mac, &phone).await;
+
+    let past_retention = (crate::replica::RETENTION_DAYS as u64 + 10) * 24 * 60 * 60 * 1000;
+    now.fetch_add(past_retention, Ordering::SeqCst);
+    edit(&mac, &tagged, tags(&["errands"])).await;
+    complete_occurrence(&mac, &ticked, "2030-01-07", "2030-01-07T09:00:00").await;
+    create_recurrence_rule_impl(
+        &mac,
+        NewRecurrenceRule {
+            page_id: repeats.clone(),
+            rrule: "FREQ=DAILY".into(),
+            rrule_exdates: vec![],
+            scheduled_start: "2030-01-07T09:00:00".into(),
+            scheduled_end: None,
+            timezone: "UTC".into(),
+        },
+    )
+    .await
+    .unwrap();
+
+    let waiting = pending(&mac, 100).await.unwrap();
+    let records = build(&mac, &waiting)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|b| (b.name, b.fields))
+        .collect();
+
+    AddedBack {
+        phone,
+        mac,
+        records,
+        names: [
+            RecordName::live(Entity::PageTag, format!("{tagged}/errands")),
+            RecordName::live(Entity::Completed, format!("{ticked}/2030-01-07")),
+            RecordName::live(Entity::Rule, repeats),
+        ],
+        _clock: replaying,
+    }
+}
+
+#[tokio::test]
+async fn a_tag_tick_or_repeat_added_back_after_retention_survives_the_other_devices_cleanup() {
+    let AddedBack {
+        phone,
+        mac,
+        records,
+        names,
+        _clock,
+    } = added_back_after_retention().await;
+
+    apply(&phone, &records).await.unwrap();
+    let forgotten = crate::replica::expire(&phone).await.unwrap();
+
+    for name in &names {
+        assert!(!forgotten.contains(name), "{name} was deleted from iCloud");
+    }
+    assert_converged(&mac, &phone).await;
+}
+
+#[tokio::test]
+async fn a_cleanup_spares_a_record_added_back_in_a_copy_this_device_cannot_read_yet() {
+    let AddedBack {
+        phone,
+        records,
+        names,
+        _clock,
+        ..
+    } = added_back_after_retention().await;
+    let newer_format = Value::Integer(i64::from(FORMAT_VERSION) + 1);
+    let unreadable: Vec<_> = records
+        .into_iter()
+        .map(|(name, mut fields)| {
+            fields.insert("fmt".into(), newer_format.clone());
+            (name, fields)
+        })
+        .collect();
+
+    apply(&phone, &unreadable).await.unwrap();
+    let forgotten = crate::replica::expire(&phone).await.unwrap();
+
+    for name in &names {
+        assert!(!forgotten.contains(name), "{name} was deleted from iCloud");
+    }
 }

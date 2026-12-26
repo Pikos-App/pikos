@@ -53,6 +53,8 @@ private actor FakeStore: ReplicaStore {
     func applyRecords(_ records: [SyncRecord]) async throws {
         if applyFails { throw CocoaError(.fileWriteUnknown) }
         applied.append(contentsOf: records)
+        let live = Set(records.map(\.name))
+        expiring.removeAll { live.contains($0.name) }
     }
 
     func engineState() async throws -> Data? { state }
@@ -377,9 +379,12 @@ final class SyncCoordinatorTests: XCTestCase {
         let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
         let launch = Date(timeIntervalSince1970: 1_000_000)
 
+        try await coordinator.fetchFinished()
         let atLaunch = try await coordinator.upkeepIfDue(now: launch)
+        try await coordinator.fetchFinished()
         let anHourLater = try await coordinator.upkeepIfDue(now: launch.addingTimeInterval(3_600))
         let stepsWithinTheDay = await store.upkeepSteps
+        try await coordinator.fetchFinished()
         _ = try await coordinator.upkeepIfDue(now: launch.addingTimeInterval(24 * 3_600))
 
         XCTAssertEqual(atLaunch.expired, [CKRecord.ID(recordName: "page:old", zoneID: workspaceZone)])
@@ -389,10 +394,66 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertEqual(steps, ["expire", "retryHeld", "expire", "retryHeld"])
     }
 
+    func testUpkeepWaitsForAFetchSoARowAddedBackOnAnotherDeviceIsNotDeleted() async throws {
+        let store = FakeStore()
+        await store.expireLater(RecordAddress(name: "page:old", storeName: "page:old"))
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let addedBack = RecordCodec.encode(
+            OutgoingRecord(record: page("old", title: "Added back"), storeName: "page:old", builtAt: ""),
+            zone: workspaceZone
+        )
+
+        let beforeFetch = try await coordinator.upkeepIfDue()
+        try await coordinator.fetched([addedBack])
+        try await coordinator.fetchFinished()
+        let afterFetch = try await coordinator.upkeepIfDue()
+
+        XCTAssertEqual(beforeFetch, SyncCoordinator.Upkeep())
+        XCTAssertEqual(afterFetch, SyncCoordinator.Upkeep())
+        let steps = await store.upkeepSteps
+        XCTAssertEqual(steps, ["expire", "retryHeld"], "the cleanup still ran, after the fetch")
+    }
+
+    func testUpkeepDeletesNothingAfterAFetchThatFailedToApply() async throws {
+        let store = FakeStore()
+        await store.expireLater(RecordAddress(name: "page:old", storeName: "page:old"))
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let addedBack = RecordCodec.encode(
+            OutgoingRecord(record: page("old", title: "Added back"), storeName: "page:old", builtAt: ""),
+            zone: workspaceZone
+        )
+        try await coordinator.fetchFinished()
+        await store.failApplying()
+
+        try? await coordinator.fetched([addedBack])
+        try await coordinator.fetchFinished()
+        let upkeep = try await coordinator.upkeepIfDue()
+
+        XCTAssertEqual(upkeep, SyncCoordinator.Upkeep())
+    }
+
+    func testARecordGoneFromICloudIsSentAsANewOneRatherThanOnItsOldChangeTag() async throws {
+        let store = FakeStore()
+        await store.queue(page("p1", title: "Groceries"), storeName: "page:p1")
+        let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        let ids = try await coordinator.pending()
+        let savedCopy = CKRecord(recordType: "savedCopy", recordID: ids[0])
+        try await store.saveSystemFields([("page:p1", RecordCodec.systemFields(of: savedCopy))])
+
+        let first = try await coordinator.record(for: ids[0])
+        await coordinator.forgetServerCopy(ids[0])
+        let again = try await coordinator.record(for: ids[0])
+
+        XCTAssertEqual(first?.recordType, "savedCopy")
+        XCTAssertEqual(again?.recordType, "page")
+        XCTAssertEqual(again?.encryptedValues["title_0"] as? String, "Groceries")
+    }
+
     func testUpkeepWaitsWhileSyncIsPausedSoNothingIsDeletedFromAnotherAccount() async throws {
         let store = FakeStore()
         await store.expireLater(RecordAddress(name: "page:old", storeName: "page:old"))
         let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        try await coordinator.fetchFinished()
         _ = try await coordinator.zoneDeleted(workspaceZone, reason: .purged)
 
         let upkeep = try await coordinator.upkeepIfDue()
@@ -406,6 +467,7 @@ final class SyncCoordinatorTests: XCTestCase {
         let store = FakeStore()
         await store.loseDownload(RecordAddress(name: "asset:a.png", storeName: "asset:a.png"))
         let coordinator = SyncCoordinator(store: store, zone: workspaceZone)
+        try await coordinator.fetchFinished()
 
         let upkeep = try await coordinator.upkeepIfDue()
 

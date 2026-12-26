@@ -212,9 +212,9 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
     }
 
     /// Fetches now rather than waiting for a push: on launch, on foreground and focus, and every few
-    /// minutes while focused, since push to an app outside the App Store is unproven. Runs the
-    /// daily upkeep first when it's due, and tries a full iCloud again. Skipped while a busy
-    /// iCloud's retry-after runs.
+    /// minutes while focused, since push to an app outside the App Store is unproven. Tries
+    /// a full iCloud again, and runs the daily upkeep after a fetch that worked, when it's due.
+    /// Skipped while a busy iCloud's retry-after runs.
     public func fetchNow() async {
         let asked = ContinuousClock.now
         guard await coordinator.paused == nil else { return }
@@ -225,21 +225,22 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
             return
         }
 
-        await upkeep()
-        let upkeepTook = Self.elapsed(since: asked)
         await queuePending(retryingFull: true)
         let started = ContinuousClock.now
         do {
             try await engine?.fetchChanges()
             Self.log.info(
-                "fetch started \(Self.elapsed(since: asked), privacy: .public) after asked (upkeep \(upkeepTook, privacy: .public)), done \(Self.elapsed(since: started), privacy: .public) later"
+                "fetch started \(Self.elapsed(since: asked), privacy: .public) after asked, done \(Self.elapsed(since: started), privacy: .public) later"
             )
         } catch {
             Self.log.error("\(SyncFailure.logLine("fetch", error), privacy: .public)")
             let status = SyncFailure.status(for: error)
             fetchRetryAfter.failed(with: status, at: .now)
             onStatus(status)
+            return
         }
+
+        await upkeep()
     }
 
     public func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
@@ -255,7 +256,10 @@ public final class CloudKitSync: CKSyncEngineDelegate, @unchecked Sendable {
                 try await coordinator.stateUpdated(data)
             case .fetchedRecordZoneChanges(let changes):
                 let writing = ContinuousClock.now
-                try await coordinator.fetched(changes.modifications.map(\.record))
+                let records = changes.modifications.map(\.record)
+                // A cleanup's delete can still be queued from before another device wrote the record again.
+                syncEngine.state.remove(pendingRecordZoneChanges: records.map { .deleteRecord($0.recordID) })
+                try await coordinator.fetched(records)
                 Self.log.info("written in \(Self.elapsed(since: writing), privacy: .public)")
                 received += changes.modifications.count + changes.deletions.count
                 onStatus(.syncing(received: received))

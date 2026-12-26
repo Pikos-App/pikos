@@ -19,6 +19,9 @@ public actor SyncCoordinator {
     /// is kept: a save built on one lands in that zone, and the engine's pending save in this one
     /// never clears.
     private var serverCopies: [String: CKRecord] = [:]
+    /// Records iCloud no longer has, by store name. The metadata the workspace saved for one names
+    /// the gone copy, and a save built on it is refused every time, so it isn't built on again.
+    private var goneFromServer: Set<String> = []
     /// Fetched records failed to apply. Apple's engine has moved past them anyway, so no state is
     /// saved for the rest of this launch: the next one starts from the last state saved before
     /// them and fetches them again.
@@ -59,6 +62,7 @@ public actor SyncCoordinator {
 
     static let upkeepEvery: TimeInterval = 24 * 60 * 60
     private var lastUpkeep: Date?
+    private var hasFetchedSinceUpkeep = false
 
     private var savesState: Bool { !fetchUnapplied && paused == nil }
 
@@ -109,7 +113,8 @@ public actor SyncCoordinator {
         guard let outgoing = built else { return nil }
 
         inFlight[outgoing.storeName] = outgoing
-        let saved = outgoing.systemFields.flatMap(RecordCodec.record(fromSystemFields:))
+        let isGone = goneFromServer.contains(outgoing.storeName)
+        let saved = isGone ? nil : outgoing.systemFields.flatMap(RecordCodec.record(fromSystemFields:))
         if let copy = serverCopies[outgoing.storeName] ?? saved, isInZone(copy.recordID) {
             RecordCodec.fill(copy, with: outgoing.record)
             return copy
@@ -213,6 +218,7 @@ public actor SyncCoordinator {
     public func forgetServerCopy(_ id: CKRecord.ID) {
         serverCopies[id.recordName] = nil
         inFlight[id.recordName] = nil
+        goneFromServer.insert(id.recordName)
     }
 
     public func fetched(_ records: [CKRecord]) async throws {
@@ -261,15 +267,18 @@ public actor SyncCoordinator {
         public var refetch: [CKRecord.ID] = []
     }
 
-    /// On the first call of a launch and then a day apart: forgets tombstones past retention, then
+    /// After the first fetch of a launch and then a day apart: forgets tombstones past retention, then
     /// tries held records again, since an update may read them now or the cause of a failed write
-    /// may have cleared. Does nothing when it isn't due. Paused, it waits, so nothing is deleted
-    /// from an account the person hasn't chosen.
+    /// may have cleared. Does nothing when it isn't due. It waits for a fetch that applied in full,
+    /// since a row deleted here long ago may have been added back on another device, and deleting
+    /// its record then would delete live data. Paused, it waits too, so nothing is deleted from an
+    /// account the person hasn't chosen.
     public func upkeepIfDue(now: Date = Date()) async throws -> Upkeep {
         let isDue = lastUpkeep.map { now.timeIntervalSince($0) >= Self.upkeepEvery } ?? true
-        guard paused == nil, isDue else { return Upkeep() }
+        guard isDue, hasFetchedSinceUpkeep, savesState else { return Upkeep() }
 
         lastUpkeep = now
+        hasFetchedSinceUpkeep = false
         let gone = try await expired()
         let refetch = try await store.retryHeld()
         return Upkeep(
@@ -299,6 +308,7 @@ public actor SyncCoordinator {
         guard savesState else { return }
 
         try await store.fetchFinished()
+        hasFetchedSinceUpkeep = true
     }
 
     /// What an account change puts on the status line. Another Apple ID signing in pauses sync.

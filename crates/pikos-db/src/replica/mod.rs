@@ -337,9 +337,10 @@ pub const RETENTION_DAYS: i64 = 90;
 /// Forgets tombstones this device wrote long ago and records long held for a purged parent, by wall
 /// time so a clock running far ahead can't keep them. Returns the records whose tombstones went,
 /// for the transport to delete from its store too; a link still pointing at one of them now points
-/// at nothing, as it will on every device.
+/// at nothing, as it will on every device. A tombstone is kept while a copy from another device is
+/// held for the same record: that copy may be the row added back, and the store's is the only other.
 pub async fn expire(pool: &SqlitePool) -> AppResult<Vec<pikos_replica::RecordName>> {
-    let cutoff_ms = chrono::Utc::now().timestamp_millis() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
+    let cutoff_ms = crate::fresh::now().timestamp_millis() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
     let cutoff = Hlc::new(cutoff_ms.max(0) as u64, 0).to_string();
     let mut tx = pool.begin().await?;
     sqlx::query("DELETE FROM replica_pen WHERE reason = 'deleted_parent' AND since < ?")
@@ -352,6 +353,8 @@ pub async fn expire(pool: &SqlitePool) -> AppResult<Vec<pikos_replica::RecordNam
         let sql = format!(
             "DELETE FROM replica_clocks WHERE entity = ? AND tomb IS NOT NULL AND tomb_at < ?
                AND NOT EXISTS (SELECT 1 FROM {} AS t WHERE ({covers}) AND {} = replica_clocks.key)
+               AND NOT EXISTS (SELECT 1 FROM replica_pen
+                               WHERE name = replica_clocks.entity || ':' || replica_clocks.key)
              RETURNING key",
             entity.table, entity.key
         )
