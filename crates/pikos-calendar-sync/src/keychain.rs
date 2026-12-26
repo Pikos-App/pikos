@@ -46,24 +46,76 @@ pub(crate) trait CredentialStore: Send + Sync {
     fn set(&self, key: &str, secret: &str) -> Result<(), KeychainError>;
     fn get(&self, key: &str) -> Result<String, KeychainError>;
     fn delete(&self, key: &str) -> Result<(), KeychainError>;
-    /// Every credential under the service, including ones no account row names any more.
+    /// Every credential this build stored, including ones no account row names any more.
     fn delete_all(&self) -> Result<(), KeychainError>;
 }
 
-struct KeyringStore;
+struct KeyringStore {
+    service: String,
+    /// The bundle identifier of the app storing here, written as each credential's label: every
+    /// Pikos build shares one service, so nothing else tells its credentials from another build's.
+    /// None outside an app, as in `cargo test`, which then sweeps nothing.
+    #[cfg(target_os = "macos")]
+    owner: Option<String>,
+}
+
+impl KeyringStore {
+    fn for_this_app() -> Self {
+        Self {
+            service: SERVICE.to_string(),
+            #[cfg(target_os = "macos")]
+            owner: main_bundle_identifier(),
+        }
+    }
+
+    fn entry(&self, key: &str) -> Result<Entry, KeychainError> {
+        Entry::new(&self.service, key).map_err(map_err)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn label_as_own(&self, key: &str) -> Result<(), KeychainError> {
+        use security_framework::item::{update_item, ItemUpdateOptions};
+
+        let Some(owner) = &self.owner else {
+            return Ok(());
+        };
+        let mut stored = self.credentials();
+        stored.account(key);
+
+        update_item(&stored, ItemUpdateOptions::new().set_label(owner))
+            .map_err(|e| KeychainError::Backend(e.to_string()))
+    }
+
+    #[cfg(target_os = "macos")]
+    fn credentials(&self) -> security_framework::item::ItemSearchOptions {
+        use security_framework::item::{ItemClass, ItemSearchOptions};
+
+        let mut query = ItemSearchOptions::new();
+        query
+            .class(ItemClass::generic_password())
+            .service(&self.service);
+        query
+    }
+}
 
 impl CredentialStore for KeyringStore {
     fn set(&self, key: &str, secret: &str) -> Result<(), KeychainError> {
-        entry(key)?.set_password(secret).map_err(map_err)
+        self.entry(key)?.set_password(secret).map_err(map_err)?;
+
+        #[cfg(target_os = "macos")]
+        if let Err(e) = self.label_as_own(key) {
+            log::warn!("sync: could not label the credential for {key} as this app's: {e}");
+        }
+        Ok(())
     }
 
     fn get(&self, key: &str) -> Result<String, KeychainError> {
-        entry(key)?.get_password().map_err(map_err)
+        self.entry(key)?.get_password().map_err(map_err)
     }
 
     fn delete(&self, key: &str) -> Result<(), KeychainError> {
         // Idempotent — deleting an absent entry is success (disconnect-twice safe).
-        match entry(key)?.delete_credential() {
+        match self.entry(key)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(e) => Err(map_err(e)),
         }
@@ -73,15 +125,16 @@ impl CredentialStore for KeyringStore {
     /// only the first match.
     #[cfg(target_os = "macos")]
     fn delete_all(&self) -> Result<(), KeychainError> {
-        use security_framework::item::{ItemClass, ItemSearchOptions};
-
         const ERR_SEC_ITEM_NOT_FOUND: i32 = -25300;
 
-        let mut query = ItemSearchOptions::new();
-        query.class(ItemClass::generic_password()).service(SERVICE);
+        let Some(owner) = &self.owner else {
+            return Ok(());
+        };
+        let mut own = self.credentials();
+        own.label(owner);
 
         loop {
-            match query.delete() {
+            match own.delete() {
                 Ok(()) => continue,
                 Err(e) if e.code() == ERR_SEC_ITEM_NOT_FOUND => return Ok(()),
                 Err(e) => return Err(KeychainError::Backend(e.to_string())),
@@ -96,8 +149,15 @@ impl CredentialStore for KeyringStore {
     }
 }
 
-fn entry(key: &str) -> Result<Entry, KeychainError> {
-    Entry::new(SERVICE, key).map_err(map_err)
+#[cfg(target_os = "macos")]
+fn main_bundle_identifier() -> Option<String> {
+    use core_foundation::{bundle::CFBundle, string::CFString};
+
+    CFBundle::main_bundle()
+        .info_dictionary()
+        .find(CFString::from_static_string("CFBundleIdentifier"))
+        .and_then(|value| value.downcast::<CFString>())
+        .map(|identifier| identifier.to_string())
 }
 
 fn map_err(e: keyring::Error) -> KeychainError {
@@ -121,7 +181,7 @@ impl std::fmt::Debug for Keychain {
 impl Keychain {
     pub fn system() -> Self {
         Self {
-            store: Arc::new(KeyringStore),
+            store: Arc::new(KeyringStore::for_this_app()),
         }
     }
 

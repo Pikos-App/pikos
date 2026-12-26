@@ -334,7 +334,7 @@ async fn go_dormant(pool: &SqlitePool, account_id: &str) -> AppResult<()> {
 /// workspace wholesale. Writes nothing to the database.
 ///
 /// The keychain lives outside `app_data_dir`, so a wipe alone would strand a usable refresh
-/// token. The rows are walked for the Google revokes, then the whole service is swept,
+/// token. The rows are walked for the Google revokes, then everything this build stored is swept,
 /// because a database replaced outside a disconnect leaves credentials no row names.
 pub async fn release_all_credentials(pool: &SqlitePool, keychain: Keychain) -> AppResult<()> {
     for (id, provider, _) in all_account_identities_impl(pool).await? {

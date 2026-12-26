@@ -1,4 +1,4 @@
-import type { RescheduleVirtualResult } from "@pikos/core";
+import type { RescheduleVirtualResult, SplitSeriesResult } from "@pikos/core";
 import { MockStorageAdapter } from "@pikos/core/testing";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
@@ -139,7 +139,7 @@ function Harness() {
 
 /** The split runs on the real writer only, so the mock answers with what it would return. */
 function stubSplit() {
-  vi.spyOn(MockStorageAdapter.prototype, "splitSeries").mockImplementation(async function (
+  return vi.spyOn(MockStorageAdapter.prototype, "splitSeries").mockImplementation(async function (
     this: MockStorageAdapter,
     { ruleId }
   ) {
@@ -302,6 +302,33 @@ describe("SeriesMoveProvider", () => {
         })
       )
     );
+  });
+
+  it("leaves the new series open in place of the ended one on This and following dates", async () => {
+    const split = stubSplit();
+    await setup();
+    fireEvent.click(screen.getByRole("button", { name: "Show the series" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Move a later date" }));
+    fireEvent.click(await screen.findByRole("button", { name: "This and following dates" }));
+
+    await waitFor(() => expect(split).toHaveBeenCalled());
+    const { page } = await (split.mock.results[0]!.value as Promise<SplitSeriesResult>);
+    expect(await screen.findByText(`Open ${page.id}`)).toBeInTheDocument();
+  });
+
+  it("hands the editor's unsaved body to the series before splitting it", async () => {
+    const split = stubSplit();
+    const editor = vi.fn();
+    const stopFlushing = onFlushPending(editor);
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move a later date" }));
+    fireEvent.click(await screen.findByRole("button", { name: "This and following dates" }));
+
+    await waitFor(() => expect(split).toHaveBeenCalled());
+    stopFlushing();
+    expect(editor.mock.invocationCallOrder[0]).toBeLessThan(split.mock.invocationCallOrder[0]!);
   });
 
   it("fills only This date, which Return picks, and borders the wider answers", async () => {

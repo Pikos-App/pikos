@@ -394,13 +394,15 @@ fn render_inline(out: &mut String, node: &Value, line_start: bool, within: Withi
             out.push_str("  \n");
         }
         "pageLink" => {
-            out.push_str("[[");
-            out.push_str(crate::page_links::link_title(node));
+            let mut link = crate::page_links::link_title(node).to_string();
             if let Some(label) = crate::page_links::link_label(node) {
-                out.push('|');
-                out.push_str(label);
+                link.push('|');
+                link.push_str(label);
             }
-            out.push_str("]]");
+            if within == Within::Cell {
+                link = link.replace('|', "\\|");
+            }
+            out.push_str(&format!("[[{link}]]"));
         }
         _ => {
             if let Some(text) = node.get("text").and_then(|t| t.as_str()) {

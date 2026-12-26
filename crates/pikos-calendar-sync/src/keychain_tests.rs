@@ -16,6 +16,38 @@ fn the_system_keychain_round_trips() {
     assert!(matches!(kc.load(&account), Err(KeychainError::NotFound)));
 }
 
+/// Two builds under a service made up for this run, so no person's sign-in is in reach.
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "writes to the machine's keychain: cargo test -p pikos-calendar-sync --lib -- --ignored sweeping"]
+fn sweeping_one_build_leaves_another_builds_credentials() {
+    let service = format!("app.pikos.test-{}", std::process::id());
+    let build = |owner: Option<&str>| KeyringStore {
+        service: service.clone(),
+        owner: owner.map(str::to_string),
+    };
+    let (installed, staging) = (build(Some("app.pikos.a")), build(Some("app.pikos.b")));
+    installed.set("installed-1", "secret").unwrap();
+    staging.set("staging-1", "secret").unwrap();
+    staging.set("staging-2", "secret").unwrap();
+
+    build(None).delete_all().unwrap();
+    let after_no_owner = staging.get("staging-1");
+    staging.delete_all().unwrap();
+    let after_sweep = ["installed-1", "staging-1", "staging-2"].map(|key| staging.get(key).is_ok());
+    installed.delete("installed-1").unwrap();
+
+    assert_eq!(after_no_owner.unwrap(), "secret");
+    assert_eq!(after_sweep, [true, false, false]);
+}
+
+/// `cargo test` runs a wipe on the machine's keychain, where a person's sign-ins are.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_test_process_owns_no_credentials_to_sweep() {
+    assert_eq!(KeyringStore::for_this_app().owner, None);
+}
+
 /// Our own `load` returning `NotFound` would also be the answer if `delete` merely forgot a
 /// handle, so the reader is `secret-tool`, which asks the Secret Service directly.
 #[cfg(target_os = "linux")]

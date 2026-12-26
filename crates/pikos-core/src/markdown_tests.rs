@@ -366,6 +366,38 @@ fn a_pipe_in_a_table_cell_is_escaped() {
 }
 
 #[test]
+fn a_page_link_in_a_table_cell_keeps_the_table_and_reads_back() {
+    let link = |title: &str, label: Value| json!({ "type": "pageLink", "attrs": { "pageId": "p1", "title": title, "label": label } });
+    let cell = |kind: &str, inline: Value| {
+        json!({ "type": kind, "attrs": { "colspan": 1, "rowspan": 1, "colwidth": null },
+                "content": [paragraph_of(json!([inline]))] })
+    };
+    let text = |text: &str| json!({ "type": "text", "text": text });
+    let doc = json!({ "type": "doc", "content": [{ "type": "table", "content": [
+        { "type": "tableRow", "content": [cell("tableHeader", text("Plan")), cell("tableHeader", text("Cost"))] },
+        { "type": "tableRow", "content": [cell("tableCell", link("Trip", json!("the trip"))), cell("tableCell", text("2"))] },
+        { "type": "tableRow", "content": [cell("tableCell", link("Food | drink", Value::Null)), cell("tableCell", text("3"))] },
+    ]}]});
+
+    let markdown = prosemirror_to_markdown(&doc);
+    assert_eq!(
+        markdown,
+        "| Plan | Cost |\n| --- | --- |\n| [[Trip\\|the trip]] | 2 |\n| [[Food \\| drink]] | 3 |\n"
+    );
+
+    let mut back = crate::markdown_import::markdown_to_prosemirror(&markdown).unwrap();
+    crate::page_links::resolve_wikilinks(&mut back, &mut |title| {
+        (title == "Trip").then(|| "p1".to_string())
+    });
+    let row = &back["content"][0]["content"][1]["content"];
+    assert_eq!(row.as_array().unwrap().len(), 2);
+    assert_eq!(
+        row[0]["content"][0]["content"][0],
+        link("Trip", json!("the trip"))
+    );
+}
+
+#[test]
 fn code_keeps_its_text_unescaped() {
     let doc = json!({ "type": "doc", "content": [
         { "type": "codeBlock", "attrs": { "language": null }, "content": [{ "type": "text", "text": "a * b # c" }] },
