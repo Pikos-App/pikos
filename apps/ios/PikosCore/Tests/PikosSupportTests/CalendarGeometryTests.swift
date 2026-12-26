@@ -1,3 +1,4 @@
+import PikosCore
 import XCTest
 
 @testable import PikosSupport
@@ -340,5 +341,46 @@ final class CalendarGeometryTests: XCTestCase {
     func testAPressOnTheFoldedGridLandsOnTheHourUnderIt() {
         XCTAssertEqual(CalendarGeometry.slotMinute(atY: 100, metrics: folded, slotMinutes: 15), 7 * 60)
         XCTAssertEqual(CalendarGeometry.dropMinute(atY: 100 + 37, metrics: folded), 7 * 60 + 30)
+    }
+
+    private let week = (16...22).map { "2026-03-\($0)" }
+
+    private func bars(over days: [String]) -> [AllDayBar] {
+        let page = { (id: String, start: String, end: String?) in
+            LayoutPage(id: id, createdAt: "2026-03-01T00:00:00", scheduledStart: start, scheduledEnd: end)
+        }
+        let pages = [
+            page("trip", "2026-03-13", "2026-03-18"),
+            page("holiday", "2026-03-17", "2026-04-02"),
+            page("bins", "2026-03-22", nil),
+        ]
+
+        return layoutAllDay(pages: pages, days: days)
+    }
+
+    func testEveryAllDayBarStaysInsideTheDaysShownInAWeekThreeDaysAndOne() {
+        for count in [7, 3, 1] {
+            for first in 0...(week.count - count) {
+                let days = Array(week[first..<first + count])
+                let laidOut = bars(over: days)
+
+                XCTAssertFalse(laidOut.isEmpty, "\(days)")
+                for bar in laidOut {
+                    XCTAssertLessThanOrEqual(Int(bar.startCol + bar.span), days.count, "\(bar.pageId) over \(days)")
+                    XCTAssertEqual(CalendarGeometry.covered(by: bar, of: days).count, Int(bar.span))
+                }
+            }
+        }
+    }
+
+    func testABarLaidOutForAWeekCoversOnlyTheDaysStillShown() throws {
+        let laidOut = bars(over: week)
+        let bins = try XCTUnwrap(laidOut.first { $0.pageId == "bins" })
+        let holiday = try XCTUnwrap(laidOut.first { $0.pageId == "holiday" })
+
+        XCTAssertEqual(CalendarGeometry.covered(by: bins, of: week), ["2026-03-22"])
+        XCTAssertEqual(CalendarGeometry.covered(by: bins, of: Array(week.prefix(3))), [])
+        XCTAssertEqual(CalendarGeometry.covered(by: holiday, of: Array(week.prefix(3))), ["2026-03-17", "2026-03-18"])
+        XCTAssertEqual(CalendarGeometry.covered(by: holiday, of: Array(week.prefix(1))), [])
     }
 }

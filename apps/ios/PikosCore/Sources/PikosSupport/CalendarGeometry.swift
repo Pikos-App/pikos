@@ -336,6 +336,13 @@ public enum CalendarGeometry {
         return String(format: "%@T%02d:%02d:00", day, clamped / 60, clamped % 60)
     }
 
+    // MARK: - All-day bars
+
+    /// The days a bar covers. Empty, not a trap, for a bar laid out for more days than `days` holds.
+    public static func covered(by bar: AllDayBar, of days: [String]) -> ArraySlice<String> {
+        days.dropFirst(Int(bar.startCol)).prefix(Int(bar.span))
+    }
+
     // MARK: - Dropping a page on a day
 
     /// The schedule a page dropped at `minute` of `day` takes; `dropSchedule` in Rust holds the rule.

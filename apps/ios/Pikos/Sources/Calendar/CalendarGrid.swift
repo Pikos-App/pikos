@@ -197,7 +197,7 @@ struct CalendarGrid: View {
     }
 
     private func allDayBar(_ bar: AllDayBar, columnWidth: CGFloat) -> some View {
-        let covered = days[Int(bar.startCol)..<min(Int(bar.startCol + bar.span), days.count)]
+        let covered = CalendarGeometry.covered(by: bar, of: days)
         let entry = allDayEntry(bar, from: covered.first ?? "")
         let tint = entry.map(color(for:)) ?? CalendarPalette.unfiled
         let done = entry?.status == "done"
