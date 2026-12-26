@@ -1,5 +1,7 @@
 import { withLinkScheme } from "@pikos/core";
 import type { Editor } from "@tiptap/core";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { useEditorState } from "@tiptap/react";
 import { Check, Copy, ExternalLink, Pencil, Unlink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +15,20 @@ import { createLogger } from "@/shared/logger";
 import { getPlatform } from "@/shared/platform";
 
 const log = createLogger("LinkPopover");
+
+const linkedWordsKey = new PluginKey("linkedWords");
+
+/** Marks the selection while the link field has focus, since the browser hides an unfocused one. */
+const linkedWordsPlugin = new Plugin({
+  key: linkedWordsKey,
+  props: {
+    decorations({ doc, selection }) {
+      return DecorationSet.create(doc, [
+        Decoration.inline(selection.from, selection.to, { class: "linked-words" }),
+      ]);
+    },
+  },
+});
 
 interface LinkPopoverProps {
   editor: Editor;
@@ -155,6 +171,15 @@ export function LinkPopover({ editor, isAddingLink, onAddingLinkChange }: LinkPo
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [editMode]);
+
+  useEffect(() => {
+    if (!isAddingLink) return;
+
+    editor.registerPlugin(linkedWordsPlugin);
+    return () => {
+      if (!editor.isDestroyed) editor.unregisterPlugin(linkedWordsKey);
+    };
+  }, [editor, isAddingLink]);
 
   function close() {
     setEditMode(false);
