@@ -59,6 +59,7 @@ struct PikosApp: App {
             await device.resume()
         }
 
+        FocusTimer.endActivitiesLeftByAKill()
         PikosTips.configure()
 
         #if DEBUG

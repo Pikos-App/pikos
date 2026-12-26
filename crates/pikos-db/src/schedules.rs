@@ -309,23 +309,7 @@ pub async fn create_page_schedule_impl(
 
     crate::tx::retry_on_busy(|| async {
         let mut tx = pool.begin().await?;
-
-        sqlx::query(
-            "INSERT INTO page_schedules
-             (id, page_id, scheduled_start, scheduled_end, timezone, rule_id, original_date, status, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'not_started', ?)",
-        )
-        .bind(&id)
-        .bind(&data.page_id)
-        .bind(&data.scheduled_start)
-        .bind(&data.scheduled_end)
-        .bind(&data.timezone)
-        .bind(&data.rule_id)
-        .bind(&data.original_date)
-        .bind(&now)
-        .execute(&mut *tx)
-        .await?;
-
+        insert_schedule_tx(&mut tx, &id, &data, &now).await?;
         refresh_schedule_denorm_conn(&mut tx, &data.page_id).await?;
         tx.commit().await?;
         Ok(())
@@ -333,6 +317,60 @@ pub async fn create_page_schedule_impl(
     .await?;
 
     fetch_schedule(pool, &id).await
+}
+
+/// Gives a page `data`'s date in place of every one-off date it had, in one transaction, so an app
+/// killed partway leaves the page on its old date rather than on none. Rows with a `rule_id` are
+/// single dates of a series somebody moved, and stay.
+pub async fn replace_page_schedule_impl(
+    pool: &sqlx::SqlitePool,
+    data: NewPageSchedule,
+) -> AppResult<PageSchedule> {
+    crate::sync::ensure_page_schedule_unlocked(pool, &data.page_id).await?;
+    let id = crate::fresh::id();
+    let now = now_iso();
+
+    crate::tx::retry_on_busy(|| async {
+        let mut tx = pool.begin().await?;
+
+        sqlx::query("DELETE FROM page_schedules WHERE page_id = ? AND rule_id IS NULL")
+            .bind(&data.page_id)
+            .execute(&mut *tx)
+            .await?;
+
+        insert_schedule_tx(&mut tx, &id, &data, &now).await?;
+        refresh_schedule_denorm_conn(&mut tx, &data.page_id).await?;
+        tx.commit().await?;
+        Ok(())
+    })
+    .await?;
+
+    fetch_schedule(pool, &id).await
+}
+
+async fn insert_schedule_tx(
+    tx: &mut sqlx::SqliteConnection,
+    id: &str,
+    data: &NewPageSchedule,
+    now: &str,
+) -> AppResult<()> {
+    sqlx::query(
+        "INSERT INTO page_schedules
+         (id, page_id, scheduled_start, scheduled_end, timezone, rule_id, original_date, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'not_started', ?)",
+    )
+    .bind(id)
+    .bind(&data.page_id)
+    .bind(&data.scheduled_start)
+    .bind(&data.scheduled_end)
+    .bind(&data.timezone)
+    .bind(&data.rule_id)
+    .bind(&data.original_date)
+    .bind(now)
+    .execute(tx)
+    .await?;
+
+    Ok(())
 }
 
 pub async fn update_page_schedule_impl(

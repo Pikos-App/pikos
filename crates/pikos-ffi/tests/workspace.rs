@@ -2497,6 +2497,62 @@ async fn setting_a_date_replaces_the_one_that_was_there() {
     );
 }
 
+async fn refuse_inserts_into(path: &str, table: &'static str) {
+    let pool = pikos_db::open_pool(path).await.unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TRIGGER refuse BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT, 'refused'); END"
+    )))
+    .execute(&pool)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn a_move_that_stops_partway_leaves_the_page_on_its_old_date() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let page = ws
+        .create_page(NewPage {
+            scheduled_start: Some("2099-03-16T09:00:00".to_string()),
+            ..new_page("Dentist")
+        })
+        .await
+        .unwrap();
+    refuse_inserts_into(&tmp.path, "page_schedules").await;
+
+    ws.set_page_schedule(page.id.clone(), "2099-03-20T14:00:00".to_string(), None)
+        .await
+        .unwrap_err();
+
+    let after = ws.get_page(page.id).await.unwrap();
+    assert_eq!(
+        after.scheduled_start.as_deref(),
+        Some("2099-03-16T09:00:00")
+    );
+}
+
+#[tokio::test]
+async fn a_repeating_pages_tick_that_stops_partway_leaves_the_series_as_it_was() {
+    let tmp = TempWorkspace::new();
+    let ws = Workspace::open(tmp.path.clone()).await.unwrap();
+    let id = weekly_standup(&ws, "FREQ=WEEKLY;BYDAY=MO").await;
+    refuse_inserts_into(&tmp.path, "page_schedules").await;
+
+    ws.set_page_status(id.clone(), true).await.unwrap_err();
+
+    let pages = ws.list_pages(PageQuery::default()).await.unwrap();
+    assert_eq!(
+        pages.len(),
+        1,
+        "no finished copy without its series moving on"
+    );
+    assert_eq!(pages[0].id, id);
+    assert_eq!(
+        pages[0].scheduled_start.as_deref(),
+        Some("2099-03-16T09:00:00")
+    );
+}
+
 /// A page with no date can be given one — the case quick add cannot reach
 /// afterwards, and the reason this exists.
 #[tokio::test]

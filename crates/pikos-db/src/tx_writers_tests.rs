@@ -123,6 +123,19 @@ async fn every_user_facing_writer_survives_a_concurrent_writer() {
         )
         .await
         .expect("update_page_schedule");
+        let schedule = crate::replace_page_schedule_impl(
+            &pool,
+            crate::NewPageSchedule {
+                page_id: page.id.clone(),
+                scheduled_start: "2026-06-07T09:00:00".into(),
+                scheduled_end: None,
+                timezone: None,
+                rule_id: None,
+                original_date: None,
+            },
+        )
+        .await
+        .expect("replace_page_schedule");
         crate::delete_page_schedule_impl(&pool, schedule.id)
             .await
             .expect("delete_page_schedule");

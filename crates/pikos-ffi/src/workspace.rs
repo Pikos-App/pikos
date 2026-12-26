@@ -2388,13 +2388,16 @@ impl Workspace {
             None => (scheduled_start, scheduled_end, None),
         };
 
-        // Clear first, then write. Each is its own transaction, as on the desktop, but this
-        // order is safe: a failure between leaves the page with no date, not two.
-        self.clear_page_schedule(page_id.clone()).await?;
-        self.schedule_page(
-            page_id.clone(),
-            scheduled_start.clone(),
-            scheduled_end.clone(),
+        pikos_db::replace_page_schedule_impl(
+            &self.pool,
+            pikos_db::NewPageSchedule {
+                page_id: page_id.clone(),
+                scheduled_start: scheduled_start.clone(),
+                scheduled_end: scheduled_end.clone(),
+                timezone: None,
+                rule_id: None,
+                original_date: None,
+            },
         )
         .await?;
         // The rule update recomputes the head, settling a date the snap couldn't see was

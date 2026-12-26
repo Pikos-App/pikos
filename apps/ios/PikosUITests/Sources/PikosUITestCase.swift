@@ -314,6 +314,12 @@ class PikosUITestCase: XCTestCase {
         try? String(contentsOf: workspaceDirectory.appendingPathComponent(name), encoding: .utf8)
     }
 
+    /// The names of the files in a folder beside the test's workspace, none when there is no folder.
+    func workspaceFiles(in folder: String) -> Set<String> {
+        let path = workspaceDirectory.appendingPathComponent(folder).path
+        return Set((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? [])
+    }
+
     func wait(until isTrue: @escaping () -> Bool) {
         wait(for: [expectation(for: NSPredicate { _, _ in isTrue() }, evaluatedWith: nil)], timeout: 5)
     }
@@ -370,6 +376,12 @@ class PikosUITestCase: XCTestCase {
         }
         let frame = element.settledFrame()
         TouchPath(stops: [.init(point: CGPoint(x: frame.midX, y: frame.midY), hold: duration)]).perform()
+    }
+
+    /// The menu a hold opens fills the space under the row's left side, and a finger that slides into
+    /// it picks a menu item instead of carrying the page. Stepping to the row's right end clears it.
+    func besideTheMenu(of title: XCUIElement) -> TouchPath.Stop {
+        .init(point: CGPoint(x: app.windows.firstMatch.frame.width * 0.85, y: title.frame.midY), hold: 0.3)
     }
 
     /// Tap an item in a menu that `holdForMenu` opened. False, having tapped nothing, if the item never

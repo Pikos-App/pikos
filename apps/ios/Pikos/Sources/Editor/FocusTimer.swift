@@ -139,6 +139,14 @@ struct FocusTimer: ViewModifier {
         Task { await Self.endActivity(id: id) }
     }
 
+    /// A session lives in the app's memory, so an activity found at launch belongs to an app that was
+    /// killed, and the system would keep it counting for hours. Call before a session can start.
+    static func endActivitiesLeftByAKill() {
+        for id in Activity<FocusActivityAttributes>.activities.map(\.id) {
+            Task { await endActivity(id: id) }
+        }
+    }
+
     /// Off the main actor deliberately, so the activity is looked up and ended
     /// in one isolation domain and never crosses one.
     private nonisolated static func endActivity(id: String) async {

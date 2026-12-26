@@ -143,10 +143,4 @@ final class UpNextTests: PikosUITestCase {
         XCTAssertTrue(block.exists(within: Self.timeout), "Up next draws \(title)")
         return block
     }
-
-    /// The menu a hold opens fills the space under the row's left side, and a finger that slides into
-    /// it picks a menu item instead of carrying the page. Stepping to the row's right end clears it.
-    private func besideTheMenu(of title: XCUIElement) -> TouchPath.Stop {
-        .init(point: CGPoint(x: app.windows.firstMatch.frame.width * 0.85, y: title.frame.midY), hold: 0.3)
-    }
 }
